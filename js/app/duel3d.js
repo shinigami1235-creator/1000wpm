@@ -2618,6 +2618,8 @@ window.DuelScene = (() => {
       if (Math.abs(camera.zoom - zoom) > 0.001) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
       if (fx) fx.update(dt);
       if (sx) sx.update(dt);
+      // a Showdown spell on screen: the bloom eases off a little so its colours stay crisp instead of hazing to white
+      if (sx) { const bk = sx.busy() ? 0.48 : 0.7; if (Math.abs(bloom.strength - bk) > 0.005) bloom.strength += (bk - bloom.strength) * Math.min(1, creal * 6); }
       drawFar();
       composer.render();
       // the impact frame shows for two drawn frames, then the arena's own colours come back

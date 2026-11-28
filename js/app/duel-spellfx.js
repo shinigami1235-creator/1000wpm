@@ -178,7 +178,7 @@ window.DuelSpellFx = (() => {
     // ---------- boxes: lit cubes for torn pixels, packets, ice chunks and data blocks, with physics ----------
     const BN = 140;
     const boxMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, metalness: 0.2, emissive: '#ffffff', emissiveIntensity: 0.55 }));
-    boxMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  #ifdef USE_INSTANCING_COLOR\n  totalEmissiveRadiance *= vColor;\n  #endif'); };
+    boxMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  #ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n  #endif'); };
     const boxes = new THREE.InstancedMesh(own(new THREE.BoxGeometry(1, 1, 1)), boxMat, BN);
     boxes.instanceMatrix.setUsage(THREE.DynamicDrawUsage); boxes.setColorAt(0, new Col()); boxes.frustumCulled = false; boxes.count = 0; root.add(boxes);
     const bx = Array.from({ length: BN }, () => ({ p: new V(), v: new V(), r: new V(), w: new V(), s: 0.2, life: 0, max: 1, col: new Col(), k: 1, grav: 9, bounce: 0.35, stretch: 1 }));
@@ -195,7 +195,7 @@ window.DuelSpellFx = (() => {
     const CN = 80;
     const cryGeo = own(new THREE.ConeGeometry(1, 1, 5, 1)); cryGeo.translate(0, 0.5, 0);
     const cryMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.08, metalness: 0.3, flatShading: true, transparent: true, opacity: 0.9, emissive: '#ffffff', emissiveIntensity: 0.6 }));
-    cryMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  #ifdef USE_INSTANCING_COLOR\n  totalEmissiveRadiance *= vColor;\n  #endif'); };
+    cryMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  #ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n  #endif'); };
     const crys = new THREE.InstancedMesh(cryGeo, cryMat, CN);
     crys.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crys.setColorAt(0, new Col()); crys.frustumCulled = false; crys.count = 0; crys.renderOrder = 4; root.add(crys);
     let nC = 0;
@@ -291,8 +291,8 @@ window.DuelSpellFx = (() => {
       }
       api.juice.light(2 + 6 * p);
       // the hot point of contact
-      flash(at, col, 1.2 + 2.6 * p, 0.12 + 0.1 * p);
-      flash(at, WHITE, 0.8 + 1.4 * p, 0.07);
+      flash(at, col, 1 + 1.8 * p, 0.1 + 0.08 * p);
+      flash(at, WHITE, 0.7 + 1.1 * p, 0.06);
       starAt(at, col, 1.6 + 3.2 * p, 0.14 + 0.08 * p);
       // sparks flung away from the caster, a few hot embers that hang in the air and fall
       burst(at, Math.round(14 + 40 * p), 7 + 9 * p, col, 0.16 + 0.1 * p, 0.45 + 0.3 * p, T.shard, { dir: tB.copy(ax().a).multiplyScalar(away).setY(0.3), dirK: 1.1, drag: 2.2, grav: 4, mix: WHITE, spin: 8 });
@@ -425,7 +425,7 @@ window.DuelSpellFx = (() => {
       // the leading edge flares as it's drawn
       if (draw < 1) { quad(pa[m], big ? 2.2 : 1.6, WHITE, 1, T.star, 0.4); quad(pa[m], 1.2, PINK, 0.9, T.glow); }
       // the smear: the same cut, wide and faint, a beat behind
-      if (draw >= 1) for (let i = 0; i < N; i++) strip(pa[i], pa[i + 1], 1.3 * Math.sin(Math.PI * (i + 0.5) / N), PINK, 0.22 * k);
+      if (draw >= 1) for (let i = 0; i < N; i++) strip(pa[i], pa[i + 1], 0.75 * Math.sin(Math.PI * (i + 0.5) / N), PINK, 0.13 * k);
     }
 
     // the cryo lock: an ice lance, then big crystals burst out round the bot and lock it in; it shatters at the end
@@ -446,7 +446,7 @@ window.DuelSpellFx = (() => {
           // the shatter: every crystal breaks into chunks that fly out and fall
           for (const q of E.cry) {
             tB.copy(c).addScaledVector(q.d, q.off + q.len * 0.5);
-            for (let j = 0; j < 2; j++) box(tB, tC.copy(q.d).multiplyScalar(rnd(4, 9)).add(tD.set(rnd(-1, 1), rnd(1, 4), rnd(-1, 1))), rnd(0.14, 0.3), ICE_DEEP, rnd(1.2, 2), { k: 0.35, stretch: 1.6 });
+            for (let j = 0; j < 2; j++) box(tB, tC.copy(q.d).multiplyScalar(rnd(4, 9)).add(tD.set(rnd(-1, 1), rnd(1, 4), rnd(-1, 1))), rnd(0.14, 0.3), j ? ICE : ICE_DEEP, rnd(1, 1.6), { k: 0.9, stretch: 1.6 });
           }
           burst(c, 50, 11, ICE, 0.2, 0.8, T.shard, { mix: ICE_HI, drag: 1.8, grav: 6, spin: 10 });
           burst(c, 18, 4, ICE, 0.12, 1.4, T.flake, { drag: 1, grav: 0.8, spin: 3 });
@@ -666,12 +666,12 @@ window.DuelSpellFx = (() => {
     // the data spike: a line of light runs along the floor, then three crystal spikes burst up under the target
     const DATA = C('#39ff88'), DATA_HI = C('#d8ffe8');
     SP['data-spike'] = {
-      start(E) { E.sp = []; },
+      start(E) { E.spikes = []; },
       hit(E, k) {
         const f = api.feet(E.to, new V()), { a, n } = ax(), last = k === 2;
         const base = f.clone().addScaledVector(a, [-0.9, 0.7, 0][k] * E.dir).addScaledVector(n, [0.5, -0.4, 0.15][k]).setY(api.floor);
         const dir = api.chest(E.to, tB).sub(base).normalize().lerp(UP, last ? 0.3 : 0.55).normalize();
-        E.sp.push({ base, dir, t: 0, len: last ? 4.2 : 2.6, r: last ? 0.5 : 0.32 });
+        E.spikes.push({ base, dir, t: 0, len: last ? 4.2 : 2.6, r: last ? 0.5 : 0.32 });
         for (let i = 0; i < 8; i++) box(base, tC.set(rnd(-3, 3), rnd(3, 7), rnd(-3, 3)), rnd(0.1, 0.2), i % 2 ? DATA : DATA_HI, rnd(0.8, 1.4), { k: 0.9 });
         api.smoke(base, 4, 1.6, { size: 1.4, life: 1, op: 0.35 });
         sell(E, E.spec.power[k], { sound: last ? 'sdSpikeBig' : 'sdSpike', frame: last ? 'invert' : 'white', noFrame: !last });
@@ -687,7 +687,7 @@ window.DuelSpellFx = (() => {
           quad(tD, 1.4, DATA, 0.9, T.glow); quad(tD, 1.6, DATA_HI, 0.8, T.star, E.t * 9);
           if (Math.random() < dt * 40) spark(tD, tF.set(rnd(-1, 1), rnd(2, 5), rnd(-1, 1)), DATA, 0.18, 0.5, T.pixel, { grav: 8, spin: 6 });
         }
-        for (const s of E.sp) {
+        for (const s of E.spikes) {
           s.t += dt;
           const g = backOut(s.t / 0.09), out = s.t > 0.9 ? clamp((s.t - 0.9) / 0.35, 0, 1) : 0;
           if (out >= 1) continue;
