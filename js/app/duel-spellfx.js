@@ -498,13 +498,13 @@ window.DuelSpellFx = (() => {
         const last = k === E.spec.hits.length - 1, c = api.chest(E.to, tA), top = api.head(E.to, tB);
         const sky = new V(top.x + rnd(-1.6, 1.6), 12.5, top.z + rnd(-1, 1.2));
         const to = last ? api.feet(E.to, new V()).setY(api.floor + 0.05) : c.clone().add(tC.set(rnd(-0.4, 0.4), rnd(-0.2, 0.6), 0.3));
-        E.bolts.push({ a: sky, b: to, t: 0, life: last ? 0.42 : 0.24, w: last ? 0.2 : 0.11, re: 0, pts: Array.from({ length: 19 }, () => new V()), fk: [Array.from({ length: 7 }, () => new V()), Array.from({ length: 7 }, () => new V())] });
+        E.bolts.push({ a: sky, b: to, t: 0, life: last ? 0.45 : 0.26, w: last ? 0.32 : 0.17, re: 0, pts: Array.from({ length: 19 }, () => new V()), fk: [Array.from({ length: 7 }, () => new V()), Array.from({ length: 7 }, () => new V())] });
         // chain arcs from where it struck: over the body, then out to the floor round it
         const nArc = last ? 6 : 2;
         let from = to.clone();
         for (let j = 0; j < nArc; j++) {
           const b = last ? api.feet(E.to, new V()).add(tC.set(Math.cos(j * 1.1 + 0.4) * rnd(2, 3.6), 0, Math.sin(j * 1.1 + 0.4) * rnd(1.4, 2.6))).setY(api.floor + 0.05) : c.clone().add(tC.set(rnd(-1, 1), rnd(-1, 1), rnd(0.2, 0.8)));
-          E.bolts.push({ a: last ? to.clone() : from, b, t: -j * 0.035, life: 0.2, w: 0.05, re: 0, pts: Array.from({ length: 9 }, () => new V()), fk: [], arc: true });
+          E.bolts.push({ a: last ? to.clone() : from, b, t: -j * 0.035, life: 0.24, w: 0.075, re: 0, pts: Array.from({ length: 9 }, () => new V()), fk: [], arc: true });
           if (!last) from = b;
         }
         flash(sky, ZAP, 4, 0.2);
@@ -527,6 +527,8 @@ window.DuelSpellFx = (() => {
           if (Math.random() < dt * 28) api.smoke(tB.set(top.x + rnd(-3.5, 3.5) * g, 11.5 + rnd(-0.6, 0.6), top.z + rnd(-1.5, 1.5)), 1, 0.6, { size: rnd(3, 4.5), life: 1.2, op: 0.55, col: '#28324a' });
           if (Math.random() < dt * 9) flash(tB.set(top.x + rnd(-3, 3), 11.6, top.z + rnd(-1, 1)), ZAP, rnd(2.5, 4.5), 0.12);
           circle(tB.set(top.x, 11.2, top.z), UP, 3.6 * g, 0.06, ZAP, 0.5 * g * fade, 48, E.t * 0.8);
+          // the cloud's mass, lit faintly blue from inside so it reads against the dark roof
+          for (let q = 0; q < 5; q++) { const s2 = E.seed[q]; quad(tB.set(top.x + s2.d.x * 3.2 * g, 11.4 + s2.d.y * 0.5, top.z + s2.d.z), 5.5 * g, ZAP, (0.1 + 0.05 * Math.sin(E.t * 9 + q)) * fade, T.glow); }
         }
         for (let i = E.bolts.length - 1; i >= 0; i--) {
           const B = E.bolts[i];
@@ -560,7 +562,7 @@ window.DuelSpellFx = (() => {
         for (let i = 0; i < 18; i++) box(E.at, tB.set(rnd(-1, 1), rnd(-0.4, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(5, 11)), rnd(0.12, 0.3), i % 2 ? VIO : VPINK, rnd(1.2, 2.2), { k: 1.3 });
         airRing(E.at, tB.subVectors(camera.position, E.at).normalize(), VHI, 0.3, 7, 0.55, 0.22);
         airRing(E.at, UP, VIO, 0.3, 9, 0.7, 0.16);
-        flash(E.at, VHI, 9, 0.25); starAt(E.at, VPINK, 11, 0.3);
+        flash(E.at, VHI, 5.5, 0.14); starAt(E.at, VPINK, 10, 0.26);
         api.smoke(E.at, 10, 3, { size: 2.6, life: 1.6, op: 0.45, col: '#2a1640' });
         sell(E, 1, { sound: 'sdCollapse', frame: 'invert' });
         api.hurt(E.to, 'launch', { k: 1.3 });
@@ -609,7 +611,7 @@ window.DuelSpellFx = (() => {
     // the kernel panic: a glitch bolt, then the target freezes in a blue-screen cage that bursts into shards
     const KBLUE = C('#2f6bff'), KPALE = C('#cfe0ff'), KWARN = C('#ffd24a');
     SP['kernel-panic'] = {
-      start(E) { E.pan = Array.from({ length: 7 }, (_, i) => ({ az: -1.2 + i / 6 * 2.4, y: rnd(-1.2, 1.8), w: rnd(1.1, 1.6), roll: rnd(-0.2, 0.2), d: i * 0.025 })); },
+      start(E) { E.pan = Array.from({ length: 7 }, (_, i) => ({ az: -1.2 + i / 6 * 2.4, y: rnd(-1.3, 2), w: rnd(1.6, 2.2), roll: rnd(-0.2, 0.2), d: i * 0.025 })); },
       hit(E, k) {
         const c = api.chest(E.to, tA);
         if (k === 0) {
@@ -869,6 +871,16 @@ window.DuelSpellFx = (() => {
       cracks.push({ at: m, t: 0, col: col.clone() });
     }
     const cracks = [];
+    // a fizzle's way out, with some style: speed lines streaking past a bot that slips it, or the flash of a parry
+    const whooshes = [];
+    function dodge(i, side) { whooshes.push({ i, side, t: 0, at: api.chest(i, new V()) }); api.sfx('dodge', 0.8, i); }
+    function parry(i, at, col) {
+      flash(at, col, 2.6, 0.16); starAt(at, WHITE, 3.2, 0.14);
+      burst(at, 30, 9, col, 0.16, 0.5, T.shard, { mix: WHITE, drag: 2.5, grav: 5, spin: 8 });
+      airRing(at, tB.copy(ax().a).multiplyScalar(api.side(i)), col, 0.3, 2.4, 0.3, 0.1);
+      groundRing(i, col, 2.6, 0.4, 0.1);
+      if (!reduce) { api.juice.frame('white'); api.juice.stop(70); api.juice.shake(0.3); api.juice.punch(0.5); }
+    }
 
     function update(dt) {
       nS = 0; nQ = 0; nC = 0; nP = 0;
@@ -883,6 +895,19 @@ window.DuelSpellFx = (() => {
         }
         try { windUp(E, dt); E.sp.draw(E, dt); } catch (err) { console.error('spell draw', err); }
         if (E.t > E.spec.len && !E.due.length) { if (E.sp.end) E.sp.end(E); live.splice(i, 1); }
+      }
+      for (let i = whooshes.length - 1; i >= 0; i--) {
+        const w = whooshes[i]; w.t += dt; if (w.t > 0.35) { whooshes.splice(i, 1); continue; }
+        const k = 1 - w.t / 0.35, c = api.chest(w.i, tB), { a, n } = ax();
+        for (let j = 0; j < 7; j++) {
+          const y = (j / 6 - 0.5) * 2.2, off = (j % 2 ? 0.4 : -0.2) + w.t * 6;
+          tC.copy(c).add(tD.set(0, y, 0)).addScaledVector(n, -w.side * (0.6 + off * 0.3)).addScaledVector(a, -api.side(w.i) * (1.2 + j % 3 * 0.4));
+          tE.copy(tC).addScaledVector(a, api.side(w.i) * (2.6 + j % 2));
+          strip(tC, tE, 0.05 + 0.03 * (j % 2), WHITE, 0.8 * k);
+        }
+        // the ghost it leaves behind where it stood
+        quad(w.at, 2.4, WHITE, 0.25 * k, T.glow);
+        circle(w.at, tD.subVectors(camera.position, w.at).normalize(), 1.2 + w.t * 2, 0.04, WHITE, 0.7 * k, 32);
       }
       for (let i = cracks.length - 1; i >= 0; i--) {
         const K = cracks[i]; K.t += dt; if (K.t > 0.3) { cracks.splice(i, 1); continue; }
@@ -953,7 +978,7 @@ window.DuelSpellFx = (() => {
 
     function clear() {
       for (const E of live) if (E.sp.end) E.sp.end(E);
-      live.length = 0; flashes.length = 0; rings.length = 0; cracks.length = 0;
+      live.length = 0; flashes.length = 0; rings.length = 0; cracks.length = 0; whooshes.length = 0;
       pL.fill(0); bx.forEach(b => { b.life = 0; }); shards.forEach(s => { s.life = 0; });
       holeCore.visible = false; disk.visible = false;
       update(0);
@@ -969,7 +994,7 @@ window.DuelSpellFx = (() => {
       for (const k of ['aPos', 'aCol', 'aSz', 'aRot', 'aCell']) qGeo.attributes[k].needsUpdate = true;
     }
     function info() { return { live: live.map(E => E.id + ':' + E.t.toFixed(2)), strips: nS, quads: nQ, crystals: nC, panels: nP, boxes: boxes.count }; }
-    return { cast, charge, crack, update, clear, dispose, warm, info, SPEC, COL, busy: () => live.length > 0 };
+    return { cast, charge, crack, dodge, parry, update, clear, dispose, warm, info, SPEC, COL, busy: () => live.length > 0 };
   }
   return { create, SPEC, COL };
 })();

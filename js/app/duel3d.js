@@ -43,6 +43,8 @@
 //   sc.exchange(..., { onOd(attack) }) the afterburn part of a strike lands with the afterburn hits; strikes
 //                                     with attack.od 1-3 play bigger (OD2 extra hits, OD3 the afterburn finisher)
 //   sc.cast(..., { blocked })         a spell stopped by safe mode flies and is batted back
+// Showdown's spells are drawn by DuelSpellFx (js/app/duel-spellfx.js) at the bots' size, each hit sold with an impact
+// frame, hitstop, a punch-in and a shake; the 'sdspell' shot follows the wind-up, then the landing. Clash keeps Combat.FX.
 //   sc.dispose()
 window.DuelScene = (() => {
   let libs = null;
@@ -818,6 +820,7 @@ window.DuelScene = (() => {
       if (o.how && o.how.beams) for (const B of o.how.beams) if (B.on) { B.hold = 0; B.t = Math.max(B.t, B.grow); }
       burst(at, 14, 7, C('#7dffc4'), { size: 0.24, life: 0.4, grav: 3, dir: -f.dir });
       flare(at, C('#bfffe6'), 1.6, 0.12);
+      if (sx && o.how && o.how.sd) sx.parry(to, at, C('#7dffc4'));
       xs('clang', 1, to); xs('ricochet', 0.8, to);
       if (!reduce) stopUntil = Math.max(stopUntil, clockMs() + 60);
       // the shot goes home, smaller and redder, and fizzles on the thrower's shield
@@ -1337,18 +1340,23 @@ window.DuelScene = (() => {
       if (!f.bf || f.ko || F[to].ko) return;
       const col = new THREE.Color(sp && sp.color ? sp.color : '#9ff5ff').lerp(C('#8a8f92'), 0.45);
       f.bf.move('cast', { len: 0.7, strike: true, power: 0.2 });
-      after(0.2, () => { if (alive && !f.ko) { f.bf.typo(); f.glitch = 0.35; } });
-      xs('sputter', 0.9, from);
-      burst(casterOf(from).pos(new V()), 10, 3, RED, { shard: true, size: 0.2, life: 0.5, grav: 6 });
+      // Showdown: it winds up like the real spell in its own colour, then the charge cracks and sputters
+      const sdc = !!(sx && o.mode);
+      if (sdc) { sx.charge(from, C(sp && sp.color ? sp.color : '#9ff5ff'), 0.3); after(0.3, () => { if (alive && !f.ko) { sx.crack(from, C(sp && sp.color ? sp.color : '#9ff5ff')); f.bf.typo(); f.glitch = 0.35; xs('sputter', 0.9, from); } }); }
+      else {
+        after(0.2, () => { if (alive && !f.ko) { f.bf.typo(); f.glitch = 0.35; } });
+        xs('sputter', 0.9, from);
+        burst(casterOf(from).pos(new V()), 10, 3, RED, { shard: true, size: 0.2, life: 0.5, grav: 6 });
+      }
       const dodge = o.mode ? o.mode === 'dodge' : t - F[to].typeAt < 1.2;
-      if (o.mode === 'dodge') after(0.62, () => { if (alive && !F[to].ko) { const dv = pick('d' + to, ['roll', 'duck', 'leap']); if (dv === 'roll') F[to].bf.dodge(to ? 1 : -1); else F[to].bf.move(dv, { len: 0.45 }); xs('dodge', 0.7, to); } });
+      if (o.mode === 'dodge') after(0.62, () => { if (alive && !F[to].ko) { const dv = pick('d' + to, ['roll', 'duck', 'leap']); if (dv === 'roll') F[to].bf.dodge(to ? 1 : -1); else F[to].bf.move(dv, { len: 0.45 }); xs('dodge', 0.7, to); if (sx) sx.dodge(to, dv === 'duck' ? -1 : 1); } });
       if (o.onLand) after(1.05, o.onLand);
       after(0.42, () => {
         if (!alive) return;
         const hx = '#' + col.getHexString();
         if (dodge) shot(from, 1, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: hx, size: 1.2, flick: true, arc: 1.3, dodge: true,
           land: () => { const at = centre(to, new V()).addScaledVector(STG.a, -F[to].dir * 2).addScaledVector(STG.n, -0.8); smoke(at, 6, 1.2, { size: 1.2, life: 1.0, op: 0.45 }); burst(at, 10, 3, col, { size: 0.2, life: 0.5, grav: 3 }); xs('fizzleShield', 0.6, to); } });
-        else shot(from, 1, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: hx, size: 1.2, flick: true, arc: 1.3, how: { deflect: true } });
+        else shot(from, 1, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: hx, size: 1.2, flick: true, arc: 1.3, how: { deflect: true, sd: sdc } });
       });
     }
     const threats = [];
@@ -2352,9 +2360,11 @@ window.DuelScene = (() => {
         { len: 0.42, cut: 1, fov: 32, omega: 5, pose(c, out) { const i = c.x.from, j = 1 - i; fr(out.pos, fp[i], i, 3.4, fc[i].y + 0.2, 10.8 - c.u * 1.0); out.look.lerpVectors(fc[i], fc[j], 0.3).setY(fc[i].y + 0.2); } },
         { len: 1.6, cut: 1, fov: 36, omega: 4, pose(c, out) {
           const i = c.x.from, j = 1 - i, k = c.x.cam, hi = Math.max(0, fc[j].y - 3.4);
-          if (k === 'wide') { fr(out.pos, fp[j], j, 4.2 + c.u * 0.4, 1.5 + hi * 0.5, 11.5 - c.u * 0.6); out.look.lerpVectors(fc[j], fc[i], 0.32).setY(fc[j].y + 0.5); }
-          else if (k === 'sky') { fr(out.pos, fp[j], j, 3.4, 0.9 + hi * 0.4, 10.5 - c.u * 0.5); fr(out.look, fc[j], j, 0.8, fc[j].y + 1.9, 0); }
-          else { fr(out.pos, fp[j], j, 3.0 + c.u * 0.3, 1.05 + hi * 0.5, 8.4 - c.u * 0.7); fr(out.look, fc[j], j, 1.1, fc[j].y + 0.45, 0); }
+          // the camera stands just past the target on the near side, so the caster stays on its own side of the
+          // screen, small behind the spell, and the target fills the frame
+          if (k === 'wide') { fr(out.pos, fp[j], j, 0.6 - c.u * 0.4, 1.6 + hi * 0.5, 11.8 - c.u * 0.6); out.look.lerpVectors(fc[j], fc[i], 0.3).setY(fc[j].y + 0.5); }
+          else if (k === 'sky') { fr(out.pos, fp[j], j, -1.6, 0.8 + hi * 0.4, 10.2 - c.u * 0.6); fr(out.look, fc[j], j, 1.2, fc[j].y + 1.7, 0); }
+          else { fr(out.pos, fp[j], j, -1.4 - c.u * 0.3, 1.1 + hi * 0.5, 8.6 - c.u * 0.7); fr(out.look, fc[j], j, 1.4, fc[j].y + 0.4, 0); }
         } },
       ] },
       // two spells going up together in Showdown: wide, low and centred

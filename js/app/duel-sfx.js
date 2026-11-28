@@ -2,7 +2,8 @@
 // the dive, the pass, the volley, a shot batted back, a ricochet, two shots meeting, a graze, a
 // fizzled spell, the knockbacks and the heavy crit; and Showdown's afterburn (28 Nov 2026): its start, a note
 // per clean word that climbs a pentatonic scale, a stab per tier, the stutter of a broken chain, the release
-// into the strike, the extra hits, the zaps at OD3 and the afterburn finisher's rise and drop. Made in code with Web Audio like arena-audio.js,
+// into the strike, the extra hits, the zaps at OD3 and the afterburn finisher's rise and drop. Showdown's spells (28 Nov 2026,
+// duel-spellfx.js): a wind-up whine, the release, and for each spell's hits a crack, a body and a tail (sd*). Made in code with Web Audio like arena-audio.js,
 // on the duel's own context (ArenaAudio.ctx), through one compressor so stacked hits never clip.
 // It follows the site's sound switch (TT.soundOn and the 'wpm-sound' event).
 //
@@ -18,8 +19,8 @@ window.DuelSfx = (() => {
     clash: 0.9, graze: 2.4, sputter: 1.6, dodge: 2.4, thump: 0.9, launch: 0.85, counter: 1.4, pull: 0.7, crit: 0.8, rise: 1.2,
     beamCharge: 1.3, beamFire: 0.85, beamRelease: 0.7, heart: 0.75, beamRiser: 0.6, beamCrackle: 0.3,
     odStart: 0.9, odTick: 1.1, odTier: 0.8, odBreak: 1.2, odRelease: 0.9, odHit: 1.1, odZap: 0.9, odRise: 1.0, odSlam: 0.4,
-    sdWind: 0.9, sdRelease: 0.8, sdHeavy: 0.75, sdSlash: 0.8, sdSlash2: 0.75, sdIce: 0.8, sdShatter: 0.7, sdThunder: 0.7, sdThunderBig: 0.65,
-    sdCollapse: 0.65, sdPanic: 0.8, sdCrash: 0.7, sdSpike: 0.8, sdSpikeBig: 0.7, sdPacket: 1.0, sdPacketBig: 0.8, sdNova: 0.65, sdPurge: 0.8, sdRoot: 0.75 };
+    sdWind: 0.9, sdRelease: 0.8, sdHeavy: 0.75, sdSlash: 0.8, sdSlash2: 0.75, sdIce: 0.7, sdShatter: 0.6, sdThunder: 0.7, sdThunderBig: 0.65,
+    sdCollapse: 0.5, sdPanic: 0.8, sdCrash: 0.7, sdSpike: 0.8, sdSpikeBig: 0.7, sdPacket: 1.0, sdPacketBig: 0.8, sdNova: 0.55, sdPurge: 0.8, sdRoot: 0.42 };
   const GAP = { volley: 40, dodge: 60, thump: 50, graze: 60, odZap: 90, odTick: 30, odHit: 40, sdPacket: 45, sdThunder: 80 };
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36];
 
