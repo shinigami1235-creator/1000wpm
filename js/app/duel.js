@@ -118,7 +118,7 @@ Router.register('duel', (() => {
           <div class="ph">// HOW A CLASH WORKS</div>
           <ul class="du-rule-list">
             <li>You both type the same words. Every correct word fires a shot at the other side.</li>
-            <li>Clean words build your combo and power up your shots. A typo drops it one tier.</li>
+            <li>Clean words build your combo and power up your shots. A typo drops it to the floor below: 99 to 75, 30 to 25.</li>
             <li>Spells come up at combo 6, 15, 25, 40 and 50. Type one in full to cast it.</li>
             <li>Each round starts at ${DuelRules.CONFIG.hp} HP. Drop the other side to 0 to win it. A round that runs ${DuelRules.CONFIG.roundMs / 1000} seconds goes to the side with more HP.</li>
             <li>Winning raises your MMR and losing lowers it. Beat someone above you and you gain more; lose to them and you drop less.</li>

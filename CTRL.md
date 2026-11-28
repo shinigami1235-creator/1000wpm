@@ -40,7 +40,7 @@ Each division's perk gets stronger at CL-04 and again at CL-07 (ranks I, II and 
 | **Striker** | Speed | **Overdrive.** Fast words hit harder, on top of the usual speed bonus. Full bonus at 180 wpm. | +15% / +20% / +25% |
 | **Precision** | Accuracy | **Zero error.** Clean words hit harder while your accuracy is 95% or more. | +10% / +13% / +16% |
 | **Hunter** | Boss damage | **Execution.** You hit harder once the Target is below 30% health. | +20% / +26% / +32% |
-| **Sentinel** | Endurance | **Unbreakable.** One typo doesn't cost you a combo tier, once every so often. | every 20 s / 16 s / 12 s |
+| **Sentinel** | Endurance | **Unbreakable.** One typo doesn't drop your combo, once every so often. | every 20 s / 16 s / 12 s |
 | **Ghost** | Combos | **Ghost protocol.** Your combo tiers come sooner. At rank I: Charged bolt at 9 instead of 10, Twin beam at 21, Rail shot at 43, Overload at 85. | 15% / 20% / 25% sooner |
 | **Architect** | Support | **System override.** Your spells hit harder, and in a Party the whole team deals more. | spells +15% / +20% / +25%, team +4% / +5% / +6% |
 

@@ -7,8 +7,8 @@
 //   me.key(ok)                          every key press, for accuracy
 //   me.word({ letters, clean, ms, useCrit })  a typed word that hit -> { amount, mult, tier, combo, pierce, crit }
 //                                       letters 0 counts a word toward the combo without damage (a block word)
-//   me.miss(reason)                     a wrong word or a typo -> drops a tier (quantum split can save it)
-//   me.hurt(kind)                       an attack reached the player -> { blocked } (safe mode blocks it) or breaks the combo
+//   me.miss(reason)                     a wrong word or a typo -> one combo floor down (quantum split can save it)
+//   me.hurt(kind)                       an attack reached the player -> { blocked } (safe mode blocks it) or two floors down
 //   me.cast(text, { clean, shield })    typed a spell word -> null if no such offer, { fizzled } on a typo, or a cast
 //   me.matchOffer(prefix)               the offered spell whose word starts with prefix
 //   me.tick(now)                        ends statuses and offers on time
@@ -28,7 +28,7 @@ Combat.create = function create(opts = {}) {
   const bus = opts.bus || Combat.Bus();
   const P = Combat.Perks;
   const perks = P && opts.perks && P.byId(opts.perks.division) ? opts.perks : null;
-  const combo = Combat.Combo({ tiers: perks ? P.tiers(opts.tiers || Combat.TIERS, perks) : opts.tiers });
+  const combo = Combat.Combo({ tiers: perks ? P.tiers(opts.tiers || Combat.TIERS, perks) : opts.tiers, floors: opts.floors });
   const guardMs = perks ? P.guardMs(perks) : 0;
   const teamMult = () => (opts.teamMult ? opts.teamMult() : 1);
   let guardAt = -Infinity, hunting = false;
@@ -140,7 +140,7 @@ Combat.create = function create(opts = {}) {
     // Combo shield: until its timer runs out a typo or a wrong word keeps the combo, it just adds nothing
     if (status('cshield') && reason !== 'hurt') { bus.emit('guard', { reason, left: 0, shield: true }); return combo.state(); }
     if (consume('split')) { bus.emit('guard', { reason, left: status('split') ? status('split').charges : 0 }); return combo.state(); }
-    // Sentinel: one slip every so often keeps its tier
+    // Sentinel: one slip every so often keeps the combo
     if (guardMs && reason !== 'hurt' && combo.state().combo > 0 && now() - guardAt >= guardMs) {
       guardAt = now();
       bus.emit('perk', { id: 'sentinel', name: 'Unbreakable' });
@@ -185,9 +185,10 @@ Combat.create = function create(opts = {}) {
   function hurt(kind = 'hit') {
     if (consume('ward')) { bus.emit('ward', { kind }); return { blocked: true }; }
     if (status('stunned-target')) return { blocked: true };
-    const r = combo.break();
+    // an unblocked hit drops the combo two floors (99 -> 50), not to 0 (Gid, 28 Nov 2026)
+    const r = combo.hit();
     after(r, 'hurt');
-    if (r.from > 0) bus.emit('miss', { reason: 'hurt', combo: 0, from: r.from, tier: 0 });
+    if (r.from > 0) bus.emit('miss', { reason: 'hurt', combo: r.combo, from: r.from, tier: r.tier });
     return { blocked: false };
   }
 

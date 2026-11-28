@@ -27,7 +27,7 @@ Router.register('boss', (() => {
     weak3: 'The kernel is open and your hits deal triple damage.',
     stagger: `Type six words fast to stagger ${name}. Your next three hits crit.`,
     start: 'Type the highlighted word and press Space. Each word deals one damage per letter.',
-    combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it one tier.',
+    combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it to the last floor: 99 to 75, 30 to 25.',
     spell: 'Type a spell\'s lit words with no typo to cast it.',
     orb: 'Every word charges your orb. It fires after six words or when you stop typing.',
     charge: `Keep typing to break ${name}'s punch before it lands.`,
@@ -864,7 +864,7 @@ Router.register('boss', (() => {
       paintChips(true);
     });
     me.on('ward', () => { cSfx('ward'); if (scene) scene.fxEvent('ward'); });
-    me.on('perk', e => { if (!el) return; pop(e.name.toUpperCase(), 'white'); pushFeed({ text: e.id === 'sentinel' ? 'Unbreakable kept your combo tier' : 'Execution: it is below 30% HP', cls: 'you' }); });
+    me.on('perk', e => { if (!el) return; pop(e.name.toUpperCase(), 'white'); pushFeed({ text: e.id === 'sentinel' ? 'Unbreakable kept your combo' : 'Execution: it is below 30% HP', cls: 'you' }); });
     me.on('guard', g => { if (!el) return; cSfx('guard'); if (scene && !g.shield) scene.fxEvent('guard'); pop('COMBO KEPT', 'white'); pushFeed({ text: `${g.shield ? 'Combo shield' : 'Quantum split'} kept your combo`, cls: 'you' }); });
     me.on('status', e => { if (!e.on && scene && ['ward', 'hyper', 'root', 'split', 'cshield', 'frenzy'].includes(e.name)) scene.aura(e.name, false); if (el && st) paintMe(now()); });
   }
@@ -2059,7 +2059,7 @@ Router.register('boss', (() => {
       <h2>How to play <button class="wb-guide-x" type="button" data-k="guidex" aria-label="Close How to play">&times;</button></h2>
       <p>Type the highlighted word and press Space. Each word deals one damage per letter. Everyone online hits the same boss.</p>
       <h3>Combo</h3>
-      <p>Every word with no typo adds one to your combo. Higher combos multiply your damage. A typo or a wrong word drops you one level.</p>
+      <p>Every word with no typo adds one to your combo. Higher combos multiply your damage. A typo or a wrong word drops it to the floor below: 0, 10, 25, 50, 75, 100, 150, 200. A hit you don't block drops it two floors.</p>
       <ul class="gd-tiers">${(tiers || [[10, 'Pulse', 1.5], [25, 'Surge', 2], [50, 'Overdrive', 3], [100, 'Meltdown', 5], [200, 'Zero limit', 8]].map(x => ({ at: x[0], name: x[1], mult: x[2] })))
         .filter(t => t.at > 0).map(t => `<li><b>${t.at}</b><span>${esc(t.name)}</span><i>x${t.mult}</i></li>`).join('')}</ul>
       <h3>Lit words</h3>

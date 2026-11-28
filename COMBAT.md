@@ -23,8 +23,10 @@ Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `sfx`, `fx3d`, then th
 
 - Every correctly typed word is a basic attack: its letters times the multiplier below.
 - A clean word (no wrong key pressed while typing it) adds 1 to the combo.
-- A typo drops the combo to the start of the tier below: 63 goes to 25, 30 to 10, 12 to 0. One slip at combo 90 costs a tier and keeps the run alive, which played better than a full reset over a long boss fight.
-- An attack that hits you and isn't blocked breaks the combo to 0.
+- Combo protection (Gid, 28 Nov 2026): a typo, a wrong word or a fizzled spell drops the combo to the floor below it. The floors are 0, 10, 25, 50, 75, 100, 150, 200 and every 100 after that (`Combat.COMBO_FLOORS`, one list in combo.js). 99 goes to 75, 75 to 50, 60 to 50, 30 to 25, 12 to 10, 10 to 0, 230 to 200. One slip never throws away a long run.
+- An attack that hits you and isn't blocked drops it two floors: 99 to 50, 75 to 25, 12 to 0.
+- Sentinel's Unbreakable and the spells that keep the combo (quantum split, combo shield, safe mode) work as before. A Ghost's tiers come sooner but the floors stay where they are. A mode can pass its own list as `Combat.create({ floors })`; none does yet.
+- `node tools/net/combo-test.js` checks these.
 
 Art's combo levels (25 Nov 2026). Each has its own colour, which runs through the shot, the combo box, the word block and the level track; reaching one shows "<NAME> PROTOCOL ACTIVATED".
 
@@ -39,7 +41,7 @@ Art's combo levels (25 Nov 2026). Each has its own colour, which runs through th
 
 Damage multiplier for a word = tier x accuracy x speed x buffs, capped at 20 (x6 over the old top tier of x2.5, kept in proportion for x8).
 
-Boss HP in each mode is multiplied by `Combat.HP_SCALE` to keep fights as long as before: World Boss x1.5 (1,500,000 HP), Boss Rush x1.3, Superboss x1.1, party x1. Superboss and party were matched with their balance tools; the World Boss has none and takes the middle of a combo walk (1.2x the damage at 93% clean words, 1.3x to 1.9x at 96% to 99%). Duels keep their own x3.5 cap, so they barely change.
+Boss HP in each mode is multiplied by `Combat.HP_SCALE` to keep fights as long as before: World Boss x2.6 (2,600,000 HP), Boss Rush x1.3, Superboss x1.5, party x1. When the combo floors came in (28 Nov 2026) the Superboss went from x1.1 to x1.5, matched with `tools/superboss/balance.js` (dial-speed wins 185 s before and after, 146 s and 143 s with `INLINE=1`). Party and Boss Rush moved 3% or less on their tools and stayed. The World Boss has no fight tool: `node tools/net/combo-walk.js` gives the floors 1.6x to 2.1x the combo damage of the old tier rule over a 300 to 600 word session at 93% to 97% clean words, so it went from x1.5 to x2.6. Duels keep their own x3.5 cap; with the floors the faster typist's win rate didn't go up (`tools/net/balance.js`).
 
 - Accuracy: `0.6 + 0.4 * acc^4` over the last 60 keys. 100% gives x1, 95% x0.93, 90% x0.86, 80% x0.76.
 - Speed: from x1 at 40 wpm to x1.3 at 180 wpm or faster, measured on the word itself.
@@ -51,7 +53,7 @@ The mode applies its own multipliers after these. The world boss adds the weak p
 
 ## Spells
 
-At combo 10, 25, 50 and then every 25, two or three spell words are offered (two at combo 10). The offer lasts 15 seconds. Typing one in full with no typo casts it, and the rest of the offer goes. A typo while typing it makes it fizzle: the offer stays and the combo drops a tier like any typo. A new combo point replaces an open offer. One spell in each offer is from the highest rarity unlocked, and the words in one offer start with different letters.
+At combo 10, 25, 50 and then every 25, two or three spell words are offered (two at combo 10). The offer lasts 15 seconds. Typing one in full with no typo casts it, and the rest of the offer goes. A typo while typing it makes it fizzle: the offer stays and the combo drops a floor like any typo. A new combo point replaces an open offer. One spell in each offer is from the highest rarity unlocked, and the words in one offer start with different letters.
 
 | Spell | Rarity | What it does |
 |---|---|---|
@@ -89,8 +91,8 @@ const me = Combat.create({
 me.key(ok)                                   // every key press, for accuracy
 me.word({ letters, clean, ms, useCrit })      // a word that hit -> { amount, mult, parts, tier, combo, pierce, crit }
                                               // letters 0 counts it toward the combo with no damage (a block word)
-me.miss(reason)                               // a wrong word -> drops a tier unless quantum split saves it
-me.hurt(kind)                                 // an attack reached the player -> { blocked } (safe mode, kernel panic) or the combo breaks
+me.miss(reason)                               // a wrong word -> one floor down unless quantum split saves it
+me.hurt(kind)                                 // an attack reached the player -> { blocked } (safe mode, kernel panic) or two floors down
 me.cast(text, { clean, shield })              // null if text isn't an offered spell, { fizzled, spell } on a typo,
                                               // or { spell, hits: [{ at, power, amount, mult }], total, effect, pierce, combo }
 me.matchOffer(prefix)                         // the offered spell whose word starts with prefix
