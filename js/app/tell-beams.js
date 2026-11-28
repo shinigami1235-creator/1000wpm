@@ -12,6 +12,8 @@
 //                                                 taper the radius at the target as a share of w, t seconds
 //   tb.end()                                      hides the beams that weren't set this frame
 //   tb.dispose()
+// { calm: true } (Reduce flashing, the default) runs the pulses at half speed and under half strength, so no
+// point on a beam swings bright and dark faster than about once a second.
 // Colours are pushed past 1 so the game's bloom (threshold 0.78) picks up the core.
 window.TellBeams = (() => {
   function create(THREE, opts = {}) {
@@ -20,7 +22,7 @@ window.TellBeams = (() => {
     const aK = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aK', aK);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uCol: { value: new THREE.Color(opts.color || '#ff4d5e').multiplyScalar(2.2) }, uHot: { value: new THREE.Color('#ffd8dc').multiplyScalar(1.8) }, uT: { value: 0 } },
+      uniforms: { uCol: { value: new THREE.Color(opts.color || '#ff4d5e').multiplyScalar(2.2) }, uHot: { value: new THREE.Color('#ffd8dc').multiplyScalar(1.8) }, uT: { value: 0 }, uPulse: { value: opts.calm ? 0.45 : 1.1 }, uSpd: { value: opts.calm ? 1.1 : 2.4 } },
       // aK: brightness, length in metres, taper, phase
       vertexShader: `attribute vec4 aK; varying float vU; varying float vF; varying float vK; varying float vL; varying float vPh;
         void main(){
@@ -30,7 +32,7 @@ window.TellBeams = (() => {
           vF = abs(dot(n, normalize(cameraPosition - w.xyz)));
           vU = position.y; vK = aK.x; vL = aK.y; vPh = aK.w;
           gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform vec3 uCol; uniform vec3 uHot; uniform float uT; varying float vU; varying float vF; varying float vK; varying float vL; varying float vPh;
+      fragmentShader: `uniform vec3 uCol; uniform vec3 uHot; uniform float uT; uniform float uPulse; uniform float uSpd; varying float vU; varying float vF; varying float vK; varying float vL; varying float vPh;
         void main(){
           // soft round section: bright down the middle, gone at the silhouette
           float core = pow(vF, 1.6);
@@ -38,8 +40,8 @@ window.TellBeams = (() => {
           float along = mix(1.25, 0.6, smoothstep(0.0, 0.45, vU)) + 0.5 * smoothstep(0.7, 1.0, vU);
           along *= smoothstep(0.0, 0.025, vU) * (1.0 - smoothstep(0.97, 1.0, vU));
           // pulses every 2.2 m running from the source to the target
-          float pulse = smoothstep(0.78, 1.0, fract(vU * vL / 2.2 - uT * 2.4 + vPh));
-          float a = vK * along * (0.85 * core + 1.1 * pulse * core);
+          float pulse = smoothstep(0.78, 1.0, fract(vU * vL / 2.2 - uT * uSpd + vPh));
+          float a = vK * along * (0.85 * core + uPulse * pulse * core);
           vec3 c = mix(uCol, uHot, min(1.0, pulse * core * 0.8 + pow(core, 6.0) * 0.35 + 0.6 * smoothstep(0.7, 1.0, vU)));
           gl_FragColor = vec4(c * a, a); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,

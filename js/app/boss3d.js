@@ -1741,7 +1741,7 @@ window.BossScene = (() => {
         const a = sightGeo.attributes.position.array;
         a[0] = anchorHead.x; a[1] = anchorHead.y - 1.2; a[2] = anchorHead.z; a[3] = p.x; a[4] = p.y; a[5] = p.z;
         sightGeo.attributes.position.needsUpdate = true;
-        sightMat.opacity = (0.25 + 0.65 * u) * (u > 0.75 && !reduce ? 0.55 + 0.45 * Math.sin(t * 38) : 1);
+        sightMat.opacity = (0.25 + 0.65 * u) * (u > 0.75 && !reduce ? (calm ? 1 : 0.55 + 0.45 * Math.sin(t * 38)) : 1);   // no flicker with Reduce flashing
         // (aim beams: the sight runs from the visor, where the shot comes from, to the bot)
         if (sightTell && kit) sightTell.set(visorAt(v3), p, { k: sightMat.opacity, w: 0.06 + 0.04 * u, taper: 0.5, t });
         sightRing.position.copy(p); sightRing.quaternion.copy(camera.quaternion);
@@ -2048,8 +2048,8 @@ window.BossScene = (() => {
     const guide = new THREE.LineSegments(guideGeo, guideMat); guide.frustumCulled = false; scene.add(guide);
     // ---- aim beams (wb-threads, 29 Nov 2026): the grab's four talon prongs round its target, and the
     // lock-on's sight from the visor; js/app/tell-beams.js
-    const grabTell = window.TellBeams ? TellBeams.create(THREE, { max: 4, color: '#ff4d5e' }) : null;
-    const sightTell = window.TellBeams ? TellBeams.create(THREE, { max: 1, color: '#ff5a6e' }) : null;
+    const grabTell = window.TellBeams ? TellBeams.create(THREE, { max: 4, color: '#ff4d5e', calm }) : null;
+    const sightTell = window.TellBeams ? TellBeams.create(THREE, { max: 1, color: '#ff5a6e', calm }) : null;
     if (grabTell) scene.add(grabTell.mesh);
     if (sightTell) scene.add(sightTell.mesh);
     // ---- end aim beams
@@ -2152,14 +2152,27 @@ window.BossScene = (() => {
           // through the wind-up. They were lines from the claw to the squad, which from the fight camera
           // always ran down the raised arm and through the body, so they read as stray threads on the model
           if (after < 0 && !x.cut && w > 0.15 && grabTell) {
-            const tk = (0.45 + 0.75 * w) * clamp((w - 0.15) / 0.2, 0, 1) * (w > 0.8 && !reduce ? 0.6 + 0.4 * Math.sin(t * 36) : 1);
-            const R = 5.6 - 2.6 * ease(w), cy = ta.y + 2.1;
+            // the last fifth flickers fast; with Reduce flashing on (the default) it brightens steadily instead,
+            // with no flicker at all: the prongs closing in already say it's about to land (29 Nov 2026)
+            const end = w > 0.8 ? (calm ? 1 + 0.2 * smooth((w - 0.8) / 0.2) : 0.6 + 0.4 * Math.sin(t * 36)) : 1;
+            const tk = (0.45 + 0.75 * w) * clamp((w - 0.15) / 0.2, 0, 1) * end;
+            // a flank squad: lift the X with its bots when they fly high (it sat round their feet), never lower than
+            // for your own squad, so the bottom prongs stay off the floor
+            let cy = ta.y + 2.1, zs = 0;
+            if (x.side && flight) {
+              let n = 0; mvA.set(0, 0, 0);
+              for (const i of flight.members[x.side]) if (i < ONSCREEN && !flight.isDown(i)) { mvA.add(raidPos[i]); n++; }
+              if (n) { mvA.multiplyScalar(1 / n); cy = clamp(mvA.y - 0.3, 2.1, 4); }
+              zs = camera.position.distanceTo(v2.copy(ta).setY(cy));
+            }
+            // far off, the prongs get thicker, not wider: a wider X reached into the boss when it stood behind them
+            const R = 5.6 - 2.6 * ease(w), pw = clamp(zs / 20, 1, 1.6);
             v1.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
             for (let k = 0; k < 4; k++) {
               const a = k * Math.PI / 2 + Math.PI / 4 + (reduce ? 0 : 0.18 * Math.sin(t * 2.2)), cx = Math.cos(a), sy = Math.sin(a);
               mvB.copy(ta).addScaledVector(v1, cx * R).setY(cy + sy * R * 0.8);
               mvC.copy(ta).addScaledVector(v1, cx * R * 0.45).setY(cy + sy * R * 0.45 * 0.8);
-              grabTell.set(mvB, mvC, { k: tk, w: 0.24 + 0.08 * w, taper: 0.06, t });
+              grabTell.set(mvB, mvC, { k: tk, w: (0.24 + 0.08 * w) * pw, taper: 0.06, t });
             }
           }
           // the crush: red arcs crackle in the closed claw for half a second after it lands
@@ -3599,7 +3612,7 @@ window.BossScene = (() => {
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
     return { faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
-      dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
+      dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }
 
   return { mount };
