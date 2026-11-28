@@ -19,6 +19,10 @@
 //   WorldBossNet.sendAddKill(addId, word)   -> Promise<{ ok }> an add destroyed
 //   WorldBossNet.sendResist(faceoffId, word) -> Promise<{ ok, power, need, mine }> a resistance word in a beam face-off;
 //                                                the words come in the order of e.words, each raider from the start
+//   WorldBossNet.sendLeave({ reason })      -> void             your bot left the raid: 'battery' (it ran flat) or 'idle'
+//                                                (no keys for 55 s, so the boss shot it out). Each client decides this for
+//                                                its own player (js/app/battery.js) and sends it like any player event;
+//                                                the server stops counting the player and tells the raid with a 'leave' event
 //   WorldBossNet.onState(fn)              -> unsubscribe      fn(state), a few times a second
 //   WorldBossNet.onHit(fn)                -> unsubscribe      fn(hit) for every hit on the boss
 //   WorldBossNet.onEvent(fn)              -> unsubscribe      fn(event) for raid events
@@ -32,7 +36,8 @@
 //          raiders: [{ id, name, damage, blocks, you }] }   raiders sorted by damage, highest first
 // hit:   { id, name, letters, dmg, kind: 'word' | 'return' | 'block' | 'add' | 'spell', crit, weak, shield, at, you, tier, spell, color }
 // event: { type: 'phase' | 'shieldUp' | 'shieldBreak' | 'chargeUp' | 'broken' | 'adds' | 'addDown' | 'impact' | 'team' | 'defeat'
-//          | 'faceoffStart' | 'faceoff', ... }
+//          | 'faceoffStart' | 'faceoff' | 'leave', ... }
+//   leave: { id, name, reason: 'battery' | 'idle' } a raider's bot left the raid (sendLeave)
 //   faceoff: { id, win, power, need, margin, dmg, you } once, when a beam face-off resolves (state.fo carries the live power)
 //   team: { tier: 'hardened' | 'overclock' | 'root', up, by } when the team firewall crosses 50, 75 or 100
 //
@@ -389,6 +394,7 @@ window.WorldBossNet = (() => {
         me = { id: 'you', name: (who && who.name) || 'You' };
         st = load() || fresh();
         if (!st.raiders.find(r => r.id === 'you')) st.raiders.push({ id: 'you', name: me.name, damage: 0, blocks: 0 });
+        delete st.raiders.find(r => r.id === 'you').out;   // battery: joining again brings you back in
         simInit(); plans = {}; lastTick = 0;
         clearInterval(timer);
         timer = setInterval(tick, 50);
@@ -431,6 +437,12 @@ window.WorldBossNet = (() => {
         const ok = word === want;
         if (ok) b.ok++; else b.bad++;
         return { ok, power: foPower(), need: st.fo.need, mine: R.resistPower(b.ok, b.bad) };
+      },
+      // battery (imp/battery): your bot is out; the demo marks you out of the raid and tells everyone
+      sendLeave(opt) {
+        const r = st && st.raiders.find(x => x.id === 'you'); if (!r) return;
+        r.out = (opt && opt.reason) || 'left';
+        eventSubs.forEach(f => f({ type: 'leave', id: 'you', name: nameOf(r), reason: r.out }));
       },
       async sendAddKill(id, word) {
         const t = now();
@@ -504,6 +516,7 @@ window.WorldBossNet = (() => {
     sendReturn: (id, word) => impl.sendReturn(id, word),
     sendAddKill: (id, word) => impl.sendAddKill(id, word),
     sendResist: (id, word) => (impl.sendResist ? impl.sendResist(id, word) : Promise.resolve({ ok: false })),
+    sendLeave: opt => { if (impl.sendLeave) impl.sendLeave(opt); },
     onState: fn => impl.onState(fn),
     onHit: fn => impl.onHit(fn),
     onEvent: fn => impl.onEvent(fn),

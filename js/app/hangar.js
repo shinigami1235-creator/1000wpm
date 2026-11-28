@@ -47,6 +47,7 @@ Router.register('hangar', (() => {
         <section class="hg-view" aria-label="Your bot">
           <div class="hg-stage" data-stage></div>
           <div class="hg-name" data-name></div>
+          <div class="hg-rep-tag" data-reptag hidden></div>
           <div class="hg-info" data-info></div>
           <div class="hg-viewbar">
             <button type="button" class="hg-chip" data-spin title="Turntable">Turntable</button>
@@ -56,9 +57,10 @@ Router.register('hangar', (() => {
         <section class="panel hg-panel" aria-labelledby="hg-h">
           <div class="ph" id="hg-h">// HANGAR</div>
           <div class="hg-bots" role="group" aria-label="Bot" data-bots>
-            ${Object.entries(BotKit.BOTS).map(([id, b]) => `<button type="button" data-bot="${id}"><b>${esc(b.name)}</b><span>${esc(b.role)}</span></button>`).join('')}
+            ${Object.entries(BotKit.BOTS).map(([id, b]) => `<button type="button" data-bot="${id}"><b>${esc(b.name)}</b><span>${esc(b.role)}</span>${batCard(id)}</button>`).join('')}
           </div>
           <p class="hg-fight" data-fight></p>
+          <div class="hg-bat" data-bat></div>
           <div class="hg-tabs" role="tablist" data-tabs>${TABS.map(([t]) => `<button type="button" role="tab" data-tab="${t}">${t}</button>`).join('')}</div>
           <div class="hg-pane" data-pane></div>
           <div class="hg-buy" data-buy hidden></div>
@@ -118,8 +120,30 @@ Router.register('hangar', (() => {
       if (e.target.matches('[data-wear]')) { L.wear = e.target.value / 100; stage && stage.build(); }
       if (e.target.matches('[data-nm]')) { L.name = e.target.value.replace(/[^a-z0-9 _-]/gi, '').slice(0, 12); q('[data-name]').textContent = L.name; }
     });
+    // ---- battery (imp/battery): the repair buttons, the test switch and a refresh a second ----
+    if (window.Battery) {
+      const bat = q('[data-bat]');
+      Battery.wire(bat, kind => { paintBat(); voice(kind === 'rush' ? 'heart' : 'happy'); stage && stage.tryFace('happy'); });
+      // the test switch, like Test coins in the shop: REMOVE BEFORE LAUNCH
+      bat.addEventListener('click', e => { if (e.target.closest('[data-bat-test]')) { Battery.refill(Battery.ids()); paintBat(); voice('whirr'); } });
+      batTimer = setInterval(() => { if (!el) return; if (Battery.refresh(el)) paintBat(); }, 1000);
+    }
     paint();
     start();
+  }
+  // ---- battery (imp/battery) ----
+  let batTimer = 0;
+  const batCard = id => (window.Battery ? `<em class="bat-l">${Battery.cell(Battery.info(id), 'bat-sm')}<span data-bat-short="${id}">${esc(Battery.short(Battery.info(id)))}</span></em>` : '');
+  function paintBat() {
+    if (!el || !window.Battery) return;
+    const id = store.active, i = Battery.info(id), box = el.querySelector('[data-bat]');
+    el.querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('rep', Battery.info(b.dataset.bot).locked));
+    box.innerHTML = `<div class="hg-bat-top"><span class="label">World Boss battery</span>${Battery.cell(i, 'bat-lg')}<b>${i.exempt ? '' : Math.round(i.level * 100) + '%'}</b></div>
+      ${Battery.panel(id)}
+      <button type="button" class="btn out sm hg-bat-test" data-bat-test>Test: refill every battery</button>`;
+    const tag = el.querySelector('[data-reptag]');
+    tag.hidden = !i.locked;
+    if (i.locked) tag.innerHTML = 'Undergoing repairs <span>// shield recharging</span>';
   }
 
   // a card: the part's picture, its name and its price or a tick when it's on
@@ -181,6 +205,7 @@ Router.register('hangar', (() => {
     // parts you're trying on and don't own yet: a Buy button for each
     const lk = BotKit.locked(L), buy = q('[data-buy]');
     buy.hidden = !lk.length;
+    paintBat();
     buy.innerHTML = lk.length ? `<div class="hg-buyrow">${lk.map(it => `<button type="button" class="btn" data-buyid="${esc(it.id)}">Buy ${esc(it.name)} ${price(it)}</button>`).join('')}</div><p class="hg-hint" data-buymsg></p>` : '';
   }
 
@@ -374,6 +399,6 @@ Router.register('hangar', (() => {
     el.querySelector('[data-spin]').classList.toggle('on', auto);
   }
 
-  function unmount() { if (stage) stage.stop(); stage = null; el = null; if (window.IdleAudio) IdleAudio.stop(); }
+  function unmount() { clearInterval(batTimer); if (stage) stage.stop(); stage = null; el = null; if (window.IdleAudio) IdleAudio.stop(); }
   return { title: 'Hangar', mount, unmount };
 })());

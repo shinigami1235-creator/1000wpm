@@ -132,6 +132,7 @@ Router.register('boss', (() => {
       squad.on('up', e => { if (scene) scene.act(opId(e.who), 'up'); if (el && e.who.you) pushFeed({ text: "You're back up", cls: 'you' }); }),
       squad.on('heal', e => { if (scene) scene.act(opId(e.by), 'heal'); if (!el) return; if (e.by.you) pop(`+${e.amount}`, 'green'); else if (e.who.you) pushFeed({ text: `${e.by.name} healed you for ${e.amount}`, cls: 'you' }); }),
     );
+    squadOffs.push(squad.on('hit', e => batHit(e)));   // battery: a hit on your bot costs charge
   }
 
   function resetFight() {
@@ -183,6 +184,7 @@ Router.register('boss', (() => {
             <div><dt>Phases</dt><dd>${NPH()}</dd></div>
           </dl>
           <ol class="wb-cover-phases">${R.PHASES.slice(0, NPH()).map(ph => `<li>${esc(ph.name)}</li>`).join('')}</ol>
+          ${tr ? '' : '<div class="wb-bat" data-k="bat"></div>'}
           <div class="wb-cover-live" data-k="clive" hidden>
             <span class="wb-cover-tag">Raid in progress</span>
             <span class="wb-cover-ph" data-k="cph"></span>
@@ -193,13 +195,14 @@ Router.register('boss', (() => {
           ${tr ? '<a class="wb-cover-alt" href="#/boss">Skip to the real raid</a>' : '<a class="wb-cover-alt" href="#/boss/training">First time? Try the training raid</a>'}
         </div>
       </section>`;
-    const go = () => { if (started || !el) return; coverOff(); A.unlock(); begin(); };
+    const go = () => { if (started || !el || !batCanJoin()) return; coverOff(); A.unlock(); begin(); };   // battery: a bot under repair can't join
     const key = e => { if (e.key === 'Enter' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); go(); } };
     const btn = el.querySelector('[data-k="join"]');
     btn.addEventListener('click', go);
     document.addEventListener('keydown', key);
     coverOff = () => document.removeEventListener('keydown', key);
     if (matchMedia('(pointer: fine)').matches) btn.focus({ preventScroll: true });
+    if (!tr) batCoverWire();   // battery: the raid bot, its cell and the switcher
     // Art's attack state: when a fight is already running, the cover shows it live
     if (!tr) WorldBossNet.peek().then(p => {
       if (!el || started || !p || p.defeatedAt || p.hp >= p.maxHp) return;
@@ -256,6 +259,7 @@ Router.register('boss', (() => {
           <div class="wb-break" data-k="brk" hidden><span>Break the punch</span><div class="wb-break-bar"><i data-k="brkfill"></i></div><b data-k="brkt"></b></div>
           <div class="wb-lbox" data-k="lbox" aria-hidden="true"></div>
           <div class="wb-lives" data-k="lives" role="img" aria-label="Integrity"></div>
+          <div class="wb-hbat" data-k="hbat" role="img" hidden></div>
           <div class="wb-labels" data-k="labels" aria-hidden="true"></div>
           <div class="wb-ntags" data-k="ntags" aria-hidden="true"></div>
           <ol class="wb-cards" data-k="cards" aria-label="Raid feed"></ol>
@@ -414,6 +418,7 @@ Router.register('boss', (() => {
     timers.push(setInterval(paintFeed, 300));
     timers.push(setInterval(tick, 100));
     debugHook();
+    batBegin(); batHook();   // battery
   }
 
   // ---------- the 3-second countdown after Join ----------
@@ -454,6 +459,7 @@ Router.register('boss', (() => {
   function retarget() { target = { stack: true }; }
   function onChar(ch) {
     if (!st || st.defeatedAt || counting()) return;
+    if (batKey()) return;   // battery: resets the idle clock; nothing to type once your bot is out
     const t = performance.now();
     lastKeyAt = now();
     if (now() < lockUntil) return;
@@ -474,6 +480,7 @@ Router.register('boss', (() => {
     renderQueue();
   }
   function onBack(whole) {
+    if (batKey()) return;   // battery
     if (!typed) return;
     typed = whole ? '' : typed.slice(0, -1);
     if (!typed) target = null; else retarget();
@@ -481,7 +488,7 @@ Router.register('boss', (() => {
     paintChips(true);
   }
   function submit() {
-    if (!typed || !st || st.defeatedAt) return;
+    if (!typed || !st || st.defeatedAt || batOut) return;
     if (foSaved && tags[0] && tags[0].kind === 'resist') { foSubmit(); return; }
     sess.keys++;                      // the space
     const t = now();
@@ -1029,11 +1036,12 @@ Router.register('boss', (() => {
   // ---------- attacks on the shared clock ----------
   function tick() {
     if (!el || !st) return;
+    batTick();   // battery: drain, low warnings, the idle clock
     if (chg && performance.now() - chg.last > CHARGE_IDLE) releaseCharge();
     const t = now();
     if (me) me.tick();
-    if (squad && !st.defeatedAt) squad.tick(t, st.phase || 0);
-    const isDown = !!(squad && squad.down());
+    if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
+    const isDown = !!(squad && squad.down()) || !!batOut;   // battery: once your bot is out, nothing reaches you
     const evs = R.eventsAt(st, t, 800 + Math.max(0, ...Object.values(grace)));
     const list = squad ? squad.targets(t) : [];
     for (const e of evs) {
@@ -1242,12 +1250,13 @@ Router.register('boss', (() => {
   function paintSquad(t) {
     const box = q('squad'); if (!box || !squad) return;
     const ms = squad.members();
-    const key = ms.map(m => [m.hp, m.down, m.lockUntil ? Math.ceil((m.lockUntil - t) / 500) : 0, m.down ? Math.ceil((m.downUntil - t) / 1000) : 0].join(',')).join('|');
+    const key = ms.map(m => [m.hp, m.down, m.lockUntil ? Math.ceil((m.lockUntil - t) / 500) : 0, m.down ? Math.ceil((m.downUntil - t) / 1000) : 0].join(',')).join('|') + (batOut ? 'out' : '');
     if (key !== squadKey) {
       squadKey = key;
       box.innerHTML = `<h2 class="wb-sqh">Squad</h2>` + ms.map(m => {
         const pct = Math.round(100 * m.hp / m.max);
-        const state = m.down ? `Down ${Math.max(0, Math.ceil((m.downUntil - t) / 1000))}s`
+        const state = m.you && batOut ? 'Out of the raid'   // battery
+          : m.down ? `Down ${Math.max(0, Math.ceil((m.downUntil - t) / 1000))}s`
           : m.lockUntil ? `Locked on ${Math.max(0, (m.lockUntil - t) / 1000).toFixed(1)}s`
           : m.you && m.recruit ? 'Recruit shield' : `${m.hp} / ${m.max}`;
         return `<div class="wb-op${m.you ? ' you' : ''}${m.down ? ' down' : ''}${m.lockUntil ? ' locked' : ''}${pct < 35 ? ' low' : ''}">
@@ -2097,6 +2106,253 @@ Router.register('boss', (() => {
     list.forEach(f => f());
   }
 
+  // =====================================================================================================
+  // ---------- battery (imp/battery, Art and Gid 28-29 Nov 2026; js/app/battery.js) ----------
+  // Your bot's battery drains while you raid and with each hit you take. At 0% it flies out of the raid
+  // and goes under repair. Typing nothing for 45 s (pauses, menus, the scoreboard, the countdown and the
+  // result don't count) brings a 10 s warning while the boss locks on; then it shoots the bot out and the
+  // battery drops to 0. Training raids, Art's account and streamer mode have neither. The cover shows the
+  // raid bot's battery and lets you switch to a charged bot. This block is the only battery code in boss.js
+  // apart from one-line calls marked "battery" in cover, begin, the key handlers, tick, makeSquad and unmount.
+  // =====================================================================================================
+  let batId = null, batLast = 0, batHud = '', idleT = null, idleEl = null, aimEl = null, idleSec = -1;
+  let batOut = null, outEl = null, batT = 0, autoJoin = false, batHold = false;
+  const BAT = () => window.Battery || null;
+  const botName = id => (window.BotKit && BotKit.BOTS[id] ? BotKit.BOTS[id].name : 'Your bot');
+  // the bot buttons on the cover and the lockout: a cell and the % or the repair countdown on each
+  function botBtns(sel, only) {
+    const Bt = BAT();
+    return Object.keys(BotKit.BOTS).filter(b => !only || only(b)).map(b => {
+      const j = Bt.info(b);
+      return `<button type="button" data-rbot="${b}" class="${b === sel ? 'on' : ''}${j.locked ? ' rep' : ''}" aria-pressed="${b === sel}"><b>${esc(botName(b))}</b>${Bt.cell(j, 'bat-sm')}<span data-bat-short="${b}">${esc(Bt.short(j))}</span></button>`;
+    }).join('');
+  }
+  // ---- the cover ----
+  function batCover() {
+    const Bt = BAT(), box = q('bat'), join = q('join');
+    if (!Bt || !box || !window.BotKit) return;
+    const id = Bt.raidBotId(), i = Bt.info(id);
+    if (i.exempt) {
+      box.innerHTML = `<div class="wb-bat-me">Raiding with <b>${esc(botName(id))}</b><span class="wb-bat-pct">No battery use</span></div>`;
+      join.disabled = false; return;
+    }
+    box.innerHTML = `<div class="wb-bat-me">Raiding with <b>${esc(botName(id))}</b>${Bt.cell(i, 'bat-lg')}<span class="wb-bat-pct" data-bat-line="${id}">${esc(Bt.status(i))}</span></div>
+      <div class="wb-bots" role="group" aria-label="Raid with" data-k="rbots">${botBtns(id)}</div>
+      ${i.locked ? Bt.panel(id) : ''}`;
+    join.disabled = i.locked;
+  }
+  function batCoverWire() {
+    const Bt = BAT(), box = q('bat');
+    if (!Bt || !box) return;
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-rbot]'); if (!b) return;
+      Bt.setRaidBot(b.dataset.rbot); batCover(); TT.click(true);
+      const j = q('join'); if (j && !j.disabled && matchMedia('(pointer: fine)').matches) j.focus({ preventScroll: true });
+    });
+    Bt.wire(box, () => { batCover(); sfx('blockOk'); });
+    clearInterval(batT);
+    batT = setInterval(() => { if (!el || started) return clearInterval(batT); if (Bt.refresh(q('bat'))) batCover(); }, 1000);
+    batCover();
+    // Rejoin after a lockout: straight back in with the bot just picked or repaired
+    if (autoJoin) { autoJoin = false; if (!q('join').disabled) setTimeout(() => { const j = q('join'); if (j && !started) j.click(); }, 50); }
+  }
+  const batCanJoin = () => { const Bt = BAT(); return !Bt || !window.BotKit || !Bt.info(Bt.raidBotId()).locked; };
+  // ---- the raid ----
+  function batBegin() {
+    const Bt = BAT();
+    batOut = null; idleSec = -1; batHud = ''; batLast = performance.now();
+    batId = Bt && !training && !Bt.exempt() && window.BotKit ? Bt.raidBotId() : null;
+    if (batId) Bt.start(batId);
+    idleT = Bt && !training && !Bt.exempt() ? Bt.idle() : null;
+    batPaint(true);
+  }
+  // any key: the idle clock starts over, and a warning in progress is dodged
+  function batKey() {
+    if (batOut) return true;
+    if (idleT && idleT.key()) { idleWarn(false); if (scene) scene.act('you', 'dodge'); }
+    return false;
+  }
+  function batTick() {
+    const pn = performance.now(), dt = Math.min(1000, pn - batLast); batLast = pn;
+    if (batOut) { if (!outEl && pn >= batOut.showAt) { record(false); payOwed(); outShow(); } return; }   // the lockout, on the game clock
+    if (!BAT() || !started || batHold) return;
+    // raid time: not the countdown, the result, a hidden tab or the Esc menu
+    const live = !counting() && st && !st.defeatedAt && !document.hidden && !(window.GameGuard && GameGuard.open());
+    if (batId && live) {
+      const r = BAT().drain(dt);
+      if (r && r.empty) { eject('battery'); return; }
+      if (r && r.warn) batWarn(r.warn);
+    }
+    if (idleT) {
+      const d = q('drawer'), r = idleT.step(dt, live && !(d && d.classList.contains('open')), !!foE);
+      if (r === 'warn') idleWarn(true);
+      else if (r === 'knock') { eject('idle'); return; }
+      if (idleT.state() === 'warn') idlePaint();
+    }
+    batPaint(false);
+  }
+  // a hit that reached your bot costs charge (squad 'hit' events for you)
+  function batHit(e) {
+    if (!batId || batOut || !e.who.you || e.shielded) return;
+    const r = BAT().hit();
+    if (r && r.empty) eject('battery');
+    else if (r && r.warn) batWarn(r.warn);
+    batPaint(false);
+  }
+  // the compact cell beside the integrity pips
+  function batPaint(force) {
+    const n = q('hbat'); if (!n) return;
+    if (!batId) { n.hidden = true; return; }
+    const i = BAT().info(batId), pc = BAT().pct(i), k = `${pc}${i.low}${i.crit}`;
+    if (!force && k === batHud) return;
+    batHud = k; n.hidden = false;
+    n.classList.toggle('low', i.low && !i.crit); n.classList.toggle('crit', i.crit);
+    const say = n.querySelector('.wb-hbat-say');
+    n.innerHTML = `${BAT().cell(i, 'bat-sm')}<span>${pc}%</span>`;
+    if (say) n.append(say); else n.insertAdjacentHTML('beforeend', '<span class="wb-hbat-say" aria-live="polite"></span>');
+    n.setAttribute('aria-label', `Battery ${pc}%`);
+  }
+  function batWarn(w) {
+    const n = q('hbat'), i = BAT().info(batId), mins = Math.max(1, Math.round(i.minutes));
+    const text = w <= 0.05 ? `Battery ${Math.round(w * 100)}%: about ${mins} min` : `Battery low: ${Math.round(w * 100)}%`;
+    batPaint(true);
+    if (n) { const s = n.querySelector('.wb-hbat-say'); s.textContent = text; n.classList.add('say'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('say'), 4000); }
+    pushFeed({ text: `${botName(batId)}'s battery is at ${Math.round(w * 100)}%. About ${mins} min of raiding left`, cls: 'alert' });
+    batSfx(w <= 0.05 ? 'crit' : 'low');
+  }
+  // ---- the idle warning: a lock-on band at the top of the arena and a reticle on your bot ----
+  function idleWarn(on) {
+    if (!on) { if (idleEl) idleEl.remove(); if (aimEl) aimEl.remove(); idleEl = aimEl = null; idleSec = -1; return; }
+    const stage = q('stage'); if (!stage) return;
+    idleWarn(false);
+    const ms = idleT.left();
+    idleEl = document.createElement('div'); idleEl.className = 'wb-idle'; idleEl.setAttribute('role', 'alert');
+    idleEl.innerHTML = `<b>Idle: the boss is locking on</b><em>${Math.ceil(ms / 1000)}</em><i><i style="width:100%"></i></i><span>Type to stay in the raid</span>`;
+    aimEl = document.createElement('div'); aimEl.className = 'wb-idle-aim'; aimEl.setAttribute('aria-hidden', 'true');
+    stage.append(idleEl, aimEl);
+    if (scene) scene.lock('you', ms);
+    sfx('warn'); sfx('windup', Math.min(2.5, ms / 1000));
+    pushFeed({ text: `${NAME} is locking on to ${botName(batId)}. Type to stay in the raid`, cls: 'alert' });
+    idlePaint();
+  }
+  const aimV = { x: 0, y: 0 };
+  function idlePaint() {
+    if (!idleEl) return;
+    const ms = idleT.left(), s = Math.ceil(ms / 1000), total = BAT().TUNE.idleWarnMs;
+    const em = idleEl.querySelector('em'); if (em.textContent !== String(s)) em.textContent = String(s);
+    idleEl.querySelector('i i').style.width = (100 * ms / total).toFixed(1) + '%';
+    if (s !== idleSec) { idleSec = s; if (s <= 3 && s > 0) sfx('warn'); }
+    const p = scene && scene.screen('you', aimV);
+    if (aimEl) { aimEl.hidden = !p; if (p) { aimEl.style.left = p.x + 'px'; aimEl.style.top = p.y + 'px'; } }
+  }
+  // ---- leaving the raid: the battery ran out (why 'battery') or the boss shot you out (why 'idle') ----
+  function eject(why) {
+    if (batOut) return;
+    const ranFor = sess ? Math.round((performance.now() - sess.at) / 60000) : 0;
+    batOut = { why, ranFor, showAt: performance.now() + (why === 'idle' ? 2200 : 3000) };
+    idleWarn(false);
+    if (batId) { if (why === 'idle') BAT().knockout(batId); else BAT().stop(); }
+    if (WorldBossNet.sendLeave) WorldBossNet.sendLeave({ reason: why });
+    tr('eject', why);
+    // no more typing: the stack closes like at the end of a fight
+    mech = []; target = null; typed = ''; soon = [];
+    spellT.forEach(clearTimeout); spellT = [];
+    if (me) me.closeOffer('out');
+    el.querySelector('.boss-type').classList.add('is-done');
+    q('stage').classList.add('bat-out');
+    paintChips(true); renderQueue();
+    for (const n of labels.values()) n.remove();
+    labels.clear();
+    if (scene && scene.eject) scene.eject(why === 'idle' ? 'knock' : 'drain');
+    if (why === 'idle') { sfx('blockFail'); sfx('impact', false); flashTint(); pop('KNOCKED OUT', 'red'); }
+    else { batSfx('down'); setTimeout(() => batSfx('lift'), 1000); pop('BATTERY EMPTY', 'red'); }
+    pushFeed({ text: why === 'idle' ? `${NAME} shot ${botName(batId)} out of the raid` : `${botName(batId)} ran out of charge and left the raid`, cls: 'alert' });
+    batPaint(true);
+    GameGuard.stop();
+  }
+  function outShow() {
+    const Bt = BAT(); if (!el || !batOut || !Bt) return;
+    if (!outEl) { outEl = document.createElement('div'); outEl.className = 'wb-out'; outEl.setAttribute('role', 'dialog'); outEl.setAttribute('aria-modal', 'true'); outEl.setAttribute('aria-labelledby', 'wb-out-h'); el.append(outEl); outWire(); }
+    const id = batId, i = Bt.info(id), nm = esc(botName(id));
+    const others = Object.keys(BotKit.BOTS).filter(b => b !== id && !Bt.info(b).locked);
+    outEl.innerHTML = `<div class="wb-out-card">
+      <small>${batOut.why === 'idle' ? 'Knocked out for idling' : 'Battery empty'}</small>
+      <h2 id="wb-out-h">${nm} left the raid</h2>
+      <p>${batOut.why === 'idle' ? `No keys for ${Math.round((Bt.TUNE.idleMs + Bt.TUNE.idleWarnMs) / 1000)} seconds, so ${esc(NAME)} shot ${nm} out. Its battery is at 0%.` : `${nm} ran out of charge${batOut.ranFor ? ` after ${batOut.ranFor} min` : ''}.`}</p>
+      ${Bt.panel(id, { big: true })}
+      ${i.locked ? '' : `<div class="wb-out-row"><button type="button" class="btn" data-k="rejoin">Rejoin with ${nm}</button></div>`}
+      ${others.length ? `<div class="wb-out-alt"><span class="label">Raid with a charged bot</span><div class="wb-bots" data-k="obots">${botBtns(null, b => others.includes(b))}</div></div>` : ''}
+      <div class="wb-out-row"><a class="btn out" href="#/hangar">Hangar</a><a class="btn out" href="#/play">Other modes</a></div>
+    </div>`;
+    const f = outEl.querySelector('[data-k="rejoin"]') || outEl.querySelector('[data-bat-rush]');
+    if (f && matchMedia('(pointer: fine)').matches) f.focus({ preventScroll: true });
+  }
+  function outWire() {
+    const Bt = BAT();
+    Bt.wire(outEl, () => { sfx('blockOk'); outShow(); });
+    outEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-rbot]');
+      if (b) Bt.setRaidBot(b.dataset.rbot);
+      if (b || e.target.closest('[data-k="rejoin"]')) { autoJoin = true; Router.reload(); }
+    });
+    timers.push(setInterval(() => { if (outEl && Bt.refresh(outEl)) outShow(); }, 1000));
+  }
+  function batEnd() {
+    clearInterval(batT); batT = 0;
+    if (batId && BAT() && !batOut) BAT().stop();
+    idleWarn(false);
+    batId = null; idleT = null; outEl = null; batOut = null;
+  }
+  // sounds made here, through the boss's effects bus: a low-battery chirp, a power-down and the thrusters
+  function batSfx(kind) {
+    if (!A || !A.on || !A.out) return;
+    let o; try { o = A.out(); } catch (e) { return; }
+    const ac = o && o.ac, bus = o && o.bus; if (!ac || !bus) return;
+    const t = ac.currentTime + 0.01, g = ac.createGain(); g.connect(bus); g.gain.value = 0;
+    const tone = (type, f0, f1, at, len, vol) => {
+      const os = ac.createOscillator(), v = ac.createGain(); os.type = type;
+      os.frequency.setValueAtTime(f0, at); if (f1 !== f0) os.frequency.exponentialRampToValueAtTime(f1, at + len);
+      v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(vol, at + 0.008); v.gain.setValueAtTime(vol, at + len * 0.7); v.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      os.connect(v).connect(g); os.start(at); os.stop(at + len + 0.05);
+    };
+    g.gain.setValueAtTime(1, t);
+    if (kind === 'low') { tone('square', 988, 988, t, 0.09, 0.05); tone('square', 740, 740, t + 0.13, 0.12, 0.05); }
+    else if (kind === 'crit') { for (let k = 0; k < 3; k++) tone('square', 740, 740, t + k * 0.11, 0.07, 0.055); }
+    else if (kind === 'down') {
+      // the power failing: a falling whine through a closing filter, with a stutter
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(180, t + 1.2);
+      lp.connect(g); g.disconnect(); g.connect(bus);
+      const os = ac.createOscillator(), v = ac.createGain(); os.type = 'sawtooth';
+      os.frequency.setValueAtTime(620, t); os.frequency.exponentialRampToValueAtTime(48, t + 1.2);
+      v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.09, t + 0.03);
+      for (let k = 1; k < 6; k++) v.gain.setValueAtTime(k % 2 ? 0.02 : 0.08, t + 0.12 * k + 0.2);
+      v.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+      os.connect(v).connect(lp); os.start(t); os.stop(t + 1.3);
+    } else if (kind === 'lift') {
+      // thrusters: filtered noise that swells and climbs away
+      const len = 1.6, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * len), ac.sampleRate), d = buf.getChannelData(0);
+      for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(2400, t + len);
+      const v = ac.createGain(); v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.11, t + 0.35); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(bp).connect(v).connect(g); src.start(t); src.stop(t + len);
+    }
+    setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 2200);
+  }
+  // tests: window._wb.bat
+  function batHook() {
+    if (!window._wb) return;
+    window._wb.bat = {
+      id: () => batId, info: () => batId && BAT().info(batId), out: () => batOut && { ...batOut },
+      idle: () => idleT && { state: idleT.state(), ms: idleT.idleMs(), left: idleT.left() },
+      // move the idle clock on, as if nothing was typed for ms
+      hold: on => { batHold = !!on; },   // stops the drain and the idle clock (captures)
+      idleFor: ms => { if (idleT) { const r = idleT.step(ms, true, false); if (r === 'warn') idleWarn(true); if (r === 'knock') eject('idle'); } },
+      drain: ms => { if (!batId) return null; const r = BAT().drain(ms); if (r && r.empty) eject('battery'); else if (r && r.warn) batWarn(r.warn); batPaint(true); return r; },
+      eject,
+    };
+  }
+
   function debugHook() {
     window._wb = {
       squad: () => squad,
@@ -2139,6 +2395,7 @@ Router.register('boss', (() => {
   }
 
   function unmount() {
+    batEnd();   // battery: the raid stops draining and the bot starts recharging
     GameGuard.stop();
     if (coverOff) { coverOff(); coverOff = null; }
     if (!started) { el = null; WorldBossNet.use(WorldBossNet.LocalDemo); return; }

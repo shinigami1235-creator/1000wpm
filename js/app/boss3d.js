@@ -79,6 +79,7 @@ window.BossScene = (() => {
       crew: list => { pending.crew = list; if (impl) impl.crew(list); },
       act: (who, kind, by) => impl && impl.act(who, kind, by),
       lock: (who, ms) => impl && impl.lock(who, ms),
+      eject: kind => impl && impl.eject(kind),   // battery: your bot leaves the raid, 'knock' (idled out) or 'drain'
       sideAttack: (k, kind, outcome) => impl && impl.sideAttack(k, kind, outcome),   // test hook
       press: (k, s) => impl && impl.press(k, s),   // test hook: hold the boss close to your squad
       faceoffPower: (k, word) => impl && impl.faceoffPower(k, word),   // the raid's power over what it needs, live
@@ -749,7 +750,8 @@ window.BossScene = (() => {
     const crowdCol = new THREE.Color(), crowdTint = [];
     function addOp(id, preset, slot) {
       let op;
-      if (BOT) { const b = id === 'you' ? BotKit.mine() : BotKit.random(id); op = BotKit.actor(TH, b.id, b.look, { scale: 0.78 }); }
+      // battery: you raid with the bot picked on the entry (js/app/battery.js), else your division's
+      if (BOT) { const b = id === 'you' ? BotKit.mine(window.Battery && Battery.raidBotId ? Battery.raidBotId() : undefined) : BotKit.random(id); op = BotKit.actor(TH, b.id, b.look, { scale: 0.78 }); }
       else { op = Operator.create(TH, preset, { lite: id !== 'you' }); op.group.scale.setScalar(OPS); }   // full detail for you only
       op.group.rotation.y = Math.PI;
       scene.add(op.group);
@@ -802,6 +804,7 @@ window.BossScene = (() => {
         const p = raidPos[c.slot];
         c.op.group.position.set(p.x, BOT ? p.y - BotKit.HOVER : 0, p.z);
         if (flight) { flight.spinOf(c.slot, t, spn); c.op.group.rotation.set(spn[0], faceBoss(p), spn[1], 'YXZ'); }
+        if (ej && c.id === 'you') { ejectPose(c, t, dt); continue; }   // battery: your bot is leaving the raid
         // mates keep typing; you type while your words are landing
         if (c.id !== 'you' && t - c.typeAt > 1.6 && Math.random() < dt * 2) c.typeAt = t;
         const dn = c.down || (flight && flight.isDown(c.slot));
@@ -1762,6 +1765,78 @@ window.BossScene = (() => {
         bubble.scale.setScalar(1.9 + (hu > 0 ? 0.8 * hu / 0.35 : 0.08 * Math.sin(t * 9)));
         bubbleMat.opacity = hu > 0 ? 0.9 * (1 - hu / 0.35) : Math.min(0.55, (t - cv.coverAt) * 3);
       }
+    }
+    // ---------- battery (imp/battery): your bot leaves the raid (js/app/battery.js, boss.js eject) ----------
+    //   eject('knock')  idled out: the boss's lock-on shot, a heavy one, hits your bot; a held frame, a red
+    //                   flash, sparks and a ring, then it's thrown up and sideways out of the arena, tumbling,
+    //                   trailing sparks, and gone after 1.7 s
+    //   eject('drain')  the battery ran out: its glow stutters and dies, it sinks with an X on its screen and
+    //                   sparks spitting; then its thrusters catch and it climbs out of the arena, gone after 3.1 s
+    let ej = null;
+    const ejP = new V(), ejD = new V(), ejS = new V(), ejA = new V(), ejCol = new THREE.Color(), ORANGE = C('#ff8a3d', 1.6);
+    function eject(kind) {
+      const c = crew.find(x => x.id === 'you'); if (!c || ej) return;
+      const t = nowS(), g = c.op.group;
+      ej = { kind, t0: t, from: g.position.clone(), glow: c.op.bot && c.op.bot.glowMat ? c.op.bot.glowMat.color.clone() : null, last: t };
+      // thrown away from the boss and to the side it was already on, so it never flies into the lens
+      ejD.set(g.position.x - root.position.x, 0, g.position.z - root.position.z).normalize();
+      ejS.set(ejD.z, 0, -ejD.x); if (g.position.x < 0 === ejS.x > 0) ejS.negate();
+      ej.dir = ejS.clone().multiplyScalar(0.85).addScaledVector(ejD, 0.35).normalize();
+      for (const l of locks) if (l.slot === RAID) l.fired = true;   // the lock-on's own shot is this one
+      ejA.copy(g.position).setY(g.position.y + BotKit.HOVER);
+      if (kind === 'knock') {
+        zapAt = t; zapFrom.copy(anchorHead); zapTo.copy(ejA);
+        // a white core inside a red bloom, sparks three ways, a ring on the floor and one round the bot
+        flare(ejA, RED, 9, 0.34, canFlash() ? 1.5 : 0.6); flare(ejA, WHITE, 5, 0.14, canFlash() ? 1.6 : 0.6);
+        burst(ejA, 80, 16, RED, 1.3, 8); burst(ejA, 46, 13, WHITE, 1.5, 10); burst(ejA, 34, 9, ORANGE, 1.1, 6);
+        wave(v1.copy(ejA).setY(0.2), 0.4, 10, 0.8, RED, 0.95); wave(v2.copy(ejA), 0.3, 5, 0.35, WHITE, 0.9);
+        lightPulse(ejA, RED, 1.4);
+        shake = Math.max(shake, 1.0); stopUntil = Math.max(stopUntil, performance.now() + 140);
+        if (!reduce) slowUntil = Math.max(slowUntil, performance.now() + 320);
+      } else {
+        burst(ejA, 24, 5, AMBER, 0.8, 9);
+        flare(ejA, AMBER, 2.5, 0.2, canFlash() ? 0.8 : 0.4);
+      }
+    }
+    function ejectPose(c, t, dt) {
+      const g = c.op.group, u = t - ej.t0, H = BotKit.HOVER;
+      let anim = 'defeat';
+      if (ej.kind === 'knock') {
+        // a held frame, then the throw: up and out along dir, tumbling
+        const k = Math.max(0, u - 0.12), e = 1 - Math.exp(-k * 2.2);   // fast off the hit, easing as it flies
+        ejP.copy(ej.from).addScaledVector(ej.dir, 15 * e);
+        ejP.y = ej.from.y + 9 * e + 2.2 * k * k;
+        g.position.copy(ejP);
+        g.rotation.set(-k * 6, g.rotation.y + k * 1.5, k * 4.5 * (ej.dir.x > 0 ? -1 : 1), 'YXZ');
+        if (k > 0 && t - ej.last > 0.03) { ej.last = t; ejA.copy(g.position).setY(g.position.y + H); burst(ejA, 3, 2.5, Math.random() < 0.5 ? RED : ORANGE, 0.3, 2); }
+        if (u > 2.0) g.visible = false;
+      } else {
+        // the power fails (0 to 1.1 s), then the thrusters lift it away (to 3.1 s)
+        const sag = Math.min(1, u / 1.1);
+        ejP.copy(ej.from); ejP.y -= 1.0 * (1 - (1 - sag) * (1 - sag));
+        if (u < 1.1) {
+          ejP.x += (Math.random() - 0.5) * 0.08 * sag; ejP.z += (Math.random() - 0.5) * 0.08 * sag;
+          if (t - ej.last > 0.09 && Math.random() < 0.6) { ej.last = t; ejA.copy(ejP).setY(ejP.y + H); burst(ejA, 4, 3, Math.random() < 0.5 ? AMBER : WHITE, 0.9, 10); }
+          g.rotation.x += 0.35 * sag;
+        } else {
+          const k = u - 1.1;
+          if (!ej.lift) { ej.lift = true; ejA.copy(ejP).setY(0.15); wave(ejA, 0.3, 5, 0.6, CYAN, 0.7); burst(v1.copy(ejP).setY(ejP.y + H - 0.6), 30, 8, CYAN, -0.6, 2); }
+          ejP.y += 2.2 * k + 4.5 * k * k; ejP.addScaledVector(ej.dir, 1.6 * k * k);
+          g.rotation.x += 0.35 * Math.max(0, 1 - k * 1.5);
+          if (t - ej.last > 0.035) { ej.last = t; ejA.copy(ejP).setY(ejP.y + H - 0.7); burst(ejA, 3, 4, Math.random() < 0.6 ? CYAN : WHITE, -1.4, -2); }
+          anim = 'idle';
+        }
+        g.position.copy(ejP);
+        // the glow stutters and dies, and comes back dim on the thrusters
+        if (ej.glow && c.op.bot.glowMat) {
+          const f = u < 1.1 ? (Math.random() < 0.35 + 0.5 * sag ? 0.08 : 1 - sag * 0.6) : 0.45 + 0.1 * Math.sin(t * 30);
+          c.op.bot.glowMat.color.copy(ej.glow).multiplyScalar(f);
+        }
+        if (u > 3.1) g.visible = false;
+      }
+      youRing.material.opacity = Math.max(0, 0.9 * (1 - u / 0.8));
+      c.op.play(anim);
+      c.op.update(dt);
     }
     // ---------- Syntax Error's new attacks (Gid, 28 Nov 2026: "more actions and attacks that are properly animated") ----------
     // Four more block attacks, each with its own wind-up, telegraph, strike, effects and sound. They are
@@ -3576,7 +3651,7 @@ window.BossScene = (() => {
     applyPal(1);
     // for tests: where the raid's bots are, the target zone's centre, who is down
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
-    return { faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
+    return { eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
       dbg: () => ({ THREE, scene, camera, renderer, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }
