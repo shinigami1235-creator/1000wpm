@@ -226,7 +226,7 @@
   B.panel = (id, o = {}) => {
     const i = B.info(id), p = B.price(id), left = B.adsLeft();
     if (i.exempt) return `<div class="bat-rep ex" data-bat-id="${esc(id)}"><p class="bat-rep-h"><b>No battery use</b> on this account</p></div>`;
-    const head = i.locked ? '<b>Undergoing repairs</b> // shield recharging' : i.level >= 1 ? '<b>Fully charged</b>' : '<b>Charging</b>';
+    const head = i.locked ? '<b>Undergoing repairs</b> <span>// shield recharging</span>' : i.level >= 1 ? '<b>Fully charged</b>' : '<b>Charging</b>';
     const times = i.locked ? `Ready in <b data-bat-ready>${clock(i.readyIn)}</b> · full in <span data-bat-full>${clock(i.fullIn)}</span>`
       : i.level < 1 ? `Full in <b data-bat-full>${clock(i.fullIn)}</b> · <span data-bat-min>${Math.floor(i.minutes)}</span> min of raiding now` : `<span data-bat-min>${Math.floor(i.minutes)}</span> min of raiding`;
     const x = v => `x${+v.toFixed(2)}`;

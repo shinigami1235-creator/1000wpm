@@ -1783,7 +1783,11 @@ window.BossScene = (() => {
       ejS.set(ejD.z, 0, -ejD.x); if (g.position.x < 0 === ejS.x > 0) ejS.negate();
       ej.dir = ejS.clone().multiplyScalar(0.85).addScaledVector(ejD, 0.35).normalize();
       for (const l of locks) if (l.slot === RAID) l.fired = true;   // the lock-on's own shot is this one
-      ejA.copy(g.position).setY(g.position.y + BotKit.HOVER);
+      ejA.copy(g.position).setY(g.position.y + BotKit.HOVER); ejLook.copy(ejA);
+      tB.copy(root.position).sub(g.position).setY(0).normalize(); ej.side = clearSide(raidPos[RAID]);
+      // a cut to your bot for the whole exit; it's out of the fight, so nothing it must answer is coming
+      if (dirShots && !dirShots.ejectKnock) Object.assign(dirShots, ejectShots());
+      play(kind === 'knock' ? 'ejectKnock' : 'ejectDrain');
       if (kind === 'knock') {
         zapAt = t; zapFrom.copy(anchorHead); zapTo.copy(ejA);
         // a white core inside a red bloom, sparks three ways, a ring on the floor and one round the bot
@@ -1797,6 +1801,22 @@ window.BossScene = (() => {
         burst(ejA, 24, 5, AMBER, 0.8, 9);
         flare(ejA, AMBER, 2.5, 0.2, canFlash() ? 0.8 : 0.4);
       }
+    }
+    // the two exit shots: in front of your bot on the raid's side for the knock, so it's thrown across the
+    // frame with the boss behind it; close and side on for the power failure, tilting up as it lifts away
+    const ejLook = new V(), ejO = new V();
+    function ejectShots() {
+      const base = () => { tB.set(root.position.x - ej.from.x, 0, root.position.z - ej.from.z).normalize(); return ejO.copy(ej.from).setY(ej.from.y + BotKit.HOVER); };
+      return {
+        ejectKnock: { pri: 4, duringThreat: true, parts: [P((u, o, l) => {
+          if (!ej) return; const y = base(), sd = ej.dir.x * tB.z - ej.dir.z * tB.x > 0 ? -1 : 1;
+          o.copy(y).addScaledVector(tB, -9 - 1.5 * u); o.x += tB.z * sd * 3; o.z -= tB.x * sd * 3; o.y = y.y + 1.6 + 1.2 * u;
+          l.copy(y).lerp(ejLook, 0.55).lerp(anchorCore, 0.12); }, { len: 1.9, slow: 0.45, cut: 1, omega: 7, fov: 46, face: 1 })] },
+        ejectDrain: { pri: 4, duringThreat: true, parts: [P((u, o, l) => {
+          if (!ej) return; const y = base(), sd = ej.side || 1;
+          o.copy(y).addScaledVector(tB, -6); o.x += tB.z * sd * 1.8; o.z -= tB.x * sd * 1.8; o.y = y.y + 0.5 + Math.max(0, ejLook.y - y.y) * 0.5;
+          l.copy(ejLook); l.y += 0.2; }, { len: 3.0, cut: 1, omega: 9, fov: 42, face: 1 })] },
+      };
     }
     function ejectPose(c, t, dt) {
       const g = c.op.group, u = t - ej.t0, H = BotKit.HOVER;
@@ -1816,14 +1836,16 @@ window.BossScene = (() => {
         ejP.copy(ej.from); ejP.y -= 1.0 * (1 - (1 - sag) * (1 - sag));
         if (u < 1.1) {
           ejP.x += (Math.random() - 0.5) * 0.08 * sag; ejP.z += (Math.random() - 0.5) * 0.08 * sag;
-          if (t - ej.last > 0.09 && Math.random() < 0.6) { ej.last = t; ejA.copy(ejP).setY(ejP.y + H); burst(ejA, 4, 3, Math.random() < 0.5 ? AMBER : WHITE, 0.9, 10); }
+          // shorting out: crackles of white and amber, bigger as it dies
+          if (t - ej.last > 0.07 && Math.random() < 0.7) { ej.last = t; ejA.copy(ejP).setY(ejP.y + H + (Math.random() - 0.3) * 0.8); burst(ejA, 6 + Math.round(8 * sag), 3 + 3 * sag, Math.random() < 0.5 ? AMBER : WHITE, 0.9, 10); if (Math.random() < 0.3) flare(ejA, AMBER, 1.2, 0.08, canFlash() ? 0.7 : 0.3); }
           g.rotation.x += 0.35 * sag;
         } else {
           const k = u - 1.1;
           if (!ej.lift) { ej.lift = true; ejA.copy(ejP).setY(0.15); wave(ejA, 0.3, 5, 0.6, CYAN, 0.7); burst(v1.copy(ejP).setY(ejP.y + H - 0.6), 30, 8, CYAN, -0.6, 2); }
-          ejP.y += 2.2 * k + 4.5 * k * k; ejP.addScaledVector(ej.dir, 1.6 * k * k);
+          ejP.y += 1.4 * k + 2.6 * k * k; ejP.addScaledVector(ej.dir, 1.2 * k * k);
           g.rotation.x += 0.35 * Math.max(0, 1 - k * 1.5);
-          if (t - ej.last > 0.035) { ej.last = t; ejA.copy(ejP).setY(ejP.y + H - 0.7); burst(ejA, 3, 4, Math.random() < 0.6 ? CYAN : WHITE, -1.4, -2); }
+          // thruster fire under it
+          if (t - ej.last > 0.03) { ej.last = t; ejA.copy(ejP).setY(ejP.y + H - 0.75); burst(ejA, 7, 5, Math.random() < 0.6 ? CYAN : WHITE, -1.6, -2); flare(ejA, CYAN, 1.4, 0.06, 0.5); }
           anim = 'idle';
         }
         g.position.copy(ejP);
@@ -1834,6 +1856,7 @@ window.BossScene = (() => {
         }
         if (u > 3.1) g.visible = false;
       }
+      ejLook.copy(g.position).setY(g.position.y + H);
       youRing.material.opacity = Math.max(0, 0.9 * (1 - u / 0.8));
       c.op.play(anim);
       c.op.update(dt);

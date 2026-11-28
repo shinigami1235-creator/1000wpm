@@ -274,6 +274,16 @@ The client is never trusted with damage, HP or a result. It sends only keys (`ma
 - Other players' wpm isn't shown on the duel page or the player card, only their MMR. Their wpm is on their profile.
 - Art's duels are a ghost on his 204 wpm race pace (the same shape `TT.paceTimes` gives his race ghost), labelled Ghost, with a fixed rating of 2400. No recorded run of Art exists in the site yet. `NetBot.ART_TAPE = [ms between keys]` replaces the pace with a real key log once one is recorded.
 
+## World Boss battery (js/app/battery.js)
+
+Each bot has a battery for the World Boss (Art and Gid, 28-29 Nov 2026). It's a session limit, not a power: it changes how long a bot can raid, never damage, HP, spells or words.
+
+- **Numbers** (`Battery.TUNE`): a capacity-1 battery empties in 33 minutes of raid time, and each hit that reaches the bot costs 0.5% more, so a normal raid (about 0.6 hits a minute) lasts about 30 minutes and a sloppy one (3 a minute) about 22. It recharges 0 to full in 2 hours of real time while the bot isn't raiding. A bot that ran flat is under repair until it's back to 30% (36 minutes). Capacity is the bot's own (`BotKit.BOTS[id].battery`, 1) plus its bought armour set (+25% Vigil and Sovereign, +50% Ember Warden) plus the best battery cell owned (`REWARDS.shop.battery`, +25% or +50%); recharge time doesn't change with it.
+- **Rush repair**: `300 x (1 - charge) x 1.5^n` coins, rounded up to 5, at least 20, where n is the paid repairs that day; n resets at the player's local midnight. The price is shown before buying. **Ads**: +40%, three a day (ADS.md).
+- **Idle knockout**: no keys for 45 seconds of raid time (a pause, the Esc menu, the scoreboard, a hidden tab, the countdown and the result don't count) shows a 10-second warning while the boss locks on; a key cancels it. Then the boss shoots the bot out and its battery drops to 0. A beam face-off holds the shot until it ends. Each client decides this for its own player and sends `WorldBossNet.sendLeave({ reason: 'idle' })`; running flat sends `{ reason: 'battery' }`. The server answers with a `leave` event to the raid and stops counting that player.
+- **Exempt**: Art's account (`profile.art`) and streamer mode (`profile.streamer`, or `wpm-streamer` set on the device) use no battery and are never idled out. Training raids don't drain.
+- **Server**: the battery is kept on the device until the server exists. Then the server owns it per account and bot: it stores `{ charge, at, repairing }`, drains it from its own record of the player's raid time and hits, grants the rush repair (taking the coins) and the ad charge, and won't let a bot under repair join a raid. The client keeps showing what the server sends; `Battery.create(env)` takes the clock and storage as arguments, so the same file can run there.
+
 ## Bots
 
 - Bots are labelled Bot everywhere a name appears: lists, lobbies, chat, the arena and the end screens. Art's simulated matches are labelled Ghost.

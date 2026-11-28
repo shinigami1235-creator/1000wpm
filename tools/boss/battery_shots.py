@@ -29,7 +29,7 @@ def seed(raid='orbit', active='orbit'):
 def shot(page, name, w):
     # the game clock nearly stops while the (slow, software-rendered) screenshot is taken, so a moment stays put
     hide(page)
-    S = page.evaluate('window.__S'); speed(page, 0.01)
+    S = page.evaluate('window.__S'); speed(page, 0.002)
     page.screenshot(path=os.path.join(OUT, f'{name}_{w}.png'), timeout=180000)
     speed(page, S)
     print('  saved', name, w, flush=True)
@@ -61,7 +61,7 @@ with sync_playwright() as p:
             if want('idle'):
                 page.keyboard.type('a', delay=50)   # the idle clock starts over here
                 page.evaluate('_wb.bat.hold(true); _wb.bat.idleFor(45000)')
-                speed(page, 0.25); game_wait(page, 0.6); shot(page, 'idle-warn', w)
+                speed(page, 0.1); game_wait(page, 0.6); shot(page, 'idle-warn', w)
                 page.evaluate('_wb.bat.idleFor(7000)'); game_wait(page, 0.3); shot(page, 'idle-warn-late', w)
                 page.evaluate('_wb.bat.idleFor(3000)')
                 marks = [0.06, 0.3, 0.7, 1.3]
@@ -71,7 +71,7 @@ with sync_playwright() as p:
                 if w < 700: page.evaluate("document.querySelector('.wb-out-card').scrollTop = 400"); time.sleep(0.4); shot(page, 'lockout-idle-scrolled', w)
             if want('drain') and not want('idle'):
                 page.keyboard.type('a', delay=50)
-                speed(page, 0.25)
+                speed(page, 0.1)
                 page.evaluate('_wb.bat.drain(Battery.TUNE.raidMin * 60000)')
                 marks = [0.4, 0.9, 1.4, 1.9, 2.5]
                 for k, gs in enumerate(marks):

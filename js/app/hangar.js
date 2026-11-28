@@ -9,6 +9,8 @@
 // under the options, and it stays off your bot in fights until it's bought.
 // The Orb tab (28 Nov 2026) picks the orb your bot charges as you type in Duel and Party; while it's open the
 // bot types a word into it on a loop (BotFighter.orbDemo in js/app/bot-fighter.js), so you see it charge and fire.
+// Each bot shows its World Boss battery (js/app/battery.js, 29 Nov 2026): a cell on its card, and under the bots the
+// battery block with the repair screen (rush repair, the ad placeholder) and a test switch that refills every battery.
 Router.register('hangar', (() => {
   const KEY = 'wpm-bot', IDLE_AFTER = 3;
   const GLOWS = ['theme', '#8cff58', '#5cc8ff', '#ffb000', '#b48cff', '#ff7ad9', '#3effc8', '#f4f4f4', '#ff8a3d'];
@@ -126,7 +128,8 @@ Router.register('hangar', (() => {
       Battery.wire(bat, kind => { paintBat(); voice(kind === 'rush' ? 'heart' : 'happy'); stage && stage.tryFace('happy'); });
       // the test switch, like Test coins in the shop: REMOVE BEFORE LAUNCH
       bat.addEventListener('click', e => { if (e.target.closest('[data-bat-test]')) { Battery.refill(Battery.ids()); paintBat(); voice('whirr'); } });
-      batTimer = setInterval(() => { if (!el) return; if (Battery.refresh(el)) paintBat(); }, 1000);
+      // a bot under repair shows its Offline face on the stand
+      batTimer = setInterval(() => { if (!el) return; if (Battery.refresh(el)) paintBat(); if (stage && Battery.info(store.active).locked) stage.tryFace('x'); }, 1000);
     }
     paint();
     start();
