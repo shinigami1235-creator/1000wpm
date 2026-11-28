@@ -1712,7 +1712,7 @@ window.BossScene = (() => {
           if (t < l.h - 0.3) l.at.copy(p);
           if (l.outcome === 'dodge' && !l.rolled && t >= l.h - 0.28 && flight) { l.rolled = true; flight.roll(l.slot, t); const dc = crew.find(x => x.slot === l.slot); if (dc) dc.op.once('dodge'); if (l.slot === RAID) play('dodge'); }
           if (t >= l.h) {
-            l.fired = true; zapAt = t; zapFrom.copy(anchorHead);
+            l.fired = true; zapAt = t; if (sightTell && kit) visorAt(zapFrom); else zapFrom.copy(anchorHead);   // (aim beams: from the visor)
             if (l.outcome === 'cover') {
               // into the shield: it stops short and splashes
               zapTo.copy(p).lerp(root.position, 0.16); zapTo.y = p.y;
@@ -1735,16 +1735,20 @@ window.BossScene = (() => {
       // the sight line on the nearest lock-on
       const l = shown && !shown.fired ? shown : null;
       sight.visible = sightRing.visible = !!l;
+      if (sightTell) { if (kit) sight.visible = false; sightTell.begin(); }
       if (l) {
         const p = raidPos[l.slot], u = clamp((t - l.t0) / (l.h - l.t0), 0, 1);
         const a = sightGeo.attributes.position.array;
         a[0] = anchorHead.x; a[1] = anchorHead.y - 1.2; a[2] = anchorHead.z; a[3] = p.x; a[4] = p.y; a[5] = p.z;
         sightGeo.attributes.position.needsUpdate = true;
         sightMat.opacity = (0.25 + 0.65 * u) * (u > 0.75 && !reduce ? 0.55 + 0.45 * Math.sin(t * 38) : 1);
+        // (aim beams: the sight runs from the visor, where the shot comes from, to the bot)
+        if (sightTell && kit) sightTell.set(visorAt(v3), p, { k: sightMat.opacity, w: 0.06 + 0.04 * u, taper: 0.5, t });
         sightRing.position.copy(p); sightRing.quaternion.copy(camera.quaternion);
         sightRing.scale.setScalar(2.4 - 1.3 * ease(u)); sightRing.rotateZ(t * 3);
         sightRing.material.opacity = 0.4 + 0.5 * u;
       }
+      if (sightTell) sightTell.end();
       // the shot: a quick thick beam that thins out
       const zu = (t - zapAt) / 0.28;
       zap.visible = zu >= 0 && zu < 1;
@@ -2042,6 +2046,13 @@ window.BossScene = (() => {
     const guideGeo = keep(new THREE.BufferGeometry()); guideGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12 * 6), 3).setUsage(THREE.DynamicDrawUsage));
     const guideMat = keep(new THREE.LineBasicMaterial({ color: C('#ff4d5e', 2.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     const guide = new THREE.LineSegments(guideGeo, guideMat); guide.frustumCulled = false; scene.add(guide);
+    // ---- aim beams (wb-threads, 29 Nov 2026): the grab's four talon prongs round its target, and the
+    // lock-on's sight from the visor; js/app/tell-beams.js
+    const grabTell = window.TellBeams ? TellBeams.create(THREE, { max: 4, color: '#ff4d5e' }) : null;
+    const sightTell = window.TellBeams ? TellBeams.create(THREE, { max: 1, color: '#ff5a6e' }) : null;
+    if (grabTell) scene.add(grabTell.mesh);
+    if (sightTell) scene.add(sightTell.mesh);
+    // ---- end aim beams
     // the scan line's beam from the visor, and the hot spot where it touches the floor
     const scanMat = keep(new THREE.MeshBasicMaterial({ color: C('#ff4a3a', 2.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     const scanBeam = new THREE.Mesh(keep(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true)), scanMat); scanBeam.visible = false; scene.add(scanBeam);
@@ -2069,6 +2080,7 @@ window.BossScene = (() => {
       const line = (a, b) => { if (gi >= 12) return; ga.set([a.x, a.y, a.z, b.x, b.y, b.z], gi * 6); gi++; };
       let gOp = 0;
       liftY = 0; headSweep = 0;
+      if (grabTell) grabTell.begin();
       for (const x of evs) {
         if (x.type !== 'slam' || !MOVE_KINDS.has(x.kind) || dead) continue;
         const w = clamp((t - x.s) / Math.max(0.3, x.h - x.s), 0, 1), after = t - x.h, cutk = x.cut ? 0 : 1;
@@ -2136,11 +2148,19 @@ window.BossScene = (() => {
             rainMesh.setMatrixAt(rn++, m4);
           }
         } else if (x.kind === 'grab') {
-          // lines from the open talons to the squad through the wind-up
-          if (after < 0 && !x.cut && w > 0.15) {
-            kit.fists[1].at.getWorldPosition(mvA);
-            for (let k = 0; k < 4; k++) { mvB.copy(mvA).add(v1.set((k - 1.5) * 0.9, -0.8 + (k % 2) * 0.6, 0.4)); mvC.copy(ta).add(v2.set((k - 1.5) * 0.7, 1.2, 0)); line(mvB, mvC); }
-            gOp = Math.max(gOp, (0.15 + 0.6 * w) * (w > 0.8 && !reduce ? 0.55 + 0.45 * Math.sin(t * 36) : 1));
+          // (aim beams, wb-threads) four talon prongs in an X round the target, facing the camera, close in
+          // through the wind-up. They were lines from the claw to the squad, which from the fight camera
+          // always ran down the raised arm and through the body, so they read as stray threads on the model
+          if (after < 0 && !x.cut && w > 0.15 && grabTell) {
+            const tk = (0.45 + 0.75 * w) * clamp((w - 0.15) / 0.2, 0, 1) * (w > 0.8 && !reduce ? 0.6 + 0.4 * Math.sin(t * 36) : 1);
+            const R = 5.6 - 2.6 * ease(w), cy = ta.y + 2.1;
+            v1.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+            for (let k = 0; k < 4; k++) {
+              const a = k * Math.PI / 2 + Math.PI / 4 + (reduce ? 0 : 0.18 * Math.sin(t * 2.2)), cx = Math.cos(a), sy = Math.sin(a);
+              mvB.copy(ta).addScaledVector(v1, cx * R).setY(cy + sy * R * 0.8);
+              mvC.copy(ta).addScaledVector(v1, cx * R * 0.45).setY(cy + sy * R * 0.45 * 0.8);
+              grabTell.set(mvB, mvC, { k: tk, w: 0.24 + 0.08 * w, taper: 0.06, t });
+            }
           }
           // the crush: red arcs crackle in the closed claw for half a second after it lands
           if (after > 0 && after < 0.6 && !x.cut && kit.arcs && !reduce && Math.random() < 0.7) {
@@ -2149,6 +2169,7 @@ window.BossScene = (() => {
           }
         }
       }
+      if (grabTell) grabTell.end();
       for (let i = gi; i < 12; i++) ga.fill(0, i * 6, i * 6 + 6);
       guideGeo.attributes.position.needsUpdate = true; guideGeo.setDrawRange(0, gi * 2);
       guideMat.opacity = gOp; guide.visible = gi > 0 && gOp > 0.01;
@@ -3578,7 +3599,7 @@ window.BossScene = (() => {
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
     return { faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
-      dbg: () => ({ THREE, scene, camera, renderer, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
+      dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }
 
   return { mount };
