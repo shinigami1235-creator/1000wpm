@@ -1242,6 +1242,34 @@ window.DuelScene = (() => {
     }
     const runeTex = own(new THREE.CanvasTexture(runeCv));
     const runes = [0, 1].map(() => { const m = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }))); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 3; scene.add(m); return { m, t: 9, col: new THREE.Color() }; });
+    // ---------- Showdown's own spell effects (js/app/duel-spellfx.js) ----------
+    // Gid, 28 Nov 2026: "The glitch blade and other effects aren't flashy enough... you get to see them with that oomph
+    // and hit." Showdown's spells are drawn by DuelSpellFx at the bots' size, and every hit is sold here: an impact frame
+    // (the arena inverted or blown white for two frames), hitstop, a punch-in and a shake sized by the spell's power.
+    let ifr = 0, spunch = 0;
+    const sdAx = { a: STG.a, n: STG.n };
+    function impactFrame(kind) {
+      if (reduce || warming || !canFlash()) return;
+      ifr = 2;
+      renderer.domElement.style.filter = kind === 'invert' ? 'invert(1) hue-rotate(180deg) contrast(1.35)' : 'brightness(1.9) contrast(1.7) saturate(0.55)';
+    }
+    const sx = BOTS && window.DuelSpellFx ? DuelSpellFx.create(THREE, scene, camera, {
+      reduce, floor: arena ? 0.36 : 0.05,
+      chest: (i, out) => chest(i, out), head: (i, out) => headOf(i, out), feet: (i, out) => feetOf(i, out), muzzle: (i, out) => muzzleOf(i, out),
+      bf: i => F[i].bf, side: i => (i ? -1 : 1), axis: () => sdAx,
+      land: i => { if (sdQ[i].length) sdHit(i); },
+      hurt: (i, name, o = {}) => { const f = F[i]; if (f.bf && !f.ko) f.bf.hurt(name, { side: (f.hurtSide = -(f.hurtSide || 1)), ...o }); },
+      react: (i, kind, power) => react(i, kind, power),
+      smoke: (at, n, speed, o) => smoke(at, n, speed, o),
+      juice: {
+        stop: ms => { if (!reduce) stopUntil = Math.max(stopUntil, clockMs() + ms); },
+        shake: k => { if (!reduce) shake = Math.max(shake, k); },
+        punch: k => { if (!reduce) spunch = Math.max(spunch, k); },
+        frame: impactFrame,
+        light: k => { hitLightK = Math.max(hitLightK, Math.min(6, k)); },
+      },
+      sfx: (name, k, side) => xs(name, k, side),
+    }) : null;
     // A spell (Gid, 28 Nov 2026: "proper effects and animation when landing a hit on the enemy, not just
     // a close-up of the caster"): the caster rises and casts, the spell (Combat.FX) flies and lands,
     // the target reacts the spell's own way (adapters above: knocked back, frozen stiff, pulled in,
@@ -1426,7 +1454,7 @@ window.DuelScene = (() => {
         }
       }
       // the round's spells, after both strikes, in the rules' order; then any overdrive special
-      if (spells.length) end = spellBeat(spells, Math.max(0, end - 0.35), onLand, st);
+      if (spells.length) end = spellBeat(spells, Math.max(0.3, end - 0.35), onLand, st);
       if (odSpells.length) end = spellBeat(odSpells, Math.max(0, end - 0.35), onLand, st, true);
       after(end, done);
       return end;
@@ -1448,11 +1476,18 @@ window.DuelScene = (() => {
       list.forEach((a2, k) => {
         const at = t0 + (both ? 0 : 0) + k * (both ? 0.05 : 0);
         const P = window.DuelRules && DuelRules.PVP[a2.spell], hits = (P && P.hits.length ? P.hits : [[450, 1]]).map(h => h[0] / 1000);
-        const last = hits[hits.length - 1];
-        end = Math.max(end, at + (a2.fizzled ? 1.6 : 0.55 + last + 1.0));
+        const last = hits[hits.length - 1], spec = sx && sx.SPEC[a2.spell];
+        end = Math.max(end, at + (a2.fizzled ? 1.6 : spec ? spec.len + 0.25 : 0.55 + last + 1.0));
+        // a single spell gets its own shot: the caster winding up, then the landing from low beside the target
+        if (spec && !a2.fizzled && !both) after(Math.max(0, at - 0.25), () => {
+          const P2 = shots.sdspell.parts, land = spec.hits[spec.hits.length - 1];
+          P2[0].len = spec.wind - 0.03; P2[1].len = land - spec.wind + 0.7;
+          want('sdspell', { x: { from: a2.from, cam: spec.cam, wind: spec.wind, land } });
+        });
         after(at, () => {
           st(a2);
           if (a2.fizzled) { fizzle(a2.from, a2.spell, { mode: pick('fz' + a2.from, ['dodge', 'reflect']), onLand: () => onLand(a2, { part: 0, last: true }) }); return; }
+          if (spec && !F[a2.from].ko) { sdCast(a2, spec, onLand, od); return; }
           // the damage shared over the hits, whole numbers, the remainder on the last
           const n = hits.length, per = Math.floor(a2.dmg / n);
           const parts = hits.map((h, k2) => (k2 === n - 1 ? a2.dmg - per * (n - 1) : per));
@@ -1465,6 +1500,20 @@ window.DuelScene = (() => {
         });
       });
       return end;
+    }
+    // a Showdown spell drawn by DuelSpellFx: the damage is shared over its hits as the spec says, each part showing
+    // as that hit lands; the caster rises into its cast while the spell winds up
+    function sdCast(a2, spec, onLand, od) {
+      const n = spec.hits.length;
+      let left = a2.dmg;
+      spec.share.forEach((sh, k) => { const part = k === n - 1 ? left : Math.min(left, Math.round(a2.dmg * sh)); left -= part; sdQ[a2.to].push({ a: a2, part, last: k === n - 1, cb: onLand }); });
+      const f = F[a2.from], col = C(sx.COL[a2.spell]);
+      if (f.bf && !f.ko) { f.bf.move('cast', { strike: true, power: 1, len: spec.wind + 0.5 }); xs('rise', 0.8, a2.from); }
+      const R = runes[a2.from]; R.t = 0; R.col.copy(col); R.m.visible = true;
+      csnd(a2.spell);
+      if (BOTS) { stageWord(a2.from, 0.6); STG.lift[a2.from] = 0.5; after(spec.wind + 0.6, () => { STG.lift[a2.from] = 0; }); }
+      sx.cast(a2.spell, a2.from, { od });
+      after(spec.len + 0.1, () => sdFlush(a2.to, a2));
     }
     // a spell word just typed clean in Showdown: its circle lights under the bot in the spell's colour
     function spellReady(i, id) {
@@ -2296,6 +2345,18 @@ window.DuelScene = (() => {
         { len: 0.6, cut: 1, slow: 0.5, fov: 36, pose(c, out) { const w = c.x.win, l = c.x.lose; fr(out.pos, fp[w], w, -5.2, fc[w].y + 1.5, 7.8); out.look.lerpVectors(fc[w], fc[l], 0.68); } },
         { len: 1.3, cut: 1, fov: 34, omega: 4, pose(c, out) { const l = c.x.lose; fr(out.pos, fp[l], l, 1.6, 2.5, 11.5); fr(out.look, fc[l], l, 1.2, Math.max(2.3, fc[l].y), 0); } },
       ] },
+      // a Showdown spell (DuelSpellFx): close and low in front of the caster as it winds up, then a hard cut to the
+      // landing, low beside the target and looking up at it (sky: lower and wider, for bolts and pillars from above;
+      // wide: the black hole and the target together). c.x = { from, cam, wind, land }
+      sdspell: { pri: 3.2, parts: [
+        { len: 0.42, cut: 1, fov: 32, omega: 5, pose(c, out) { const i = c.x.from, j = 1 - i; fr(out.pos, fp[i], i, 3.4, fc[i].y + 0.2, 10.8 - c.u * 1.0); out.look.lerpVectors(fc[i], fc[j], 0.3).setY(fc[i].y + 0.2); } },
+        { len: 1.6, cut: 1, fov: 36, omega: 4, pose(c, out) {
+          const i = c.x.from, j = 1 - i, k = c.x.cam, hi = Math.max(0, fc[j].y - 3.4);
+          if (k === 'wide') { fr(out.pos, fp[j], j, 4.2 + c.u * 0.4, 1.5 + hi * 0.5, 11.5 - c.u * 0.6); out.look.lerpVectors(fc[j], fc[i], 0.32).setY(fc[j].y + 0.5); }
+          else if (k === 'sky') { fr(out.pos, fp[j], j, 3.4, 0.9 + hi * 0.4, 10.5 - c.u * 0.5); fr(out.look, fc[j], j, 0.8, fc[j].y + 1.9, 0); }
+          else { fr(out.pos, fp[j], j, 3.0 + c.u * 0.3, 1.05 + hi * 0.5, 8.4 - c.u * 0.7); fr(out.look, fc[j], j, 1.1, fc[j].y + 0.45, 0); }
+        } },
+      ] },
       // two spells going up together in Showdown: wide, low and centred
       xspell2: { pri: 3, len: 2.6, fov: 38, omega: 3, pose(c, out) { const span = Math.abs(along(fp[1]) - along(fp[0])) + 6, D = fitD(span, 7.5, 38); fr(out.pos, MID, 0, 0, 1.9 + c.u * 0.6, D - c.u * 1.2); out.look.copy(MID).setY(2.9); } },
       // two shots meeting in the middle: low and centred, slow as they burst
@@ -2542,11 +2603,15 @@ window.DuelScene = (() => {
         camera.position.set(0, 4.8, Math.max(17, 8.6 / (tanV(camera.fov) * camera.aspect) + 1.5)); camera.lookAt(0, 2.5, 0);
       }
       if (shake > 0 && !reduce) camera.position.add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
-      const zoom = 1 + punch * 0.07;
+      spunch = Math.max(0, spunch - creal * 4.5);
+      const zoom = 1 + punch * 0.07 + (reduce ? 0 : spunch * spunch * 0.16);
       if (Math.abs(camera.zoom - zoom) > 0.001) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
       if (fx) fx.update(dt);
+      if (sx) sx.update(dt);
       drawFar();
       composer.render();
+      // the impact frame shows for two drawn frames, then the arena's own colours come back
+      if (ifr > 0 && --ifr === 0) renderer.domElement.style.filter = '';
     }
     const smoothU = x => x * x * (3 - 2 * x);
     // tests: hold fighter i in a move at time t (frozen), or let go
@@ -2589,12 +2654,15 @@ window.DuelScene = (() => {
         for (const name of ['ward', 'hyper', 'root', 'split']) aura(0, name, true);
         for (const id of fx.SPELLS) { const sp = window.Combat && Combat.spell(id); cast(0, id, [{ at: performance.now() + 120, dmg: 1 }], (sp && sp.effect) || {}); }
       }
+      if (sx) sx.warm();
       await frames(40);
       F.forEach((f, i) => { react(i, i ? 'stun' : 'freeze', 1); react(i, 'cleanse'); });
       ko(0); ko(1);
       await frames(20);
       // put everything back as it was
       if (fx) { for (const name of ['ward', 'hyper', 'root', 'split']) aura(0, name, false); fx.clear(); }
+      if (sx) sx.clear();
+      ifr = 0; spunch = 0; renderer.domElement.style.filter = '';
       for (const g of glyphs) { g.on = false; g.cb = null; g.s.visible = false; g.tr.forEach(x => { x.visible = false; }); if (g.tail) { g.tail.core.visible = g.tail.glow.visible = false; g.tail = null; } }
       for (const p of parts) { p.s.visible = false; p.life = 0; }
       for (const p of puffs) { p.s.visible = false; p.life = 0; }
@@ -2624,6 +2692,7 @@ window.DuelScene = (() => {
       if (arena) arena.dispose();
       ro.disconnect(); io.disconnect();
       if (fx) fx.dispose();
+      if (sx) sx.dispose();
       F.forEach(f => { if (f.tex) f.tex.dispose(); });
       glyphTex.forEach(x => x.dispose());
       keep.forEach(x => { try { x.dispose(); } catch (e) {} });
@@ -2634,7 +2703,7 @@ window.DuelScene = (() => {
 
     return { spellReady, overdrive, struggle: () => struggle, _od: () => OD, shot, key, wpm, hold, strike, exchange, deflect, ricochet, fizzle, clear, cast, react, aura, setLook, setHp, ko, revive, rise, phase, result, screen, warm, dispose, director: () => dir, debugPose,
       _kb: (i, kb) => { F[i].kb = kb; }, _scene: () => scene, _cam: () => camera, _hold: on => { if (on && !testHold) testClock = performance.now() / 1000; testHold = !!on; }, _step: s => { testStep += s; }, _frames: () => frameN, _stg: () => STG,   // tests: a side's keyboard, stepping time by hand
-      arena: () => arena, renderer: () => renderer, bloom: () => bloom, info: () => ({ warming, quality: qLevel, fx: fx ? fx.info() : null, letters: glyphs.filter(g => g.on).length, shot: dir ? dir.shot() : 'game', log: dir ? dir.log().slice(-12) : [], moves: F.map(f => (f.mv ? f.mv.name() : '')), at: F.map(f => (f.bf ? +f.bf.group.position.x.toFixed(2) : 0)), hurt: F.map(f => (f.bf ? f.bf.motion().hurt + ':' + f.bf.motion().push.toFixed(2) : '')) }) };
+      arena: () => arena, renderer: () => renderer, bloom: () => bloom, sx: () => sx, info: () => ({ warming, quality: qLevel, fx: fx ? fx.info() : null, sx: sx ? sx.info() : null, letters: glyphs.filter(g => g.on).length, shot: dir ? dir.shot() : 'game', log: dir ? dir.log().slice(-12) : [], moves: F.map(f => (f.mv ? f.mv.name() : '')), at: F.map(f => (f.bf ? +f.bf.group.position.x.toFixed(2) : 0)), hurt: F.map(f => (f.bf ? f.bf.motion().hurt + ':' + f.bf.motion().push.toFixed(2) : '')) }) };
   }
 
   return { mount };
