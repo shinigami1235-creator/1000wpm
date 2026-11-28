@@ -1,8 +1,8 @@
 // Sounds for the duel's choreography (28 Nov 2026): the dash slash, the uppercut, the spin, the slam,
 // the dive, the pass, the volley, a shot batted back, a ricochet, two shots meeting, a graze, a
-// fizzled spell, the knockbacks and the heavy crit; and Showdown's overdrive (28 Nov 2026): its start, a note
+// fizzled spell, the knockbacks and the heavy crit; and Showdown's afterburn (28 Nov 2026): its start, a note
 // per clean word that climbs a pentatonic scale, a stab per tier, the stutter of a broken chain, the release
-// into the strike, the extra hits, the zaps at OD3 and the overdrive finisher's rise and drop. Made in code with Web Audio like arena-audio.js,
+// into the strike, the extra hits, the zaps at OD3 and the afterburn finisher's rise and drop. Made in code with Web Audio like arena-audio.js,
 // on the duel's own context (ArenaAudio.ctx), through one compressor so stacked hits never clip.
 // It follows the site's sound switch (TT.soundOn and the 'wpm-sound' event).
 //
@@ -104,7 +104,7 @@ window.DuelSfx = (() => {
       heart(d, t, k) { tone(d, t, 'sine', 62, 40, 0.16, 0.9 * k, 0.006); tone(d, t + 0.17, 'sine', 55, 36, 0.2, 0.65 * k, 0.006); },
       // a slow sub riser under the whole struggle
       beamRiser(d, t, k) { const L = 2.3 * Math.max(0.3, k); tone(d, t, 'sine', 45, 110, L, 0.4, L * 0.9); tone(d, t, 'triangle', 90, 220, L, 0.08, L * 0.9); },
-      // ---------- overdrive ----------
+      // ---------- afterburn ----------
       // it begins: a quick swell from low to bright, a shimmer on top
       odStart(d, t, k) { tone(d, t, 'sawtooth', 110, 440, 0.45, 0.07 * k, 0.25); tone(d, t, 'sine', 220, 880, 0.45, 0.12 * k, 0.25); hiss(d, t, 0.45, 2000, 1.5, 0.12 * k, 'bandpass', 0.3, 7000); tone(d, t + 0.42, 'sine', 1320, 1320, 0.25, 0.08 * k); },
       // a clean word: a bright pluck one step up the scale for each word (k: 0.1 + 0.09 a word)
@@ -124,11 +124,11 @@ window.DuelSfx = (() => {
       odBreak(d, t, k) { for (let i = 0; i < 4; i++) tone(d, t + i * 0.04, 'square', 520 - i * 90, 300 - i * 60, 0.035, 0.06 * k); hiss(d, t, 0.12, 1200, 1, 0.12 * k, 'lowpass', 0.003, 300); },
       // the charge goes into the strike: a rush that drops into a punch
       odRelease(d, t, k) { hiss(d, t, 0.3, 3000, 0.8, 0.35 * k, 'bandpass', 0.01, 500); tone(d, t, 'sine', 160, 50, 0.35, 0.7 * k); tone(d, t, 'sawtooth', 880, 220, 0.2, 0.06 * k); },
-      // an overdrive hit: a hard electric snap
+      // an afterburn hit: a hard electric snap
       odHit(d, t, k) { tone(d, t, 'square', 1800, 400, 0.07, 0.12 * k, 0.001); hiss(d, t, 0.06, 4500, 1.2, 0.35 * k); tone(d, t, 'sine', 140, 60, 0.12, 0.45 * k); },
       // the OD3 lightning: a short crackle
       odZap(d, t, k) { for (let i = 0; i < 3; i++) hiss(d, t + i * 0.018 + Math.random() * 0.01, 0.02, 3000 + Math.random() * 4000, 4, 0.18 * k); },
-      // the overdrive finisher rising: a long climb with a choir-like fifth on top
+      // the afterburn finisher rising: a long climb with a choir-like fifth on top
       odRise(d, t, k) {
         for (const det of [1, 1.008, 1.5]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110 * det, t); o.frequency.exponentialRampToValueAtTime(440 * det, t + 0.9);
           const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(5000, t + 0.9); f.Q.value = 3;
@@ -136,7 +136,7 @@ window.DuelSfx = (() => {
           o.connect(f).connect(g).connect(d); o.start(t); o.stop(t + 1.1); }
         hiss(d, t, 0.9, 800, 1.2, 0.2 * k, 'bandpass', 0.7, 6000);
       },
-      // the overdrive finisher landing, on top of the crit's boom (which carries the low end): a bright crack,
+      // the afterburn finisher landing, on top of the crit's boom (which carries the low end): a bright crack,
       // a violet ring of bells and a rushing tail
       odSlam(d, t, k) { hiss(d, t, 0.05, 4200, 0.5, 0.8 * k); hiss(d, t + 0.03, 0.9, 1400, 0.7, 0.3 * k, 'bandpass', 0.02, 5000);
         ring(d, t + 0.01, 659.25, 1.3, 0.16 * k); ring(d, t + 0.03, 987.77, 1.1, 0.1 * k); tone(d, t, 'triangle', 220, 70, 0.5, 0.25 * k); },

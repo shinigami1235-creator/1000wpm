@@ -1,4 +1,4 @@
-// Unit tests for the Showdown rules (js/app/showdown-rules.js): strikes, spells, the beam struggle and overdrive.
+// Unit tests for the Showdown rules (js/app/showdown-rules.js): strikes, spells, the beam struggle and afterburn.
 //   node tools/bots/showdown-test.js
 const load = require('../net/load');
 const G = load(['js/app/showdown-rules.js']);
@@ -101,7 +101,7 @@ const fixed = v => () => v;
   ok(rk.ko === 1 && bk && bk.loser === 1, 'a KO round can be a struggle when the loser is the one knocked out');
 }
 
-// ---------- overdrive ----------
+// ---------- afterburn ----------
 {
   const OD = SR.OD, cap = C.OVERDRIVE_CAP;
   const st = SR.odState();
@@ -167,7 +167,7 @@ const fixed = v => () => v;
   }
   ok(Math.abs(r1 - r0) / r0 < 0.06, `spells keep match length within 6% (${(r0 / 120).toFixed(2)} -> ${(r1 / 120).toFixed(2)} rounds)`);
   ok(beams / ex <= 0.25 && beams > 0, `beam struggles in at most a quarter of exchanges (${(100 * beams / ex).toFixed(0)}%)`);
-  // Gid's rule: overdrive may help the faster typist a little, never a lot
+  // Gid's rule: afterburn may help the faster typist a little, never a lot
   for (const row of sim.odTable(800, [[60, 100], [80, 120]])) {
     const d = row.on.winB - row.off.winB;
     ok(d <= 6, `overdrive moves ${row.a} vs ${row.b} by ${d.toFixed(1)} points (at most about 5)`);

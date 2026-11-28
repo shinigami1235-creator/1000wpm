@@ -38,10 +38,10 @@
 //   sc.ricochet(side, to)             Clash: packet storm sends a hit from side back to to
 //   sc.fizzle(side, spellId)          Clash: a spell word with a typo flies broken and is dodged or blocked
 //   sc.spellReady(side, spellId)      Showdown: a spell word typed clean, its circle lights under the bot
-//   sc.overdrive(side, o)             Showdown overdrive: the bot charges past full while the other side types.
+//   sc.overdrive(side, o)             Showdown afterburn: the bot charges past full while the other side types.
 //                                     o: { start } as it begins, then per word { n, tier, up, clean, chain }
-//   sc.exchange(..., { onOd(attack) }) the overdrive part of a strike lands with the overdrive hits; strikes
-//                                     with attack.od 1-3 play bigger (OD2 extra hits, OD3 the overdrive finisher)
+//   sc.exchange(..., { onOd(attack) }) the afterburn part of a strike lands with the afterburn hits; strikes
+//                                     with attack.od 1-3 play bigger (OD2 extra hits, OD3 the afterburn finisher)
 //   sc.cast(..., { blocked })         a spell stopped by safe mode flies and is batted back
 //   sc.dispose()
 window.DuelScene = (() => {
@@ -790,7 +790,7 @@ window.DuelScene = (() => {
         if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + 170); shake = Math.max(shake, 0.55); punch = 1; }
       }
       if (how.od) {
-        // an overdrive strike: violet shards over the side's own, a second ring in the overdrive colour
+        // an afterburn strike: violet shards over the side's own, a second ring in the afterburn colour
         const oc = odColOf(1 - to, Math.max(1, how.od));
         burst(at, 6 + how.od * 6, 8 + how.od * 2, oc, { shard: true, size: 0.3, life: 0.7, dir: away, up: 0.5, grav: 8, k: 1.5 });
         flare(at, oc, 1.2 + how.od * 0.4, 0.1);
@@ -1400,7 +1400,7 @@ window.DuelScene = (() => {
     let lastScene = '';
     function exchange(attacks, o = {}) {
       const onLand = o.onLand || (() => {}), st = o.onStart || (() => {});
-      // the overdrive part of each strike lands once, with its overdrive hits; whatever didn't show lands at the end
+      // the afterburn part of each strike lands once, with its afterburn hits; whatever didn't show lands at the end
       const odDone = new Set(), onOd = a2 => { if (odDone.has(a2)) return; odDone.add(a2); if (o.onOd) o.onOd(a2); };
       const done = () => { STG.xCloseT = 0; attacks.forEach(a2 => { if (a2.kind !== 'spell' && !a2.dodged) onOd(a2); }); odClear(); if (o.onDone) o.onDone(); };
       const strikes = attacks.filter(a2 => a2.kind !== 'spell'), spells = attacks.filter(a2 => a2.kind === 'spell' && !a2.od), odSpells = attacks.filter(a2 => a2.kind === 'spell' && a2.od);
@@ -1416,7 +1416,7 @@ window.DuelScene = (() => {
       else if (B && o.close && !B.dodged && A.tier <= 2 && B.tier <= 2 && lastScene !== 'clash') kind = 'clash';
       if (A) lastScene = kind;
       STG.xCloseT = 1.2;   // they close in for the exchange
-      // a charge with nothing behind it (no clean overdrive word, or a dodged strike) goes out as the exchange starts
+      // a charge with nothing behind it (no clean afterburn word, or a dodged strike) goes out as the exchange starts
       strikes.forEach(a2 => { if (!a2.od || a2.dodged) after(0.15, () => odRelease(a2.from)); });
       const acc = o.acc || [1, 1];
       const howOf = a2 => ({ graze: !a2.crit && acc[a2.from] < 0.9, heavy: !!a2.crit && a2.tier >= 2, od: a2.dodged ? 0 : a2.od || 0 });
@@ -1446,14 +1446,14 @@ window.DuelScene = (() => {
         const r1 = attackBeat(A, 0, howOf(A), onLand, kind === 'trade' ? null : kind, st, onOd);
         end = r1.odEnd + 0.9;
         if (B) {
-          // the answer: right off the dodge or the parry, or once the hit bot has recovered (and A's overdrive is done)
+          // the answer: right off the dodge or the parry, or once the hit bot has recovered (and A's afterburn is done)
           const t2 = kind === 'trade' ? r1.odEnd + (A.tier >= 3 ? 0.75 : 0.6) : r1.contact + 0.28;
           if (kind !== 'trade') after(t2 - 0.05, () => xs('counter', 0.9, B.from));
           const r2 = attackBeat(B, t2, howOf(B), onLand, B.dodged ? 'dodge' : null, st, onOd);
           end = r2.odEnd + (B.tier >= 4 ? 1.2 : 0.9);
         }
       }
-      // the round's spells, after both strikes, in the rules' order; then any overdrive special
+      // the round's spells, after both strikes, in the rules' order; then any afterburn special
       if (spells.length) end = spellBeat(spells, Math.max(0.3, end - 0.35), onLand, st);
       if (odSpells.length) end = spellBeat(odSpells, Math.max(0, end - 0.35), onLand, st, true);
       after(end, done);
@@ -1469,7 +1469,7 @@ window.DuelScene = (() => {
     function sdFlush(i, a2) { for (let k = 0; k < sdQ[i].length; k++) if (sdQ[i][k].a === a2) { const q = sdQ[i].splice(k--, 1)[0]; q.cb(q.a, { part: q.part, last: q.last }); } }
     function spellBeat(list, t0, onLand, st, od = false) {
       const both = list.length > 1;
-      // an overdrive special: the caster's gauge flashes violet and a ring goes up as it casts
+      // an afterburn special: the caster's gauge flashes violet and a ring goes up as it casts
       if (od) list.forEach(a2 => after(t0, () => { const at = chest(a2.from, new V()), col = odColOf(a2.from, 3); ringAt(a2.from, col, 5.5, 0.6); flare(at, col, 2.2, 0.16); burst(at, 18, 6, col, { size: 0.26, life: 0.7, grav: -3, up: 1 }); xs('odTier', 1, a2.from); }));
       let end = t0 + 1.2;
       if (both) after(t0, () => want('xspell2', { pri: 3 }));
@@ -1524,11 +1524,11 @@ window.DuelScene = (() => {
       if (!warming) csnd('tierUp', 1);
     }
 
-    // ---------- Showdown: overdrive (28 Nov 2026) ----------
+    // ---------- Showdown: afterburn (28 Nov 2026) ----------
     // Gid: "if I finish all my words fast, it gets boring waiting... more words mean better hits and better
     // animation and effects." A side done with its 10 words charges while the other side types: a column of
-    // energy rises round its bot (its own colour inside, overdrive violet round it), sparks stream up off a
-    // gauge ring at its feet that lights a third for each overdrive tier, the bot itself runs hotter
+    // energy rises round its bot (its own colour inside, afterburn violet round it), sparks stream up off a
+    // gauge ring at its feet that lights a third for each afterburn tier, the bot itself runs hotter
     // (BotFighter boost), and at OD3 lightning crawls over it. Every clean word pulses it brighter with a note
     // that climbs; a typo dims it. In the exchange the charge goes into the strike (attackBeat, odExtra,
     // odFinisher). One set of meshes per side, made once; nothing is created while it plays.
@@ -1610,10 +1610,10 @@ window.DuelScene = (() => {
       arcs.visible = false; arcs.frustumCulled = false; arcs.renderOrder = 8; scene.add(arcs);
       return { on: false, n: 0, tier: 0, lvl: 0, tgt: 0, pulse: 0, dim: 0, surge: 0, rel: 0, ringTier: 0, sparkT: 0, arcT: 0, spin: 0, tongueT: 0, tI: 0, tongues: tongues[i],
         outer: odMat(odTexA, 6), inner: odMat(odTexB, 6), ring, arcs, col: new THREE.Color(), mix: new THREE.Color(),
-        // the overdrive finisher's pillar where it lands on this side: the same streaks, straight up
+        // the afterburn finisher's pillar where it lands on this side: the same streaks, straight up
         pil: [odMat(odTexA, 7, odMask), odMat(odTexB, 7, odMask)], pilT: 9 };
     });
-    // overdrive is two-tone: the side's own colour at the core, violet round it. Mixing the two goes grey
+    // afterburn is two-tone: the side's own colour at the core, violet round it. Mixing the two goes grey
     // (green and violet sit opposite each other), so the violet only leans a touch toward the side
     const odColOf = (i, tier = OD[i].tier, out = new THREE.Color()) => out.copy(OD_COL).lerp(sideCol(i), 0.12).lerp(OD_HOT, tier >= 3 ? 0.12 : 0);
     const odHex = i => '#' + odColOf(i, Math.max(2, OD[i].tier)).getHexString();
@@ -1780,11 +1780,11 @@ window.DuelScene = (() => {
       });
     }
 
-    // ---------- Showdown: the overdrive in the exchange ----------
-    // OD1: a bigger strike (bigger shots and trails, a violet shockwave on the hit) and its overdrive damage
+    // ---------- Showdown: the afterburn in the exchange ----------
+    // OD1: a bigger strike (bigger shots and trails, a violet shockwave on the hit) and its afterburn damage
     //      pops off the target a beat after the hit. OD2: two quick follow-up hits carry it. OD3: three, and
-    //      when the strike is a dash strike or the finisher, the overdrive finisher replaces it (odFinisher).
-    // Returns when the last of it lands (seconds from now). onOd(a2) lands the strike's overdrive damage.
+    //      when the strike is a dash strike or the finisher, the afterburn finisher replaces it (odFinisher).
+    // Returns when the last of it lands (seconds from now). onOd(a2) lands the strike's afterburn damage.
     function odExtra(a2, at, onOd) {
       const i = a2.from, j = a2.to, od = a2.dodged ? 0 : a2.od || 0;
       if (!od) { if (a2.odDmg) after(at, () => onOd(a2)); return at; }
@@ -1810,7 +1810,7 @@ window.DuelScene = (() => {
       }
       return at + 0.05 + (n - 1) * gap + 0.3;
     }
-    // an overdrive hit landing: violet shards, a flare and a small knock; the last one rings
+    // an afterburn hit landing: violet shards, a flare and a small knock; the last one rings
     function odHit(j, i, last, od) {
       const at = centre(j, new V()).add(tmp.set(rnd(-0.3, 0.3), rnd(-0.2, 0.5), 0.3)), col = odColOf(i, Math.max(2, od));
       burst(at, 6 + (last ? 8 : 0), 6, col, { shard: true, size: 0.22, life: 0.45, dir: j ? 0.6 : -0.6, grav: 9, k: 1.25 });
@@ -1819,7 +1819,7 @@ window.DuelScene = (() => {
       if (last) { ringAt(j, col, 2.4 + od * 0.5, 0.45); flashLight(at, col, 3); if (F[j].bf) F[j].bf.hurt(od >= 3 ? 'knock' : 'jolt', { k: 0.8, side: (F[j].hurtSide = -(F[j].hurtSide || 1)) }); }
       if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + (last ? 60 : 25)); shake = Math.max(shake, last ? 0.22 : 0.1); }
     }
-    // OD3 on a dash strike or a finisher: the overdrive finisher. The bot rises inside its column and blazes,
+    // OD3 on a dash strike or a finisher: the afterburn finisher. The bot rises inside its column and blazes,
     // blinks in with two cuts from either side, then comes down on the other bot behind a thick beam: a
     // white-violet pillar, two shockwaves, the longest hit stop in the duel. The camera: low on the rise in
     // slow motion, the wide on the cuts, a hard cut low past the target as it lands.
@@ -1843,7 +1843,7 @@ window.DuelScene = (() => {
         after(tt, () => { STG.lift[i] = 0.35; f.bf.move(mv, { len, strike: true, power: 1, side: sd }); xs(mv === 'spin' ? 'spin' : 'slash', 0.9, i); });
         after(tt + len * hit, () => {
           const at = centre(j, new V()), dirV = tmp.subVectors(at, centre(i, new V()));
-          slashArc(at, dirV, roll, 1.9, col, 0.34);   // the overdrive finisher's cut slashArc(at, dirV, roll + 0.5, 1.5, sc, 0.16);
+          slashArc(at, dirV, roll, 1.9, col, 0.34);   // the afterburn finisher's cut slashArc(at, dirV, roll + 0.5, 1.5, sc, 0.16);
           burst(at, 12, 9, col, { shard: true, size: 0.26, life: 0.5, dir: j ? 0.8 : -0.8, grav: 10, k: 1.3 });
           flare(at, col, 1.4, 0.08); react(j, 'hit', 0.5, 1.2);
           if (F[j].bf) F[j].bf.hurt(pick('ofh' + j, ['jolt', 'spinout']), { k: 0.7, side: sd });
@@ -1871,7 +1871,7 @@ window.DuelScene = (() => {
       after(contact + 0.32, () => { odHit(j, i, true, 3); onOd(a2); });
       return { contact, odEnd: contact + 0.45 };
     }
-    // a pillar of light where the overdrive finisher lands, with a second shockwave after the first
+    // a pillar of light where the afterburn finisher lands, with a second shockwave after the first
     function odPillar(j, col) {
       const at = feetOf(j, new V()).setY(arena ? arena.PAD_TOP : 0.22);
       OD[j].pilT = 0;
@@ -1968,7 +1968,7 @@ window.DuelScene = (() => {
     function attackBeat(a2, t0, how, onLand, out, st, onOd = () => {}) {
       const i = a2.from, j = a2.to, f = F[i], col = C(opts.sides[i].color || (i ? '#f29d30' : '#8cff58'));
       const od = out ? 0 : a2.od || 0;
-      // OD3 on a dash strike or the finisher: the overdrive finisher instead
+      // OD3 on a dash strike or the finisher: the afterburn finisher instead
       if (od >= 3 && a2.tier >= 3) { after(t0, () => st && st(a2)); return odFinisher(a2, t0, how, onLand, onOd); }
       const v = attackVariant(i, a2.tier), land = () => onLand(a2), big = 1 + 0.15 * od;
       if (od) after(t0 + 0.05, () => { OD[i].surge = 0.6; OD[i].pulse = 1; });
@@ -2317,7 +2317,7 @@ window.DuelScene = (() => {
         { len: 0.8, cut: 1, slow: 0.5, fov: 36, pose(c, out) { const i = c.x; fr(out.pos, fp[i], i, -(3.4 + c.u * 0.6), fc[i].y + 0.6 + c.u * 0.3, 11.5); fr(out.look, MID, i, 0.3, 2.8 + Math.max(0, fc[i].y - 3.6) * 0.6, 0); } },
         { len: 1.1, cut: 1, slow: 0.7, fov: 40, omega: 3, pose(c, out) { const i = c.x, hi = Math.max(0, fc[i].y - 3.6); fr(out.pos, MID, i, -1.5, 1.6 + c.u * 0.4 + hi * 0.5, 12.5 + hi); fr(out.look, MID, i, 1.5, 2.4 + hi * 0.75, 0); } },
       ] },
-      // the overdrive finisher (Showdown OD3): low in front of the bot as it rises inside its column, in slow
+      // the afterburn finisher (Showdown OD3): low in front of the bot as it rises inside its column, in slow
       // motion; the wide from the side on the two cuts; then a hard cut low past the target as the drop lands
       odfin: { pri: 3.6, parts: [
         { len: 1.15, cut: 1, slow: 0.6, fov: 40, pose(c, out) { const i = c.x; fr(out.pos, fp[i], i, 3.6 + c.u * 0.4, 1.6, 12.5 - c.u * 0.8); fr(out.look, fp[i], i, 0.6, 3.9 + c.u * 0.5, 0); } },
@@ -2647,7 +2647,7 @@ window.DuelScene = (() => {
       // the beam struggle's meshes, once
       stBegin('sd', [orbCol(0), orbCol(1)]); struggle.fire = struggle.fireT = [1, 1]; struggle.core = struggle.coreT = [1, 1];
       stRing(centre(0, new V()), STG.a, WHITE, 2, 0.4);
-      // overdrive's column, gauge ring and lightning, once on each side
+      // afterburn's column, gauge ring and lightning, once on each side
       if (BOTS) for (const side of [0, 1]) { overdrive(side, { start: true }); overdrive(side, { n: 7, tier: 3, up: true, clean: true }); }
       F.forEach((f, i) => { ['typo', 'block', 'poison', 'poisonTick', 'flash'].forEach(k => react(i, k)); react(i, i ? 'freeze' : 'stun', 1); react(1 - i, 'fog', 1); });
       if (fx) {

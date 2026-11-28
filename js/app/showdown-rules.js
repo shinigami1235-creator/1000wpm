@@ -17,12 +17,12 @@
 // picture: the attacks and their damage are the rules' own, and BEAM_EXTRA (0) is the extra damage the
 // struggle's loser takes. At most one exchange in four, never two in a row.
 //
-// Overdrive (Gid, 28 Nov 2026: "if I finish all my words fast, it gets boring waiting... how about we can
+// Afterburn (Gid, 28 Nov 2026: "if I finish all my words fast, it gets boring waiting... how about we can
 // continue typing for more damage? It can even add the special words if accurate and fast enough"). A side
-// that finishes all 10 before the round ends keeps typing an overdrive stream (the same words for both)
-// until the round ends; overdrive never makes a round longer. Each clean overdrive word adds a share of
+// that finishes all 10 before the round ends keeps typing an afterburn stream (the same words for both)
+// until the round ends; afterburn never makes a round longer. Each clean afterburn word adds a share of
 // that side's strike damage, less for each word in a row (OD.steps), and a typo breaks the chain back to
-// the first step without taking anything away. It counts only when the overdrive keys were at least
+// the first step without taking anything away. It counts only when the afterburn keys were at least
 // OD.minAcc accurate, and the whole bonus is capped at CONFIG.OVERDRIVE_CAP of the strike. After
 // OD.specialAfter clean words in a row, each typed within OD.specialMs, the next word is a special: a spell
 // word that casts after the strikes (typed clean) or fizzles (any typo). One a round, and its damage counts inside the same cap.
@@ -42,9 +42,9 @@
 //   ShowdownRules.beam(res, sides, rng, recent)   recent: earlier exchanges, true where one was a struggle
 //                                          -> { winner, loser } or null
 //   ShowdownRules.over(state)              state: { hp, wins, round } -> { done, winner } after a round
-//   ShowdownRules.OD                       overdrive's numbers
-//   ShowdownRules.odState()                a side's overdrive for one round: { words, clean, chain, run, frac, good, bad, due, special }
-//   ShowdownRules.odWord(st, clean, ms)    an overdrive word finished (clean: no wrong key; ms: since the last one)
+//   ShowdownRules.OD                       afterburn's numbers
+//   ShowdownRules.odState()                a side's afterburn for one round: { words, clean, chain, run, frac, good, bad, due, special }
+//   ShowdownRules.odWord(st, clean, ms)    an afterburn word finished (clean: no wrong key; ms: since the last one)
 //                                          -> the share it added; st.due turns true when the next word is the special
 //   ShowdownRules.odSpecial(st, ok, id)    the special word (spell id) finished: ok typed with no wrong key
 //   ShowdownRules.odTier(st)               0 to 3 (OD1 at 2 clean words, OD2 at 4, OD3 at 6)
@@ -69,7 +69,7 @@
     spellSlots: [2, 7],   // the spell word sits somewhere from the 3rd to the 8th word
     beamChance: 0.6,      // an exchange that qualifies becomes a beam struggle this often
     BEAM_EXTRA: 0,        // extra damage the struggle's loser takes: 0, so the struggle never changes balance
-    // the most overdrive adds in a round (clean words and the special together), as a share of the strike.
+    // the most afterburn adds in a round (clean words and the special together), as a share of the strike.
     // Started at 0.25; the sim showed it never binds below Art's pace, so 0.15 keeps it a real ceiling
     OVERDRIVE_CAP: 0.15,
   };
@@ -79,18 +79,18 @@
     'electro-storm': { rarity: 2, power: 35, hits: 7 }, 'packet-storm': { rarity: 2, power: 32, hits: 16 }, 'neon-nova': { rarity: 2, power: 45, hits: 1 }, 'system-purge': { rarity: 2, power: 25, hits: 1 },
     'void-sphere': { rarity: 3, power: 88, hits: 7 }, 'kernel-panic': { rarity: 3, power: 20, hits: 1 }, 'root-access': { rarity: 3, power: 10, hits: 1 },
   };
-  // overdrive: the share of the strike each clean word in a row adds (the last step repeats), the accuracy
+  // afterburn: the share of the strike each clean word in a row adds (the last step repeats), the accuracy
   // it needs, and the special word's terms; the cap is CONFIG.OVERDRIVE_CAP. Tuned with
   // node tools/bots/showdown-sim.js od 3000 so no pairing's win rate moves more than about 5 points (Gid's
-  // rule: fast typists must not run away with it). Even a +1 decides a tied round, so in damage overdrive
+  // rule: fast typists must not run away with it). Even a +1 decides a tied round, so in damage afterburn
   // is worth +1 to +3 a round; its real payoff is the bigger exchange it buys (duel3d.js)
   const OD = {
     steps: [0.0075, 0.006, 0.0045, 0.0035, 0.00275, 0.00225, 0.0015],
-    minAcc: 0.9,         // overdrive keys under 90% accurate add nothing
+    minAcc: 0.9,         // afterburn keys under 90% accurate add nothing
     specialAfter: 4,     // clean words in a row before the special word comes up
     specialMs: 1200,     // each of them typed within this long
     specialK: 0.2,       // the special's damage, as a share of the same spell cast from the main words (at least 1)
-    tiers: [2, 4, 6],    // OD1, OD2, OD3 by clean overdrive words
+    tiers: [2, 4, 6],    // OD1, OD2, OD3 by clean afterburn words
   };
   const TIERS = ['No attack', 'Shot', 'Double shot', 'Dash strike', 'Finisher'];
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -131,7 +131,7 @@
     const left = clamp((CONFIG.roundMs - s.doneAt) / CONFIG.roundMs, 0, 1);
     return Math.min(CONFIG.dodgeMax, 0.05 + 0.3 * left);
   }
-  // ---------- overdrive ----------
+  // ---------- afterburn ----------
   const odState = () => ({ words: 0, clean: 0, chain: 0, run: 0, frac: 0, good: 0, bad: 0, due: false, special: null });
   const odStep = k => OD.steps[Math.min(k, OD.steps.length - 1)];
   const odAcc = st => (st && st.good + st.bad ? st.good / (st.good + st.bad) : 1);
@@ -159,7 +159,7 @@
     const pool = Object.keys(SPELLS).filter(id => SPELLS[id].rarity === rar && (!main || main.id !== id));
     return pool[Math.floor(hash(`${seed}:${round}:od`) * pool.length)];
   }
-  // what a side's overdrive adds to its strike (the word bonus) and its special spell, both inside the cap
+  // what a side's afterburn adds to its strike (the word bonus) and its special spell, both inside the cap
   function odDamage(s, base) {
     const st = s.od;
     if (!st || !base || odAcc(st) < OD.minAcc) return { word: 0, spell: 0 };
@@ -191,7 +191,7 @@
       attacks.push({ from, to, kind: 'strike', words: s.words, tier, dmg, crit, dodged, chance, od: odTier(s.od), odDmg: dodged ? 0 : o.word });
       hit(to, dmg);
     }
-    // the spells, after both strikes, in the same order: the round's spell word, then an overdrive special
+    // the spells, after both strikes, in the same order: the round's spell word, then an afterburn special
     for (const from of [first, 1 - first]) {
       const to = 1 - from, s = sides[from], sp = s.spell, os = s.od && s.od.special;
       if (ko >= 0) break;

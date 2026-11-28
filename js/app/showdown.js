@@ -7,10 +7,10 @@
 // About every other round one of the 10 words is a spell word in its spell's colour, the same for both sides
 // (ShowdownRules.spellFor); typed clean it casts in the exchange, a typo fizzles it. Each spell hit's share of
 // the damage shows as it lands. The rules can also pick the exchange to play as a beam struggle (ShowdownRules.beam).
-// Overdrive (Gid, 28 Nov 2026): a side done with its 10 words keeps typing an overdrive stream until the round
+// Afterburn (Gid, 28 Nov 2026): a side done with its 10 words keeps typing an afterburn stream until the round
 // ends (the round never waits for it). Each clean word charges its bot up in the arena and adds a little to
 // its strike (ShowdownRules.odWord, capped); a fast clean run brings up one special spell word. The exchange
-// then plays bigger for the overdrive tier: extra hits, bigger trails, and at OD3 an overdrive finisher.
+// then plays bigger for the afterburn tier: extra hits, bigger trails, and at OD3 an afterburn finisher.
 // NetBots type the stream too, at their own pace, so the other side charges the same way.
 //
 //   Showdown.start(el, { mode: 'quick' | 'art' | 'watch' | 'vs', opponent })   -> { stop() }
@@ -102,7 +102,7 @@ window.Showdown = (() => {
       // about every other round one word is a spell, the same one in the same place for both (showdown-rules.js)
       spells = words.map((_, r) => { const sp = SR().spellFor(seed, r); return sp && window.Combat && Combat.spell(sp.id) ? sp : null; });
       spells.forEach((sp, r) => { if (sp) words[r][sp.slot] = Combat.spell(sp.id).word; });
-      // the overdrive stream: the same words for both sides, and the round's special spell
+      // the afterburn stream: the same words for both sides, and the round's special spell
       odWords = words.map((_, r) => (r ? pickWords(`${seed}:${r}:od`, difficulty, 40) : []));
       odSpells = words.map((_, r) => { const id = r ? SR().odSpellFor(seed, r) : null; return id && window.Combat && Combat.spell(id) ? id : null; });
       bots = P.map((p, i) => (i === me ? null : NetBot.create(p.art ? { ...NetBot.ART, seed: seed + ':b' + i } : { wpm: p.typing.wpm, acc: p.typing.acc, seed: seed + ':b' + i, pause: 0.03 })));
@@ -124,7 +124,7 @@ window.Showdown = (() => {
           <section class="du-stage" data-stage aria-label="Arena">
             <div class="du-nums" data-nums aria-hidden="true"></div>
             ${[0, 1].map(k => `<div class="du-acc sd-prog ${k ? 'r' : 'l'}" data-prog="${k}">${MultiUI.ring(0, { color: cols[k], label: 'Words' })}<span>of ${N} words</span><em class="num" data-wa="${k}">100%</em>
-              <div class="sd-od" data-od="${k}" data-t="0" aria-label="Overdrive"><b>Overdrive</b><span class="sd-od-bar"><i></i><i></i><i></i></span><em class="num" data-odn="${k}">0</em></div></div>`).join('')}
+              <div class="sd-od" data-od="${k}" data-t="0" aria-label="Afterburn"><b>Afterburn</b><span class="sd-od-bar"><i></i><i></i><i></i></span><em class="num" data-odn="${k}">0</em></div></div>`).join('')}
             <div class="du-banner" data-banner aria-live="polite"></div>
             <div class="du-load" data-load role="status"><p class="label">Loading the arena</p>
               <ul>${[0, 1].map(k => `<li><span>${MultiUI.name(P[k])}</span><em>${e(BotKit.BOTS[bot[k].id].name)}</em></li>`).join('')}</ul></div>
@@ -190,7 +190,7 @@ window.Showdown = (() => {
       if (list.length < n) { const r = NetCore.rng(s); while (list.length < n) list.push(NetCore.pick(r, ['type', 'fast', 'word', 'key', 'storm', 'spark', 'orb', 'bolt', 'surge', 'volt', 'flux', 'core'])); }
       return list.slice(0, n);
     }
-    // the word a side has on screen: one of the round's 10, or past them the overdrive stream (the special when due)
+    // the word a side has on screen: one of the round's 10, or past them the afterburn stream (the special when due)
     function cur(i) {
       const s = m.sides[i];
       if (s.idx < N) return words[m.round][s.idx];
@@ -253,7 +253,7 @@ window.Showdown = (() => {
       s.typed += k;
       const good = s.typed.length <= w.length && k === w[s.typed.length - 1];
       if (od) {
-        // an overdrive key: its own accuracy, and a typo breaks the chain but never touches the round's 10
+        // an afterburn key: its own accuracy, and a typo breaks the chain but never touches the round's 10
         if (good) { s.od.good++; scene.key(i, s.typed.length / w.length); } else { s.od.bad++; s.wclean = false; scene.react(i, 'typo'); }
         return good ? 'good' : 'bad';
       }
@@ -276,13 +276,13 @@ window.Showdown = (() => {
       else { (s.miss ||= []).push(s.idx - 1); s.wrong++; s.clean = false; scene.react(i, 'miss'); num(i, 'Miss', 'miss'); }
       if (s.idx >= N) {
         s.doneAt = t; s.lastAt = t; num(i, `Done, ${(t / 1000).toFixed(1)} s`, 'buff'); if (snd) snd.combat('tierUp', 2);
-        // the other side is still typing: overdrive starts, and the bot begins to charge
-        if (m.sides[1 - i].idx < N && odWords[m.round].length) { scene.overdrive(i, { start: true }); if (i === me) banner('Overdrive', 'od', 1100); }
+        // the other side is still typing: afterburn starts, and the bot begins to charge
+        if (m.sides[1 - i].idx < N && odWords[m.round].length) { scene.overdrive(i, { start: true }); if (i === me) banner('Afterburn', 'od', 1100); }
       }
       if (i === me) paintWords();
       return ok ? 'word' : 'miss';
     }
-    // an overdrive word: a clean one charges the bot and adds a step, the special casts or fizzles
+    // an afterburn word: a clean one charges the bot and adds a step, the special casts or fizzles
     function odSubmit(i, t, ok) {
       const s = m.sides[i], clean = ok && s.wclean, R = SR();
       if (s.sw) {
@@ -298,7 +298,7 @@ window.Showdown = (() => {
       const tier = R.odTier(s.od), up = tier > s.odTier;
       s.odTier = tier;
       scene.overdrive(i, { n: s.od.clean + (s.od.special && s.od.special.ok ? 1 : 0), tier, up, clean, chain: s.od.chain, acc: R.odAcc(s.od) });
-      if (up) num(i, `OD${tier}`, 'od');
+      if (up) num(i, `Afterburn ${tier}`, 'od');
       if (i === me) paintWords();
       return clean ? 'word' : 'miss';
     }
@@ -340,8 +340,8 @@ window.Showdown = (() => {
         if (!res.attacks.length) num(0, 'No attack', 'miss');
         const secs = scene.exchange(res.attacks, {
           acc: m.sides.map(s => accOf(s)), close, beam, ko: res.ko,
-          onStart: a => (a.kind === 'spell' ? num(a.from, a.fizzled ? 'Fizzled' : (a.od ? 'Overdrive ' : '') + MultiUI.spellName(a.spell), a.fizzled ? 'miss' : a.od ? 'spell od' : 'spell')
-            : num(a.from, (a === res.attacks[0] && res.attacks.length > 1 && !beam ? `${SR().TIERS[a.tier]}, first` : SR().TIERS[a.tier]) + (a.od ? `, OD${a.od}` : ''), a.od ? 'tier od' : a.tier >= 4 ? 'tier' : 'buff')),
+          onStart: a => (a.kind === 'spell' ? num(a.from, a.fizzled ? 'Fizzled' : (a.od ? 'Afterburn ' : '') + MultiUI.spellName(a.spell), a.fizzled ? 'miss' : a.od ? 'spell od' : 'spell')
+            : num(a.from, (a === res.attacks[0] && res.attacks.length > 1 && !beam ? `${SR().TIERS[a.tier]}, first` : SR().TIERS[a.tier]) + (a.od ? `, afterburn ${a.od}` : ''), a.od ? 'tier od' : a.tier >= 4 ? 'tier' : 'buff')),
           onLand: (a, hit) => land(a, hit),
           onOd: a => landOd(a),
           onDone: () => later(res.ko >= 0 ? 200 : 0, result),
@@ -361,7 +361,7 @@ window.Showdown = (() => {
         return;
       }
       if (a.dodged) { num(a.to, 'Dodged', 'block'); m.tot[a.to].dodges++; return; }
-      // the strike lands without its overdrive part; that comes with the overdrive hits (landOd)
+      // the strike lands without its afterburn part; that comes with the afterburn hits (landOd)
       const d = a.dmg - (a.odDmg || 0);
       m.hp[a.to] = Math.max(0, m.hp[a.to] - d);
       T.dmg += d; m.tot[a.to].taken += d; if (a.crit) T.crits++; if (a.tier >= 4) T.fin++;
@@ -369,7 +369,7 @@ window.Showdown = (() => {
       hpTo(a.to, m.hp[a.to]);
       if (a.odDmg) a.odDue = true;
     }
-    // the overdrive part of a strike, as the overdrive hits land (once, however it is called)
+    // the afterburn part of a strike, as the afterburn hits land (once, however it is called)
     function landOd(a) {
       if (!a.odDue) return;
       a.odDue = false;
@@ -438,10 +438,10 @@ window.Showdown = (() => {
         <div class="du-tw"><table class="du-sum"><thead><tr><th></th>${[0, 1].map(k => `<th scope="col">${MultiUI.name(P[k])}</th>`).join('')}</tr></thead><tbody>
           ${row('Words', k => T[k].words)}${row('Accuracy', k => accT(k) + '%')}${row('Damage', k => T[k].dmg)}${row('HP left', k => m.hp[k])}
           ${row('Crits', k => T[k].crits)}${row('Finishers', k => T[k].fin)}${row('Spells', k => T[k].spells)}${row('Dodges', k => T[k].dodges)}
-          ${T.some(x => x.od) ? row('Overdrive words', k => T[k].od) + row('Overdrive damage', k => T[k].odDmg) : ''}
+          ${T.some(x => x.od) ? row('Afterburn words', k => T[k].od) + row('Afterburn damage', k => T[k].odDmg) : ''}
         </tbody></table></div>
         ${m.rounds.length ? `<div class="du-tw"><table class="du-rounds"><thead><tr><th scope="col">Round</th><th scope="col">Winner</th>${[0, 1].map(k => `<th scope="col" class="r">${e(P[k].name)}</th>`).join('')}</tr></thead>
-          <tbody>${m.rounds.map(x => `<tr><td class="num">${x.round}</td><td>${x.winner >= 0 ? e(x.winner === me ? 'You' : P[x.winner].name) : 'Draw'}</td>${[0, 1].map(k => `<td class="num r">${x.sides[k].words} words${x.sides[k].od ? ` +${x.sides[k].od} OD` : ''}, ${x.sides[k].acc}%, ${x.sides[k].dmg} dmg</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+          <tbody>${m.rounds.map(x => `<tr><td class="num">${x.round}</td><td>${x.winner >= 0 ? e(x.winner === me ? 'You' : P[x.winner].name) : 'Draw'}</td>${[0, 1].map(k => `<td class="num r">${x.sides[k].words} words${x.sides[k].od ? ` +${x.sides[k].od} afterburn` : ''}, ${x.sides[k].acc}%, ${x.sides[k].dmg} dmg</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
         ${share ? GameGuard.shareHtml(share) : ''}
         <div class="row">
           ${me >= 0 ? `<a class="btn" href="#/duel/showdown/${o.mode === 'art' ? 'art' : o.mode === 'vs' ? 'vs/' + encodeURIComponent(P[1].id) : 'quick'}" data-again>${o.mode === 'art' ? 'Challenge Art again' : o.mode === 'vs' ? 'Rematch' : 'Next match'}</a>` : '<a class="btn" href="#/duel/showdown/watch" data-again>Watch another</a>'}
@@ -490,7 +490,7 @@ window.Showdown = (() => {
         svg.querySelector('.mu-ring-t').textContent = s.words; svg.setAttribute('aria-label', `${s.words} of ${N} words`);
         a.querySelector(`[data-wa="${k}"]`).textContent = s.good + s.bad ? Math.round(accOf(s) * 100) + '%' : '';
         a.classList.toggle('done', s.idx >= N);
-        // the overdrive meter: three steps for OD1 to OD3, the clean words, dimmed under 90% accuracy
+        // the afterburn meter: three steps for OD1 to OD3, the clean words, dimmed under 90% accuracy
         const od = a.querySelector(`[data-od="${k}"]`), on = s.idx >= N && (m.phase === 'type' || s.od.words > 0) && m.phase !== 'count';
         a.classList.toggle('od', on);
         if (on) {
@@ -522,12 +522,12 @@ window.Showdown = (() => {
       if (!line || !m) return;
       const k = me >= 0 ? me : 0, s = m.sides[k], list = words[m.round] || [];
       const live = m.phase === 'type';
-      // done with the 10 while the other side types: the overdrive stream, one word at a time
+      // done with the 10 while the other side types: the afterburn stream, one word at a time
       if (live && s.idx >= N && odWords[m.round].length) {
         const w = cur(k), ol = odWords[m.round], sp = s.sw ? Combat.spell(odSpells[m.round]) : null;
         const next = [1, 2].map(d => ol[(s.oi + d - (s.sw ? 1 : 0)) % ol.length]);
         const n = s.od.clean + (s.od.special && s.od.special.ok ? 1 : 0);
-        const html = `<span class="sd-odtag${sp ? ' sp' : ''}" data-t="${SR().odTier(s.od)}"${sp ? ` style="--sc:${sp.color}"` : ''}>${sp ? 'Special' : 'Overdrive'} <b class="num">${n}</b></span>`
+        const html = `<span class="sd-odtag${sp ? ' sp' : ''}" data-t="${SR().odTier(s.od)}"${sp ? ` style="--sc:${sp.color}"` : ''}>${sp ? 'Special' : 'Afterburn'} <b class="num">${n}</b></span>`
           + `<span class="sd-w cur od${sp ? ' spell' : ''}"${sp ? ` style="--sc:${sp.color}"` : ''}>${letters(w, s.typed)}</span>`
           + next.map((x, d) => `<span class="sd-w od next n${d + 1}">${e(x)}</span>`).join('');
         if (html !== lineHtml) { lineHtml = html; line.innerHTML = html; }
