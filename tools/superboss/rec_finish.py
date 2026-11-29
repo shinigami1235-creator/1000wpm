@@ -2,7 +2,7 @@
 round the boss during a fight. The page runs on a slowed clock (headless WebGL is slow) and the video is sped back up.
 
 python3 tools/superboss/rec_finish.py finish <boss> <out.mp4> [--port 8817]   the stagger, the phrase, the finisher, the card
-python3 tools/superboss/rec_finish.py runs <boss> <out.mp4> [--port 8817]     a fight with a run to the flank and one behind
+python3 tools/superboss/rec_finish.py runs <boss> <out.mp4> [--port 8817]     a run to the flank and one behind (the fight clock held, so no attack cuts them short)
 
 Headless Chrome records no sound, so the clips are silent. Needs Playwright, Chrome and ffmpeg.
 """
@@ -57,8 +57,11 @@ with sync_playwright() as pw:
     else:
         J('_sb.bot(165)'); time.sleep(real(5))
         marks['start'] = time.time() - t_page
-        J('_sb.arena().scene.bots().run(0.35)'); time.sleep(real(6))
+        # the fight clock held so no attack breaks the runs off (the bot keeps typing; its words still land)
+        J('_sb.hold(true)')
+        J('_sb.arena().scene.bots().run(0.35)'); time.sleep(real(5.5))
         J('_sb.arena().scene.bots().run(0.98)'); time.sleep(real(6))
+        J('_sb.hold(false)')
         marks['end'] = time.time() - t_page
         marks['log'] = [x for x in J('_sb.arena().scene.cameraAt().log') if x['what'] in ('run', 'game')][-6:]
     vid = page.video.path(); page.close(); ctx.close(); b.close()

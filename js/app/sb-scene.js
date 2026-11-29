@@ -849,7 +849,7 @@ window.SuperScene = (() => {
 
     // ---------- the finisher (29 Nov 2026), the interface is at the top of this file ----------
     let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {};
-    const CEL = 2.5;   // the celebration, before the page shows the summary
+    const CEL = 2.3;   // the celebration, before the page shows the summary
     const finCtx = { bot: new V(), focus: new V(), at: (k, out) => worldOf(k, out), sub: k => (model && model.subj ? model.subj()[k] : null) };
     const cutEl = document.createElement('div'); cutEl.className = 'sb-cutin'; cutEl.hidden = true; cutEl.setAttribute('aria-hidden', 'true');
     const stampEl = document.createElement('div'); stampEl.className = 'sb-defeat'; stampEl.hidden = true;
@@ -894,7 +894,7 @@ window.SuperScene = (() => {
       juice.stop(ms);
       cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
       cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
-      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.9) saturate(0.25) brightness(1.15)';
+      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.6) saturate(0.3)';
       clearTimeout(cutin.t);
       cutin.t = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove('on'); renderer.domElement.style.filter = ''; }, ms * (window.__sbHold || 1));
     }
