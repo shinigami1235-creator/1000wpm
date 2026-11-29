@@ -252,6 +252,7 @@ window.RushPage = (() => {
     const LABEL = { block: 'BLOCK', gift: 'GIFT', speaker: 'MUTE', popup: 'CLOSE', packet: 'SEND BACK', byte: 'PACKET', fix: 'FIX', answer: 'FIX', sign: 'FIX', page: 'PAGE', mute: 'MUTE', boost: 'BOOST', weak: 'WEAK POINT' };
     // the titans' throws keep their own names in the line too
     const TITAN_LABEL = { siege: { sign: 'RUBBLE' }, colossus: { byte: 'DATA BLOCK' }, brute: { page: 'PISTON' }, king: { popup: 'DECREE' }, jackpot: { gift: 'REEL', popup: 'PRIZE' } };
+    const reelNo = {};   // the Jackpot's reel words: which reel each is on, so the line says REEL 1, 2, 3
     // the specials live now, in the order they light words; decoys stay bait in the arena, and of the
     // spelled-right choices only the right one lights a word
     function specials(t) {
@@ -259,7 +260,7 @@ window.RushPage = (() => {
       const list = f.chips(t).filter(c => c.kind !== 'decoy' && !(c.kind === 'answer' && !c.right))
         .sort((a, b) => (ORDER[a.kind] - ORDER[b.kind]) || ((a.order || 0) - (b.order || 0)) || ((a.due || 0) - (b.due || 0)));
       const tl = TITAN_LABEL[plan.boss.id] || {};
-      const out = list.map(c => ({ id: c.id, kind: LOOK[c.kind] || 'add', label: c.label || tl[c.kind] || LABEL[c.kind] || '', due: c.due, total: c.total, chip: c.kind }));
+      const out = list.map(c => ({ id: c.id, kind: LOOK[c.kind] || 'add', label: c.label || (reelNo[c.id] ? 'REEL ' + reelNo[c.id] : '') || tl[c.kind] || LABEL[c.kind] || '', due: c.due, total: c.total, chip: c.kind }));
       for (const sp of earned) out.push({ id: sp.key, kind: 'spell', n: sp.word.split(' ').length, label: sp.word.toUpperCase(), color: sp.color, spell: sp });
       return out;
     }
@@ -370,7 +371,7 @@ window.RushPage = (() => {
           if (p.move !== 'press') { banner('Its own move', m.name, m.how, 1800); scene.windupEnd(); A.titanStop(); }
           A.play('warn');
           const chips = f.chips(now());
-          if (p.move === 'gifts') { const g = chips.filter(c => c.kind === 'gift'); scene.gifts(g.map(c => c.id), p.due, g.map(c => c.word)); }
+          if (p.move === 'gifts') { const g = chips.filter(c => c.kind === 'gift'); scene.gifts(g.map(c => c.id), p.due, g.map(c => c.word)); if (plan.boss.id === 'jackpot') g.forEach((c, i) => { reelNo[c.id] = i + 1; }); }
           if (p.move === 'speakers') scene.speakers(true);
           if (p.move === 'fixsign') scene.setSign(p.shown);
           break;
@@ -456,7 +457,7 @@ window.RushPage = (() => {
       document.dispatchEvent(new CustomEvent('buddy', { detail: 'boss-down' }));
       typed = ''; target = null;
       renderQueue(); paintChips(true); paintStrip();
-      wait((plan.boss.art === 'kit' && plan.boss.kit !== 'syntax') || plan.boss.art === 'jackpot' ? 3000 : 1500, () => breather(rec, sum));   // a titan's death runs about 3 s
+      wait(plan.boss.art === 'jackpot' ? 3400 : plan.boss.art === 'kit' && plan.boss.kit !== 'syntax' ? 3000 : 1500, () => breather(rec, sum));   // a titan's death runs about 3 s
     }
     function lost(sum) {
       if (!f) return;
@@ -1003,6 +1004,7 @@ window.RushPage = (() => {
       win: () => f && f.debug.win(now()),
       lose: left => f && f.debug.lose(now(), left === undefined ? 0.4 : left),
       setHp: x => f && (f.debug.setHp(x, now()), paintHead()),
+      heal: () => f && (f.debug.player.hp = f.debug.player.max || 100),   // tests: keep you standing through a scripted fight
       sig: () => f && f.debug.sig(now()),
       tags: () => [...tags].map(([id, x]) => ({ id, kind: x.kind, word: x.word })),
       marks: () => (f ? f.marks() : []),

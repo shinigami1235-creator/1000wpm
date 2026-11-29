@@ -220,6 +220,8 @@ window.RushAudio = (() => {
       jackpotOn(o, t) { tone(o, t, 'sawtooth', 60, 220, 0.6, 0.15, 0.05); [784, 988, 1175, 1568].forEach((f, i) => tone(o, t + 0.15 + i * 0.07, 'triangle', f, f, 0.5, 0.11)); for (let i = 0; i < 10; i++) metal(o, t + 0.2 + i * 0.04, 2000 + Math.random() * 1500, 0.04, 0.22); },
       jackpotTilt(o, t) { for (let i = 0; i < 4; i++) { tone(o, t + i * 0.28, 'square', 440, 440, 0.18, 0.12); tone(o, t + i * 0.28 + 0.14, 'square', 330, 330, 0.12, 0.1); } tone(o, t, 'sawtooth', 300, 40, 1.4, 0.2, 0.01); },
       panelOff(o, t) { metal(o, t, 180, 0.35, 0.6); hiss(o, t, 0.25, 3000, 0.8, 0.35, 'bandpass', 0.005, 600); boom(o, t, 0.4, 0.4); },
+      // a hit: the marquee's mains hum stutters and a bulb or two tinks
+      flicker(o, t, k = 1) { for (let i = 0; i < 4; i++) { const u = t + i * 0.055 + Math.random() * 0.02; tone(o, u, 'sawtooth', 120, 118, 0.03, 0.07 * k); hiss(o, u, 0.025, 3500, 1.5, 0.08 * k); } tone(o, t + 0.04, 'sine', 3800 + Math.random() * 900, 3000, 0.08, 0.05 * k); },
       glassBreak(o, t) { for (let i = 0; i < 12; i++) tone(o, t + i * 0.015 + Math.random() * 0.02, 'sine', 2500 + Math.random() * 4000, 1800 + Math.random() * 2000, 0.12, 0.06); hiss(o, t, 0.4, 6000, 0.6, 0.4, 'highpass', 0.002); },
       titanBoom(o, t) { boom(o, t, 1, 2.2); hiss(o, t, 2.4, 1600, 0.5, 0.55, 'lowpass', 0.005, 60); metal(o, t + 0.02, 50, 0.25, 2); hiss(o, t + 0.04, 0.5, 6000, 0.6, 0.25, 'highpass'); },
     };
@@ -251,7 +253,7 @@ window.RushAudio = (() => {
       const g = ac.createGain(); g.gain.value = (TLEVEL[name] || 0.7) * (/Charge$|Build$/.test(name) ? CHARGE_K : 1); g.connect(bus);
       const t = ac.currentTime + 0.005;
       if (/Charge$|Build$/.test(name)) { stopCharge(true); charging = tk[name](g, t, arg); return; }
-      if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep|ratchet|coins|reelStop|reelSpin)$/.test(name)) stopCharge();
+      if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep|ratchet|coins|reelStop|reelSpin|flicker)$/.test(name)) stopCharge();
       tk[name](g, t, arg);
     } catch (e) {}
   }

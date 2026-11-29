@@ -12,7 +12,7 @@ window.RushData = (() => {
     // The Jackpot (29 Nov 2026) replaces The Spam as the first boss: a clickbait slot machine on mech legs
     // (js/app/rush/jackpot.js). Its own move is the gifts rule shown as three reels that stop on words, so
     // the first fight's numbers are The Spam's; the counter words keep the same lengths in the same order.
-    { id: 'jackpot', name: 'The Jackpot', art: 'jackpot', chapter: 1, move: 'gifts', music: 'announcer',
+    { id: 'jackpot', name: 'The Jackpot', art: 'jackpot', chapter: 1, move: 'gifts', music: 'jackpot',
       mv: { name: 'Jackpot spin', how: 'Type each reel before the line pays out.', text: 'Spins its reels and stops each one on a word. Type all three to jam it.' },
       color: '#ffc23d', color2: '#ff3f7a', fog: '#0d0804', base: '#0a0603',
       theme: ['common', 'gaming'],

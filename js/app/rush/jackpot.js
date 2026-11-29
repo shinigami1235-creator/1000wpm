@@ -45,10 +45,10 @@ window.RushJackpot = (() => {
     // ---------- materials ----------
     const envMap = c.env || null;
     const lacquer = own(new THREE.MeshStandardMaterial({ color: '#7d1028', metalness: 0.3, roughness: 0.3, envMap, envMapIntensity: 0.7 }));
-    const lacquerDk = own(new THREE.MeshStandardMaterial({ color: '#4a0a19', metalness: 0.4, roughness: 0.34, envMap, envMapIntensity: 0.9 }));
+    const lacquerDk = own(new THREE.MeshStandardMaterial({ color: '#5a0c1e', metalness: 0.25, roughness: 0.4 }));   // legs and panels: no reflections, it's cheaper on phones
     const gold = own(new THREE.MeshStandardMaterial({ color: '#c9973a', metalness: 0.95, roughness: 0.32, envMap, envMapIntensity: 0.75 }));
     const chrome = own(new THREE.MeshStandardMaterial({ color: '#b9bec6', metalness: 1, roughness: 0.22, envMap, envMapIntensity: 0.85 }));
-    const dark = own(new THREE.MeshStandardMaterial({ color: '#17131a', metalness: 0.55, roughness: 0.45, envMap, envMapIntensity: 0.6 }));
+    const dark = own(new THREE.MeshStandardMaterial({ color: '#1d181f', metalness: 0.3, roughness: 0.5 }));
     const rubber = own(new THREE.MeshStandardMaterial({ color: '#0d0c0f', metalness: 0.1, roughness: 0.8 }));
     const ballMat = own(new THREE.MeshStandardMaterial({ color: '#e01b38', metalness: 0.2, roughness: 0.16, emissive: new THREE.Color('#ff2040'), emissiveIntensity: 0.25, envMap, envMapIntensity: 1.2 }));
     const glowList = [];
@@ -70,17 +70,17 @@ window.RushJackpot = (() => {
     for (const [k, sx] of [['L', -1], ['R', 1]]) {
       const hip = new THREE.Group(); hip.position.set(sx * 1.2, HIP, 0.1); mover.add(hip);
       mesh(geo(new THREE.SphereGeometry(0.5, 18, 14)), chrome, hip);
-      const th = rbox(0.9, 1.15, 0.98, 0.18, lacquerDk, hip, 0, -0.58, 0); edges(th);
+      rbox(0.9, 1.15, 0.98, 0.18, lacquerDk, hip, 0, -0.58, 0, 2);
       rbox(0.94, 0.14, 1.02, 0.05, gold, hip, 0, -0.2, 0);
       mesh(geo(new THREE.CylinderGeometry(0.12, 0.12, 1.0, 10)), chrome, hip, sx * 0.5, -0.6, -0.2);
       const knee = new THREE.Group(); knee.position.set(0, -1.15, 0); hip.add(knee);
       mesh(geo(new THREE.SphereGeometry(0.42, 16, 12)), gold, knee);
       rbox(0.5, 0.36, 0.3, 0.1, gold, knee, 0, 0, 0.34);   // knee cap
       mesh(geo(new THREE.CylinderGeometry(0.26, 0.3, 1.0, 14)), chrome, knee, 0, -0.52, 0);
-      const sh = rbox(0.8, 0.55, 0.82, 0.14, lacquerDk, knee, 0, -0.62, 0.04); edges(sh);
+      rbox(0.8, 0.55, 0.82, 0.14, lacquerDk, knee, 0, -0.62, 0.04, 2);
       const ankle = new THREE.Group(); ankle.position.set(0, -1.0, 0); knee.add(ankle);
       mesh(geo(new THREE.SphereGeometry(0.26, 12, 10)), chrome, ankle);
-      const foot = rbox(1.2, 0.36, 1.65, 0.14, dark, ankle, 0, -0.06, 0.28); edges(foot);
+      rbox(1.2, 0.36, 1.65, 0.14, dark, ankle, 0, -0.06, 0.28, 2);
       rbox(1.22, 0.12, 0.6, 0.05, gold, ankle, 0, 0.14, 0.78);
       rbox(1.0, 0.1, 0.12, 0.04, glowGold, ankle, 0, -0.06, 1.12);
       legs[k] = { hip, knee, ankle, sx };
@@ -107,10 +107,10 @@ window.RushJackpot = (() => {
     for (const sx of [-1, 1]) { const g = mesh(geo(new THREE.PlaneGeometry(2.0, 3.6)), glow('#ff7a2a', 0.8), guts, sx * 1.99, 2.8, 0); g.rotation.y = sx * Math.PI / 2; g.userData.sx = sx; }
     // the face: a gold frame round a window of three reels, glass over them, a brow above
     const face = new THREE.Group(); face.position.set(0, 3.55, 1.27); body.add(face);
-    const frame = rbox(3.5, 1.75, 0.3, 0.12, gold, face, 0, 0, 0); frame.scale.z = 0.6;
-    mesh(geo(new THREE.PlaneGeometry(3.2, 1.45)), dark, face, 0, 0, 0.02);
+    const frame = rbox(3.62, 1.8, 0.3, 0.12, gold, face, 0, 0, 0); frame.scale.z = 0.6;
+    mesh(geo(new THREE.PlaneGeometry(3.36, 1.5)), dark, face, 0, 0, 0.02);
     const reels = [];
-    const reelGeo = geo(new THREE.CylinderGeometry(0.55, 0.55, 0.92, 32, 1, true));
+    const reelGeo = geo(new THREE.CylinderGeometry(0.55, 0.55, 1.04, 32, 1, true));
     function reelTex(word) {
       // the strip round a reel: six cells; a word, when there is one, sits in cell 0 (the one that faces you)
       const W = 2048, H = 512, x = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv.getContext('2d'); })(), cv = x.canvas;
@@ -123,9 +123,10 @@ window.RushJackpot = (() => {
         const sym = i === 0 && word ? word : SYMBOLS[i];
         const isWord = i === 0 && word;
         x.fillStyle = isWord ? '#0b080d' : sym === '7' ? '#d0122e' : sym === '$' ? '#1c8a3a' : sym === '♥' ? '#d61e6a' : '#262028';
-        let fs = isWord ? 150 : sym.length > 1 ? 140 : 250;
+        let fs = isWord ? 210 : sym.length > 1 ? 140 : 250;
         x.font = `${isWord ? 800 : 900} ${fs}px ${isWord ? '"JetBrains Mono", monospace' : 'system-ui, sans-serif'}`;
-        while (x.measureText(sym).width > H * 0.86 && fs > 40) { fs -= 8; x.font = `${isWord ? 800 : 900} ${fs}px ${isWord ? '"JetBrains Mono", monospace' : 'system-ui, sans-serif'}`; }
+        while (x.measureText(sym).width > H * 0.9 && fs > 40) { fs -= 6; x.font = `${isWord ? 800 : 900} ${fs}px ${isWord ? '"JetBrains Mono", monospace' : 'system-ui, sans-serif'}`; }
+        if (isWord) { x.fillStyle = '#fff4c8'; x.fillRect(-H / 2, -W / 12, H, W / 6); x.fillStyle = '#c4123c'; x.fillRect(-H / 2, -W / 12, H, 10); x.fillRect(-H / 2, W / 12 - 10, H, 10); x.fillStyle = '#0b080d'; }
         x.textAlign = 'center'; x.textBaseline = 'middle';
         x.fillText(sym, 0, 10);
         x.restore();
@@ -134,20 +135,24 @@ window.RushJackpot = (() => {
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
     }
     for (let i = 0; i < 3; i++) {
-      const pivot = new THREE.Group(); pivot.position.set(-1.02 + i * 1.02, 0, -0.32); face.add(pivot);
+      const pivot = new THREE.Group(); pivot.position.set(-1.1 + i * 1.1, 0, -0.32); face.add(pivot);
       // the reels sit dim behind the glass (the scene has no tone mapping, so a bright cream face would bloom out)
-      const m = own(new THREE.MeshStandardMaterial({ map: reelTex(''), color: new THREE.Color(0.5, 0.48, 0.45), roughness: 0.62, metalness: 0.0, emissive: new THREE.Color('#fff3d8'), emissiveIntensity: 0.05, side: THREE.DoubleSide }));
+      const m = own(new THREE.MeshStandardMaterial({ map: reelTex(''), color: new THREE.Color(0.56, 0.53, 0.5), roughness: 0.62, metalness: 0.0, emissive: new THREE.Color('#fff3d8'), emissiveMap: null, emissiveIntensity: 0.06, side: THREE.DoubleSide }));
       mats.push(m);
       const r = mesh(reelGeo, m, pivot); r.rotation.z = Math.PI / 2;   // axis across, so it rolls toward you
       // a symbol cell is 1/6 of a turn; cell 0 faces you at this offset
       reels.push({ pivot, r, m, ang: 0, vel: 0, target: null, word: '', id: '', crossed: false, idleNext: rnd(1, 3), cross: null });
     }
-    const CELL0 = TAU / 12;   // cell 0's middle turned to face you
+    const CELL0 = TAU / 12;
+    // the payline: a red arrow either side of the window, blinking while the reels carry words
+    const payMat = own(new THREE.MeshBasicMaterial({ color: new THREE.Color(RED).multiplyScalar(2.2), transparent: true, opacity: 0.25, toneMapped: false })); mats.push(payMat);
+    const pipGeo = geo(new THREE.ConeGeometry(0.12, 0.2, 3)); pipGeo.rotateZ(-Math.PI / 2);
+    for (const sx of [-1, 1]) { const pip = mesh(pipGeo, payMat, face, sx * 1.74, 0, 0.12); pip.rotation.z = sx > 0 ? Math.PI : 0; }   // cell 0's middle turned to face you
     // the glass: a soft streak of reflection drawn in, not lit (a lit smooth plane flared white under the key light)
     const glassTex = (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d'); const g = x.createLinearGradient(0, 0, 256, 128); g.addColorStop(0, 'rgba(255,255,255,0.0)'); g.addColorStop(0.42, 'rgba(255,255,255,0.0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(0.58, 'rgba(255,255,255,0.0)'); g.addColorStop(0.7, 'rgba(255,255,255,0.08)'); g.addColorStop(0.74, 'rgba(255,255,255,0.0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 128); return own(new THREE.CanvasTexture(cv)); })();
     const glassMat = own(new THREE.MeshBasicMaterial({ map: glassTex, color: '#cfe8ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     mats.push(glassMat);
-    const glass = mesh(geo(new THREE.PlaneGeometry(3.2, 1.45)), glassMat, face, 0, 0, 0.26);
+    const glass = mesh(geo(new THREE.PlaneGeometry(3.36, 1.5)), glassMat, face, 0, 0, 0.26);
     // cracks: drawn once, shown in steps (hits, phases)
     const crackTex = (() => {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 232; const x = cv.getContext('2d');
@@ -158,10 +163,12 @@ window.RushJackpot = (() => {
     })();
     const crackMat = own(new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     mats.push(crackMat);
-    mesh(geo(new THREE.PlaneGeometry(3.2, 1.45)), crackMat, face, 0, 0, 0.27);
+    mesh(geo(new THREE.PlaneGeometry(3.36, 1.5)), crackMat, face, 0, 0, 0.27);
     const flashMat = own(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     mats.push(flashMat);
-    mesh(geo(new THREE.PlaneGeometry(3.2, 1.45)), flashMat, face, 0, 0, 0.28);
+    // a glint on the glass: warm and partial, so the bloom never whites the reels out
+    const glint = (k, col = '#fff1c8') => { flashMat.color.set(col); flashMat.opacity = Math.max(flashMat.opacity, k); };
+    mesh(geo(new THREE.PlaneGeometry(3.36, 1.5)), flashMat, face, 0, 0, 0.28);
     // the brow: a gold bar that tilts down into a scowl on a wind-up, lifts when it's stunned
     const brow = new THREE.Group(); brow.position.set(0, 1.08, 0.12); face.add(brow);
     const browL = rbox(1.75, 0.34, 0.42, 0.12, gold, brow, -0.88, 0, 0), browR = rbox(1.75, 0.34, 0.42, 0.12, gold, brow, 0.88, 0, 0);
@@ -222,21 +229,34 @@ window.RushJackpot = (() => {
     // the core: where shots land and spells hit (the middle reel)
     const core = new THREE.Object3D(); core.position.set(0, 0, 0.3); face.add(core);
     // its own lights, like a titan's: a hemisphere fill, a white key and a rim in its gold
-    const hemi = new THREE.HemisphereLight('#d8cfc4', '#0a0604', 0.75), key = new THREE.DirectionalLight('#ffffff', 2.4), rim = new THREE.DirectionalLight(GOLD, 2.4), fill = new THREE.DirectionalLight(PINK, 1.1);
-    key.position.set(-6, 10, 9); rim.position.set(5, 7, -8); fill.position.set(7, 2, 5);
-    root.add(hemi, key, rim, fill);
+    const hemi = new THREE.HemisphereLight('#e0cfd4', '#0a0604', 0.85), key = new THREE.DirectionalLight('#ffffff', 2.4), rim = new THREE.DirectionalLight(GOLD, 2.6);
+    key.position.set(-6, 10, 9); rim.position.set(5, 7, -8);
+    root.add(hemi, key, rim);
     const lights = { hemi, hemi0: hemi.intensity, hc: hemi.color.clone() };
 
     // ---------- coins: one instanced mesh, pooled, with a bounce ----------
     const NC = c.reduce ? 90 : 160;
-    const coinGeo = geo(new THREE.CylinderGeometry(0.2, 0.2, 0.045, 18));
+    const coinGeo = geo(new THREE.CylinderGeometry(0.26, 0.26, 0.055, 14));
     const coinMat = own(new THREE.MeshStandardMaterial({ color: '#f2c14e', metalness: 1, roughness: 0.22, envMap, envMapIntensity: 1.6, emissive: new THREE.Color('#4a3208'), emissiveIntensity: 0.6 }));
     mats.push(coinMat);
-    const coins = new THREE.InstancedMesh(coinGeo, coinMat, NC); coins.frustumCulled = false; coins.count = NC;
+    const coins = new THREE.InstancedMesh(coinGeo, coinMat, NC); coins.frustumCulled = false; coins.count = 0;   // only the live coins are drawn, packed at the front
     const coinS = Array.from({ length: NC }, () => ({ on: false, p: new V(), v: new V(), r: new V(), w: new V(), life: 0, max: 3, rest: false, homing: null }));
     let coinI = 0;
+    // the coins and the JACKPOT that pops on its defeat live in the world, not on the figure (it gets clipped away)
+    const world = new THREE.Group(); world.add(coins);
+    const popTex = (() => {
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d');
+      x.font = '900 176px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineJoin = 'round'; x.lineWidth = 30; x.strokeStyle = '#5a0716'; x.strokeText('JACKPOT', 512, 134);
+      x.lineWidth = 12; x.strokeStyle = '#ff3f7a'; x.strokeText('JACKPOT', 512, 134);
+      const g = x.createLinearGradient(0, 50, 0, 210); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffd24a'); g.addColorStop(1, '#e08a12');
+      x.fillStyle = g; x.fillText('JACKPOT', 512, 134);
+      const t = own(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })();
+    const pop = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: popTex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 })));
+    pop.renderOrder = 10; pop.visible = false; world.add(pop);
+    let popT = -1, popAt = 0;
     const o3 = new THREE.Object3D();
-    { o3.scale.setScalar(0); o3.updateMatrix(); for (let i = 0; i < NC; i++) coins.setMatrixAt(i, o3.matrix); }
     function coin(p, vel, life = 3, homing = null) {
       const k = coinS[coinI = (coinI + 1) % NC];
       k.on = true; k.p.copy(p); k.v.copy(vel); k.r.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); k.w.set(rnd(-12, 12), rnd(-6, 6), rnd(-12, 12)); k.life = 0; k.max = life; k.rest = false; k.homing = homing;
@@ -244,9 +264,9 @@ window.RushJackpot = (() => {
     }
     function spill(p, n, sp = 3, up = 4, life = 3) { for (let i = 0; i < n; i++) coin(p, v1.set(rnd(-1, 1) * sp, rnd(0.4, 1) * up, rnd(0.2, 1) * sp), life * rnd(0.8, 1.2)); }
     function runCoins(dt) {
-      let any = false;
+      let n = 0;
       for (let i = 0; i < NC; i++) {
-        const k = coinS[i]; if (!k.on) continue; any = true;
+        const k = coinS[i]; if (!k.on) continue;
         k.life += dt;
         if (k.homing) {   // a sprayed coin flying at you
           const h = k.homing; h.t += dt / h.secs;
@@ -258,15 +278,15 @@ window.RushJackpot = (() => {
           k.r.x += k.w.x * dt; k.r.y += k.w.y * dt; k.r.z += k.w.z * dt;
         }
         const fade = k.life > k.max - 0.4 ? Math.max(0, (k.max - k.life) / 0.4) : 1;
-        if (k.life >= k.max) { k.on = false; }
-        o3.position.copy(k.p); o3.rotation.set(k.r.x, k.r.y, k.r.z); o3.scale.setScalar(k.on ? fade : 0); o3.updateMatrix(); coins.setMatrixAt(i, o3.matrix);
+        if (k.life >= k.max) { k.on = false; continue; }
+        o3.position.copy(k.p); o3.rotation.set(k.r.x, k.r.y, k.r.z); o3.scale.setScalar(fade); o3.updateMatrix(); coins.setMatrixAt(n++, o3.matrix);
       }
-      if (any || coins.userData.dirty) { coins.instanceMatrix.needsUpdate = true; coins.userData.dirty = any; }
+      if (n || coins.count) { coins.count = n; coins.instanceMatrix.needsUpdate = true; }
     }
 
     // ---------- state ----------
     let clock = 0, mode = 'idle', atkId = '', windMs = 1, windK = 0, strikeT = -1, landed = false, hitDone = false;
-    let enterT = -1, dieT = -1, sigT = -1, stageN = 1, frac = 1, flinch = 0, jolt = 0, preview = null, jamT = -1, payT = -1, feverT = 0;
+    let flick = 0, enterT = -1, dieT = -1, sigT = -1, stageN = 1, frac = 1, flinch = 0, jolt = 0, preview = null, jamT = -1, payT = -1, feverT = 0;
     const loose = [];   // pieces knocked off: { m, v, w }
     const flags = {};
     const later = [];
@@ -311,7 +331,7 @@ window.RushJackpot = (() => {
       if (atkId === 'lever') {
         // the reels lock on 777 with a flash, the tray sprays a cone of coins at you
         reels.forEach(r => { r.target = Math.round(r.ang / (TAU / 6)) * (TAU / 6) + TAU * 2; r.word = ''; });
-        flashMat.opacity = 1;
+        glint(0.6);
         trayWorld(v1);
         for (let i = 0; i < 26; i++) {
           v2.copy(you).add(v3.set(rnd(-1.2, 1.2), rnd(-0.6, 0.8), rnd(-0.6, 0.6)));
@@ -352,7 +372,8 @@ window.RushJackpot = (() => {
       reels.forEach((r, i) => {
         r.id = ids[i] || ''; r.word = words[i] || ''; r.crossed = false;
         r.m.map.dispose(); r.m.map = reelTex(r.word); r.m.needsUpdate = true;
-        r.vel = 0; r.target = null; r.stopAt = clock + 0.45 + i * 0.35;   // they spin up together and stop one by one
+        r.vel = 0; r.target = null; r.landed = false; r.stopAt = clock + 0.45 + i * 0.35;   // they spin up together and stop one by one
+        if (r.word) r.m.color.setScalar(0.95);   // a reel with a word on it is lit up so the word reads
       });
       P.lever = -0.9; after(0.18, () => { P.lever = 0.9; sfx('reelSpin'); }); after(0.6, () => { P.lever = LEVER_REST; });
     }
@@ -371,11 +392,11 @@ window.RushJackpot = (() => {
       if (!reelMove) return;
       reelMove = null;
       if (mode === 'move') mode = 'idle';
-      reels.forEach(r => { if (r.word) { r.word = ''; r.m.map.dispose(); r.m.map = reelTex(''); r.m.needsUpdate = true; } r.id = ''; r.m.emissive.set('#fff3d8'); r.m.emissiveIntensity = 0.05; });
+      reels.forEach(r => { if (r.word) { r.word = ''; r.m.map.dispose(); r.m.map = reelTex(''); r.m.needsUpdate = true; } r.id = ''; r.m.emissive.set('#fff3d8'); r.m.emissiveIntensity = 0.06; r.m.color.setRGB(0.56, 0.53, 0.5); r.cross = null; });
     }
     function payout() {
       // time ran out: the line pays out, the tray opens and blasts coins at you
-      payT = 0; flashMat.opacity = 1; signMat.map = TEX.jackpot;
+      payT = 0; glint(0.6); signMat.map = TEX.jackpot;
       trayWorld(v1);
       for (let i = 0; i < 34; i++) {
         v2.copy(you).add(v3.set(rnd(-1.4, 1.4), rnd(-0.7, 0.9), rnd(-0.6, 0.6)));
@@ -394,8 +415,10 @@ window.RushJackpot = (() => {
     function hit(power = 0.3) {
       if (mode === 'die') return;
       flinch = Math.min(1, flinch + 0.25 + power * 0.6);
-      flashMat.opacity = Math.max(flashMat.opacity, 0.35 + power * 0.4);
-      reels.forEach(r => { r.vel += rnd(-3, 3) * power; });
+      flashMat.color.set('#ffd9a0'); flashMat.opacity = Math.max(flashMat.opacity, 0.12 + power * 0.22);
+      reels.forEach(r => { if (!r.word) r.vel += rnd(4, 9) * (0.5 + power) * (Math.random() < 0.5 ? -1 : 1); r.kick = 0.18 * (0.4 + power); });
+      flick = Math.max(flick, 0.22 + power * 0.25);
+      if (power > 0.35) sfx('flicker', power);
       if (Math.random() < 0.35 + power * 0.5) { spill(trayWorld(v1), 1 + Math.round(power * 3), 2, 3, 2.5); sfx('coins', 0.3 + power * 0.4); }
       if (power > 0.6 && crackLevel < 1) crackLevel = Math.max(crackLevel, 0.35);
     }
@@ -429,7 +452,7 @@ window.RushJackpot = (() => {
       stageN = n;
       if (n === 2) { crackLevel = Math.max(crackLevel, 0.65); blowPanel(0); }
       if (n >= 3) { crackLevel = 1; blowPanel(1); signMat.map = TEX.fever; feverT = 0; }
-      flinch = 1; sfx('titanRoar');
+      flinch = 1; sfx('jackpotOn');
       sigT = 0;
     }
 
@@ -510,7 +533,7 @@ window.RushJackpot = (() => {
         if (mode === 'move' || reelMove) {
           // the reels spin up together and stop one by one; the brow lifts, delighted with itself
           tgt.brow = 0.18; chase = 22;
-          reels.forEach(r => { if (r.target == null && clock >= r.stopAt && r.word) { r.target = Math.ceil(r.ang / TAU + 1) * TAU; sfx('reelStop', 1); } });
+          reels.forEach(r => { if (r.target == null && !r.landed && clock >= r.stopAt && r.word) { r.landed = true; r.target = Math.ceil(r.ang / TAU + 1) * TAU; sfx('reelStop', 1); } });
         }
         if (jamT >= 0) {
           // all three typed: the reels jam and judder, it staggers, smoke from the window
@@ -549,20 +572,24 @@ window.RushJackpot = (() => {
       if (dt === 0) for (const k in P) S[k] = tgt[k];
       // pose
       const crouch = clamp(S.crouch, 0, 1.2);
-      body.position.y = HIP - 0.55 * crouch + S.bodyY;
-      body.rotation.set(S.bodyRx, 0, S.bodyRz + (mode === 'strike' && atkId === 'tilt' ? 0 : 0));
-      mover.position.z = S.lunge; mover.rotation.x = S.tilt;
+      // it sits back into a crouch (hips behind the feet), so the shins stay steep and the ankles in range
+      const sit = 0.15 + 0.6 * crouch;
+      body.position.y = HIP - 0.55 * crouch + S.bodyY; body.position.z = -sit;
+      body.rotation.set(S.bodyRx, 0, S.bodyRz);
+      // the tilt charge pivots on its toes, so it rocks up onto them instead of driving them into the floor
+      mover.position.z = S.lunge; mover.rotation.x = S.tilt; mover.position.y = 1.25 * Math.sin(Math.max(0, S.tilt));
       for (const k of ['L', 'R']) {
         const L = legs[k], ph = flags.walk * Math.PI + (k === 'L' ? 0 : Math.PI);
         const lift = Math.max(0, Math.sin(ph)) * 0.35 * stepK;
         // the hip drops with the body: fold the knee so the foot stays on the floor (or lifts for a step)
-        const hipY = HIP - 0.55 * crouch + S.bodyY, a1 = 1.15, a2 = 1.0, Lr = clamp(hipY - ANKLE - lift, 0.9, a1 + a2 - 1e-3);
+        const hipY = HIP - 0.55 * crouch + S.bodyY, a1 = 1.15, a2 = 1.0, drop = Math.max(0.3, hipY - ANKLE - lift);
+        const Lr = clamp(Math.hypot(drop, sit), 0.9, a1 + a2 - 1e-3), phi = Math.atan2(sit, drop);
         const knee = Math.PI - Math.acos(clamp((a1 * a1 + a2 * a2 - Lr * Lr) / (2 * a1 * a2), -1, 1));
         const al = Math.acos(clamp((a1 * a1 + Lr * Lr - a2 * a2) / (2 * a1 * Lr), -1, 1));
-        L.hip.position.y = hipY;
-        L.hip.rotation.set(-al + (k === 'L' ? 1 : -1) * S.step * 0.3 - S.tilt, 0, -L.sx * (0.06 + S.bodyRz * 0.5));
+        L.hip.position.y = hipY; L.hip.position.z = 0.1 - sit;
+        L.hip.rotation.set(-(phi + al) + (k === 'L' ? 1 : -1) * S.step * 0.3 - S.tilt, 0, -L.sx * (0.06 + S.bodyRz * 0.5));
         L.knee.rotation.x = knee;
-        L.ankle.rotation.x = -(L.hip.rotation.x + knee) - S.tilt * 0 ;
+        L.ankle.rotation.x = -(L.hip.rotation.x + knee);
         L.ankle.rotation.z = -L.hip.rotation.z;
       }
       arm.rotation.x = S.lever;
@@ -573,14 +600,15 @@ window.RushJackpot = (() => {
       // reels: idle rolls now and then (one reel at a time, like eyes looking about), spins and stops
       reels.forEach((r, i) => {
         if (r.target != null) {
-          const d = r.target - r.ang; r.vel = d * 14; if (Math.abs(d) < 0.01) { r.ang = r.target % TAU; r.target = null; r.vel = 0; }
-        } else if (reelSpin > 0 || (r.word && clock < r.stopAt)) { r.vel += ((r.word && clock < r.stopAt ? 26 : reelSpin) - r.vel) * Math.min(1, dt * 6); }
+          const d = r.target - r.ang; r.vel = d * 14; if (Math.abs(d) < 0.01) { r.ang = r.target % TAU; r.target = null; r.vel = 0; if (r.word) r.kick = 0.1; }   // a word lands with a clunk
+        } else if ((reelSpin > 0 && !r.word) || (r.word && clock < r.stopAt)) { r.vel += ((r.word && clock < r.stopAt ? 26 : reelSpin) - r.vel) * Math.min(1, dt * 6); }
         else {
           r.vel *= Math.max(0, 1 - dt * 3);
           if (mode === 'idle' && clock > r.idleNext && !r.word) { r.target = Math.ceil(r.ang / (TAU / 6) + 1 + Math.floor(rnd(0, 3))) * (TAU / 6); r.idleNext = clock + rnd(1.6, 4); }
         }
         r.ang += r.vel * dt;
         r.r.rotation.set(0, 0, Math.PI / 2); r.r.rotateY(-(r.ang + CELL0));
+        if (r.kick) { r.kick = Math.max(0, r.kick - dt * 0.9); r.pivot.position.y = Math.sin(clock * 75 + i * 2) * r.kick * 0.5; r.pivot.rotation.z = Math.sin(clock * 61 + i) * r.kick * 0.25; }
         if (r.cross != null) { const k = 1 - clamp((clock - r.cross) / 0.6, 0, 1); r.m.emissiveIntensity = 0.12 + 0.5 * k; }
       });
       // light: chase bulbs, strips, the sign's strobe, the glass flash, the cracks
@@ -589,6 +617,7 @@ window.RushJackpot = (() => {
       for (let i = 0; i < NB; i++) {
         const b = bulbAt[i];
         let k = b.dead || (mode === 'enter' && b.entering) ? 0.06 : ((Math.floor(tt) + i) % 3 === 0 ? 1 : 0.32) * bulbBright;
+        if (flick > 0 && !b.dead && ((i * 7 + Math.floor(clock * 30)) % 3 === 0)) k = 0.05;
         if (strobe && !b.dead) k *= Math.sin(clock * 30 + i) > 0 ? 1.4 : 0.4;
         if (feverOn() && !b.dead) cb.setHSL((clock * 0.6 + i / NB) % 1, 1, 0.6).multiplyScalar(k * 2.2);
         else cb.set(bulbRed > 0.3 ? '#ff4d5e' : '#fff2b0').lerp(new THREE.Color('#ff4d5e'), bulbRed).multiplyScalar(k * 2.4);
@@ -597,14 +626,32 @@ window.RushJackpot = (() => {
       bulbs.instanceColor.needsUpdate = true;
       for (let i = 0; i < STRIPS * 2; i++) { const k = i % STRIPS, on = ((Math.floor(tt * 0.7) - k) % STRIPS + STRIPS) % STRIPS < 3; cb.set(bulbRed > 0.3 ? '#ff4d5e' : feverOn() ? '#ffffff' : GOLD).multiplyScalar(on ? 2.4 : 0.5); strips.setColorAt(i, cb); }
       strips.instanceColor.needsUpdate = true;
-      const sk = (mode === 'die' ? (Math.sin(clock * 22) > 0 ? 2.2 : 0.4) : 1.5 + (strobe ? Math.sin(clock * 26) * 0.6 * strobe : 0)) * (mode === 'enter' && !flags.signOn ? 0.05 : 1);
+      let sk = (mode === 'die' ? (Math.sin(clock * 22) > 0 ? 2.2 : 0.4) : 1.5 + (strobe ? Math.sin(clock * 26) * 0.6 * strobe : 0)) * (mode === 'enter' && !flags.signOn ? 0.05 : 1);
+      // a hit makes the marquee stutter: the sign drops out and comes back a few times
+      if (flick > 0) { flick = Math.max(0, flick - dt); if (Math.sin(clock * 47) + Math.sin(clock * 83) > 0.2) sk *= 0.06; }
       signMat.color.setScalar(Math.max(0.05, sk));
       flashMat.opacity = Math.max(0, flashMat.opacity - dt * 4);
       crackMat.opacity += (crackLevel * 0.85 - crackMat.opacity) * Math.min(1, dt * 8);
       slotGlow.color.set('#ffcf5a').multiplyScalar(1.2 + 0.6 * Math.sin(clock * 3) + (payT >= 0 ? 2 : 0));
+      payMat.opacity = reelMove ? (Math.sin(clock * 12) > 0 ? 1 : 0.45) : 0.22;
       ballMat.emissiveIntensity = 0.25 + (mode === 'wind' && atkId === 'lever' ? 1.6 * windK : 0);
       runCoins(dt);
-      for (const l of loose) { l.v.y -= 20 * dt; l.m.position.addScaledVector(l.v, dt); if (l.m.position.y < 0.3) { l.m.position.y = 0.3; l.v.y = Math.abs(l.v.y) * 0.3; l.v.x *= 0.6; l.v.z *= 0.6; l.w.multiplyScalar(0.5); } l.m.rotation.x += l.w.x * dt; l.m.rotation.y += l.w.y * dt; l.m.rotation.z += l.w.z * dt; }
+      if (popT >= 0) {
+        // JACKPOT pops: overshoots to size, hangs and drifts up, then fades
+        // on the wall clock: the page pauses the scene for the breather, and the pop must be gone by then
+        popT = (performance.now() - popAt) / 1000; const u = popT, s0 = u < 0.28 ? 1.25 * ease(u / 0.28) : 1.25 - 0.25 * smooth((u - 0.28) / 0.25);
+        pop.scale.set(6.4 * s0, 1.6 * s0, 1); pop.position.y += rdt * 0.35;
+        pop.material.opacity = u < 0.9 ? 1 : Math.max(0, 1 - (u - 0.9) / 0.3);   // gone before the breather comes up
+        pop.material.rotation = Math.sin(u * 9) * 0.06 * (1 - smooth(u / 0.8));
+        if (u > 1.25) { popT = -1; pop.visible = false; }
+      }
+      // knocked-off pieces bounce, settle, then sink through the floor so they never litter the camera's way
+      for (const l of loose) {
+        if (!l.m.visible) continue;
+        l.t = (l.t || 0) + dt;
+        if (l.t > 2.2) { l.m.position.y -= dt * 1.6; if (l.t > 3.4) l.m.visible = false; continue; }
+        l.v.y -= 20 * dt; l.m.position.addScaledVector(l.v, dt); if (l.m.position.y < 0.3) { l.m.position.y = 0.3; l.v.y = Math.abs(l.v.y) * 0.3; l.v.x *= 0.6; l.v.z *= 0.6; l.w.multiplyScalar(0.5); } l.m.rotation.x += l.w.x * dt; l.m.rotation.y += l.w.y * dt; l.m.rotation.z += l.w.z * dt;
+      }
     }
     function tele(shape, k, o) {
       front(1.4, v1); youFloor(v2);
@@ -627,14 +674,15 @@ window.RushJackpot = (() => {
       if (e > 1.35 && e < 1.55) tgt.lever = -1.0;
       if (e > 1.55 && !flags.yank2) { flags.yank2 = true; reels.forEach(r => { r.vel = 30; r.target = null; }); }
       if (e > 1.55 && e < 2.0) reels.forEach(r => { r.vel = 30; });
-      if (e > 2.0 && !flags.stop) { flags.stop = true; reels.forEach((r, i) => { r.target = (Math.ceil(r.ang / TAU) + 1) * TAU; }); flashMat.opacity = 1; spill(trayWorld(v1), 12, 2.5, 4, 2.5); tfx.flash(v1, GOLD, 1); sfx('jackpotOn'); }
+      if (e > 2.0 && !flags.stop) { flags.stop = true; reels.forEach((r, i) => { r.target = (Math.ceil(r.ang / TAU) + 1) * TAU; }); glint(0.6); spill(trayWorld(v1), 12, 2.5, 4, 2.5); tfx.flash(v1, GOLD, 1); sfx('jackpotOn'); }
       if (e >= 2.5) { mode = 'idle'; enterT = -1; flags.signOn = true; }
       // bulbs come on bottom to top
       const on = clamp((e - 0.5) / 0.7, 0, 1);
       bulbAt.forEach((b, i) => { b.entering = (b.y + 0.6) / 1.2 > on; });
     }
     function stepDie(dt) {
-      dieT += dt; const e = dieT, D = flags.die;
+      // the whole fall in about 1.9 s of fight time (the kill runs in slow motion and the breather comes up at 3.4 s)
+      dieT += dt; const e = dieT / 0.62, D = flags.die;
       // 0 to 0.7: TILT, the reels spin wild, it shudders; 0.6 to 1.6: the legs give, it tips forward and to its left
       tgt.brow = -0.4; tgt.lever = LEVER_REST + Math.sin(e * 30) * 0.3 * (1 - smooth(e / 0.8));
       tgt.bodyRz = 0.05 * Math.sin(e * 41) * (1 - smooth(e / 0.7)) - 0.42 * smooth((e - 0.6) / 0.9);
@@ -650,11 +698,12 @@ window.RushJackpot = (() => {
         tfx.flash(v1, GOLD, 2); tfx.ring(v3.copy(v1).setY(0.06), 0.5, 16, 1.0, GOLD, { k: 2.4 }); tfx.ring(v1, 0.3, 9, 0.6, WHITE, { tilt: Math.PI / 2, y: v1.y, k: 1.6 });
         tfx.burst(v1, 80, { col: GOLD, speed: 14, life: 0.9, size: 0.22, up: 2 }); tfx.burst(v1, 40, { col: WHITE, speed: 10, life: 0.5, size: 0.2 });
         for (let i = 0; i < 70; i++) coin(v1, v2.set(rnd(-1, 1), rnd(0.2, 1.2), rnd(-1, 1)).normalize().multiplyScalar(rnd(5, 13)), rnd(2.5, 4));
-        tfx.nova && tfx.nova(v1, 7, GOLD, 0.7); tfx.burst(v1, 18, { kind: 'dust', col: '#80858c', speed: 5, size: 2.2, life: 1.6 });
+        tfx.burst(v1, 18, { kind: 'dust', col: '#80858c', speed: 5, size: 2.2, life: 1.6 });
         neck.getWorldPosition(v2); root.attach(neck); loose.push({ m: neck, v: new V(rnd(-2, 2), 6, rnd(2, 4)), w: new V(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)) });
         J.shake && J.shake(1.1); J.glitch && J.glitch(0.6, 0.4); J.stop && J.stop(110); sfx('titanBoom'); sfx('payout');
       }
       if (e > 2.05) { const k = smooth((e - 2.05) / 0.8); clipAt(8.5 * (1 - k) - 0.4); }
+      if (e > 2.0 && !D.pop) { D.pop = true; popT = 0; popAt = performance.now(); core.getWorldPosition(pop.position); pop.position.y = Math.max(3.2, pop.position.y + 0.6); pop.visible = true; }
     }
 
     // review poses for stills: [name, u] pairs (tests and the pose sheet)
@@ -675,24 +724,28 @@ window.RushJackpot = (() => {
       }
     }
 
+    const occA = { c: new V(), r: 2.8 }, occB = { c: new V(), r: 2.2 }, occL = [occA, occB];
     const T = {
       id: 'jackpot', anim, windup, strike, cancel, sig, stage, enter, die, hit,
       mode: () => mode, attack: () => atkId,
+      // the cabinet and the marquee as two spheres the camera keeps out of
+      occ() { body.updateWorldMatrix(true, false); body.localToWorld(occA.c.set(0, 2.7, 0)); neck.updateWorldMatrix(true, false); neck.localToWorld(occB.c.set(0, 1.0, 0.1)); const k = root.scale.y; occA.r = 3.3 * k; occB.r = 2.6 * k; return occL; },
+      reelInfo: () => reels.map(r => ({ ang: +r.ang.toFixed(2), target: r.target, vel: +r.vel.toFixed(1), word: r.word, stopAt: r.stopAt, clock })),
       preview(list) { preview = list || null; },
       reels: reelsStart, reelClear, reelsEnd, payout, frac: setFrac,
       // tests: break it down to a phase look at once (crack, panels, fever)
       look(n) { stage(n); flinch = 0; sigT = -1; },
-      words(ws) { reels.forEach((r, i) => { r.word = ws[i] || ''; r.m.map.dispose(); r.m.map = reelTex(r.word); r.m.needsUpdate = true; r.ang = 0; r.target = null; r.vel = 0; r.stopAt = 0; }); },
+      words(ws) { reels.forEach((r, i) => { r.word = ws[i] || ''; r.m.map.dispose(); r.m.map = reelTex(r.word); r.m.needsUpdate = true; r.ang = 0; r.target = null; r.vel = 0; r.stopAt = 0; r.landed = true; }); },
       dispose() {
         if (clipOn) mats.forEach(m => { m.clippingPlanes = null; });
         for (const l of loose) if (l.m.parent) l.m.parent.remove(l.m);
-        if (coins.parent) coins.parent.remove(coins);
+        if (world.parent) world.parent.remove(world);
         reels.forEach(r => r.m.map && r.m.map.dispose());
         keep.forEach(x => x.dispose && x.dispose());
       },
     };
     // the coins live in world space, so add them next to the figure once it's placed
-    T.coins = coins;
+    T.coins = world;
     return { root, core, lights, T, height: 7.8 };
   }
   return { create };

@@ -991,13 +991,6 @@ window.RushScene = (() => {
             SP((u, o, l) => { bossAt(dA); const H = bossH(), d = fitD(H, 0.68, 42) * (1 - 0.06 * u); o.set(dA.x + d * 0.5, 2.2 + 0.5 * u, dA.z + d * 0.86); l.set(dA.x - 0.4, H * 0.5, dA.z + 1.4); }, { len: 0.9, slow: 0.3, cut: 1, fov: 42, omega: 9 }),
           ] },
           down: { pri: 4, free: true, parts: [SP(BOT_SHOT.down, { len: 2.2, slow: 0.5, cut: 1, fov: 42, omega: 5, frame: ['bot', -0.1, -0.15] })] },
-          // the Jackpot's tells (29 Nov 2026): a cut to the attack being wound up, asked for only when the hit is
-          // at least 1.9 s past the end of the shot, so it's about the attack and the way back is long done before
-          // it lands; the words to type stay in the line under the arena the whole time
-          windLever: { pri: 2, duringThreat: true, parts: [SP((u, o, l) => { bossAt(dA); const H = bossH(); o.set(dA.x + 6.4 - 0.4 * u, H * 0.55, dA.z + 3.6 + 0.3 * u); l.set(dA.x + 1.6, H * 0.6, dA.z + 0.2); }, { len: 0.95, cut: 1, fov: 40, omega: 7 })] },
-          windBanner: { pri: 2, duringThreat: true, parts: [SP((u, o, l) => { bossAt(dA); const H = bossH(); o.set(dA.x + 3.2, H * 0.3, dA.z + 8.2 - 0.6 * u); l.set(dA.x, H * 0.95 + 0.4 * u, dA.z); }, { len: 0.95, cut: 1, fov: 42, omega: 7 })] },
-          windTilt: { pri: 2, duringThreat: true, parts: [SP((u, o, l) => { bossAt(dA); const H = bossH(); o.set(dA.x + 6.8, 1.1, dA.z + 4.2 - 0.4 * u); l.set(dA.x, H * 0.35, dA.z + 0.6); }, { len: 0.95, cut: 1, fov: 42, omega: 7 })] },
-          reelsStop: { pri: 2, duringThreat: true, parts: [SP((u, o, l) => { bossAt(dA); const H = bossH(); o.set(dA.x + 0.9, H * 0.5, dA.z + 6.6 - 0.5 * u); l.set(dA.x, H * 0.5, dA.z + 1); }, { len: 1.25, cut: 1, fov: 38, omega: 8 })] },
           // a shot into the weak point: behind the bot as it fires, then close on the core as it lands
           weak: { pri: 2, parts: [SP(BOT_SHOT.fire, { len: 0.32, slow: 0.3, cut: 1, fov: 44, omega: 12, frame: ['bot', -0.42, -0.25] }), SP(BOT_SHOT.core, { len: 0.75, cut: 1, fov: 40, omega: 9 })] },
           phase: { pri: 3, parts: [
@@ -1294,6 +1287,8 @@ window.RushScene = (() => {
       const sk = shake * (reduce ? 0.12 : calm ? 0.55 : 1) * 0.5;
       if (director) {
         dirCtx.threatAt = t + threatMs / 1000;
+        // a boss that keeps its own keep-out spheres (the Jackpot's cabinet lunges at your bot): no cutaway puts the camera inside it
+        dirCtx.occluders = fig && fig.P.T && fig.P.T.occ && dying < 0 ? fig.P.T.occ() : null;
         // the titan's signature shot when the coast is clear: idle, nothing at you for the shot and the way back
         if (fig && fig.P.T && dying < 0 && !windOn && !reviewCam && /idle|strike/.test(fig.P.T.mode()) && director.shot() === 'game'
           && t > sigShotAt && threatMs > (SIG_LEN + 1.6) * 1000) { sigShotAt = t + 2; want('signature'); }
@@ -1366,10 +1361,7 @@ window.RushScene = (() => {
       entrance: () => enterMs,
       cutaway: () => !!(director && director.shot() !== 'game'),
       setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
-      windup: (ms, atk) => {
-        windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms);
-        if (fig && fig.P.T && fig.P.T.id === 'jackpot' && ms > 3300 && !reduce && director) { director.want(atk === 'banner' ? 'windBanner' : atk === 'tilt' ? 'windTilt' : 'windLever'); }
-      },
+      windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); },
       windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },
       // a titan's blow reaches the bot at contact (onYou below); the others' lunge lands at once
       slam: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) { fig.P.T.strike(true); want('hit'); } else { atkT = 1; botHit(1); want('hit'); } shake = Math.max(shake, 0.8); tintAmt = Math.max(tintAmt, calm ? 0.5 : 0.8); tintHex = '#ff4d5e'; },
@@ -1385,7 +1377,7 @@ window.RushScene = (() => {
       // the Jackpot shows its gifts as reels that stop on the words
       gifts: (ids, due, words) => {
         moveOn = true;
-        if (fig && fig.P.T && fig.P.T.reels) { fig.P.T.reels(ids, words || [], due); if (due - pnow() > 3400 && !reduce && director) director.want('reelsStop'); return; }
+        if (fig && fig.P.T && fig.P.T.reels) { fig.P.T.reels(ids, words || [], due); return; }
         ids.forEach((id, i) => launch(id, 'gift', due, i));
       },
       giftGone: id => { if (fig && fig.P.T && fig.P.T.reelClear) { fig.P.T.reelClear(id); return; } const p = flyer(id); if (p) { p.pos.copy(p.g.position); p.back = 0; } },

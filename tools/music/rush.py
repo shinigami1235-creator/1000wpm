@@ -10,6 +10,7 @@ two-bar turn: i v i V. The bosses (the music keys in js/app/rush/data.js):
     correction  C minor,     140/150/160 bpm: dark and dramatic, half time into four on the floor
     syntax      A minor,     164/172/180 bpm: a broken beat with glitches, the hook on a square pluck
     announcer   B minor,     138/148/158 bpm: driving techno, the hook on a supersaw, a PA bell call
+    jackpot     G# minor,    128/138/148 bpm: casino electro, the hook on a pluck, a slot machine's coin jingle
 Each loop is 16 bars and loops as a whole file (js/app/rush/audio.js plays it with loop on), so the
 file is exactly the loop, its tails folded back onto the start. Made with tools/music/engine.py.
 """
@@ -41,6 +42,7 @@ RIFFS = {
     'correction': [(0, 0, 3), (3, 0, 1), (6, 7, 2), (8, 0, 3), (11, 0, 1), (12, 12, 2), (14, 7, 2)],
     'syntax': [(0, 0, 1), (2, 12, 1), (3, 0, 1), (6, 7, 1), (7, 0, 1), (10, 12, 1), (11, 0, 1), (13, 7, 1), (14, 7, 1)],
     'announcer': [(0, 0, 1), (2, 0, 1), (4, 12, 1), (6, 0, 1), (8, 0, 1), (10, 7, 1), (12, 12, 1), (14, 0, 1)],
+    'jackpot': [(0, 0, 1), (1.5, 0, 0.5), (2, 12, 1), (4, 7, 1), (5.5, 7, 0.5), (6, 10, 1), (8, 0, 1), (9.5, 0, 0.5), (10, 12, 1), (12, 7, 1), (14, 12, 1)],
 }
 BOSSES = {
     #             tonic bpm per phase      kick  hook instrument  drums per phase
@@ -48,6 +50,7 @@ BOSSES = {
     'correction': (60, (140, 150, 160), 47.0, 'lead', ('half', 'drive', 'blast')),
     'syntax':     (57, (164, 172, 180), 52.0, 'pluck', ('dnb', 'dnb', 'dnb')),
     'announcer':  (59, (138, 148, 158), 50.0, 'lead', ('drive', 'drive', 'blast')),
+    'jackpot':    (56, (128, 138, 148), 49.0, 'pluck', ('drive', 'drive', 'blast')),
 }
 
 def arrangement(boss, p):
@@ -67,10 +70,11 @@ def arrangement(boss, p):
     if boss == 'announcer':      # the PA call: a falling three-note bell every four bars
         s1['pa'] = True
     if boss == 'press': s1['metal'] = s2['metal'] = True
+    if boss == 'jackpot': s1['jingle'] = True   # a slot machine's win jingle: four bells up, every four bars
     return [s1, s2], tonic, bpms[p - 1], kt
 
 def build(boss, p):
-    E.seed({'press': 11, 'correction': 22, 'syntax': 33, 'announcer': 44}[boss] * 10 + p)
+    E.seed({'press': 11, 'correction': 22, 'syntax': 33, 'announcer': 44, 'jackpot': 55}[boss] * 10 + p)
     secs, tonic, bpm, kt = arrangement(boss, p)
     T = Theme(tonic, bpm, {'theme': HOOK}, RIFFS[boss], {}, kick_tune=kt, name=boss)
     S = E.Song(bpm, 16)
@@ -81,6 +85,10 @@ def build(boss, p):
             for b in (b0 + 1, b0 + 5):             # on the bars that sit on the home chord
                 for k, d in enumerate((7, 3, 0)):
                     S.note('music', E.bell, b * 4 + 2 + k * 0.5, tonic + 12 + d, 0.5, gain=0.9, hall=0.4, delay=0.35, pan=(-0.4, 0, 0.4)[k])
+        if s.get('jingle'):
+            for b in (b0 + 3, b0 + 7):
+                for k, d in enumerate((0, 3, 7, 12)):
+                    S.note('music', E.bell, b * 4 + 2 + k * 0.25, tonic + 12 + d, 0.4, gain=0.75, hall=0.35, delay=0.3, pan=(-0.5, -0.15, 0.15, 0.5)[k])
         if s.get('metal'):
             for b in range(b0, b0 + 8):
                 for q in range(4): S.hit('metal', b * 4 + q + 0.5, 0.5 + 0.1 * p, f=300 + 40 * (q % 2), pan=0.35)
