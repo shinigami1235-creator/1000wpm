@@ -7,7 +7,7 @@
 /* the play page gives the fight the whole width while a run is on */
 .page-play.rush-live { max-width: none; padding: 14px 20px 8px; }
 .page-play.rush-live :is(.play-head, .game-tabs) { display: none; }
-.rush.page-boss { --reserve: 398px; max-width: none; padding: 0; }
+.rush.page-boss { --reserve: 444px; max-width: none; padding: 0; }
 .rush .kb-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 400 var(--t-s)/1 var(--f-head); color: var(--ink-2); }
 
 /* ---------- entry screen ---------- */
@@ -95,7 +95,7 @@
 .re-fights .tag { font: 400 var(--t-xs)/1 var(--f-head); color: var(--ink-2); margin-left: 6px; }
 
 @media (max-height: 820px) and (min-width: 701px) {
-  .rush.page-boss { --reserve: 366px; }
+  .rush.page-boss { --reserve: 410px; }
 }
 @media (max-width: 1000px) {
   .rush-menu { grid-template-columns: 1fr; }

@@ -45,6 +45,7 @@
           <div class="sb-finish" data-a="finish" hidden></div>
           <div class="sb-line" data-a="line"></div>
           <div class="sb-next" data-a="next"></div>
+          <div class="sb-gauge" data-a="gauge"></div>
         </div>
         <div class="sb-count" data-a="count" hidden></div>
         <div class="sb-ready" data-a="ready" hidden></div>
@@ -58,7 +59,7 @@
     let flow = null, lineWas = null, missed = false;
     // the Hydra's heads in their colours in the arena (sb-scene.js)
     const OWN = { fork: Theme.hex('accent'), root: '#3ee6ff', patch: '#f2c230' };
-    let dpsWin = [];
+    let dpsWin = [], gauge = null;
     const scene = SuperScene.mount(root, { boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake });
     scene.ready.then(ok => { const l = root.querySelector('.sb-loading'); if (ok && l) l.remove(); if (onReady) onReady(); })
       .catch(() => { const l = root.querySelector('.sb-loading'); if (l) l.textContent = "The arena can't load without an internet connection."; });
@@ -106,6 +107,8 @@
       a('ctier').textContent = s.art.tierName;
       a('combo').dataset.t = s.art.tier;
       a('cbar').style.width = (100 * Math.min(1, s.art.progress)) + '%';
+      // Art's combo on the charge gauge under the words (js/app/combat/gauge.js)
+      if (window.Combat && Combat.Gauge) { if (!gauge) gauge = Combat.Gauge(a('gauge')); gauge.set(s.art.combo, 'word'); }
       const buffs = [];
       if (s.art.shield) buffs.push(`<span class="sb-buff gold">Shield x${s.art.shield}</span>`);
       if (s.art.over) buffs.push(`<span class="sb-buff gold">Overclock ${Math.ceil(s.art.over / 1000)}s</span>`);
@@ -262,6 +265,7 @@
     function event(n, d) {
       scene.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
+      if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
       if (n === 'hit') {
         const name = d.src === 'spell' ? (Combat.spell(d.spell) || {}).word : d.src === 'sever' ? 'head cut' : d.src === 'weak' ? 'weak point' : d.src === 'packet' ? 'packet back' : d.src === 'fix' ? 'bug fix' : d.src === 'counter' ? 'counter' : d.word;
         addTick(d.amount, name || '', d.src, d.crit);

@@ -44,6 +44,7 @@ window.RushPage = (() => {
     TT.useWeaponSound();
     let view = '', scene = null, keys = null, me = null, f = null, dir = null, run = null, plan = null;
     let typed = '', target = null, clean = true, wordT0 = 0, hist = [], over = null;
+    let gauge = null;   // the combo charge gauge
     let timers = [], offs = [], later = [], hiddenAt = 0, pausedAt = 0, comboShown = false, popT = 0, tintT = 0, chipKey = '';
     let tipQ = [], tipUntil = 0, seen = new Set(), lastBlocks = 0, tagRaf = 0, tagKey = '';
     const tags = new Map();   // signature id -> its word tag or pop-up window
@@ -128,6 +129,7 @@ window.RushPage = (() => {
                 <div class="boss-queue" data-k="queue"></div>
                 <div class="focus-note"><span class="fn-key">Click here or press any key to type</span><span class="fn-tap">Tap here to type</span></div>
               </div>
+              <div class="wb-gauge" data-k="gauge"></div>
             </section>
             <div class="wb-strip">
               <span class="wb-stat mine"><b data-k="s-score">0</b> score</span>
@@ -151,6 +153,7 @@ window.RushPage = (() => {
         },
       });
       if (matchMedia('(pointer: fine)').matches) keys.focus();
+      gauge = null; if (me) paintGauge(me.state().combo);
     }
 
     // ---------- the run ----------
@@ -767,7 +770,7 @@ window.RushPage = (() => {
         }
       }
     }
-    function paintCombo(drop) {
+    function paintCombo(drop, reason) {
       const box = q('cbox'); if (!box || !me) return;
       const c = me.state();
       if (c.combo > 0) comboShown = true;
@@ -778,9 +781,16 @@ window.RushPage = (() => {
       q('cbar').style.width = (100 * Math.min(1, c.progress)).toFixed(1) + '%';
       q('cnext').textContent = c.next ? c.next : '';
       if (drop) { box.classList.remove('drop'); void box.offsetWidth; box.classList.add('drop'); }
+      paintGauge(c.combo, reason);
+    }
+    // the combo charge gauge under the words (js/app/combat/gauge.js), as in the World Boss
+    function paintGauge(n, reason) {
+      const h = q('gauge'); if (!h || !Combat.Gauge || !me) return;
+      if (!gauge || gauge.el.parentNode !== h) { h.textContent = ''; gauge = Combat.Gauge(h, { tiers: me.tiers }); }
+      gauge.set(n, reason);
     }
     function wireCombat() {
-      me.on('combo', c => { paintCombo(['hurt', 'typo', 'wrong', 'fizzle'].includes(c.reason)); if (c.combo && c.combo % 5 === 0 && c.reason === 'word') WPM.track('combo', { n: c.combo, mode: 'rush' }); });
+      me.on('combo', c => { paintCombo(['hurt', 'typo', 'wrong', 'fizzle'].includes(c.reason), c.reason); if (c.combo && c.combo % 5 === 0 && c.reason === 'word') WPM.track('combo', { n: c.combo, mode: 'rush' }); });
       me.on('tierUp', e => { if (!q('cbox')) return; cSfx('tierUp', e.tier); pop(e.name.toUpperCase(), 'green'); tip('combo'); const b = q('cbox'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); });
       me.on('miss', e => { if (e.from >= 10) cSfx('break'); });
       // a combo milestone earns a spell: its words go into your line past the middle line and wait there

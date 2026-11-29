@@ -590,7 +590,11 @@ Router.register('party', (() => {
     // your own combo on the charge gauge under your words (js/app/combat/gauge.js), as in the World Boss
     const gHost = el.querySelector('[data-gauge]');
     if (mine && gHost && window.Combat && Combat.Gauge) {
-      if (!pGauge || pGauge.el.parentNode !== gHost) { gHost.textContent = ''; pGauge = Combat.Gauge(gHost); }
+      if (!pGauge || pGauge.el.parentNode !== gHost) {
+        // a Ghost's tiers come sooner (CTRL perks), the same as the run gives them
+        const pk = window.Ops && Ops.perks ? Ops.perks() : null;
+        gHost.textContent = ''; pGauge = Combat.Gauge(gHost, { readout: true, tiers: Combat.Perks && pk ? Combat.Perks.tiers(Combat.TIERS, pk) : Combat.TIERS });
+      }
       pGauge.set(mine.combo, performance.now() - meHurtAt < 400 ? 'hurt' : 'typo');
     }
     if (mine) {

@@ -105,94 +105,147 @@
 @keyframes wb-level { 0% { opacity: 0; transform: translateX(-50%) scale(1.25); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* the combo charge gauge (js/app/combat/gauge.js, Gid 28 Nov 2026): one segmented bar across the
-   five levels under the words. Each level gets an equal share of the bar; the fill takes the current
-   level's colour (--tc) and each mark lights in its own (--pc). */
-.cg { --tc: #8fb8a3; --cell: 6px; --gap: 2px; --bh: 10px; position: relative; max-width: 780px; margin: 5px auto 0; }
-.cg-bar { position: relative; height: var(--bh); margin: 0 6px; border-radius: 2px;
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,.075) 0 var(--cell), transparent var(--cell) calc(var(--cell) + var(--gap))), rgba(var(--bg-0-rgb), .7);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+   five levels under the words. Each level gets an equal share of the bar. The fill takes the current
+   level's colour (--tc) and glows brighter as it charges toward the next level (--q, 0 to 1); the
+   stretch being charged is outlined in the next level's colour (--nc); each mark lights in its own (--pc). */
+.cg { --tc: #7d968a; --nc: #2fe07a; --q: 0; --tb: 0; --cell: 6px; --gap: 2px; --bh: 12px; --pip: 12px;
+  position: relative; display: flex; align-items: flex-start; gap: 12px; max-width: 800px; margin: 8px auto 0; padding: 0 8px; }
+.cg-track { flex: 1; min-width: 0; }
+.cg-bar { position: relative; height: var(--bh); border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 var(--cell), transparent var(--cell) calc(var(--cell) + var(--gap))),
+    linear-gradient(180deg, rgba(0,0,0,.7), rgba(255,255,255,.03)), rgba(var(--bg-0-rgb), .85);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), inset 0 2px 5px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.7),
+    0 0 calc(4px + 18px * var(--q)) calc(-2px + 3px * var(--q)) color-mix(in srgb, var(--tc) calc(15% + 45% * var(--q)), transparent);
+  transition: box-shadow 300ms; }
 .cg-bar > i { position: absolute; display: block; }
-.cg-fill, .cg-drain { inset: 0 auto 0 0; width: 0;
+.cg-fill, .cg-drain { inset: 1px auto 1px 0; width: 0;
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 var(--cell), transparent var(--cell) calc(var(--cell) + var(--gap)));
   mask: repeating-linear-gradient(90deg, #000 0 var(--cell), transparent var(--cell) calc(var(--cell) + var(--gap))); }
-.cg-fill { overflow: hidden;
-  background: linear-gradient(180deg, rgba(255,255,255,.45), transparent 40%, transparent 70%, rgba(0,0,0,.3)),
-    linear-gradient(90deg, color-mix(in srgb, var(--tc) 60%, var(--bg-0)), var(--tc) 30%);
+.cg-fill { overflow: hidden; border-radius: 2px 0 0 2px;
+  background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.12) 38%, transparent 55%, rgba(0,0,0,.3)),
+    linear-gradient(90deg, color-mix(in srgb, var(--tc) 30%, #000), var(--tc) 55%, color-mix(in srgb, var(--tc) 55%, #fff));
+  filter: brightness(calc(.75 + .5 * var(--q) + var(--tb)));
   transition: width 220ms cubic-bezier(.2,.9,.25,1); }
-.cg-shine { position: absolute; inset: 0; display: block;
-  background: linear-gradient(90deg, transparent 0 38%, rgba(255,255,255,.75) 50%, transparent 62% 100%) 0 0 / 260% 100% no-repeat;
-  animation: cg-shine var(--sp, 2.2s) linear infinite; mix-blend-mode: screen; }
-@keyframes cg-shine { from { background-position: 130% 0; } to { background-position: -30% 0; } }
-.cg-glow { inset: -4px auto -4px 0; width: 0; background: var(--tc); filter: blur(8px); opacity: .28; border-radius: 4px; transition: width 220ms cubic-bezier(.2,.9,.25,1), opacity .3s; }
-.cg-drain { background: #ff3b4f; transition: width 520ms cubic-bezier(.45,0,.2,1) 170ms; }
-.cg-head { top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px;
-  box-shadow: 0 0 6px 1px var(--tc), 0 0 14px var(--tc); transition: left 220ms cubic-bezier(.2,.9,.25,1); }
-.cg-sweep { inset: -3px auto -3px 0; width: 0; overflow: hidden; pointer-events: none; }
+.cg-shine { position: absolute; top: 0; bottom: 0; left: 0; width: 200%; display: block;
+  background: linear-gradient(90deg, transparent 42%, rgba(255,255,255,.7) 50%, transparent 58%);
+  animation: cg-shine var(--sp, 2.4s) linear infinite; will-change: transform; }
+@keyframes cg-shine { from { transform: translateX(-65%); } to { transform: translateX(15%); } }
+.cg-glow { inset: calc(var(--bh) * -.6) auto calc(var(--bh) * -.6) 0; width: 0; border-radius: 6px; background: var(--tc); filter: blur(9px);
+  opacity: calc(.12 + var(--tb) + .45 * var(--q)); transition: width 220ms cubic-bezier(.2,.9,.25,1), opacity 300ms; }
+.cg-goal { top: 0; bottom: 0; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nc) 12%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nc) 38%, transparent); }
+.cg.near .cg-goal { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nc) 75%, transparent), 0 0 10px color-mix(in srgb, var(--nc) 35%, transparent); }
+.cg-drain { background: #ff3b4f; transition: width 560ms cubic-bezier(.45,0,.2,1) 180ms; }
+.cg-head { top: -4px; bottom: -4px; width: 3px; margin-left: -2px; border-radius: 2px; background: #fff; z-index: 3;
+  box-shadow: 0 0 4px 1px #fff, 0 0 10px 2px var(--tc), 0 0 22px 4px color-mix(in srgb, var(--tc) 60%, transparent);
+  transition: left 220ms cubic-bezier(.2,.9,.25,1); }
+.cg-head.tick { animation: cg-tick 200ms ease-out; }
+@keyframes cg-tick { 0% { transform: scaleY(1.45); } 100% { transform: none; } }
+.cg-sweep { inset: -3px auto -3px 0; width: 0; overflow: hidden; pointer-events: none; z-index: 2; }
 .cg-sweep::after { content: ""; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, #fff 55%, transparent); opacity: 0; }
-.cg.flare .cg-sweep::after { animation: cg-sweep 620ms cubic-bezier(.3,.6,.3,1); }
+.cg.flare .cg-sweep::after { animation: cg-sweep 640ms cubic-bezier(.3,.6,.3,1); }
 @keyframes cg-sweep { 0% { opacity: .95; transform: translateX(-100%); } 100% { opacity: .2; transform: translateX(230%); } }
-.cg.flare .cg-fill, .cg.flare .cg-glow { animation: cg-flare 700ms ease-out; }
-@keyframes cg-flare { 0% { filter: brightness(2.6); } 100% { filter: brightness(1); } }
-.cg.flare .cg-glow { animation-name: cg-flare-glow; }
-@keyframes cg-flare-glow { 0% { opacity: 1; filter: blur(12px) brightness(2); } 100% { opacity: .5; filter: blur(8px); } }
+.cg.flare .cg-fill { animation: cg-flare 700ms ease-out; }
+@keyframes cg-flare { 0% { filter: brightness(2.4); } 100% { filter: brightness(calc(.75 + .5 * var(--q) + var(--tb))); } }
+.cg.flare .cg-glow { animation: cg-flare-glow 800ms ease-out; }
+@keyframes cg-flare-glow { 0% { opacity: 1; filter: blur(14px); transform: scaleY(1.8); } 100% { filter: blur(9px); transform: none; } }
 
-/* level marks: a diamond on the bar at each level, its number and name under it */
-.cg-pip { top: 50%; left: var(--x); width: 10px; height: 10px; margin: -5px 0 0 -5px; transform: rotate(45deg); z-index: 2;
-  background: var(--bg-0); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); }
-.cg-pip.on { background: var(--pc); box-shadow: inset 0 0 0 1px rgba(255,255,255,.75), 0 0 8px var(--pc); }
+/* level marks: a diamond on the bar at each level and its number and name under it; the 75 and 150
+   floors are notches */
+.cg-pip { top: 50%; left: var(--x); width: var(--pip); height: var(--pip); margin: calc(var(--pip) / -2) 0 0 calc(var(--pip) / -2); transform: rotate(45deg); z-index: 4;
+  background: #050807; box-shadow: inset 0 0 0 2px rgba(255,255,255,.22), 0 0 0 1px rgba(0,0,0,.8); }
+.cg-pip.on { background: var(--pc); box-shadow: inset 0 0 0 1px rgba(255,255,255,.8), 0 0 0 1px rgba(0,0,0,.8), 0 0 10px var(--pc); }
 .cg-pip.near { animation: cg-near 760ms ease-in-out infinite alternate; }
-@keyframes cg-near { from { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pc) 55%, transparent), 0 0 0 transparent; } to { box-shadow: inset 0 0 0 2px var(--pc), 0 0 12px 2px var(--pc); transform: rotate(45deg) scale(1.25); } }
+@keyframes cg-near { from { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pc) 55%, transparent), 0 0 0 1px rgba(0,0,0,.8); } to { box-shadow: inset 0 0 0 2px var(--pc), 0 0 0 1px rgba(0,0,0,.8), 0 0 14px 3px var(--pc); transform: rotate(45deg) scale(1.3); } }
 .cg-pip::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--pc); opacity: 0; }
-.cg-pip.burst::after { animation: cg-burst 650ms cubic-bezier(.2,.7,.3,1); }
-@keyframes cg-burst { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(3.4); } }
-.cg-marks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 4px 6px 0; padding: 0; list-style: none; }
-.cg-marks li { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; padding: 0 0 0 4px; min-width: 0; color: var(--ink-3); white-space: nowrap; transform-origin: right center; }
+.cg-pip.burst::after { animation: cg-burst 700ms cubic-bezier(.2,.7,.3,1); }
+@keyframes cg-burst { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(3.6); } }
+.cg-notch { top: -3px; bottom: -3px; left: var(--x); width: 2px; margin-left: -1px; z-index: 2; background: rgba(255,255,255,.28); box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.cg-notch.on { background: color-mix(in srgb, var(--tc) 70%, #fff); }
+.cg-notch.caught { background: #fff; box-shadow: 0 0 8px 2px var(--tc); }
+.cg-tag { position: absolute; top: 50%; left: 0; z-index: 5; transform: translate(10px, -50%); padding: 0 6px; border-radius: 2px; white-space: nowrap; pointer-events: none;
+  font: 700 10px/calc(var(--bh) + 2px) var(--f-mono); letter-spacing: .06em; text-transform: uppercase; font-style: normal;
+  color: #fff; background: #c22a3a; box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 0 12px rgba(255,59,79,.5); opacity: 0; }
+.cg-tag.left { transform: translate(calc(-100% - 10px), -50%); }
+.cg-tag.show { animation: cg-tag 1500ms ease-out forwards; }
+@keyframes cg-tag { 0% { opacity: 0; } 8%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.cg-marks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 6px 0 0; padding: 0; list-style: none; }
+.cg-marks li { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; padding: 0 0 0 4px; margin-right: -6px; min-width: 0; color: var(--ink-3); white-space: nowrap; transform-origin: right center; }
 .cg-marks b { font: 600 13px/1 var(--f-mono); font-variant-numeric: tabular-nums; }
-.cg-marks span { font: 600 11px/1 var(--f-head); text-transform: uppercase; letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; }
+.cg-marks span { font: 600 11px/1 var(--f-head); text-transform: uppercase; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; }
 .cg-marks small { font: 400 11px/1 var(--f-mono); opacity: .8; }
-/* tall screens have room for a bigger gauge */
-@media (min-height: 860px) and (min-width: 761px) {
-  .cg { --bh: 14px; --cell: 7px; margin-top: 10px; }
-  .cg-marks { margin-top: 7px; }
-  .cg-marks b { font-size: var(--t-m); }
-  .cg-marks span, .cg-marks small { font-size: var(--t-xs); }
-}
-.cg-marks li.done { color: color-mix(in srgb, var(--pc) 60%, var(--ink-3)); }
+.cg-marks li.done { color: color-mix(in srgb, var(--pc) 55%, var(--ink-3)); }
 .cg-marks li.on { color: var(--pc); text-shadow: 0 0 10px color-mix(in srgb, var(--pc) 70%, transparent); }
+.cg-marks li.on small { opacity: 1; }
 .cg-marks li.near { animation: cg-near-l 760ms ease-in-out infinite alternate; }
 @keyframes cg-near-l { from { color: var(--ink-3); } to { color: var(--pc); text-shadow: 0 0 10px var(--pc); } }
-.cg-marks li.pop { animation: cg-pop 560ms cubic-bezier(.2,1.6,.4,1); }
-@keyframes cg-pop { 0% { transform: scale(1.6); color: #fff; text-shadow: 0 0 16px var(--pc), 0 0 4px #fff; } 100% { transform: none; } }
+.cg-marks li.pop { animation: cg-pop 600ms cubic-bezier(.2,1.6,.4,1); }
+@keyframes cg-pop { 0% { transform: scale(1.7); color: #fff; text-shadow: 0 0 16px var(--pc), 0 0 4px #fff; } 100% { transform: none; } }
 
-/* the levels: brighter glow and a faster shimmer the higher you are; full at Zero Limit */
-.cg[data-t="0"] .cg-shine { opacity: .45; }
-.cg[data-t="1"] { --sp: 2s; } .cg[data-t="1"] .cg-glow { opacity: .35; }
-.cg[data-t="2"] { --sp: 1.7s; } .cg[data-t="2"] .cg-glow { opacity: .45; }
-.cg[data-t="3"] { --sp: 1.4s; } .cg[data-t="3"] .cg-glow { opacity: .55; }
-.cg[data-t="4"] { --sp: 1.1s; } .cg[data-t="4"] .cg-glow { opacity: .65; }
-.cg.full { --sp: .8s; }
-.cg.full .cg-glow { opacity: .75; animation: cg-full 1.1s ease-in-out infinite alternate; }
+/* the combo number and multiplier at the left end, for modes with no combo box */
+.cg-read { flex: none; display: grid; justify-items: end; gap: 3px; min-width: 44px; margin-top: -3px; }
+.cg-read b { font: 600 22px/.9 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.cg-read span { font: 600 11px/1 var(--f-mono); color: var(--ink-3); }
+.cg:not([data-t="0"]) .cg-read b { color: var(--tc); text-shadow: 0 0 calc(4px + 10px * var(--q)) color-mix(in srgb, var(--tc) 70%, transparent); }
+.cg:not([data-t="0"]) .cg-read span { color: var(--tc); }
+
+/* tall screens have room for a bigger gauge */
+@media (min-height: 860px) and (min-width: 761px) {
+  .cg { --bh: 16px; --cell: 7px; --pip: 15px; margin-top: 10px; }
+  .cg-marks { margin-top: 8px; }
+  .cg-marks b { font-size: 15px; }
+  .cg-marks span, .cg-marks small { font-size: 12px; }
+  .cg-tag { font-size: 11px; }
+  .cg-read b { font-size: 26px; }
+}
+
+/* the levels: a brighter glow and a faster shimmer the higher you are; full at Zero Limit */
+.cg[data-t="0"] .cg-shine { opacity: .35; }
+.cg[data-t="1"] { --sp: 2.1s; --tb: .04; }
+.cg[data-t="2"] { --sp: 1.8s; --tb: .08; }
+.cg[data-t="3"] { --sp: 1.5s; --tb: .12; }
+.cg[data-t="4"] { --sp: 1.2s; --tb: .16; }
+.cg.full { --sp: .9s; --tb: .1; }
+.cg.full .cg-glow { opacity: .8; animation: cg-full 1.2s ease-in-out infinite alternate; }
+.cg.full .cg-bar { box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 0 0 0 1px rgba(0,0,0,.7), 0 0 20px 1px color-mix(in srgb, var(--tc) 55%, transparent); }
 @keyframes cg-full { from { opacity: .5; } to { opacity: .9; } }
 
 /* a drop: the bar jolts, red for a typo, harder for a hit */
 .cg.slip .cg-bar { animation: cg-slip 380ms ease-out; }
 .cg.hit .cg-bar { animation: cg-hit 520ms ease-out; }
-@keyframes cg-slip { 0% { box-shadow: inset 0 0 0 1px #ff3b4f, 0 0 10px rgba(255,59,79,.6); transform: translateX(-3px); } 40% { transform: translateX(2px); } 100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); transform: none; } }
-@keyframes cg-hit { 0% { box-shadow: inset 0 0 0 1px #ff3b4f, 0 0 18px rgba(255,59,79,.85); transform: translateX(-6px); } 20% { transform: translateX(5px); } 45% { transform: translateX(-3px); } 100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); transform: none; } }
+@keyframes cg-slip { 0% { box-shadow: inset 0 0 0 1px #ff3b4f, 0 0 12px rgba(255,59,79,.65); transform: translateX(-3px); } 40% { transform: translateX(2px); } 100% { transform: none; } }
+@keyframes cg-hit { 0% { box-shadow: inset 0 0 0 1px #ff3b4f, 0 0 20px rgba(255,59,79,.9); transform: translateX(-6px); } 20% { transform: translateX(5px); } 45% { transform: translateX(-3px); } 100% { transform: none; } }
+
+/* Reduce flashing (on by default): softer flares, slower shimmer */
+.cg.calm { --sp: 2.6s; }
+.cg.calm.full { --sp: 1.6s; }
+.cg.calm.full .cg-glow { animation-duration: 1.6s; }
+@keyframes cg-flare-calm { 0% { filter: brightness(1.45); } 100% { filter: brightness(calc(.75 + .5 * var(--q) + var(--tb))); } }
+.cg.calm.flare .cg-fill { animation-name: cg-flare-calm; }
+.cg.calm .cg-sweep::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.55) 55%, transparent); }
+@keyframes cg-slip-calm { 0% { box-shadow: inset 0 0 0 1px #ff3b4f; transform: translateX(-3px); } 40% { transform: translateX(2px); } 100% { transform: none; } }
+.cg.calm.slip .cg-bar, .cg.calm.hit .cg-bar { animation-name: cg-slip-calm; }
 
 @media (max-width: 760px) {
-  .cg-bar, .cg-marks { margin-left: 5px; margin-right: 5px; }
-  .cg-marks li { flex-direction: column; align-items: flex-end; gap: 3px; }
+  .cg { gap: 8px; padding: 0 6px; margin-top: 6px; --pip: 11px; }
+  .cg-marks { margin-top: 5px; }
+  .cg-marks li { flex-direction: column; align-items: flex-end; gap: 3px; margin-right: -4px; }
+  .cg-marks b { font-size: 12px; }
   .cg-marks small { display: none; }
-  .cg-marks span { font-size: 10px; letter-spacing: .02em; max-width: 100%; }
+  .cg-marks span { font-size: 9px; letter-spacing: .03em; max-width: 100%; }
+  .cg-read b { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cg-shine, .cg.full .cg-glow, .cg-pip.near, .cg-marks li.near, .cg-marks li.pop, .cg.slip .cg-bar, .cg.hit .cg-bar, .cg.flare .cg-sweep::after, .cg.flare .cg-fill, .cg.flare .cg-glow { animation: none; }
+  .cg-shine, .cg.full .cg-glow, .cg-pip.near, .cg-marks li.near, .cg-marks li.pop, .cg.slip .cg-bar, .cg.hit .cg-bar, .cg.flare .cg-sweep::after, .cg.flare .cg-fill, .cg.flare .cg-glow, .cg-head.tick { animation: none; }
   .cg-fill, .cg-glow, .cg-head, .cg-drain { transition: none; }
   .cg-pip.near { box-shadow: inset 0 0 0 2px var(--pc), 0 0 8px var(--pc); }
   .cg-marks li.near { color: color-mix(in srgb, var(--pc) 70%, var(--ink-3)); }
+  .cg-tag.show { animation: none; opacity: 1; }
 }
 .page-boss .wb-gauge { position: relative; }
+.page-boss .wb-gauge .cg { max-width: 1000px; }
 @media (prefers-reduced-motion: reduce) { .page-boss .wb-level.go, .page-boss .wb-combo[data-t="5"] > b { animation: none; } }
 
 /* the raid around you (js/app/boss.js bigHit, card): names over big hits and feed cards */
@@ -257,3 +310,23 @@
 .page-boss .wb-count.tick { animation: wb-count 1s var(--ease-out); }
 @keyframes wb-count { 0% { transform: scale(1.5); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .page-boss .wb-count.tick { animation: none; } }
+
+/* the gauge in the Superboss arena (js/app/superboss.js): sized to the arena (cqh), on the same scrim
+   as the words and joined to them */
+.sb-gauge { justify-self: stretch; min-width: 0; }
+.sb-type:has(.cg) { bottom: 1.6cqh; }
+.sb-type.inline .sb-gauge { margin-top: -1.2cqh; }
+.sb-arena .cg { --bh: calc(var(--k) * 1.7cqh); --pip: calc(var(--k) * 1.9cqh); --cell: .75cqh; --gap: .25cqh;
+  max-width: none; margin: 0; padding: .9cqh 2.4cqh 1.1cqh; gap: 1.4cqh; background: var(--scrim); }
+.sb-arena .cg-marks { margin-top: .9cqh; }
+.sb-arena .cg-marks b { font-size: calc(var(--k) * 1.8cqh); }
+.sb-arena .cg-marks span, .sb-arena .cg-marks small { font-size: calc(var(--k) * 1.45cqh); }
+.sb-arena .cg-tag { font-size: calc(var(--k) * 1.2cqh); }
+
+/* duels and party runs: the arena gives up the gauge's height so the page still fits the screen */
+@media (min-width: 701px) {
+  .du:has(.du-gauge) .du-stage { --stage-h: clamp(260px, calc(100svh - 478px), 560px); }
+  .pa-run:has(.pa-gauge) .pa-stage { --stage-h: clamp(300px, calc(100svh - 518px), 600px); }
+}
+@media (max-height: 760px) and (min-width: 761px) { .pa-run:has(.pa-gauge) .pa-stage { --stage-h: clamp(210px, calc(100svh - 498px), 600px); } }
+.du-gauge .cg, .pa-gauge .cg { max-width: 900px; }

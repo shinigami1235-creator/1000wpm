@@ -23,6 +23,7 @@ Router.register('duel', (() => {
   let snd = null, phaseWas = '', countWas = 0, endT = 0, resT = 0, sd = null, typedWas = [0, 0];
   const TAB = 'wpm-duel-tab';
   let sideCols = null;
+  let gauge = null;   // your combo charge gauge under your words (js/app/combat/gauge.js)
   const SIDE_COL = [Theme.hex('accent'), '#f29d30'];
 
   function mount(root, params) {
@@ -281,6 +282,7 @@ Router.register('duel', (() => {
             ${me >= 0 ? '<div class="focus-note"><span class="fn-key">Click here or press any key to type</span><span class="fn-tap">Tap here to type</span></div>' : ''}
             <div class="du-lock" data-lock hidden></div>
           </div>
+          ${me >= 0 ? '<div class="du-gauge" data-gauge></div>' : ''}
         </section>
         <div class="du-strip">
           <span><b class="num" data-s="wpm">0</b> wpm</span><span><b class="num" data-s="acc">100%</b> accuracy</span>
@@ -291,6 +293,9 @@ Router.register('duel', (() => {
         <div class="du-end" data-end hidden></div>
       </div>`;
     const stage = el.querySelector('[data-stage]');
+    const gHost = el.querySelector('[data-gauge]');
+    gauge = gHost && window.Combat && Combat.Gauge ? Combat.Gauge(gHost, { readout: true }) : null;
+    if (gauge) gauge.set(0, 'reset');
     UI.play('duel', true);
     // the arena's sounds: hits, blocks, the bell, the crowd (js/app/arena-audio.js)
     snd = window.ArenaAudio ? ArenaAudio.create() : null;
@@ -454,8 +459,9 @@ Router.register('duel', (() => {
       case 'locked': if (ev.side === me) flashLock(); break;
       case 'effect': effect(ev); break;
       case 'status': if (['ward', 'hyper', 'root', 'split'].includes(ev.name)) scene.aura(ev.side, ev.name, ev.on); break;
-      case 'round': flushHits(); hpAt = [0, 0]; round(ev); break;
-      case 'combo': if (ev.side === me && ev.combo && ev.combo % 5 === 0 && ev.combo > ev.from) WPM.track('combo', { n: ev.combo, mode: 'duel' });
+      case 'round': flushHits(); hpAt = [0, 0]; round(ev); if (gauge) gauge.set(0, 'reset'); break;
+      case 'combo': if (ev.side === me && gauge) gauge.set(ev.combo, ev.reason);
+        if (ev.side === me && ev.combo && ev.combo % 5 === 0 && ev.combo > ev.from) WPM.track('combo', { n: ev.combo, mode: 'duel' });
         if (ev.side === me && ev.tier > 0 && ev.combo > ev.from && Combat.TIERS[ev.tier].at === ev.combo) { banner(Combat.TIERS[ev.tier].name, 'tier', 900); if (snd) snd.combat('tierUp', ev.tier); }
         if (ev.side === me && ev.combo < ev.from && ev.from >= 5 && snd) snd.combat('break'); break;
       default: break;
