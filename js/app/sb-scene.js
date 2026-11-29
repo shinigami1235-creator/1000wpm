@@ -849,7 +849,7 @@ window.SuperScene = (() => {
 
     // ---------- the finisher (29 Nov 2026), the interface is at the top of this file ----------
     let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {};
-    const CEL = 2.5;   // the celebration, before the page shows the summary
+    const CEL = 2.3;   // the celebration, before the page shows the summary
     const finCtx = { bot: new V(), focus: new V(), at: (k, out) => worldOf(k, out), sub: k => (model && model.subj ? model.subj()[k] : null) };
     const cutEl = document.createElement('div'); cutEl.className = 'sb-cutin'; cutEl.hidden = true; cutEl.setAttribute('aria-hidden', 'true');
     const stampEl = document.createElement('div'); stampEl.className = 'sb-defeat'; stampEl.hidden = true;
@@ -894,7 +894,7 @@ window.SuperScene = (() => {
       juice.stop(ms);
       cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
       cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
-      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.9) saturate(0.25) brightness(1.15)';
+      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.6) saturate(0.3)';
       clearTimeout(cutin.t);
       cutin.t = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove('on'); renderer.domElement.style.filter = ''; }, ms * (window.__sbHold || 1));
     }
@@ -979,6 +979,16 @@ window.SuperScene = (() => {
       overlayHit = true;
     }
 
+    // tests (tools/superboss/rec_finish.py): where Art's bot is on screen on every rendered frame, the shot, and whether
+    // it is off the screen or under the chat and camera slot (window.__sbTrack, an array the test sets)
+    function track() {
+      bots.aim(v1); v2.copy(v1).applyMatrix4(camera.matrixWorldInverse); v3.copy(v1).project(camera);
+      const on = v2.z < 0 && Math.abs(v3.x) <= 1 && Math.abs(v3.y) <= 1;
+      const w = host.clientWidth, h = host.clientHeight, px = (v3.x * 0.5 + 0.5) * w, py = (-v3.y * 0.5 + 0.5) * h;
+      const ov = on && ovRects.some(r => px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1);
+      const pth = bots.path ? bots.path() : null;
+      window.__sbTrack.push({ t: performance.now(), on, ov, x: +v3.x.toFixed(3), y: +v3.y.toFixed(3), shot: fin && fin.camOn ? 'fin:' + cam.scripted() : cam.shot(), path: pth ? pth.kind : '' });
+    }
     // things that happen a moment later on the scene's clock (it slows and stops with the hit feel)
     const laters = [];
     const after = (secs, fn) => { if (secs <= 0) fn(); else laters.push({ at: clock.t + secs, fn }); };
@@ -1049,6 +1059,7 @@ window.SuperScene = (() => {
       camera.position.x += Math.sin(nowMs * 0.041) * sh;
       camera.position.y += Math.sin(nowMs * 0.037 + 1) * sh * 0.7 + kick * 0.15 * shakeK();
       if (bots) { camera.updateMatrixWorld(); bots.labels(camera); }
+      if (window.__sbTrack && bots && !debugCam) track(nowMs);
       if (debugCam) { camera.position.copy(debugCam.p); camera.lookAt(debugCam.l); if (camera.fov !== debugCam.f) { camera.fov = debugCam.f; camera.updateProjectionMatrix(); } }
       // post
       tintAmt = Math.max(0, tintAmt - rdt * 1.6); post.uniforms.uTintAmt.value = Math.max(tintAmt, enraged ? 0.22 + Math.sin(nowMs / 300) * 0.06 : 0);

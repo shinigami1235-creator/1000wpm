@@ -188,6 +188,8 @@ window.SuperBots = (() => {
     function finStart() {
       fin = { mv: null, yaw: M.yaw };
       path = null; chase = null; mode = 'fin'; weaveQ = null;
+      // the viewers' bots fly off so the finisher has the stage to itself
+      allies.forEach(leave);
       if (bot) bodyH = bodyAt(v3).y - M.lift;
     }
     function finMove(sp) {
@@ -603,7 +605,7 @@ window.SuperBots = (() => {
         M.liftV += ((gl - M.lift) * w * w - 2 * z * w * M.liftV) * dt;
         M.p.x += M.v.x * dt; M.p.z += M.v.z * dt; M.lift += M.liftV * dt;
         // the push off the stream overlays (the chat and camera slot): the scene says which way is clear
-        if (o.clear) { const cl = o.clear(); if (cl) { M.v.x += cl.x * dt; M.v.z += cl.z * dt; } }
+        if (o.clear) { const cl = o.clear(); if (cl) { M.v.x += cl.x * dt; M.v.z += cl.z * dt; if (!path && !goal2 && !chase) { M.goal.x += cl.x * dt * 0.5; M.goal.z += cl.z * dt * 0.5; } } }
         // the walls of its patch: soft, so a knock-back slides along them (not while it's out on a run or an orbit)
         const ln = o.lane && o.lane(), xl = ln ? ln[0] - 1.5 : -ZONE.x, xh = ln ? ln[1] + 1.5 : ZONE.x;
         if (!pin && !freeFly && (M.p.x < xl || M.p.x > xh)) { M.p.x = clamp(M.p.x, xl, xh); M.v.x *= -0.3; }

@@ -405,7 +405,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     };
     const away = new V(side * 5.5, 2.4, -26);
     return {
-      len: 8.9, shots,
+      len: 8.6, shots,
       beats: [
         { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), len: 1.15 } },
         { at: 0.72, name: 'blastHit', cam: 'hyBlast', slow: [0.4, 0.45], stop: 80, shake: 0.6, flash: 0.3, sfx: 'finBlast' },
@@ -414,11 +414,11 @@ SuperModels.hydra = function (THREE, K, ctx) {
         { at: 2.75, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
         { at: 3.3, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
         { at: 4.25, name: 'lunge', cam: 'hyLunge', slow: [0.5, 0.5], sfx: ['lunge', 'roar'] },
-        { at: 4.7, name: 'slash', cam: 'hyCut', bot: { move: 'slash', to: ct, end: away, side, len: 0.42 }, cutin: { ms: 420, color: '#bff6ff' }, sfx: 'slashCut', flash: 0.8 },
+        { at: 4.7, name: 'slash', cam: 'hyCut', bot: { move: 'slash', to: ct, end: away, side, len: 0.42 }, cutin: { ms: 420, color: '#bff6ff' }, sfx: 'slashCut' },
         { at: 5.15, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.set(side * 4.5, 1.3 + 2.3, -25), len: 0.5 } },
         { at: 5.85, name: 'turn', bot: { move: 'turn', len: 0.7 } },
         { at: 6.2, name: 'slide', cam: 'hySlide', sfx: 'neckSlide' },
-        { at: 7.35, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5 },
+        { at: 7.1, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5 },
       ],
     };
   }
