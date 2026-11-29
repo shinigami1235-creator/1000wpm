@@ -27,10 +27,11 @@ window.RushPage = (() => {
   // where the King's decrees land, as [left %, top %] of the arena: right, left, right, left, right
   const KING_SLOTS = [[76, 7], [3, 25], [76, 36], [3, 52], [76, 63]];
   const DECREES = ['ROYAL DECREE', 'BY ORDER', 'EDICT', 'PROCLAMATION', 'THE KING SAYS', 'BY DECREE'];
-  // the Jackpot's prize pop-ups: on its right and over your bot's head, clear of both bodies, the attack flags
-  // (top left) and the next-attack timer (bottom right)
+  // the Jackpot's prize pop-ups: in the open air left of it and over your bot's head, never on its right where
+  // the lever comes down for its wind-up, and clear of the attack flags (top left) and the next-attack timer
+  // (bottom right)
   const PRIZES = ['WINNER!', 'CLAIM PRIZE', 'FREE SPINS', 'YOU WON', 'BONUS ROUND', 'JACKPOT'];
-  const JACKPOT_SLOTS = [[79, 8], [79, 38], [27, 8], [79, 64], [4, 30]];
+  const JACKPOT_SLOTS = [[30, 5], [3, 17], [45, 5], [3, 40], [16, 62]];
   const TIPS = {
     start: 'Type the highlighted word and press Space to hit the boss.',
     block: 'Type the red lit words before their timer runs out to block.',
