@@ -12,6 +12,7 @@
 // A boss model can replace any of these with its own (model.shots[name], the same shape as below).
 //   const cam = SuperCam.create(THREE, camera, { reduce, model: () => model, art, setSlow(k) })
 //   cam.want(name, x)   cam.update(tReal, dt, threatAt, finishing, enraged)   cam.shot()   cam.log()
+//   cam.keep(dt, on, finishing)   after update or play: turns the camera just enough to keep Art's bot in the frame
 //   run      Art's bot on a run round the boss (sb-bots.js): from outside the ring on its side, the bot and the boss
 //   stagger  the boss buckles at 0 HP: a slow low look at it, then the wide
 // The finisher (29 Nov 2026) bypasses the director: no attack needs answering after the last key, so the script cuts
@@ -190,8 +191,19 @@ window.SuperCam = (() => {
       finKill: { fov: 48, pose: (c, out) => { const f = c.focus, h = H(), a = -0.55 + c.e * 0.16, r = fitD(h, 0.75, 48) + 8; out.look.set(f.x, f.y * 0.6, f.z); out.pos.set(f.x + Math.sin(a) * r, 2.4 + c.e * 0.4, f.z + Math.cos(a) * r); } },
       // the celebration: low in front of the bot, looking up at it with the arena behind
       // the celebration: in front of the bot's spot (c.x), a little low, the bot in the upper half over the name and the stamp
-      finParty: { fov: 44, pose: (c, out) => { const p = c.x || c.bot; out.pos.set(p.x + 1.5, p.y - 0.8, p.z + 10.5 - Math.min(1.2, c.e * 0.5)); out.look.set(p.x, p.y - 1.8, p.z); } },
+      // (29 Nov 2026, Gid: "ending camera looks not centered to the bot?"): square on to the bot, so it sits in the middle
+      // of the clear part of the frame (the overlay shift does the rest) with the stamp under it
+      finParty: { fov: 44, pose: (c, out) => { const p = c.x || c.bot; out.pos.set(p.x, p.y - 0.2, p.z + 12 - Math.min(1.2, c.e * 0.5)); out.look.set(p.x, p.y - 1.1, p.z); } },
+      // the summary (Gid: "maybe for winstats bot is on the left. summary sheet on the right"): the camera glides on to
+      // hold the bot in its victory pose in the middle of the left half of the clear part of the frame, the card on the right
+      finResult: { fov: 40, glide: true, omega: 2.2, pose: (c, out) => {
+        const p = c.x || c.bot, k = o.inset ? Math.min(0.4, o.inset()) : 0, d = 11.5;
+        out.pos.set(p.x, p.y + 0.2, p.z + d); out.look.set(p.x, p.y - 0.15, p.z);
+        const xb = 0.5 * (1 - k) - 1;   // the bot's place across the screen, -1 to 1: a quarter of the way across the clear part
+        out.look.x -= xb * d * Math.tan(20 * D2R) * (camera.aspect || 1.6);
+      } },
     };
+    finShots.finResult.pose.__inset = true;   // framed for the overlays already
     Object.assign(shots, finShots);
 
     // ---------- Art's spells (spell-fx, 28 Nov 2026) ----------
@@ -271,7 +283,45 @@ window.SuperCam = (() => {
       camera.position.copy(sp2.pos); camera.lookAt(sp2.look);
       if (Math.abs(camera.fov - sp2.fov) > 0.01) { camera.fov = sp2.fov; camera.updateProjectionMatrix(); }
     }
+    // ---------- Art's bot stays in the frame (29 Nov 2026) ----------
+    // Gid: "camera lost track of the bot as it was travelling to the left". After the shot has placed the camera, keep()
+    // turns it (a pan and a tilt, never a move) just enough to keep Art's bot inside the frame: eased toward a box well
+    // inside it, and hard against an outer box (inside the screen and left of the chat and camera slot) so it is never
+    // lost, even on a fast run. The scene calls it on every frame where the bot must be seen: the game shot, the bot's
+    // own cutaways, runs and orbits, and every finisher shot.
+    const kL = new V(), kQ = new THREE.Quaternion(), kY = new V(0, 1, 0);
+    let kx = 0, ky = 0, kKey = '';
+    function needed(lim) {
+      camera.updateMatrixWorld();
+      botAt(kL).applyMatrix4(camera.matrixWorldInverse);
+      const ty = Math.tan(camera.fov * D2R / 2), tx = ty * (camera.aspect || 1.6);
+      const ax = Math.atan2(kL.x, -kL.z), ay = Math.atan2(kL.y, Math.hypot(kL.x, kL.z));
+      const r = [Math.atan(lim[0] * tx), Math.atan(lim[1] * tx), Math.atan(lim[2] * ty), Math.atan(lim[3] * ty)];
+      // the pan (yaw) and tilt (pitch) range that puts the bot inside the box
+      return { x0: ax - r[1], x1: ax - r[0], y0: ay - r[3], y1: ay - r[2] };
+    }
+    const turn = (x, y) => { if (x) camera.quaternion.premultiply(kQ.setFromAxisAngle(kY, -x)); if (y) camera.rotateX(y); };
+    function keep(dt, on, finishing) {
+      if (!on || !o.bot) { kx = ky = 0; kKey = ''; return; }
+      const key = script ? script.name + ':' + script.idx : (dir ? dir.shot() : 'game');
+      const k = o.inset ? Math.min(0.4, o.inset()) : 0, xr = Math.max(0.2, 1 - 2 * k - 0.08);
+      const outer = [-0.93, xr, -0.9, 0.88], inner = [-0.78, xr - 0.14, finishing ? -0.7 : -0.6, 0.72];
+      const nIn = needed(inner), nOut = needed(outer);
+      const tx = Math.min(Math.max(0, nIn.x0), nIn.x1), ty = Math.min(Math.max(0, nIn.y0), nIn.y1);
+      if (key !== kKey) { kx = tx; ky = ty; kKey = key; }
+      else { const e = 1 - Math.exp(-5 * dt); kx += (tx - kx) * e; ky += (ty - ky) * e; }
+      kx = Math.min(Math.max(kx, nOut.x0), nOut.x1); ky = Math.min(Math.max(ky, nOut.y0), nOut.y1);
+      turn(kx, ky);
+      // the tilt changes the pan a little (and the other way): a second, hard pass catches what's left
+      for (let i = 0; i < 2; i++) {
+        const n2 = needed(outer), x2 = Math.min(Math.max(0, n2.x0), n2.x1), y2 = Math.min(Math.max(0, n2.y0), n2.y1);
+        if (!x2 && !y2) break;
+        turn(x2, y2); kx += x2; ky += y2;
+      }
+      camera.updateMatrixWorld();
+    }
     return {
+      keep,
       cut: (name, x) => { if (!shots[name]) return false; if (o.reduce) return false; script = { name, x, at: null, idx: -1, started: false }; return true; },
       play, add: list => { for (const k in list) shots[k] = wrap(list[k]); },
       release: () => { script = null; if (dir) dir.reset(); },

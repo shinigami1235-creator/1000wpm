@@ -8,8 +8,9 @@
 // The duck lowers the music under stingers, alerts and big spells, and under the streamer's
 // voice when he turns on "Duck music under my mic" (the mic is measured, never played).
 //   SuperAudio.bed(bossId, phase)   SuperAudio.enrage()   SuperAudio.victory()   SuperAudio.defeat()
-//   SuperAudio.finisher(bossId)     the last key (29 Nov 2026): the battle bed cuts and a finisher cue made in code plays
-//                                   (drums that speed up under a rising drone, about 9 s); victory() ends it with the sting
+//   SuperAudio.finisher(bossId, secs)  the last key (29 Nov 2026): the battle bed cuts and a finisher cue made in code plays
+//                                   (drums that speed up under a rising drone, secs long, 9 by default, its last hit on the
+//                                   kill: sb-scene.js works secs out from the script); victory() ends it with the sting
 //   SuperAudio.play(name, arg)      SuperAudio.duck(level, secs)   SuperAudio.mic(stream | null)
 //   SuperAudio.setVol({ music, sfx }) and .vol()     SuperAudio.setOn(on)   SuperAudio.stop()
 //   SuperAudio.combat()  -> { ac, bus } for Combat.Audio
@@ -126,7 +127,7 @@ window.SuperAudio = (() => {
   function defeat() { want = null; stopMusic(1.2); play('lose'); }
   // the finisher: the bed cuts hard and the cue (a voice below, on the music bus so the music slider sets it) takes over
   let cueG = null;
-  function finisher() {
+  function finisher(bossId, secs) {
     want = null; stopMusic(0.2);
     if (!on) return;
     try {
@@ -134,7 +135,7 @@ window.SuperAudio = (() => {
       if (cueG) { try { cueG.gain.setTargetAtTime(0, ac.currentTime, 0.05); } catch (e) {} }
       cueG = ac.createGain(); cueG.connect(musicBus);
       live.set(cueG, 'finCue');
-      live.voices.finCue(ac.currentTime + 0.02);
+      live.voices.finCue(ac.currentTime + 0.02, secs);
     } catch (e) {}
   }
   function endCue(s = 0.6) { if (cueG && ac) { try { cueG.gain.setTargetAtTime(0.0001, ac.currentTime, s / 3); } catch (e) {} cueG = null; } }
@@ -313,8 +314,8 @@ window.SuperAudio = (() => {
       // the stagger: a heavy hit and the boss's armour groaning as it buckles
       stagger(t) { tone(t, 'sine', 72, 26, 1.4, 0.9); hiss(t, 0.9, 900, 0.5, 0.6, 'lowpass', 0.004, 70); tone(t + 0.05, 'sawtooth', 210, 96, 1.1, 0.12, 0.08); tone(t + 0.05, 'sawtooth', 214, 92, 1.1, 0.1, 0.08); hiss(t, 0.25, 5200, 0.7, 0.25, 'highpass'); [0.35, 0.55, 0.8].forEach((w, i) => hiss(t + w, 0.12, 300 + i * 150, 4, 0.18, 'bandpass', 0.01)); },
       // the finisher cue: taiko-style drums that speed up under a rising drone and a dark chord, about 9 s
-      finCue(t) {
-        const L = 9;
+      finCue(t, secs) {
+        const L = Math.max(5, Math.min(16, secs || 9));
         [55, 55.6, 82.4].forEach((f, i) => { const o2 = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o2.type = 'sawtooth'; o2.frequency.value = f; fl.type = 'lowpass'; fl.Q.value = 2; fl.frequency.setValueAtTime(160, t); fl.frequency.exponentialRampToValueAtTime(1600, t + L * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(i === 2 ? 0.05 : 0.08, t + 1.2); g.gain.setValueAtTime(i === 2 ? 0.05 : 0.08, t + L - 1); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o2.connect(fl).connect(g).connect(out); o2.start(t); o2.stop(t + L + 0.1); });
         [110, 130.8, 164.8, 220].forEach((f, i) => { const o2 = c.createOscillator(), g = c.createGain(); o2.type = 'triangle'; o2.frequency.value = f; g.gain.setValueAtTime(0.0001, t + 2); g.gain.exponentialRampToValueAtTime(0.035 - i * 0.005, t + 4.5); g.gain.setValueAtTime(0.035 - i * 0.005, t + L - 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o2.connect(g).connect(out); o2.start(t + 2); o2.stop(t + L + 0.1); });
         let w = 0, gap = 0.62;

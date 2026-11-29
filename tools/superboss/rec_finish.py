@@ -1,6 +1,7 @@
 """Superboss clips for review (29 Nov 2026): the finisher from the stagger to the summary card, and Art's bot's runs
 round the boss during a fight. The page runs on a slowed clock (headless WebGL is slow) and the video is sped back up.
-The clock runs at a tenth (--slow 0.1) so a rendered frame stays under the scene's 50 ms step and the scene keeps real time.
+The clock runs at a twentieth (--slow 0.05) so a rendered frame stays under the scene's 50 ms step and the scene keeps real
+time (at a tenth a 1280x720 frame of the finisher took about 52 ms of game time and the scene fell behind).
 
 python3 tools/superboss/rec_finish.py finish <boss> <out.mp4> [--port 8817] [--no-audio]   the stagger, the phrase, the finisher, the card
 python3 tools/superboss/rec_finish.py runs <boss> <out.mp4> [--port 8817] [--no-audio]     runs to the flank and behind, and a boss's orbit
@@ -18,7 +19,7 @@ import sb_audio
 
 p = argparse.ArgumentParser()
 p.add_argument('mode'); p.add_argument('boss'); p.add_argument('out')
-p.add_argument('--port', type=int, default=8817); p.add_argument('--slow', type=float, default=0.1)
+p.add_argument('--port', type=int, default=8817); p.add_argument('--slow', type=float, default=0.05)
 p.add_argument('--size', default='1280x720'); p.add_argument('--no-audio', action='store_true')
 p.add_argument('--dial', default='typemaster')
 a = p.parse_args()
@@ -78,6 +79,7 @@ with sync_playwright() as pw:
         J('_sb.hold(false)')
         marks['end'] = now()
         marks['log'] = [x for x in J('_sb.arena().scene.cameraAt().log') if x['what'] in ('run', 'game')][-6:]
+    time.sleep(real(0.3)); sync2 = sb_audio.flash(page); time.sleep(real(1.2))
     track = J('window.__sbTrack')
     alog = sb_audio.log(page)
     vid = page.video.path(); page.close(); ctx.close(); b.close()
@@ -89,12 +91,15 @@ fr = [f for f in track if t_a <= f['t'] <= t_b]
 off = [f for f in fr if not f['on']]
 under = [f for f in fr if f['on'] and f['ov']]
 by = Counter(f['shot'] for f in fr); offBy = Counter(f['shot'] for f in off)
-print(f'tracking: {len(fr)} frames, bot off screen in {len(off)}, under the overlays in {len(under)}')
+import statistics
+dts = [b2['t'] - a2['t'] for a2, b2 in zip(fr, fr[1:])]
+print(f'tracking: {len(fr)} frames (median {statistics.median(dts):.0f} ms of game time apart, {sum(1 for d in dts if d > 50)} over the 50 ms step), bot off screen in {len(off)}, under the overlays in {len(under)}')
 print('  per shot (frames, off):', {k: (v, offBy.get(k, 0)) for k, v in by.items()})
 json.dump(fr, open(a.out + '.track.json', 'w'))
 
-flash_s = sb_audio.find_flash(vid)
-ss, to = sb_audio.raw_at(t_a, sync, flash_s, S), sb_audio.raw_at(t_b, sync, flash_s, S)
+fl = sb_audio.find_flashes(vid)
+print('sync flashes in the raw video (s):', fl, ' game ms apart:', round(sync2 - sync), ' raw s apart:', round(fl[-1] - fl[0], 2), ' expected:', round((sync2 - sync) / 1000 / S, 2))
+ss, to = sb_audio.raw_at(t_a, sync, fl[0], S, sync2, fl[-1]), sb_audio.raw_at(t_b, sync, fl[0], S, sync2, fl[-1])
 silent = a.out if a.no_audio else a.out + '.silent.mp4'
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{ss:.3f}', '-to', f'{to:.3f}', '-i', vid, '-filter:v', f'setpts=PTS*{S},fps=30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-an', silent], check=True)
 if not a.no_audio:
