@@ -40,7 +40,7 @@ with sync_playwright() as pw:
             page.evaluate('() => { ' + PRE + fr['js2'] + ' }')
             page.evaluate(f"_sb.arena().scene.step({fr.get('step2', 0.1)}, {fr.get('fps', 12)})")
         page.screenshot(path=os.path.join(a.out, fr["name"] + ".png"))
-        print("cam", page.evaluate("(() => { const c = _sb.arena().scene.cameraAt(); return JSON.stringify({ p: c.p.map(x => +x.toFixed(2)), fov: c.fov, shot: c.shot }); })()"))
+        print("cam", page.evaluate("(() => { const c = _sb.arena().scene.cameraAt(); const f = _sb.arena().scene.finisher && _sb.arena().scene.finisher(); return JSON.stringify({ p: c.p.map(x => +x.toFixed(2)), fov: c.fov, shot: c.shot, fin: f && +f.t.toFixed(2), st: _sb.fight().status }); })()"))
         info = page.evaluate("JSON.stringify(_sb.scene().bots || null)")
         print(fr['name'], info[:200])
         if not fr.get('keep'): page.evaluate('_sb.pause(false)')
