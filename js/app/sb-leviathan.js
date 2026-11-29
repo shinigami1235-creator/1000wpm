@@ -297,7 +297,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const headPos = new V(), headLook = new V(), hFwd = new V(0, 0, 1), aimV = new V(), mouthV = new V();
   let jawNow = 0.2, orb = null, mark = null;
   const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), UP = new V(0, 1, 0), tmpO = new THREE.Object3D(), m4 = new THREE.Matrix4(), mB = new THREE.Matrix4(), qT = new Q(), tmpC = new THREE.Color();
-  const xA = new V(), yA = new V(), zA = new V(), sc = new V(), idleV = new V();
+  const xA = new V(), yA = new V(), zA = new V(), sc = new V(), idleV = new V(), travelV = new V();
   // the swim loop: a wide oval out in the sea, rising and falling three times a lap
   const pathAt = (u, out) => out.set(Math.cos(u) * 16.5, 2.6 + Math.sin(u * 3) * 5.2, -10 + Math.sin(u) * 12);
   // a frame whose +y is f and whose +z leans toward hint
@@ -319,12 +319,12 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   function clearHead(p, r, prev, L) {
     let moved = false;
     for (const sp of skullS) {
-      // the segment's middle, and the half of it reaching back toward the one in front
-      for (const f of [0, 0.5]) {
+      // the segment's middle and its two ends (half way to the next segment each side)
+      for (const f of [0, 0.5, -0.5]) {
         vCH.copy(prev).sub(p).multiplyScalar(f).add(p).sub(sp.w); const d = vCH.length(), need = sp.r + r;
         if (d >= need) continue;
         if (d < 1e-3) vCH.copy(UP); else vCH.divideScalar(d);
-        p.addScaledVector(vCH, (need - d) / (1 - f * 0.5)); moved = true;
+        p.addScaledVector(vCH, (need - d) / (1 - Math.abs(f) * 0.5)); moved = true;
       }
     }
     // a pushed segment may stretch away from the one in front (its plates stretch with it), but not without end
@@ -484,7 +484,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
 
     // ----- the head: where it wants to be -----
     pathAt(serpS, v1); pathAt(serpS + 0.04, v2);
-    const travel = v4.copy(v2).sub(v1).normalize();
+    travelV.copy(v2).sub(v1).normalize();
     v1.y = 4.2 + v1.y * 0.45 + Math.sin(t * 1.3) * 0.35;
     const idleP = idleV.copy(v1), hp = headPos;
     const target = v2.copy(idleP);
@@ -582,10 +582,18 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         if (!splashedHead && headPos.y < 0.5) { splashedHead = true; burstWater(v5.copy(headPos).setY(0), true, t); K.fx.light(v5.setY(2), '#ffffff', 70, 1.5); ctx.juice.shake(0.8); ctx.juice.flash(0.4); sfx('levBurst'); } }
       if (deadT > 0.9 && deadT < 5 && Math.random() < dt * 30) { v5.copy(headPos).setY(0.1).add(v4.set(rnd(-2, 2), 0, rnd(-2, 2))); if (headPos.y < 0) K.fx.spark(v5, v4.set(rnd(-0.4, 0.4), rnd(2, 5), rnd(-0.4, 0.4)), C('#cfefff', 0.9), { size: 0.3, life: 0.6, g: 6, floor: 0.05 }); }
     }
+    if (poseO) { jawK = poseO.jaw ?? jawK; eyeK = poseO.eye ?? eyeK; lureK = poseO.lure ?? lureK; throat = poseO.throat ?? throat; }
     // on its way back to the swim the head leads: far from where it wants to be, it turns to face the way
     // it is going instead of backing into its own neck
     if (!atk && !dead && !finishing && !roar) swimTo = 1;
     if (swimTo > 0) { v5.copy(target).sub(hp); const d = v5.length(), w = swimTo * smooth((d - 2.5) / 5); if (w > 0) look.lerp(v5.multiplyScalar(12 / d).add(hp), w); }
+    // and it never looks back down its own body: when Art is behind it along the swim (the body trails toward
+    // him), it faces the way it swims and only turns its head as far as it can
+    if (!snap && !dead) {
+      v5.copy(look).sub(hp).normalize(); pathAt(serpS - 4 * GAPU, v1); v1.sub(hp).normalize();
+      const into = v5.dot(v1), w = smooth((into + 0.35) / 0.6);
+      if (w > 0) look.lerp(v1.copy(travelV).multiplyScalar(12).add(hp).add(v3.set(0, -0.5, 0)), w);
+    }
     // hits throw the head back from Art and tilt it
     v3.copy(aimV).sub(target).setY(0); if (v3.lengthSq() > 1e-4) v3.normalize();
     target.addScaledVector(v3, -kbH * 3.2); target.y += kbH * 1.6 + S.kb * 0.6;
@@ -595,6 +603,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     tmpO.rotateZ(tilt);
     if (snap) head.quaternion.copy(tmpO.quaternion); else head.quaternion.slerp(tmpO.quaternion, Math.min(1, dt * 7));
     head.position.copy(hp);
+    if (poseO) { hp.fromArray(poseO.head); head.position.copy(hp); tmpO.position.copy(hp); tmpO.lookAt(v5.fromArray(poseO.look)); tmpO.rotateZ(poseO.roll || 0); head.quaternion.copy(tmpO.quaternion); jawNow = Math.min(1.3, jawK); }
     jawNow += (Math.min(1.3, jawK) - jawNow) * Math.min(1, dt * (snap ? 40 : 14));
     jaw.rotation.x = jawNow * 0.6;
     throatMat.color.copy(ctx.pal.a).multiplyScalar(throat * (dead ? Math.max(0, 1 - deadT * 0.3) : 1));
@@ -640,7 +649,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       v1.copy(v5).sub(q[i - 1]); const d = v1.length() || 1;
       q[i].copy(q[i - 1]).addScaledVector(v1, L / d);
       // and no segment past the neck may pass through the head: push it out of the skull's spheres
-      if (i >= 3) for (let k = 0; k < 2 && clearHead(q[i], radiusOf(i) + 0.55, q[i - 1], L); k++);
+      if (i >= 3) for (let k = 0; k < 2 && clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], L); k++);
     }
     // the tail sweep: the last third lifts out of the sea and swings through Art or into the barrier
     if (a && a.kind === 'sweep') {
@@ -665,7 +674,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       for (let i = K0 + 1; i < SEG; i++) { bez4(v1, v4, v5, TT, (i - K0) / (SEG - 1 - K0), yA); q[i].lerp(yA, w); }
     }
     // a last pass over the whole body (the tail sweep included): nothing stays inside the head
-    for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.55, q[i - 1], Infinity);
+    for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
+
+    if (poseO) posedBody();
 
     // ----- draw the segments -----
     let best = -1e9; nCol = 0;
@@ -676,7 +687,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       basis(f, v2, segQ[i]); segZ[i].copy(zA);
       const r = radiusOf(i) * (1 + 0.03 * Math.sin(t * 2.2 - i * 0.45)) * (i === weakI ? 1.08 : 1);
       segR[i] = r;
-      const gone = dead && i > bi;
+      const gone = (dead && i > bi) || (poseO && poseO.gone && poseO.gone.includes(i));
       const show = gone ? 0 : 1;
       m4.compose(p, segQ[i], sc.set(r * show, len / 1.22 * show, r * show));
       segs.setMatrixAt(i, m4); bellies.setMatrixAt(i, m4); glows.setMatrixAt(i, m4);
@@ -693,6 +704,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       const pulse = Math.max(0, Math.sin(i * 0.7 - t * 6)) ** 4;
       const deathRun = dead ? Math.max(0, 1 - Math.abs(i - (deadT * 30 % SEG))) * 3 : 0;
       const c = i === weakI ? tmpC.setRGB(2.4, 2.4, 2.4) : i === decoyI ? tmpC.set('#ff4d5e').multiplyScalar(2 + Math.sin(t * 12)) : tmpC.copy(ctx.pal.a).multiplyScalar(0.6 + pulse * 1.8 + segFlash[i] * 2.2 + bigFlash + deathRun + crackK * 0.3);
+      if (poseO && poseO.segC) { const k = poseO.segC(i); if (k) c.copy(k); }
       glows.setColorAt(i, c);
       if (p.z > best && p.y > 1.5 && i > 3) { best = p.z; frontI = i; }
       // the kill: each segment bursts as the chain reaches it
@@ -753,7 +765,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
 
     // ----- materials follow the phase colour; flashes; cracks in phase 3; heat when it dies -----
-    const heat = dead ? smooth(deadT / 1.2) : finishing ? 0.2 + Math.sin(t * 6) * 0.08 : crackK * 0.14;
+    const heat = poseO && poseO.heat != null ? poseO.heat : dead ? smooth(deadT / 1.2) : finishing ? 0.2 + Math.sin(t * 6) * 0.08 : crackK * 0.14;
     for (const m of [plateMat, bellyMat, finMat, headMat]) {
       const u2 = m.userData.u;
       u2.uSeam.value.copy(m === finMat ? lureCol : ctx.pal.a).multiplyScalar(m === finMat ? 0.7 * spineK : m === bellyMat ? 0.4 : 0.95);
@@ -838,6 +850,21 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     props.userData.tick = (t, pal) => { lm.color.copy(pal.a).multiplyScalar(1.6 + Math.sin(t * 4) * 0.8); rk.userData.u.uSeam.value.copy(pal.a).multiplyScalar(0.35); };
   }
 
+  // stills for the storyboard: pose(o) holds the serpent in a given pose until pose(null).
+  //   o.head, o.look [x,y,z]   o.spine: points the body runs through, from the neck back to the tail
+  //   o.jaw, o.eye, o.lure, o.throat, o.heat, o.roll   o.gone: segment indices hidden   o.segC(i): a colour for a segment's lights
+  //   o.weak: the segment with its plates open
+  let poseO = null;
+  function posedBody() {
+    q[0].copy(SOCKET).applyQuaternion(head.quaternion).add(headPos);
+    const pts = [q[0].clone(), ...poseO.spine.map(a => new V().fromArray(a))];
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+    const total = curve.getLength(), step = poseO.gap || 2.75, end = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize();
+    // segments past the end of the given points carry on the same way, sinking
+    for (let i = 1; i < SEG; i++) { const d = i * step; if (d <= total) curve.getPointAt(d / total, q[i]); else { dir.y -= 0.12; dir.normalize(); q[i].copy(q[i - 1]).addScaledVector(dir, step); } }
+    if (poseO.weak != null) weakI = poseO.weak;
+    if (poseO.boil) { const [x, z, u] = poseO.boil; boil.visible = true; boilMat.uniforms.uA.value = u; boilMat.uniforms.uT.value = performance.now() / 1000; boil.scale.setScalar(2.5 + u * 3.2); boil.position.set(x, 0.05, z); }
+  }
   // test hook: how close the head comes to its own body. The skull's points (in the head's frame, sampled
   // once) against each segment from the 3rd on, as a capsule of the segment's radius; below 0 they overlap
   let skullPts = null;
@@ -862,6 +889,6 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const r2 = a => a.toArray().map(x => +x.toFixed(2));
     return { min: +worst.toFixed(2), seg: at, pt: wp >= 0 ? r2(skullPts[wp]) : null, q: at >= 0 ? [r2(q[at - 1]), r2(q[at])] : null, hp: r2(headPos), back: r2(hBack) };
   }
-  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', clearance, _pts: () => skullPts,
+  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx }); },
     info: () => ({ weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
