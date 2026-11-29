@@ -10,7 +10,7 @@
 //   SuperStream.loopback()                         [hostLink, viewerLink] joined in memory
 window.SuperStream = (() => {
   const V = 1;
-  const FORWARD = new Set(['countdown', 'go', 'hit', 'hurt', 'phase', 'enrage', 'finish', 'finishFail', 'win', 'lose', 'cast', 'fizzle', 'sever', 'regrow', 'neck',
+  const FORWARD = new Set(['countdown', 'go', 'hit', 'hurt', 'phase', 'enrage', 'stagger', 'finish', 'finishFail', 'win', 'lose', 'cast', 'fizzle', 'sever', 'regrow', 'neck',
     'block', 'blockFail', 'windup', 'attack', 'cancel', 'compile', 'fix', 'order', 'line', 'weak', 'weakOpen', 'decoy', 'packet', 'support', 'drop', 'hype', 'shielded',
     'warded', 'tier', 'comboDrop', 'shuffle', 'cleanse', 'chaosEnd', 'offer', 'crowdGone', 'miss']);
   let seq = 0;
@@ -123,7 +123,7 @@ window.SuperStream = (() => {
       if (!sim) return;
       chat.tick(dt);
       const st = fight.status;
-      if (st === 'fight' || st === 'finish') {
+      if (st === 'fight' || st === 'stagger' || st === 'finish') {
         buyT -= dt;
         if (buyT <= 0) {
           buyT = 9 + rng() * 13;

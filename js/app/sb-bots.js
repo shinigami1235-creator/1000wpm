@@ -61,6 +61,7 @@ window.SuperBots = (() => {
     const cam = { p: new V(art.x, 4, art.z), v: new V() };   // the camera's smoothed subject
     const variants = {};   // the look each boss attack takes this time (sb-hydra.js tells it)
     let wpm = 0, combo = 0, tier = 0, keys = 0, mode = 'flit', chase = null, holdUntil = 0, weaveQ = null, lastBlockT = -9;
+    let pin = null;   // test hook: hold the bot at a world point (pin({ x, lift, z }), null to let go)
     const bodyAt = out => (bot ? bot.bot.body.getWorldPosition(out) : out.set(M.p.x, M.lift + 2.3, M.p.z));
     function faceVecs(yaw) { fwd.set(Math.sin(yaw), 0, Math.cos(yaw)); right.set(-fwd.z, 0, fwd.x); }
 
@@ -215,7 +216,7 @@ window.SuperBots = (() => {
     function updateCrowd(snap) {
       if (!crowd) return;
       const hype = snap && snap.hype ? clamp(snap.hype.n / Math.max(1, snap.hype.goal), 0, 1) : 0;
-      const want = snap && (snap.status === 'fight' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
+      const want = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
       crowdN += clamp(want - crowdN, -0.02, 0.02);
       o.focus(v2);
       crowdSeed.forEach((s, i) => {
@@ -297,12 +298,13 @@ window.SuperBots = (() => {
       const snap = c.snap;
       if (snap && snap.art) { wpm = snap.art.wpm || 0; combo = snap.art.combo || 0; tier = snap.art.tier || 0; }
       if (bot) bot.setWpm(wpm);
-      const fight = snap && (snap.status === 'fight' || snap.status === 'finish');
+      const fight = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish');
       o.focus(foc); v1.copy(foc);
       // ---------- where the bot wants to be ----------
       let w = 3.0, gx = M.goal.x, gz = M.goal.z, gl = M.goalLift;
       const threat = c.threatIn != null && c.threatIn < 1.6;
-      if (c.lost) { gl = -1.4; w = 2; }
+      if (pin) { gx = pin.x; gz = pin.z; gl = pin.lift; w = 9; }
+      else if (c.lost) { gl = -1.4; w = 2; }
       else if (c.dead) { gx = o.lane && o.lane() ? (o.lane()[0] + o.lane()[1]) / 2 : 0; gz = 13.5; gl = 1.6 + o.liftK(); w = 1.6; }
       else if (c.finishing) { gx = Math.sin(t * 0.7) * 1.2 + (o.lane && o.lane() ? (o.lane()[0] + o.lane()[1]) / 2 : 0); gz = 12.2; gl = 1.5 + o.liftK(); w = 2.2; }
       else if (chase) {
@@ -347,10 +349,11 @@ window.SuperBots = (() => {
       M.p.x += M.v.x * dt; M.p.z += M.v.z * dt; M.lift += M.liftV * dt;
       // the walls of its patch: soft, so a knock-back slides along them
       const ln = o.lane && o.lane(), xl = ln ? ln[0] - 1.5 : -ZONE.x, xh = ln ? ln[1] + 1.5 : ZONE.x;
-      if (M.p.x < xl || M.p.x > xh) { M.p.x = clamp(M.p.x, xl, xh); M.v.x *= -0.3; }
-      if (M.p.z < ZONE.zNear) { M.p.z = ZONE.zNear; M.v.z = Math.abs(M.v.z) * 0.3; }
+      if (!pin && (M.p.x < xl || M.p.x > xh)) { M.p.x = clamp(M.p.x, xl, xh); M.v.x *= -0.3; }
+      if (pin) { /* a pinned bot may stand anywhere */ }
+      else if (M.p.z < ZONE.zNear) { M.p.z = ZONE.zNear; M.v.z = Math.abs(M.v.z) * 0.3; }
       if (M.p.z > ZONE.zFar) { M.p.z = ZONE.zFar; M.v.z = -Math.abs(M.v.z) * 0.3; }
-      if (!c.lost) M.lift = clamp(M.lift, ZONE.lo - (chase ? 0.4 : 0), ZONE.hi + 1 + o.liftK());
+      if (!c.lost && !pin) M.lift = clamp(M.lift, ZONE.lo - (chase ? 0.4 : 0), ZONE.hi + 1 + o.liftK());
       art.set(M.p.x, 0.9, M.p.z);
       // it faces the boss, turning smoothly
       const yawTo = Math.atan2(v1.x - M.p.x, v1.z - M.p.z);
@@ -461,6 +464,7 @@ window.SuperBots = (() => {
       subject: out => out.copy(cam.p),
       chase: () => (chase ? { to: chase.dp.spot, left: chase.len - (t - chase.t0) } : null),
       power: () => pow,
+      pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
       info: () => ({ variants: { ...variants }, mode, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),
     };

@@ -37,7 +37,7 @@ The page also loads `js/app/camdir.js` and `js/room/aq.js` (adaptive quality) un
 - Art has 100 HP. An attack that lands breaks the combo. Packets, Fork's bites and fixing a line out of order take HP and keep the combo.
 - Phase 2 starts at 66% and phase 3 at 33%. A phase change calls off the attacks winding up and gives the banner 2.5 seconds.
 - Enrage: when the timer runs out the boss attacks about 1.7 times as often and every hit on Art does 50% more. Reaction windows keep their length.
-- At 0 HP the fight stops for the finish phrase. Type it in full before the bar runs out to win. Miss it and the boss heals to 12% and Art loses 10 HP.
+- At 0 HP the boss staggers for 1.5 seconds under the banner "It's weakened! Finish it off!": keys do nothing (no combo change, no damage, no error, no progress), so Art can reorient. Then the finish phrase comes up where the word line sits. Type it in full before the bar runs out to win. Miss it and the boss heals to 12% and Art loses 10 HP.
 
 ### The difficulty dial
 
@@ -113,6 +113,15 @@ A serpent of packet segments circling an open network sea.
 - **Broadcast camera with the bots** (28 Nov 2026): the game shot sits behind Art's bot and off its right shoulder on a longer lens (36 degrees), far enough back to fit the boss's width and about level with the bot, so the boss towers over it. It follows the bot as it flits and holds it in the lower left third, above the word line; a wind-up at Art eases it up and back so the whole attack reads; on the Compiler it stays square on the tower with the bot in its lane. New cutaways: `dodge` on a block (a slow look at the weave from the side, then side on to the counter shot), `power` on a new combo tier (a low push in from in front), `hero` on a big crit or a counter (low behind the bot looking up at the boss) and `chase` when an item drops (a tracking shot of the bot and the item). They obey the same director rules, and none puts the camera within 6.6 units of the bot, where the shield barrier and block flashes are.
 - **Viewers' items** (`sb-support.js`): a gold barrier of hexagons rises in front of Art for each shield and shatters a layer when it stops a hit (typed blocks light it cyan), a green column for a heal, orange embers and a rune ring for Overclock, a clock face over the arena for Slow mo (the boss moves slower), a train of gold lights round the rim for the Hype train and gold rain when the meter fills, fog, a magenta glitch swirl and red speed streaks for the chaos items.
 - **Adaptive quality:** `js/room/aq.js` lowers the resolution first, then turns off the mist, the light shafts and the dust, on a machine that can't hold 60 fps.
+
+## The end of a fight
+
+Gid, 29 Nov 2026: "the final typed word ... in the same center part. give a 1 to 2 second pause like 'It's weakened! Finish it Off!'" and "Art does different things per superboss to end them ... cinematic, with dramatic music change to spell the end".
+
+- **Stagger** (`stagger { ms }`, status `stagger`): each boss shows a weakened pose that holds through the finish phrase. A boss without one falls back to its finish pose (`finishing` is true through both).
+- **Finisher**: on the last right key the fight is won, and the scene plays the boss's scripted finisher (about 8 to 12 seconds): Art's bot's moves, the boss's side of each beat, camera shots, slow motion, impact frames, a music cut to a finisher cue and a victory sting. Then a short celebration (the bot's victory pose, a burst of light and confetti, the boss's name stamped DEFEATED), and only then the summary card. The streamer can skip to the celebration with a key or a click once he has seen that boss's finisher.
+- **The interface** (top of `sb-scene.js`): a boss implements `model.finisher(F)`, which returns `{ beats, shots, len }`. Each beat has a time and a name, and can say what Art's bot does (`dash`, `tackle`, `blast`, `blade`, `slash`, `behind`, `turn`, `land`, `strike`, `rise`, `victory`), which shot plays, slow motion, hitstop, flash, shake, a sound, a music change, an anime cut-in and whether it is the kill. The model gets `model.event('finisherBeat', { beat, i, at, len }, t)` at each beat and `model.event('win')` at the kill beat. A boss without `model.finisher` gets the stock finisher: the bot dashes in and strikes, and the old death plays.
+- **The Hydra's finisher**: one side head blasted off, the other tackled so it falls limp, Art's bot forms a blade of light, the last head lunges, the slash with an anime cut-in, the bot lands behind the Hydra and turns, the upper neck slides off along an oblique cut, then the explosion.
 
 ## The bots
 
@@ -200,7 +209,7 @@ Every message is one JSON object:
 
 ```js
 {
-  v: 1, t: 61234, status: 'fight',          // ready | countdown | fight | finish | won | lost
+  v: 1, t: 61234, status: 'fight',          // ready | countdown | fight | stagger | finish | won | lost
   boss: 'hydra', dial: 'typemaster', phase: 2, hp: 2301, maxHp: 3900,
   enrageIn: 208766, enraged: false, countdown: 0,
   art: { hp: 84, max: 100, combo: 37, best: 52, tier: 2, tierName: 'Twin beam', next: 50, progress: 0.48,
@@ -209,6 +218,7 @@ Every message is one JSON object:
   stack: ['vector', 'socket', 'gateway'],     // the word stack, empty when the boss has none
   targets: [{ id: 'b52', kind: 'block', word: 'cipher', left: 1400, total: 2100, owner: 'root', attack: 'breath' }],
   finish: null,                               // { phrase, left, total } during the finish
+  stagger: null,                              // { left, total } during the stagger
   chaos: { fog: 0, speed: 0, block: 'Chaos is cooling down.' },   // block is null when chaos is open
   hype: { n: 120, goal: 300 },
   b: { heads: [{ id: 'fork', hp: 20, max: 34, up: true, tid: 'h40', regrowIn: 0 }], neck: 0 },   // per boss
@@ -219,7 +229,7 @@ Every message is one JSON object:
 
 ### Events (`fight.event`)
 
-`countdown`, `go`, `hit { amount, src, word, tier, crit, at, hp, frac }`, `hurt { amount, src, hp }`, `phase { n, line }`, `enrage`, `finish { phrase, ms }`, `finishFail`, `win` and `lose` (with the result), `cast { spell, word, rarity, hits, effect, crowd }`, `fizzle`, `sever { head }`, `regrow { head }`, `neck { on }`, `block`, `blockFail`, `windup { kind, owner, ms }`, `attack { kind, owner }`, `cancel`, `compile { line }`, `fix { line, inOrder }`, `order`, `line`, `weak { hit }`, `weakOpen`, `decoy`, `packet { returned }`, `drop { drop, id, kind, buyer, price, you, ms, spot }` (a support item lands on the floor; it is picked up `ms` later), `support { id, kind, buyer, price, you, drop, late }` (`drop` is the drop it came from; `late` when the fight ended first), `hype { full, spell }`, `shielded`, `warded`, `tier`, `comboDrop`, `shuffle`, `cleanse`, `chaosEnd`, `offer`, `crowdGone`, `miss`.
+`countdown`, `go`, `hit { amount, src, word, tier, crit, at, hp, frac }`, `hurt { amount, src, hp }`, `phase { n, line }`, `enrage`, `stagger { ms }`, `finish { phrase, ms }`, `finishFail`, `win` and `lose` (with the result), `cast { spell, word, rarity, hits, effect, crowd }`, `fizzle`, `sever { head }`, `regrow { head }`, `neck { on }`, `block`, `blockFail`, `windup { kind, owner, ms }`, `attack { kind, owner }`, `cancel`, `compile { line }`, `fix { line, inOrder }`, `order`, `line`, `weak { hit }`, `weakOpen`, `decoy`, `packet { returned }`, `drop { drop, id, kind, buyer, price, you, ms, spot }` (a support item lands on the floor; it is picked up `ms` later), `support { id, kind, buyer, price, you, drop, late }` (`drop` is the drop it came from; `late` when the fight ended first), `hype { full, spell }`, `shielded`, `warded`, `tier`, `comboDrop`, `shuffle`, `cleanse`, `chaosEnd`, `offer`, `crowdGone`, `miss`.
 
 `hit.at` names where the hit lands (`head:fork`, `core`, `body`, `seg:front`, `head`, `line:<id>`), so a viewer draws the shot in the right place.
 
@@ -237,4 +247,4 @@ Every message is one JSON object:
 
 ## Test hooks
 
-`window._sb` on the streamer view: `bench(n)` (frames back to back: ms, draw calls, triangles), `cam(pos, look, fov)` (a fixed review camera, `null` to release), `model()`, `scene()` (shot, camera log, adaptive quality), `start()`, `phase(n)`, `hp(frac)`, `finish(ms)`, `enrage()`, `support(id, buyer)`, `combo(n)`, `offer(ids)`, `crowd()`, `artHp(n)`, `type(text)`, `bot(wpm)`, `camera(on)`, `streamer(on)`, `slot(v)`, `slow(k)`, `pause(on)`, `render(name)`, `mix(track)`. `tools/superboss/fight_shots.py <boss> <dir> --size 1920x940 --page stream|watch --until kill --keep --bench` plays a fight in headless Chrome, screenshots it every few seconds and logs page errors (`--keep` tops Art's HP up and cuts the boss's HP so the whole fight and the kill play on a slow software renderer). `_sb.scene().bots` gives the bot's mode, position, power, the allies, the drops and the attack looks. `window._sbw` on the viewer view: `state()`, `mode()`, `sim()`, `bot()`, `buy(id)`, `phase(n)`, `finish()`, `support(id, who)`. `window.__sbHold = 3` keeps banners and alerts up three times longer for screenshots. `window.__sbFull = true` keeps full quality (no adaptive quality) for screenshots and benches. `_sb.arena().scene.step(secs, fps)` advances a paused scene by fixed frames, and `_sb.arena().scene.event(name, data)` plays a boss action without the rules, for reviewing animation.
+`window._sb` on the streamer view: `bench(n)` (frames back to back: ms, draw calls, triangles), `cam(pos, look, fov)` (a fixed review camera, `null` to release), `model()`, `scene()` (shot, camera log, adaptive quality), `start()`, `phase(n)`, `hp(frac)`, `finish(ms)` (the stagger, then the phrase with an `ms` window), `hold(on)` (stops the fight clock for a slow screenshot), `enrage()`, `support(id, buyer)`, `combo(n)`, `offer(ids)`, `crowd()`, `artHp(n)`, `type(text)`, `bot(wpm)`, `camera(on)`, `streamer(on)`, `slot(v)`, `slow(k)`, `pause(on)`, `render(name)`, `mix(track)`. `tools/superboss/fight_shots.py <boss> <dir> --size 1920x940 --page stream|watch --until kill --keep --bench` plays a fight in headless Chrome, screenshots it every few seconds and logs page errors (`--keep` tops Art's HP up and cuts the boss's HP so the whole fight and the kill play on a slow software renderer). `_sb.scene().bots` gives the bot's mode, position, power, the allies, the drops and the attack looks. `window._sbw` on the viewer view: `state()`, `mode()`, `sim()`, `bot()`, `buy(id)`, `phase(n)`, `finish()`, `support(id, who)`. `window.__sbHold = 3` keeps banners and alerts up three times longer for screenshots. `window.__sbFull = true` keeps full quality (no adaptive quality) for screenshots and benches. `_sb.arena().scene.step(secs, fps)` advances a paused scene by fixed frames, and `_sb.arena().scene.event(name, data)` plays a boss action without the rules, for reviewing animation.
