@@ -10,7 +10,11 @@
 //   f.state()                  a snapshot, the stream's fight.state message (SUPERBOSS.md)
 //   f.result()                 the numbers for the results card
 //   f.on(name, fn)             events, listed in SUPERBOSS.md
-//   f.debug                    test hooks: phase(n), hp(frac), finish(), enrage(), artHp(n), combo(n), offer(ids), crowd()
+//   f.debug                    test hooks: phase(n), hp(frac), finish(ms), enrage(), artHp(n), combo(n), offer(ids), crowd()
+//
+// At 0 HP the boss staggers (Gid, 29 Nov 2026: "give a 1 to 2 second pause like 'It's weakened! Finish it Off!' where typing
+// anything doesn't do anything"): status 'stagger' for STAGGER_MS, event stagger { ms }. Keys do nothing in it (no combo
+// change, no damage, no error, no progress). Then status 'finish' and event finish { phrase, ms } as before.
 //
 // opts.inline = {} turns on the one line (Gid, 27 Nov 2026; js/app/combat/inline.js): Art types only
 // his stack. Blocks, packets, weak points, bug fixes, the crowd spell and earned spells light up stack
@@ -24,6 +28,7 @@ window.SuperFight = (() => {
   const PRIO = { finish: 0, block: 1, packet: 2, decoy: 3, weak: 3, crowd: 4, fix: 5, spell: 6, head: 7, stack: 8 };
   const OK = /^[a-z]+$/;
   const BAD = new Set(['anal']);
+  const STAGGER_MS = 1500;
   const FALLBACK = 'signal vector kernel packet socket buffer thread router switch matrix binary cipher module script daemon portal'.split(' ');
 
   function create(o = {}) {
@@ -51,7 +56,7 @@ window.SuperFight = (() => {
     let drops = [], dropN = 0;   // support items on the arena floor, waiting for Art's bot
     const chaos = { fogUntil: 0, speedUntil: 0, lastEnd: -1e9, perPhase: [0, 0, 0, 0], live: '' };
     const hypeGoal = R.hypeGoal || 300, hypeK = R.hypeItemK || 3;
-    let hype = 0, finish = null, usedPhrases = [];
+    let hype = 0, finish = null, usedPhrases = [], stagger = null;
     const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, casts: 0, spells: [], blocks: 0, fails: 0, dmg: 0, taken: 0, support: [], chaos: 0, hits: 0, crits: 0 };
 
     const t = () => now();
@@ -274,7 +279,7 @@ window.SuperFight = (() => {
       if (info.crit) stats.crits++;
       emit('hit', { amount, ...info, hp, frac: hp / maxHp });
       checkPhase();
-      if (hp <= 0) startFinish();
+      if (hp <= 0) startStagger();
       return amount;
     }
     function heal(amount) { hp = Math.min(maxHp, hp + Math.round(amount)); }
@@ -311,14 +316,22 @@ window.SuperFight = (() => {
       if (mod.phase) mod.phase(n);
       emit('phase', { n, line: B.phases[n - 1] });
     }
-    function startFinish() {
-      status = 'finish'; phase = 3;
-      targets = []; cur = 'finish'; typed = ''; clean = true;
+    // the boss is down: a pause to reorient, then the finish phrase (finishMs: a test's own window for it)
+    function startStagger(finishMs) {
+      status = 'stagger'; phase = 3; hp = 0;
+      targets = []; cur = null; typed = ''; clean = true;
+      if (IL) IL.release();
       me.closeOffer('finish');
+      stagger = { due: t() + STAGGER_MS, total: STAGGER_MS, finishMs };
+      emit('stagger', { ms: STAGGER_MS });
+    }
+    function startFinish(msOver) {
+      status = 'finish'; phase = 3; stagger = null;
+      targets = []; cur = 'finish'; typed = ''; clean = true;
       const left = B.finish.filter(p => !usedPhrases.includes(p));
       const p = (left.length ? left : B.finish)[Math.floor(rng() * (left.length || B.finish.length))];
       usedPhrases.push(p);
-      const ms = T.ms(p.length, 1.7) + 1500;
+      const ms = msOver || T.ms(p.length, 1.7) + 1500;
       finish = { phrase: p, due: t() + ms, total: ms };
       emit('finish', { phrase: p, ms });
     }
@@ -333,13 +346,13 @@ window.SuperFight = (() => {
     function winFight() {
       flushDrops();
       status = 'won'; endAt = t(); hp = 0;
-      finish = null; typed = ''; targets = [];
+      finish = null; stagger = null; typed = ''; targets = [];
       emit('win', result());
     }
     function loseFight() {
       flushDrops();
       status = 'lost'; endAt = t();
-      finish = null; typed = ''; targets = [];
+      finish = null; stagger = null; typed = ''; targets = [];
       me.closeOffer('lost');
       emit('lose', result());
     }
@@ -382,7 +395,7 @@ window.SuperFight = (() => {
     // ---------- support and chaos ----------
     function chaosBlock() {
       const at = t();
-      if (status === 'finish') return 'Chaos is off during the finish.';
+      if (status === 'finish' || status === 'stagger') return 'Chaos is off during the finish.';
       if (status !== 'fight') return 'The fight is not running.';
       if (at - t0 < S.CHAOS.quietStartMs) return 'Chaos opens 8 seconds into the fight.';
       if (art.hp / art.max < S.CHAOS.minArtHp) return 'Art is under 30% HP.';
@@ -394,7 +407,7 @@ window.SuperFight = (() => {
     function support(id, buyer = 'viewer', opts = {}) {
       const it = S.item(id);
       if (!it) return { ok: false, reason: 'No such item.' };
-      if (status !== 'fight' && status !== 'finish' && status !== 'countdown') return { ok: false, reason: 'The fight is over.' };
+      if (status !== 'fight' && status !== 'finish' && status !== 'stagger' && status !== 'countdown') return { ok: false, reason: 'The fight is over.' };
       const at = t(), price = S.price(id);
       if (it.kind === 'chaos') {
         const why = chaosBlock();
@@ -419,7 +432,7 @@ window.SuperFight = (() => {
         sup.healAt = at;
       }
       const q = Math.min(1, wpmNow() / 160) * Math.pow(stats.keys ? stats.good / stats.keys : 1, 3);
-      const ms = status === 'fight' || status === 'finish' ? Math.round(4000 - 3000 * q) : 0;
+      const ms = status === 'fight' || status === 'finish' || status === 'stagger' ? Math.round(4000 - 3000 * q) : 0;
       const d = { n: ++dropN, id, kind: it.kind, buyer, price, you: !!opts.you, due: at + ms };
       drops.push(d);
       emit('drop', { drop: d.n, id, kind: it.kind, buyer, price, you: d.you, ms, spot: d.n % 6 });
@@ -485,8 +498,9 @@ window.SuperFight = (() => {
       lastTick = at;
       me.tick();
       if (status === 'countdown' && at >= t0) { status = 'fight'; if (mod.init) mod.init(); if (stackOn) { refill(); fixStack(); } emit('go', {}); }
+      if (status === 'stagger' && at >= stagger.due) startFinish(stagger.finishMs);
       if (status === 'finish' && finish && at >= finish.due) finishFail();
-      if (status === 'fight' || status === 'finish') for (const d of drops.filter(x => x.due <= at)) pickup(d);
+      if (status === 'fight' || status === 'finish' || status === 'stagger') for (const d of drops.filter(x => x.due <= at)) pickup(d);
       if (status !== 'fight') return;
       if (!enraged && at - t0 >= B.enrageS * 1000) { enraged = true; emit('enrage', {}); }
       if (chaos.live === 'fog' && at >= chaos.fogUntil) { chaos.live = ''; emit('chaosEnd', { id: 'fog' }); }
@@ -528,6 +542,7 @@ window.SuperFight = (() => {
         },
         typed, cur, stack: stackOn ? stack.slice(0, 6) : [], targets: tg, line: lineSnap(),
         finish: finish ? { phrase: finish.phrase, left: Math.max(0, Math.round(finish.due - at)), total: finish.total } : null,
+        stagger: stagger ? { left: Math.max(0, Math.round(stagger.due - at)), total: stagger.total } : null,
         chaos: { fog: Math.max(0, Math.round(chaos.fogUntil - at)), speed: Math.max(0, Math.round(chaos.speedUntil - at)), block: chaosBlock() },
         hype: { n: Math.round(hype), goal: hypeGoal },
         b: mod.snap ? mod.snap(at) : null,
@@ -556,7 +571,8 @@ window.SuperFight = (() => {
       debug: {
         phase: n => { if (status !== 'fight') return; const f = n === 2 ? 0.66 : n === 3 ? 0.33 : 1; hp = Math.floor(maxHp * f) - 1; checkPhase(); },
         hp: f => { hp = Math.max(1, Math.round(maxHp * f)); checkPhase(); },
-        finish: ms => { if (status === 'fight') { hp = 0; phase = 3; startFinish(); if (ms) { finish.due = t() + ms; finish.total = ms; } } },
+        // the boss to 0 HP: the stagger, then the finish phrase (ms: its window, for screenshots)
+        finish: ms => { if (status === 'fight') { hp = 0; phase = 3; startStagger(ms); } },
         enrage: () => { t0 = t() - B.enrageS * 1000; },
         artHp: n => { art.hp = n; },
         combo: n => me.debug.setCombo(n),

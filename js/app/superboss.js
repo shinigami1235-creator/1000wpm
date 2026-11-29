@@ -96,7 +96,8 @@
       root.dataset.phase = s.phase;
       root.classList.toggle('enraged', s.enraged);
       root.classList.toggle('fog', s.chaos.fog > 0);
-      root.classList.toggle('finishing', s.status === 'finish');
+      root.classList.toggle('finishing', s.status === 'finish' || s.status === 'stagger');
+      root.classList.toggle('staggered', s.status === 'stagger');
       a('enrage').innerHTML = s.enraged ? '<b>Enraged</b>' : `Enrage in <b>${clock(s.enrageIn)}</b>`;
       // Art
       const ah = s.art.hp / s.art.max;
@@ -180,7 +181,7 @@
         lh = `<span class="sb-echo${tg ? '' : typed ? ' stray' : ''}">${typed ? esc(typed) : ''}<span class="at"></span></span>`;
         nh = B.id === 'hydra' ? '<span class="sb-hint">Type a head\'s word to hit it</span>' : '';
       }
-      if (!s.line && flow) { flow = null; line.dataset.h = ''; }
+      if (!s.line && flow) { flow = null; line.dataset.h = '\u0000'; }
       if (!s.line && line.dataset.h !== lh) { line.innerHTML = lh; line.dataset.h = lh; }
       if (!s.line && next.dataset.h !== nh) { next.innerHTML = nh; next.dataset.h = nh; }
       // labels pinned to the boss in 3D
@@ -275,7 +276,8 @@
         if (d.n > lastPhase) lastPhase = d.n;
       }
       if (n === 'enrage' && !enrageShown) { enrageShown = true; banner('Enraged', 'It attacks faster and hits 50% harder.', 'enrage', 2400); }
-      if (n === 'finish') banner('Finish it', 'Type the phrase before the bar runs out.', 'finish', 1400);
+      // the stagger (29 Nov 2026): a pause to reorient before the finish phrase, in Gid's words
+      if (n === 'stagger') banner("It's weakened!", 'Finish it off!', 'finish stagger', Math.max(1200, d.ms || 1500));
       if (n === 'finishFail') banner('Too slow', 'It healed to 12% HP.', 'enrage', 2000);
       if (n === 'neck' && d.on) banner('Neck open', 'Core words deal triple damage for 5 seconds.', 'phase', 1600);
       if (n === 'hype' && d.full) { const sp = Combat.spell(d.spell); banner('Hype train', `The crowd gave Art ${sp ? sp.word : 'a spell'}. Type it to cast it.`, 'hype', 2400); }
@@ -461,7 +463,7 @@
         case 'hype': if (d.full) A.play('hype'); break;
         case 'phase': A.play('phase'); A.bed(boss, d.n); break;
         case 'enrage': A.play('enrage'); A.enrage(); break;
-        case 'finish': A.play('finish'); break;
+        case 'stagger': A.play('finish'); break;
         case 'finishFail': A.play('hurt'); A.bed(boss, 3); break;
         case 'win': A.victory(); break;
         case 'lose': A.defeat(); break;
@@ -476,7 +478,7 @@
       else lastCount = -1;
     }
     // joining mid-fight starts the bed for the phase in progress
-    function sync(s) { boss = s.boss; if (s.status === 'fight' || s.status === 'finish') { if (s.enraged) A.enrage(); else A.bed(s.boss, s.phase); } }
+    function sync(s) { boss = s.boss; if (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish') { if (s.enraged) A.enrage(); else A.bed(s.boss, s.phase); } }
     return { event, state, sync };
   }
 
@@ -628,7 +630,7 @@
     // leaving mid-fight asks first, Esc pauses, and ending shows the result (Gid, 28 Nov 2026)
     GameGuard.start({
       name: 'fight',
-      live: () => !!(fight && ['countdown', 'fight', 'finish'].includes(fight.status) && fight.result().keys > 0),
+      live: () => !!(fight && ['countdown', 'fight', 'stagger', 'finish'].includes(fight.status) && fight.result().keys > 0),
       pause: on => {
         if (on) { if (!holdAt) holdAt = performance.now(); arena.scene.pause(true); return; }
         if (holdAt) { held += performance.now() - holdAt; holdAt = 0; }
@@ -667,7 +669,7 @@
       keys.el.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
     };
     document.addEventListener('keydown', forward);
-    const exitKey = e => { if (e.key === 'F9' || (e.key === 'Escape' && document.documentElement.classList.contains('sb-streamer') && fight.status !== 'fight' && fight.status !== 'finish')) { streamerMode(!document.documentElement.classList.contains('sb-streamer')); } };
+    const exitKey = e => { if (e.key === 'F9' || (e.key === 'Escape' && document.documentElement.classList.contains('sb-streamer') && fight.status !== 'fight' && fight.status !== 'stagger' && fight.status !== 'finish')) { streamerMode(!document.documentElement.classList.contains('sb-streamer')); } };
     document.addEventListener('keydown', exitKey);
 
     // the loop
@@ -758,6 +760,8 @@
       phase: n => fight.debug.phase(n), hp: f => fight.debug.hp(f), finish: ms => fight.debug.finish(ms), enrage: () => fight.debug.enrage(),
       support: (id, buyer) => fight.support(id, buyer || 'nova_k'), combo: n => fight.debug.combo(n), offer: ids => fight.debug.offer(ids), crowd: () => fight.debug.crowd(),
       artHp: n => fight.debug.artHp(n), type: s => { for (const ch of s) fight.char(ch); },
+      // hold(true) stops the fight's clock (like the Esc menu) so a slow screenshot can catch a short moment
+      hold: on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } },
       pause: on => arena.scene.pause(on), slow: k => arena.scene.slow(k), audio: () => SuperAudio.state(), render: (n, a2, s) => SuperAudio.render(n, a2, s), mix: t => SuperAudio.renderMix(t),
       camera: on => camera(on), streamer: on => streamerMode(on), slot: v => { q('slot').value = v; slot(v); },
       showChat: on => chatShow(on), showCam: on => camShow(on), inset: () => inset,
@@ -825,7 +829,7 @@
     const coins = () => { q('coins').textContent = fmt(WPM.coins()); paintShop(); };
     const offCoins = WPM.on('coins', coins);
     function paintShop() {
-      const c = WPM.coins(), live = snap && (snap.status === 'fight' || snap.status === 'finish' || snap.status === 'countdown');
+      const c = WPM.coins(), live = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish' || snap.status === 'countdown');
       el.querySelectorAll('[data-i]').forEach(b => {
         const it = SuperData.item(b.dataset.i), p = SuperData.price(it.id);
         b.disabled = busy || !live || c < p || (it.kind === 'chaos' && !!(snap && snap.chaos.block));
@@ -857,7 +861,7 @@
       boss: B.id, dial: T.id, name: () => WPM.profile().name,
       state: s => {
         snap = s;
-        if (!synced && (s.status === 'fight' || s.status === 'finish')) { synced = true; sound.sync(s); }
+        if (!synced && (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish')) { synced = true; sound.sync(s); }
         if (s.boss !== B.id || s.dial !== T.id) { B = SuperData.boss(s.boss); T = SuperData.dial(s.dial); q('title').textContent = `Art vs ${B.name}, ${T.name}`; }
         arena.state(s); sound.state(s); side.hype(s.hype);
         paintShop();
