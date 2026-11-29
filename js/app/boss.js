@@ -27,7 +27,7 @@ Router.register('boss', (() => {
     weak3: 'The kernel is open and your hits deal triple damage.',
     stagger: `Type six words fast to stagger ${name}. Your next three hits crit.`,
     start: 'Type the highlighted word and press Space. Each word deals one damage per letter.',
-    combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it one tier.',
+    combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it to the last floor: 99 to 75, 30 to 25.',
     spell: 'Type a spell\'s lit words with no typo to cast it.',
     orb: 'Every word charges your orb. It fires after six words or when you stop typing.',
     charge: `Keep typing to break ${name}'s punch before it lands.`,
@@ -285,7 +285,7 @@ Router.register('boss', (() => {
             <div class="boss-queue" data-k="queue"></div>
             <div class="focus-note"><span class="fn-key">Click here or press any key to type</span><span class="fn-tap">Tap here to type</span></div>
           </div>
-          <ol class="wb-track" data-k="track" aria-label="Combo levels"></ol>
+          <div class="wb-gauge" data-k="track"></div>
           <div class="wb-over" data-k="over"><button class="btn" type="button" data-k="again">${training ? 'Train again' : 'New demo boss'}</button>${training ? '<a class="btn out" href="#/boss">Join the real raid</a>' : ''}</div>
         </section>
         <section class="wb-squad" data-k="squad" aria-label="Your squad"></section>
@@ -835,7 +835,7 @@ Router.register('boss', (() => {
     return words.next(n + 4).filter(w => !avoid.has(w)).slice(0, n);
   }
   function wireCombat() {
-    me.on('combo', c => { combo = c.combo; best = Math.max(best, c.best); paintCombo(c.reason === 'hurt' || c.reason === 'typo' || c.reason === 'wrong' || c.reason === 'fizzle'); });
+    me.on('combo', c => { combo = c.combo; best = Math.max(best, c.best); paintCombo(c.reason === 'hurt' || c.reason === 'typo' || c.reason === 'wrong' || c.reason === 'fizzle', c.reason); });
     me.on('tierUp', e => {
       if (!el) return;
       cSfx('tierUp', e.tier);
@@ -864,7 +864,7 @@ Router.register('boss', (() => {
       paintChips(true);
     });
     me.on('ward', () => { cSfx('ward'); if (scene) scene.fxEvent('ward'); });
-    me.on('perk', e => { if (!el) return; pop(e.name.toUpperCase(), 'white'); pushFeed({ text: e.id === 'sentinel' ? 'Unbreakable kept your combo tier' : 'Execution: it is below 30% HP', cls: 'you' }); });
+    me.on('perk', e => { if (!el) return; pop(e.name.toUpperCase(), 'white'); pushFeed({ text: e.id === 'sentinel' ? 'Unbreakable kept your combo' : 'Execution: it is below 30% HP', cls: 'you' }); });
     me.on('guard', g => { if (!el) return; cSfx('guard'); if (scene && !g.shield) scene.fxEvent('guard'); pop('COMBO KEPT', 'white'); pushFeed({ text: `${g.shield ? 'Combo shield' : 'Quantum split'} kept your combo`, cls: 'you' }); });
     me.on('status', e => { if (!e.on && scene && ['ward', 'hyper', 'root', 'split', 'cshield', 'frenzy'].includes(e.name)) scene.aura(e.name, false); if (el && st) paintMe(now()); });
   }
@@ -942,17 +942,14 @@ Router.register('boss', (() => {
     clearTimeout(levelUp.t); levelUp.t = setTimeout(() => { L.hidden = true; }, 1900);
     if (t >= Combat.TIERS.length - 1 && scene && scene.wave) scene.wave(1.5);   // ZERO LIMIT bends the whole screen
   }
-  function paintTrack(c) {
-    const tr = q('track'); if (!tr) return;
-    const key = c.tier + ':' + c.best;
-    if (tr.dataset.key === key) return;
-    tr.dataset.key = key;
-    tr.innerHTML = Combat.TIERS.slice(1).map((T, i) => {
-      const n = i + 1, st = n < c.tier ? 'done' : n === c.tier ? 'on' : 'off';
-      return `<li class="${st}" style="--tc:${T.color}"><b>${T.at}</b><span>${esc(T.name)}</span><small>x${T.mult}</small></li>`;
-    }).join('');
+  // the combo charge gauge under the words (js/app/combat/gauge.js), on the player's own tiers
+  let gauge = null;
+  function paintTrack(c, reason) {
+    const tr = q('track'); if (!tr || !Combat.Gauge) return;
+    if (!gauge || gauge.el.parentNode !== tr) { tr.textContent = ''; gauge = Combat.Gauge(tr, { tiers: me && me.tiers }); }
+    gauge.set(c.combo, reason);
   }
-  function paintCombo(drop) {
+  function paintCombo(drop, reason) {
     const box = q('cbox'); if (!box || !me) return;
     const c = me.state();
     if (c.combo > 0) comboShown = true;
@@ -963,7 +960,7 @@ Router.register('boss', (() => {
     box.dataset.t = c.tier;
     const col = tierCol(c.tier);
     for (const n of [box, q('box')]) if (n) { if (col) n.style.setProperty('--tc', col); else n.style.removeProperty('--tc'); n.dataset.t = c.tier; }
-    paintTrack(c);
+    paintTrack(c, reason);
     q('cbar').style.width = (100 * Math.min(1, c.progress)).toFixed(1) + '%';
     q('cnext').textContent = c.next ? c.next : '';
     if (drop) { box.classList.remove('drop'); void box.offsetWidth; box.classList.add('drop'); }
@@ -981,7 +978,7 @@ Router.register('boss', (() => {
     const tg = tags.slice(0, 51).map(g => g && { kind: g.kind, color: g.color, first: g.part === 0, last: g.part === g.of - 1, soon: !!g.soon, label: g.part === 0 ? g.label : '',
       ms: g.total && g.due && !g.soon ? g.total : 0, el: g.total && g.due && !g.soon ? Math.max(0, g.total - (g.due - t)) : 0 });
     flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg });
-    if (me && q('track') && !q('track').dataset.key) paintTrack(me.state());
+    if (me && q('track') && (!gauge || gauge.el.parentNode !== q('track'))) paintTrack(me.state());
     q('combo').textContent = combo;
     q('box').classList.toggle('locked', now() < lockUntil);
   }
@@ -2059,7 +2056,7 @@ Router.register('boss', (() => {
       <h2>How to play <button class="wb-guide-x" type="button" data-k="guidex" aria-label="Close How to play">&times;</button></h2>
       <p>Type the highlighted word and press Space. Each word deals one damage per letter. Everyone online hits the same boss.</p>
       <h3>Combo</h3>
-      <p>Every word with no typo adds one to your combo. Higher combos multiply your damage. A typo or a wrong word drops you one level.</p>
+      <p>Every word with no typo adds one to your combo. Higher combos multiply your damage. A typo or a wrong word drops it to the floor below: 0, 10, 25, 50, 75, 100, 150, 200. A hit you don't block drops it two floors.</p>
       <ul class="gd-tiers">${(tiers || [[10, 'Pulse', 1.5], [25, 'Surge', 2], [50, 'Overdrive', 3], [100, 'Meltdown', 5], [200, 'Zero limit', 8]].map(x => ({ at: x[0], name: x[1], mult: x[2] })))
         .filter(t => t.at > 0).map(t => `<li><b>${t.at}</b><span>${esc(t.name)}</span><i>x${t.mult}</i></li>`).join('')}</ul>
       <h3>Lit words</h3>
@@ -2123,6 +2120,8 @@ Router.register('boss', (() => {
       misses: () => misses.slice(-20),
       combat: () => me && me.state(),
       setCombo: n => me && me.debug.setCombo(n),
+      slip: () => me && me.miss('typo'),     // a typo: one combo floor down
+      hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
       offer: ids => me && me.debug.offer(ids),
       // casts a spell as if it had been offered and typed cleanly
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },

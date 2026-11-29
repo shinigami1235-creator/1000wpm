@@ -46,19 +46,19 @@ ok(near(eng({ division: 'striker', rank: 3 }).me.word({ letters: 5, clean: true,
   ok(events === 1, 'hunter announces once');
 }
 
-// sentinel: a typo keeps the tier, the next one within 20 s drops it
+// sentinel: a typo keeps the combo, the next one within 20 s drops it a floor (30 -> 25)
 {
   const { me, at } = eng({ division: 'sentinel', rank: 1 });
   me.debug.setCombo(30);
   at(1000); me.miss('typo');
   ok(me.state().combo === 30, 'sentinel keeps combo on first typo');
   at(5000); me.miss('typo');
-  ok(me.state().combo === 10, 'sentinel drops on second typo inside 20 s');
+  ok(me.state().combo === 25, 'sentinel drops on second typo inside 20 s');
   me.debug.setCombo(30);
   at(26000); me.miss('typo');
   ok(me.state().combo === 30, 'sentinel ready again after 20 s');
   me.hurt('hit');
-  ok(me.state().combo === 0, 'sentinel does not stop a hit');
+  ok(me.state().combo === 10, 'sentinel does not stop a hit (two floors: 30 -> 10)');
 }
 
 // ghost: tiers come sooner

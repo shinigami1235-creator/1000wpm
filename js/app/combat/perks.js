@@ -21,7 +21,7 @@
     { id: 'hunter', name: 'Hunter', good: 'Boss damage', perk: 'Execution', vals: [0.20, 0.26, 0.32],
       text: v => `You hit ${pct(v)} harder once the target is below 30% health.` },
     { id: 'sentinel', name: 'Sentinel', good: 'Endurance', perk: 'Unbreakable', vals: [20000, 16000, 12000],
-      text: v => `One typo every ${v / 1000} seconds doesn't cost you a combo tier.` },
+      text: v => `One typo every ${v / 1000} seconds doesn't drop your combo.` },
     { id: 'ghost', name: 'Ghost', good: 'Combos', perk: 'Ghost protocol', vals: [0.15, 0.20, 0.25],
       text: v => `Your combo tiers come ${pct(v)} sooner: Charged bolt at ${Math.round(10 * (1 - v))} instead of 10.` },
     { id: 'architect', name: 'Architect', good: 'Support', perk: 'System override', vals: [0.15, 0.20, 0.25], team: [0.04, 0.05, 0.06],

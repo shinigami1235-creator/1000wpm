@@ -12,6 +12,7 @@ Router.register('party', (() => {
   const e = s => UI.esc(s);
   const R = () => PartyRules;
   const ROLE_ICON = { striker: 'bolt', guard: 'lock', support: 'flame' };
+  let pGauge = null, meHurtAt = 0;   // the combo gauge in a run
   let el = null, off = [], view = '', run = null, words = [], scene = null, keys = null, ty = null, onDoc = null, onSound = null, onResize = null, raf = 0, lastState = null, endShown = false;
   let counted = false, arenaSnd = null;
   let create = { run: 'relay', difficulty: 'normal' };
@@ -258,6 +259,7 @@ Router.register('party', (() => {
             <div class="du-line" data-line></div>
             <div class="focus-note"><span class="fn-key">Click here or press any key to type</span><span class="fn-tap">Tap here to type</span></div>
           </div>
+          <div class="pa-gauge" data-gauge></div>
         </section>
         <ol class="pa-team" data-team aria-label="Team"></ol>
         <div class="du-strip">
@@ -517,7 +519,7 @@ Router.register('party', (() => {
       case 'impact': scene.attackLands({ id: ev.id, target: ev.target }); sfx('impact', false); break;
       case 'chip': scene.chip(ev); break;
       case 'hurt':
-        if (ev.id === 'me') { const b = el.querySelector('[data-stage]'); b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch'); }
+        if (ev.id === 'me') { meHurtAt = performance.now(); const b = el.querySelector('[data-stage]'); b.classList.remove('ouch'); void b.offsetWidth; b.classList.add('ouch'); }
         lanePop(ev.id, `-${ev.dmg}`, ev.shielded ? 'block' : 'in');
         break;
       case 'down': scene.down(ev.id); pop(ev.id === 'me' ? "You're down. Keep typing to come back sooner." : `${who(ev.id).name} is down. Type ${who(ev.id).handle || handleOf(ev.id)} to bring them back.`, 'in'); sfx('blockFail'); break;
@@ -585,6 +587,16 @@ Router.register('party', (() => {
     const sb = el.querySelector('[data-status]'), sh = status.join('');
     if (sb.dataset.v !== sh) { sb.innerHTML = sh; sb.dataset.v = sh; }
     const mine = st.players.find(p => p.id === 'me');
+    // your own combo on the charge gauge under your words (js/app/combat/gauge.js), as in the World Boss
+    const gHost = el.querySelector('[data-gauge]');
+    if (mine && gHost && window.Combat && Combat.Gauge) {
+      if (!pGauge || pGauge.el.parentNode !== gHost) {
+        // a Ghost's tiers come sooner (CTRL perks), the same as the run gives them
+        const pk = window.Ops && Ops.perks ? Ops.perks() : null;
+        gHost.textContent = ''; pGauge = Combat.Gauge(gHost, { readout: true, tiers: Combat.Perks && pk ? Combat.Perks.tiers(Combat.TIERS, pk) : Combat.TIERS });
+      }
+      pGauge.set(mine.combo, performance.now() - meHurtAt < 400 ? 'hurt' : 'typo');
+    }
     if (mine) {
       el.querySelector('[data-s="dmg"]').textContent = UI.fmt(mine.stats.dmg);
       const ms = st.clock > 0 ? st.clock : 1;
