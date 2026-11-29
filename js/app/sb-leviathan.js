@@ -579,15 +579,17 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     ];
     // its own camera: low behind the bot looking up at it rearing, side on for the vault, behind the bot down the spine,
     // high on the core, low and close on the impact, low in front for the scream, wide for the unzip, on the water for the fall
+    // a camera never inside the body: lifted clear of any segment near it
+    const clearCam = p => { for (let k = 0; k < 3; k++) for (let i = 1; i < SEG; i++) { if (finGone[i]) continue; const r = (segR[i] || 2) + 3.2, d = p.distanceTo(q[i]); if (d < r) p.y += r - d + 0.5; } return p; };
     const perp = new V(), dd = new V(), sideOn = (from, to, out) => { dd.copy(to).sub(from).setY(0).normalize(); out.set(-dd.z, 0, dd.x); if (out.z < 0) out.negate(); return out; };
     const shots = {
-      lvRear: { fov: 46, omega: 6, pose: (c, o) => { o.pos.copy(c.bot).addScaledVector(dirB, 7.5).add(v5.set(-dirB.z * 2.5 * side, 0.4, dirB.x * 2.5 * side)); o.look.copy(headPos).setY(headPos.y + 1).lerp(c.bot, 0.15); } },
-      lvVault: { fov: 40, hand: 0.05, pose: (c, o) => { sideOn(rear, B0, perp); dd.copy(rear).lerp(B0, 0.55); o.pos.copy(dd).addScaledVector(perp, 19).setY(dd.y + 3); o.look.copy(dd).setY(dd.y + 2.5); } },
-      lvRun: { fov: 52, omega: 9, pose: (c, o) => { dd.copy(q[CORE]).sub(q[3]).setY(0).normalize(); o.pos.copy(c.bot).addScaledVector(dd, -8).add(v5.set(-dd.z * 2.5, 4.2, dd.x * 2.5)); o.look.copy(c.bot).addScaledVector(dd, 10).setY(c.bot.y - 1); } },
-      lvCore: { fov: 40, omega: 4, pose: (c, o) => { sideOn(q[CORE - 2], q[CORE + 2], perp); dd.copy(q[CORE + 1]).sub(q[CORE - 1]).setY(0).normalize(); o.pos.copy(q[CORE]).addScaledVector(perp, 9).addScaledVector(dd, 3).setY(q[CORE].y + 8); o.look.copy(q[CORE]).setY(q[CORE].y + 2.5).lerp(c.bot, 0.5); } },
-      lvImpact: { fov: 34, hand: 0.08, pose: (c, o) => { sideOn(q[CORE - 2], q[CORE + 2], perp); o.pos.copy(q[CORE]).addScaledVector(perp, 8.5).setY(q[CORE].y + 3); o.look.copy(q[CORE]).setY(q[CORE].y + 2); } },
-      lvScream: { fov: 48, omega: 3, pose: (c, o) => { o.pos.set(q[CORE].x * 0.4 + side * 7, 4, q[CORE].z + 32); o.look.copy(headPos).setY(headPos.y - 4).lerp(c.bot, 0.4); } },
-      lvUnzip: { fov: 50, omega: 3, pose: (c, o) => { o.pos.set(q[CORE].x * 0.4 + side * 8, 8 + c.u * 2, q[CORE].z + 36); o.look.copy(q[CORE]).setY(5).lerp(c.bot, 0.3); } },
+      lvRear: { fov: 46, omega: 6, pose: (c, o) => { o.pos.copy(c.bot).addScaledVector(dirB, 7.5).add(v5.set(-dirB.z * 2.5 * side, 0.4, dirB.x * 2.5 * side)); clearCam(o.pos); o.look.copy(headPos).setY(headPos.y + 1).lerp(c.bot, 0.15); } },
+      lvVault: { fov: 40, hand: 0.05, pose: (c, o) => { sideOn(rear, B0, perp); dd.copy(rear).lerp(B0, 0.55); o.pos.copy(dd).addScaledVector(perp, 19).setY(dd.y + 3); clearCam(o.pos); o.look.copy(dd).setY(dd.y + 2.5); } },
+      lvRun: { fov: 52, omega: 9, pose: (c, o) => { dd.copy(q[CORE]).sub(q[3]).setY(0).normalize(); o.pos.copy(c.bot).addScaledVector(dd, -9).add(v5.set(-dd.z * 3, 5.5, dd.x * 3)); clearCam(o.pos); o.look.copy(c.bot).addScaledVector(dd, 10).setY(c.bot.y - 1); } },
+      lvCore: { fov: 42, omega: 4, pose: (c, o) => { sideOn(q[CORE - 2], q[CORE + 2], perp); o.pos.copy(q[CORE]).addScaledVector(perp, 14).setY(q[CORE].y + 14); clearCam(o.pos); o.look.copy(q[CORE]).setY(q[CORE].y + 2.5).lerp(c.bot, 0.5); } },
+      lvImpact: { fov: 34, hand: 0.08, pose: (c, o) => { sideOn(q[CORE - 2], q[CORE + 2], perp); o.pos.copy(q[CORE]).addScaledVector(perp, 8.5).setY(q[CORE].y + 3); clearCam(o.pos); o.look.copy(q[CORE]).setY(q[CORE].y + 2); } },
+      lvScream: { fov: 48, omega: 3, pose: (c, o) => { o.pos.set(q[CORE].x * 0.4 + side * 7, 4, q[CORE].z + 32); clearCam(o.pos); o.look.copy(headPos).setY(headPos.y - 4).lerp(c.bot, 0.4); } },
+      lvUnzip: { fov: 50, omega: 3, pose: (c, o) => { o.pos.set(q[CORE].x * 0.4 + side * 8, 8 + c.u * 2, q[CORE].z + 36); clearCam(o.pos); o.look.copy(q[CORE]).setY(5).lerp(c.bot, 0.3); } },
       lvFall: { fov: 46, hand: 0.05, pose: (c, o) => { o.pos.set(fin.scream.x + side * 15, 1.6, fin.scream.z + 19); o.look.copy(headPos).setY(Math.max(0, headPos.y - 2)).lerp(c.bot, 0.35); } },
       lvWave: { fov: 52, omega: 2, pose: (c, o) => { o.pos.set(side * 4, 13 + c.u * 5, 40 - c.u * 4); o.look.set(0, 1, -4); } },
     };
