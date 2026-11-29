@@ -7,6 +7,11 @@
 // (phase 2 on) lifts the hull out of the water and drops it, sending a wave at Art. A cut head is
 // thrown off and sinks; it grows back out of the stump. The death drops the heads one by one and
 // cracks the hull open with light before it sinks.
+// The end of a fight (29 Nov 2026): at the stagger every head comes back, reels from the last blow and slumps, hull
+// listing and spitting sparks, eyes guttering. The finisher (Gid: "one side head gets blasted off, the other gets
+// tackled and it falls limp ... the last hydra lunges, it slashes ... the upper neck slides off the lower part like it
+// was cut obliquely. Then an explosion"): model.finisher(F) returns the script sb-scene.js plays, and the heads act out
+// each beat from finisherBeat events.
 window.SuperModels = window.SuperModels || {};
 SuperModels.hydra = function (THREE, K, ctx) {
   const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -199,6 +204,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const bolts = [];   // the volley in flight: { from, to, side, t0, len, hit, done }
   let neckOpen = false, chestOpen = 0;
   let roarT = -9, dead = false, deadT = 0, finishing = false, bigFlash = 0;
+  let stagT = -9, fin = null;   // the stagger's reel, and the finisher: { far, near, side, cut: { u, t0, slideT, n, off, v, spin, rot } }
   // the wave: an arc of water rolling out from the hull toward Art, foam on its crest
   const waveMat = K.own(new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: C('#9fe8ff') }, uHot: { value: 0 } },
@@ -280,7 +286,17 @@ SuperModels.hydra = function (THREE, K, ctx) {
       else for (const k in st) st[k].kbV += imp * 0.5;
       if (d.crit || d.src === 'sever' || d.src === 'counter') bigFlash = d.src === 'counter' ? 1 : 0.6;
     }
-    if (n === 'win') { dead = true; deadT = 0; for (const id in st) endAct(st[id], null, t); if (slam) { if (slam.mark) slam.mark.off(); slam = null; } }
+    if (n === 'win') { for (const id in st) st[id].wasCut = !st[id].up; dead = true; deadT = fin ? 2.3 : 0; for (const id in st) endAct(st[id], st[id].act === 'finHold' ? 'finHold' : null, t); if (slam) { if (slam.mark) slam.mark.off(); slam = null; } }
+    // the stagger: everything it was doing stops, every head comes back for a last stand, they reel and slump
+    if (n === 'stagger') {
+      stagT = t;
+      for (const id in st) { const h = st[id]; endAct(h, null, t); h.lunge = false; h.biteFix = null; h.strikeT = -1; if (h.beam) { h.beam.t = h.beam.life; h.beam = null; } h.kbV += 5; h.flash = 1; if (!h.up) { h.up = true; h.grow = 0; h.down = 0; heads[id].g.visible = true; regrowFx(id); } }
+      bolts.length = 0;
+      if (slam) { if (slam.mark) slam.mark.off(); slam = null; }
+      wave = null; waveMesh.visible = false;
+      ctx.sfx('roar');
+    }
+    if (n === 'finisherBeat') finBeat(d.beat, t, d.skip);
   }
   function fireBreath(hitArt, cancelled, t) {
     const s = st.root;
@@ -303,7 +319,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const stop = hitArt ? ctx.artAim(v2) : ctx.shieldAt(v2);
     s.fireAt = hitArt ? 'art' : 'shield';
     // the beam stays in the mouth while the head recoils, and on Art's bot while it is thrown back
-    const bm = K.fx.beam(v1, stop, '#3ee6ff', 0.95, 0.6, { grow: 0.1, follow: (a, b) => { if (!s.up) { bm.t = bm.life; return; } mouthWorld('root', a); if (hitArt) ctx.artAim(b); } });
+    const bm = s.beam = K.fx.beam(v1, stop, '#3ee6ff', 0.95, 0.6, { grow: 0.1, follow: (a, b) => { if (!s.up) { bm.t = bm.life; return; } mouthWorld('root', a); if (hitArt) ctx.artAim(b); } });
     K.fx.burst(stop, hitArt ? 80 : 70, hitArt ? '#ff8a8a' : '#bfefff', { speed: 14, g: 8, life: 0.7, size: 0.35, dir: v3.set(0, 0.6, hitArt ? 0.3 : -0.5), dirK: 0.6 });
     K.fx.light(stop, hitArt ? '#ff4d5e' : '#3ee6ff', 60, 4);
     if (!hitArt) K.fx.shock(stop, C('#3ee6ff'), 0.6, 6, 0.4, { flat: false, face: ctx.camPos });
@@ -355,6 +371,87 @@ SuperModels.hydra = function (THREE, K, ctx) {
     ctx.sfx('assemble');
   }
 
+  // ---------- the finisher ----------
+  const cutQ = new Q(), cutE = new THREE.Euler();
+  const cutAt = out => { const n = necks.root; return out.copy(n.cutP || st.root.pos); };
+  function finisher(F) {
+    // the bot blasts the head on the far side of the Hydra from it, then tackles the one on its own side
+    const side = F.side || 1, far = side > 0 ? 'fork' : 'patch', near = side > 0 ? 'patch' : 'fork';
+    fin = { far, near, side, cut: null };
+    const head = id => out => out.copy(st[id].pos);
+    const ct = out => cutAt(out);
+    // the shots, framed from the bot and the heads as they are on each frame
+    const B2 = new V(), P2 = new V(), D2 = new V(), R2 = new V();
+    const toBoss = c => { D2.copy(c.focus).sub(c.bot).setY(0).normalize(); R2.set(-D2.z, 0, D2.x); return D2; };
+    const shots = {
+      // behind the bot's shoulder, the whole Hydra up from its slump, the far head across the frame
+      hyOpen: { fov: 46, omega: 2.5, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(D2, -9).addScaledVector(R2, side * 3.5); out.pos.y = c.bot.y + 2.2; out.look.copy(st[far].pos).lerp(c.focus, 0.5); } },
+      // the blast landing: the far head close from the front, in slow motion, as it's blown off
+      hyBlast: { fov: 40, pose: (c, out) => { const p = st[far].up ? st[far].pos : st[far].fallP; P2.copy(DEF[far].rest); out.look.copy(p).lerp(P2, 0.5); out.pos.set(P2.x * 0.5 - side * 3, P2.y + 1, P2.z + 21 - c.e * 1.5); } },
+      // the tackle: low from the near side, the bot driving into the head
+      hyTackle: { fov: 44, omega: 4, pose: (c, out) => { P2.copy(DEF[near].rest); out.pos.set(P2.x + side * 9, P2.y - 3, P2.z + 17); out.look.copy(c.bot).lerp(st[near].pos, 0.55); } },
+      // the blade: low and close beside the bot, Root over it
+      hyBlade: { fov: 42, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(R2, -6.5).addScaledVector(D2, -3.5); out.pos.y = c.bot.y - 0.9; out.look.copy(c.bot).lerp(st.root.pos, 0.3); out.look.y += c.e * 0.3; } },
+      // the lunge: over the bot's shoulder at the jaws coming in
+      hyLunge: { fov: 50, hand: 0.05, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(D2, -6).addScaledVector(R2, -2.6); out.pos.y = c.bot.y + 1.6; out.look.copy(st.root.pos).lerp(c.bot, 0.25); } },
+      // the cut, side on to the neck, held under the cut-in
+      hyCut: { fov: 30, pose: (c, out) => { ct(P2); out.look.copy(P2); out.pos.set(P2.x + side * 13, P2.y + 1.5, P2.z + 7); } },
+      // the bot landed behind the Hydra: low in front of it, the Hydra's back over its shoulder
+      hyBehind: { fov: 42, omega: 3, pose: (c, out) => { out.pos.set(c.bot.x + side * 2.5, Math.max(1.2, c.bot.y + 0.4), c.bot.z - 8.5 + c.e * 0.4); out.look.set(c.bot.x * 0.6, c.bot.y + 2.6, c.bot.z + 6); } },
+      // the cut neck sliding off: wide from the side, a slow push
+      hySlide: { fov: 46, omega: 2, pose: (c, out) => { ct(P2); out.look.copy(P2).lerp(st.root.holdP || st.root.pos, 0.45); out.look.y -= 1.5; out.pos.copy(P2).add(v4.set(side * 17 - side * c.e, 3.5, 15 - c.e)); } },
+      // the blast: wide and low in front, the bot small behind the hull
+      hyBoom: { fov: 52, omega: 1.5, pose: (c, out) => { out.look.set(0, 5, -7); out.pos.set(side * -7 + c.e * side * 1.2, 2.6 + c.e * 0.3, 30 - c.e * 0.8); } },
+    };
+    const away = new V(side * 5.5, 2.4, -26);
+    return {
+      len: 8.9, shots,
+      beats: [
+        { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), len: 1.15 } },
+        { at: 0.72, name: 'blastHit', cam: 'hyBlast', slow: [0.4, 0.45], stop: 80, shake: 0.6, flash: 0.3, sfx: 'finBlast' },
+        { at: 1.55, name: 'tackleGo', cam: 'hyTackle', bot: { move: 'tackle', to: head(near), len: 0.72 } },
+        { at: 2.06, name: 'tackleHit', stop: 110, shake: 0.7, sfx: 'finTackle' },
+        { at: 2.75, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
+        { at: 3.3, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
+        { at: 4.25, name: 'lunge', cam: 'hyLunge', slow: [0.5, 0.5], sfx: ['lunge', 'roar'] },
+        { at: 4.7, name: 'slash', cam: 'hyCut', bot: { move: 'slash', to: ct, end: away, side, len: 0.42 }, cutin: { ms: 420, color: '#bff6ff' }, sfx: 'slashCut', flash: 0.8 },
+        { at: 5.15, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.set(side * 4.5, 1.3 + 2.3, -25), len: 0.5 } },
+        { at: 5.85, name: 'turn', bot: { move: 'turn', len: 0.7 } },
+        { at: 6.2, name: 'slide', cam: 'hySlide', sfx: 'neckSlide' },
+        { at: 7.35, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5 },
+      ],
+    };
+  }
+  function finBeat(b, t, quiet) {
+    if (!fin) return;
+    const F2 = st[fin.far], N = st[fin.near], R = st.root;
+    if (b === 'start') { roarT = t; for (const id in st) { const h = st[id]; if (!h.up) { h.up = true; h.grow = 0.4; h.down = 0; heads[id].g.visible = true; } } }
+    if (b === 'blastHit' || (quiet && b === 'start')) {
+      if (F2.up) { sever(fin.far, t); F2.fallV.set(DEF[fin.far].dir * 14, 11, -7); F2.fallSpin.multiplyScalar(2); K.fx.burst(F2.pos, 120, '#ffffff', { speed: 20, g: 6, life: 0.7, size: 0.4 }); }
+    }
+    if (b === 'tackleHit' || (quiet && b === 'start')) {
+      // limp: the head drops down its neck into the water, jaws slack, eyes out
+      N.limpFin = { t0: t, from: N.pos.clone() }; N.kbV += 6; N.flash = 1; endAct(N, null, t);
+    }
+    if (b === 'lunge') {
+      // Root coils and strikes at Art's bot; it's frozen mid-lunge when the slash lands
+      endAct(R, null, t); ctx.bot.at(v1);
+      R.act = 'bite'; R.actT = t - 0.2; R.actLen = 0.25; R.strikeT = t + 0.22; R.fired = false; R.biteFix = v1.clone().add(v2.set(0, 0.4, 1.5)); R.lungeHit = false;
+    }
+    if (b === 'slash' || (quiet && !fin.cut)) {
+      // the cut: the neck parts at its middle on a slant; the head holds where it was
+      R.act = 'finHold'; R.holdP = R.pos.clone(); R.flash = 1;
+      fin.cut = { u: 0.56, t0: t, slideT: -1, off: new V(), v: new V(), spin: new V(), rot: new V(), dir: new V(), splashed: false };
+    }
+    if (b === 'slide' || quiet) {
+      if (fin.cut && fin.cut.slideT < 0) {
+        fin.cut.slideT = t;
+        // down the slant of the cut and off to the bot's side
+        fin.cut.dir.set(-fin.side * 0.75, -0.55, 0.38).normalize();
+      }
+    }
+  }
+
   // ---------- frame ----------
   let lastT = 0;
   function update(t, dt, S) {
@@ -385,7 +482,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     bodyShake = Math.max(0, bodyShake - dt * 2.5);
     const sink = dead ? easeIn(clamp((deadT - 2.6) / 3, 0, 1)) * 9 : finishing ? 0.8 : 0;
     body.position.set(BODY.x + Math.sin(t * 40) * bodyShake * 0.25, BODY.y + breathe + bodyLift - sink - (finishing ? Math.sin(t * 2) * 0.2 : 0), BODY.z - rec * 0.6 - kb * 1.6);
-    body.rotation.set(-bodyLift * 0.06 + (finishing ? 0.12 : 0) + (dead ? clamp(deadT - 1.5, 0, 3) * 0.08 : 0), Math.sin(t * 0.3) * 0.03, dead ? Math.sin(deadT * 7) * 0.03 * clamp(3 - deadT, 0, 1) : 0);
+    body.rotation.set(-bodyLift * 0.06 + (finishing ? 0.12 + 0.05 * Math.max(0, 1 - (t - stagT) / 0.6) : 0) + (dead ? clamp(deadT - 1.5, 0, 3) * 0.08 : 0), Math.sin(t * 0.3) * 0.03, dead ? Math.sin(deadT * 7) * 0.03 * clamp(3 - deadT, 0, 1) : 0);
     body.updateMatrixWorld();
 
     // the wave rolling at Art: a ring of spray running over the water
@@ -417,13 +514,15 @@ SuperModels.hydra = function (THREE, K, ctx) {
     // seams follow the phase colour; the hull cracks open with light as it dies
     const heat = dead ? smooth((deadT - 0.6) / 2.2) * (deadT < 6 ? 1 : 0) : finishing ? 0.25 + Math.sin(t * 6) * 0.08 : 0;
     for (const m of [hullMat, boneMat]) { m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === hullMat ? 1.2 : 0.6); m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.3); m.userData.u.uFlash.value = bigFlash * 0.5; m.userData.u.uHeat.value = heat; }
+    // the stagger: the hull spits sparks from its seams
+    if (finishing && Math.random() < dt * 14) { v1.copy(BODY).add(v2.set(rnd(-6, 6), rnd(0.5, 3.5), rnd(-2, 5))); K.fx.spark(v1, v2.set(rnd(-2, 2), rnd(2, 5), rnd(-1, 2)), C(Math.random() < 0.5 ? '#ffd28a' : '#cfefff', 1.4), { size: 0.22, life: 0.6, g: 12 }); }
     if (dead && deadT > 2.6 && !body.userData.boom) {
       body.userData.boom = true;
       core.getWorldPosition(v1);
       K.fx.burst(v1, 220, '#ffffff', { speed: 26, g: 8, life: 1.4, size: 0.5 });
       K.fx.burst(v1, 120, ctx.pal.a, { speed: 16, g: 6, life: 1.8, size: 0.6 });
       K.fx.shock(v1, C('#ffffff'), 1, 30, 1.1, { flat: false, face: ctx.camPos });
-      K.fx.shock(v2.copy(v1).setY(0.1), ctx.pal.a, 2, 40, 1.4);
+      K.fx.shock(v2.copy(v1).setY(0.1), fin ? C('#bfefff') : ctx.pal.a, 2, fin ? 26 : 40, fin ? 1.0 : 1.4);
       K.fx.light(v1, '#ffffff', 80, 1.8, 60);
       ctx.juice.shake(1); ctx.juice.stop(120); ctx.juice.flash(0.6);
       ctx.shed(v1, 40, C('#ffffff'), 2.2, 1);
@@ -557,13 +656,31 @@ SuperModels.hydra = function (THREE, K, ctx) {
         look.y += 14 * roarIn; jaw = Math.max(jaw, 1.1 * roarIn); eyeK = Math.max(eyeK, 1 + 2.5 * roarIn); mouthK = Math.max(mouthK, 1.5 * roarIn);
         if (Math.random() < dt * 30 * roarIn) { mouthWorld(id, v2); K.fx.spark(v2, v4.set(rnd(-2, 2), rnd(3, 7), rnd(2, 5)), HC[id], { size: 0.3, life: 0.6, g: 4 }); }
       }
-      // the finish: heads droop low, panting
-      if (finishing && s.up) { v1.y -= 2.6; v1.z += 1.2; look.y -= 2; jaw = 0.55 + Math.sin(t * 5 + ph) * 0.2; eyeK = 0.6 + Math.random() * 0.6; }
+      // the stagger and the finish: each head reels from the last blow, then slumps low at its own height, swaying
+      // weakly, jaws hanging, eyes guttering (29 Nov 2026)
+      if (finishing && s.up) {
+        const sk = clamp((t - stagT) / 0.5, 0, 1), reel = t - stagT < 0.9 ? Math.sin(clamp((t - stagT) / 0.9, 0, 1) * Math.PI) : 0;
+        const slump = { fork: 3.4, root: 4.2, patch: 2.6 }[id];
+        v1.y -= slump * smooth(sk) - reel * 2.5; v1.z += 1.4 * smooth(sk) - reel * 2; v1.x += D.dir * (0.8 * smooth(sk) + Math.sin(t * 0.8 + ph) * 0.4);
+        look.y -= 4 - reel * 8; look.x += D.dir * 3;
+        jaw = 0.5 + Math.sin(t * 2.2 + ph) * 0.25 + reel * 0.5; eyeK = Math.random() < 0.08 ? 0.15 : 0.5 + Math.sin(t * 7 + ph) * 0.2;
+        if (Math.random() < dt * 4) { mouthWorld(id, v2); K.fx.spark(v2, v4.set(rnd(-1, 1), rnd(-2, 0), rnd(0, 1)), HC[id], { size: 0.25, life: 0.7, g: 8 }); }
+      }
+      // the finisher: a limp head, and Root frozen in its lunge where the blade went through
+      if (s.limpFin) {
+        const u = t - s.limpFin.t0, e = clamp(u / 0.9, 0, 1);
+        v1.copy(s.limpFin.from).lerp(v4.set(D.rest.x + D.dir * 3.5, 0.2, D.rest.z + 3), easeIn(e));
+        if (e >= 1) v1.y -= Math.min(3, (u - 0.9) * 1.2);
+        v1.y += Math.max(0, Math.sin(clamp((u - 0.9) / 0.4, 0, 1) * Math.PI)) * 0.5;
+        look.copy(v1).add(v2.set(D.dir * 3, -8, 4)); jaw = 0.85; eyeK = Math.max(0, 1 - u * 3); mouthK = 0.1;
+        if (e >= 1 && !s.limpSplash) { s.limpSplash = true; K.fx.burst(v2.copy(v1).setY(0.3), 90, '#cfefff', { speed: 12, up: 3, g: 16, life: 1.1, size: 0.45, spread: 2, floor: 0.05 }); K.fx.shock(v2.setY(0.08), C('#cfefff'), 1, 8, 0.8); ctx.sfx('splash'); }
+      }
+      if (s.act === 'finHold') { v1.copy(s.holdP); jaw = 1.05; eyeK = 3 - clamp(t - s.actT, 0, 2); mouthK = 1; look.copy(s.holdP).add(v2.set(0, -1, 6)); focus = 0; }
       // hits throw the head up and back
       v1.add(v2.set(D.dir * s.kb * 1.2, s.kb * 2.0, -s.kb * 4.5 - kb * 1.2 - rec * 0.5));
       v1.y += bodyLift * 0.8;
       // death: convulse, then go limp and fall
-      if (dead && s.up) {
+      if (dead && s.up && !s.limpFin && s.act !== 'finHold') {
         const drop = { fork: 0.9, patch: 1.35, root: 1.8 }[id];
         if (deadT < drop) { v1.add(v2.set(Math.sin(t * 30 + ph) * 0.5, Math.sin(t * 26) * 0.4 + deadT * 1.2, 0)); jaw = 1; eyeK = 3; }
         else {
@@ -574,8 +691,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
           jaw = 0.8; eyeK = Math.max(0, 1 - u * 2); look.copy(v1).add(v2.set(D.dir * 2, -6, 3));
         }
       }
-      if (s.up) s.pos.lerp(v1, Math.min(1, dt * (s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3 ? 30 : s.kb > 0.05 ? 18 : 7)));
-      else if (!dead) {
+      if (s.up) s.pos.lerp(v1, Math.min(1, dt * (s.act === 'finHold' ? 60 : s.limpFin ? 14 : s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3 ? 30 : s.kb > 0.05 ? 18 : 7)));
+      else if (!dead || s.wasCut) {
         // a cut head flies off, spins and sinks
         s.fallV.y -= 22 * dt; s.fallP.addScaledVector(s.fallV, dt); s.fallR.addScaledVector(s.fallSpin, dt);
         if (s.fallP.y < 0.4) {
@@ -585,10 +702,12 @@ SuperModels.hydra = function (THREE, K, ctx) {
       }
       // the head's transform
       const Hg = H.g;
-      if (s.up || dead) {
+      const shownUp = s.up || (dead && !s.wasCut);
+      if (shownUp) {
         Hg.position.copy(s.pos);
         tmpO.position.copy(s.pos); tmpO.lookAt(look); Hg.quaternion.slerp(tmpO.quaternion, Math.min(1, dt * 8));
-        if (s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3) Hg.quaternion.copy(tmpO.quaternion);
+        if ((s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3) || s.act === 'finHold') Hg.quaternion.copy(s.act === 'finHold' && s.holdQ ? s.holdQ : tmpO.quaternion);
+        if (s.act === 'finHold' && !s.holdQ) s.holdQ = Hg.quaternion.clone();
         Hg.scale.setScalar(Math.max(0.05, growE));
         Hg.visible = true;
       } else {
@@ -608,20 +727,41 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const n = necks[id];
       const baseW = v1.copy(D.base).add(body.position).sub(BODY);
       let endW;
-      if (s.up || dead) endW = v2.set(0, -0.1, -1.0).applyMatrix4(Hg.matrixWorld);
+      if (shownUp) endW = v2.set(0, -0.1, -1.0).applyMatrix4(Hg.matrixWorld);
       else endW = v2.copy(baseW).lerp(s.pos, 0.3);
-      const shown = s.up || dead ? Math.max(0.25, growE) : 0.3;
+      const shown = shownUp ? Math.max(0.25, growE) : 0.3;
       const p1 = v3.copy(baseW).add(v4.set(D.dir * 3.2, D.dir ? 2.6 : 3.4, D.dir ? -0.5 : -3));
-      const p2 = p2v.copy(endW).add(v4.set(0, -1.6, -4.2).applyQuaternion(Hg.quaternion).multiplyScalar(s.up || dead ? 1 : 0.2));
+      const p2 = p2v.copy(endW).add(v4.set(0, -1.6, -4.2).applyQuaternion(Hg.quaternion).multiplyScalar(shownUp ? 1 : 0.2));
       const segU = shown / SEGS;
+      // the finisher's cut through Root's neck: the part above it slides down the slant, then falls and sinks
+      const C2 = id === 'root' && fin && fin.cut ? fin.cut : null;
+      if (C2) {
+        if (!n.cutP) { n.cutP = new V(); }
+        bez(baseW, p1, p2, endW, C2.u, n.cutP);
+        if (C2.slideT >= 0) {
+          const e = t - C2.slideT;
+          if (e < 0.75) C2.off.copy(C2.dir).multiplyScalar(3.2 * e * e + 0.5 * e);
+          else { if (!C2.fall) { C2.fall = true; C2.v.copy(C2.dir).multiplyScalar(5.3); C2.v.y -= 1; C2.spin.set(rnd(-1, 1), rnd(-1, 1), -fin.side * 1.6); } C2.v.y -= 20 * dt; C2.off.addScaledVector(C2.v, dt); C2.rot.addScaledVector(C2.spin, dt); }
+          if (n.cutP.y + C2.off.y < 0.4 && !C2.splashed) { C2.splashed = true; v4.copy(n.cutP).add(C2.off).setY(0.3); K.fx.burst(v4, 140, '#cfefff', { speed: 14, up: 3, g: 16, life: 1.3, size: 0.5, spread: 3, floor: 0.05 }); K.fx.shock(v4.setY(0.08), C('#cfefff'), 1, 11, 0.9); ctx.sfx('splash'); ctx.juice.shake(0.5); }
+          if (C2.splashed) C2.off.y = Math.max(C2.off.y, -n.cutP.y - 6);
+        }
+        cutQ.setFromEuler(cutE.set(C2.rot.x, C2.rot.y, C2.rot.z));
+        // the hot faces of the cut
+        for (let k = Math.random() < dt * 70 ? 2 : 0; k > 0; k--) { v4.copy(n.cutP).add(v3.set(rnd(-1.2, 1.2), rnd(-0.3, 0.3), rnd(-1.2, 1.2))); K.fx.spark(v4, v3.set(rnd(-1.5, 1.5), rnd(-0.5, 1.5), rnd(-1.5, 1.5)), C('#fff2d8', 2.2), { size: 0.34, end: 0.03, life: 0.6, g: 10 }); }
+        if (C2.slideT < 0 && t - C2.t0 < 0.25) K.fx.light(n.cutP, '#fff2d8', 40, 3);
+        if (C2.slideT >= 0 && Math.random() < dt * 30) { v4.copy(n.cutP).add(C2.off); K.fx.spark(v4, v3.set(rnd(-1, 1), rnd(-2, 0.5), rnd(-1, 1)), C('#ffd0a0', 1.4), { size: 0.24, end: 0.03, life: 0.45, g: 12 }); }
+      }
       for (let i = 0; i < SEGS; i++) {
         const u = (i + 0.5) * segU;
-        bez(baseW, p1, p2, endW, s.up || dead ? u : u / shown * 0.3, v4);
+        bez(baseW, p1, p2, endW, shownUp ? u : u / shown * 0.3, v4);
         v4.x += Math.sin(t * 1.6 + i * 0.5 + ph) * 0.18 * Math.sin(u * Math.PI);
-        bez(baseW, p1, p2, endW, Math.min(1, (s.up || dead ? u : u / shown * 0.3) + 0.02), sc);
+        const cutPart = C2 && u > C2.u;
+        if (cutPart) v4.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off);
+        bez(baseW, p1, p2, endW, Math.min(1, (shownUp ? u : u / shown * 0.3) + 0.02), sc);
+        if (cutPart) sc.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off);
         sc.sub(v4).normalize();
         q1.setFromUnitVectors(UP, sc);
-        const r = (1.7 - u * 0.75) * (s.up || dead ? 1 : 1 - i / SEGS * 0.2);
+        const r = (1.7 - u * 0.75) * (shownUp ? 1 : 1 - i / SEGS * 0.2);
         m4.compose(v4, q1, tmpO.scale.set(r, r * 1.1, r)); n.v.setMatrixAt(i, m4);
         m4.compose(v4, q1, tmpO.scale.set(r * 1.04, 0.09, r * 1.04)); n.ring.setMatrixAt(i, m4);
         // the spike on the back of each vertebra, tilted back along the neck
@@ -629,10 +769,12 @@ SuperModels.hydra = function (THREE, K, ctx) {
         n.sp.setMatrixAt(i, tmpO.matrix);
       }
       n.v.count = n.sp.count = n.ring.count = SEGS;
+      // the head goes with the cut-off part of its neck
+      if (C2 && (C2.off.lengthSq() > 0 || C2.rot.lengthSq() > 0)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
       n.v.instanceMatrix.needsUpdate = n.sp.instanceMatrix.needsUpdate = n.ring.instanceMatrix.needsUpdate = true;
       ringMat[id].color.copy(HC[id]).multiplyScalar((s.up ? 1.3 : 0.5) + s.flash * 1.5 + (s.act === 'breath' ? 1 : 0));
       // a cut stump spits sparks
-      if (!s.up && !dead && Math.random() < dt * 18) { K.fx.spark(endW, v4.set(rnd(-3, 3), rnd(2, 6), rnd(0, 3)), HC[id], { size: 0.28, life: 0.6, g: 10 }); }
+      if (!shownUp && Math.random() < dt * 18) { K.fx.spark(endW, v4.set(rnd(-3, 3), rnd(2, 6), rnd(0, 3)), HC[id], { size: 0.28, life: 0.6, g: 10 }); }
       // the head's light on the water
       ctx.lightPool(1 + li++, s.up ? s.pos : endW, HC[id], (s.up ? 0.7 : 0.25) * (1 + s.flash + (s.act === 'breath' ? 1.5 : 0)));
     }
@@ -647,6 +789,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
       s.pos.copy(DEF[id].rest); heads[id].g.visible = true;
     }
     slam = null; wave = null; bolts.length = 0; body.userData.boom = false; dead = false; deadT = 0; roarT = -9;
+    fin = null; stagT = -9; necks.root.cutP = null;
+    for (const id in st) { st[id].limpFin = null; st[id].limpSplash = false; st[id].holdP = null; st[id].holdQ = null; st[id].wasCut = false; }
     void soft;
   }
 
@@ -659,6 +803,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   }
   function worldOf(at, out) {
     if (at && at.startsWith('head:')) { const s = st[at.slice(5)]; if (s) return out.copy(s.up ? s.pos : s.fallP); }
+    if (at === 'neck:root') return cutAt(out);
     return core.getWorldPosition(out);
   }
   function attacker(attack, owner, out) {
@@ -693,7 +838,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   }
 
   function dispose() { /* the kit owns every geometry and material */ }
-  return { group, props, update, event, anchor, worldOf, attacker, subj, reset, dispose, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
+  return { group, props, update, event, anchor, worldOf, attacker, subj, reset, dispose, finisher, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
     // for tests: where each head is, where its mouth is and which way its snout points
     heads: Object.fromEntries(Object.keys(st).map(k => { const g = heads[k].g, m = mouthWorld(k, new V()), f = new V(0, 0, 1).applyQuaternion(g.quaternion); return [k, { up: st[k].up, act: st[k].act, pos: g.position.toArray().map(x => +x.toFixed(2)), mouth: m.toArray().map(x => +x.toFixed(2)), fwd: f.toArray().map(x => +x.toFixed(3)), orb: st[k].orb ? st[k].orb.pos.toArray().map(x => +x.toFixed(2)) : null }]; })) }) };
 };

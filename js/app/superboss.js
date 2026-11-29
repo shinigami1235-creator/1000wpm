@@ -376,8 +376,20 @@
         </div>`;
       box.hidden = false;
     }
+    // the finisher (29 Nov 2026): the summary waits until it and the celebration have played (18 s at most). Once the
+    // streamer has seen a boss's finisher, a key or a click skips to the celebration
+    const SEEN = 'wpm-sb-fin-seen';
+    const seen = () => store(SEEN) || [];
+    function whenDone(fn, cap = window.__sbFinCap || 30000) {
+      let ran = false;
+      const go = () => { if (ran) return; ran = true; const f = scene.finisher(); if (f && f.over && !f.skipped && !seen().includes(B.id)) store(SEEN, [...seen(), B.id]); skipHint(false); fn(); };
+      const f = scene.finisher();
+      if (f && f.done) { f.done.then(go); setTimeout(go, cap); if (seen().includes(B.id)) skipHint(true); } else setTimeout(go, 1600);
+    }
+    function skipHint(on) { let h = root.querySelector('.sb-skip'); if (on && !h) { h = document.createElement('div'); h.className = 'sb-skip'; h.textContent = 'Any key skips'; root.append(h); } if (h) h.hidden = !on; }
+    function skip() { const f = scene.finisher(); if (!f || f.cel || !seen().includes(B.id)) return false; return scene.skip(); }
     function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
-    return { root, state, event, ready, result, dispose, scene, banner, setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    return { root, state, event, ready, result, dispose, scene, banner, whenDone, skip, setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -459,9 +471,9 @@
         case 'hype': if (d.full) A.play('hype'); break;
         case 'phase': A.play('phase'); A.bed(boss, d.n); break;
         case 'enrage': A.play('enrage'); A.enrage(); break;
-        case 'stagger': A.play('finish'); break;
+        case 'stagger': A.play('stagger'); A.duck(0.35, 1.6); break;
+        case 'finish': A.play('finish'); break;
         case 'finishFail': A.play('hurt'); A.bed(boss, 3); break;
-        case 'win': A.victory(); break;
         case 'lose': A.defeat(); break;
         case 'miss': A.play('typo'); break;
         case 'go': A.play('count', true); A.bed(boss, 1); break;
@@ -618,10 +630,11 @@
       setTimeout(() => host && host.end(), 300);
       const res = save(r);
       const gain = res ? `<p class="sb-gain">${UI.coin()}<span><b>+${fmt(res.coins)}</b> coins and <b>+${fmt(res.xp)}</b> XP</span></p>` : '';
-      setTimeout(() => {
+      const show = () => {
         arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`);
         GameGuard.wire(q('arena'), shareText(r));
-      }, r.won ? 2200 : 1600);
+      };
+      if (r.won) arena.whenDone(show); else setTimeout(show, 1600);
     }
     // leaving mid-fight asks first, Esc pauses, and ending shows the result (Gid, 28 Nov 2026)
     GameGuard.start({
@@ -644,14 +657,14 @@
       },
       after: () => { newFight(); if (keys) keys.focus(); },
     });
-    q('arena').addEventListener('click', e => { if (e.target.closest('[data-r="again"]')) { newFight(); if (keys) keys.focus(); } });
+    q('arena').addEventListener('click', e => { if (e.target.closest('[data-r="again"]')) { newFight(); if (keys) keys.focus(); return; } if (fight.status === 'won') arena.skip(); });
 
     // typing
     keys = TT.captureKeys(q('arena'), {
       label: 'Type the words to fight the boss. Press Enter to start.',
-      onChar: ch => { SuperAudio.unlock(); fight.char(ch); },
+      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } fight.char(ch); },
       onBack: whole => fight.back(whole),
-      onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else fight.char(' '); } },
+      onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else if (fight.status === 'won') arena.skip(); else fight.char(' '); } },
     });
     if (matchMedia('(pointer: fine)').matches) keys.focus();
     const forward = e => {
@@ -873,7 +886,7 @@
         q('title').textContent = `Art vs ${B.name}, ${T.name}`;
       },
       // the simulated stream starts the next fight 12 seconds after one ends
-      end: r => {
+      end: r => arena.whenDone(() => {
         arena.result(r, mode === 'sim' ? '<p class="sb-next">Next fight in 12 seconds</p>' : '');
         if (mode === 'sim') {
           clearTimeout(nextT);
@@ -885,7 +898,7 @@
             watch.restart(B.id, T.id);
           }, 12000);
         }
-      },
+      }, r.won ? (window.__sbFinCap || 30000) : 0),
     });
     const snd = e => SuperAudio.setOn(!!(e.detail && e.detail.on));
     addEventListener('wpm-sound', snd);
