@@ -250,8 +250,8 @@
       <div class="bat-rep-bar" role="meter" aria-label="Charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct(i)}"><i data-bat-bar style="width:${(i.level * 100).toFixed(1)}%"></i>${i.locked ? `<s style="left:${TUNE.unlock * 100}%" title="Ready at ${TUNE.unlock * 100}%"></s>` : ''}<em data-bat-pct>${pct(i)}%</em></div>
       <p class="bat-rep-t">${times}</p>
       ${i.level < 1 ? `<div class="bat-rep-acts">
-        <button type="button" class="btn" data-bat-rush>Rush repair <span class="bat-price">${coin()}<b data-bat-price>${fmt(p.price)}</b></span></button>
-        <button type="button" class="btn out" data-bat-ad ${left ? '' : 'disabled'} title="Placeholder: no ad network yet, so the charge is added at once">Watch an ad: +${TUNE.ad * 100}% <small>${left} of ${TUNE.adsPerDay} left today · placeholder</small></button>
+        <button type="button" class="btn" data-bat-rush><span class="bat-nw">Rush repair</span> <span class="bat-price">${coin()}<b data-bat-price>${fmt(p.price)}</b></span></button>
+        <button type="button" class="btn out" data-bat-ad ${left ? '' : 'disabled'} title="Placeholder: no ad network yet, so the charge is added at once"><span class="bat-nw">Watch an ad: +${TUNE.ad * 100}%</span> <small>${left} of ${TUNE.adsPerDay} left today · placeholder</small></button>
       </div>
       <p class="bat-rep-note">Rush repairs today: ${x(p.mult)} now, ${x(p.next)} next, ${x(p.next * TUNE.step)} after. Back to x1 at midnight.</p>
       <p class="bat-rep-msg" data-bat-msg aria-live="polite"></p>` : ''}

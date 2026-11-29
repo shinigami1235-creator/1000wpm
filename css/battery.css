@@ -38,6 +38,8 @@
 .bat-rep-t b { color: var(--ink-hi); font-family: var(--f-mono); font-weight: 600; }
 .bat-rep-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .bat-rep-acts .btn { width: 100%; min-height: 44px; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; line-height: 1.15; padding: 6px 10px; }
+.bat-rep-acts .btn { letter-spacing: .05em; }
+.bat-nw { white-space: nowrap; }
 .bat-rep-acts .btn small { flex-basis: 100%; font: 400 11px/1 var(--f-label); letter-spacing: .04em; text-transform: none; opacity: .75; }
 .bat-price { display: inline-flex; align-items: center; gap: 3px; font-family: var(--f-mono); }
 .bat-price svg, .bat-price img { width: 13px; height: 13px; }
