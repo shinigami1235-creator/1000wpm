@@ -575,7 +575,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     // the foot hits: a white-hot flash at the contact and a wide orange bloom round it, a bright ring racing out along
     // the floor and a slower one of dust, dust rolling out lit by the flash, plating thrown up, sparks skidding away
     flashAt(v2.set(x, 0.9, z), 9 * s, hit ? '#ff6b78' : '#ffd2b8', 0.16);
-    flashAt(v2.set(x, 0.4, z), 20 * s, '#ff5a3c', 0.32);
+    flashAt(v2.set(x, 0.4, z), Math.min(22, 20 * s), '#ff5a3c', 0.32);
     K.fx.shock(v1, hit ? RED : C('#ffe6d8'), 0.8 * s, 11 * s, 0.42, { w: 0.35, k: 1.5 });
     K.fx.shock(v1, C('#b7aca8'), 1.5 * s, 12 * s, 0.8, { w: 0.22, k: 0.7 });
     dustAt(v1, Math.round(12 * s), s);
@@ -917,8 +917,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
     if (name === 'climb') { finProps(); FN.fatalT = t; FN.mergeT = t + 0.25; screenRed = 1; glitch = 1; }
     if (name === 'stab') {
       FN.eyeDead = true; deathFx.eye = true; finEye(v1);
-      K.fx.burst(v1, 120, '#ffffff', { speed: 20, g: 6, life: 0.9, size: 0.36 }); K.fx.burst(v1, 70, '#ff6b78', { speed: 13, g: 6, life: 1.2, size: 0.4 });
-      K.fx.shock(v1, WHITE, 0.6, 11, 0.6, { flat: false, face: ctx.camPos, k: 0.6 }); K.fx.light(v1, '#ffffff', 70, 3, 40);
+      // (held down: the stab's close-up was a white frame for a quarter of a second)
+      K.fx.burst(v1, 70, '#ffffff', { speed: 20, g: 6, life: 0.9, size: 0.32 }); K.fx.burst(v1, 70, '#ff6b78', { speed: 13, g: 6, life: 1.2, size: 0.4 });
+      K.fx.shock(v1, WHITE, 0.6, 11, 0.6, { flat: false, face: ctx.camPos, k: 0.45 }); K.fx.light(v1, '#ff8a8a', 35, 3, 30);
       headKbV += 9; towerKbV += 4;
     }
     if (name === 'decompile') {
@@ -1008,7 +1009,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         { at: 3.9, name: 'blade', cam: 'cxBlade', sfx: 'finBlade', slow: [0.6, 0.7], bot: { move: 'turn', len: 0.4 } },
         { at: 5.0, name: 'climb', sfx: 'finFatal', cam: 'cxClimb', bot: { move: 'dash', to: pt(out => out.set(T.x + 1, T.y - T.h / 2 + 1, T.z + 4.5)), len: 0.3 } },
         { at: 5.4, name: 'climb2', bot: { move: 'dash', to: pt(out => finEye(out).add(v4.set(0.5, -1.5, 5))), len: 0.35 } },
-        { at: 5.85, name: 'stab', sfx: 'finStab', cam: 'cxEye', stop: 170, flash: 1, shake: 0.85, cutin: { ms: 420, color: '#ffffff' }, slow: [0.5, 0.8], bot: { move: 'slash', to: pt(out => finEye(out)), end: pt(out => finEye(out).add(v4.set(-3, 4, 6))), len: 0.25 } },
+        { at: 5.85, name: 'stab', sfx: 'finStab', cam: 'cxEye', stop: 170, flash: 0.45, shake: 0.85, cutin: { ms: 300, color: '#bff6ff' }, slow: [0.5, 0.8], bot: { move: 'slash', to: pt(out => finEye(out)), end: pt(out => finEye(out).add(v4.set(-3, 4, 6))), len: 0.25 } },
         { at: 7.0, name: 'decompile', sfx: 'finDecompile', cam: 'cxWide', bot: { move: 'behind', to: pt(out => out.set(T.x - 7, 3.5, T.z + 22)), len: 0.7 } },
         { at: 7.9, name: 'turn', bot: { move: 'turn', len: 0.5 } },
         { at: 8.3, name: 'implode', sfx: 'finImplode', slow: [0.7, 0.9] },
