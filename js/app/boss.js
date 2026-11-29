@@ -978,7 +978,7 @@ Router.register('boss', (() => {
     const tg = tags.slice(0, 51).map(g => g && { kind: g.kind, color: g.color, first: g.part === 0, last: g.part === g.of - 1, soon: !!g.soon, label: g.part === 0 ? g.label : '',
       ms: g.total && g.due && !g.soon ? g.total : 0, el: g.total && g.due && !g.soon ? Math.max(0, g.total - (g.due - t)) : 0 });
     flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg });
-    if (me && q('track') && !gauge) paintTrack(me.state());
+    if (me && q('track') && (!gauge || gauge.el.parentNode !== q('track'))) paintTrack(me.state());
     q('combo').textContent = combo;
     q('box').classList.toggle('locked', now() < lockUntil);
   }
