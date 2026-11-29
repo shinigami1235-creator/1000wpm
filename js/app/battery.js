@@ -3,8 +3,9 @@
 // "undergoing repairs, shield recharging"; idling in the raid gets you knocked out; coins rush a repair,
 // and the price steps up with each paid repair that day and resets at midnight.
 //
-//   - A full battery lasts about 30 minutes of raiding (TUNE.raidMin of raid time plus the hits a normal
-//     raid takes). Each hit that reaches your bot costs TUNE.hit more.
+//   - A full battery lasts 30 minutes of raiding (TUNE.raidMin of raid time; menus, the scoreboard, the
+//     countdown and a hidden tab don't count). Each hit that reaches your bot costs TUNE.hit more, so a
+//     raid that takes a lot of hits runs out a few minutes sooner.
 //   - It recharges on its own when the bot isn't raiding, 0 to full in TUNE.rechargeMin by the real clock,
 //     so it keeps charging while the site is closed.
 //   - At 0% the bot flies out of the raid and is under repair until it's back to TUNE.unlock. Another
@@ -15,7 +16,10 @@
 //     (BotKit.ARMOR[set].battery) plus the best battery cell owned (REWARDS.shop.battery). A capacity of
 //     1.5 drains 1.5 times slower; recharge time stays the same.
 //   - Art's account (profile.art) and streamer mode (Battery.streamer(true) or ?streamer=1) use no battery
-//     and can't be idled out. Training raids don't drain. ?battery=full refills every bot (tests).
+//     and can't be idled out. Training raids don't drain.
+//   - TEST SWITCHES, REMOVE BEFORE LAUNCH: ?battery=off (or Battery.off(true), or the Hangar's "Battery test"
+//     button) turns the battery and the idle knockout off in this browser until ?battery=on; ?battery=full
+//     refills every bot. Search for "REMOVE BEFORE LAUNCH" in battery.js and hangar.js.
 //
 //   Battery.info(id)        -> { id, level 0..1, locked, readyIn, fullIn (ms), cap, minutes, low, crit, exempt, raiding }
 //   Battery.start(id) / Battery.drain(ms) / Battery.hit() / Battery.stop()      a raid; drain and hit return
@@ -30,7 +34,7 @@
 //   Battery.create(env)     a separate instance with its own clock and storage (tools/boss/battery-test.js)
 (() => {
   const TUNE = {
-    raidMin: 33,          // minutes of raid time that empty a capacity-1 battery with no hits
+    raidMin: 30,          // minutes of raid time that empty a capacity-1 battery with no hits
     hit: 0.005,           // charge a hit on your bot takes (0.5%), divided by capacity
     rechargeMin: 120,     // 0 to full while not raiding
     unlock: 0.3,          // a bot that ran flat is under repair until it's back to this
@@ -57,7 +61,7 @@
     function roll() { const d = dayOf(now()); if (S.day !== d) { S.day = d; S.paid = 0; S.ads = 0; } }
     const raw = id => S.bots[id] || { c: 1, at: now(), rep: false };
     const own = id => (S.bots[id] ||= { c: 1, at: now(), rep: false });
-    const levelOf = (b, id, t) => (live === id ? b.c : Math.min(1, b.c + Math.max(0, t - b.at) * rate()));
+    const levelOf = (b, id, t) => (live === id ? b.c : Math.min(1, b.c + Math.max(0, t - b.at) / (TUNE.rechargeMin * 60000)));
     // fold the recharge since the last write into the stored charge
     function bake(id) {
       const b = own(id), t = now();
@@ -168,15 +172,18 @@
     set: (k, v) => { try { if (window.TT && TT.store) TT.store.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
   const owns = id => !!(window.WPM && WPM.owns && WPM.owns(id));
+  // why this browser uses no battery: 'test' (the test switch), 'art' (Art's account), 'streamer', or ''
+  const exemptWhy = () => {
+    if (store.get('wpm-battery-off', '0') === '1') return 'test';   // REMOVE BEFORE LAUNCH
+    const p = window.WPM && WPM.profile ? WPM.profile() : {};
+    return p.art ? 'art' : (p.streamer || store.get('wpm-streamer', '0') === '1') ? 'streamer' : '';
+  };
   const B = create({
     load: () => store.get(KEY, null),
     save: s => store.set(KEY, s),
     spend: n => !!(window.WPM && WPM.spend(n)),
     ad: () => window.adPlayRewarded(),
-    exempt: () => {
-      const p = window.WPM && WPM.profile ? WPM.profile() : {};
-      return !!(p.art || p.streamer) || store.get('wpm-streamer', '0') === '1';
-    },
+    exempt: () => !!exemptWhy(),
     capacity: id => {
       const K = window.BotKit, bot = K && K.BOTS[id];
       let c = (bot && bot.battery) || 1;
@@ -194,10 +201,15 @@
   // the bot that raids: the one picked on the World Boss entry, else your division's (BotKit.mine)
   B.raidBotId = () => { const r = B.raidBot(); if (r && (!window.BotKit || BotKit.BOTS[r])) return r; return window.BotKit ? BotKit.mine().id : 'pixel'; };
   B.streamer = on => { if (on === undefined) return store.get('wpm-streamer', '0') === '1'; store.set('wpm-streamer', on ? '1' : '0'); };
-  // ?battery=full refills every bot and ?streamer=1|0 sets streamer mode (tests; REMOVE BEFORE LAUNCH with test coins)
+  B.why = exemptWhy;
+  // the test switch: no battery and no idle knockout in this browser. REMOVE BEFORE LAUNCH (this line, the
+  // 'test' line in exemptWhy, ?battery=off|on|full below and the Hangar's test buttons)
+  B.off = on => { if (on === undefined) return store.get('wpm-battery-off', '0') === '1'; store.set('wpm-battery-off', on ? '1' : '0'); };
+  // ?battery=off|on the test switch, ?battery=full refills every bot, ?streamer=1|0 streamer mode. REMOVE BEFORE LAUNCH
   try {
-    const q = new URLSearchParams(location.search);
-    if (q.get('battery') === 'full') B.refill(ids());
+    const q = new URLSearchParams(location.search), v = q.get('battery');
+    if (v === 'off' || v === 'on') B.off(v === 'off');
+    if (v === 'full') B.refill(ids());
     if (q.has('streamer')) B.streamer(q.get('streamer') === '1');
   } catch (e) {}
 
@@ -205,8 +217,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fmt = n => (window.UI && UI.fmt ? UI.fmt(n) : String(n));
   const coin = () => (window.UI && UI.coin ? UI.coin() : '');
-  // whole percent, rounded up while there's any charge to speak of (0.3% shows 1%, a fresh 0.001% shows 0%)
-  const pct = i => Math.max(0, Math.ceil(i.level * 100 - 0.05));
+  // whole percent, rounded: a bot just knocked out shows 0%, not 1% a few seconds into its recharge
+  const pct = i => Math.max(0, Math.min(i.level < 1 ? 99 : 100, Math.round(i.level * 100)));
   const stateOf = i => (i.exempt ? 'ex' : i.locked ? 'rep' : i.crit ? 'crit' : i.low ? 'low' : '');
   // a small segmented cell: 8 segments and a terminal
   B.cell = (i, cls = '') => {
@@ -214,10 +226,13 @@
     const chg = !i.exempt && !i.raiding && i.level < 1 ? ' chg' : '';
     let segs = '';
     for (let k = 0; k < n; k++) segs += `<i class="${k < on ? 'on' : ''}${k === on && chg ? ' next' : ''}"></i>`;
-    return `<span class="bat ${cls} ${stateOf(i)}${chg}" data-bat-cell="${esc(i.id)}" data-bat-cls="${esc(cls)}" data-bat-k="${on}${stateOf(i)}${chg}" role="img" aria-label="${i.exempt ? 'No battery use' : `Battery ${pct(i)}%`}"><span class="bat-segs">${segs}</span><b class="bat-tip"></b></span>`;
+    return `<span class="bat ${cls} ${stateOf(i)}${chg}" data-bat-cell="${esc(i.id)}" data-bat-cls="${esc(cls)}" data-bat-k="${on}${stateOf(i)}${chg}" role="img" aria-label="${i.exempt ? exText() : `Battery ${pct(i)}%`}"><span class="bat-segs">${segs}</span><b class="bat-tip"></b></span>`;
   };
   // the line under a cell
-  B.status = i => (i.exempt ? 'No battery use'
+  // what an exempt account sees instead of a charge
+  const exText = () => ({ test: 'Battery off (test)', art: 'No battery on this account', streamer: 'No battery in streamer mode' })[exemptWhy()] || 'No battery';
+  B.exText = exText;
+  B.status = i => (i.exempt ? exText()
     : i.locked ? `Ready in ${clock(i.readyIn)}`
       : `${pct(i)}% · ${Math.max(0, Math.floor(i.minutes))} min`);
   // the shortest: 72% or the repair countdown
@@ -225,10 +240,10 @@
   // the repair screen, for a bot under repair or any bot below full
   B.panel = (id, o = {}) => {
     const i = B.info(id), p = B.price(id), left = B.adsLeft();
-    if (i.exempt) return `<div class="bat-rep ex" data-bat-id="${esc(id)}"><p class="bat-rep-h"><b>No battery use</b> on this account</p></div>`;
+    if (i.exempt) return `<div class="bat-rep ex" data-bat-id="${esc(id)}"><p class="bat-rep-h"><b>${exText()}</b></p></div>`;
     const head = i.locked ? '<b>Undergoing repairs</b> <span>// shield recharging</span>' : i.level >= 1 ? '<b>Fully charged</b>' : '<b>Charging</b>';
     const times = i.locked ? `Ready in <b data-bat-ready>${clock(i.readyIn)}</b> · full in <span data-bat-full>${clock(i.fullIn)}</span>`
-      : i.level < 1 ? `Full in <b data-bat-full>${clock(i.fullIn)}</b> · <span data-bat-min>${Math.floor(i.minutes)}</span> min of raiding now` : `<span data-bat-min>${Math.floor(i.minutes)}</span> min of raiding`;
+      : i.level < 1 ? `Full in <b data-bat-full>${clock(i.fullIn)}</b> · <span data-bat-min>${Math.floor(i.minutes)}</span> min of raiding` : `<span data-bat-min>${Math.floor(i.minutes)}</span> min of raiding`;
     const x = v => `x${+v.toFixed(2)}`;
     return `<div class="bat-rep${i.locked ? ' locked' : ''}${o.big ? ' big' : ''}" data-bat-id="${esc(id)}">
       <p class="bat-rep-h">${head}</p>

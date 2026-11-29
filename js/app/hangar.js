@@ -127,7 +127,10 @@ Router.register('hangar', (() => {
       const bat = q('[data-bat]');
       Battery.wire(bat, kind => { paintBat(); voice(kind === 'rush' ? 'heart' : 'happy'); stage && stage.tryFace('happy'); });
       // the test switch, like Test coins in the shop: REMOVE BEFORE LAUNCH
-      bat.addEventListener('click', e => { if (e.target.closest('[data-bat-test]')) { Battery.refill(Battery.ids()); paintBat(); voice('whirr'); } });
+      bat.addEventListener('click', e => {
+        if (e.target.closest('[data-bat-test]')) { Battery.refill(Battery.ids()); paintBat(); voice('whirr'); }
+        if (e.target.closest('[data-bat-off]')) { Battery.off(!Battery.off()); paintBat(); voice('whirr'); }
+      });
       // a bot under repair shows its Offline face on the stand
       batTimer = setInterval(() => { if (!el) return; if (Battery.refresh(el)) paintBat(); if (stage && Battery.info(store.active).locked) stage.tryFace('x'); }, 1000);
     }
@@ -141,9 +144,9 @@ Router.register('hangar', (() => {
     if (!el || !window.Battery) return;
     const id = store.active, i = Battery.info(id), box = el.querySelector('[data-bat]');
     el.querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('rep', Battery.info(b.dataset.bot).locked));
-    box.innerHTML = `<div class="hg-bat-top"><span class="label">World Boss battery</span>${Battery.cell(i, 'bat-lg')}<b>${i.exempt ? '' : Math.round(i.level * 100) + '%'}</b></div>
+    box.innerHTML = `<div class="hg-bat-top"><span class="label">World Boss battery</span>${Battery.cell(i, 'bat-lg')}</div>
       ${Battery.panel(id)}
-      <button type="button" class="btn out sm hg-bat-test" data-bat-test>Test: refill every battery</button>`;
+      <div class="hg-bat-tests"><button type="button" class="btn out sm" data-bat-off aria-pressed="${Battery.off()}">Skip battery (test): ${Battery.off() ? 'on' : 'off'}</button><button type="button" class="btn out sm" data-bat-test>Test: refill all</button></div>`;
     const tag = el.querySelector('[data-reptag]');
     tag.hidden = !i.locked;
     if (i.locked) tag.innerHTML = 'Undergoing repairs <span>// shield recharging</span>';

@@ -34,9 +34,15 @@ function raid(k, id, mins, hitsPerMin) {
 
 (async () => {
   // drain: about 30 min for a normal raid, a bit less for a sloppy one
-  { const k = make(); const m = raid(k, 'pixel', 60, 0); near(m, T.raidMin, 0.05, 'no hits empties at raidMin'); }
-  { const k = make(); const m = raid(k, 'pixel', 60, 0.6); ok(m > 29 && m < 31.5, `normal raid (0.6 hits/min) lasts about 30 min: ${m.toFixed(1)}`); console.log(`  normal raid: ${m.toFixed(1)} min`); }
-  { const k = make(); const m = raid(k, 'pixel', 60, 3); ok(m > 20 && m < 27, `sloppy raid (3 hits/min) lasts a bit less: ${m.toFixed(1)}`); console.log(`  sloppy raid: ${m.toFixed(1)} min`); }
+  // Gid: a full battery lasts 30 min of World Boss play and recharges by itself in 2 h
+  ok(T.raidMin === 30 && T.rechargeMin === 120, `30 min / 2 h: ${T.raidMin} / ${T.rechargeMin}`);
+  { const k = make(); ok(Math.round(k.b.info('pixel').minutes) === 30, `a full battery shows 30 min: ${k.b.info('pixel').minutes}`); }
+  { const k = make(); const m = raid(k, 'pixel', 60, 0); near(m, 30, 0.05, 'no hits: empties at 30 min'); }
+  { const k = make(); const m = raid(k, 'pixel', 60, 0.6); ok(m > 26.5 && m < 30, `a few hits (0.6 a min) cost a couple of minutes: ${m.toFixed(1)}`); console.log(`  0.6 hits/min: ${m.toFixed(1)} min`); }
+  { const k = make(); const m = raid(k, 'pixel', 60, 3); ok(m > 18 && m < 26, `a lot of hits (3 a min) cost more: ${m.toFixed(1)}`); console.log(`  3 hits/min: ${m.toFixed(1)} min`); }
+  // 0 to full in 2 h, half in 1 h, by the clock
+  { const k = make(); k.b.knockout('nova'); near(k.b.info('nova').fullIn, 120 * MIN, 1000, 'empty: full in 2 h');
+    k.step(60 * MIN); near(k.b.info('nova').level, 0.5, 1e-9, 'half after 1 h'); k.step(60 * MIN); ok(k.b.info('nova').level === 1, 'full after 2 h'); }
   { const k = make({ cap: 1.5 }); const m = raid(k, 'pixel', 90, 0); near(m, T.raidMin * 1.5, 0.05, 'capacity 1.5 lasts 1.5x'); }
   // warnings at 15% and 5%, once each
   { const k = make(); k.b.start('nova'); const seen = []; for (let s = 0; s < 40 * 60; s++) { k.step(1000); const r = k.b.drain(1000); if (r && r.warn) seen.push(r.warn); if (r && r.empty) break; }
@@ -58,6 +64,30 @@ function raid(k, id, mins, hitsPerMin) {
   { const k = make(); k.b.knockout('raze'); k.step(60 * MIN); k.b.start('raze'); const a = k.b.info('raze').level; k.step(10 * MIN); const b2 = k.b.info('raze').level; ok(Math.abs(a - b2) < 1e-9, 'no recharge while raiding'); k.b.stop(); k.step(12 * MIN); near(k.b.info('raze').level, a + 0.1, 1e-6, 'recharges after stop'); }
   // a bot that ran low but never flat is not locked
   { const k = make(); k.b.start('orbit'); k.step(1); k.b.drain(T.raidMin * MIN * 0.9); k.b.stop(); const i = k.b.info('orbit'); ok(!i.locked && i.level < 0.11, 'low but not locked'); }
+  // a page reload mid-raid: the new page reads the save, the raid is over and the bot recharges from there
+  { const k = make(); k.b.start('nova'); for (let s = 0; s < 10 * 60; s++) { k.step(1000); k.b.drain(1000); }
+    const lv = k.b.info('nova').level, save = k.saved(), t0 = k.now();
+    near(save.bots.nova.c, lv, 2 / (30 * 60), 'the save is at most 2 s behind the raid');
+    const r1 = B.create({ now: () => t0, load: () => save, save: () => {} });
+    near(r1.info('nova').level, lv, 0.002, `reload: same charge (${lv.toFixed(3)})`); ok(!r1.info('nova').raiding && !r1.live(), 'reload: not raiding any more');
+    const r2 = B.create({ now: () => t0 + 12 * MIN, load: () => save, save: () => {} });
+    near(r2.info('nova').level, lv + 0.1, 0.002, 'reload 12 min later: +10%'); }
+  // drained flat mid-raid: out at once, under repair, recharging from that moment
+  { const k = make(); k.b.start('kite'); k.step(1); let r = null; for (let s = 0; s < 31 * 60 && !(r && r.empty); s++) { k.step(1000); r = k.b.drain(1000); }
+    ok(r && r.empty && !k.b.live() && k.b.info('kite').locked, 'flat mid-raid: out and locked');
+    const save = k.saved(); ok(save.bots.kite.c === 0 && save.bots.kite.rep, 'flat mid-raid: saved at once');
+    k.step(36 * MIN + 1000); ok(!k.b.info('kite').locked, 'flat mid-raid: usable 36 min later'); }
+  // midnight during a lockout: the repair keeps counting, the price drops back to x1, the bot doesn't refill
+  { const k = make({ t: new Date(2026, 10, 29, 23, 40).getTime() }); k.b.knockout('raze'); k.b.rush('raze'); k.b.knockout('raze');
+    ok(k.b.price('raze').mult === 1.5, 'x1.5 at 23:40 after a repair');
+    k.at(new Date(2026, 10, 30, 0, 10).getTime()); const i = k.b.info('raze'); near(i.level, 30 / 120, 1e-6, 'past midnight: 30 min of charge'); ok(i.locked, 'past midnight: still under repair');
+    const p = k.b.price('raze'); ok(p.mult === 1 && p.price === 225, `past midnight: x1, 75% missing = 225: ${p.price}`);
+    // a reload after midnight reads yesterday's count and resets it
+    const save = { ...k.saved(), day: '2026-11-29', paid: 4 }; const r = B.create({ now: () => new Date(2026, 10, 30, 0, 10).getTime(), load: () => save, save: () => {} });
+    ok(r.price('raze').mult === 1 && r.adsLeft() === T.adsPerDay, 'reload after midnight: x1 and 3 ads');
+    // and a reload the same day keeps it
+    const same = B.create({ now: () => new Date(2026, 10, 29, 23, 50).getTime(), load: () => ({ ...save, day: '2026-11-29', paid: 2 }), save: () => {} });
+    ok(same.price('raze').mult === 2.25, 'reload the same day: still x2.25'); }
   // each bot has its own battery
   { const k = make(); k.b.knockout('pixel'); ok(k.b.info('nova').level === 1 && !k.b.info('nova').locked, 'other bots unaffected'); }
 

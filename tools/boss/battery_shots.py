@@ -10,6 +10,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shotlib import open_page, game_wait, hide, speed, BASE
 from playwright.sync_api import sync_playwright
 
+# wait for a JS expression to hold (polling page.evaluate: wait_for_function evals a string, which the CSP blocks)
+def wait_js(page, cond, most=120):
+    t0 = time.time()
+    while time.time() - t0 < most:
+        try:
+            if page.evaluate(cond): return True
+        except Exception: pass
+        time.sleep(0.25)
+    raise TimeoutError(cond)
+
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 OUT = args[0]
 SIZES = [tuple(map(int, s.split('x'))) for s in args[1:]] or [(1920, 940), (1366, 660), (390, 844)]
@@ -51,7 +61,7 @@ with sync_playwright() as p:
         if want('raid') or want('idle') or want('drain'):
             page.goto(BASE + 'index.html#/boss'); time.sleep(3)
             page.click('[data-rbot=nova]'); page.click('[data-k=join]')
-            page.wait_for_function('window._wb && window._wb.bat', timeout=120000)
+            wait_js(page, 'window._wb && window._wb.bat')
             time.sleep(9)
             page.keyboard.type('a', delay=50)
             if want('raid'):

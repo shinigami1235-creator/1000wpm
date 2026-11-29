@@ -54,7 +54,7 @@
 .hg-bat-top { display: flex; align-items: center; gap: 10px; }
 .hg-bat-top .label { margin-right: auto; }
 .hg-bat-top b { font: 600 14px/1 var(--f-mono); color: var(--ink-hi); font-variant-numeric: tabular-nums; }
-.hg-bat-test { justify-self: start; }
+.hg-bat-tests { display: flex; flex-wrap: wrap; gap: 6px; }
 .hg-rep-tag { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); padding: 6px 12px; font: 600 12px/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: var(--red); border: 1px solid rgba(255,77,94,.5); background: rgba(10,4,6,.75); white-space: nowrap; pointer-events: none; }
 .hg-rep-tag span { color: var(--ink-2); font-weight: 400; }
 
@@ -71,6 +71,8 @@
 .page-boss .wb-bots button.rep.on { color: var(--red); border-color: rgba(255,77,94,.7); background: rgba(255,77,94,.08); box-shadow: none; }
 .page-boss .wb-bots button span { font: 400 10px/1 var(--f-mono); letter-spacing: 0; text-transform: none; color: inherit; opacity: .85; }
 .page-boss .wb-bat-why { margin: 0; font: 400 12px/1.4 var(--f-head); color: var(--ink-2); }
+/* the cover's own paragraph margins and widths stay off the repair screen */
+.page-boss .wb-bat .bat-rep > p, .page-boss .wb-out .bat-rep > p { margin: 0; max-width: none; }
 .page-boss .wb-cover [data-k="join"][disabled] { opacity: .45; cursor: not-allowed; filter: saturate(.4); }
 
 /* the raid HUD: a compact cell beside the integrity pips, low warnings */
@@ -99,18 +101,26 @@
 
 /* the lockout: your bot is out of the raid; the tips and combo for typing go */
 .page-boss .boss-stage.bat-out .wb-tip, .page-boss .boss-stage.bat-out .wb-combo { display: none; }
+.page-boss .boss-type.bat-out .wb-over { display: none; }
+/* nothing reaches a bot that's out, so the punch's break bar goes too */
+.page-boss .boss-stage.bat-out .wb-break { display: none; }
 .page-boss .wb-out { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 40%, rgba(20,4,8,.55), rgba(2,2,3,.88)); animation: wb-out-in .5s ease-out both; }
 @keyframes wb-out-in { from { opacity: 0; } }
 .page-boss .wb-out-card { display: grid; gap: 12px; width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 18px 20px; background: rgba(var(--bg-2-rgb), .96); border: 1px solid rgba(255,77,94,.45); box-shadow: 0 0 40px rgba(0,0,0,.6), 0 0 18px rgba(255,42,58,.15); }
 .page-boss .wb-out-card > small { font: 400 12px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; color: var(--red); }
 .page-boss .wb-out-card h2 { margin: 0; font: 700 22px/1.1 var(--f-head); color: var(--ink-hi); }
-.page-boss .wb-out-card p { margin: 0; font: 400 14px/1.4 var(--f-head); color: var(--ink-2); }
+.page-boss .wb-out-card > p { margin: 0; font: 400 14px/1.4 var(--f-head); color: var(--ink-2); }
 .page-boss .wb-out-alt { display: grid; gap: 8px; }
 .page-boss .wb-out-alt .label { font: 400 12px/1 var(--f-label); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .page-boss .wb-out-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .page-boss .wb-out-row .btn { min-height: 44px; }
 .page-boss .wb-out .wb-bots { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 @media (max-width: 700px) {
+  /* a phone's tip runs the stage's full width: it sits over the cell like it does over the pips, and a
+     low-battery callout comes up over both */
+  .page-boss .wb-hbat { z-index: 2; }
+  .page-boss .wb-hbat.say { z-index: 6; }
+  .hg-rep-tag { top: 12px; bottom: auto; font-size: 11px; padding: 5px 10px; }
   .page-boss .wb-bots { grid-template-columns: repeat(3, 1fr); }
   .bat-rep-acts { grid-template-columns: 1fr; }
   .page-boss .wb-idle, .page-boss .wb-break:not([hidden]) ~ .wb-idle { min-width: 0; width: calc(100% - 24px); top: 34%; padding: 8px 10px 10px; }

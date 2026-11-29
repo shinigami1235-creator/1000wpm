@@ -2133,7 +2133,7 @@ Router.register('boss', (() => {
     if (!Bt || !box || !window.BotKit) return;
     const id = Bt.raidBotId(), i = Bt.info(id);
     if (i.exempt) {
-      box.innerHTML = `<div class="wb-bat-me">Raiding with <b>${esc(botName(id))}</b><span class="wb-bat-pct">No battery use</span></div>`;
+      box.innerHTML = `<div class="wb-bat-me">Raiding with <b>${esc(botName(id))}</b><span class="wb-bat-pct">${esc(Bt.exText())}</span></div>`;
       join.disabled = false; return;
     }
     box.innerHTML = `<div class="wb-bat-me">Raiding with <b>${esc(botName(id))}</b>${Bt.cell(i, 'bat-lg')}<span class="wb-bat-pct" data-bat-line="${id}">${esc(Bt.status(i))}</span></div>
@@ -2258,8 +2258,9 @@ Router.register('boss', (() => {
     mech = []; target = null; typed = ''; soon = [];
     spellT.forEach(clearTimeout); spellT = [];
     if (me) me.closeOffer('out');
-    el.querySelector('.boss-type').classList.add('is-done');
+    el.querySelector('.boss-type').classList.add('is-done', 'bat-out');   // no "New demo boss" for a bot that's out
     q('stage').classList.add('bat-out');
+    const hb = q('hbat'); if (hb) { hb.classList.remove('say'); clearTimeout(hb._t); }   // an old low-battery callout goes
     paintChips(true); renderQueue();
     for (const n of labels.values()) n.remove();
     labels.clear();
