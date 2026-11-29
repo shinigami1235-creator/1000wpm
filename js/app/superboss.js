@@ -378,7 +378,11 @@
       // part of the frame the stream overlays leave clear (Gid, 29 Nov 2026)
       const side = !!(r.won && scene.resultShot && scene.resultShot());
       box.classList.toggle('side', side);
-      box.style.setProperty('--ins', inset ? Math.min(0.4, inset()).toFixed(3) : '0');
+      // the share of the width on the right the card keeps clear of: the streamer's chat and camera slot, or on the viewer
+      // page Art's camera in the corner of the arena
+      const pip = root.querySelector('.sb-pip'), rw = root.clientWidth || 1;
+      const ins = inset ? inset() : pip && pip.offsetWidth ? (root.getBoundingClientRect().right - pip.getBoundingClientRect().left) / rw : 0;
+      box.style.setProperty('--ins', Math.min(0.4, Math.max(0, ins)).toFixed(3));
       box.hidden = false;
     }
     // the finisher (29 Nov 2026): the summary waits until it and the celebration have played (18 s at most). Once the
