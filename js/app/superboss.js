@@ -378,6 +378,11 @@
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>
           ${buttons || ''}
         </div>`;
+      // a win: the scene stays live behind the card, Art's bot in its victory pose on the left, the card on the right of the
+      // part of the frame the stream overlays leave clear (Gid, 29 Nov 2026)
+      const side = !!(r.won && scene.resultShot && scene.resultShot());
+      box.classList.toggle('side', side);
+      box.style.setProperty('--ins', inset ? Math.min(0.4, inset()).toFixed(3) : '0');
       box.hidden = false;
     }
     // the finisher (29 Nov 2026): the summary waits until it and the celebration have played (18 s at most). Once the

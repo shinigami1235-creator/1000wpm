@@ -215,6 +215,12 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-ready b { font: 700 calc(var(--k) * 4cqh)/1.1 var(--f-head); color: var(--accent); }
 .sb-ready span { font: 400 calc(var(--k) * 2cqh)/1.2 var(--f-head); color: var(--ink-2); }
 .sb-result { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.55); }
+/* a win (29 Nov 2026): the scene stays live, Art's bot on the left in its victory pose (sb-scene.js frames it), the card on
+   the right of the part the chat and camera slot leave clear (--ins, the share of the width they cover) */
+.sb-result.side { justify-items: end; padding-right: calc(var(--ins, 0) * 100cqw + 2.5cqw);
+  background: linear-gradient(90deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.5)); }
+.sb-result.side .sb-card { width: min(calc((100cqw - var(--ins, 0) * 100cqw) * 0.5), 86cqh); animation: sb-side-in 500ms cubic-bezier(.2,.9,.3,1); }
+@keyframes sb-side-in { from { transform: translateX(6cqw); opacity: 0; } }
 .sb-card {
   width: min(92%, 86cqh); display: grid; gap: 2.4cqh; padding: 3.6cqh 4cqh 3cqh; background: #050d09;
   box-shadow: 0 0 0 .22cqh var(--accent), 0 0 6cqh rgba(var(--accent-rgb),.25);
@@ -485,11 +491,12 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 .sb-cutin { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
 .sb-cutin::before { content: ''; position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.0) 0deg 2.2deg, rgba(255,255,255,.75) 2.6deg 3.1deg, rgba(255,255,255,0) 3.5deg 6deg);
   -webkit-mask: radial-gradient(circle at 50% 50%, transparent 24%, #000 46%); mask: radial-gradient(circle at 50% 50%, transparent 24%, #000 46%); }
-.sb-cutin::after { content: ''; position: absolute; left: -10%; right: -10%; top: 48%; height: 1.6cqh; background: linear-gradient(90deg, transparent, #fff 20%, var(--cc, #bff6ff) 50%, #fff 80%, transparent); box-shadow: 0 0 4cqh var(--cc, #bff6ff), 0 0 9cqh #fff; transform: rotate(-24deg) scaleX(0); transform-origin: 0 50%; }
+/* the slash lies along the cut the scene shows when it gives one (--cx, --cy its point on screen, --ca its angle, --cw its length) */
+.sb-cutin::after { content: ''; position: absolute; left: calc(var(--cx, 50%) - var(--cw, 120%) / 2); width: var(--cw, 120%); top: calc(var(--cy, 48%) - .8cqh); height: 1.6cqh; background: linear-gradient(90deg, transparent, #fff 20%, var(--cc, #bff6ff) 50%, #fff 80%, transparent); box-shadow: 0 0 4cqh var(--cc, #bff6ff), 0 0 9cqh #fff; transform: rotate(var(--ca, -24deg)) scaleX(0); transform-origin: 50% 50%; }
 .sb-cutin.on { animation: sb-cutflash .38s ease-out; }
 .sb-cutin.on::after { animation: sb-cutslash .16s .06s cubic-bezier(.3,.9,.3,1) forwards; }
 @keyframes sb-cutflash { 0% { background: rgba(255,255,255,.5); } 25% { background: rgba(255,255,255,0); } }
-@keyframes sb-cutslash { to { transform: rotate(-24deg) scaleX(1); } }
+@keyframes sb-cutslash { to { transform: rotate(var(--ca, -24deg)) scaleX(1); } }
 /* the celebration: the boss's name, stamped DEFEATED */
 .sb-defeat { position: absolute; z-index: 6; left: 0; right: 0; top: 66cqh; display: grid; justify-items: center; gap: 1cqh; pointer-events: none; }
 .sb-defeat b { font: 700 calc(var(--k) * 7cqh)/1 var(--f-head); letter-spacing: .1em; color: #fff; text-transform: uppercase; text-shadow: 0 0 3cqh rgba(0,0,0,.9), 0 0 1cqh rgba(0,0,0,.9); }
@@ -499,4 +506,4 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 @keyframes sb-stamp { from { transform: rotate(-5deg) scale(2.4); opacity: 0; } 60% { opacity: 1; } }
 .sb-result:not([hidden]) ~ .sb-defeat { display: none; }
 .sb-skip { position: absolute; z-index: 7; right: 3cqh; bottom: 11cqh; font: 500 calc(var(--k) * 2cqh)/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .sb-cutin.on, .sb-cutin.on::after, .sb-defeat.on b, .sb-defeat.on span { animation: none; } .sb-cutin::after { transform: rotate(-24deg); } }
+@media (prefers-reduced-motion: reduce) { .sb-cutin.on, .sb-cutin.on::after, .sb-defeat.on b, .sb-defeat.on span { animation: none; } .sb-cutin::after { transform: rotate(var(--ca, -24deg)); } }

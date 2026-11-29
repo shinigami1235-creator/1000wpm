@@ -567,7 +567,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       { at: FL.bite, name: 'bite', sfx: 'levCrunch', shake: 0.5, cutin: { ms: 170, color: '#bff6ff' } },
       { at: FL.land, name: 'land', sfx: 'levClang', shake: 0.35 },
       { at: FL.run, name: 'run', cam: 'lvRun', sfx: 'whoosh', bot: { move: 'ride', path: ride, len: FL.core - FL.run } },
-      { at: FL.core, name: 'core', cam: 'lvCore', sfx: 'plates', bot: { move: 'blade', to: P(o => segTop(CORE, o, 0)), len: FL.plunge - FL.core } },
+      { at: FL.core, name: 'core', cam: 'lvCore', sfx: 'plates', bot: { move: 'ready', to: P(o => segTop(CORE, o, 0)), len: FL.plunge - FL.core } },
       { at: FL.plunge, name: 'plunge', sfx: 'whoosh', bot: { move: 'plunge', to: P(o => segTop(CORE, o, 0.4)), len: FL.impact - FL.plunge } },
       { at: FL.impact, name: 'impact', cam: 'lvImpact', stop: 120, flash: 1, shake: 0.9, slow: [0.3, 0.6], sfx: 'levSpike', cutin: { ms: 320, color: '#ffffff' } },
       { at: FL.scream, name: 'scream', cam: 'lvScream', sfx: 'levRoar', bot: { move: 'behind', to: P(o => o.copy(q[CORE]).add(v5.set(side * 7, 8, 7))), len: 0.9 } },

@@ -42,8 +42,9 @@
 //
 // The finisher (sb-scene.js runs the script): B.finisher(true) hands the bot to the script and B.finMove(spec) plays
 // one move: { move, to, end, side, len, stand, face, color }. Moves: dash (to a point short of to), blast (charge,
-// then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light), slash (through to and out to
-// end, the blade swinging), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
+// then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light from a gauntlet on its right
+// side, held out and forward), ready (winds the blade up over its right shoulder), slash (through to and out to end,
+// the blade cutting down across its front from upper right to lower left, a trail of light behind it), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
 // boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise, ride (along
 // sp.path(u, out), a world point: the Leviathan's spine run) and plunge (blade first down into to, and stays).
 // to and end are world points (the scene resolves anchor keys). B.finisher(false) gives the bot back.
@@ -168,22 +169,50 @@ window.SuperBots = (() => {
 
     // ---------- the finisher's moves (sb-scene.js plays the script) ----------
     let bodyH = 2.3;
+    // the blade of light (29 Nov 2026, Gid: "sword hilt looks like its on top? also maybe side of the body right side
+    // instead of head? i also cant see it as clearly"): a gauntlet on the bot's right side grips the hilt and the blade
+    // points out and forward from it. A white-hot core, a cyan glow round it and a soft glow ribbon that always faces
+    // the camera give it a clear silhouette on any background; a swing leaves a ribbon of light along its arc.
+    // Its local frame: +y runs from the grip up the blade, the grip at the origin.
+    const BL = 6.2;
     const blade = (() => {
       const g = new THREE.Group(); g.visible = false;
-      const coreM = own(new THREE.MeshBasicMaterial({ color: C('#e8fbff', 2.2), toneMapped: false }));
-      const glowM = own(new THREE.MeshBasicMaterial({ color: C('#3ee6ff', 1.6), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      const edge = own(new THREE.BoxGeometry(0.07, 5.2, 0.26).translate(0, 3.0, 0));
-      const halo = own(new THREE.BoxGeometry(0.22, 5.5, 0.42).translate(0, 3.0, 0));
-      const tip = own(new THREE.ConeGeometry(0.2, 0.9, 4).translate(0, 6.05, 0));
-      const hilt = own(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 8).translate(0, 0.1, 0));
-      const guard = own(new THREE.BoxGeometry(1.0, 0.14, 0.3).translate(0, 0.5, 0));
-      const hiltM = own(new THREE.MeshStandardMaterial({ color: '#1c2630', metalness: 0.8, roughness: 0.3, emissive: C('#3ee6ff'), emissiveIntensity: 0.4 }));
-      const core = new THREE.Mesh(edge, coreM), glow = new THREE.Mesh(halo, glowM), tp = new THREE.Mesh(tip, coreM), h = new THREE.Mesh(hilt, hiltM), gd = new THREE.Mesh(guard, hiltM);
-      const len = new THREE.Group(); len.add(core, glow, tp);
-      g.add(len, h, gd);
-      glow.renderOrder = 6;
-      scene.add(g);
-      return { g, len, glowM, coreM };
+      const coreM = own(new THREE.MeshBasicMaterial({ color: C('#f4fdff', 2.0), toneMapped: false }));
+      const glowM = own(new THREE.MeshBasicMaterial({ color: C('#3ee6ff', 1.3), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      const metal = own(new THREE.MeshStandardMaterial({ color: '#202a34', metalness: 0.85, roughness: 0.32, emissive: C('#3ee6ff'), emissiveIntensity: 0.25 }));
+      const lit = own(new THREE.MeshBasicMaterial({ color: C('#7ff0ff', 2.4), toneMapped: false }));
+      const len = new THREE.Group(); len.position.y = 0.62;
+      // the edge: a flat white core, a cyan sheath, a tapered tip
+      const core = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, BL, 0.05).translate(0, BL / 2, 0)), coreM);
+      const sheath = new THREE.Mesh(own(new THREE.BoxGeometry(0.42, BL + 0.1, 0.16).translate(0, BL / 2, 0)), glowM);
+      const tip = new THREE.Mesh(own(new THREE.ConeGeometry(0.21, 0.9, 4).rotateY(Math.PI / 4).scale(1, 1, 0.3).translate(0, BL + 0.45, 0)), coreM);
+      sheath.renderOrder = 6;
+      len.add(core, sheath, tip);
+      // the hilt: grip, guard with two emitters, pommel; the gauntlet's fist round the grip, a glowing ring at its wrist
+      const grip = new THREE.Mesh(own(new THREE.CylinderGeometry(0.1, 0.11, 0.95, 10)), metal);
+      const guard = new THREE.Mesh(own(new THREE.BoxGeometry(0.95, 0.14, 0.26).translate(0, 0.52, 0)), metal);
+      const emA = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, 0.2, 0.3)), lit); emA.position.set(0.5, 0.56, 0);
+      const emB = emA.clone(); emB.position.x = -0.5;
+      const pommel = new THREE.Mesh(own(new THREE.SphereGeometry(0.16, 12, 8)), lit); pommel.position.y = -0.55;
+      const fist = new THREE.Mesh(own(new THREE.BoxGeometry(0.46, 0.4, 0.46)), metal); fist.position.set(0, -0.05, 0);
+      const knuckle = new THREE.Mesh(own(new THREE.BoxGeometry(0.5, 0.1, 0.12)), lit); knuckle.position.set(0, -0.05, 0.24);
+      const wrist = new THREE.Mesh(own(new THREE.TorusGeometry(0.27, 0.045, 6, 20)), lit); wrist.position.set(0, -0.05, -0.3); wrist.rotation.x = 0;
+      const hand = new THREE.Group(); hand.add(fist, knuckle, wrist);
+      g.add(len, grip, guard, emA, emB, pommel, hand);
+      // the glow ribbon: a soft band along the blade turned to the camera every frame (scene root, world space)
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8;
+      { const c2 = cv.getContext('2d'), gr = c2.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(255,255,255,.28)'); gr.addColorStop(0.46, 'rgba(255,255,255,1)'); gr.addColorStop(0.54, 'rgba(255,255,255,1)'); gr.addColorStop(0.7, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 8); }
+      const ribM = own(new THREE.MeshBasicMaterial({ map: own(new THREE.CanvasTexture(cv)), color: C('#5feaff', 1.0), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+      const rib = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), ribM); rib.visible = false; rib.renderOrder = 7; rib.frustumCulled = false;
+      // the swing's trail: a strip of N samples (grip side, tip), brightest at the newest
+      const N = 22, tp = new Float32Array(N * 2 * 3), tc = new Float32Array(N * 2 * 3), idx = [];
+      for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const tg = own(new THREE.BufferGeometry());
+      tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setIndex(idx);
+      const trailM = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+      const trailMesh = new THREE.Mesh(tg, trailM); trailMesh.visible = false; trailMesh.frustumCulled = false; trailMesh.renderOrder = 7;
+      scene.add(g, rib, trailMesh);
+      return { g, len, hand, glowM, coreM, rib, ribM, trail: { mesh: trailMesh, geo: tg, tp, tc, N, s: [] } };
     })();
     let bladeK = 0, bladeTo = 0, swing = 0;
     function finStart() {
@@ -206,10 +235,12 @@ window.SuperBots = (() => {
       if (m === 'blade') { bladeTo = 1; bot.move('charge', { len: mv.len }); if (o.sfx) o.sfx('bladeOn'); }
       if (m === 'dash' || m === 'tackle' || m === 'behind') { if (o.sfx) o.sfx('whoosh', 1.6); }
       if (m === 'tackle') bot.move('spin', { len: mv.len * 0.9 });
-      if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); swing = 0; }
+      if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); mv.s0 = swing; bladeTo = 1; }
+      if (m === 'ready') { mv.s0 = swing; bladeTo = 1; }
       if (m === 'victory') { bladeTo = 0; }
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
-      if (m === 'ride') { if (bot) bot.move('pass', { len: mv.len }); }
+      if (m === 'ride') { bot.move('pass', { len: mv.len }); mv.s0 = swing; bladeTo = 1; }
+      if (m === 'plunge') { mv.s0 = swing; bladeTo = 1; }
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
     const fp = new V(), fq = new V(), fr = new V();
@@ -265,13 +296,21 @@ window.SuperBots = (() => {
         face = mv.to ? 'to' : 'boss';
       } else if (m === 'slash') {
         // a curve from where it is, through the cut, out to the far side
+        // (the curve's middle control point is set so it passes right through to, halfway along)
         const e = Math.pow(u, 0.75), a = 1 - e;
         fp.set(F.x, F.y + bodyH, F.z);
-        fq.set(a * a * fp.x + 2 * a * e * mv.to.x + e * e * mv.end.x, a * a * fp.y + 2 * a * e * mv.to.y + e * e * mv.end.y, a * a * fp.z + 2 * a * e * mv.to.z + e * e * mv.end.z);
+        fr.copy(mv.to).multiplyScalar(2).addScaledVector(fp, -0.5).addScaledVector(mv.end, -0.5);
+        fq.set(a * a * fp.x + 2 * a * e * fr.x + e * e * mv.end.x, a * a * fp.y + 2 * a * e * fr.y + e * e * mv.end.y, a * a * fp.z + 2 * a * e * fr.z + e * e * mv.end.z);
         at(fq.x, fq.y - bodyH, fq.z);
-        swing = sm(u);
+        // from wherever the blade was (wound up by 'ready', or the guard) through the cut at u 0.4 to the follow-through
+        swing = mv.s0 + (1 - mv.s0) * Math.pow(u, 1.4);
         for (let i = 0; i < 3; i++) trail(2.2);
         face = 'travel';
+      } else if (m === 'ready') {
+        // the wind-up: the blade drawn back over the right shoulder, the bot sinking into it
+        at(F.x, F.y - 0.25 * sm(u), F.z);
+        swing = mv.s0 + (0.18 - mv.s0) * sm(u);
+        face = mv.to ? 'to' : 'boss';
       } else if (m === 'behind' || m === 'land') {
         const e = 1 - Math.pow(1 - u, 3);
         lerp3(fr.set(F.x, F.y, F.z), fq.set(mv.to.x, mv.toL, mv.to.z), e, fp);
@@ -292,33 +331,88 @@ window.SuperBots = (() => {
         // (the Leviathan's finisher) along a path the boss gives, mv.path(u, out) a world point for the bot's middle:
         // the run down its spine
         mv.path(u, fq); at(fq.x, fq.y - bodyH, fq.z);
+        // the blade held out and forward from its right side, low along the back as it runs
+        swing = mv.s0 + (0 - mv.s0) * sm(u / 0.15);
         for (let i = 0; i < 2; i++) trail(1.6);
         face = 'travel';
       } else if (m === 'plunge') {
-        // (the Leviathan's finisher) drives down into to with the blade pointing down, and stays there
+        // (the Leviathan's finisher) drives down into to, the blade coming over its right shoulder and down in front
         const e = Math.pow(u, 2.4);
         at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
-        swing = sm(u); trail(1.8);
+        swing = u < 0.35 ? mv.s0 + (0.18 - mv.s0) * sm(u / 0.35) : 0.18 + 0.44 * sm((u - 0.35) / 0.65); trail(1.8);
         face = 'to';
       }
       return face;
     }
     // a streak of light left behind the bot as it flies
     function trail(k) { bodyAt(v3); K.fx.spark(v3.add(v2.set(rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5))), v2.set(0, 0, 0), C('#7ff0ff', 1.2 * k), { size: 0.3 * k, end: 0.02, life: 0.35, drag: 0 }); }
+    // the blade's pose in the bot's frame (f forward, r its right, u up), from the swing (0 guard, 1 the follow-through):
+    // the guard holds it out and forward off the right side, tipped up; the slash winds it up over the right shoulder,
+    // cuts down across the front from upper right to lower left, and holds the follow-through low on the left
+    const KEYS = [
+      // [swing, hand (f, r, u) in bot radii, blade direction (f, r, u)]
+      [0.0, [0.35, 1.25, -0.15], [0.8, 0.35, 0.45]],
+      [0.18, [-0.25, 1.2, 0.55], [-0.35, 0.45, 0.8]],
+      [0.4, [1.15, 0.45, 0.1], [0.92, 0.05, -0.05]],
+      [0.62, [0.6, -1.05, -0.4], [0.35, -0.75, -0.55]],
+      [1.0, [0.55, -1.1, -0.45], [0.3, -0.75, -0.58]],
+    ];
+    const bq = new THREE.Quaternion(), bq2 = new THREE.Quaternion(), bU = new V(0, 1, 0), bD = new V(), bH = new V(), bT = new V(), bB = new V(), bW = new V();
+    const keyVec = (k, out) => out.set(0, 0, 0).addScaledVector(fwd, k[0]).addScaledVector(right, k[1]).addScaledVector(bU, k[2]);
+    let lastSwing = 0, swingAt = -9;
     function bladeFrame(dt) {
-      bladeK += (bladeTo - bladeK) * Math.min(1, dt * 5);
-      blade.g.visible = bladeK > 0.02 && !!bot;
-      if (!blade.g.visible) return;
-      // held off the bot's right side, tipped forward; the slash sweeps it across in front
+      bladeK += (bladeTo - bladeK) * Math.min(1, dt * (bladeTo > bladeK ? 3.2 : 5));
+      const on = bladeK > 0.02 && !!bot;
+      blade.g.visible = blade.rib.visible = on;
+      if (!on) { blade.trail.mesh.visible = false; blade.trail.s.length = 0; return; }
       faceVecs(M.yaw);
+      // body world position and radius (the hand sits just off its shell)
       bodyAt(v3);
-      blade.g.position.copy(v3).addScaledVector(right, -1.5).addScaledVector(fwd, 0.3);
-      blade.g.rotation.set(0, M.yaw, 0);
-      blade.g.rotateZ(0.5 - swing * 2.6);
-      blade.g.rotateX(0.35 + swing * 0.9);
-      blade.len.scale.set(1, Math.max(0.02, bladeK), 1);
-      blade.glowM.opacity = 0.3 + Math.sin(t * 23) * 0.06 + swing * 0.2;
-      if (Math.random() < dt * 30 * bladeK) { blade.len.getWorldPosition(v2); K.fx.spark(v2.addScaledVector(v1.set(0, 1, 0).applyQuaternion(blade.g.quaternion), rnd(0.5, 6) * bladeK), v1.set(rnd(-0.3, 0.3), rnd(0.2, 1.2), rnd(-0.3, 0.3)), C('#bff6ff', 1.3), { size: 0.18, end: 0.02, life: 0.4, drag: 1 }); }
+      const R = bot ? bot.bot.body.getWorldScale(v2).x * 1.05 : 1.2;
+      // the swing between its keys: the hand on a smooth path, the blade turning on the shortest arc between key directions
+      let i = 0; while (i < KEYS.length - 2 && swing > KEYS[i + 1][0]) i++;
+      const A = KEYS[i], B2 = KEYS[i + 1], k = sm((swing - A[0]) / (B2[0] - A[0]));
+      keyVec(A[1], bH); keyVec(B2[1], v2); bH.lerp(v2, k).multiplyScalar(R);
+      keyVec(A[2], bD).normalize(); keyVec(B2[2], v2).normalize();
+      bq.setFromUnitVectors(bU, bD); bq2.setFromUnitVectors(bU, v2); bq.slerp(bq2, k);
+      blade.g.position.copy(v3).add(bH);
+      // roll the edge into the cut: the flat of the blade faces the bot's side, the edge leads the swing
+      blade.g.quaternion.copy(bq);
+      blade.hand.scale.setScalar(Math.min(1, bladeK * 2));
+      const grow = sm(Math.max(0, bladeK * 1.25 - 0.25));
+      blade.len.scale.set(1, Math.max(0.02, grow), 1);
+      const strike = swing > 0.15 && swing < 0.7 ? 1 : 0;
+      blade.glowM.opacity = (0.4 + Math.sin(t * 23) * 0.06 + strike * 0.25) * Math.min(1, grow * 1.5);
+      // the ribbon along the blade, turned to the camera
+      bB.set(0, 0.62, 0).applyQuaternion(bq).add(blade.g.position);
+      bT.set(0, 0.62 + BL * grow + 0.6, 0).applyQuaternion(bq).add(blade.g.position);
+      bW.copy(bT).sub(bB); const Ln = bW.length(); bW.divideScalar(Ln || 1);
+      const cp = o.camPos ? o.camPos() : v2.set(0, 5, 40);
+      v2.copy(cp).sub(bB).normalize(); v1.crossVectors(bW, v2).normalize(); v2.crossVectors(v1, bW);
+      // a band about as wide on screen near or far: close up it would smear over the frame
+      const wid = (0.55 + strike * 0.25) * clamp(cp.distanceTo(bB) * 0.12, 0.6, 2.4);
+      blade.rib.matrixAutoUpdate = false;
+      blade.rib.matrix.makeBasis(v1.multiplyScalar(wid), bW.clone().multiplyScalar(Ln), v2).setPosition(bB);
+      blade.rib.matrixWorldNeedsUpdate = true;
+      // end on, the ribbon would smear over the frame: it fades as the blade points at the camera
+      blade.ribM.opacity = (0.42 + strike * 0.2) * Math.min(1, grow * 1.5) * sm((1 - Math.abs(bW.dot(v2.copy(cp).sub(bB).normalize()))) * 2.5);
+      // sparks shed along the edge, more while it grows in
+      if (Math.random() < dt * (20 + 40 * (1 - grow)) * bladeK) { K.fx.spark(v1.copy(bB).lerp(bT, Math.random()), v2.set(rnd(-0.4, 0.4), rnd(0.2, 1.4), rnd(-0.4, 0.4)), C('#bff6ff', 1.6), { size: 0.2, end: 0.02, life: 0.45, drag: 1 }); }
+      // the swing's trail: sampled while the blade moves fast, fading over a quarter second
+      if (Math.abs(swing - lastSwing) > 1e-4) swingAt = t;
+      lastSwing = swing;
+      const tr = blade.trail;
+      if (t - swingAt < 0.05 && grow > 0.5) { tr.s.unshift({ a: bB.clone().lerp(bT, 0.12), b: bT.clone(), t }); if (tr.s.length > tr.N) tr.s.pop(); }
+      while (tr.s.length && t - tr.s[tr.s.length - 1].t > 0.3) tr.s.pop();
+      tr.mesh.visible = tr.s.length > 1;
+      if (tr.mesh.visible) {
+        for (let j = 0; j < tr.N; j++) {
+          const sm2 = tr.s[Math.min(j, tr.s.length - 1)], f = j < tr.s.length ? Math.pow(1 - (t - sm2.t) / 0.3, 1.5) * (1 - j / tr.N) : 0;
+          tr.tp.set([sm2.a.x, sm2.a.y, sm2.a.z, sm2.b.x, sm2.b.y, sm2.b.z], j * 6);
+          tr.tc.set([0.35 * f, 0.9 * f, 1.0 * f, 0.9 * f, 1.0 * f, 1.0 * f], j * 6);
+        }
+        tr.geo.attributes.position.needsUpdate = tr.geo.attributes.color.needsUpdate = true;
+      }
     }
 
     // ---------- the power aura: a glow, a ring and embers that grow with the combo tier ----------
@@ -725,12 +819,12 @@ window.SuperBots = (() => {
       for (const dp of drops.slice()) removeDrop(dp);
       for (const a of allies.splice(0)) { scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); }
       chase = null; mode = 'flit'; weaveQ = null;
-      path = null; goal2 = null; fin = null; bladeTo = 0; bladeK = 0; blade.g.visible = false; swing = 0;
+      path = null; goal2 = null; fin = null; bladeTo = 0; bladeK = 0; blade.g.visible = blade.rib.visible = blade.trail.mesh.visible = false; blade.trail.s.length = 0; swing = 0;
     }
     function dispose() {
       clear();
       if (bot) { scene.remove(bot.group); bot.dispose(); bot = null; }
-      scene.remove(aura, ...rings, blade.g);
+      scene.remove(aura, ...rings, blade.g, blade.rib, blade.trail.mesh);
       if (crowd) { crowd.meshes.forEach(m => scene.remove(m)); crowd.dispose(); }
       layer.remove();
       keep.forEach(x => x.dispose && x.dispose());
@@ -750,6 +844,8 @@ window.SuperBots = (() => {
         startPath({ kind: 'orbit', dir: p.dir < 0 ? -1 : 1, secs, r: p.radius || ringR(), lift: p.lift != null ? p.lift : M.lift, arc: p.arc != null ? p.arc : Math.PI * 2, fire: p.fire !== false });
         return secs; },
       goTo: p => { goal2 = p ? { x: p.x, z: p.z, lift: p.lift } : null; },
+      // out of its patch: on a run, an orbit, a boss's goTo or the finisher (the camera keeps it in the frame then)
+      away: () => !!(path || goal2 || fin),
       finisher: on => { if (on) finStart(); else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
       run: (q = 0.9) => { o.focus(foc); startRun(q); },   // test hook: a run now
       finMove, path: () => (path ? { kind: path.kind, side: path.side, deep: path.deep, capped: !!path.capped, back: path.backAt != null } : null),

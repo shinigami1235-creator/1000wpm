@@ -9,12 +9,12 @@ In a Playwright recorder (see tools/superboss/rec_finish.py for a full one):
     ctx.add_init_script(CLOCK)                  # the slowed clock first
     ctx.add_init_script(sb_audio.INIT_JS)       # then the log: window.__sbAudioLog
     ... page loaded ...
-    sync = sb_audio.flash(page)                 # a white square in the corner, its game time (ms)
+    sync = sb_audio.flash(page)                 # a magenta square in the corner, its game time (ms); again at the end
     ... record, and keep game times of the cut: page.evaluate('performance.now()') ...
     log = sb_audio.log(page)
     ... close the context so the video is written ...
-    v_s = sb_audio.find_flash(raw_video)        # the flash's time in the raw video (s)
-    raw = sb_audio.raw_at(game_ms, sync, v_s, slow)    # a game time's place in the raw video, for the trim
+    v = sb_audio.find_flashes(raw_video)        # the flashes' times in the raw video (s)
+    raw = sb_audio.raw_at(game_ms, sync, v[0], slow, sync2, v[-1])    # a game time's place in the raw video, for the trim
     sb_audio.render(log, wav, port)              # -> t0, the game time of the wav's first sample
     sb_audio.mux(mp4, wav, out, (cut_game_ms - t0) / 1000)
 
@@ -48,8 +48,9 @@ INIT_JS = r"""(() => {
 
 
 def flash(page, ms=600):
-    """Shows a white square in the top left corner for ms of game time; returns its game time (ms)."""
-    return page.evaluate("""ms => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:96px;height:96px;background:#fff;z-index:2147483647';
+    """Shows a magenta square in the top left corner for ms of game time; returns its game time (ms). Call it once after the
+    page has loaded and once more at the end: find_flashes() finds both in the raw video, and raw_at() maps between them."""
+    return page.evaluate("""ms => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:96px;height:96px;background:#f0f;z-index:2147483647';
       document.body.append(d); const t = performance.now(); setTimeout(() => d.remove(), ms); return t; }""", ms)
 
 
@@ -57,18 +58,31 @@ def log(page):
     return page.evaluate('window.__sbAudioLog || []')
 
 
-def find_flash(video):
-    """The time (s) of the first frame in the raw video where the corner square is white."""
+def find_flashes(video):
+    """The times (s) in the raw video where the magenta corner square appears."""
     r = subprocess.run(['ffmpeg', '-v', 'info', '-i', video, '-vf', 'crop=48:48:24:24,scale=1:1,showinfo', '-f', 'null', '-'], capture_output=True, text=True)
+    out, was = [], False
     for line in r.stderr.splitlines():
-        m = re.search(r'pts_time:([\d.]+).*?mean:\[(\d+)', line)
-        if m and int(m.group(2)) > 225:
-            return float(m.group(1))
-    raise RuntimeError('no sync flash in ' + video)
+        m = re.search(r'pts_time:([\d.]+).*?mean:\[(\d+) (\d+) (\d+)', line)
+        if not m:
+            continue
+        on = int(m.group(3)) > 175 and int(m.group(4)) > 185
+        if on and not was:
+            out.append(float(m.group(1)))
+        was = on
+    if not out:
+        raise RuntimeError('no sync flash in ' + video)
+    return out
 
 
-def raw_at(game_ms, sync_ms, flash_s, slow):
-    """Where a game time falls in the raw (slowed) video, in seconds."""
+def find_flash(video):
+    return find_flashes(video)[0]
+
+
+def raw_at(game_ms, sync_ms, flash_s, slow, sync2_ms=None, flash2_s=None):
+    """Where a game time falls in the raw (slowed) video, in seconds; with a second flash, mapped between the two."""
+    if sync2_ms is not None and flash2_s is not None and sync2_ms > sync_ms:
+        return flash_s + (game_ms - sync_ms) * (flash2_s - flash_s) / (sync2_ms - sync_ms)
     return flash_s + (game_ms - sync_ms) / 1000.0 / slow
 
 

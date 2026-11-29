@@ -34,7 +34,7 @@
 //       at     seconds from the last key on the scene clock (slow motion stretches the real time)
 //       name   the beat; the model gets model.event('finisherBeat', { beat: name, i, at, len }, t) and animates its side
 //       bot    what Art's bot does (sb-bots.js finisher moves): { move, to, side, len, color }
-//                move: dash | tackle | blast | blade | slash | behind | turn | land | strike | rise | victory
+//                move: dash | tackle | blast | blade | ready | slash | behind | turn | land | strike | rise | victory
 //                to:   an anchor key ('head:fork', 'core', 'head', ...) or (out) => out, a world point
 //       cam    a shot name from shots or sb-cam.js (finWide, finClose, finCutIn, finBehind, finOrbit); the director plays
 //              it over everything, since no attack needs answering after the last key
@@ -45,6 +45,7 @@
 //     The last beat is followed by the celebration: Art's bot's victory pose, a burst of light and confetti, the boss's
 //     name stamped DEFEATED. sc.finisher() -> { on, t, len, done } (done: a promise the page waits on before the
 //     summary); sc.skip() jumps to the celebration (the page allows it once the streamer has seen this boss's finisher).
+//     sc.resultShot() glides the camera to hold the bot on the left of the frame while the page shows the summary card on the right.
 //     A boss with no model.finisher gets the stock one: Art's bot dashes in and strikes, and the kill lands with it.
 window.SuperScene = (() => {
   let libs = null;
@@ -88,6 +89,7 @@ window.SuperScene = (() => {
       bots: () => impl && impl.bots(),
       finisher: () => (impl ? impl.finisher() : null),
       skip: () => !!(impl && impl.skip()),
+      resultShot: () => !!(impl && impl.resultShot()),
       dispose: () => { gone = true; if (impl) impl.dispose(); },
       cameraAt: () => impl && impl.cameraAt(),
     };
@@ -856,7 +858,7 @@ window.SuperScene = (() => {
     const cineEl = document.createElement('div'); cineEl.className = 'sb-cine'; cineEl.setAttribute('aria-hidden', 'true');
     host.append(cineEl, cutEl, stampEl);
     const pt = x => (x == null ? null : x.isVector3 ? x.clone() : typeof x === 'function' ? x(new V()) : worldOf(x, new V()));
-    const music = (fn, a) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a); } catch (e) {} };
+    const music = (fn, a, b) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a, b); } catch (e) {} };
     // the stock finisher, for a boss without its own: Art's bot dashes in and strikes, and the old death plays
     function stockScript() {
       const deathS = model && model.deathSecs ? model.deathSecs : 3.4;
@@ -878,7 +880,12 @@ window.SuperScene = (() => {
       fin.done = new Promise(r => { fin.resolve = r; });
       if (bots) bots.finisher(true);
       host.classList.add('fin-on');
-      if (!fin.cue) music('finisher', bossId);
+      // the finisher cue lasts until the kill, slow motion, hitstops and cut-ins counted, so its last drum lands on it
+      const killB = sc.beats.find(b => b.kill);
+      let extra = 0;
+      for (const b of sc.beats) { if (killB && b.at > killB.at) break; if (b.slow) extra += b.slow[1] * (1 - b.slow[0]); extra += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
+      fin.cueSecs = killB ? Math.max(5, killB.at + extra + 0.6) : 9;
+      if (!fin.cue) music('finisher', bossId, fin.cueSecs);
       finCtxUpdate();
     }
     function finCtxUpdate() { if (bots) bots.aim(finCtx.bot); else finCtx.bot.copy(artPos); finCtx.focus.copy(model && model.focus ? model.focus : anchors.core); }
@@ -888,9 +895,29 @@ window.SuperScene = (() => {
       if (model) model.event('win', winData, t);
       juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, C('#ffffff'), 2, 1); juice.dim(0, 0.1);
     }
+    // the shots where the camera keeps Art's bot in the frame (cam.keep), besides runs, orbits and the finisher
+    const BOT_SHOTS = new Set(['game', 'run', 'dodge', 'power', 'hero', 'chase', 'stagger']);
+    // a cut-in's slash of light can lie along a cut in the scene: c.line() -> { p, n }, the cut's point and its plane's
+    // normal. On the frame the cut-in starts, after the camera has moved, the slash goes through p on the screen, along the
+    // line where that plane meets the view (so it reads as the same cut the model shows)
+    let cutLine = null;
+    const cl1 = new V(), cl2 = new V(), cl3 = new V();
+    function resolveCutLine() {
+      const L = cutLine(); cutLine = null;
+      if (!L) return;
+      camera.updateMatrixWorld();
+      cl1.copy(L.p).sub(camera.position).normalize(); cl2.crossVectors(L.n, cl1).normalize();
+      const a = proj(cl3.copy(L.p).addScaledVector(cl2, 4), {}), b = proj(cl3.copy(L.p).addScaledVector(cl2, -4), {}), c0 = proj(L.p, {});
+      let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      cutEl.style.setProperty('--cx', c0.x.toFixed(1) + 'px'); cutEl.style.setProperty('--cy', c0.y.toFixed(1) + 'px');
+      cutEl.style.setProperty('--ca', ang.toFixed(1) + 'deg'); cutEl.style.setProperty('--cw', (host.clientWidth * 1.6).toFixed(0) + 'px');
+    }
     function cutin(c) {
       // the anime cut-in: the frame freezes, inked hard, speed lines and a white flash over it
       const ms = (c && c.ms) || 380;
+      ['--cx', '--cy', '--ca', '--cw'].forEach(k => cutEl.style.removeProperty(k));
+      cutLine = c && c.line ? c.line : null;
       juice.stop(ms);
       cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
       cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
@@ -910,7 +937,7 @@ window.SuperScene = (() => {
       if (b.flash && canFlash()) flashAmt = Math.max(flashAmt, b.flash);
       if (b.shake) juice.shake(b.shake);
       if (b.sfx) [].concat(b.sfx).forEach(n => mctx.sfx(n));
-      if (b.music === 'cue') music('finisher', bossId);
+      if (b.music === 'cue') music('finisher', bossId, fin.cueSecs);
       if (b.music === 'end') music('victory');
       if (b.cutin) cutin(b.cutin);
     }
@@ -918,6 +945,7 @@ window.SuperScene = (() => {
       fin.cel = clock.t;
       const f = model && model.focus ? model.focus : anchors.core;
       const spot = new V(f.x * 0.3 + (model && model.botLane ? (model.botLane[0] + model.botLane[1]) / 2 : 0), 3.6, Math.max(f.z + 17, 11));
+      fin.spot = spot;
       if (bots) bots.finMove({ move: 'victory', to: spot, len: 1.1 });
       if (cam.cut('finParty', spot)) fin.camOn = true;
       finSlowK = 1;
@@ -930,6 +958,8 @@ window.SuperScene = (() => {
       for (let k = 0; k < 12; k++) after(k * 0.13, () => K.fx.burst(v4.copy(at).add(v1.set(rnd(-7, 7), rnd(-1, 3), rnd(-2, 4))), 40, cols[k % cols.length], { speed: 7, up: 4, g: 3, life: 2.6, size: 0.36, drag: 1.4 }));
       if (canFlash()) flashAmt = Math.max(flashAmt, 0.5);
       wave(v1.copy(at).setY(0.2), C('#ffd84a'), 1, 18, 0.9);
+      // the stamp sits under the bot, in the middle of the part of the frame the stream overlays leave clear
+      stampEl.style.right = ((opts.inset ? Math.min(0.4, opts.inset()) : 0) * 100).toFixed(1) + '%';
       stampEl.innerHTML = `<b>${(B && B.name) || ''}</b><span>Defeated</span>`;
       stampEl.hidden = false; stampEl.classList.remove('on'); void stampEl.offsetWidth; stampEl.classList.add('on');
     }
@@ -1055,6 +1085,9 @@ window.SuperScene = (() => {
       // the director picks the shot (sb-cam.js); shake goes on top of whatever it chose
       if (!paused) dirT += rdt;
       if (fin && fin.camOn) cam.play(t, paused ? 0 : rdt, finCtx); else cam.update(dirT, paused ? 0 : rdt, threatAt(nowMs), finishing);
+      // Art's bot stays in the frame on the shots where it's the subject or out round the boss, and in the whole finisher
+      if (bots && !debugCam) cam.keep(rdt, !!(fin && fin.camOn) || bots.away() || BOT_SHOTS.has(cam.shot()), finishing || !!fin);
+      if (cutLine) resolveCutLine();
       overlays(nowMs);
       camera.position.x += Math.sin(nowMs * 0.041) * sh;
       camera.position.y += Math.sin(nowMs * 0.037 + 1) * sh * 0.7 + kick * 0.15 * shakeK();
@@ -1123,7 +1156,7 @@ window.SuperScene = (() => {
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
-    return { cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
+    return { cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, resultShot: () => { if (!fin || !fin.spot) return false; if (cam.cut('finResult', fin.spot)) fin.camOn = true; return true; }, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
   }
 
   return { mount };

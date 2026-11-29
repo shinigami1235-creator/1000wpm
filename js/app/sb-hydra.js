@@ -103,6 +103,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
     necks[id] = n;
   }
 
+  // the finisher's cut (29 Nov 2026): the two hot faces of the slanted cut through Root's neck, each an ellipse with a
+  // white-hot rim, one on the stump and one on the part that slides off
+  const cutFaceM = K.own(new THREE.MeshBasicMaterial({ color: C('#ff7a30', 0.7), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  const cutRimM = K.own(new THREE.MeshBasicMaterial({ color: C('#ffe9c8', 1.9), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const cutGeo = K.own(new THREE.CircleGeometry(1, 32)), cutRimGeo = K.own(new THREE.TorusGeometry(1, 0.045, 6, 40));
+  const cutFaces = [0, 1].map(() => { const g = new THREE.Group(); const f = new THREE.Mesh(cutGeo, cutFaceM), r = new THREE.Mesh(cutRimGeo, cutRimM); f.renderOrder = r.renderOrder = 6; g.add(f, r); g.visible = false; group.add(g); return g; });
+  const ZF = new V(0, 0, 1);
+
   // ---------- heads ----------
   function buildHead(id) {
     const h = new THREE.Group();
@@ -386,26 +394,30 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const shots = {
       // behind the bot's shoulder, the whole Hydra up from its slump, the far head across the frame
       hyOpen: { fov: 46, omega: 2.5, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(D2, -9).addScaledVector(R2, side * 3.5); out.pos.y = c.bot.y + 2.2; out.look.copy(st[far].pos).lerp(c.focus, 0.5); } },
-      // the blast landing: the far head close from the front, in slow motion, as it's blown off
-      hyBlast: { fov: 40, pose: (c, out) => { const p = st[far].up ? st[far].pos : st[far].fallP; P2.copy(DEF[far].rest); out.look.copy(p).lerp(P2, 0.5); out.pos.set(P2.x * 0.5 - side * 3, P2.y + 1, P2.z + 21 - c.e * 1.5); } },
+      // the blast landing: low behind the bot along the beam, the far head blown off at the end of it, in slow motion
+      // the blast landing: from the far head's side, low at the front of the arena, the beam crossing the frame from the
+      // bot into the head as it's blown off, in slow motion
+      hyBlast: { fov: 50, pose: (c, out) => { const p = st[far].up ? st[far].pos : st[far].fallP; P2.copy(DEF[far].rest); out.pos.set(P2.x - side * 5 + side * c.e * 1.2, P2.y - 3.5, c.bot.z + 7); out.look.copy(P2).lerp(c.bot, 0.45); out.look.y = (p.y + c.bot.y) * 0.5; } },
       // the tackle: low from the near side, the bot driving into the head
-      hyTackle: { fov: 44, omega: 4, pose: (c, out) => { P2.copy(DEF[near].rest); out.pos.set(P2.x + side * 9, P2.y - 3, P2.z + 17); out.look.copy(c.bot).lerp(st[near].pos, 0.55); } },
-      // the blade: low and close beside the bot, Root over it
-      hyBlade: { fov: 42, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(R2, -6.5).addScaledVector(D2, -3.5); out.pos.y = c.bot.y - 0.9; out.look.copy(c.bot).lerp(st.root.pos, 0.3); out.look.y += c.e * 0.3; } },
-      // the lunge: over the bot's shoulder at the jaws coming in
-      hyLunge: { fov: 50, hand: 0.05, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(D2, -6).addScaledVector(R2, -2.6); out.pos.y = c.bot.y + 1.6; out.look.copy(st.root.pos).lerp(c.bot, 0.25); } },
-      // the cut, side on to the neck, held under the cut-in
-      hyCut: { fov: 30, pose: (c, out) => { ct(P2); out.look.copy(P2); out.pos.set(P2.x + side * 13, P2.y + 1.5, P2.z + 7); } },
+      hyTackle: { fov: 46, omega: 4, pose: (c, out) => { P2.copy(DEF[near].rest); out.pos.set(P2.x + side * 9, P2.y - 3, P2.z + 17); out.look.copy(c.bot).lerp(st[near].pos, 0.5); } },
+      // the blade: close on the bot's right side, so the blade grows out of its fist toward Root
+      hyBlade: { fov: 42, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(R2, 8.5).addScaledVector(D2, -1.6 + c.e * 0.6); out.pos.y = c.bot.y + 0.4; out.look.copy(c.bot).addScaledVector(D2, 2.4).addScaledVector(R2, 0.8); out.look.y += 1.4; } },
+      // the lunge: over the bot's shoulder at the jaws coming in, the blade wound up past it
+      hyLunge: { fov: 50, hand: 0.05, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(D2, -6).addScaledVector(R2, -2.6); out.pos.y = c.bot.y + 1.6; out.look.copy(st.root.pos).lerp(c.bot, 0.3); } },
+      // the cut, close and side on to the neck from the side the upper part falls to, held under the cut-in
+      hyCut: { fov: 40, omega: 5, pose: (c, out) => { ct(P2); out.look.copy(P2).lerp(c.bot, 0.12); out.pos.set(P2.x - side * 13, P2.y + 1, P2.z + 7); } },
       // the bot landed behind the Hydra: low in front of it, the Hydra's back over its shoulder
-      hyBehind: { fov: 42, omega: 3, pose: (c, out) => { out.pos.set(c.bot.x + side * 2.5, Math.max(1.2, c.bot.y + 0.4), c.bot.z - 8.5 + c.e * 0.4); out.look.set(c.bot.x * 0.6, c.bot.y + 2.6, c.bot.z + 6); } },
-      // the cut neck sliding off: wide from the side, a slow push
-      hySlide: { fov: 46, omega: 2, pose: (c, out) => { ct(P2); out.look.copy(P2).lerp(st.root.holdP || st.root.pos, 0.45); out.look.y -= 1.5; out.pos.copy(P2).add(v4.set(side * 17 - side * c.e, 3.5, 15 - c.e)); } },
+      hyBehind: { fov: 44, omega: 3, pose: (c, out) => { out.pos.set(c.bot.x + side * 2.5, Math.max(1.2, c.bot.y + 0.4), c.bot.z - 8.5 + c.e * 0.4); out.look.set(c.bot.x * 0.6, c.bot.y + 2.6, c.bot.z + 6); } },
+      // the cut neck: still for a beat with the cut glowing, then the upper part slides off the slant and falls.
+      // From the side it falls to and behind the bot's shoulder line, so the bot behind the Hydra stays in the frame
+      hySlide: { fov: 50, omega: 2, pose: (c, out) => { ct(P2); out.look.copy(P2).lerp(c.bot, 0.3); out.look.y -= 1 + Math.min(3, c.e * 0.8); out.pos.copy(P2).add(v4.set(-side * (19 - c.e * 0.6), 2.5, 9 - c.e * 0.4)); } },
       // the blast: wide and low in front, the bot small behind the hull
-      hyBoom: { fov: 52, omega: 1.5, pose: (c, out) => { out.look.set(0, 5, -7); out.pos.set(side * -7 + c.e * side * 1.2, 2.6 + c.e * 0.3, 30 - c.e * 0.8); } },
+      hyBoom: { fov: 54, omega: 1.5, pose: (c, out) => { out.look.set(0, 5, -9); out.pos.set(side * -7 + c.e * side * 1.2, 2.6 + c.e * 0.3, 30 - c.e * 0.8); } },
     };
     const away = new V(side * 5.5, 2.4, -26);
+    fin.away = away;
     return {
-      len: 8.6, shots,
+      len: 10.6, shots,
       beats: [
         { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), len: 1.15 } },
         { at: 0.72, name: 'blastHit', cam: 'hyBlast', slow: [0.4, 0.45], stop: 80, shake: 0.6, flash: 0.3, sfx: 'finBlast' },
@@ -413,12 +425,13 @@ SuperModels.hydra = function (THREE, K, ctx) {
         { at: 2.06, name: 'tackleHit', stop: 110, shake: 0.7, sfx: 'finTackle' },
         { at: 2.75, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
         { at: 3.3, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
-        { at: 4.25, name: 'lunge', cam: 'hyLunge', slow: [0.5, 0.5], sfx: ['lunge', 'roar'] },
-        { at: 4.7, name: 'slash', cam: 'hyCut', bot: { move: 'slash', to: ct, end: away, side, len: 0.42 }, cutin: { ms: 420, color: '#bff6ff' }, sfx: 'slashCut' },
+        { at: 4.25, name: 'lunge', cam: 'hyLunge', slow: [0.5, 0.5], sfx: ['lunge', 'roar'], bot: { move: 'ready', to: head('root'), len: 0.4 } },
+        { at: 4.7, name: 'slash', cam: 'hyCut', bot: { move: 'slash', to: ct, end: away, side, len: 0.42 }, sfx: 'slashCut',
+          cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
         { at: 5.15, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.set(side * 4.5, 1.3 + 2.3, -25), len: 0.5 } },
         { at: 5.85, name: 'turn', bot: { move: 'turn', len: 0.7 } },
-        { at: 6.2, name: 'slide', cam: 'hySlide', sfx: 'neckSlide' },
-        { at: 7.1, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5 },
+        { at: 6.3, name: 'slide', cam: 'hySlide' },
+        { at: 9.1, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5 },
       ],
     };
   }
@@ -441,13 +454,17 @@ SuperModels.hydra = function (THREE, K, ctx) {
     if (b === 'slash' || (quiet && !fin.cut)) {
       // the cut: the neck parts at its middle on a slant; the head holds where it was
       R.act = 'finHold'; R.holdP = R.pos.clone(); R.flash = 1;
-      fin.cut = { u: 0.56, t0: t, slideT: -1, off: new V(), v: new V(), spin: new V(), rot: new V(), dir: new V(), splashed: false };
+      // the cut's plane: the blade sweeps down across the bot's front from its upper right to its lower left as it flies
+      // through toward the far side, so the plane holds its line of flight and that sweep; the part above slides down
+      // the plane's slope, off to the bot's left
+      const f = v1.copy(fin.away).sub(ctx.bot.at(v2)).setY(0).normalize(), r = v2.set(-f.z, 0, f.x);
+      const n = new V(0, 1.2, 0).addScaledVector(r, -1.38).normalize();
+      const d = new V(0, -1, 0).addScaledVector(n, n.y).normalize();
+      fin.cut = { u: 0.56, t0: t, slideT: -1, off: new V(), v: new V(), spin: new V(), rot: new V(), n, d, tip: new V().crossVectors(n, d).normalize(), splashed: false };
     }
     if (b === 'slide' || quiet) {
       if (fin.cut && fin.cut.slideT < 0) {
         fin.cut.slideT = t;
-        // down the slant of the cut and off to the bot's side
-        fin.cut.dir.set(-fin.side * 0.75, -0.55, 0.38).normalize();
       }
     }
   }
@@ -735,20 +752,37 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const segU = shown / SEGS;
       // the finisher's cut through Root's neck: the part above it slides down the slant, then falls and sinks
       const C2 = id === 'root' && fin && fin.cut ? fin.cut : null;
+      // where the cut goes on Root's neck, every frame, so the slash aims at the neck and not the head
+      if (id === 'root') { if (!n.cutP) n.cutP = new V(); bez(baseW, p1, p2, endW, C2 ? C2.u : 0.56, n.cutP); }
       if (C2) {
-        if (!n.cutP) { n.cutP = new V(); }
-        bez(baseW, p1, p2, endW, C2.u, n.cutP);
+        // Gid: "make it still for a little bit, then a slow fall as it separates": still for half a second with the cut
+        // glowing, then the upper part creeps down the slant, tipping, faster and faster, until it drops free and falls
         if (C2.slideT >= 0) {
-          const e = t - C2.slideT;
-          if (e < 0.75) C2.off.copy(C2.dir).multiplyScalar(3.2 * e * e + 0.5 * e);
-          else { if (!C2.fall) { C2.fall = true; C2.v.copy(C2.dir).multiplyScalar(5.3); C2.v.y -= 1; C2.spin.set(rnd(-1, 1), rnd(-1, 1), -fin.side * 1.6); } C2.v.y -= 20 * dt; C2.off.addScaledVector(C2.v, dt); C2.rot.addScaledVector(C2.spin, dt); }
+          const e = t - C2.slideT - 0.55, SL = 1.35;
+          if (e > 0 && !C2.grind) { C2.grind = true; ctx.sfx('neckSlide'); }
+          if (e > 0 && e < SL) { C2.off.copy(C2.d).multiplyScalar(0.62 * Math.pow(e, 2.3)); C2.tilt = 0.22 * e * e; }
+          else if (e >= SL) {
+            if (!C2.fall) { C2.fall = true; C2.v.copy(C2.d).multiplyScalar(0.62 * 2.3 * Math.pow(SL, 1.3)); C2.tiltV = 0.44 * SL; }
+            C2.v.y -= 15 * dt; C2.off.addScaledVector(C2.v, dt); C2.tiltV += 1.2 * dt; C2.tilt += C2.tiltV * dt;
+          }
           if (n.cutP.y + C2.off.y < 0.4 && !C2.splashed) { C2.splashed = true; v4.copy(n.cutP).add(C2.off).setY(0.3); K.fx.burst(v4, 140, '#cfefff', { speed: 14, up: 3, g: 16, life: 1.3, size: 0.5, spread: 3, floor: 0.05 }); K.fx.shock(v4.setY(0.08), C('#cfefff'), 1, 11, 0.9); ctx.sfx('splash'); ctx.juice.shake(0.5); }
           if (C2.splashed) C2.off.y = Math.max(C2.off.y, -n.cutP.y - 6);
         }
-        cutQ.setFromEuler(cutE.set(C2.rot.x, C2.rot.y, C2.rot.z));
+        // it tips over the lower edge of the cut as it goes: a turn about the line across the slope
+        cutQ.setFromAxisAngle(C2.tip, C2.tilt || 0);
+        // the faces of the cut: the stump's stays, the other rides on the falling part; both glow hot, then cool
+        const r0 = 1.7 - C2.u * 0.75, heatK = Math.max(0.35, 1 - Math.max(0, t - C2.t0 - 1.2) * 0.25);
+        cutFaceM.opacity = 0.6 * heatK; cutRimM.opacity = heatK;
+        for (let k = 0; k < 2; k++) {
+          const g2 = cutFaces[k]; g2.visible = true;
+          g2.position.copy(n.cutP); g2.quaternion.setFromUnitVectors(ZF, C2.n);
+          g2.scale.set(r0 * 1.12, r0 * 1.4, 1);
+          if (k === 1) { g2.position.add(C2.off); g2.quaternion.premultiply(cutQ); g2.position.addScaledVector(v4.copy(C2.n).applyQuaternion(cutQ), 0.04); }
+          else g2.position.addScaledVector(C2.n, -0.04);
+        }
         // the hot faces of the cut
         for (let k = Math.random() < dt * 70 ? 2 : 0; k > 0; k--) { v4.copy(n.cutP).add(v3.set(rnd(-1.2, 1.2), rnd(-0.3, 0.3), rnd(-1.2, 1.2))); K.fx.spark(v4, v3.set(rnd(-1.5, 1.5), rnd(-0.5, 1.5), rnd(-1.5, 1.5)), C('#fff2d8', 2.2), { size: 0.34, end: 0.03, life: 0.6, g: 10 }); }
-        if (C2.slideT < 0 && t - C2.t0 < 0.25) K.fx.light(n.cutP, '#fff2d8', 40, 3);
+        if (C2.slideT < 0 && t - C2.t0 < 0.25) K.fx.light(n.cutP, '#ffd2a0', 22, 3);
         if (C2.slideT >= 0 && Math.random() < dt * 30) { v4.copy(n.cutP).add(C2.off); K.fx.spark(v4, v3.set(rnd(-1, 1), rnd(-2, 0.5), rnd(-1, 1)), C('#ffd0a0', 1.4), { size: 0.24, end: 0.03, life: 0.45, g: 12 }); }
       }
       for (let i = 0; i < SEGS; i++) {
@@ -770,7 +804,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       }
       n.v.count = n.sp.count = n.ring.count = SEGS;
       // the head goes with the cut-off part of its neck
-      if (C2 && (C2.off.lengthSq() > 0 || C2.rot.lengthSq() > 0)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
+      if (C2 && (C2.off.lengthSq() > 0 || C2.tilt)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
       n.v.instanceMatrix.needsUpdate = n.sp.instanceMatrix.needsUpdate = n.ring.instanceMatrix.needsUpdate = true;
       ringMat[id].color.copy(HC[id]).multiplyScalar((s.up ? 1.3 : 0.5) + s.flash * 1.5 + (s.act === 'breath' ? 1 : 0));
       // a cut stump spits sparks
@@ -789,7 +823,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       s.pos.copy(DEF[id].rest); heads[id].g.visible = true;
     }
     slam = null; wave = null; bolts.length = 0; body.userData.boom = false; dead = false; deadT = 0; roarT = -9;
-    fin = null; stagT = -9; necks.root.cutP = null;
+    fin = null; stagT = -9; necks.root.cutP = null; cutFaces.forEach(g => { g.visible = false; });
     for (const id in st) { st[id].limpFin = null; st[id].limpSplash = false; st[id].holdP = null; st[id].holdQ = null; st[id].wasCut = false; }
     void soft;
   }
