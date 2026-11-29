@@ -467,8 +467,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     for (let i = 0; i < n; i++) {
       if (L.length >= dustPool.n) L.shift();
       const a = rnd(0, Math.PI * 2), sp = rnd(4, 9) * s;
-      L.push({ p: new V(p.x + Math.cos(a) * 1.2 * s, rnd(0.3, 1.2), p.z + Math.sin(a) * 1.2 * s), v: new V(Math.cos(a) * sp, rnd(0.6, 2.2), Math.sin(a) * sp),
-        s0: rnd(1.0, 1.8) * s, s1: rnd(3.2, 5) * s, t: 0, life: rnd(0.9, 1.6), r: rnd(0, 6), vr: rnd(-1, 1), c: col.setHSL(0.6, 0.06, rnd(0.2, 0.3)).clone(), a0: rnd(0.5, 0.75) });
+      L.push({ p: new V(p.x + Math.cos(a) * 1.2 * s, rnd(0.3, 1.2), p.z + Math.sin(a) * 1.2 * s), v: new V(Math.cos(a) * sp, rnd(1.2, 3.4), Math.sin(a) * sp),
+        s0: rnd(1.2, 2.0) * s, s1: rnd(4.2, 6.5) * s, t: 0, life: rnd(1.0, 1.8), r: rnd(0, 6), vr: rnd(-1, 1), c: col.setHSL(0.05, 0.12, rnd(0.36, 0.5)).clone(), a0: rnd(0.6, 0.85) });
     }
   }
   function chunksAt(p, n, s) {
@@ -572,21 +572,23 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // a tube landing: dust and sparks thrown along the floor, a ring, a red flash on the armour round it
   function slamFx(x, z, s = 1, hit = false) {
     v1.set(x, 0.12, z);
-    // the foot hits: a white-hot flash at the contact, a fast bright ring and a slow wide one of dust along the floor
-    flashAt(v2.set(x, 1.1, z), 7.5 * s, hit ? '#ff6b78' : '#ffb6a6', 0.17);
-    flashAt(v2.set(x, 0.5, z), 15 * s, '#ff4d5e', 0.3);
-    K.fx.shock(v1, hit ? RED : C('#ffd0c4'), 0.8 * s, 9 * s, 0.4, { w: 0.25 });
-    K.fx.shock(v1, C('#9a8f92'), 1.5 * s, 11 * s, 0.7, { w: 0.18, k: 0.55 });
-    dustAt(v1, Math.round(9 * s), s);
-    chunksAt(v1, Math.round(7 * s), Math.min(1.3, s));
-    K.fx.burst(v2.set(x, 0.6, z), Math.round(60 * s), '#ffe2d6', { speed: 17 * s, up: 2.5, g: 18, life: 0.55, size: 0.32, floor: 0.05 });
-    K.fx.burst(v2.set(x, 0.6, z), Math.round(26 * s), '#ff4d5e', { speed: 10 * s, up: 5, g: 12, life: 0.8, size: 0.38, floor: 0.05 });
-    K.fx.light(v2.set(x, 2.5, z), '#ff6b5e', 70 * s, 5, 30 * s);
+    // the foot hits: a white-hot flash at the contact and a wide orange bloom round it, a bright ring racing out along
+    // the floor and a slower one of dust, dust rolling out lit by the flash, plating thrown up, sparks skidding away
+    flashAt(v2.set(x, 0.9, z), 9 * s, hit ? '#ff6b78' : '#ffd2b8', 0.16);
+    flashAt(v2.set(x, 0.4, z), 20 * s, '#ff5a3c', 0.32);
+    K.fx.shock(v1, hit ? RED : C('#ffe6d8'), 0.8 * s, 11 * s, 0.42, { w: 0.35, k: 1.5 });
+    K.fx.shock(v1, C('#b7aca8'), 1.5 * s, 12 * s, 0.8, { w: 0.22, k: 0.7 });
+    dustAt(v1, Math.round(12 * s), s);
+    chunksAt(v1, Math.round(9 * s), Math.min(1.3, s));
+    K.fx.burst(v2.set(x, 0.5, z), Math.round(80 * s), '#ffe2d6', { speed: 20 * s, up: 1.6, g: 18, life: 0.6, size: 0.36, floor: 0.05 });
+    K.fx.burst(v2.set(x, 0.6, z), Math.round(30 * s), '#ff7a50', { speed: 11 * s, up: 5, g: 12, life: 0.9, size: 0.42, floor: 0.05 });
+    K.fx.light(v2.set(x, 2.5, z), '#ff8a5e', 90 * s, 5, 34 * s);
     // the camera feels it by how near it lands: a kick near the lens, a tremor far off (Reduce shake scales both down)
     const d = Math.hypot(x - ctx.camPos.x, z - ctx.camPos.z);
-    const k = clamp(1.25 - d / 24, 0.12, 0.8) * Math.min(1.4, s);
+    const k = clamp(1.3 - d / 26, 0.15, 0.85) * Math.min(1.4, s);
     ctx.juice.shake(k);
-    if (d < 15) { ctx.juice.stop(45); ctx.juice.flash(0.1); }
+    if (d < 26) ctx.juice.stop(d < 15 ? 55 : 30);
+    if (d < 15) ctx.juice.flash(0.1);
   }
   // what the pressure attacks show this frame (the animation fills it; pose() sets it for stills)
   //   tubes: [{ x, z, top, u (0 in the hatch .. 1 on the floor), s, red (0..1 the hatch's warning), hit }]
@@ -1695,11 +1697,11 @@ SuperModels.compiler = function (THREE, K, ctx) {
   }
   const shots = {
     // the tube slam (30 Nov 2026, Gid: "the tubes and the bot are small and dark at that distance, the slams barely
-    // register"): a wide from high over the front as the hatches open, then a hard cut to a chase that rides with Art's
+    // register"): low on the floor looking up at the tower as its eye charges and the first hatches open, then a hard cut to a chase that rides with Art's
     // bot round the tower, high enough to see the landing marks round it, the tower behind. Both play while the DODGE
     // words are lit: they are on the word line, which no shot covers, and the chase keeps the bot and its marks in frame.
     slam: { pri: 3, duringThreat: true, anySide: true, parts: [
-      { len: 1.2, cut: 1, fov: 50, pose: (c, out) => { out.pos.set(12 - c.u * 1.5, 17 - c.u * 0.8, 43 - c.u * 2.5); out.look.set(1, 7, 2); } },
+      { len: 1.2, cut: 1, fov: 56, pose: (c, out) => { out.pos.set(4 - c.u * 0.8, 2.4 + c.u * 0.5, 36 - c.u * 2.2); out.look.set(4, 11.5, -3); } },
       { len: 8, cut: 1, fov: 50, omega: CH_W, pose: (c, out) => chasePose(c, out) },
     ] },
     slamChase: { pri: 3, duringThreat: true, anySide: true, len: 2.5, fov: 50, omega: CH_W, pose: (c, out) => chasePose(c, out) },
