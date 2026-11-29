@@ -67,17 +67,18 @@ with sync_playwright() as p:
     page.click('[data-k=join]'); wait_js(page, 'window._wb && window._wb.bat')
     ok(page.evaluate('_wb.bat.id()') == 'nova' and page.evaluate("Battery.info('nova').raiding"), 'raid: nova raids and drains')
     # typing every 2 s of game time for 3 minutes on a 6x clock: the idle clock never warns
-    time.sleep(4); speed(page, 6)
-    lv0, pn0, hits0 = page.evaluate("[Battery.info('nova').level, performance.now(), _wb.squad().members().find(m => m.you).hp]")
+    time.sleep(4); speed(page, 3)
+    page.evaluate("window.__hits = 0; const h = Battery.hit; Battery.hit = n => { window.__hits += n || 1; return h(n); }")
+    lv0, pn0 = page.evaluate("[Battery.info('nova').level, performance.now()]")
     worst = 0
     for k in range(90):
         page.keyboard.type('a'); game_wait(page, 2)
         st = page.evaluate('_wb.bat.idle()'); worst = max(worst, st['ms'])
         if st['state'] != 'ok' or page.evaluate('_wb.bat.out()'): break
     ok(page.evaluate("_wb.bat.idle().state") == 'ok' and not page.evaluate('_wb.bat.out()'), f'raid: typing every 2 s, never warned (longest gap counted {worst / 1000:.1f} s)')
-    lvl, pn1 = page.evaluate("[Battery.info('nova').level, performance.now()]")
-    mins = (pn1 - pn0) / 60000; want = mins / 30
-    ok(lv0 - lvl >= want * 0.97 and lv0 - lvl <= want + 0.06, f'raid: {mins:.1f} min of raid time drained {lv0 - lvl:.3f} (time alone: {want:.3f}, the rest is hits)')
+    lvl, pn1, hits = page.evaluate("[Battery.info('nova').level, performance.now(), window.__hits]")
+    mins = (pn1 - pn0) / 60000; want = mins / 30 + hits * 0.005
+    ok(abs((lv0 - lvl) - want) < 0.012, f'raid: {mins:.1f} min of raid time and {hits} hits drained {lv0 - lvl:.3f} (expected {want:.3f}: 30 min a battery, 0.5% a hit)')
     # stop typing: the warning comes at 45 s, a key cancels it (a slower clock, so the check lands inside the 10 s)
     speed(page, 2); page.keyboard.type('a'); game_wait(page, 30)
     ok(page.evaluate("_wb.bat.idle().state") == 'ok', 'raid: no warning 30 s in')

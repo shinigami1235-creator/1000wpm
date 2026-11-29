@@ -2173,7 +2173,7 @@ Router.register('boss', (() => {
     return false;
   }
   function batTick() {
-    const pn = performance.now(), dt = Math.min(1000, pn - batLast); batLast = pn;
+    const pn = performance.now(), dt = Math.min(5000, pn - batLast); batLast = pn;   // a stall of up to 5 s still counts; longer gaps (sleep, a frozen tab) don't
     if (batOut) { if (!outEl && pn >= batOut.showAt) { record(false); payOwed(); outShow(); } return; }   // the lockout, on the game clock
     if (!BAT() || !started || batHold) return;
     // raid time: not the countdown, the result, a hidden tab or the Esc menu
