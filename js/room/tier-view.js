@@ -70,7 +70,7 @@ window.RoomView = (() => {
   // monitor programs: 480 x 270, drawn from d (the room owner's numbers)
   const S = (bg, body, cls = '') => svg(480, 270, `<rect width="480" height="270" fill="${bg}"/>${body}`, `class="rv-scr ${cls}" font-family="${MONO}"`);
   const head = (l, r, c = '#8fb3a0') => `<text x="26" y="40" font-size="17" letter-spacing="2" fill="${c}">${esc(l)}</text><text x="454" y="40" text-anchor="end" font-size="17" letter-spacing="2" fill="${c}">${esc(r)}</text>`;
-  const BOSSES = ['spam', 'siege', 'sign', 'warden', 'announcer', 'colossus', 'press', 'king', 'correction', 'half', 'brute', 'syntax'];
+  const BOSSES = ['jackpot', 'siege', 'sign', 'warden', 'announcer', 'colossus', 'press', 'king', 'correction', 'half', 'brute', 'syntax'];
   const KEYROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
   const SCREENS = {
     'scr-stats': d => S('#020a05', `${head('STORMTYPER', 'LV.' + d.level)}<text x="26" y="120" font-size="54" font-weight="700" fill="${G}">${d.best}<tspan fill="#eafff2" font-size="40"> wpm · ${d.acc}%</tspan></text><text x="26" y="172" font-size="26" fill="#5f7d6c"><tspan fill="${G}">cache</tspan> <tspan fill="${G}">reboot</tspan> crypto<tspan class="rv-caret" fill="${G}">_</tspan></text><rect x="26" y="208" width="428" height="12" fill="${G}" fill-opacity=".18"/><rect x="26" y="208" width="${(428 * d.xp).toFixed(0)}" height="12" fill="${G}"/>`),
@@ -654,7 +654,7 @@ window.RoomView = (() => {
     return s;
   }
   const DEMO = { name: 'You', level: 12, xp: 0.4, best: 96, avg: 88, acc: 96.4, dmgS: '1.2M', runs: [62, 70, 66, 74, 80, 77, 85, 90, 88, 96], board: [['jolt_arc93', 188], ['nim_ri61', 176], ['You', 171, true], ['reef_arc29', 160]], phase: 3, bossHp: 612480,
-    streak: [...Array(35)].map((_, i) => (i * 7) % 5 > 1), streakN: 9, miss: { e: 0.05, r: 0.02, t: 0.08, a: 0.01, s: 0.04, x: 0.09 }, rush: { bosses: 7, score: 48200, beat: ['spam', 'siege', 'sign', 'warden', 'announcer', 'colossus', 'press'] }, online: 24 };
+    streak: [...Array(35)].map((_, i) => (i * 7) % 5 > 1), streakN: 9, miss: { e: 0.05, r: 0.02, t: 0.08, a: 0.01, s: 0.04, x: 0.09 }, rush: { bosses: 7, score: 48200, beat: ['jackpot', 'siege', 'sign', 'warden', 'announcer', 'colossus', 'press'] }, online: 24 };
   // every shop picture is a 4:3 scene: the item on a dark stage, never cropped
   const strip = x => x.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const nest = (x, X, Y, W, H, vw, vh) => `<svg x="${X}" y="${Y}" width="${W}" height="${H}" viewBox="0 0 ${vw} ${vh}" preserveAspectRatio="xMidYMid meet"><g font-family="${MONO}">${strip(x)}</g></svg>`;

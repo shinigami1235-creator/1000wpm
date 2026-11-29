@@ -45,7 +45,7 @@ window.RushFight = (() => {
     let mech = [], stack = [], weak = null, weakAt = 0, boost = null, boostDone = false, queue = [], frost = 0;
     const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, blocks: 0, hurts: 0, casts: 0, dmg: 0, reacts: [], moves: 0, movesDone: 0, boosts: 0, sigs: 0, sigsDone: 0, sigHits: 0 };
     // phases and the signature move
-    const SG = D.SIG[B.id] || D.SIG.spam;
+    const SG = D.SIG[B.id] || D.SIG.jackpot;
     const sigHit = Math.min(14, D.SIG_HIT + 2 * (plan.mark - 1));
     let stage = 1, stageUntil = 0, sigs = [], sigAt = 0, volume = 0, pageHeat = 0, pageHeatAt = 0, lastT = 0;
     let stackBase = 0;

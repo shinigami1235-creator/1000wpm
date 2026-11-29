@@ -204,6 +204,25 @@ window.RushAudio = (() => {
       overload(o, t) { tone(o, t, 'sine', 300, 2400, 0.65, 0.2, 0.3); tone(o, t, 'sawtooth', 150, 1200, 0.65, 0.08, 0.3); },
       // a titan's footstep (28 Nov 2026): a soft thud through the floor and the clink of its armour settling
       footstep(o, t, k = 1) { boom(o, t, 0.32 * k, 0.45); metal(o, t + 0.03, 140 + Math.random() * 40, 0.05 * k, 0.35); hiss(o, t, 0.25, 260, 0.8, 0.12 * k, 'lowpass', 0.004, 70); },
+      // ---- the Jackpot (29 Nov 2026): a slot machine's bells, ratchets, reels and coins ----
+      leverCharge: B({ vol: 0.26, osc: [['square', 110, 330, 0.25], ['triangle', 440, 1320, 0.25]], lfo: [6, 22, 0.7], noise: [1500, 5000, 1.2, 0.3] }),
+      bannerCharge: B({ vol: 0.26, osc: [['sawtooth', 90, 270, 0.35], ['triangle', 660, 1320, 0.2]], lfo: [3, 14, 0.5], noise: [400, 1800, 0.8, 0.3] }),
+      tiltCharge: B({ vol: 0.28, osc: [['sawtooth', 50, 150, 0.45], ['square', 400, 400, 0.12]], lfo: [2, 10, 0.8], noise: [300, 1500, 1, 0.35] }),
+      ratchet(o, t, k = 1) { hiss(o, t, 0.03, 3200, 4, 0.35 * k); tone(o, t, 'square', 900 + 300 * k, 700, 0.025, 0.12 * k); },
+      reelSpin(o, t) { hiss(o, t, 0.55, 900, 2, 0.3, 'bandpass', 0.05, 2600); for (let i = 0; i < 10; i++) hiss(o, t + i * 0.05, 0.02, 4000, 3, 0.12); },
+      reelStop(o, t, k = 1) { metal(o, t, 380 + 120 * k, 0.16, 0.4); hiss(o, t, 0.05, 2500, 2, 0.25); tone(o, t + 0.02, 'triangle', 1320 + 220 * k, 1320 + 220 * k, 0.25, 0.08); },
+      coins(o, t, k = 1) { for (let i = 0; i < 4 + Math.round(6 * k); i++) { const u = t + i * 0.045 + Math.random() * 0.03; metal(o, u, 1800 + Math.random() * 1600, 0.05 * k + 0.02, 0.25); } },
+      leverSlam(o, t) { metal(o, t, 240, 0.4, 0.6); boom(o, t, 0.55, 0.5); [1568, 1976, 2349, 3136].forEach((f, i) => tone(o, t + 0.05 + i * 0.05, 'triangle', f, f, 0.35, 0.08)); for (let i = 0; i < 14; i++) metal(o, t + 0.08 + i * 0.03, 1800 + Math.random() * 1800, 0.05, 0.22); },
+      bannerSlam(o, t) { boom(o, t, 0.9, 1.1); metal(o, t + 0.01, 110, 0.22, 0.8); hiss(o, t + 0.05, 0.9, 300, 0.5, 0.35, 'lowpass', 0.05, 80); for (let i = 0; i < 10; i++) metal(o, t + 0.1 + i * 0.04, 2000 + Math.random() * 1500, 0.04, 0.2); },
+      tiltSlam(o, t) { hiss(o, t, 0.5, 600, 1, 0.45, 'bandpass', 0.02, 2400); boom(o, t + 0.05, 0.75, 0.8); metal(o, t + 0.05, 160, 0.25, 0.6); tone(o, t, 'square', 330, 330, 0.25, 0.08); tone(o, t + 0.12, 'square', 330, 330, 0.25, 0.08); },
+      jam(o, t) { for (let i = 0; i < 8; i++) { metal(o, t + i * 0.07, 300 + Math.random() * 200, 0.12, 0.2); hiss(o, t + i * 0.07, 0.05, 1500, 2, 0.15); } tone(o, t, 'sawtooth', 220, 55, 0.9, 0.18); hiss(o, t + 0.1, 1.0, 2500, 0.6, 0.25, 'bandpass', 0.05, 600); },
+      payout(o, t) { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(o, t + i * 0.06, 'triangle', f, f, 0.5, 0.11)); for (let i = 0; i < 20; i++) metal(o, t + 0.15 + i * 0.035, 1800 + Math.random() * 1800, 0.05, 0.25); boom(o, t + 0.1, 0.35, 0.5); },
+      jackpotOn(o, t) { tone(o, t, 'sawtooth', 60, 220, 0.6, 0.15, 0.05); [784, 988, 1175, 1568].forEach((f, i) => tone(o, t + 0.15 + i * 0.07, 'triangle', f, f, 0.5, 0.11)); for (let i = 0; i < 10; i++) metal(o, t + 0.2 + i * 0.04, 2000 + Math.random() * 1500, 0.04, 0.22); },
+      jackpotTilt(o, t) { for (let i = 0; i < 4; i++) { tone(o, t + i * 0.28, 'square', 440, 440, 0.18, 0.12); tone(o, t + i * 0.28 + 0.14, 'square', 330, 330, 0.12, 0.1); } tone(o, t, 'sawtooth', 300, 40, 1.4, 0.2, 0.01); },
+      panelOff(o, t) { metal(o, t, 180, 0.35, 0.6); hiss(o, t, 0.25, 3000, 0.8, 0.35, 'bandpass', 0.005, 600); boom(o, t, 0.4, 0.4); },
+      // a hit: the marquee's mains hum stutters and a bulb or two tinks
+      flicker(o, t, k = 1) { for (let i = 0; i < 4; i++) { const u = t + i * 0.055 + Math.random() * 0.02; tone(o, u, 'sawtooth', 120, 118, 0.03, 0.07 * k); hiss(o, u, 0.025, 3500, 1.5, 0.08 * k); } tone(o, t + 0.04, 'sine', 3800 + Math.random() * 900, 3000, 0.08, 0.05 * k); },
+      glassBreak(o, t) { for (let i = 0; i < 12; i++) tone(o, t + i * 0.015 + Math.random() * 0.02, 'sine', 2500 + Math.random() * 4000, 1800 + Math.random() * 2000, 0.12, 0.06); hiss(o, t, 0.4, 6000, 0.6, 0.4, 'highpass', 0.002); },
       titanBoom(o, t) { boom(o, t, 1, 2.2); hiss(o, t, 2.4, 1600, 0.5, 0.55, 'lowpass', 0.005, 60); metal(o, t + 0.02, 50, 0.25, 2); hiss(o, t + 0.04, 0.5, 6000, 0.6, 0.25, 'highpass'); },
     };
   }
@@ -234,7 +253,7 @@ window.RushAudio = (() => {
       const g = ac.createGain(); g.gain.value = (TLEVEL[name] || 0.7) * (/Charge$|Build$/.test(name) ? CHARGE_K : 1); g.connect(bus);
       const t = ac.currentTime + 0.005;
       if (/Charge$|Build$/.test(name)) { stopCharge(true); charging = tk[name](g, t, arg); return; }
-      if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep)$/.test(name)) stopCharge();
+      if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep|ratchet|coins|reelStop|reelSpin|flicker)$/.test(name)) stopCharge();
       tk[name](g, t, arg);
     } catch (e) {}
   }

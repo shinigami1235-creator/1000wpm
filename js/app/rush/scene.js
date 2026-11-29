@@ -248,7 +248,7 @@ window.RushScene = (() => {
       c.fillStyle = g; c.fillRect(0, 0, 128, 128);
     }, false);
     function arenaFor(b, env) {
-      const group = new THREE.Group(), id = b.kit;
+      const group = new THREE.Group(), id = b.kit || b.id;
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Sc = new V(), P0 = new V();
       const at = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => M.compose(P0.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), Sc.set(sx, sy, sz)).clone();
       const box = own(new THREE.BoxGeometry(1, 1, 1)), cyl = own(new THREE.CylinderGeometry(0.5, 0.5, 1, 10)), oct = own(new THREE.CylinderGeometry(0.5, 0.5, 1, 8));
@@ -329,6 +329,53 @@ window.RushScene = (() => {
         for (const m of lines) { const a = eg.attributes.position.array; for (let i = 0; i < a.length; i += 3) { P0.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(m); arr.push(P0.x, P0.y, P0.z); } }
         const lg = own(new THREE.BufferGeometry()); lg.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
         group.add(new THREE.LineSegments(lg, own(new THREE.LineBasicMaterial({ color: C(b.color, 0.8) }))));
+      } else if (id === 'jackpot') {
+        // a casino floor gone dark: rows of slot machines at the back with lit screens and marquees, two
+        // pillars with gold caps and neon strips either side, and coins in drifts at their feet
+        const pink = own(new THREE.MeshBasicMaterial({ color: C(b.color2, 1.9) }));
+        const pinkL = [];
+        // each machine's screen shows a line of reels: one texture of four lines, each screen takes one
+        const scr = [];
+        const scrTex = own(new THREE.CanvasTexture((() => {
+          const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const x = cv.getContext('2d');
+          const LINES = [['7', '7', '7'], ['$', 'BAR', '7'], ['♥', '♥', '$'], ['BAR', '7', 'BAR']];
+          LINES.forEach((ln, r) => {
+            x.fillStyle = '#3a0a14'; x.fillRect(0, r * 64, 256, 64);
+            ln.forEach((sym, i) => {
+              x.fillStyle = '#f4ead2'; x.fillRect(8 + i * 82, r * 64 + 6, 76, 52);
+              x.fillStyle = sym === '7' ? '#d0122e' : sym === '$' ? '#1c8a3a' : sym === '♥' ? '#d61e6a' : '#262028';
+              x.font = `900 ${sym.length > 1 ? 26 : 44}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+              x.fillText(sym, 46 + i * 82, r * 64 + 33);
+            });
+          });
+          return cv;
+        })()));
+        scrTex.colorSpace = THREE.SRGBColorSpace;
+        for (const [z, n, x0, gap] of [[-15, 9, -16, 4], [-21, 11, -20, 4]]) for (let i = 0; i < n; i++) {
+          const x = x0 + i * gap; if (Math.abs(x) < 3.5 && z > -18) continue;
+          const h = rnd(3.6, 4.4);
+          solid.push([box, at(x, h / 2, z, 0, rnd(-0.08, 0.08), 0, 2.2, h, 1.6)]);
+          scr.push([at(x, h * 0.58, z + 0.82, 0, 0, 0, 1.5, 0.75, 1), Math.floor(rnd(0, 4))]);
+          pinkL.push([box, at(x, h + 0.25, z, 0, 0, 0, 2.3, 0.5, 1.7)]);
+        }
+        for (const sx of [-1, 1]) {
+          solid.push([oct, at(sx * 14, 5, -10, 0, 0, 0, 1.6, 10, 1.6)]);
+          for (const y of [0.3, 10.1]) lit.push([box, at(sx * 14, y, -10, 0, 0, 0, 2.2, 0.4, 2.2)]);
+          pinkL.push([box, at(sx * 14, 5, -9.15, 0, 0, 0, 0.08, 8.6, 0.06)]);
+          for (let k = 0; k < 14; k++) { const r = rnd(0, 1.8), a2 = rnd(0, 6.28); solid.push([cyl, at(sx * 14 + Math.cos(a2) * r, 0.04 + k * 0.012, -8.6 + Math.sin(a2) * r * 0.6, 0, 0, 0, 0.42, 0.05, 0.42)]); }
+        }
+        group.add(new THREE.Mesh(mergeGeos(pinkL), pink));
+        {
+          const pl = new THREE.PlaneGeometry(1, 1), pa = pl.attributes.position, ua = pl.attributes.uv, idx = pl.index.array;
+          const pos = new Float32Array(scr.length * idx.length * 3), uv = new Float32Array(scr.length * idx.length * 2);
+          scr.forEach(([m, row], k) => idx.forEach((vi, j) => {
+            P0.fromBufferAttribute(pa, vi).applyMatrix4(m); pos.set([P0.x, P0.y, P0.z], (k * idx.length + j) * 3);
+            uv.set([ua.getX(vi), (3 - row + ua.getY(vi)) / 4], (k * idx.length + j) * 2);
+          }));
+          pl.dispose();
+          const g = own(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+          group.add(new THREE.Mesh(g, own(new THREE.MeshBasicMaterial({ map: scrTex, color: new THREE.Color(1.5, 1.4, 1.3) }))));
+        }
       } else if (id === 'brute') {
         // pipes along the back wall, two stacks breathing steam and a row of furnace grates
         for (const y of [1.6, 3.4, 5.2]) { solid.push([cyl, at(0, y, -14, 0, 0, Math.PI / 2, 1.1, 36, 1.1)]); for (let x = -15; x <= 15; x += 6) solid.push([cyl, at(x + rnd(-1, 1), y, -14, 0, 0, Math.PI / 2, 1.5, 0.4, 1.5)]); }
@@ -360,31 +407,18 @@ window.RushScene = (() => {
     // Each builder returns { root, P, core, scale, dome, anim(t, dt, s) }. Shapes follow
     // js/breach/render.js with fewer parts.
     const BUILD = {
-      spam(b) {
-        const root = new THREE.Group(), P = { segs: [] };
-        const texts = ['FREE FOLLOWERS', 'clik here', 'u won!!', 'subscirbe', 'cheap views', 'DM me', 'gift card', 'follwo back'];
-        for (let i = 0; i < 11; i++) {
-          const s = new THREE.Group(), w = 1.9 - i * 0.08;
-          part(new THREE.BoxGeometry(w, 0.95, 0.5), b.color2, s);
-          const tx = new THREE.Mesh(own(new THREE.PlaneGeometry(w - 0.2, 0.6)), addM('#ffe6ff', 1, textTex(texts[i % texts.length], { w: 512, h: 150, size: 54, col: '#ffe6ff' })));
-          tx.position.z = 0.27; s.add(tx);
-          root.add(s); P.segs.push(s);
-        }
-        const head = P.segs[0]; head.scale.setScalar(1.5);
-        const red = glowM('#ff4d5e', 3);
-        for (const sx of [-1, 1]) { const e = new THREE.Mesh(own(new THREE.SphereGeometry(0.13, 12, 8)), red); e.position.set(sx * 0.5, 0.25, 0.3); head.add(e); }
-        P.jaw = new THREE.Group(); P.jaw.position.set(0, -0.55, 0.2); head.add(P.jaw);
-        for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(own(new THREE.ConeGeometry(0.08, 0.3, 4)), red); t.position.set(-0.6 + k * 0.24, 0, 0); t.rotation.x = Math.PI; P.jaw.add(t); }
+      // The Jackpot (js/app/rush/jackpot.js), the first boss: a slot machine on mech legs, driven like a titan
+      jackpot(b) {
+        const env = lowLevel || window.__rushPlain ? null : envFor(b);
+        const J = RushJackpot.create({ THREE, RoundedBoxGeometry: opts.RoundedBoxGeometry, tfx, juice, you: YOU, env, col: b.color, col2: b.color2, reduce,
+          sfx: (n, a) => opts.sfx && opts.sfx(n, a), onYou: (k, p) => { if (k === 'hit') botHit(p); } });
+        scene.add(J.T.coins);
+        if (bucket) bucket.push({ dispose: () => J.T.dispose() });
+        const P = { T: J.T, lights: J.lights, set: arenaFor(b, env) };
         return {
-          root, P, scale: 1.9, dome: [0, 2.6, 3.0], coreObj: head, coreOff: new V(0, 0, 0.4),
-          anim(t, dt, s) {
-            P.segs.forEach((g, i) => {
-              const u = i / 10, sway = Math.sin(t * 2.2 - i * 0.55) * (0.4 + u * 1.4);
-              g.position.set(sway, 0.7 + Math.pow(1 - u, 1.6) * 2.4 + Math.sin(t * 1.5 - i * 0.4) * 0.2 + (i === 0 ? s.wind * 0.35 : 0), -i * 0.8 + (i === 0 ? s.atk * 2 : 0));
-              g.rotation.set(-0.2 * (1 - u) - (i === 0 ? s.wind * 0.6 : 0), Math.cos(t * 2.2 - i * 0.55) * 0.3, Math.sin(t * 2 - i) * 0.1);
-            });
-            P.jaw.rotation.x = s.wind * 0.8 + s.atk * 0.9 + (s.move ? Math.abs(Math.sin(t * 10)) * 0.4 : 0);
-          },
+          root: J.root, P, scale: 0.85, dome: [0, 5.2, 5.4], coreObj: J.core, coreOff: new V(0, 0, 0), height: 7.8,
+          enter: () => J.T.enter(),
+          anim(t, dt, s2, rdt) { J.T.anim(t, dt, s2, rdt); },
         };
       },
       sign(b) {
@@ -861,6 +895,8 @@ window.RushScene = (() => {
     // b: the titan's feet, H: its height, u: 0 to 1 through the shot
     const SIG_LEN = 1.6;
     const SIG_SHOT = {
+      // low and close on its reels and the tray, the marquee bulbs chasing over the top of the frame
+      jackpot: (u, o, l, b, H) => { o.set(b.x + 2.6 + 0.4 * u, H * 0.36, b.z + 5.6 - 0.6 * u); l.set(b.x - 0.3, H * 0.52, b.z + 0.8); },
       // from the rubble at its feet, looking up the whole height of it to the fists
       siege: (u, o, l, b, H) => { o.set(b.x + 2.4 + 0.3 * u, 0.45, b.z + 6.2 - 0.7 * u); l.set(b.x - 0.2, H * 0.74, b.z); },
       // side on along the blade, the firewall gates behind it
@@ -1084,6 +1120,7 @@ window.RushScene = (() => {
       if (!fig || dying >= 0) return;
       if (kind === 'flinch') {
         recoilV -= Math.min(1.3, 0.3 + power * 0.012); flash = Math.max(flash, calm ? 0.25 : 0.4);
+        if (fig.P.T && fig.P.T.hit) fig.P.T.hit(clamp(power / 8, 0.1, 1));
         jolt = Math.min(0.85, jolt + Math.min(0.45, 0.12 + power * 0.008));
       } else if (kind === 'stagger') {
         // a block breaks the attack off: the wind-up drops, it's thrown back and reels
@@ -1278,6 +1315,8 @@ window.RushScene = (() => {
       const sk = shake * (reduce ? 0.12 : calm ? 0.55 : 1) * 0.5;
       if (director) {
         dirCtx.threatAt = t + threatMs / 1000;
+        // a boss that keeps its own keep-out spheres (the Jackpot's cabinet lunges at your bot): no cutaway puts the camera inside it
+        dirCtx.occluders = fig && fig.P.T && fig.P.T.occ && dying < 0 ? fig.P.T.occ() : null;
         // the titan's signature shot when the coast is clear: idle, nothing at you for the shot and the way back
         if (fig && fig.P.T && dying < 0 && !windOn && !reviewCam && /idle|strike/.test(fig.P.T.mode()) && director.shot() === 'game'
           && t > sigShotAt && threatMs > (SIG_LEN + 1.6) * 1000) { sigShotAt = t + 2; want('signature'); }
@@ -1349,7 +1388,7 @@ window.RushScene = (() => {
       setBoss,
       entrance: () => enterMs,
       cutaway: () => !!(director && director.shot() !== 'game'),
-      setFrac: f => { frac = f; },
+      setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
       windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); },
       windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },
       // a titan's blow reaches the bot at contact (onYou below); the others' lunge lands at once
@@ -1363,14 +1402,19 @@ window.RushScene = (() => {
       enrage: on => { enraged = !!on; if (on) { glitchK = 0.6; glitchUntil = nowS() + 0.5; } },
       setShield: f => { shieldF = f; },
       setSign: text => { if (fig && fig.P.setText) fig.P.setText(text || 'NODLES'); },
-      gifts: (ids, due) => { moveOn = true; ids.forEach((id, i) => launch(id, 'gift', due, i)); },
-      giftGone: id => { const p = flyer(id); if (p) { p.pos.copy(p.g.position); p.back = 0; } },
+      // the Jackpot shows its gifts as reels that stop on the words
+      gifts: (ids, due, words) => {
+        moveOn = true;
+        if (fig && fig.P.T && fig.P.T.reels) { fig.P.T.reels(ids, words || [], due); return; }
+        ids.forEach((id, i) => launch(id, 'gift', due, i));
+      },
+      giftGone: id => { if (fig && fig.P.T && fig.P.T.reelClear) { fig.P.T.reelClear(id); return; } const p = flyer(id); if (p) { p.pos.copy(p.g.position); p.back = 0; } },
       packet: (id, due) => launch(id, 'packet', due, 0),
       returnShot: id => { const p = flyer(id); if (p) { p.pos.copy(p.g.position); p.back = 0; } },
       packetHit: id => { drop(id); shake = Math.max(shake, 0.3); },
       speakers: on => { moveOn = !!on; if (fig && fig.P.cones) fig.P.cones.forEach(c => { c.userData.on = true; }); },
       speakerOff: order => { if (fig && fig.P.cones && fig.P.cones[order - 1]) fig.P.cones[order - 1].userData.on = false; },
-      moveEnd: () => { moveOn = false; pool.forEach(p => { if (p.kind === 'gift') drop(p.id); }); },
+      moveEnd: () => { moveOn = false; if (fig && fig.P.T && fig.P.T.reelsEnd) fig.P.T.reelsEnd(); pool.forEach(p => { if (p.kind === 'gift') drop(p.id); }); },
       hit,
       cast: (id, c = {}) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.cast(id, { caster, target, hits: c.hits, effect: c.effect }); spellCam(id, c.hits, false); } },
       fizzle: (id, how) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.fizzle(id, { caster, target, how }); spellCam(id, null, true); } },
@@ -1381,6 +1425,7 @@ window.RushScene = (() => {
       // something got through to you: the bot takes it (a titan's slam already hit it at contact)
       hurt: (kind, light) => {
         shake = Math.max(shake, 0.6); tintAmt = Math.max(tintAmt, calm ? 0.45 : 0.75); tintHex = '#ff4d5e';
+        if (kind === 'gift' && fig && fig.P.T && fig.P.T.payout) { fig.P.T.payout(); moveOn = false; return; }   // the payout's coins hit the bot as they land
         if (kind !== 'slam' && kind !== 'typo') botHit(light ? 0.45 : 0.8);
       },
       defeat: () => {
