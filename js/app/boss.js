@@ -285,7 +285,7 @@ Router.register('boss', (() => {
             <div class="boss-queue" data-k="queue"></div>
             <div class="focus-note"><span class="fn-key">Click here or press any key to type</span><span class="fn-tap">Tap here to type</span></div>
           </div>
-          <ol class="wb-track" data-k="track" aria-label="Combo levels"></ol>
+          <div class="wb-gauge" data-k="track"></div>
           <div class="wb-over" data-k="over"><button class="btn" type="button" data-k="again">${training ? 'Train again' : 'New demo boss'}</button>${training ? '<a class="btn out" href="#/boss">Join the real raid</a>' : ''}</div>
         </section>
         <section class="wb-squad" data-k="squad" aria-label="Your squad"></section>
@@ -835,7 +835,7 @@ Router.register('boss', (() => {
     return words.next(n + 4).filter(w => !avoid.has(w)).slice(0, n);
   }
   function wireCombat() {
-    me.on('combo', c => { combo = c.combo; best = Math.max(best, c.best); paintCombo(c.reason === 'hurt' || c.reason === 'typo' || c.reason === 'wrong' || c.reason === 'fizzle'); });
+    me.on('combo', c => { combo = c.combo; best = Math.max(best, c.best); paintCombo(c.reason === 'hurt' || c.reason === 'typo' || c.reason === 'wrong' || c.reason === 'fizzle', c.reason); });
     me.on('tierUp', e => {
       if (!el) return;
       cSfx('tierUp', e.tier);
@@ -942,17 +942,14 @@ Router.register('boss', (() => {
     clearTimeout(levelUp.t); levelUp.t = setTimeout(() => { L.hidden = true; }, 1900);
     if (t >= Combat.TIERS.length - 1 && scene && scene.wave) scene.wave(1.5);   // ZERO LIMIT bends the whole screen
   }
-  function paintTrack(c) {
-    const tr = q('track'); if (!tr) return;
-    const key = c.tier + ':' + c.best;
-    if (tr.dataset.key === key) return;
-    tr.dataset.key = key;
-    tr.innerHTML = Combat.TIERS.slice(1).map((T, i) => {
-      const n = i + 1, st = n < c.tier ? 'done' : n === c.tier ? 'on' : 'off';
-      return `<li class="${st}" style="--tc:${T.color}"><b>${T.at}</b><span>${esc(T.name)}</span><small>x${T.mult}</small></li>`;
-    }).join('');
+  // the combo charge gauge under the words (js/app/combat/gauge.js), on the player's own tiers
+  let gauge = null;
+  function paintTrack(c, reason) {
+    const tr = q('track'); if (!tr || !Combat.Gauge) return;
+    if (!gauge || gauge.el.parentNode !== tr) { tr.textContent = ''; gauge = Combat.Gauge(tr, { tiers: me && me.tiers }); }
+    gauge.set(c.combo, reason);
   }
-  function paintCombo(drop) {
+  function paintCombo(drop, reason) {
     const box = q('cbox'); if (!box || !me) return;
     const c = me.state();
     if (c.combo > 0) comboShown = true;
@@ -963,7 +960,7 @@ Router.register('boss', (() => {
     box.dataset.t = c.tier;
     const col = tierCol(c.tier);
     for (const n of [box, q('box')]) if (n) { if (col) n.style.setProperty('--tc', col); else n.style.removeProperty('--tc'); n.dataset.t = c.tier; }
-    paintTrack(c);
+    paintTrack(c, reason);
     q('cbar').style.width = (100 * Math.min(1, c.progress)).toFixed(1) + '%';
     q('cnext').textContent = c.next ? c.next : '';
     if (drop) { box.classList.remove('drop'); void box.offsetWidth; box.classList.add('drop'); }
@@ -981,7 +978,7 @@ Router.register('boss', (() => {
     const tg = tags.slice(0, 51).map(g => g && { kind: g.kind, color: g.color, first: g.part === 0, last: g.part === g.of - 1, soon: !!g.soon, label: g.part === 0 ? g.label : '',
       ms: g.total && g.due && !g.soon ? g.total : 0, el: g.total && g.due && !g.soon ? Math.max(0, g.total - (g.due - t)) : 0 });
     flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg });
-    if (me && q('track') && !q('track').dataset.key) paintTrack(me.state());
+    if (me && q('track') && !gauge) paintTrack(me.state());
     q('combo').textContent = combo;
     q('box').classList.toggle('locked', now() < lockUntil);
   }
@@ -2123,6 +2120,8 @@ Router.register('boss', (() => {
       misses: () => misses.slice(-20),
       combat: () => me && me.state(),
       setCombo: n => me && me.debug.setCombo(n),
+      slip: () => me && me.miss('typo'),     // a typo: one combo floor down
+      hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
       offer: ids => me && me.debug.offer(ids),
       // casts a spell as if it had been offered and typed cleanly
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },

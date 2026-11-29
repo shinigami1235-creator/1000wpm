@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combo gauge lab</title>
+<link rel="stylesheet" href="../../css/fonts.css">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="../../css/combat.css">
+<style>
+  body { background: #010503; padding: 40px 20px; }
+  .row { max-width: 1200px; margin: 0 auto 26px; }
+  .row p { margin: 0 0 4px; font: 12px var(--f-mono); color: var(--ink-3); }
+</style>
+</head>
+<body>
+<!-- The combo gauge on its own (js/app/combat/gauge.js) for screenshots and timing checks.
+     gaugeLab.make(label) adds a gauge and returns it; gaugeLab.run(steps) drives the first one. -->
+<div id="rows"></div>
+<script src="../../js/app/combat/combo.js"></script>
+<script src="../../js/app/combat/gauge.js"></script>
+<script src="gauge-lab.js"></script>
+</body>
+</html>
