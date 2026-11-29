@@ -334,11 +334,28 @@ window.RushScene = (() => {
         // pillars with gold caps and neon strips either side, and coins in drifts at their feet
         const pink = own(new THREE.MeshBasicMaterial({ color: C(b.color2, 1.9) }));
         const pinkL = [];
+        // each machine's screen shows a line of reels: one texture of four lines, each screen takes one
+        const scr = [];
+        const scrTex = own(new THREE.CanvasTexture((() => {
+          const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const x = cv.getContext('2d');
+          const LINES = [['7', '7', '7'], ['$', 'BAR', '7'], ['♥', '♥', '$'], ['BAR', '7', 'BAR']];
+          LINES.forEach((ln, r) => {
+            x.fillStyle = '#3a0a14'; x.fillRect(0, r * 64, 256, 64);
+            ln.forEach((sym, i) => {
+              x.fillStyle = '#f4ead2'; x.fillRect(8 + i * 82, r * 64 + 6, 76, 52);
+              x.fillStyle = sym === '7' ? '#d0122e' : sym === '$' ? '#1c8a3a' : sym === '♥' ? '#d61e6a' : '#262028';
+              x.font = `900 ${sym.length > 1 ? 26 : 44}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+              x.fillText(sym, 46 + i * 82, r * 64 + 33);
+            });
+          });
+          return cv;
+        })()));
+        scrTex.colorSpace = THREE.SRGBColorSpace;
         for (const [z, n, x0, gap] of [[-15, 9, -16, 4], [-21, 11, -20, 4]]) for (let i = 0; i < n; i++) {
           const x = x0 + i * gap; if (Math.abs(x) < 3.5 && z > -18) continue;
           const h = rnd(3.6, 4.4);
           solid.push([box, at(x, h / 2, z, 0, rnd(-0.08, 0.08), 0, 2.2, h, 1.6)]);
-          lit.push([box, at(x, h * 0.58, z + 0.81, 0, 0, 0, 1.5, 0.75, 0.04)]);
+          scr.push([at(x, h * 0.58, z + 0.82, 0, 0, 0, 1.5, 0.75, 1), Math.floor(rnd(0, 4))]);
           pinkL.push([box, at(x, h + 0.25, z, 0, 0, 0, 2.3, 0.5, 1.7)]);
         }
         for (const sx of [-1, 1]) {
@@ -348,6 +365,17 @@ window.RushScene = (() => {
           for (let k = 0; k < 14; k++) { const r = rnd(0, 1.8), a2 = rnd(0, 6.28); solid.push([cyl, at(sx * 14 + Math.cos(a2) * r, 0.04 + k * 0.012, -8.6 + Math.sin(a2) * r * 0.6, 0, 0, 0, 0.42, 0.05, 0.42)]); }
         }
         group.add(new THREE.Mesh(mergeGeos(pinkL), pink));
+        {
+          const pl = new THREE.PlaneGeometry(1, 1), pa = pl.attributes.position, ua = pl.attributes.uv, idx = pl.index.array;
+          const pos = new Float32Array(scr.length * idx.length * 3), uv = new Float32Array(scr.length * idx.length * 2);
+          scr.forEach(([m, row], k) => idx.forEach((vi, j) => {
+            P0.fromBufferAttribute(pa, vi).applyMatrix4(m); pos.set([P0.x, P0.y, P0.z], (k * idx.length + j) * 3);
+            uv.set([ua.getX(vi), (3 - row + ua.getY(vi)) / 4], (k * idx.length + j) * 2);
+          }));
+          pl.dispose();
+          const g = own(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+          group.add(new THREE.Mesh(g, own(new THREE.MeshBasicMaterial({ map: scrTex, color: new THREE.Color(1.5, 1.4, 1.3) }))));
+        }
       } else if (id === 'brute') {
         // pipes along the back wall, two stacks breathing steam and a row of furnace grates
         for (const y of [1.6, 3.4, 5.2]) { solid.push([cyl, at(0, y, -14, 0, 0, Math.PI / 2, 1.1, 36, 1.1)]); for (let x = -15; x <= 15; x += 6) solid.push([cyl, at(x + rnd(-1, 1), y, -14, 0, 0, Math.PI / 2, 1.5, 0.4, 1.5)]); }
