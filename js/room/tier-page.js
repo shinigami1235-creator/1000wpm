@@ -44,7 +44,7 @@
   // ------------------------------------------------------------------ what the screens and case show
   function rushOf(m) {
     const beat = new Set();
-    for (const run of (m && m.runs) || []) for (const f of run.fights || []) if (f.won) beat.add(f.boss);
+    for (const run of (m && m.runs) || []) for (const f of run.fights || []) if (f.won) beat.add(f.boss === 'spam' ? 'jackpot' : f.boss);   // The Jackpot replaced The Spam as boss 1 (29 Nov 2026)
     return { bosses: (m && m.best && m.best.bosses) || 0, score: (m && m.best && m.best.score) || 0, beat };
   }
   function bossHp() {
@@ -111,7 +111,7 @@
       sign: 'sign-ctrl', plate: 'plate-neon', accent: 'acc-teal', mood: 'mood-night', walls: 'walls-none', rug: 'rug-ctrl' });
     const best = p.stats ? p.stats.bestWpm || 0 : 0;
     const ctx = { ach: id => ({ wpm60: best >= 60, wpm100: best >= 100, wpm150: best >= 150, beatart: art, bosswin: r() < lv / 30, racewin: r() < 0.3, block50: r() < lv / 40, streak30: r() < lv / 60, combo250: r() < lv / 50 })[id] || false, level: lv,
-      rush: { bosses: Math.floor(lv / 4 + r() * 4), beat: new Set(['spam', 'siege', 'sign', 'warden', 'announcer', 'colossus', 'press', 'king', 'correction', 'half', 'brute', 'syntax'].slice(0, Math.floor(lv / 4 + r() * 3))) } };
+      rush: { bosses: Math.floor(lv / 4 + r() * 4), beat: new Set(['jackpot', 'siege', 'sign', 'warden', 'announcer', 'colossus', 'press', 'king', 'correction', 'half', 'brute', 'syntax'].slice(0, Math.floor(lv / 4 + r() * 3))) } };
     const name = tst ? `Test room ${tst[1]}` : p.name || p.id;
     const divs = ['Striker', 'Precision', 'Hunter', 'Sentinel', 'Ghost', 'Architect'], dv = art ? 'Striker' : divs[Math.floor(r() * 6)];
     return {

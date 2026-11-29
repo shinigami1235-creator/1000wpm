@@ -23,14 +23,14 @@ Load order (`js/app/lazy.js`): the combat files, then `data`, `director`, `fight
 
 ## The run
 
-- Boss n is roster slot `(n - 1) % 6` at mark `floor((n - 1) / 6) + 1`: The Spam, The Signboard, The Announcer, The Press, The Correction, Syntax Error, then The Spam mark II.
+- Boss n is roster slot `(n - 1) % 6` at mark `floor((n - 1) / 6) + 1`: The Jackpot, The Signboard, The Announcer, The Press, The Correction, Syntax Error, then The Jackpot mark II. (The Jackpot replaced The Spam on 29 Nov 2026 with The Spam's rules and numbers; see the end of this file.)
 - Each fight has a word stack, a weak point word (5% of max HP times the word's multiplier) and attacks. A wind-up shows one or more counter words with a timer. Typing all of them blocks it, takes 4% of the boss's HP and stuns it for 3.2 s. Words hit double while it is stunned. A wind-up that lands costs integrity and breaks the combo.
 - The player has 100 integrity. A landed wind-up costs 22, plus 3 for each mark past I, up to 40. A wrong word costs the typo penalty. A fight is lost at 0.
 - Every third attack is the boss's own move from Breach, every second one from mark IV:
 
 | Boss | Move | Done right | Missed |
 |---|---|---|---|
-| The Spam | Three gift words to type before they reach you | 6 s stun | 8 per gift left |
+| The Jackpot | Three reels stop one by one on a word each; type them before the line pays out | 6 s stun | 8 per reel left |
 | The Signboard | A misspelled sign to type spelled right | 8% of HP and a 6 s stun | a full hit |
 | The Announcer | Six speaker words to mute in order | 1.5% each and a 6 s stun | 5 per speaker left |
 | The Press | Two wind-ups in a row; three blocks in a row overheat it | 6 s stun on overheat | a full hit each |
@@ -58,7 +58,7 @@ Each boss has one move it keeps doing for the whole fight, between its big attac
 
 | Boss | Signature | Rules |
 |---|---|---|
-| The Spam | Pop-ups | Windows land over the arena, each with a word. They stay until typed. If three are open, the next one bites (70% of a full hit) and all close. Phase 3: two at a time. |
+| The Jackpot | Prize pop-ups | Windows land over the arena, each with a word. They stay until typed. If three are open, the next one bites (70% of a full hit) and all close. Phase 3: two at a time. |
 | The Signboard | Falling signs | A sign drops into view, hangs, then falls on you while its shadow grows. Type it before it lands. Phase 3: two at a time. |
 | The Announcer | Volume | The volume climbs (4.5% a second, 6% in phase 2, 8% in phase 3). Speakers light up with words; each one typed takes 24% off. Past half, your words shake; at full volume it shouts (80% of a full hit) and drops back to 35%. Up to three speakers lit, four from phase 2. |
 | The Press | Pages | Pages slide along the floor at you. Five typed in a row (no gap over 5 s) overheat it for a 6 s stun. |
@@ -73,7 +73,7 @@ Each boss has its own track, made in code by `tools/rush/music.py` with no sampl
 
 | Boss | Style | Speeds (bpm) |
 |---|---|---|
-| The Spam | Bubbly electro-pop with a message-chirp hook, F# minor | 124, 136, 150 |
+| The Jackpot | The gauntlet's hook as casino electro on a pluck, a coin jingle every four bars, G# minor (`tools/music/rush.py jackpot`) | 128, 138, 148 |
 | The Signboard | Neon city-pop with gated chords and a slap bass, E dorian | 110, 120, 132 |
 | The Announcer | Driving techno with a station chime, B minor | 126, 138, 152 |
 | The Press | Industrial, metal clanks and a distorted bass, D phrygian | 118, 130, 144 |
@@ -118,11 +118,11 @@ The least each boss asks for. These are the `FLOORS` rows in `js/app/rush/data.j
 
 | Boss | Mark | wpm | HP | diff from | min length | attack every (ms, at most) | reaction (ms, at most) | per letter (ms, at most) | counters | typo |
 |---|---|---|---|---|---|---|---|---|---|---|
-| The Spam | I | 10 | 230 | 1 | 2 | 10000 | 1400 | 2400 | 1 | 1 |
-| The Spam | II | 26 | 660 | 1 | 2 | 9460 | 1370 | 895 | 1 | 1 |
-| The Spam | III | 42 | 1180 | 1.5 | 2 | 8820 | 1290 | 509 | 2 | 2 |
-| The Spam | IV | 58 | 1780 | 2.5 | 3 | 8180 | 1210 | 335 | 2 | 3 |
-| The Spam | V | 74 | 2470 | 3 | 3 | 7540 | 1130 | 237 | 2 | 4 |
+| The Jackpot | I | 10 | 230 | 1 | 2 | 10000 | 1400 | 2400 | 1 | 1 |
+| The Jackpot | II | 26 | 660 | 1 | 2 | 9460 | 1370 | 895 | 1 | 1 |
+| The Jackpot | III | 42 | 1180 | 1.5 | 2 | 8820 | 1290 | 509 | 2 | 2 |
+| The Jackpot | IV | 58 | 1780 | 2.5 | 3 | 8180 | 1210 | 335 | 2 | 3 |
+| The Jackpot | V | 74 | 2470 | 3 | 3 | 7540 | 1130 | 237 | 2 | 4 |
 | The Signboard | I | 12 | 290 | 1 | 2 | 10000 | 1400 | 2000 | 1 | 1 |
 | The Signboard | II | 28 | 770 | 1 | 2 | 9380 | 1360 | 823 | 1 | 1 |
 | The Signboard | III | 44 | 1330 | 2 | 2 | 8740 | 1280 | 480 | 2 | 2 |
@@ -193,7 +193,7 @@ POST /api/rush/run
   "fastest": { "ms": 9100, "n": 2, "boss": "sign", "title": "The Signboard" },
   "retry": true,                 // the run's retry was used
   "fights": [
-    { "n": 1, "boss": "spam", "mark": 1, "won": true, "retry": false, "secs": 11.2, "wpm": 74, "acc": 98.1,
+    { "n": 1, "boss": "jackpot", "mark": 1, "won": true, "retry": false, "secs": 11.2, "wpm": 74, "acc": 98.1,
       "combo": 22, "casts": 1, "dmg": 412, "score": 402, "left": 0 }
   ]
 }
@@ -341,3 +341,16 @@ A live layer in titans.js on top of the pose blend, for the Siege Titan only (`w
 - Wind-ups dip toward the strike first, then commit fast and coil slowly to the end; the tremble in the last fifth now shows (it was written before the blend and lost). A landed blow goes straight back to stance instead of lifting the fists half way up again. The throw and the roar have their own anticipation and release.
 
 Foot slide in a double-fist slam went from 0.54 to 0.16 units a second, in the hook from 0.47 to 0.10, in the roar from 0.63 to 0.21; the biggest single-frame jolt of the fists in a slam halved. Joint ranges on 698 traced frames: none out of range.
+
+## The Jackpot (29 Nov 2026)
+
+Boss 1 is now The Jackpot (`js/app/rush/jackpot.js`), a clickbait slot machine on mech legs, picked by Gid from three concepts (`tools/rush/boss1-concepts.html`). It keeps The Spam's rules and numbers (`ROSTER`, `FLOORS`, `SIG` under the id `jackpot`), so `node tools/rush/sim.js` gives the same boss 1 fights; its counter words keep The Spam's lengths in the same order (block, fold, no bet, cash out, hold reels, walk away). Old run records that say `spam` still count for boss 1 in My Room.
+
+- Body: a red lacquered cabinet with gold trim on two piston legs, a marquee of chase bulbs reading YOU WON!!, three reels behind glass for a face, a gold brow, a payout tray for a mouth and a lever with a red ball on its right side. Its bulbs go dark as its HP drops; phase 2 blows a side panel off, phase 3 (JACKPOT FEVER) the other one, the marquee strobes and the empty reels never stop.
+- Attacks, each a wind-up you block: Jackpot pull (the lever ratchets right back, the reels whirl; the slam sprays coins at your bot), Winner slam (the marquee climbs on its neck and hammers the floor) and Tilt charge (it rocks back, then lunges tilted over onto its toes).
+- Its own move: the reels spin up together and stop one by one on a word each, labelled REEL 1, REEL 2, REEL 3 in the word line. Each one typed lights its reel; all three jam it (stunned). If time runs out the line pays out: the tray opens and blasts coins at your bot.
+- Hit: the empty reels jolt, the glass takes a warm glint and the marquee stutters. Defeat (about 1.9 s of fight time, so it lands before the breather at 3.4 s): TILT on the marquee, the lever and the glass come off, it tips over with coins pouring out, then JACKPOT pops over it in a burst of coins.
+- Legs: the hips sit back as it crouches, so the shins stay steep; joint-check's range and floor checks pass at every attack pose. The tilt charge pivots on its toes.
+- Camera: no cutaway plays during a wind-up or while reel words are up (camdir's lock). The cabinet and marquee are keep-out spheres for every cutaway (`occ()`), so the camera never ends up inside it when it lunges.
+- Sounds (`RushAudio.titan`): a ratchet per lever step, reel spin and stops, coins, the lever slam, payout, jam, the marquee's flicker on a hit, the tilt alarm, the power-on jingle and glass.
+- Cost: no fill light, no reflections on the legs and panels, edge lines on the cabinet only, and only live coins are drawn (one instanced mesh, packed each frame).

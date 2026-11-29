@@ -10,7 +10,7 @@
 // off and the hole sparks; phase 3, jackpot fever: the marquee strobes, the reels never stop, gold sparks).
 //
 // Its attacks (RushData.ATTACKS.jackpot), each a wind-up you block by typing:
-//   lever   Jackpot pull: the lever ratchets right back, the reels whirl; it slams the lever, the reels lock
+//   lever   Jackpot pull: the lever ratchets right down toward you, the reels whirl; it lets go, the reels lock
 //           on 777 and the tray sprays a cone of coins at you
 //   banner  Winner slam: the marquee rises on its neck and leans back; it swings down like a hammer and a
 //           crack of coins runs along the floor to you
@@ -44,9 +44,9 @@ window.RushJackpot = (() => {
 
     // ---------- materials ----------
     const envMap = c.env || null;
-    const lacquer = own(new THREE.MeshStandardMaterial({ color: '#7d1028', metalness: 0.3, roughness: 0.3, envMap, envMapIntensity: 0.7 }));
+    const lacquer = own(new THREE.MeshStandardMaterial({ color: '#7d1028', metalness: 0.2, roughness: 0.36, envMap, envMapIntensity: 0.3 }));   // soft: leaning back, its big flat front caught the bright top of the environment and bloomed
     const lacquerDk = own(new THREE.MeshStandardMaterial({ color: '#5a0c1e', metalness: 0.25, roughness: 0.4 }));   // legs and panels: no reflections, it's cheaper on phones
-    const gold = own(new THREE.MeshStandardMaterial({ color: '#c9973a', metalness: 0.95, roughness: 0.32, envMap, envMapIntensity: 0.75 }));
+    const gold = own(new THREE.MeshStandardMaterial({ color: '#c9973a', metalness: 0.85, roughness: 0.52, envMap, envMapIntensity: 0.45 }));   // leaning back, the flat gold frame faces the environment's white key: kept soft so it doesn't bloom out
     const chrome = own(new THREE.MeshStandardMaterial({ color: '#b9bec6', metalness: 1, roughness: 0.22, envMap, envMapIntensity: 0.85 }));
     const dark = own(new THREE.MeshStandardMaterial({ color: '#1d181f', metalness: 0.3, roughness: 0.5 }));
     const rubber = own(new THREE.MeshStandardMaterial({ color: '#0d0c0f', metalness: 0.1, roughness: 0.8 }));
@@ -98,7 +98,7 @@ window.RushJackpot = (() => {
     // the side panels: they come off in phase 2 and 3
     const panels = [];
     for (const sx of [-1, 1]) {
-      const p = rbox(0.18, 3.9, 2.1, 0.06, lacquerDk, body, sx * 2.08, 2.8, 0); edges(p);
+      const p = rbox(0.18, 3.9, 2.1, 0.06, lacquerDk, body, sx * 2.08, 2.8, 0);
       const badge = mesh(geo(new THREE.CircleGeometry(0.42, 28)), gold, p, sx * 0.1, 0.8, 0); badge.rotation.y = sx * Math.PI / 2;
       panels.push({ m: p, sx, off: false });
     }
@@ -178,7 +178,7 @@ window.RushJackpot = (() => {
     rbox(2.9, 0.42, 0.5, 0.12, gold, mouth, 0, 0.32, 0);
     const slot = mesh(geo(new THREE.PlaneGeometry(2.3, 0.22)), slotGlow, mouth, 0, 0.32, 0.26);
     const lip = new THREE.Group(); lip.position.set(0, 0.08, 0.1); mouth.add(lip);
-    const lipM = rbox(2.9, 0.22, 0.9, 0.08, chrome, lip, 0, -0.12, 0.35); edges(lipM);
+    const lipM = rbox(2.9, 0.22, 0.9, 0.08, chrome, lip, 0, -0.12, 0.35);
     const coinPile = rbox(2.3, 0.1, 0.6, 0.04, gold, lip, 0, 0.02, 0.38);
     // the coin slot and a speaker grille on the lower front
     rbox(0.6, 0.16, 0.1, 0.05, dark, body, 1.15, 2.35, 1.27); mesh(geo(new THREE.PlaneGeometry(0.42, 0.05)), glowWarm, body, 1.15, 2.35, 1.33);
@@ -219,13 +219,41 @@ window.RushJackpot = (() => {
     mesh(geo(new THREE.CylinderGeometry(0.55, 0.55, 0.42, 24)), gold, lever, 0.42, 0, 0).rotation.z = Math.PI / 2;
     mesh(geo(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 16)), chrome, lever, 0.6, 0, 0).rotation.z = Math.PI / 2;
     const arm = new THREE.Group(); arm.position.set(0.72, 0, 0); lever.add(arm);
-    mesh(geo(new THREE.CylinderGeometry(0.14, 0.17, 3.5, 14)), chrome, arm, 0, 1.75, 0);
+    mesh(geo(new THREE.CylinderGeometry(0.14, 0.17, 2.8, 14)), chrome, arm, 0, 1.4, 0);
     rbox(0.42, 0.6, 0.42, 0.1, gold, arm, 0, 0.35, 0);
-    rbox(0.36, 0.18, 0.36, 0.06, gold, arm, 0, 3.2, 0);
-    const ball = mesh(geo(new THREE.SphereGeometry(0.62, 28, 20)), ballMat, arm, 0, 3.75, 0);
-    const LEVER_REST = 0.18;
+    rbox(0.36, 0.18, 0.36, 0.06, gold, arm, 0, 2.5, 0);
+    const ball = mesh(geo(new THREE.SphereGeometry(0.62, 28, 20)), ballMat, arm, 0, 3.05, 0);
+    const LEVER_REST = 0.12, LEVER_PULL = 1.5;   // upright, and how far it's pulled down toward you (rad)
 
     mats.push(...glowList, bulbs.material, strips.material);
+    // fewer draw calls: the parts that only ever move with their group are merged per group and material
+    // (a leg segment, the cabinet, the lever arm), the way the titans are. Parts that animate on their own,
+    // carry edge lines, fly off or fade (panels, brow, glass, sign, neck rod) stay separate.
+    {
+      const skip = new Set([neckRod, ...guts.children, ...panels.map(q => q.m)]);
+      const groups = new Map();
+      root.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh || o.children.length || skip.has(o) || o.material.transparent || !o.parent || o.parent.isMesh) return;
+        const key = o.parent.uuid + '|' + o.material.uuid;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(o);
+      });
+      const M = new THREE.Matrix4();
+      for (const list of groups.values()) {
+        if (list.length < 2) continue;
+        const parts = list.map(o => { o.updateMatrix(); const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(M.copy(o.matrix)); return g; });
+        const n = parts.reduce((a, g) => a + g.attributes.position.count, 0);
+        const merged = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal', 'uv']) {
+          const size = name === 'uv' ? 2 : 3, arr = new Float32Array(n * size); let off = 0;
+          for (const g of parts) { const at = g.attributes[name]; if (at) arr.set(at.array, off); off += g.attributes.position.count * size; }
+          merged.setAttribute(name, new THREE.BufferAttribute(arr, size));
+        }
+        parts.forEach(g => g.dispose());
+        const m = new THREE.Mesh(own(merged), list[0].material); list[0].parent.add(m);
+        list.forEach(o => o.parent.remove(o));
+      }
+    }
     // the core: where shots land and spells hit (the middle reel)
     const core = new THREE.Object3D(); core.position.set(0, 0, 0.3); face.add(core);
     // its own lights, like a titan's: a hemisphere fill, a white key and a rim in its gold
@@ -364,7 +392,7 @@ window.RushJackpot = (() => {
     }
 
     // ---------- its own move: the reels stop on words ----------
-    let reelMove = null;
+    let reelMove = null, pullAt = -9;
     function reelsStart(ids, words, due) {
       if (mode === 'enter') endEnter();
       mode = 'move';
@@ -375,7 +403,7 @@ window.RushJackpot = (() => {
         r.vel = 0; r.target = null; r.landed = false; r.stopAt = clock + 0.45 + i * 0.35;   // they spin up together and stop one by one
         if (r.word) r.m.color.setScalar(0.95);   // a reel with a word on it is lit up so the word reads
       });
-      P.lever = -0.9; after(0.18, () => { P.lever = 0.9; sfx('reelSpin'); }); after(0.6, () => { P.lever = LEVER_REST; });
+      pullAt = clock; sfx('ratchet', 1); after(0.2, () => sfx('reelSpin'));   // it pulls its own lever to spin
     }
     function reelClear(id) {
       const r = reels.find(x => x.id === id && !x.crossed); if (!r) return;
@@ -495,10 +523,10 @@ window.RushJackpot = (() => {
           const k = windK, wk = 1 - Math.pow(1 - clamp(k, 0, 1), 2.2), dip = Math.sin(Math.PI * clamp(k / 0.12, 0, 1)) * (1 - smooth(k / 0.18));
           tgt.brow = -0.32 * wk;          // a scowl
           if (atkId === 'lever') {
-            // the lever ratchets back in steps, the reels whirl faster, it leans back to haul it
+            // the lever ratchets down toward you in steps, the reels whirl faster, it leans into the pull
             const steps = Math.floor(wk * 7) / 7 + smooth((wk * 7) % 1 * 3) / 7 * 0;
-            tgt.lever = LEVER_REST + 0.25 * dip - 1.55 * (Math.floor(wk * 8) / 8 + 0.125 * smooth(((wk * 8) % 1) * 2.5));
-            tgt.bodyRx = -0.14 * wk; tgt.bodyRz = 0.08 * wk; tgt.crouch = 0.25 * wk;
+            tgt.lever = LEVER_REST - 0.2 * dip + LEVER_PULL * (Math.floor(wk * 8) / 8 + 0.125 * smooth(((wk * 8) % 1) * 2.5));
+            tgt.bodyRx = 0.06 * wk; tgt.bodyRz = -0.1 * wk; tgt.crouch = 0.25 * wk;
             reelSpin = 4 + 22 * wk; chase = 6 + 30 * wk; bulbRed = wk;
             if (Math.floor(wk * 8) !== flags.ratchet) { flags.ratchet = Math.floor(wk * 8); if (k > 0.05) sfx('ratchet', 0.4 + 0.6 * wk); }
             tele('fan', k, { angle: 0.75 });
@@ -523,7 +551,7 @@ window.RushJackpot = (() => {
           const back = 1 - smoother((tS - (landed ? 0.45 : 0.2)) / 0.9);
           fast = tS < 0.2 ? 2.4 : 1.2;
           tgt.brow = -0.32 * back;
-          if (atkId === 'lever') { tgt.lever = LEVER_REST + (into * 1.05 - 1.4 * (1 - into)) * back + (1 - back) * 0; tgt.bodyRx = 0.22 * into * back; tgt.lip = 0.9 * into * back; tgt.lunge = 0.6 * into * back; reelSpin = 30 * (1 - into); }
+          if (atkId === 'lever') { tgt.lever = LEVER_REST + (LEVER_PULL * (1 - into) - 0.75 * into) * back; tgt.bodyRx = 0.22 * into * back; tgt.lip = 0.9 * into * back; tgt.lunge = 0.6 * into * back; reelSpin = 30 * (1 - into); }
           else if (atkId === 'banner') { tgt.neckY = (2.2 - 2.0 * into) * back; tgt.neckRx = (-0.55 + 2.25 * into) * back; tgt.banner = (0.35 + 0.65 * into) * back; tgt.bodyRx = 0.32 * into * back; tgt.crouch = 0.35 * into * back; }
           else { tgt.bodyRx = (-0.32 + 0.82 * into) * back; tgt.crouch = 0.4 * back; tgt.lunge = (-0.9 + 3.4 * into) * back; tgt.tilt = 0.28 * into * back; }
           bulbRed = back;
@@ -533,6 +561,7 @@ window.RushJackpot = (() => {
         if (mode === 'move' || reelMove) {
           // the reels spin up together and stop one by one; the brow lifts, delighted with itself
           tgt.brow = 0.18; chase = 22;
+          const pu = clock - pullAt; if (pu < 0.7) tgt.lever = LEVER_REST + LEVER_PULL * env(pu, 0, 0.12, 0.6);
           reels.forEach(r => { if (r.target == null && !r.landed && clock >= r.stopAt && r.word) { r.landed = true; r.target = Math.ceil(r.ang / TAU + 1) * TAU; sfx('reelStop', 1); } });
         }
         if (jamT >= 0) {
@@ -670,8 +699,8 @@ window.RushJackpot = (() => {
       // it stands up out of a crouch as it powers on, the bulbs come on from the bottom, the lever yanks and the reels stop on 777
       tgt.crouch = 1.0 * (1 - smooth((e - 0.6) / 0.9)); tgt.brow = e > 1.9 ? 0.3 * env(e, 1.9, 2.1, 2.5) : -0.1;
       flags.signOn = e > 0.9 && (e > 1.25 || Math.sin(e * 40) > 0);
-      if (e > 1.35 && !flags.yank) { flags.yank = true; tgt.lever = -1.0; sfx('reelSpin'); }
-      if (e > 1.35 && e < 1.55) tgt.lever = -1.0;
+      if (e > 1.35 && !flags.yank) { flags.yank = true; sfx('ratchet', 1); sfx('reelSpin'); }
+      if (e > 1.35 && e < 1.6) tgt.lever = LEVER_REST + LEVER_PULL;
       if (e > 1.55 && !flags.yank2) { flags.yank2 = true; reels.forEach(r => { r.vel = 30; r.target = null; }); }
       if (e > 1.55 && e < 2.0) reels.forEach(r => { r.vel = 30; });
       if (e > 2.0 && !flags.stop) { flags.stop = true; reels.forEach((r, i) => { r.target = (Math.ceil(r.ang / TAU) + 1) * TAU; }); glint(0.6); spill(trayWorld(v1), 12, 2.5, 4, 2.5); tfx.flash(v1, GOLD, 1); sfx('jackpotOn'); }
@@ -710,8 +739,8 @@ window.RushJackpot = (() => {
     function applyPreview(list) {
       for (const [name, u] of list) {
         const w = clamp(u, 0, 1);
-        if (name === 'leverWind') { tgt.lever = LEVER_REST - 1.55 * w; tgt.bodyRx = -0.14 * w; tgt.bodyRz = 0.08 * w; tgt.crouch = 0.25 * w; tgt.brow = -0.32 * w; }
-        if (name === 'leverStrike') { tgt.lever = LEVER_REST + 1.05 * w; tgt.bodyRx = 0.22 * w; tgt.lip = 0.9 * w; tgt.lunge = 0.6 * w; tgt.brow = -0.32; }
+        if (name === 'leverWind') { tgt.lever = LEVER_REST + LEVER_PULL * w; tgt.bodyRx = 0.06 * w; tgt.bodyRz = -0.1 * w; tgt.crouch = 0.25 * w; tgt.brow = -0.32 * w; }
+        if (name === 'leverStrike') { tgt.lever = LEVER_REST - 0.75 * w; tgt.bodyRx = 0.22 * w; tgt.lip = 0.9 * w; tgt.lunge = 0.6 * w; tgt.brow = -0.32; }
         if (name === 'bannerWind') { tgt.neckY = 2.2 * w; tgt.neckRx = -0.55 * w; tgt.banner = 0.35 * w; tgt.bodyRx = -0.1 * w; tgt.crouch = 0.15 * w; tgt.brow = -0.32 * w; }
         if (name === 'bannerStrike') { tgt.neckY = 2.2 - 2.0 * w; tgt.neckRx = -0.55 + 2.25 * w; tgt.banner = 0.35 + 0.65 * w; tgt.bodyRx = 0.32 * w; tgt.crouch = 0.35 * w; tgt.brow = -0.32; }
         if (name === 'tiltWind') { tgt.bodyRx = -0.32 * w; tgt.crouch = 0.9 * w; tgt.lunge = -0.9 * w; tgt.brow = -0.32 * w; }
