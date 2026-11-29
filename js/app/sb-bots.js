@@ -217,8 +217,9 @@ window.SuperBots = (() => {
     function finStart() {
       fin = { mv: null, yaw: M.yaw };
       path = null; chase = null; mode = 'fin'; weaveQ = null;
-      // the viewers' bots fly off so the finisher has the stage to itself
+      // the viewers' bots fly off and the items left on the floor go, so the finisher has the stage to itself
       allies.forEach(leave);
+      drops.slice().forEach(dp => { K.fx.burst(v3.copy(dp.g.position), 16, ITEM[dp.item] || '#f2c230', { speed: 5, up: 2, g: 6, life: 0.5, size: 0.24 }); removeDrop(dp); });
       if (bot) bodyH = bodyAt(v3).y - M.lift;
     }
     function finMove(sp) {

@@ -54,8 +54,9 @@ with sync_playwright() as pw:
     marks = {}
     if a.mode == 'finish':
         J('_sb.bot(160)'); time.sleep(real(6)); J('_sb.bot(0)')
-        marks['start'] = now()
         J('_sb.finish()')
+        while J("_sb.state().status") == 'fight': time.sleep(0.2)
+        marks['start'] = now() - 300 + 500   # the clip starts just before the stagger (t_a is start - 500)
         while J("_sb.state().status") != 'finish': time.sleep(0.2)
         time.sleep(real(0.8))
         ph = J("_sb.state().finish.phrase")

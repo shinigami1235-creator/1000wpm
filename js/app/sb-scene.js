@@ -1085,12 +1085,13 @@ window.SuperScene = (() => {
       // the director picks the shot (sb-cam.js); shake goes on top of whatever it chose
       if (!paused) dirT += rdt;
       if (fin && fin.camOn) cam.play(t, paused ? 0 : rdt, finCtx); else cam.update(dirT, paused ? 0 : rdt, threatAt(nowMs), finishing);
-      // Art's bot stays in the frame on the shots where it's the subject or out round the boss, and in the whole finisher
-      if (bots && !debugCam) cam.keep(rdt, !!(fin && fin.camOn) || bots.away() || BOT_SHOTS.has(cam.shot()), finishing || !!fin);
       if (cutLine) resolveCutLine();
       overlays(nowMs);
       camera.position.x += Math.sin(nowMs * 0.041) * sh;
       camera.position.y += Math.sin(nowMs * 0.037 + 1) * sh * 0.7 + kick * 0.15 * shakeK();
+      // Art's bot stays in the frame on the shots where it's the subject or out round the boss, and in the whole finisher
+      // (after the shake, so a shake never pushes it out)
+      if (bots && !debugCam) cam.keep(rdt, !!(fin && fin.camOn) || bots.away() || BOT_SHOTS.has(cam.shot()), finishing || !!fin);
       if (bots) { camera.updateMatrixWorld(); bots.labels(camera); }
       if (window.__sbTrack && bots && !debugCam) track(nowMs);
       if (debugCam) { camera.position.copy(debugCam.p); camera.lookAt(debugCam.l); if (camera.fov !== debugCam.f) { camera.fov = debugCam.f; camera.updateProjectionMatrix(); } }

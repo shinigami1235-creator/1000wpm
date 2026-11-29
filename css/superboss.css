@@ -219,7 +219,9 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
    the right of the part the chat and camera slot leave clear (--ins, the share of the width they cover) */
 .sb-result.side { justify-items: end; padding-right: calc(var(--ins, 0) * 100cqw + 2.5cqw);
   background: linear-gradient(90deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.5)); }
-.sb-result.side .sb-card { width: min(calc((100cqw - var(--ins, 0) * 100cqw) * 0.5), 86cqh); animation: sb-side-in 500ms cubic-bezier(.2,.9,.3,1); }
+.sb-result.side .sb-card { width: min(calc((100cqw - var(--ins, 0) * 100cqw) * 0.5), 86cqh); max-height: 94cqh; overflow: auto; animation: sb-side-in 500ms cubic-bezier(.2,.9,.3,1); }
+.sb-stage .sb-result.side .sb-card { grid-template-columns: minmax(0, 1fr); row-gap: 1.8cqh; padding: 3cqh 3.4cqh 2.6cqh; }
+.sb-stage .sb-result.side .sb-card > * { grid-column: 1 / -1; }
 @keyframes sb-side-in { from { transform: translateX(6cqw); opacity: 0; } }
 .sb-card {
   width: min(92%, 86cqh); display: grid; gap: 2.4cqh; padding: 3.6cqh 4cqh 3cqh; background: #050d09;
