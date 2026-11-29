@@ -385,7 +385,27 @@ SuperModels.compiler = function (THREE, K, ctx) {
     ...[0, 1, 2, 3].map(k => [cyl(0.32, 0.22, 0.6, 8), [Math.cos(k * Math.PI / 2) * 2.0, -0.3, Math.sin(k * Math.PI / 2) * 2.0]])]);
   const hatchGlowGeo = G.merge([[K.own(new THREE.TorusGeometry(1.32, 0.1, 4, 22)), [0, -0.05, 0], [Math.PI / 2, 0, 0]], ...[0, 1, 2, 3].map(k => [K.own(new THREE.CircleGeometry(0.2, 8)), [Math.cos(k * Math.PI / 2) * 2.0, -0.61, Math.sin(k * Math.PI / 2) * 2.0], [Math.PI / 2, 0, 0]])]);
   const beamGeo = K.own(new THREE.CylinderGeometry(1.05, 1.5, 1, 14, 1, true).translate(0, -0.5, 0));
-  const beamMat2 = K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+  // the landing beam (30 Nov 2026, "make the red landing beams obvious"): bright edges, a white-hot line down the middle
+  // and bands of light running down it to the floor, so it reads as "this comes down here", not a red pillar
+  const beamMat2 = K.own(new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    vertexShader: `varying vec2 vUv; varying vec3 vC; varying float vF;
+      void main(){ vUv = uv; vC = vec3(1.0);
+      #ifdef USE_INSTANCING_COLOR
+        vC = instanceColor;
+      #endif
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * vec3(position.x, 0.0, position.z));
+        vF = abs(dot(n, normalize(cameraPosition - wp.xyz)));
+        gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform float uT; varying vec2 vUv; varying vec3 vC; varying float vF;
+      void main(){ float edge = pow(1.0 - vF, 2.5), core = pow(vF, 14.0);
+        float bands = smoothstep(0.35, 1.0, sin((vUv.y * 7.0 + uT * 6.0) * 3.14159));
+        float floorGlow = smoothstep(0.25, 0.0, vUv.y);
+        float a = (0.05 + edge * 0.7 + core * 1.3 + bands * (0.18 + edge * 0.5)) * (0.6 + floorGlow * 1.2) * smoothstep(1.0, 0.85, vUv.y);
+        gl_FragColor = vec4(vC * a, 1.0); }`,
+  }));
   const beamIM = new THREE.InstancedMesh(beamGeo, beamMat2, NT); beamIM.frustumCulled = false; beamIM.count = 0; beamIM.renderOrder = 5; group.add(beamIM);
   beamIM.setColorAt(0, col.set(0xffffff));
   // where each tube lands: a red ring with ticks on the floor, brighter as the drop comes
@@ -393,6 +413,107 @@ SuperModels.compiler = function (THREE, K, ctx) {
   landGeo.rotateX(-Math.PI / 2);
   const landIM = new THREE.InstancedMesh(landGeo, K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })), NT);
   landIM.frustumCulled = false; landIM.count = 0; landIM.renderOrder = 3; group.add(landIM); landIM.setColorAt(0, col.set(0xffffff));
+  // the DODGE clock on the floor: a ring that closes on the landing mark as the word's time runs out, and a disc that
+  // fills red under it (30 Nov 2026: "make the DODGE timing obvious")
+  const closeIM = new THREE.InstancedMesh(K.own(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2)), landIM.material, NT);
+  const dangerIM = new THREE.InstancedMesh(K.own(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2)), landIM.material, NT);
+  for (const m of [closeIM, dangerIM]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; group.add(m); m.setColorAt(0, col.set(0xffffff)); }
+
+  // ---------- slam impacts (30 Nov 2026, Gid: "the slams barely register") ----------
+  // camera-facing sprites drawn as instances: a white-hot flash where the foot hits (added light), and dust that rolls
+  // out along the floor (blended, so it reads as dust and hides what is behind it a little). Plus chunks of floor
+  // plating thrown up and bouncing. All pooled; nothing is made per slam.
+  const bbVert = `attribute float aA; varying float vA; varying vec2 vUv; varying vec3 vC; varying float vI;
+    void main(){ vUv = uv; vA = aA; vC = vec3(1.0); vI = float(gl_InstanceID);
+    #ifdef USE_INSTANCING_COLOR
+      vC = instanceColor;
+    #endif
+      vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      float s = length(instanceMatrix[0].xyz), r = instanceMatrix[1].x;
+      vec2 p = position.xy; p = vec2(p.x * cos(r) - p.y * sin(r), p.x * sin(r) + p.y * cos(r));
+      c.xy += p * s;
+      gl_Position = projectionMatrix * c; }`;
+  function bbPool(n, frag, additive) {
+    const geo = K.own(new THREE.PlaneGeometry(1, 1));
+    const aA = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); aA.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aA', aA);
+    const mat = K.own(new THREE.ShaderMaterial({ vertexShader: bbVert, fragmentShader: frag, transparent: true, depthWrite: false, toneMapped: false, fog: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.count = 0; im.renderOrder = additive ? 8 : 7; im.setColorAt(0, col.set(0xffffff)); group.add(im);
+    return { im, aA, list: [], n };
+  }
+  const flashPool = bbPool(8, `varying float vA; varying vec2 vUv; varying vec3 vC;
+    void main(){ vec2 q = vUv - 0.5; float d = length(q) * 2.0;
+      float star = pow(max(0.0, 1.0 - abs(q.x) * 14.0), 2.0) * smoothstep(1.0, 0.0, abs(q.y) * 2.0) + pow(max(0.0, 1.0 - abs(q.y) * 14.0), 2.0) * smoothstep(1.0, 0.0, abs(q.x) * 2.0);
+      float g = smoothstep(1.0, 0.0, d); g = g * g * 0.8 + smoothstep(0.28, 0.0, d) * 1.6 + star * 0.7;
+      gl_FragColor = vec4(mix(vC, vec3(1.0), smoothstep(0.35, 0.0, d)) * g * vA, 1.0); }`, true);
+  const dustPool = bbPool(56, `varying float vA; varying vec2 vUv; varying vec3 vC; varying float vI;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+    void main(){ vec2 q = vUv - 0.5; float d = length(q) * 2.0;
+      vec2 o = vec2(vI * 1.7, vI * 3.1);
+      float n = n2(vUv * 4.0 + o) * 0.6 + n2(vUv * 9.0 - o) * 0.4;
+      float a = smoothstep(1.0, 0.35, d + (n - 0.5) * 0.55) * vA;
+      gl_FragColor = vec4(vC * (0.75 + n * 0.5), a); }`, false);
+  const chunkIM = new THREE.InstancedMesh(G.merge([[bx(1, 0.35, 0.8)], [bx(0.5, 0.2, 0.5), [0.2, 0.25, 0.1]]]), darkMat, 40);
+  chunkIM.frustumCulled = false; chunkIM.count = 0; group.add(chunkIM);
+  const chunks = [];
+  function flashAt(p, size, c, life = 0.16) {
+    const L = flashPool.list; if (L.length >= flashPool.n) L.shift();
+    L.push({ p: p.clone(), s: size, c: C(c), t: 0, life, r: rnd(0, 3) });
+  }
+  function dustAt(p, n, s) {
+    const L = dustPool.list;
+    for (let i = 0; i < n; i++) {
+      if (L.length >= dustPool.n) L.shift();
+      const a = rnd(0, Math.PI * 2), sp = rnd(4, 9) * s;
+      L.push({ p: new V(p.x + Math.cos(a) * 1.2 * s, rnd(0.3, 1.2), p.z + Math.sin(a) * 1.2 * s), v: new V(Math.cos(a) * sp, rnd(0.6, 2.2), Math.sin(a) * sp),
+        s0: rnd(1.0, 1.8) * s, s1: rnd(3.2, 5) * s, t: 0, life: rnd(0.9, 1.6), r: rnd(0, 6), vr: rnd(-1, 1), c: col.setHSL(0.6, 0.06, rnd(0.2, 0.3)).clone(), a0: rnd(0.5, 0.75) });
+    }
+  }
+  function chunksAt(p, n, s) {
+    for (let i = 0; i < n; i++) {
+      if (chunks.length >= 40) chunks.shift();
+      const a = rnd(0, Math.PI * 2), sp = rnd(3, 9) * s;
+      chunks.push({ p: new V(p.x, 0.4, p.z), v: new V(Math.cos(a) * sp, rnd(5, 11) * s, Math.sin(a) * sp), rot: new THREE.Euler(rnd(0, 6), rnd(0, 6), 0), w: new V(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), s: rnd(0.25, 0.6) * s, t: 0, life: rnd(1.1, 1.7) });
+    }
+  }
+  function drawImpacts(t, dt) {
+    for (const [P, step] of [[flashPool, f => { f.t += dt; return f.t < f.life; }], [dustPool, d => {
+      d.t += dt; const k = Math.exp(-dt * 3.2); d.v.x *= k; d.v.z *= k; d.v.y = d.v.y * k + dt * 0.3; d.p.addScaledVector(d.v, dt); d.r += d.vr * dt; return d.t < d.life; }]]) {
+      P.list = P.list.filter(step);
+      let n = 0;
+      for (const f of P.list) {
+        const u = f.t / f.life;
+        if (P === flashPool) {
+          const sz = f.s * (0.6 + 0.6 * ease(Math.min(1, u * 3)));
+          tmpO.position.copy(f.p); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(sz, 1, 1); tmpO.updateMatrix();
+          tmpO.matrix.elements[4] = f.r;
+          P.aA.array[n] = Math.pow(1 - u, 1.6);
+          flashPool.im.setColorAt(n, f.c);
+        } else {
+          const sz = f.s0 + (f.s1 - f.s0) * ease(u);
+          tmpO.position.copy(f.p); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(sz, 1, 1); tmpO.updateMatrix();
+          tmpO.matrix.elements[4] = f.r;
+          P.aA.array[n] = f.a0 * Math.min(1, u * 8) * (1 - smooth(u));
+          dustPool.im.setColorAt(n, f.c);
+        }
+        P.im.setMatrixAt(n, tmpO.matrix); n++;
+      }
+      P.im.count = n; P.im.instanceMatrix.needsUpdate = true; P.aA.needsUpdate = true; if (P.im.instanceColor) P.im.instanceColor.needsUpdate = true;
+    }
+    let n = 0;
+    for (let i = chunks.length - 1; i >= 0; i--) {
+      const c = chunks[i]; c.t += dt;
+      if (c.t > c.life) { chunks.splice(i, 1); continue; }
+      c.v.y -= 26 * dt; c.p.addScaledVector(c.v, dt);
+      if (c.p.y < c.s * 0.2) { c.p.y = c.s * 0.2; c.v.y = Math.abs(c.v.y) * 0.3; c.v.x *= 0.6; c.v.z *= 0.6; c.w.multiplyScalar(0.6); }
+      c.rot.x += c.w.x * dt; c.rot.y += c.w.y * dt; c.rot.z += c.w.z * dt;
+      tmpO.position.copy(c.p); tmpO.rotation.copy(c.rot); tmpO.scale.setScalar(c.s * (1 - smooth((c.t - c.life + 0.3) / 0.3))); tmpO.updateMatrix();
+      chunkIM.setMatrixAt(n++, tmpO.matrix);
+    }
+    chunkIM.count = n; chunkIM.instanceMatrix.needsUpdate = true;
+  }
   const tubeIM = new THREE.InstancedMesh(tubeGeo, tubeMat, NT), tubeGlowIM = new THREE.InstancedMesh(tubeGlowGeo, pGlow, NT);
   const hatchIM = new THREE.InstancedMesh(hatchGeo, armMat, NT), hatchGlowIM = new THREE.InstancedMesh(hatchGlowGeo, pGlow, NT);
   for (const m of [tubeIM, tubeGlowIM, hatchIM, hatchGlowIM]) { m.frustumCulled = false; m.count = 0; group.add(m); }
@@ -451,12 +572,21 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // a tube landing: dust and sparks thrown along the floor, a ring, a red flash on the armour round it
   function slamFx(x, z, s = 1, hit = false) {
     v1.set(x, 0.12, z);
-    K.fx.shock(v1, hit ? RED : C('#ffb0a0'), 0.8 * s, 8 * s, 0.45);
-    K.fx.shock(v1, C('#8a8f98'), 1.2 * s, 5.5 * s, 0.8, { w: 0.5 });
-    K.fx.burst(v2.set(x, 0.6, z), Math.round(50 * s), '#ffd6c8', { speed: 15 * s, up: 3, g: 16, life: 0.6, size: 0.3, floor: 0.05 });
-    K.fx.burst(v2.set(x, 0.6, z), Math.round(24 * s), '#ff4d5e', { speed: 9 * s, up: 5, g: 12, life: 0.8, size: 0.36, floor: 0.05 });
-    K.fx.burst(v2.set(x, 1.2, z), Math.round(16 * s), '#6d737c', { speed: 4 * s, up: 2, g: -0.5, life: 1.3, size: 0.9, drag: 2 });
-    K.fx.light(v2.set(x, 2.5, z), '#ff6b5e', 50 * s, 6, 26 * s);
+    // the foot hits: a white-hot flash at the contact, a fast bright ring and a slow wide one of dust along the floor
+    flashAt(v2.set(x, 1.1, z), 7.5 * s, hit ? '#ff6b78' : '#ffb6a6', 0.17);
+    flashAt(v2.set(x, 0.5, z), 15 * s, '#ff4d5e', 0.3);
+    K.fx.shock(v1, hit ? RED : C('#ffd0c4'), 0.8 * s, 9 * s, 0.4, { w: 0.25 });
+    K.fx.shock(v1, C('#9a8f92'), 1.5 * s, 11 * s, 0.7, { w: 0.18, k: 0.55 });
+    dustAt(v1, Math.round(9 * s), s);
+    chunksAt(v1, Math.round(7 * s), Math.min(1.3, s));
+    K.fx.burst(v2.set(x, 0.6, z), Math.round(60 * s), '#ffe2d6', { speed: 17 * s, up: 2.5, g: 18, life: 0.55, size: 0.32, floor: 0.05 });
+    K.fx.burst(v2.set(x, 0.6, z), Math.round(26 * s), '#ff4d5e', { speed: 10 * s, up: 5, g: 12, life: 0.8, size: 0.38, floor: 0.05 });
+    K.fx.light(v2.set(x, 2.5, z), '#ff6b5e', 70 * s, 5, 30 * s);
+    // the camera feels it by how near it lands: a kick near the lens, a tremor far off (Reduce shake scales both down)
+    const d = Math.hypot(x - ctx.camPos.x, z - ctx.camPos.z);
+    const k = clamp(1.25 - d / 24, 0.12, 0.8) * Math.min(1.4, s);
+    ctx.juice.shake(k);
+    if (d < 15) { ctx.juice.stop(45); ctx.juice.flash(0.1); }
   }
   // what the pressure attacks show this frame (the animation fills it; pose() sets it for stills)
   //   tubes: [{ x, z, top, u (0 in the hatch .. 1 on the floor), s, red (0..1 the hatch's warning), hit }]
@@ -470,17 +600,28 @@ SuperModels.compiler = function (THREE, K, ctx) {
       tmpO.position.set(tb.x, tb.top + 0.2, tb.z); tmpO.rotation.set(0, tb.spin || 0, 0); tmpO.scale.set(s, 1, s); tmpO.updateMatrix(); hatchIM.setMatrixAt(n, tmpO.matrix);
       hatchGlowIM.setMatrixAt(n, tmpO.matrix);
       hatchGlowIM.setColorAt(n, col.copy(RED).multiplyScalar(0.6 + (tb.red || 0) * (2.2 + Math.sin(t * 24 + n) * 0.8)));
-      // the telegraph beam down to the floor, while the tube is still in its hatch
-      tmpO.position.y = tb.top; tmpO.scale.set(s, tb.top, s); tmpO.updateMatrix(); beamIM.setMatrixAt(n, tmpO.matrix);
-      beamIM.setColorAt(n, col.copy(RED).multiplyScalar((tb.red || 0) * (1 - clamp(tb.u * 4, 0, 1)) * (0.8 + Math.sin(t * 30 + n) * 0.2)));
-      tmpO.position.set(tb.x, 0.07, tb.z); tmpO.rotation.set(0, t * 0.8 + n, 0); tmpO.scale.set(s, 1, s); tmpO.updateMatrix(); landIM.setMatrixAt(n, tmpO.matrix);
-      landIM.setColorAt(n, col.copy(RED).multiplyScalar((tb.red || 0) * (1.2 + Math.sin(t * (10 + (tb.red || 0) * 20)) * 0.4) * (1 - clamp(tb.u * 2, 0, 1)) + (tb.u >= 1 ? 0.25 : 0)));
+      // the telegraph beam down to the floor, while the tube is still in its hatch; it pulses faster and goes white-hot
+      // as the DODGE word's time runs out (tb.f: the share of the time left, null when not known), and flares as it drops
+      const f = tb.f == null ? 1 - (tb.red || 0) * 0.5 : tb.f, late = 1 - f;
+      const beamK = (tb.red || 0) * (1 - clamp((tb.u - 0.6) * 2.5, 0, 1)) * (0.32 + late * 0.55 + Math.sin(t * (14 + late * 30) + n) * (0.08 + late * 0.14)) + (tb.drop ? 0.9 : 0);
+      tmpO.position.y = tb.top; tmpO.scale.set(s * (0.55 + late * 0.2), tb.top, s * (0.55 + late * 0.2)); tmpO.updateMatrix(); beamIM.setMatrixAt(n, tmpO.matrix);
+      beamIM.setColorAt(n, col.copy(RED).lerp(WHITE, late * late * 0.45 + (tb.drop ? 0.4 : 0)).multiplyScalar(beamK));
+      const land = tb.u >= 1 ? 0.35 : (tb.red || 0) * (1 - clamp(tb.u * 2, 0, 1));
+      tmpO.position.set(tb.x, 0.07, tb.z); tmpO.rotation.set(0, t * (0.8 + late * 3) + n, 0); tmpO.scale.set(s, 1, s); tmpO.updateMatrix(); landIM.setMatrixAt(n, tmpO.matrix);
+      landIM.setColorAt(n, col.copy(RED).lerp(WHITE, late * 0.3).multiplyScalar(land * (0.9 + late * 1.2 + Math.sin(t * (10 + late * 26)) * 0.3)));
+      // the clock: a ring from 2.6 times the mark's size closing onto it, and the disc under it filling red
+      const hang = tb.u <= 0 && (tb.red || 0) > 0;
+      tmpO.position.y = 0.09; tmpO.rotation.set(0, 0, 0); tmpO.scale.setScalar(s * 1.95 * (1 + f * 1.8)); tmpO.updateMatrix(); closeIM.setMatrixAt(n, tmpO.matrix);
+      closeIM.setColorAt(n, col.copy(WHITE).lerp(RED, 0.35 + late * 0.5).multiplyScalar(hang ? (tb.red || 0) * (0.9 + late * 1.1) : 0));
+      tmpO.position.y = 0.06; tmpO.scale.setScalar(s * 1.9); tmpO.updateMatrix(); dangerIM.setMatrixAt(n, tmpO.matrix);
+      dangerIM.setColorAt(n, col.copy(RED).multiplyScalar(hang ? (tb.red || 0) * (0.05 + late * late * 0.35) * (0.85 + Math.sin(t * (12 + late * 30)) * 0.15) : tb.u >= 1 ? 0.12 * (tb.flash || 0) : 0));
       tmpO.position.y = tb.top; tmpO.scale.set(s, ky, s); tmpO.updateMatrix();
       tubeIM.setMatrixAt(n, tmpO.matrix); tubeGlowIM.setMatrixAt(n, tmpO.matrix);
       tubeGlowIM.setColorAt(n, col.copy(tb.hit ? WHITE : RED).lerp(ctx.pal.a, tb.cool || 0).multiplyScalar(1.4 + (tb.flash || 0) * 3));
       n++;
     }
-    for (const m of [tubeIM, tubeGlowIM, hatchIM, hatchGlowIM, beamIM, landIM]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const m of [tubeIM, tubeGlowIM, hatchIM, hatchGlowIM, beamIM, landIM, closeIM, dangerIM]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    beamMat2.uniforms.uT.value = t;
     const w = PR.wall;
     const on = !!w && w.a > 0.01;
     for (const m of [railIM, postIM, faceIM, pipIM, plateIM, stripeIM]) m.count = 0;
@@ -525,42 +666,62 @@ SuperModels.compiler = function (THREE, K, ctx) {
   //   attack wall { brick | broke | crushed, left }
   const TB = { on: false, t0: 0, n: 0, every: 1, list: [], ring: [], endAt: 0 };
   const WL = { on: false, t0: 0, len: 1, need: 4, left: 4, x: 0, z: 0, r: 4.8, hit: 0, end: '', endT: 0, f: 1, snapF: null };
-  let posed = false, laneC = null, laneTo = null, ringSide = 1;
+  let posed = false, laneC = null, laneTo = null, ringSide = 1, chaseSide = 1;
   const LANE_HOME = 11.25;
   const SPOT_KIND = ['chase', 'ring', 'chase', 'lens', 'chase', 'ring', 'lens'];
+  // the camera's ground frame (where it is, which way it looks on the floor, its right), from the camera to Art's bot
+  const camFrame = (fw, rt) => { ctx.bot.at(v5); fw.set(v5.x - ctx.camPos.x, 0, v5.z - ctx.camPos.z).normalize(); rt.set(-fw.z, 0, fw.x); };
+  const lensSpot = (h, fw, rt) => { camFrame(fw, rt); h.x = ctx.camPos.x + fw.x * 12.5 + rt.x * h.side * 4.4; h.z = ctx.camPos.z + fw.z * 12.5 + rt.z * h.side * 4.4; };
   function tubeSpot(i) {
     const k = SPOT_KIND[i % SPOT_KIND.length];
-    // never in front of the screen: tubes in the middle hang low, the tall ones stand beside the tower
-    if (k === 'chase') { const x = art.x + rnd(-1.3, 1.3), z = art.z + rnd(-1.3, 1.3); return { x, z, top: Math.abs(x) < 11.5 && z > 2 ? 7.5 : 12, s: 0.85 }; }
-    // (the right side stays nearer the tower: the chat and camera slot float over the right of the stream)
+    // where Art's bot is now: by the time the word is typed it has flown on, so the tube slams down just behind it
+    // (a step behind it on its path and to one side of the camera's line to it, so the tube never hides the bot)
+    if (k === 'chase') {
+      camFrame(v3, v4); chaseSide = -chaseSide;
+      const x = art.x - botVel.x * 0.3 + v4.x * chaseSide * rnd(3.2, 4.2), z = art.z - botVel.z * 0.3 + v4.z * chaseSide * rnd(3.2, 4.2);
+      return { x, z, top: 10, s: 0.9 };
+    }
+    // beside the tower (the right side stays nearer it: the chat and camera slot float over the right of the stream)
     if (k === 'ring') { ringSide = -ringSide; return ringSide < 0 ? { x: -rnd(12.5, 16), z: rnd(3, 11), top: 13, s: 1 } : { x: rnd(9.5, 12), z: rnd(0, 7), top: 13, s: 1 }; }
-    return { x: (i % 2 ? 10.5 : -9.5), z: 25.5, top: 10, s: 1.05, lens: true };
+    // just in front of the camera, on the left of the frame (clear of the bot and of the chat on the right): its hatch
+    // rides along with the camera until it drops
+    const h = { top: 11, s: 1.05, lens: true, side: -1, x: 0, z: 0 };
+    lensSpot(h, v3, v4);
+    return h;
   }
   function hatchAt(i, sp, t) { const h = { i, ...sp, born: t, state: 'hang', u: 0, aimT: 0, hitT: 0, hit: false, a: 0 }; TB.list.push(h); sfx('hatch'); return h; }
   function dropTube(h, hit, t) {
     if (h.state !== 'hang') return;
     h.hit = hit;
     if (hit) { h.from = { x: h.x, z: h.z }; h.state = 'aim'; h.aimT = t; h.top = Math.min(h.top, 8); }
-    else { h.state = 'drop'; h.hitT = t; }
+    else { h.state = 'drop'; h.hitT = t; sfx('tubeDrop'); }
   }
   function tubeLand(h, t) {
     h.state = 'stand'; h.hitT = t; h.u = 1;
-    const k = h.lens ? 1.6 : h.s;
+    const k = h.lens ? 1.5 : h.s * (h.crash ? 1.1 : 1);
     slamFx(h.x, h.z, k, h.hit);
-    if (h.lens) { K.fx.burst(v1.set(h.x, 1, h.z), 50, '#b8bec8', { speed: 9, up: 3, g: 4, life: 0.9, size: 0.7, drag: 1.5, dir: v2.copy(ctx.camPos).sub(v1).normalize(), dirK: 0.7 }); ctx.juice.shake(0.55); ctx.juice.flash(0.08); }
-    else ctx.juice.shake(h.hit ? 0.45 : 0.28);
+    // near the lens: dust thrown at the camera
+    if (h.lens) K.fx.burst(v1.set(h.x, 1, h.z), 50, '#b8bec8', { speed: 9, up: 3, g: 4, life: 0.9, size: 0.7, drag: 1.5, dir: v2.copy(ctx.camPos).sub(v1).normalize(), dirK: 0.7 });
     sfx(h.lens ? 'tubeLens' : 'tubeSlam', h.hit ? 1 : 0);
   }
-  function endTubes() { TB.on = false; TB.list.forEach(h => { if (h.state === 'hang') { h.state = 'up'; h.hitT = nowT; } }); if (!TB.orbit && laneC != null) laneTo = LANE_HOME; TB.orbit = false; }
+  function endTubes() {
+    TB.on = false; TB.list.forEach(h => { if (h.state === 'hang') { h.state = 'up'; h.hitT = nowT; } });
+    if (!TB.orbit && laneC != null) laneTo = LANE_HOME;
+    if (TB.pinned) { ctx.bot.goTo(null); TB.pinned = false; }
+    TB.orbit = false;
+  }
   function endWall() { WL.on = false; WL.end = ''; if (WL.held) { ctx.bot.goTo(null); WL.held = false; } else if (laneC != null) laneTo = LANE_HOME; }
   function pressureEvent(n, d, t) {
     if (n === 'windup' && d.kind === 'tubes') {
       TB.on = true; TB.t0 = t; TB.n = d.n || 6; TB.every = (d.every || 1000) / 1000; TB.list = TB.list.filter(h => h.state !== 'hang'); TB.endAt = 0;
+      TB.ids = new Map(); TB.nextI = 0; TB.left = new Map(); TB.crash = false;
       laneC = laneC == null ? clamp(art.x, -10, 13) : laneC;
-      // the bot circles the boss while the tubes come down (sb-bots.js orbit); without it, it sweeps across the front
-      TB.orbit = !!(ctx.bot && ctx.bot.orbit) && !!ctx.bot.orbit({ dir: art.x > 0 ? -1 : 1, secs: d.ms / 1000 + 0.6, arc: 2.5, fire: true });
+      // the bot circles the boss while the tubes come down (sb-bots.js orbit): across the front of the tower and round to
+      // the far side, higher than it flies in the lane so the camera sees the floor round it; without it, it sweeps across the front
+      TB.orbit = !!(ctx.bot && ctx.bot.orbit) && !!ctx.bot.orbit({ dir: art.x > 0 ? -1 : 1, secs: d.ms / 1000 + 0.4, arc: 1.85, lift: 3.4, fire: true });
       if (TB.orbit) laneTo = null;
-      if (shots.slam) { shots.slam.len = d.ms / 1000 + 2.4; ctx.want('slam'); }
+      // the camera: a wide of the hatches opening, then it chases the bot round the tower until the charge lands
+      if (shots.slam) { shots.slam.parts[1].len = d.ms / 1000 + 1.5; ctx.want('slam'); camAskT = t; }
       sfx('servo', 0.6); screenRed = Math.max(screenRed, 0.6);
     }
     if (n === 'attack' && d.kind === 'tube') {
@@ -569,14 +730,19 @@ SuperModels.compiler = function (THREE, K, ctx) {
       dropTube(h, !!d.hit, t);
     }
     if (n === 'windup' && d.kind === 'crash') {
-      // the charge comes down as four tubes round the bot at once
-      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; const h = hatchAt(100 + k, { x: art.x + Math.cos(a) * 4.2, z: clamp(art.z + Math.sin(a) * 3.2, 11, 21), top: 8.5, s: 0.95 }, t); h.crash = true; }
-      eyeCharge = { t0: t, len: d.ms / 1000 };
+      // the charge comes down as four tubes round the bot at once; the bot holds still under them until it lands
+      ctx.bot.at(v5);
+      const cx = v5.x, cz = v5.z;
+      if (ctx.bot.goTo) { ctx.bot.goTo({ x: cx, z: cz, lift: 3 }); TB.pinned = true; }
+      // (two each side of the camera's line to the bot, so none of them hides it)
+      camFrame(v3, v4);
+      [1.05, 2.1, -1.05, -2.1].forEach((a, k) => { const fx = Math.cos(a), sx = Math.sin(a); const h = hatchAt(100 + k, { x: cx + (v3.x * fx + v4.x * sx) * 4.4, z: cz + (v3.z * fx + v4.z * sx) * 4.4, top: 9.5, s: 0.95 }, t); h.crash = true; });
+      eyeCharge = { t0: t, len: d.ms / 1000 }; TB.crash = true;
     }
     if ((n === 'block' || n === 'blockFail' || n === 'cancel') && d.attack === 'crash') {
       for (const h of TB.list.filter(x => x.crash && x.state === 'hang')) { if (n === 'cancel') { h.state = 'up'; h.hitT = t; } else { h.state = 'drop'; h.hitT = t; h.hit = n === 'blockFail'; } }
-      if (n !== 'cancel') { K.fx.shock(v1.copy(art).setY(0.15), n === 'blockFail' ? RED : C('#3ee6ff'), 1, 9, 0.6); headKbV += 3; }
-      eyeCharge = null; TB.endAt = t + 0.8;
+      if (n !== 'cancel') { ctx.bot.at(v5); K.fx.shock(v1.set(v5.x, 0.15, v5.z), n === 'blockFail' ? RED : C('#3ee6ff'), 1, 11, 0.6); headKbV += 3; sfx('tubeDrop'); }
+      eyeCharge = null; TB.endAt = t + 0.9;
     }
     if (n === 'windup' && d.kind === 'wall') {
       Object.assign(WL, { on: true, t0: t, len: d.ms / 1000, need: d.need || 4, left: d.need || 4, x: art.x, z: art.z, r: 4.8, hit: 0, end: '', endT: 0, f: 1, snapF: null });
@@ -601,13 +767,22 @@ SuperModels.compiler = function (THREE, K, ctx) {
   }
   let eyeCharge = null;
   let camAskT = -9;
+  // Art's bot's speed over the floor, smoothed (the chase camera leads it by this)
+  const botVel = new V(), botLast = new V();
+  let botSeen = false;
   function pressureUpdate(t, dt) {
+    if (dt > 0) {
+      ctx.bot.at(v5);
+      if (botSeen) { v4.copy(v5).sub(botLast).divideScalar(dt); v4.y = 0; if (v4.length() > 60) v4.set(0, 0, 0); botVel.lerp(v4, Math.min(1, dt * 8)); }
+      botLast.copy(v5); botSeen = true;
+    }
     // keep the boss's shot up while a tube slam or a wall runs longer than asked (Slow mo, a slow typist): asking again
     // while it plays changes nothing, and once it has ended the director takes it back
     if (t - camAskT > 1.2 && (TB.on || (WL.on && !WL.end))) {
       camAskT = t;
       if (WL.on && shots.trap) { shots.trap.len = Math.max(1.5, (1 - WL.f) * 0 + WL.f * WL.len + 1.2); ctx.want('trap'); }
-      else if (TB.on && shots.slam) { shots.slam.len = 2.5; ctx.want('slam'); }
+      // (the chase alone, never the opening wide again: while the slam shot plays the director turns this down)
+      else if (TB.on && !TB.crash && shots.slamChase) ctx.want('slamChase');
     }
     // the bot's lane: it sweeps across the front of the tower while the tubes come down, holds still in the cage,
     // and eases home after (never a jump: the lane moves at most 16 units a second)
@@ -628,16 +803,24 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     for (const h of TB.list) {
       h.a = Math.min(1, h.a + dt * 5);
-      if (h.state === 'hang') h.red = clamp((t - h.born) / 1.1, 0, 1);
-      if (h.state === 'aim') { const e = smooth((t - h.aimT) / 0.12); h.x = h.from.x + (art.x - h.from.x) * e; h.z = h.from.z + (art.z - h.from.z) * e; if (e >= 1) { h.state = 'drop'; h.hitT = t; } }
-      if (h.state === 'drop') { h.u = easeIn((t - h.hitT) / 0.085); if (h.u >= 1) tubeLand(h, t); }
-      if (h.state === 'stand' && t - h.hitT > 0.5) { h.state = 'up'; h.hitT = t; }
+      if (h.state === 'hang') {
+        h.red = clamp((t - h.born) / 0.5, 0, 1);
+        // the share of the DODGE word's time left (from the fight's snapshot, run on between snapshots)
+        const L = TB.left && TB.left.get(h.i);
+        h.f = L ? clamp((L.left - (t - L.at) * 1000) / L.total, 0, 1) : null;
+        if (h.lens) { const x = h.x, z = h.z; lensSpot(h, v3, v4); h.x = x + (h.x - x) * Math.min(1, dt * 6); h.z = z + (h.z - z) * Math.min(1, dt * 6); }
+      }
+      if (h.state === 'aim') { const e = smooth((t - h.aimT) / 0.12); h.x = h.from.x + (art.x - h.from.x) * e; h.z = h.from.z + (art.z - h.from.z) * e; if (e >= 1) { h.state = 'drop'; h.hitT = t; sfx('tubeDrop'); } }
+      // the drop: 0.14 s, fast enough to hit hard and long enough to be seen coming down
+      if (h.state === 'drop') { h.u = easeIn((t - h.hitT) / 0.14); if (h.u >= 1) tubeLand(h, t); }
+      if (h.state === 'stand' && t - h.hitT > 0.55) { h.state = 'up'; h.hitT = t; }
       if (h.state === 'up') { const e = clamp((t - h.hitT) / 0.35, 0, 1); h.u = Math.min(h.u, 1 - ease(e)); h.a = 1 - e; h.red = 0; if (e >= 1) h.gone = true; }
     }
     TB.list = TB.list.filter(h => !h.gone);
     if (!posed) {
-      PR.tubes = TB.list.map(h => ({ x: h.x, z: h.z, top: h.top + (1 - ease(h.a)) * 2, u: h.u, s: h.s * (0.4 + 0.6 * ease(h.a)), red: h.red * (h.state === 'hang' ? 1 : 0), hit: h.hit && h.state !== 'hang', flash: h.state === 'stand' ? Math.max(0, 1 - (t - h.hitT) * 3) : 0, cool: h.state === 'up' ? 1 : 0, spin: (h.born * 3 + t * 0.6) % 6.28 }));
+      PR.tubes = TB.list.map(h => ({ x: h.x, z: h.z, top: h.top + (1 - ease(h.a)) * 2, u: h.u, s: h.s * (0.4 + 0.6 * ease(h.a)), red: h.red * (h.state === 'hang' || h.state === 'aim' || h.state === 'drop' ? 1 : 0), f: h.state === 'hang' ? h.f : 0, drop: h.state === 'drop', hit: h.hit && h.state !== 'hang', flash: h.state === 'stand' ? Math.max(0, 1 - (t - h.hitT) * 3) : 0, cool: h.state === 'up' ? 1 : 0, spin: (h.born * 3 + t * 0.6) % 6.28 }));
     }
+    drawImpacts(t, dt);
     // the cage
     if (WL.on) {
       WL.x += (art.x - WL.x) * Math.min(1, dt * 3); WL.z += (art.z - WL.z) * Math.min(1, dt * 3);
@@ -677,19 +860,29 @@ SuperModels.compiler = function (THREE, K, ctx) {
   function finProps() {
     if (FT) return FT;
     FT = { exit: textPlane('> exit 0', '#e8fbff', 1.6), fatal: textPlane('FATAL: SIGKILL', '#ff5a6a', 2.2), code0: textPlane('exit code 0', '#e8fbff', 2.4) };
-    // the cursor: a tall I-beam of light with serifs, cyan glow round a white core
+    // the cursor sword (30 Nov 2026, Gid: "sword hilt looks like its on top? also maybe side of the body right side
+    // instead of head? i also cant see it as clearly"): the text cursor turned into a blade, held like a sword in the bot's
+    // right hand. The group's origin is the hand; +y runs up the blade. Hilt: a pommel, a grip and the cursor's serif as
+    // the crossguard; then a long white-hot blade with a point, in two cyan glows (bloom makes them a halo)
     const g = new THREE.Group(); g.visible = false; group.add(g);
-    const core = K.glow('#ffffff', 3.2), halo = K.glow('#7ff0ff', 1.4, { add: true, opacity: 0.55 });
-    const ibeam = (w, k) => G.merge([[bx(0.28 * w, 6, 0.28 * w)], [bx(1.9 * w, 0.3 * w, 0.3 * w), [0, 3, 0]], [bx(1.9 * w, 0.3 * w, 0.3 * w), [0, -3, 0]]]);
-    g.add(new THREE.Mesh(ibeam(1), core), new THREE.Mesh(ibeam(2.4), halo));
+    const core = K.glow('#ffffff', 2.2), halo = K.glow('#7ff0ff', 1.2, { add: true, opacity: 0.4 }), edge = K.glow('#3ee6ff', 1.6);
+    // the hilt: a dark metal grip and pommel (so it reads against the blade's light) under a lit crossguard
+    const hilt = new THREE.Group();
+    hilt.add(new THREE.Mesh(G.merge([[bx(0.46, 0.46, 0.46), [0, -0.85, 0]], [bx(0.3, 1.05, 0.3), [0, -0.2, 0]], [bx(0.42, 0.55, 0.48), [0, 0.45, 0]]]), armMat), new THREE.Mesh(bx(2.3, 0.26, 0.34).translate(0, 0.45, 0), K.glow('#7ff0ff', 1.3)));
+    const BL = 4.4, bladeGeo = (w, d) => G.merge([[bx(w, BL, d), [0, BL / 2, 0]], [K.own(new THREE.ConeGeometry(w * 0.72, 1.0, 4).rotateY(Math.PI / 4)), [0, BL + 0.5, 0]]]);
+    const blade = new THREE.Group(); blade.position.y = 0.62;
+    // a white core with cyan edges (a solid blade you can read as a shape) inside a thin glow
+    blade.add(new THREE.Mesh(bladeGeo(0.46, 0.12), edge), new THREE.Mesh(bladeGeo(0.3, 0.16), core), new THREE.Mesh(bladeGeo(0.8, 0.34), halo));
+    g.add(hilt, blade);
+    g.userData.blade = blade;
     FT.cursor = g;
     return FT;
   }
-  const FN = { on: false, t0: 0, beat: '', bt: 0, exitT: -9, fatalT: -9, code0T: -9, cursorT: -9, mergeT: -9, eyeDead: false, implodeT: -9, killT: -9, pipesGone: false, orb: null, core: new V() };
+  const FN = { heatT: -9, on: false, t0: 0, beat: '', bt: 0, exitT: -9, fatalT: -9, code0T: -9, cursorT: -9, mergeT: -9, eyeDead: false, implodeT: -9, killT: -9, pipesGone: false, orb: null, core: new V() };
   const finEye = out => eye.getWorldPosition(out);
   const elbowOf = (i, out) => out.copy(arms[i].elbow);
   function finReset() {
-    FN.on = false; FN.beat = ''; FN.eyeDead = false; FN.pipesGone = false; FN.implodeT = -9; FN.killT = -9; FN.exitT = FN.fatalT = FN.code0T = FN.cursorT = FN.mergeT = -9;
+    FN.on = false; FN.heatT = -9; FN.beat = ''; FN.eyeDead = false; FN.pipesGone = false; FN.implodeT = -9; FN.killT = -9; FN.exitT = FN.fatalT = FN.code0T = FN.cursorT = FN.mergeT = -9;
     if (FN.orb) { FN.orb.pop(); FN.orb = null; }
     if (FT) { for (const k of ['exit', 'fatal', 'code0']) FT[k].visible = false; FT.cursor.visible = false; }
     for (const a of arms) { a.cut = null; a.swingT = -9; a.grabT = -9; a.limp = 0; a.rod.visible = a.pist.visible = true; }
@@ -708,7 +901,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       K.fx.burst(L.elbow, 90, '#ffe0c0', { speed: 15, g: 10, life: 0.8, size: 0.32 }); K.fx.burst(L.elbow, 40, '#3ee6ff', { speed: 10, g: 6, life: 0.6, size: 0.3 });
       K.fx.shock(L.elbow, WHITE, 0.4, 6, 0.4, { flat: false, face: ctx.camPos }); K.fx.light(L.elbow, '#ffd0a0', 50, 5, 20);
     }
-    if (name === 'grab') { R.grabT = t; sfx('servo', 0.6); }
+    if (name === 'grab') { R.grabT = t; FN.heatT = t; sfx('servo', 0.6); }
     if (name === 'rip') {
       // the heat pipes on the right tear out of the rack and the head, and the right arm goes limp
       FN.pipesGone = true; if (pipesMesh) pipesMesh.visible = false;
@@ -760,16 +953,26 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const c0 = t - FN.code0T;
     FT.code0.visible = c0 >= 0 && FN.code0T > 0 && t - FN.implodeT < 0.6 + (FN.implodeT < 0 ? 99 : 0);
     if (FT.code0.visible) { FT.code0.position.set(T.x, T.y + 0.5, T.z + 1.6).add(tower.position); FT.code0.quaternion.copy(tower.quaternion); FT.code0.material.opacity = Math.min(1, c0 * 3) * (FN.implodeT > 0 ? Math.max(0, 1 - (t - FN.implodeT) * 2) : 1); }
-    // the cursor forms beside the bot, then folds into it as it runs up the screen
+    // the cursor sword forms in the bot's right hand, held out and up toward the eye, then folds into the bot as it runs
+    // up the screen
     const cu = t - FN.cursorT, mg = t - FN.mergeT;
     FT.cursor.visible = cu >= 0 && FN.cursorT > 0 && (FN.mergeT < FN.cursorT || mg < 0.35);
     if (FT.cursor.visible) {
-      ctx.artAim(v1);
-      const grow = ease(cu / 0.6), shrink = FN.mergeT > FN.cursorT && mg > 0 ? 1 - ease(mg / 0.35) : 1;
-      FT.cursor.position.copy(v1).add(v2.set(1.6 * shrink, 2.6 * shrink, 0));
-      FT.cursor.scale.set(0.6 + 0.4 * grow, grow * shrink + 0.001, 0.6 + 0.4 * grow);
-      FT.cursor.lookAt(ctx.camPos); FT.cursor.rotation.z = Math.sin(t * 2) * 0.05;
-      if (cu < 0.6 && Math.random() < dt * 60) K.fx.suck(FT.cursor.position, 3, 1, '#bff6ff', 0.35, 0.25);
+      ctx.artAim(v1); finEye(v2);
+      const fw = v3.copy(v2).sub(v1).setY(0).normalize(), rt = v4.set(-fw.z, 0, fw.x);
+      const grow = ease(cu / 0.5), shrink = FN.mergeT > FN.cursorT && mg > 0 ? 1 - ease(mg / 0.35) : 1;
+      // the hand: out to the right of the body and a little forward; the blade forward and up (a guard raised at the eye)
+      FT.cursor.position.copy(v1).addScaledVector(rt, 1.25).addScaledVector(fw, 0.35).add(v5.set(0, -0.35, 0));
+      const lift = 0.62 + Math.sin(t * 2.2) * 0.03;
+      v5.copy(fw).multiplyScalar(Math.cos(lift)).addScaledVector(rt, 0.12); v5.y = Math.sin(lift); v5.normalize();
+      FT.cursor.quaternion.setFromUnitVectors(v2.set(0, 1, 0), v5);
+      FT.cursor.scale.setScalar(Math.max(0.001, shrink));
+      FT.cursor.userData.blade.scale.set(1, Math.max(0.001, grow), 1);
+      // light gathering into the blade as it forms, then a few sparks off its edge
+      FT.cursor.getWorldPosition(v2).addScaledVector(v5, 0.62 + 2.4 * grow);
+      if (cu < 0.5 && Math.random() < dt * 70) K.fx.suck(v2, 3.2, 1, '#bff6ff', 0.35, 0.28);
+      else if (Math.random() < dt * 14) K.fx.burst(v2.addScaledVector(v5, rnd(-2, 2.2)), 2, '#bff6ff', { speed: 2, g: -1, life: 0.5, size: 0.22 });
+      K.fx.light(v2, '#bff6ff', 10, 2, 10);
     }
     // the implosion: the core shines, the tower is pulled in toward it, then the kill takes over
     if (FN.implodeT > 0 && !dead) {
@@ -799,8 +1002,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
         { at: 1.3, name: 'cutArm', sfx: 'finCut', stop: 130, shake: 0.6, flash: 0.5, cutin: { ms: 300, color: '#bff6ff' }, bot: { move: 'slash', to: pt(out => elbowOf(0, out)), end: pt(out => elbowOf(0, out).add(v4.set(-4, 3, 4))), len: 0.3 } },
         { at: 2.2, name: 'grab', cam: 'cxRip', bot: { move: 'dash', to: pt(out => out.set(T.x + 12.5, T.y + T.h / 2 + 4, T.z + 2)), len: 0.45 } },
         { at: 2.75, name: 'rip', sfx: 'finRip', shake: 0.55, stop: 90, bot: { move: 'tackle', to: pt(out => out.set(T.x + 13, T.y + T.h / 2 + 4.6, T.z - 1.5)), len: 0.4 } },
-        { at: 3.45, name: 'land', cam: 'cxBlade', bot: { move: 'land', to: pt(out => out.set(T.x + 6, 3, T.z + 17)), len: 0.5 } },
-        { at: 3.9, name: 'blade', sfx: 'finBlade', slow: [0.6, 0.7], bot: { move: 'turn', len: 0.4 } },
+        { at: 3.45, name: 'land', bot: { move: 'land', to: pt(out => out.set(T.x + 6, 3, T.z + 17)), len: 0.5 } },
+        { at: 3.9, name: 'blade', cam: 'cxBlade', sfx: 'finBlade', slow: [0.6, 0.7], bot: { move: 'turn', len: 0.4 } },
         { at: 5.0, name: 'climb', sfx: 'finFatal', cam: 'cxClimb', bot: { move: 'dash', to: pt(out => out.set(T.x + 1, T.y - T.h / 2 + 1, T.z + 4.5)), len: 0.3 } },
         { at: 5.4, name: 'climb2', bot: { move: 'dash', to: pt(out => finEye(out).add(v4.set(0.5, -1.5, 5))), len: 0.35 } },
         { at: 5.85, name: 'stab', sfx: 'finStab', cam: 'cxEye', stop: 170, flash: 1, shake: 0.85, cutin: { ms: 420, color: '#ffffff' }, slow: [0.5, 0.8], bot: { move: 'slash', to: pt(out => finEye(out)), end: pt(out => finEye(out).add(v4.set(-3, 4, 6))), len: 0.25 } },
@@ -815,13 +1018,14 @@ SuperModels.compiler = function (THREE, K, ctx) {
         // side on to the left arm as it swings down and comes off
         cxArm: { fov: 40, pose: (c, out) => { out.pos.set(T.x - 27 + c.e * 1.5, 7.5, T.z + 17); out.look.set(T.x - 13, 8.5, T.z + 4); } },
         // three-quarters on the right rack, where the pipes come out
-        cxRip: { fov: 44, pose: (c, out) => { out.pos.set(T.x + 27 - c.e, 18, T.z + 27); out.look.set(T.x + 11, 19.5, T.z - 1); } },
-        // low in front of the bot, looking back at it as the cursor forms
-        cxBlade: { fov: 42, omega: 5, pose: (c, out) => { FB2.copy(c.focus).sub(c.bot).setY(0).normalize(); out.pos.copy(c.bot).addScaledVector(FB2, 6.5 - c.e * 0.8).add(v5.set(FB2.z * 3, -1.2, -FB2.x * 3)); out.look.copy(c.bot).setY(c.bot.y + 1.2); } },
+        cxRip: { fov: 48, pose: (c, out) => { out.pos.set(T.x + 25 - c.e * 1.2, 15.5, T.z + 25 - c.e); out.look.set(T.x + 8.5, 18, T.z); } },
+        // the draw: over the bot's right shoulder, close and low, the sword in its right hand pointing up at the eye
+        // (from where the bot lands, so the camera holds still while it comes down)
+        cxBlade: { fov: 42, pose: (c, out) => { v4.set(T.x + 6, 3, T.z + 17); FB2.copy(c.focus).sub(v4).setY(0).normalize(); out.pos.copy(v4).addScaledVector(FB2, -1.4 + c.e * 0.4).add(v5.set(-FB2.z * 9.5, 1.0, FB2.x * 9.5)); out.look.copy(v4).addScaledVector(FB2, -0.6).add(v5.set(0, 1.9, 0)); } },
         // wide and high on the screen as the bot runs up it and the lines turn FATAL
         cxClimb: { fov: 46, pose: (c, out) => { out.pos.set(T.x + 7 - c.e * 2, 15, T.z + 36 - c.e * 2); out.look.set(T.x, T.y + 1, T.z); } },
         // close under the eye for the stab
-        cxEye: { fov: 36, pose: (c, out) => { finEye(v4); out.pos.copy(v4).add(v5.set(6 - c.e * 1.2, -3.5, 12 - c.e)); out.look.copy(v4); } },
+        cxEye: { fov: 38, pose: (c, out) => { finEye(v4); out.pos.copy(v4).add(v5.set(4.6 - c.e * 1.0, -2.6, 8.2 - c.e * 0.8)); out.look.copy(v4).y -= 0.6; } },
         // wide as it decompiles and implodes, pushing in slowly
         cxWide: { fov: 48, pose: (c, out) => { out.pos.set(T.x - 9 + c.e * 1.4, 9 + c.e * 0.4, T.z + 44 - c.e * 2.2); out.look.set(T.x, 12, T.z); } },
         // the detonation, wide and low
@@ -992,6 +1196,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // from the kind and the total, which stays the same for as long as the word is lit.
   let lineMode = false, lastFate = null, nowT = 0, forkIds = new Set();
   function apply(s) {
+    // the tube slam's DODGE words in the order they came: word n belongs to tube n
+    if (TB.on && TB.ids && s && s.targets) {
+      for (const x of s.targets.filter(x => x.kind === 'packet' && x.attack === 'tube').sort((a, b) => parseInt(a.id.slice(1)) - parseInt(b.id.slice(1)))) {
+        if (!TB.ids.has(x.id)) TB.ids.set(x.id, TB.nextI++);
+        if (x.left != null && x.total) TB.left.set(TB.ids.get(x.id), { left: x.left, total: x.total, at: nowT });
+      }
+    }
     WL.snapF = s && s.b && s.b.wall && s.b.wall.total ? s.b.wall.ms / s.b.wall.total : null;
     lineOrder.length = 0;
     forkIds = new Set(s && s.targets ? s.targets.filter(x => x.kind === 'packet' && x.attack === 'fork').map(x => x.id) : []);
@@ -1041,8 +1252,11 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     sinkMat.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(0.6 + hot * 1.4 + Math.sin(t * 3) * 0.2 * hot);
     sinkMat.userData.u.uHeat.value = Math.max(sinkMat.userData.u.uHeat.value, hot * (0.35 + Math.sin(t * 2.3) * 0.08));
-    pipeMat.userData.u.uSeam.value.set('#ff9a4d').multiplyScalar(0.7 + hot * 0.8 + Math.sin(t * 1.7) * 0.15);
-    pipeMat.userData.u.uHeat.value = dead ? smooth((deadT - 0.1) / 1.1) : hot * 0.25;
+    // the finisher's grab: the pipes run white-hot in the bot's hands before they tear out
+    const grabHeat = FN.heatT > 0 ? smooth((t - FN.heatT) / 0.35) : 0;
+    pipeMat.userData.u.uSeam.value.set('#ff9a4d').multiplyScalar(0.7 + hot * 0.8 + Math.sin(t * 1.7) * 0.15 + grabHeat * 3);
+    pipeMat.userData.u.uHeat.value = dead ? smooth((deadT - 0.1) / 1.1) : Math.max(hot * 0.25, grabHeat * 0.9);
+    if (grabHeat > 0 && !FN.pipesGone) { v1.set(T.x + 12, T.y + T.h / 2 + 4.4, T.z - 1.6).add(tower.position); K.fx.light(v1, '#ffb070', 45, 1.5, 26); if (Math.random() < dt * 40) K.fx.burst(v1, 3, '#ffc080', { speed: 6, g: 8, life: 0.5, size: 0.24 }); }
     const flick = finishing ? Math.sin(t * 23) * 0.8 : 0;
     // while an attack winds up at Art the trim and the screen's edge pulse red, faster as it closes in
     const warnU = stack ? clamp((t - stack.t0) / stack.len, 0, 1) : laser && !laser.fired ? clamp((t - laser.t0) / laser.len, 0, 1) : 0;
@@ -1462,10 +1676,33 @@ SuperModels.compiler = function (THREE, K, ctx) {
 
   // ---------- its own broadcast shots (sb-cam.js plays them in place of the stock intro, phase and kill) ----------
   const E = () => eye.getWorldPosition(v5);
+  // the chase: the camera rides outside the bot's circle, swung a little toward the front of the tower so the screen
+  // stays in view, 19 units from the bot and 13.5 up, looking down past it at the tower's foot: the bot sits in the
+  // middle of the frame with the floor round it (the landing marks) above the word line. The bot flies fast on its
+  // circle (up to 15 units a second), so the camera aims where it will be when the spring has caught up: no lag, and
+  // it never leaves the frame (Gid, 30 Nov 2026: "camera lost track of the bot as it was travelling to the left")
+  const chB = new V(), chF = new V(), chOut = new V();
+  const CH_W = 7;
+  function chasePose(c, out) {
+    ctx.bot.at(chB);
+    chB.addScaledVector(botVel, 2 / CH_W); chB.y = 5.5;
+    const f = subjects.body, ab = Math.atan2(chB.x - f.x, chB.z - (f.z + 1));
+    const ac = clamp(ab * 0.6, -0.8, 0.8);
+    chOut.set(Math.sin(ac), 0, Math.cos(ac));
+    out.pos.set(chB.x + chOut.x * 19, 13.5, chB.z + chOut.z * 19);
+    chF.set(f.x, 3, f.z);
+    out.look.copy(chB).lerp(chF, 0.25); out.look.y = 3;
+  }
   const shots = {
-    // the tube slam: high and wide over the front of the arena, so the bot's sweep and every tube read; it plays while
-    // the DODGE words are lit (they are on the word line, which no shot can cover), and the HP bars stay clear of the tower
-    slam: { pri: 3, duringThreat: true, anySide: true, len: 8, fov: 40, pose: (c, out) => { out.pos.set(2 + Math.sin(c.t * 0.25) * 1.2, 12.5 - c.u * 0.6, 45 - c.u * 2.5); out.look.set(3, 7, 8); } },
+    // the tube slam (30 Nov 2026, Gid: "the tubes and the bot are small and dark at that distance, the slams barely
+    // register"): a wide from high over the front as the hatches open, then a hard cut to a chase that rides with Art's
+    // bot round the tower, high enough to see the landing marks round it, the tower behind. Both play while the DODGE
+    // words are lit: they are on the word line, which no shot covers, and the chase keeps the bot and its marks in frame.
+    slam: { pri: 3, duringThreat: true, anySide: true, parts: [
+      { len: 1.2, cut: 1, fov: 50, pose: (c, out) => { out.pos.set(12 - c.u * 1.5, 17 - c.u * 0.8, 43 - c.u * 2.5); out.look.set(1, 7, 2); } },
+      { len: 8, cut: 1, fov: 50, omega: CH_W, pose: (c, out) => chasePose(c, out) },
+    ] },
+    slamChase: { pri: 3, duringThreat: true, anySide: true, len: 2.5, fov: 50, omega: CH_W, pose: (c, out) => chasePose(c, out) },
     // the wall trap: low behind and left of the cage, so the cage sits right of the screen (the code panel never covers
     // it) and the tower's top stays under the HP bars
     trap: { pri: 3, duringThreat: true, anySide: true, len: 5, fov: 52, pose: (c, out) => { const x = WL.x || art.x, z = WL.z || art.z; out.pos.set(x - 9 + c.u * 1.2, 7, z + 18 - c.u * 2); out.look.set(x - 1.5, 6, z - 8); } },
