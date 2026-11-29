@@ -849,11 +849,12 @@ window.SuperScene = (() => {
 
     // ---------- the finisher (29 Nov 2026), the interface is at the top of this file ----------
     let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {};
-    const CEL = 2.8;   // the celebration, before the page shows the summary
+    const CEL = 2.3;   // the celebration, before the page shows the summary
     const finCtx = { bot: new V(), focus: new V(), at: (k, out) => worldOf(k, out), sub: k => (model && model.subj ? model.subj()[k] : null) };
     const cutEl = document.createElement('div'); cutEl.className = 'sb-cutin'; cutEl.hidden = true; cutEl.setAttribute('aria-hidden', 'true');
     const stampEl = document.createElement('div'); stampEl.className = 'sb-defeat'; stampEl.hidden = true;
-    host.append(cutEl, stampEl);
+    const cineEl = document.createElement('div'); cineEl.className = 'sb-cine'; cineEl.setAttribute('aria-hidden', 'true');
+    host.append(cineEl, cutEl, stampEl);
     const pt = x => (x == null ? null : x.isVector3 ? x.clone() : typeof x === 'function' ? x(new V()) : worldOf(x, new V()));
     const music = (fn, a) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a); } catch (e) {} };
     // the stock finisher, for a boss without its own: Art's bot dashes in and strikes, and the old death plays
@@ -893,7 +894,7 @@ window.SuperScene = (() => {
       juice.stop(ms);
       cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
       cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
-      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.9) saturate(0.25) brightness(1.15)';
+      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.6) saturate(0.3)';
       clearTimeout(cutin.t);
       cutin.t = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove('on'); renderer.domElement.style.filter = ''; }, ms * (window.__sbHold || 1));
     }
@@ -916,15 +917,17 @@ window.SuperScene = (() => {
     function celebrate() {
       fin.cel = clock.t;
       const f = model && model.focus ? model.focus : anchors.core;
-      if (bots) bots.finMove({ move: 'victory', to: new V(f.x * 0.3 + (model && model.botLane ? (model.botLane[0] + model.botLane[1]) / 2 : 0), 3.6 + (bots ? 0 : 0), Math.max(f.z + 17, 11)), len: 1.3 });
-      if (cam.cut('finParty')) fin.camOn = true;
+      const spot = new V(f.x * 0.3 + (model && model.botLane ? (model.botLane[0] + model.botLane[1]) / 2 : 0), 3.6, Math.max(f.z + 17, 11));
+      if (bots) bots.finMove({ move: 'victory', to: spot, len: 1.1 });
+      if (cam.cut('finParty', spot)) fin.camOn = true;
       finSlowK = 1;
       if (!fin.end) music('victory');
       mctx.sfx('cheer');
       // confetti and light over the bot
-      const at = new V(f.x * 0.3, 9, Math.max(f.z + 14, 9));
+      const at = new V(spot.x, spot.y + 5, spot.z + 2);
       const cols = ['#ffd84a', '#3ee6ff', '#39ff88', '#ff4da6', '#ffffff'];
-      for (let k = 0; k < 6; k++) after(k * 0.14, () => K.fx.burst(v4.copy(at).add(v1.set(rnd(-6, 6), rnd(0, 3), rnd(-3, 3))), 46, cols[k % cols.length], { speed: 9, up: 5, g: 4, life: 2.4, size: 0.34, drag: 1.2 }));
+      // confetti and light: bursts over the bot's spot for a second and a half, falling slowly past the camera
+      for (let k = 0; k < 12; k++) after(k * 0.13, () => K.fx.burst(v4.copy(at).add(v1.set(rnd(-7, 7), rnd(-1, 3), rnd(-2, 4))), 40, cols[k % cols.length], { speed: 7, up: 4, g: 3, life: 2.6, size: 0.36, drag: 1.4 }));
       if (canFlash()) flashAmt = Math.max(flashAmt, 0.5);
       wave(v1.copy(at).setY(0.2), C('#ffd84a'), 1, 18, 0.9);
       stampEl.innerHTML = `<b>${(B && B.name) || ''}</b><span>Defeated</span>`;
@@ -940,6 +943,7 @@ window.SuperScene = (() => {
     // the streamer skips to the celebration (the page allows it once he has seen this boss's finisher)
     function skip() {
       if (!fin || fin.cel) return false;
+      fin.skipped = true;
       const bs = fin.sc.beats;
       while (fin.i < bs.length) { const i = fin.i++; fire(bs[i], i, true); }
       if (!dead) finKill(clock.t);
@@ -975,6 +979,16 @@ window.SuperScene = (() => {
       overlayHit = true;
     }
 
+    // tests (tools/superboss/rec_finish.py): where Art's bot is on screen on every rendered frame, the shot, and whether
+    // it is off the screen or under the chat and camera slot (window.__sbTrack, an array the test sets)
+    function track() {
+      bots.aim(v1); v2.copy(v1).applyMatrix4(camera.matrixWorldInverse); v3.copy(v1).project(camera);
+      const on = v2.z < 0 && Math.abs(v3.x) <= 1 && Math.abs(v3.y) <= 1;
+      const w = host.clientWidth, h = host.clientHeight, px = (v3.x * 0.5 + 0.5) * w, py = (-v3.y * 0.5 + 0.5) * h;
+      const ov = on && ovRects.some(r => px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1);
+      const pth = bots.path ? bots.path() : null;
+      window.__sbTrack.push({ t: performance.now(), on, ov, x: +v3.x.toFixed(3), y: +v3.y.toFixed(3), shot: fin && fin.camOn ? 'fin:' + cam.scripted() : cam.shot(), path: pth ? pth.kind : '' });
+    }
     // things that happen a moment later on the scene's clock (it slows and stops with the hit feel)
     const laters = [];
     const after = (secs, fn) => { if (secs <= 0) fn(); else laters.push({ at: clock.t + secs, fn }); };
@@ -1045,6 +1059,7 @@ window.SuperScene = (() => {
       camera.position.x += Math.sin(nowMs * 0.041) * sh;
       camera.position.y += Math.sin(nowMs * 0.037 + 1) * sh * 0.7 + kick * 0.15 * shakeK();
       if (bots) { camera.updateMatrixWorld(); bots.labels(camera); }
+      if (window.__sbTrack && bots && !debugCam) track(nowMs);
       if (debugCam) { camera.position.copy(debugCam.p); camera.lookAt(debugCam.l); if (camera.fov !== debugCam.f) { camera.fov = debugCam.f; camera.updateProjectionMatrix(); } }
       // post
       tintAmt = Math.max(0, tintAmt - rdt * 1.6); post.uniforms.uTintAmt.value = Math.max(tintAmt, enraged ? 0.22 + Math.sin(nowMs / 300) * 0.06 : 0);
@@ -1108,7 +1123,7 @@ window.SuperScene = (() => {
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
-    return { cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
+    return { cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
   }
 
   return { mount };

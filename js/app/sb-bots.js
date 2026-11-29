@@ -170,10 +170,10 @@ window.SuperBots = (() => {
     let bodyH = 2.3;
     const blade = (() => {
       const g = new THREE.Group(); g.visible = false;
-      const coreM = own(new THREE.MeshBasicMaterial({ color: C('#e8fbff', 3), toneMapped: false }));
+      const coreM = own(new THREE.MeshBasicMaterial({ color: C('#e8fbff', 2.2), toneMapped: false }));
       const glowM = own(new THREE.MeshBasicMaterial({ color: C('#3ee6ff', 1.6), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      const edge = own(new THREE.BoxGeometry(0.1, 5.2, 0.34).translate(0, 3.0, 0));
-      const halo = own(new THREE.BoxGeometry(0.34, 5.6, 0.7).translate(0, 3.0, 0));
+      const edge = own(new THREE.BoxGeometry(0.07, 5.2, 0.26).translate(0, 3.0, 0));
+      const halo = own(new THREE.BoxGeometry(0.22, 5.5, 0.42).translate(0, 3.0, 0));
       const tip = own(new THREE.ConeGeometry(0.2, 0.9, 4).translate(0, 6.05, 0));
       const hilt = own(new THREE.CylinderGeometry(0.16, 0.2, 0.9, 8).translate(0, 0.1, 0));
       const guard = own(new THREE.BoxGeometry(1.0, 0.14, 0.3).translate(0, 0.5, 0));
@@ -189,6 +189,8 @@ window.SuperBots = (() => {
     function finStart() {
       fin = { mv: null, yaw: M.yaw };
       path = null; chase = null; mode = 'fin'; weaveQ = null;
+      // the viewers' bots fly off so the finisher has the stage to itself
+      allies.forEach(leave);
       if (bot) bodyH = bodyAt(v3).y - M.lift;
     }
     function finMove(sp) {
@@ -233,11 +235,11 @@ window.SuperBots = (() => {
         if (u >= 0.62 && !mv.hit) {
           mv.hit = true; faceVecs(M.yaw);
           const from = bot ? bot.muzzle(new V()) : bodyAt(new V());
-          K.fx.beam(from, mv.to, '#bff6ff', 1.6, 0.5, { grow: 0.05 });
-          K.fx.beam(from, mv.to, '#3ee6ff', 3.2, 0.42, { grow: 0.05 });
-          K.fx.burst(mv.to, 90, '#bff6ff', { speed: 16, g: 6, life: 0.8, size: 0.4 });
-          K.fx.shock(mv.to, C('#3ee6ff'), 0.6, 9, 0.6, { flat: false, face: cam.p });
-          K.fx.light(mv.to, '#9feaff', 90, 8);
+          K.fx.beam(from, mv.to, '#bff6ff', 0.9, 0.5, { grow: 0.05 });
+          K.fx.beam(from, mv.to, '#3ee6ff', 1.8, 0.42, { grow: 0.05 });
+          K.fx.burst(mv.to, 55, '#bff6ff', { speed: 16, g: 6, life: 0.8, size: 0.3 });
+          K.fx.shock(mv.to, C('#3ee6ff'), 0.5, 5, 0.45, { flat: false, face: cam.p });
+          K.fx.light(mv.to, '#9feaff', 50, 8);
           bot && bot.attack(3);
           jink(-fwd.x * 3, -fwd.z * 3, 0.5);
         }
@@ -315,7 +317,7 @@ window.SuperBots = (() => {
       blade.g.rotateZ(0.5 - swing * 2.6);
       blade.g.rotateX(0.35 + swing * 0.9);
       blade.len.scale.set(1, Math.max(0.02, bladeK), 1);
-      blade.glowM.opacity = 0.45 + Math.sin(t * 23) * 0.08 + swing * 0.3;
+      blade.glowM.opacity = 0.3 + Math.sin(t * 23) * 0.06 + swing * 0.2;
       if (Math.random() < dt * 30 * bladeK) { blade.len.getWorldPosition(v2); K.fx.spark(v2.addScaledVector(v1.set(0, 1, 0).applyQuaternion(blade.g.quaternion), rnd(0.5, 6) * bladeK), v1.set(rnd(-0.3, 0.3), rnd(0.2, 1.2), rnd(-0.3, 0.3)), C('#bff6ff', 1.3), { size: 0.18, end: 0.02, life: 0.4, drag: 1 }); }
     }
 
@@ -617,7 +619,7 @@ window.SuperBots = (() => {
         M.liftV += ((gl - M.lift) * w * w - 2 * z * w * M.liftV) * dt;
         M.p.x += M.v.x * dt; M.p.z += M.v.z * dt; M.lift += M.liftV * dt;
         // the push off the stream overlays (the chat and camera slot): the scene says which way is clear
-        if (o.clear) { const cl = o.clear(); if (cl) { M.v.x += cl.x * dt; M.v.z += cl.z * dt; } }
+        if (o.clear) { const cl = o.clear(); if (cl) { M.v.x += cl.x * dt; M.v.z += cl.z * dt; if (!path && !goal2 && !chase) { M.goal.x += cl.x * dt * 0.5; M.goal.z += cl.z * dt * 0.5; } } }
         // the walls of its patch: soft, so a knock-back slides along them (not while it's out on a run or an orbit)
         const ln = o.lane && o.lane(), xl = ln ? ln[0] - 1.5 : -ZONE.x, xh = ln ? ln[1] + 1.5 : ZONE.x;
         if (!pin && !freeFly && (M.p.x < xl || M.p.x > xh)) { M.p.x = clamp(M.p.x, xl, xh); M.v.x *= -0.3; }
@@ -749,6 +751,7 @@ window.SuperBots = (() => {
         return secs; },
       goTo: p => { goal2 = p ? { x: p.x, z: p.z, lift: p.lift } : null; },
       finisher: on => { if (on) finStart(); else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
+      run: (q = 0.9) => { o.focus(foc); startRun(q); },   // test hook: a run now
       finMove, path: () => (path ? { kind: path.kind, side: path.side, deep: path.deep, capped: !!path.capped, back: path.backAt != null } : null),
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },

@@ -8,6 +8,8 @@
 // The duck lowers the music under stingers, alerts and big spells, and under the streamer's
 // voice when he turns on "Duck music under my mic" (the mic is measured, never played).
 //   SuperAudio.bed(bossId, phase)   SuperAudio.enrage()   SuperAudio.victory()   SuperAudio.defeat()
+//   SuperAudio.finisher(bossId)     the last key (29 Nov 2026): the battle bed cuts and a finisher cue made in code plays
+//                                   (drums that speed up under a rising drone, about 9 s); victory() ends it with the sting
 //   SuperAudio.play(name, arg)      SuperAudio.duck(level, secs)   SuperAudio.mic(stream | null)
 //   SuperAudio.setVol({ music, sfx }) and .vol()     SuperAudio.setOn(on)   SuperAudio.stop()
 //   SuperAudio.combat()  -> { ac, bus } for Combat.Audio
@@ -26,12 +28,13 @@ window.SuperAudio = (() => {
     count: 9, support: 1.8, chaos: 2.2, hype: 0.8, phase: 0.75, enrage: 1.1, finish: 0.7, win: 0.8, lose: 0.75,
     snap: 2.2, roar: 1.0, slam: 1.0, splash: 1.1, boom: 0.9, assemble: 1.6, launch: 1.4, thunder: 0.9, dive: 1.2, plates: 1.6, spit: 1.6, pop: 1.6,
     pickup: 1.4, whoosh: 1.2, powerup: 1.0, ally: 2.2,
+    stagger: 0.8, finCue: 5, finCharge: 1.0, finBlast: 0.8, finTackle: 1.0, finImpact: 0.8, bladeOn: 1.2, slashCut: 1.1, neckSlide: 1.0, cheer: 1.3, lunge: 1.0,
     windupSlam: 1.0, windupLaser: 1.2, windupBreach: 1.2, counter: 1.4, key: 8,
     boot: 1.2, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
     levRush: 0.9, levCoil: 0.9, levSpike: 1.0, levUnzip: 1.0, levShock: 0.9,
   };
-  const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count']);
+  const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count', 'stagger']);
   let ac = null, master, limiter, outG, musicBus, duckG, sfxBus, stingBus;
   let on = true, want = null, cur = null, token = 0, live = null;
   let vol = { music: 0.8, sfx: 0.9 };
@@ -117,11 +120,25 @@ window.SuperAudio = (() => {
   function stopMusic(s = 0.5) { token++; if (cur && ac) fade(cur, s); cur = null; }
   function enrage() { track('wb-enrage'); }
   async function victory() {
-    want = null; stopMusic(0.6); play('win');
+    want = null; stopMusic(0.6); endCue(0.8); play('win');
     if (!on) return;
     try { const buf = await load('wb-win'); if (!on) return; const src = ac.createBufferSource(); src.buffer = buf; const g = ac.createGain(); g.gain.value = 1; src.connect(g).connect(duckG); src.start(ac.currentTime + 0.7); } catch (e) {}
   }
   function defeat() { want = null; stopMusic(1.2); play('lose'); }
+  // the finisher: the bed cuts hard and the cue (a voice below, on the music bus so the music slider sets it) takes over
+  let cueG = null;
+  function finisher() {
+    want = null; stopMusic(0.2);
+    if (!on) return;
+    try {
+      ctx(); live ||= kit(ac);
+      if (cueG) { try { cueG.gain.setTargetAtTime(0, ac.currentTime, 0.05); } catch (e) {} }
+      cueG = ac.createGain(); cueG.connect(musicBus);
+      live.set(cueG, 'finCue');
+      live.voices.finCue(ac.currentTime + 0.02);
+    } catch (e) {}
+  }
+  function endCue(s = 0.6) { if (cueG && ac) { try { cueG.gain.setTargetAtTime(0.0001, ac.currentTime, s / 3); } catch (e) {} cueG = null; } }
 
   // ---------- ducking ----------
   let evDuck = 1, evUntil = 0, voiceDuck = 1, micTimer = 0, micNode = null;
@@ -303,6 +320,33 @@ window.SuperAudio = (() => {
       enrage(t) { [0, 0.3, 0.6, 0.9].forEach((w, i) => tone(t + w, 'square', i % 2 ? 622 : 830, i % 2 ? 622 : 830, 0.24, 0.12)); tone(t, 'sawtooth', 70, 35, 1.4, 0.3, 0.1); },
       finish(t) { hiss(t, 1.6, 400, 0.6, 0.3, 'bandpass', 1.4, 6000); tone(t, 'sawtooth', 110, 880, 1.6, 0.12, 1.4); tone(t + 1.6, 'sine', 80, 40, 0.5, 0.5); },
       win(t) { tone(t, 'sine', 70, 28, 1.6, 0.8); hiss(t, 1.2, 1400, 0.5, 0.5, 'lowpass', 0.01, 80); chord(t + 0.15, [392, 494, 587, 784, 988], 'triangle', 1.2, 0.09, 0.07); },
+      // ---------- the end of a fight (29 Nov 2026) ----------
+      // the stagger: a heavy hit and the boss's armour groaning as it buckles
+      stagger(t) { tone(t, 'sine', 72, 26, 1.4, 0.9); hiss(t, 0.9, 900, 0.5, 0.6, 'lowpass', 0.004, 70); tone(t + 0.05, 'sawtooth', 210, 96, 1.1, 0.12, 0.08); tone(t + 0.05, 'sawtooth', 214, 92, 1.1, 0.1, 0.08); hiss(t, 0.25, 5200, 0.7, 0.25, 'highpass'); [0.35, 0.55, 0.8].forEach((w, i) => hiss(t + w, 0.12, 300 + i * 150, 4, 0.18, 'bandpass', 0.01)); },
+      // the finisher cue: taiko-style drums that speed up under a rising drone and a dark chord, about 9 s
+      finCue(t) {
+        const L = 9;
+        [55, 55.6, 82.4].forEach((f, i) => { const o2 = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o2.type = 'sawtooth'; o2.frequency.value = f; fl.type = 'lowpass'; fl.Q.value = 2; fl.frequency.setValueAtTime(160, t); fl.frequency.exponentialRampToValueAtTime(1600, t + L * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(i === 2 ? 0.05 : 0.08, t + 1.2); g.gain.setValueAtTime(i === 2 ? 0.05 : 0.08, t + L - 1); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o2.connect(fl).connect(g).connect(out); o2.start(t); o2.stop(t + L + 0.1); });
+        [110, 130.8, 164.8, 220].forEach((f, i) => { const o2 = c.createOscillator(), g = c.createGain(); o2.type = 'triangle'; o2.frequency.value = f; g.gain.setValueAtTime(0.0001, t + 2); g.gain.exponentialRampToValueAtTime(0.035 - i * 0.005, t + 4.5); g.gain.setValueAtTime(0.035 - i * 0.005, t + L - 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o2.connect(g).connect(out); o2.start(t + 2); o2.stop(t + L + 0.1); });
+        let w = 0, gap = 0.62;
+        while (w < L - 1.6) { tone(t + w, 'sine', 96, 38, 0.42, 0.55); hiss(t + w, 0.09, 700, 1, 0.16, 'bandpass'); if (gap < 0.4) tone(t + w + gap / 2, 'sine', 140, 60, 0.2, 0.25); w += gap; gap = Math.max(0.16, gap * 0.93); }
+        hiss(t + L - 3.2, 2.6, 400, 0.8, 0.12, 'bandpass', 2.4, 7000);
+        tone(t + L - 0.6, 'sine', 60, 24, 1.6, 0.9);
+      },
+      // the bot charging a blast, then the blast
+      finCharge(t, secs = 0.8) { const len = Math.max(0.3, secs); tone(t, 'sawtooth', 160, 1400, len, 0.07, len * 0.9); tone(t, 'sine', 320, 2400, len, 0.06, len * 0.9); hiss(t, len, 1200, 1.5, 0.12, 'bandpass', len * 0.9, 7000); },
+      finBlast(t) { tone(t, 'sawtooth', 900, 90, 0.5, 0.2); tone(t, 'sine', 120, 30, 0.9, 0.9); hiss(t, 0.6, 3000, 0.6, 0.6, 'lowpass', 0.002, 200); hiss(t, 0.12, 8000, 0.7, 0.35, 'highpass'); [0.08, 0.16, 0.26].forEach(w => hiss(t + w, 0.2, 1500, 1, 0.2, 'bandpass', 0.003, 400)); },
+      finTackle(t) { tone(t, 'sine', 110, 35, 0.6, 0.9); hiss(t, 0.25, 2200, 0.8, 0.55, 'bandpass', 0.001, 300); tone(t, 'square', 600, 120, 0.12, 0.15); [0, 0.05, 0.11].forEach(w => tone(t + w, 'triangle', 1700 - w * 3000, 900, 0.18, 0.08)); },
+      finImpact(t) { tone(t, 'sine', 90, 24, 1.2, 1.0); hiss(t, 0.7, 2600, 0.6, 0.7, 'lowpass', 0.002, 120); hiss(t, 0.15, 9000, 0.7, 0.35, 'highpass'); tone(t, 'sawtooth', 1200, 140, 0.35, 0.16); },
+      // the blade of light: a rising hum that settles into a buzz
+      bladeOn(t) { tone(t, 'sawtooth', 70, 140, 0.6, 0.12, 0.25); tone(t, 'sawtooth', 141, 142, 1.4, 0.05, 0.3); hiss(t, 0.5, 2000, 3, 0.15, 'bandpass', 0.3, 5200); tone(t + 0.25, 'sine', 880, 1760, 0.3, 0.05); },
+      lunge(t) { hiss(t, 0.5, 600, 0.7, 0.4, 'lowpass', 0.05, 2400); tone(t, 'sawtooth', 120, 70, 0.6, 0.18, 0.05); tone(t, 'square', 260, 120, 0.4, 0.06); },
+      // the slash: one sharp cut out of the silence the cut-in leaves
+      slashCut(t) { hiss(t, 0.3, 6500, 0.6, 0.7, 'highpass', 0.001, 2500); tone(t, 'triangle', 3400, 1400, 0.35, 0.16); tone(t, 'sine', 140, 40, 0.7, 0.7); tone(t + 0.02, 'sawtooth', 2000, 600, 0.18, 0.08); },
+      // the cut neck grinding as it slides off, then its weight going
+      neckSlide(t) { for (let i = 0; i < 14; i++) hiss(t + i * 0.07 + Math.random() * 0.03, 0.09, 500 + Math.random() * 500, 5, 0.22, 'bandpass', 0.005); tone(t, 'sawtooth', 70, 52, 1.1, 0.12, 0.1); tone(t + 1.0, 'sine', 80, 30, 0.8, 0.6); hiss(t + 1.0, 0.6, 900, 0.5, 0.4, 'lowpass', 0.01, 120); },
+      // the crowd: claps and cheers, a few whistles
+      cheer(t) { for (let i = 0; i < 46; i++) hiss(t + Math.random() * 2.6, 0.05 + Math.random() * 0.06, 1100 + Math.random() * 1800, 1.2, 0.05 + Math.random() * 0.05, 'bandpass', 0.002); hiss(t, 2.8, 900, 0.4, 0.12, 'bandpass', 0.4, 1400); [0.3, 1.1, 1.8].forEach(w => tone(t + w, 'sine', 1400 + Math.random() * 400, 2600 + Math.random() * 600, 0.35, 0.05, 0.05)); },
       lose(t) { [523, 466, 392, 311].forEach((f, i) => tone(t + i * 0.22, 'triangle', f, f * 0.97, 0.3, 0.14)); tone(t + 0.88, 'sine', 90, 30, 1, 0.5); },
     };
     return { set: (node, name) => { const g = c.createGain(); g.gain.value = LEVEL[name] || 1; g.connect(node); out = g; }, voices };
@@ -373,7 +417,7 @@ window.SuperAudio = (() => {
   try { on = TT.soundOn(); } catch (e) {}
   const state = () => ({ ctx: ac ? ac.state : 'none', track: cur ? cur.name : '', want, on, duck: duckG ? +duckG.gain.value.toFixed(2) : 1, voice: voiceDuck });
   return {
-    bed, track, enrage, victory, defeat, play, duck, mic, setVol, vol: () => ({ ...vol }), setOn, stop, unlock, state,
+    bed, track, enrage, victory, defeat, finisher, play, duck, mic, setVol, vol: () => ({ ...vol }), setOn, stop, unlock, state,
     combat: () => { ctx(); return { ac, bus: sfxBus }; },
     render, renderMix, NAMES: Object.keys(LEVEL), get on() { return on; },
   };

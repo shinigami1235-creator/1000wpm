@@ -168,16 +168,17 @@ window.SuperCam = (() => {
     const botAt = out => (o.bot ? o.bot(out) : artBody(out));
     Object.assign(shots, {
       // a run: outside the ring on the bot's side, between it and the front, so the bot and the boss both read
-      run: { pri: 2.5, len: 3.5, fov: 46, omega: 3.2, pose: (c, out) => {
+      run: { pri: 3, len: 3.5, fov: 52, omega: 3.2, pose: (c, out) => {
         const f = M().focus; botAt(BA);
         const aB = Math.atan2(BA.x - f.x, BA.z - f.z), side = c.x || Math.sign(aB) || 1;
-        const aC = side * Math.max(0.5, Math.abs(aB) * 0.55), R = Math.hypot(BA.x - f.x, BA.z - f.z) + 22;
-        out.pos.set(f.x + Math.sin(aC) * R, Math.max(6, BA.y + 4), f.z + Math.cos(aC) * R);
+        // inside the arena and up over the racks round its edge, looking down across the boss at the bot
+        const aC = side * Math.max(0.5, Math.abs(aB) * 0.55), R = Math.hypot(BA.x - f.x, BA.z - f.z) + 8;
+        out.pos.set(f.x + Math.sin(aC) * R, Math.max(12.5, BA.y + 8), f.z + Math.cos(aC) * R);
         out.look.copy(f).lerp(BA, 0.5); out.look.y = Math.max(3, (f.y + BA.y) * 0.5);
       } },
       // the stagger: hard cut low and close on the buckling boss in slow motion, then the wide with the bot in it
       stagger: { pri: 4, free: true, parts: [
-        { len: 0.9, cut: 1, slow: 0.45, fov: 32, hand: 0.05, pose: (c, out) => { const p = sub(M().face || 'core') || M().focus; out.look.copy(p); out.pos.set(p.x + 7 - c.u * 2, Math.max(1.2, p.y - 3), p.z + 15 - c.u * 2); } },
+        { len: 0.9, cut: 1, slow: 0.45, fov: 40, hand: 0.05, pose: (c, out) => { const p = sub(M().face || 'core') || M().focus, q = sub('core') || p; out.look.copy(p).lerp(q, 0.35); out.pos.set(out.look.x + 8 - c.u * 2, Math.max(1.2, out.look.y - 1.5), out.look.z + 19 - c.u * 2); } },
         { len: 0.9, cut: 1, fov: 46, pose: (c, out) => { const f = M().focus, h = H(); out.look.set(f.x, f.y * 0.8, f.z); out.pos.set(f.x - 5 + c.u * 2, f.y * 0.6 + 2, f.z + fitD(h, 0.7, 46) + 6); } },
       ] },
     });
@@ -188,7 +189,8 @@ window.SuperCam = (() => {
       // the boss going down: wide and low, a slow orbit
       finKill: { fov: 48, pose: (c, out) => { const f = c.focus, h = H(), a = -0.55 + c.e * 0.16, r = fitD(h, 0.75, 48) + 8; out.look.set(f.x, f.y * 0.6, f.z); out.pos.set(f.x + Math.sin(a) * r, 2.4 + c.e * 0.4, f.z + Math.cos(a) * r); } },
       // the celebration: low in front of the bot, looking up at it with the arena behind
-      finParty: { fov: 40, omega: 3, pose: (c, out) => { FB.copy(c.bot).sub(c.focus).setY(0).normalize(); out.pos.copy(c.bot).addScaledVector(FB, 8.5 - Math.min(1.5, c.e * 0.6)).add(v1.set(FB.z * -1.5, -1.2, -FB.x * -1.5)); out.look.copy(c.bot).setY(c.bot.y + 0.6); } },
+      // the celebration: in front of the bot's spot (c.x), a little low, the bot in the upper half over the name and the stamp
+      finParty: { fov: 44, pose: (c, out) => { const p = c.x || c.bot; out.pos.set(p.x + 1.5, p.y - 0.8, p.z + 10.5 - Math.min(1.2, c.e * 0.5)); out.look.set(p.x, p.y - 1.8, p.z); } },
     };
     Object.assign(shots, finShots);
 
