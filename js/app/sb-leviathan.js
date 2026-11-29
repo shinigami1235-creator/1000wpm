@@ -462,7 +462,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
 
   // ---------- frame ----------
+  let tNow = 0;
   function update(t, dt, S) {
+    tNow = t;
     finishing = !!S.finishing;
     if (S.dead && !dead) { dead = true; deadT = 0; clearAtk(); }
     if (!S.dead && dead && !S.lost) { reset(); }
@@ -889,6 +891,6 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const r2 = a => a.toArray().map(x => +x.toFixed(2));
     return { min: +worst.toFixed(2), seg: at, pt: wp >= 0 ? r2(skullPts[wp]) : null, q: at >= 0 ? [r2(q[at - 1]), r2(q[at])] : null, hp: r2(headPos), back: r2(hBack) };
   }
-  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx }); },
+  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow }); },
     info: () => ({ weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
