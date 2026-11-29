@@ -231,3 +231,6 @@
 .rush .wb-banner.card :is(small, b, span) { text-shadow: 0 2px 8px #000, 0 0 2px #000; }
 .rush .wb-banner.card span { max-width: 42ch; }
 .rush .rush-tags.cut { opacity: 0; transition: opacity 120ms; }
+/* the Jackpot's prize pop-ups: a red and gold ticket */
+.rush .rp.rp-jackpot { background: linear-gradient(#2a0712, #170409); box-shadow: 0 0 0 1px #ffc23d, 0 10px 30px rgba(0,0,0,.6); }
+.rush .rp-jackpot .rp-bar { background: linear-gradient(90deg, #c4123c, #ff3f7a, #c4123c); color: #fff6d8; letter-spacing: .08em; }

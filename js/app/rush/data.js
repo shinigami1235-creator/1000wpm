@@ -9,11 +9,15 @@ window.RushData = (() => {
   // director's numbers: The Press winds up faster, Syntax Error has the most HP.
   // move is the boss's own move from Breach, rebuilt for a word stack fight.
   const ROSTER = [
-    { id: 'spam', name: 'The Spam', art: 'spam', chapter: 1, move: 'gifts',
-      color: '#39ff88', color2: '#a35bff', fog: '#07040d', base: '#05030a',
+    // The Jackpot (29 Nov 2026) replaces The Spam as the first boss: a clickbait slot machine on mech legs
+    // (js/app/rush/jackpot.js). Its own move is the gifts rule shown as three reels that stop on words, so
+    // the first fight's numbers are The Spam's; the counter words keep the same lengths in the same order.
+    { id: 'jackpot', name: 'The Jackpot', art: 'jackpot', chapter: 1, move: 'gifts', music: 'announcer',
+      mv: { name: 'Jackpot spin', how: 'Type each reel before the line pays out.', text: 'Spins its reels and stops each one on a word. Type all three to jam it.' },
+      color: '#ffc23d', color2: '#ff3f7a', fog: '#0d0804', base: '#0a0603',
       theme: ['common', 'gaming'],
       hpK: 1, intervalK: 1, windK: 1,
-      counters: ['block', 'mute', 'report', 'ban user', 'clear chat', 'slow mode'] },
+      counters: ['block', 'fold', 'no bet', 'cash out', 'hold reels', 'walk away'] },
     { id: 'siege', name: 'Siege Titan', art: 'kit', kit: 'siege', chapter: 0, move: 'press', music: 'press',
       mv: { name: 'Double slam', how: 'Block both slams.', text: 'Slams twice in a row. Three blocks in a row knock it off balance.' },
       color: '#ffb020', color2: '#ff6a3d', fog: '#0b0702', base: '#090602',
@@ -110,7 +114,7 @@ window.RushData = (() => {
   // Marks past V use the mark V row plus 16 wpm a mark (see floorFor).
   const FLOORS = {
     //            wpm   hp     diff  minLen interval react perChar counters typo
-    spam: [
+    jackpot: [
       null,
       { wpm: 10, hp: 230, diff: 1, minLen: 2, interval: 10000, react: 1400, perChar: 2400, counters: 1, typo: 1 },
       { wpm: 26, hp: 660, diff: 1, minLen: 2, interval: 9460, react: 1370, perChar: 895, counters: 1, typo: 1 },
@@ -162,7 +166,7 @@ window.RushData = (() => {
   // the titans sit between the Breach bosses in the lap, so their floors are halfway between
   const mid = (a, b) => a.map((r, i) => r && Object.fromEntries(Object.keys(r).map(k => [k, Math.round((r[k] + b[i][k]) / 2 * 10) / 10])));
   Object.assign(FLOORS, {
-    siege: mid(FLOORS.spam, FLOORS.sign), warden: mid(FLOORS.sign, FLOORS.announcer),
+    siege: mid(FLOORS.jackpot, FLOORS.sign), warden: mid(FLOORS.sign, FLOORS.announcer),
     colossus: mid(FLOORS.announcer, FLOORS.press), king: mid(FLOORS.press, FLOORS.correction),
     half: mid(FLOORS.correction, FLOORS.syntax), brute: mid(FLOORS.correction, FLOORS.syntax),
   });
@@ -211,7 +215,7 @@ window.RushData = (() => {
   //   byte   Syntax Error: packets to send back for double damage; from phase 3 one of
   //          each pair is a fake (decoy) that hurts if typed and does nothing if it lands
   const SIG = {
-    spam: { kind: 'popup', name: 'Pop-ups', gap: 3.2, cap: 3, text: 'Type pop-ups to close them. If three are open, the next one bites.' },
+    jackpot: { kind: 'popup', name: 'Prize pop-ups', gap: 3.2, cap: 3, text: 'Type prize pop-ups to close them. If three are open, the next one bites.' },
     sign: { kind: 'sign', name: 'Falling signs', gap: 3, text: 'Type each falling sign before it lands.' },
     announcer: { kind: 'mute', name: 'Volume', gap: 2.6, cap: 3, rise: [0.045, 0.06, 0.08], drop: 0.24, text: 'Type the speakers to turn the volume down. At full volume it shouts.' },
     press: { kind: 'page', name: 'Pages', gap: 2.4, heat: 5, text: 'Type pages before they reach you. Five in a row overheats the press.' },
@@ -229,6 +233,8 @@ window.RushData = (() => {
   // three average 1 and the fight's balance stays as the director sized it. short is the word on the lit
   // counter words (BLOCK SLAM). The Siege Titan's double slam (its own move) always uses its slam at 1 and 1.
   const ATTACKS = {
+    // the Jackpot's three are all the normal length and weight, so the first fight's numbers don't move
+    jackpot: [{ id: 'lever', name: 'Jackpot pull', short: 'PULL', wind: 1, hit: 1 }, { id: 'banner', name: 'Winner slam', short: 'SLAM', wind: 1, hit: 1 }, { id: 'tilt', name: 'Tilt charge', short: 'TILT', wind: 1, hit: 1 }],
     siege: [{ id: 'fists', name: 'Double-fist slam', short: 'SLAM', wind: 1.12, hit: 1.1 }, { id: 'hook', name: 'Siege hook', short: 'HOOK', wind: 0.95, hit: 0.8 }, { id: 'stomp', name: 'Quake stomp', short: 'STOMP', wind: 1, hit: 1 }],
     warden: [{ id: 'bash', name: 'Shield bash', short: 'BASH', wind: 0.95, hit: 0.8 }, { id: 'sweep', name: 'Blade sweep', short: 'SWEEP', wind: 1, hit: 1 }, { id: 'cleave', name: 'Firewall cleave', short: 'CLEAVE', wind: 1.12, hit: 1.1 }],
     colossus: [{ id: 'storm', name: 'Block storm', short: 'STORM', wind: 1.12, hit: 1.1 }, { id: 'lash', name: 'Tail lash', short: 'LASH', wind: 0.95, hit: 0.8 }, { id: 'beam', name: 'Core beam', short: 'BEAM', wind: 1, hit: 1 }],

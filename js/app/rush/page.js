@@ -27,6 +27,10 @@ window.RushPage = (() => {
   // where the King's decrees land, as [left %, top %] of the arena: right, left, right, left, right
   const KING_SLOTS = [[76, 7], [3, 25], [76, 36], [3, 52], [76, 63]];
   const DECREES = ['ROYAL DECREE', 'BY ORDER', 'EDICT', 'PROCLAMATION', 'THE KING SAYS', 'BY DECREE'];
+  // the Jackpot's prize pop-ups: on its right and over your bot's head, clear of both bodies, the attack flags
+  // (top left) and the next-attack timer (bottom right)
+  const PRIZES = ['WINNER!', 'CLAIM PRIZE', 'FREE SPINS', 'YOU WON', 'BONUS ROUND', 'JACKPOT'];
+  const JACKPOT_SLOTS = [[79, 8], [79, 38], [27, 8], [79, 64], [4, 30]];
   const TIPS = {
     start: 'Type the highlighted word and press Space to hit the boss.',
     block: 'Type the red lit words before their timer runs out to block.',
@@ -247,7 +251,7 @@ window.RushPage = (() => {
     function speed() { const base = priorWpm() * 5 / 60; return 0.9 * Math.max(1.2, liveCps ? 0.8 * liveCps + 0.2 * base : base); }
     const LABEL = { block: 'BLOCK', gift: 'GIFT', speaker: 'MUTE', popup: 'CLOSE', packet: 'SEND BACK', byte: 'PACKET', fix: 'FIX', answer: 'FIX', sign: 'FIX', page: 'PAGE', mute: 'MUTE', boost: 'BOOST', weak: 'WEAK POINT' };
     // the titans' throws keep their own names in the line too
-    const TITAN_LABEL = { siege: { sign: 'RUBBLE' }, colossus: { byte: 'DATA BLOCK' }, brute: { page: 'PISTON' }, king: { popup: 'DECREE' } };
+    const TITAN_LABEL = { siege: { sign: 'RUBBLE' }, colossus: { byte: 'DATA BLOCK' }, brute: { page: 'PISTON' }, king: { popup: 'DECREE' }, jackpot: { gift: 'REEL', popup: 'PRIZE' } };
     // the specials live now, in the order they light words; decoys stay bait in the arena, and of the
     // spelled-right choices only the right one lights a word
     function specials(t) {
@@ -313,6 +317,7 @@ window.RushPage = (() => {
             r = f.fire(it.id, sent, { clean: wasClean, ms: t - wordT0, t });
             if (r && r.kind === 'sig' && r.ok) { scene.hit({ amount: r.amount, tier: r.tier, crit: r.crit, kind: 'word' }); if (r.tier >= 1) cSfx('shot' + Math.min(4, r.tier)); }
             else if (r && r.kind === 'weak') { scene.hit({ amount: r.amount, tier: Math.max(1, r.tier), crit: true, kind: 'weak' }); A.play('weak'); }
+            if (r && r.kind === 'gift') scene.giftGone(it.id);
             if (r && r.kind !== 'word' && r.kind !== 'miss' && r.kind !== 'pen') { line.shift(); if (flow) flow.push(word, sent, true, it.kind); TT.click(true); renderQueue(); paintChips(true); paintStrip(); return; }
           } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t });
         } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t });
@@ -365,7 +370,7 @@ window.RushPage = (() => {
           if (p.move !== 'press') { banner('Its own move', m.name, m.how, 1800); scene.windupEnd(); A.titanStop(); }
           A.play('warn');
           const chips = f.chips(now());
-          if (p.move === 'gifts') scene.gifts(chips.filter(c => c.kind === 'gift').map(c => c.id), p.due);
+          if (p.move === 'gifts') { const g = chips.filter(c => c.kind === 'gift'); scene.gifts(g.map(c => c.id), p.due, g.map(c => c.word)); }
           if (p.move === 'speakers') scene.speakers(true);
           if (p.move === 'fixsign') scene.setSign(p.shown);
           break;
@@ -451,7 +456,7 @@ window.RushPage = (() => {
       document.dispatchEvent(new CustomEvent('buddy', { detail: 'boss-down' }));
       typed = ''; target = null;
       renderQueue(); paintChips(true); paintStrip();
-      wait(plan.boss.art === 'kit' && plan.boss.kit !== 'syntax' ? 3000 : 1500, () => breather(rec, sum));   // a titan's death runs about 3 s
+      wait((plan.boss.art === 'kit' && plan.boss.kit !== 'syntax') || plan.boss.art === 'jackpot' ? 3000 : 1500, () => breather(rec, sum));   // a titan's death runs about 3 s
     }
     function lost(sum) {
       if (!f) return;
@@ -803,15 +808,17 @@ window.RushPage = (() => {
         const el = document.createElement('div');
         el.className = 'rp';
         const n = [...tags.values()].filter(x => x.kind === 'popup').length;
-        const king = plan.boss.id === 'king', ads = king ? DECREES : ['FREE GIFT!!', 'u won', 'CLICK NOW', 'hot deal', 'DM me', 'last chance'];
+        const king = plan.boss.id === 'king', jp = plan.boss.id === 'jackpot';
+        const ads = king ? DECREES : jp ? PRIZES : ['FREE GIFT!!', 'u won', 'CLICK NOW', 'hot deal', 'DM me', 'last chance'];
+        const SLOTS = jp ? JACKPOT_SLOTS : KING_SLOTS;
         let slot = -1;
-        if (king) {
+        if (king || jp) {
           // the King's decrees land in the columns either side of him, clear of his body, the attack flags
           // (top left) and the next-attack timer (bottom right)
           const used = new Set([...tags.values()].filter(x => x.kind === 'popup').map(x => x.slot));
-          slot = KING_SLOTS.findIndex((_, i) => !used.has(i));
-          if (slot < 0) slot = n % KING_SLOTS.length;
-          const [lx, ty] = KING_SLOTS[slot];
+          slot = SLOTS.findIndex((_, i) => !used.has(i));
+          if (slot < 0) slot = n % SLOTS.length;
+          const [lx, ty] = SLOTS[slot];
           el.style.left = (lx + Math.random() * 3).toFixed(1) + '%';
           el.style.top = (ty + Math.random() * 3).toFixed(1) + '%';
         } else {
@@ -819,6 +826,7 @@ window.RushPage = (() => {
           el.style.top = (10 + ((n * 23 + Math.random() * 14) % 42)).toFixed(1) + '%';
         }
         if (king) el.classList.add('rp-king');
+        if (jp) el.classList.add('rp-jackpot');
         el.innerHTML = `<div class="rp-bar"><span>${esc(ads[Math.floor(Math.random() * ads.length)])}</span><i>x</i></div><b class="w"></b>`;
         box.append(el);
         tags.set(p.id, { kind: 'popup', el, word: p.word, due: p.due, total: p.total, typed: null, slot });
