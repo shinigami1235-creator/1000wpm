@@ -514,6 +514,134 @@ SuperModels.compiler = function (THREE, K, ctx) {
     clockMat.uniforms.uF.value = clamp(w.f, 0, 1); clockMat.uniforms.uA.value = w.a; clockMat.uniforms.uT.value = t;
   }
 
+  // ---------- tube slam and wall trap: the animation (from the fight's events, so viewers see the same) ----------
+  //   windup tubes { ms, n, every }   the charge: the eye and the hatches go red, the bot sweeps across the front, and
+  //                                   hatch i opens at 0.9 + i * every s, where the rules light tube i's DODGE word
+  //   attack tube { i, hit }          tube i drops: where it was aimed (the bot already gone) or onto the bot (hit)
+  //   windup crash / block, blockFail the charge lands: four hatches round the bot drop together
+  //   windup wall { ms, need }        the cage rises round the bot and closes over ms
+  //   attack wall { brick | broke | crushed, left }
+  const TB = { on: false, t0: 0, n: 0, every: 1, list: [], ring: [], endAt: 0 };
+  const WL = { on: false, t0: 0, len: 1, need: 4, left: 4, x: 0, z: 0, r: 4.8, hit: 0, end: '', endT: 0, f: 1, snapF: null };
+  let posed = false, laneC = null, laneTo = null, ringSide = 1;
+  const LANE_HOME = 11.25;
+  const SPOT_KIND = ['chase', 'ring', 'chase', 'lens', 'chase', 'ring', 'lens'];
+  function tubeSpot(i) {
+    const k = SPOT_KIND[i % SPOT_KIND.length];
+    // never in front of the screen: tubes in the middle hang low, the tall ones stand beside the tower
+    if (k === 'chase') { const x = clamp(art.x + rnd(-1.2, 1.2), -10, 10); return { x, z: clamp(art.z - rnd(1.2, 2.4), 12.5, 17.5), top: 7.5, s: 0.85 }; }
+    // (the right side stays nearer the tower: the chat and camera slot float over the right of the stream)
+    if (k === 'ring') { ringSide = -ringSide; return ringSide < 0 ? { x: -rnd(12.5, 16), z: rnd(3, 11), top: 13, s: 1 } : { x: rnd(9.5, 12), z: rnd(0, 7), top: 13, s: 1 }; }
+    return { x: (i % 2 ? 10.5 : -9.5), z: 25.5, top: 10, s: 1.05, lens: true };
+  }
+  function hatchAt(i, sp, t) { const h = { i, ...sp, born: t, state: 'hang', u: 0, aimT: 0, hitT: 0, hit: false, a: 0 }; TB.list.push(h); sfx('hatch'); return h; }
+  function dropTube(h, hit, t) {
+    if (h.state !== 'hang') return;
+    h.hit = hit;
+    if (hit) { h.from = { x: h.x, z: h.z }; h.state = 'aim'; h.aimT = t; h.top = Math.min(h.top, 8); }
+    else { h.state = 'drop'; h.hitT = t; }
+  }
+  function tubeLand(h, t) {
+    h.state = 'stand'; h.hitT = t; h.u = 1;
+    const k = h.lens ? 1.6 : h.s;
+    slamFx(h.x, h.z, k, h.hit);
+    if (h.lens) { K.fx.burst(v1.set(h.x, 1, h.z), 50, '#b8bec8', { speed: 9, up: 3, g: 4, life: 0.9, size: 0.7, drag: 1.5, dir: v2.copy(ctx.camPos).sub(v1).normalize(), dirK: 0.7 }); ctx.juice.shake(0.55); ctx.juice.flash(0.08); }
+    else ctx.juice.shake(h.hit ? 0.45 : 0.28);
+    sfx(h.lens ? 'tubeLens' : 'tubeSlam', h.hit ? 1 : 0);
+  }
+  function endTubes() { TB.on = false; TB.list.forEach(h => { if (h.state === 'hang') { h.state = 'up'; h.hitT = nowT; } }); laneTo = LANE_HOME; }
+  function endWall() { WL.on = false; WL.end = ''; laneTo = LANE_HOME; }
+  function pressureEvent(n, d, t) {
+    if (n === 'windup' && d.kind === 'tubes') {
+      TB.on = true; TB.t0 = t; TB.n = d.n || 6; TB.every = (d.every || 1000) / 1000; TB.list = TB.list.filter(h => h.state !== 'hang'); TB.endAt = 0;
+      laneC = laneC == null ? clamp(art.x, -10, 13) : laneC;
+      if (shots.slam) { shots.slam.len = d.ms / 1000 + 2.4; ctx.want('slam'); }
+      sfx('servo', 0.6); screenRed = Math.max(screenRed, 0.6);
+    }
+    if (n === 'attack' && d.kind === 'tube') {
+      let h = TB.list.find(x => x.i === d.i && x.state === 'hang' && !x.crash);
+      if (!h) h = hatchAt(d.i, tubeSpot(d.i), t);
+      dropTube(h, !!d.hit, t);
+    }
+    if (n === 'windup' && d.kind === 'crash') {
+      // the charge comes down as four tubes round the bot at once
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; const h = hatchAt(100 + k, { x: art.x + Math.cos(a) * 4.2, z: clamp(art.z + Math.sin(a) * 3.2, 11, 21), top: 8.5, s: 0.95 }, t); h.crash = true; }
+      eyeCharge = { t0: t, len: d.ms / 1000 };
+    }
+    if ((n === 'block' || n === 'blockFail' || n === 'cancel') && d.attack === 'crash') {
+      for (const h of TB.list.filter(x => x.crash && x.state === 'hang')) { if (n === 'cancel') { h.state = 'up'; h.hitT = t; } else { h.state = 'drop'; h.hitT = t; h.hit = n === 'blockFail'; } }
+      if (n !== 'cancel') { K.fx.shock(v1.copy(art).setY(0.15), n === 'blockFail' ? RED : C('#3ee6ff'), 1, 9, 0.6); headKbV += 3; }
+      eyeCharge = null; TB.endAt = t + 0.8;
+    }
+    if (n === 'windup' && d.kind === 'wall') {
+      Object.assign(WL, { on: true, t0: t, len: d.ms / 1000, need: d.need || 4, left: d.need || 4, x: art.x, z: art.z, r: 4.8, hit: 0, end: '', endT: 0, f: 1, snapF: null });
+      laneC = laneC == null ? art.x : laneC; laneTo = clamp(art.x, -8, 12);
+      if (shots.trap) { shots.trap.len = d.ms / 1000 + 1.2; ctx.want('trap'); }
+      sfx('wallRise'); K.fx.shock(v1.copy(art).setY(0.12), RED, 1, 7, 0.5);
+    }
+    if (n === 'attack' && d.kind === 'wall' && WL.on) {
+      if (d.left != null) WL.left = d.left;
+      v1.set(WL.x, 3.4, WL.z - WL.r);
+      if (d.brick) { WL.hit = 1; K.fx.burst(v1, 26, '#ffc0c0', { speed: 8, g: 6, life: 0.5, size: 0.26 }); K.fx.light(v1, '#ff6b5e', 25, 8, 12); sfx('wallHit', WL.need - WL.left); }
+      if (d.broke) { WL.end = 'broke'; WL.endT = t; K.fx.burst(v1, 110, '#ffd0d0', { speed: 17, g: 9, life: 0.8, size: 0.32, dir: v2.set(0, 0.2, -1), dirK: 0.6 }); K.fx.burst(v1, 60, '#ffffff', { speed: 22, g: 6, life: 0.4, size: 0.24 }); K.fx.shock(v1, WHITE, 0.6, 8, 0.5, { flat: false, face: ctx.camPos }); K.fx.light(v1, '#ffffff', 50, 6, 20); ctx.juice.shake(0.35); bigFlash = 0.5; sfx('wallBreak'); }
+      if (d.crushed) { WL.end = 'crushed'; WL.endT = t; v1.set(WL.x, 3, WL.z); K.fx.burst(v1, 80, '#ff6b78', { speed: 14, g: 8, life: 0.7, size: 0.32 }); K.fx.shock(v2.set(WL.x, 0.12, WL.z), RED, 1, 8, 0.6); K.fx.light(v1, '#ff4d5e', 60, 5, 18); ctx.juice.shake(0.6); sfx('wallCrush'); }
+    }
+    if (n === 'phase' || n === 'stagger' || n === 'finish' || n === 'win' || n === 'lose' || n === 'finishFail') {
+      if (TB.on || TB.list.length) endTubes();
+      if (WL.on) { WL.end = WL.end || 'fade'; WL.endT = WL.endT || t; }
+      eyeCharge = null;
+    }
+  }
+  let eyeCharge = null;
+  function pressureUpdate(t, dt) {
+    // the bot's lane: it sweeps across the front of the tower while the tubes come down, holds still in the cage,
+    // and eases home after (never a jump: the lane moves at most 16 units a second)
+    if (TB.on) laneTo = 10 * Math.cos((t - TB.t0) * 2 * Math.PI / 6.8);
+    else if (WL.on && !WL.end) laneTo = clamp(WL.x, -8, 12);
+    if (laneTo != null) {
+      if (laneC == null) laneC = art.x;
+      laneC += clamp(laneTo - laneC, -16 * dt, 16 * dt);
+      laneOver = posed && laneOver ? laneOver : [laneC - 0.3, laneC + 0.3];
+      if (!TB.on && !WL.on && Math.abs(laneC - LANE_HOME) < 0.05) { laneTo = null; laneC = null; if (!posed) laneOver = null; }
+    }
+    // tubes: the hatches open in turn as the charge builds; the rules drop them
+    if (TB.on) {
+      const due = Math.floor((t - TB.t0 - 0.9) / TB.every);
+      for (let i = 0; i <= Math.min(due, TB.n - 1); i++) if (!TB.list.some(h => h.i === i)) hatchAt(i, tubeSpot(i), t);
+      if (TB.endAt && t > TB.endAt) endTubes();
+      if (t - TB.t0 > 30) endTubes();
+    }
+    for (const h of TB.list) {
+      h.a = Math.min(1, h.a + dt * 5);
+      if (h.state === 'hang') h.red = clamp((t - h.born) / 1.1, 0, 1);
+      if (h.state === 'aim') { const e = smooth((t - h.aimT) / 0.12); h.x = h.from.x + (art.x - h.from.x) * e; h.z = h.from.z + (art.z - h.from.z) * e; if (e >= 1) { h.state = 'drop'; h.hitT = t; } }
+      if (h.state === 'drop') { h.u = easeIn((t - h.hitT) / 0.085); if (h.u >= 1) tubeLand(h, t); }
+      if (h.state === 'stand' && t - h.hitT > 0.5) { h.state = 'up'; h.hitT = t; }
+      if (h.state === 'up') { const e = clamp((t - h.hitT) / 0.35, 0, 1); h.u = Math.min(h.u, 1 - ease(e)); h.a = 1 - e; h.red = 0; if (e >= 1) h.gone = true; }
+    }
+    TB.list = TB.list.filter(h => !h.gone);
+    if (!posed) {
+      PR.tubes = TB.list.map(h => ({ x: h.x, z: h.z, top: h.top + (1 - ease(h.a)) * 2, u: h.u, s: h.s * (0.4 + 0.6 * ease(h.a)), red: h.red * (h.state === 'hang' ? 1 : 0), hit: h.hit && h.state !== 'hang', flash: h.state === 'stand' ? Math.max(0, 1 - (t - h.hitT) * 3) : 0, cool: h.state === 'up' ? 1 : 0, spin: (h.born * 3 + t * 0.6) % 6.28 }));
+    }
+    // the cage
+    if (WL.on) {
+      WL.x += (art.x - WL.x) * Math.min(1, dt * 3); WL.z += (art.z - WL.z) * Math.min(1, dt * 3);
+      const f = WL.snapF != null ? WL.snapF : clamp(1 - (t - WL.t0) / WL.len, 0, 1);
+      WL.f += (f - WL.f) * Math.min(1, dt * 8);
+      WL.hit = Math.max(0, WL.hit - dt * 4);
+      let r = 4.8 - 3.0 * Math.pow(1 - WL.f, 1.4), a = 1, rise = ease((t - WL.t0) / 0.45);
+      if (WL.end) {
+        const e = clamp((t - WL.endT) / (WL.end === 'crushed' ? 0.7 : 0.5), 0, 1);
+        if (WL.end === 'broke') { r += ease(e) * 7; a = 1 - e; }
+        if (WL.end === 'crushed') { r = 1.75 - smooth(Math.min(1, (t - WL.endT) / 0.1)) * 0.6; a = 1 - pulse(e, 0.5, 1); }
+        if (WL.end === 'fade') a = 1 - e;
+        if (e >= 1) endWall();
+      }
+      if (!posed) PR.wall = WL.on ? { x: WL.x, z: WL.z, y0: 0, h: 8, r, a, f: WL.f, need: WL.need, left: WL.left, dmg: 1 - WL.left / WL.need, rise, hit: WL.hit + (WL.end === 'broke' ? 1 : 0) } : null;
+    } else if (!posed) PR.wall = null;
+    // the eye charges while the tubes come down
+    if (TB.on || eyeCharge) { screenRed = Math.max(screenRed, 0.25 + 0.15 * Math.sin(t * 9)); if (Math.random() < dt * 30) { eye.getWorldPosition(v1); K.fx.suck(v1, 3.5, 1, '#ff6b78', 0.4, 0.25); } }
+  }
   // ---------- state ----------
   let stack = null, laser = null, compileT = -9, compileArm = 0, compileX = 0, roarT = -9, bootT = -9, bombT = -9, dead = false, deadT = 0, finishing = false, lost = false;
   let bigFlash = 0, screenPulse = 0, screenRed = 0, screenHit = 0, glitch = 0, towerKb = 0, towerKbV = 0, headKb = 0, headKbV = 0, eyeBlink = 0, lookAway = null, nextGlance = 3, phaseNow = 1;
@@ -525,6 +653,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // the columns sit on the hands: where the hand of side sd holds the base of its column
   const colBase = (a, out) => out.copy(a.wrist).add(v5.set(0, 0.9, 0.3));
   function event(n, d, t) {
+    pressureEvent(n, d, t);
     if (n === 'countdown') { bootT = t; sfx('boot'); weakT = -99; }
     if (n === 'stagger') { weakT = t; sfx('panic'); }
     if (n === 'finishFail' || n === 'go') weakT = -99;
@@ -635,6 +764,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // ---------- packets: the fork bomb's drones ----------
   function packets(list, t, own) {
     if (lineMode && !own) return;   // on the one line the drones come from line.tags (apply below), not from the stage's targets
+    if (!own) list = list.filter(p => forkIds.has(p.id));   // DODGE and BREAK words are packets too; only the fork bomb flies drones
     if (t == null) t = nowT;
     const live = new Set();
     for (const p of list) {
@@ -671,14 +801,16 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // The streamer's page fights on one line of words (InlineLine): its snapshot has no targets and the
   // fork bomb's processes are lit words in s.line.tags (kind, ms, el). Read them there, with an id made
   // from the kind and the total, which stays the same for as long as the word is lit.
-  let lineMode = false, lastFate = null, nowT = 0;
+  let lineMode = false, lastFate = null, nowT = 0, forkIds = new Set();
   function apply(s) {
+    WL.snapF = s && s.b && s.b.wall && s.b.wall.total ? s.b.wall.ms / s.b.wall.total : null;
     lineOrder.length = 0;
+    forkIds = new Set(s && s.targets ? s.targets.filter(x => x.kind === 'packet' && x.attack === 'fork').map(x => x.id) : []);
     if (s && s.b && s.b.lines) for (const l of s.b.lines) if (l.state === 'live') lineOrder.push(l.id);
     lineMode = !!(s && s.line && !(s.targets && s.targets.length));
     if (lineMode) {
       const tg = [];
-      for (const g of s.line.tags || []) if (g && g.first && g.ms && g.kind === 'packet') tg.push({ id: 'L' + g.kind + g.ms, left: Math.max(0, g.ms - g.el), total: g.ms, i: tg.length });
+      for (const g of s.line.tags || []) if (g && g.first && g.ms && g.kind === 'packet' && g.label === 'KILL') tg.push({ id: 'L' + g.kind + g.ms, left: Math.max(0, g.ms - g.el), total: g.ms, i: tg.length });
       packets(tg, nowT, true);
     }
   }
@@ -1033,6 +1165,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       K.fx.burst(v1, 10, Math.random() < 0.6 ? '#ffd9a0' : '#ffffff', { speed: 7, g: 12, life: 0.6, size: 0.22 });
       if (Math.random() < 0.3) K.fx.light(v1, '#ffb070', 12, 8, 14);
     }
+    pressureUpdate(t, dt);
     drawPressure(t);
     // ---------- light on the floor ----------
     ctx.lightPool(2, v1.set(T.x, 3, T.z + 4), ctx.pal.a, (0.5 + screenPulse * 0.8) * (boot < 3 ? pulse(boot, 0.35, 1.2) : 1) * (dead ? Math.max(0, 1 - deadT * 0.3) : 1));
@@ -1099,6 +1232,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     return null;
   }
   function worldOf(at, out) {
+    if (at === 'wall') return WL.on ? out.set(WL.x, 3.4, WL.z - (PR.wall ? PR.wall.r : 3)) : out.copy(art).setY(3);
     if (at && at.startsWith('line:')) return out.set(T.x + rnd(-8, 8), T.y + rnd(-3.5, 3.5), T.z + 1.2);
     return eye.getWorldPosition(out);
   }
@@ -1114,6 +1248,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // ---------- its own broadcast shots (sb-cam.js plays them in place of the stock intro, phase and kill) ----------
   const E = () => eye.getWorldPosition(v5);
   const shots = {
+    // the tube slam: high and wide over the front of the arena, so the bot's sweep and every tube read; it plays while
+    // the DODGE words are lit (they are on the word line, which no shot can cover), and the HP bars stay clear of the tower
+    slam: { pri: 3, duringThreat: true, anySide: true, len: 8, fov: 40, pose: (c, out) => { out.pos.set(2 + Math.sin(c.t * 0.25) * 1.2, 16.5 - c.u * 0.8, 43 - c.u * 2.5); out.look.set(3, 4, 8); } },
+    // the wall trap: low behind and left of the cage, so the cage sits right of the screen (the code panel never covers
+    // it) and the tower's top stays under the HP bars
+    trap: { pri: 3, duringThreat: true, anySide: true, len: 5, fov: 52, pose: (c, out) => { const x = WL.x || art.x, z = WL.z || art.z; out.pos.set(x - 9 + c.u * 1.2, 7, z + 18 - c.u * 2); out.look.set(x - 1.5, 6, z - 8); } },
     // boot: a low close-up as the screen and the eye come on, then a crane down the tower to the game shot
     intro: { pri: 4, free: true, parts: [
       { len: 1.5, cut: 1, fov: 30, pose: (c, out) => { const e = E(); out.look.set(e.x, e.y - 2.5 - c.u * 1.5, e.z); out.pos.set(e.x - 6 + c.u * 3, e.y - 6.5, e.z + 15 - c.u * 2); } },
@@ -1156,7 +1296,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     get botLane() { return laneOver || LANE; },
     // stills for review (the storyboard): pose({ tubes, wall, weak, lane }); pose(null) hands everything back
     pose(o) {
-      if (!o) { PR.tubes = []; PR.wall = null; weakForce = null; laneOver = null; return; }
+      if (!o) { posed = false; PR.tubes = []; PR.wall = null; weakForce = null; laneOver = null; return; }
+      posed = true;
       if (o.tubes) PR.tubes = o.tubes;
       if ('wall' in o) PR.wall = o.wall;
       if ('weak' in o) weakForce = o.weak;

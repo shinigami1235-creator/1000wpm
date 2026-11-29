@@ -27,7 +27,7 @@ window.SuperAudio = (() => {
     snap: 2.2, roar: 1.0, slam: 1.0, splash: 1.1, boom: 0.9, assemble: 1.6, launch: 1.4, thunder: 0.9, dive: 1.2, plates: 1.6, spit: 1.6, pop: 1.6,
     pickup: 1.4, whoosh: 1.2, powerup: 1.0, ally: 2.2,
     windupSlam: 1.0, windupLaser: 1.2, windupBreach: 1.2, counter: 1.4, key: 8,
-    boot: 1.2, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
+    boot: 1.2, hatch: 1.6, tubeSlam: 1.3, tubeLens: 1.2, wallRise: 1.4, wallHit: 1.5, wallBreak: 1.3, wallCrush: 1.3, finCut: 1.2, finRip: 1.3, finBlade: 1.3, finFatal: 1.2, finStab: 1.2, finDecompile: 1.3, finImplode: 1.4, finDetonate: 1.0, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
   };
   const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count']);
@@ -256,6 +256,25 @@ window.SuperAudio = (() => {
       panic(t) { for (let i = 0; i < 9; i++) tone(t + i * 0.07, 'square', 900 - i * 80 + Math.random() * 120, 300, 0.05, 0.07); hiss(t, 0.7, 2000, 3, 0.18, 'bandpass', 0.01, 300); tone(t + 0.6, 'sine', 160, 50, 0.4, 0.3); },
       shatter(t) { hiss(t, 0.3, 7000, 0.5, 0.35, 'highpass', 0.001); for (let i = 0; i < 6; i++) tone(t + Math.random() * 0.15, 'sine', 2500 + Math.random() * 3500, 2000, 0.06, 0.05); tone(t, 'sine', 140, 60, 0.15, 0.25); },
       collapse(t) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(32, t + 2.2); f.type = 'lowpass'; f.frequency.value = 500; env(g, t, 0.3, 0.22, 2); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 2.4); hiss(t + 0.2, 2.2, 600, 0.5, 0.4, 'lowpass', 0.3, 80); for (let i = 0; i < 5; i++) tone(t + 0.3 + i * 0.35 + Math.random() * 0.1, 'triangle', 500 + Math.random() * 400, 200, 0.12, 0.1); },
+      // the Compiler's pressure attacks (29 Nov 2026): a hatch opening, a tube slamming down (near the lens: heavier),
+      // the firewall cage rising, a word cracking it, breaking out and being crushed
+      hatch(t) { tone(t, 'square', 1500, 1500, 0.05, 0.06); tone(t + 0.09, 'square', 1500, 1500, 0.05, 0.05); tone(t, 'sawtooth', 120, 210, 0.22, 0.06, 0.05); hiss(t, 0.18, 2400, 2, 0.06, 'bandpass', 0.02); },
+      tubeSlam(t, hit = 0) { tone(t, 'sine', 95, 32, 0.45, 0.65); hiss(t, 0.35, 700, 0.6, 0.45, 'lowpass', 0.002, 120); tone(t, 'square', 260, 90, 0.07, 0.14); for (let i = 0; i < 4; i++) tone(t + 0.02 + i * 0.03, 'triangle', 1700 + Math.random() * 1400, 1100, 0.05, 0.04); if (hit) { tone(t, 'sawtooth', 200, 50, 0.3, 0.2); } },
+      tubeLens(t) { tone(t, 'sine', 70, 24, 0.8, 0.8); hiss(t, 0.6, 500, 0.5, 0.55, 'lowpass', 0.002, 70); tone(t, 'square', 180, 60, 0.1, 0.18); hiss(t + 0.03, 0.5, 2200, 0.8, 0.18, 'bandpass', 0.05, 600); },
+      wallRise(t) { const len = 0.5; tone(t, 'sawtooth', 70, 150, len, 0.16, len * 0.8); tone(t, 'sawtooth', 71.5, 153, len, 0.12, len * 0.8); hiss(t, len, 600, 1.4, 0.18, 'bandpass', len * 0.6, 1600); [0, 0.16, 0.32].forEach(w => tone(t + w, 'square', 980, 980, 0.07, 0.07)); },
+      wallHit(t, i = 0) { const f = 600 * Math.pow(1.12, i); hiss(t, 0.12, 4200, 1.2, 0.3, 'bandpass', 0.001); tone(t, 'square', f, f * 0.5, 0.06, 0.1); tone(t, 'sine', 130, 60, 0.12, 0.25); for (let k = 0; k < 3; k++) tone(t + 0.02 + k * 0.025, 'triangle', 2600 + Math.random() * 2400, 1800, 0.04, 0.04); },
+      wallBreak(t) { hiss(t, 0.45, 6000, 0.5, 0.45, 'highpass', 0.001); for (let i = 0; i < 9; i++) tone(t + Math.random() * 0.2, 'sine', 2200 + Math.random() * 3800, 1600, 0.07, 0.05); tone(t, 'sine', 110, 40, 0.4, 0.55); chord(t + 0.05, [660, 990, 1320], 'triangle', 0.3, 0.06, 0.03); },
+      wallCrush(t) { tone(t, 'square', 150, 45, 0.3, 0.3); hiss(t, 0.4, 900, 0.8, 0.5, 'lowpass', 0.001, 150); tone(t, 'sine', 60, 25, 0.6, 0.7); [0, 0.05, 0.11].forEach(w => tone(t + w, 'triangle', 420 - w * 900, 300, 0.08, 0.12)); },
+      // the Compiler's finisher, "exit 0": the cut through the arm, the pipes torn out, the cursor blade forming, the
+      // screens turning to FATAL, the stab through the eye, the armour decompiling, the implosion and the detonation
+      finCut(t) { hiss(t, 0.3, 6500, 0.9, 0.5, 'highpass', 0.001, 2400); tone(t, 'sawtooth', 2400, 300, 0.25, 0.18); tone(t + 0.04, 'sine', 90, 35, 0.5, 0.55); },
+      finRip(t) { for (let i = 0; i < 5; i++) hiss(t + i * 0.05, 0.08, 1800 + i * 500, 1.2, 0.3, 'bandpass', 0.002); tone(t, 'sawtooth', 300, 90, 0.35, 0.16); tone(t + 0.1, 'sine', 80, 40, 0.35, 0.4); },
+      finBlade(t) { tone(t, 'sine', 220, 880, 0.6, 0.1, 0.4); tone(t, 'triangle', 440, 1760, 0.6, 0.06, 0.4); hiss(t, 0.7, 3000, 1.5, 0.08, 'bandpass', 0.5, 9000); chord(t + 0.6, [880, 1320, 1760], 'sine', 0.6, 0.05, 0.02); },
+      finFatal(t) { for (let i = 0; i < 6; i++) tone(t + i * 0.09, 'square', 220, 220, 0.06, 0.1); tone(t, 'sawtooth', 110, 55, 0.9, 0.14); },
+      finStab(t) { hiss(t, 0.22, 7000, 0.7, 0.55, 'highpass', 0.001); tone(t, 'sine', 70, 22, 0.9, 0.8); tone(t, 'square', 1400, 200, 0.18, 0.12); },
+      finDecompile(t) { for (let i = 0; i < 22; i++) tone(t + i * 0.06 + Math.random() * 0.03, 'square', 300 + Math.random() * 1500, 200 + Math.random() * 400, 0.05, 0.045); hiss(t, 1.4, 1500, 1, 0.15, 'bandpass', 0.6, 300); },
+      finImplode(t) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(60, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.9); env(g, t, 0.85, 0.22, 0.05); o.connect(g).connect(out); o.start(t); o.stop(t + 1); hiss(t, 0.9, 200, 1, 0.25, 'bandpass', 0.85, 5000); },
+      finDetonate(t) { tone(t, 'sine', 55, 20, 2.2, 0.95); hiss(t, 2, 1800, 0.4, 0.65, 'lowpass', 0.002, 60); hiss(t, 0.4, 7000, 0.6, 0.3, 'highpass', 0.001); tone(t, 'square', 140, 40, 0.3, 0.2); },
       // the Leviathan (sb-leviathan.js): a throat growl winding up the lunge, the strike, the bite, the
       // barrier ringing, the breach erupting, the tail sweep, its roar, its death and breaking the surface
       levCharge(t, ms = 1800) { const len = Math.min(2.6, ms / 1000); const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -296,7 +315,7 @@ window.SuperAudio = (() => {
     };
     return { set: (node, name) => { const g = c.createGain(); g.gain.value = LEVEL[name] || 1; g.connect(node); out = g; }, voices };
   }
-  const GAP = { ally: 90, whoosh: 120, hit: 28, typo: 40, packetHit: 60, block: 60, stackPush: 40, stackCrash: 70, shatter: 80 };
+  const GAP = { hatch: 60, tubeSlam: 50, wallHit: 40, ally: 90, whoosh: 120, hit: 28, typo: 40, packetHit: 60, block: 60, stackPush: 40, stackCrash: 70, shatter: 80 };
   const lastAt = {};
   function play(name, arg) {
     if (!on) return;
