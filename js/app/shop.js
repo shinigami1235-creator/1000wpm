@@ -42,7 +42,9 @@ Router.register('shop', (() => {
     // bot parts for the hangar (REWARDS.shop.bot), each with a picture of a bot wearing it
     const bot = ((window.REWARDS && REWARDS.shop && REWARDS.shop.bot) || []).filter(g => inSeason(g) || WPM.owns(g.id))
       .map(g => ({ ...g, category: 'Bots', icon: 'bot:' + g.id }));
-    return [...gear, ...bot, ...list].filter(i => i && i.id && !i.gift).map(i => ({ item: i, cat: String(i.category || i.cat || i.type || 'other') }));
+    // battery cells for the World Boss (REWARDS.shop.battery, js/app/battery.js), with the bot parts
+    const bat = ((window.REWARDS && REWARDS.shop && REWARDS.shop.battery) || []).map(g => ({ ...g, category: 'Bots' }));
+    return [...gear, ...bot, ...bat, ...list].filter(i => i && i.id && !i.gift).map(i => ({ item: i, cat: String(i.category || i.cat || i.type || 'other') }));
   }
   function categories(list) {
     const named = window.RoomItems.categories;
@@ -142,6 +144,16 @@ Router.register('shop', (() => {
     if (String(kind).startsWith('kb:') && window.KbShots) return KbShots.icon(kind.slice(3));   // keyboards from js/app/kb-shots.js
     if (String(kind).startsWith('bot:') && window.BotKit && BotKit.icon) { const it = (REWARDS.shop.bot || []).find(x => 'bot:' + x.id === kind); if (it) return BotKit.icon(it); }
     const c = (window.Theme && Theme.hex('accent')) || '#39ff88';
+    // a battery cell: segments that fill to its size, and a bolt
+    if (String(kind).startsWith('battery:')) {
+      const k = +kind.slice(8) || 1, seg = (i, on) => `<rect x="${50 + i * 17}" y="78" width="13" height="44" rx="2" fill="${on ? c : 'none'}" stroke="${c}" stroke-width="2" opacity="${on ? 1 : 0.35}"/>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#050a07"/>
+        <rect x="40" y="68" width="${k > 1 ? 122 : 104}" height="64" rx="6" fill="none" stroke="${c}" stroke-width="4"/><rect x="${k > 1 ? 162 : 144}" y="88" width="8" height="24" rx="2" fill="${c}"/>
+        <g>${[0, 1, 2, 3, 4, 5].slice(0, k > 1 ? 6 : 5).map(i => seg(i, true)).join('')}</g>
+        <path d="M104 52 86 100h18l-10 48 30-58h-19l11-38z" fill="#050a07" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>
+        <text x="100" y="172" text-anchor="middle" font-family="monospace" font-size="20" fill="${c}">+${k * 25}%</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
     const keys = (x, y, w, n, rows, gap = 4) => { let k = ''; for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) k += `<rect x="${x + i * (w + gap)}" y="${y + r * (w + gap)}" width="${w}" height="${w}" rx="2"/>`; return k; };
     const art = {
       mask: `<path d="M44 92c8-20 104-20 112 0v22c-10 22-102 22-112 0z" fill="none" stroke="${c}" stroke-width="5"/><path d="M60 104h80M60 116h80" stroke="${c}" stroke-width="3" opacity=".6"/>`,

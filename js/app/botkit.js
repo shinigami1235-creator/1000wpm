@@ -43,20 +43,22 @@
 //                                    glow) sharing each matrix; colour the face and glow per instance
 // THREE.RoundedBoxGeometry is used when the caller passes it in (as BossKit's callers do).
 window.BotKit = (() => {
+  // battery: the bot's World Boss battery capacity (js/app/battery.js); 1 lasts about 30 min of raiding
   const BOTS = {
-    orbit: { name: 'Orbit', role: 'Shield', division: 'Sentinel', face: 'happy' },
-    pixel: { name: 'Pixel', role: 'Hack', division: 'Precision', face: 'calm' },
-    nova: { name: 'Nova', role: 'Attack', division: 'Striker', face: 'angry' },
-    kite: { name: 'Kite', role: 'Control', division: 'Ghost', face: 'focus' },
-    beep: { name: 'Beep', role: 'Heal', division: 'Architect', face: 'heart' },
-    raze: { name: 'Raze', role: 'Finisher', division: 'Hunter', face: 'focus' },
+    orbit: { name: 'Orbit', role: 'Shield', division: 'Sentinel', face: 'happy', battery: 1 },
+    pixel: { name: 'Pixel', role: 'Hack', division: 'Precision', face: 'calm', battery: 1 },
+    nova: { name: 'Nova', role: 'Attack', division: 'Striker', face: 'angry', battery: 1 },
+    kite: { name: 'Kite', role: 'Control', division: 'Ghost', face: 'focus', battery: 1 },
+    beep: { name: 'Beep', role: 'Heal', division: 'Architect', face: 'heart', battery: 1 },
+    raze: { name: 'Raze', role: 'Finisher', division: 'Hunter', face: 'focus', battery: 1 },
   };
 
   // armour sets (28 Nov 2026), our own designs: plate, inlay, glowing trim, cloth and lining, and the pieces each has
+  // battery: what the set adds to the bot's battery capacity once bought (js/app/battery.js)
   const ARMOR = {
-    sovereign: { name: 'Sovereign', shell: 'black', plate: '#c99a2e', inlay: '#17191c', trim: '#8cff58', cloth: '#123d22', lining: '#0b0d0c', hem: '#c99a2e', cape: 2.1, crown: true, shoulder: 1.05 },
-    vigil: { name: 'Vigil', shell: 'pearl', plate: '#eef0f4', metal: 0.55, rough: 0.22, inlay: '#c8cbd6', trim: '#a27bff', cloth: '#3b2470', lining: '#a27bff', skirt: 0.85, crest: true, shoulder: 0.95 },
-    ember: { name: 'Ember Warden', shell: 'carbon', plate: '#3a3d43', metal: 0.85, rough: 0.4, inlay: '#16171a', trim: '#ff6a1f', cloth: '#26262a', lining: '#4a1a08', hem: '#ff6a1f', cape: 1.8, ragged: true, horns: true, spikes: true, shoulder: 1.15, cracks: true },
+    sovereign: { name: 'Sovereign', battery: 0.25, shell: 'black', plate: '#c99a2e', inlay: '#17191c', trim: '#8cff58', cloth: '#123d22', lining: '#0b0d0c', hem: '#c99a2e', cape: 2.1, crown: true, shoulder: 1.05 },
+    vigil: { name: 'Vigil', battery: 0.25, shell: 'pearl', plate: '#eef0f4', metal: 0.55, rough: 0.22, inlay: '#c8cbd6', trim: '#a27bff', cloth: '#3b2470', lining: '#a27bff', skirt: 0.85, crest: true, shoulder: 0.95 },
+    ember: { name: 'Ember Warden', battery: 0.5, shell: 'carbon', plate: '#3a3d43', metal: 0.85, rough: 0.4, inlay: '#16171a', trim: '#ff6a1f', cloth: '#26262a', lining: '#4a1a08', hem: '#ff6a1f', cape: 1.8, ragged: true, horns: true, spikes: true, shoulder: 1.15, cracks: true },
   };
 
   // what the hangar offers; the first of each is the default
@@ -1342,10 +1344,11 @@ window.BotKit = (() => {
     for (const it of locked(L)) o[it.part] = it.part === 'blush' ? false : it.part === 'color' ? '' : it.part === 'top' || it.part === 'armor' || it.part === 'livery' ? 'none' : OPTIONS[it.part][0][0];
     return o;
   }
-  function mine() {
+  // pick: a bot id to use instead (the World Boss raids with the bot picked for its battery, js/app/battery.js)
+  function mine(pick) {
     let st = null; try { st = window.TT && TT.store ? TT.store.get('wpm-bot', null) : null; } catch (e) {}
     const d = window.Ops && Ops.division ? Ops.division() : null;
-    const id = (d && DIV_BOT[d.id]) || (st && BOTS[st.active] ? st.active : 'pixel');
+    const id = (pick && BOTS[pick] && pick) || (d && DIV_BOT[d.id]) || (st && BOTS[st.active] ? st.active : 'pixel');
     return { id, look: lookOf(owned((st && st.bots && st.bots[id]) || {})) };
   }
   // about one other player in three charges a bought orb
