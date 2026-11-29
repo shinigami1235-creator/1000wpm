@@ -167,8 +167,8 @@ window.REWARDS = {
     // (js/app/battery.js). battery is what it adds to capacity; only the best cell you own counts.
     // A 30-minute raid pays about 1,200 coins, so the first cell is about seven raids.
     battery: [
-      { id: 'bat-cell', name: 'Battery cell', price: 8000, battery: 0.25, icon: 'battery:1', desc: '+25% World Boss battery for every bot: a full charge lasts about 37 minutes of raiding instead of 30.' },
-      { id: 'bat-fusion', name: 'Fusion cell', price: 20000, battery: 0.5, icon: 'battery:2', desc: '+50% World Boss battery for every bot: a full charge lasts about 45 minutes of raiding instead of 30.' },
+      { id: 'bat-cell', name: 'Battery cell', price: 8000, battery: 0.25, icon: 'battery:1', desc: '+25% World Boss battery on every bot: 37 min of raiding on a full charge, up from 30.' },
+      { id: 'bat-fusion', name: 'Fusion cell', price: 20000, battery: 0.5, icon: 'battery:2', desc: '+50% World Boss battery on every bot: 45 min of raiding on a full charge, up from 30.' },
     ],
     // the reasons WPM.addCoins doubles while the pass runs: coins earned by playing,
     // never refunds, bought packs or the shop

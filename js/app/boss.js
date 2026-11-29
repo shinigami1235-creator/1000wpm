@@ -2282,7 +2282,7 @@ Router.register('boss', (() => {
       <p>${batOut.why === 'idle' ? `No keys for ${Math.round((Bt.TUNE.idleMs + Bt.TUNE.idleWarnMs) / 1000)} seconds, so ${esc(NAME)} shot ${nm} out. Its battery is at 0%.` : `${nm} ran out of charge${batOut.ranFor ? ` after ${batOut.ranFor} min` : ''}.`}</p>
       ${Bt.panel(id, { big: true })}
       ${i.locked ? '' : `<div class="wb-out-row"><button type="button" class="btn" data-k="rejoin">Rejoin with ${nm}</button></div>`}
-      ${others.length ? `<div class="wb-out-alt"><span class="label">Raid with a charged bot</span><div class="wb-bots" data-k="obots">${botBtns(null, b => others.includes(b))}</div></div>` : ''}
+      ${others.length ? `<div class="wb-out-alt"><span class="label">Raid with another bot</span><div class="wb-bots" data-k="obots">${botBtns(null, b => others.includes(b))}</div></div>` : ''}
       <div class="wb-out-row"><a class="btn out" href="#/hangar">Hangar</a><a class="btn out" href="#/play">Other modes</a></div>
     </div>`;
     const f = outEl.querySelector('[data-k="rejoin"]') || outEl.querySelector('[data-bat-rush]');

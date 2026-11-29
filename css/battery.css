@@ -116,10 +116,8 @@
 .page-boss .wb-out-row .btn { min-height: 44px; }
 .page-boss .wb-out .wb-bots { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 @media (max-width: 700px) {
-  /* a phone's tip runs the stage's full width: it sits over the cell like it does over the pips, and a
-     low-battery callout comes up over both */
-  .page-boss .wb-hbat { z-index: 2; }
-  .page-boss .wb-hbat.say { z-index: 6; }
+  /* a phone's tip runs the stage's full width, so it moves up over the pips and the battery cell */
+  .page-boss .boss-stage:has(> .wb-hbat:not([hidden])) .wb-tip { bottom: 48px; }
   .hg-rep-tag { top: 12px; bottom: auto; font-size: 11px; padding: 5px 10px; }
   .page-boss .wb-bots { grid-template-columns: repeat(3, 1fr); }
   .bat-rep-acts { grid-template-columns: 1fr; }
