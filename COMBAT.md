@@ -14,10 +14,11 @@ The shared combat code for every typing fight: the combo, spells, damage and the
 | `js/app/combat/bank.js` | `SfxBank`: the recorded lasers, explosions and impacts in `audio/sfx/`, played in place of the synth once loaded |
 | `js/app/combat/sfx.js` | `Combat.Audio`: every tier and spell sound, made in code with Web Audio |
 | `js/app/combat/fx3d.js` | `Combat.FX`: tier shots and spell effects in three.js |
+| `js/app/combat/gauge.js` | `Combat.Gauge()`: the combo charge gauge under the words in every mode |
 | `js/wordbank.js`, `js/wordbank-common.js` | `WordBank`: the words every mode types |
-| `css/combat.css` | The combo readout, spell chips and buff flags on the boss page |
+| `css/combat.css` | The combo readout, the charge gauge (`.cg`), spell chips and buff flags |
 
-Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `sfx`, `fx3d`, then the mode. `wordbank-common.js` goes before `wordbank.js`.
+Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `sfx`, `fx3d`, `inline`, `gauge`, then the mode. `wordbank-common.js` goes before `wordbank.js`.
 
 ## Rules
 
@@ -28,7 +29,7 @@ Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `sfx`, `fx3d`, then th
 - Sentinel's Unbreakable and the spells that keep the combo (quantum split, combo shield, safe mode) work as before. A Ghost's tiers come sooner but the floors stay where they are. A mode can pass its own list as `Combat.create({ floors })`; none does yet.
 - `node tools/net/combo-test.js` checks these.
 
-Art's combo levels (25 Nov 2026). Each has its own colour, which runs through the shot, the combo box, the word block and the level track; reaching one shows "<NAME> PROTOCOL ACTIVATED".
+Art's combo levels (25 Nov 2026). Each has its own colour, which runs through the shot, the combo box, the word block and the charge gauge; reaching one shows "<NAME> PROTOCOL ACTIVATED".
 
 | Tier | From combo | Name | Colour | Shot | Damage |
 |---|---|---|---|---|---|
@@ -38,6 +39,24 @@ Art's combo levels (25 Nov 2026). Each has its own colour, which runs through th
 | 3 | 50 | Overdrive | purple `#a35bff` | Rail shot, with screen shake | x3 |
 | 4 | 100 | Meltdown | gold `#ffb020` | Overload: a rail shot wrapped in a spiral, with a shock ring | x5 |
 | 5 | 200 | Zero Limit | red `#ff4d5e` | Overload for now; its own distortion wave is still to come | x8 |
+
+### The charge gauge
+
+Gid, 28 Nov 2026: the combo bar under the words is a charge gauge (`Combat.Gauge`, `js/app/combat/gauge.js`, styles `.cg` in `css/combat.css`). The World Boss, Boss Rush, Superboss, party runs and duels (Clash) show it under your words; party and duels add your combo number and multiplier at its left end, since they have no combo box.
+
+- One segmented bar with an equal share for each level, so 10 to 25 reads as clearly as 100 to 200. A diamond marks each level with its number, name and multiplier under it; the 75 and 150 floors are notches.
+- The fill takes your level's colour and glows brighter as it charges toward the next level. The stretch you're charging is outlined in the next level's colour, and that level's diamond breathes once you're 70% of the way there.
+- Reaching a level sweeps light across the bar, bursts its diamond and pops its name. At Zero Limit the bar is full and pulses.
+- A typo or a hit drains the lost part in red down to the floor it landed on, jolts the bar (harder for a hit) and shows "Floor 75" at the head for a second and a half.
+- Reduce flashing (on unless turned off) and the OS reduced-motion setting calm it: a softer flare, no tick on each word, and a drop jolts the bar at most twice a second.
+- It sits below the words and takes no space from them; nothing in it moves outside its own box but the soft glow. The only running animations are a shimmer and the breathing diamond, both opacity and transform, so they cost no layout or paint.
+- `tools/bots/gauge.html?c=0,24,99` shows gauges on their own; `gaugeLab.make(label)` adds one to drive by hand.
+
+```js
+const g = Combat.Gauge(host, { tiers, floors, readout });   // tiers: the fighter's own (a Ghost's come sooner)
+g.set(combo, reason)   // 'word', 'typo', 'wrong', 'fizzle', 'hurt' (a hit), 'reset' (a new round: no drain)
+g.dispose()
+```
 
 Damage multiplier for a word = tier x accuracy x speed x buffs, capped at 20 (x6 over the old top tier of x2.5, kept in proportion for x8).
 

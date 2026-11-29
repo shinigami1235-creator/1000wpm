@@ -157,11 +157,15 @@
 .cg-pip { top: 50%; left: var(--x); width: var(--pip); height: var(--pip); margin: calc(var(--pip) / -2) 0 0 calc(var(--pip) / -2); transform: rotate(45deg); z-index: 4;
   background: #050807; box-shadow: inset 0 0 0 2px rgba(255,255,255,.22), 0 0 0 1px rgba(0,0,0,.8); }
 .cg-pip.on { background: var(--pc); box-shadow: inset 0 0 0 1px rgba(255,255,255,.8), 0 0 0 1px rgba(0,0,0,.8), 0 0 10px var(--pc); }
-.cg-pip.near { animation: cg-near 760ms ease-in-out infinite alternate; }
-@keyframes cg-near { from { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pc) 55%, transparent), 0 0 0 1px rgba(0,0,0,.8); } to { box-shadow: inset 0 0 0 2px var(--pc), 0 0 0 1px rgba(0,0,0,.8), 0 0 14px 3px var(--pc); transform: rotate(45deg) scale(1.3); } }
+/* the next level when you're nearly there: its outline lights and a halo breathes round it (opacity
+   and transform only, so it costs no layout or paint) */
+.cg-pip.near { box-shadow: inset 0 0 0 2px var(--pc), 0 0 0 1px rgba(0,0,0,.8); }
+.cg-pip::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 12px 3px var(--pc), 0 0 3px 1px var(--pc); opacity: 0; }
+.cg-pip.near::before { animation: cg-near 760ms ease-in-out infinite alternate; will-change: opacity, transform; }
+@keyframes cg-near { from { opacity: .15; transform: scale(.9); } to { opacity: 1; transform: scale(1.3); } }
 .cg-pip::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--pc); opacity: 0; }
 .cg-pip.burst::after { animation: cg-burst 700ms cubic-bezier(.2,.7,.3,1); }
-@keyframes cg-burst { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(3.6); } }
+@keyframes cg-burst { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }
 .cg-notch { top: -3px; bottom: -3px; left: var(--x); width: 2px; margin-left: -1px; z-index: 2; background: rgba(255,255,255,.28); box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
 .cg-notch.on { background: color-mix(in srgb, var(--tc) 70%, #fff); }
 .cg-notch.caught { background: #fff; box-shadow: 0 0 8px 2px var(--tc); }
@@ -179,8 +183,7 @@
 .cg-marks li.done { color: color-mix(in srgb, var(--pc) 55%, var(--ink-3)); }
 .cg-marks li.on { color: var(--pc); text-shadow: 0 0 10px color-mix(in srgb, var(--pc) 70%, transparent); }
 .cg-marks li.on small { opacity: 1; }
-.cg-marks li.near { animation: cg-near-l 760ms ease-in-out infinite alternate; }
-@keyframes cg-near-l { from { color: var(--ink-3); } to { color: var(--pc); text-shadow: 0 0 10px var(--pc); } }
+.cg-marks li.near { color: color-mix(in srgb, var(--pc) 80%, var(--ink-3)); }
 .cg-marks li.pop { animation: cg-pop 600ms cubic-bezier(.2,1.6,.4,1); }
 @keyframes cg-pop { 0% { transform: scale(1.7); color: #fff; text-shadow: 0 0 16px var(--pc), 0 0 4px #fff; } 100% { transform: none; } }
 
@@ -238,10 +241,9 @@
   .cg-read b { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cg-shine, .cg.full .cg-glow, .cg-pip.near, .cg-marks li.near, .cg-marks li.pop, .cg.slip .cg-bar, .cg.hit .cg-bar, .cg.flare .cg-sweep::after, .cg.flare .cg-fill, .cg.flare .cg-glow, .cg-head.tick { animation: none; }
+  .cg-shine, .cg.full .cg-glow, .cg-pip.near::before, .cg-marks li.pop, .cg.slip .cg-bar, .cg.hit .cg-bar, .cg.flare .cg-sweep::after, .cg.flare .cg-fill, .cg.flare .cg-glow, .cg-head.tick { animation: none; }
   .cg-fill, .cg-glow, .cg-head, .cg-drain { transition: none; }
-  .cg-pip.near { box-shadow: inset 0 0 0 2px var(--pc), 0 0 8px var(--pc); }
-  .cg-marks li.near { color: color-mix(in srgb, var(--pc) 70%, var(--ink-3)); }
+  .cg-pip.near::before { opacity: .6; }
   .cg-tag.show { animation: none; opacity: 1; }
 }
 .page-boss .wb-gauge { position: relative; }
