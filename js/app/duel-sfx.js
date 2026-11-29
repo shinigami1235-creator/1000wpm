@@ -1,8 +1,9 @@
 // Sounds for the duel's choreography (28 Nov 2026): the dash slash, the uppercut, the spin, the slam,
 // the dive, the pass, the volley, a shot batted back, a ricochet, two shots meeting, a graze, a
-// fizzled spell, the knockbacks and the heavy crit; and Showdown's overdrive (28 Nov 2026): its start, a note
+// fizzled spell, the knockbacks and the heavy crit; and Showdown's afterburn (28 Nov 2026): its start, a note
 // per clean word that climbs a pentatonic scale, a stab per tier, the stutter of a broken chain, the release
-// into the strike, the extra hits, the zaps at OD3 and the overdrive finisher's rise and drop. Made in code with Web Audio like arena-audio.js,
+// into the strike, the extra hits, the zaps at OD3 and the afterburn finisher's rise and drop. Showdown's spells (28 Nov 2026,
+// duel-spellfx.js): a wind-up whine, the release, and for each spell's hits a crack, a body and a tail (sd*). Made in code with Web Audio like arena-audio.js,
 // on the duel's own context (ArenaAudio.ctx), through one compressor so stacked hits never clip.
 // It follows the site's sound switch (TT.soundOn and the 'wpm-sound' event).
 //
@@ -17,8 +18,10 @@ window.DuelSfx = (() => {
   const LEVEL = { slash: 0.75, uppercut: 0.7, spin: 2.0, slam: 0.95, dive: 1.6, pass: 1.6, volley: 2.6, clang: 1.0, ricochet: 1.8, fizzleShield: 2.4,
     clash: 0.9, graze: 2.4, sputter: 1.6, dodge: 2.4, thump: 0.9, launch: 0.85, counter: 1.4, pull: 0.7, crit: 0.8, rise: 1.2,
     beamCharge: 1.3, beamFire: 0.85, beamRelease: 0.7, heart: 0.75, beamRiser: 0.6, beamCrackle: 0.3,
-    odStart: 0.9, odTick: 1.1, odTier: 0.8, odBreak: 1.2, odRelease: 0.9, odHit: 1.1, odZap: 0.9, odRise: 1.0, odSlam: 0.4 };
-  const GAP = { volley: 40, dodge: 60, thump: 50, graze: 60, odZap: 90, odTick: 30, odHit: 40 };
+    odStart: 0.9, odTick: 1.1, odTier: 0.8, odBreak: 1.2, odRelease: 0.9, odHit: 1.1, odZap: 0.9, odRise: 1.0, odSlam: 0.4,
+    sdWind: 0.9, sdRelease: 0.8, sdHeavy: 0.75, sdSlash: 0.8, sdSlash2: 0.75, sdIce: 0.7, sdShatter: 0.6, sdThunder: 0.7, sdThunderBig: 0.65,
+    sdCollapse: 0.5, sdPanic: 0.8, sdCrash: 0.7, sdSpike: 0.8, sdSpikeBig: 0.7, sdPacket: 1.0, sdPacketBig: 0.8, sdNova: 0.55, sdPurge: 0.8, sdRoot: 0.42 };
+  const GAP = { volley: 40, dodge: 60, thump: 50, graze: 60, odZap: 90, odTick: 30, odHit: 40, sdPacket: 45, sdThunder: 80 };
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36];
 
   function kit(c, out) {
@@ -102,7 +105,7 @@ window.DuelSfx = (() => {
       heart(d, t, k) { tone(d, t, 'sine', 62, 40, 0.16, 0.9 * k, 0.006); tone(d, t + 0.17, 'sine', 55, 36, 0.2, 0.65 * k, 0.006); },
       // a slow sub riser under the whole struggle
       beamRiser(d, t, k) { const L = 2.3 * Math.max(0.3, k); tone(d, t, 'sine', 45, 110, L, 0.4, L * 0.9); tone(d, t, 'triangle', 90, 220, L, 0.08, L * 0.9); },
-      // ---------- overdrive ----------
+      // ---------- afterburn ----------
       // it begins: a quick swell from low to bright, a shimmer on top
       odStart(d, t, k) { tone(d, t, 'sawtooth', 110, 440, 0.45, 0.07 * k, 0.25); tone(d, t, 'sine', 220, 880, 0.45, 0.12 * k, 0.25); hiss(d, t, 0.45, 2000, 1.5, 0.12 * k, 'bandpass', 0.3, 7000); tone(d, t + 0.42, 'sine', 1320, 1320, 0.25, 0.08 * k); },
       // a clean word: a bright pluck one step up the scale for each word (k: 0.1 + 0.09 a word)
@@ -122,11 +125,11 @@ window.DuelSfx = (() => {
       odBreak(d, t, k) { for (let i = 0; i < 4; i++) tone(d, t + i * 0.04, 'square', 520 - i * 90, 300 - i * 60, 0.035, 0.06 * k); hiss(d, t, 0.12, 1200, 1, 0.12 * k, 'lowpass', 0.003, 300); },
       // the charge goes into the strike: a rush that drops into a punch
       odRelease(d, t, k) { hiss(d, t, 0.3, 3000, 0.8, 0.35 * k, 'bandpass', 0.01, 500); tone(d, t, 'sine', 160, 50, 0.35, 0.7 * k); tone(d, t, 'sawtooth', 880, 220, 0.2, 0.06 * k); },
-      // an overdrive hit: a hard electric snap
+      // an afterburn hit: a hard electric snap
       odHit(d, t, k) { tone(d, t, 'square', 1800, 400, 0.07, 0.12 * k, 0.001); hiss(d, t, 0.06, 4500, 1.2, 0.35 * k); tone(d, t, 'sine', 140, 60, 0.12, 0.45 * k); },
       // the OD3 lightning: a short crackle
       odZap(d, t, k) { for (let i = 0; i < 3; i++) hiss(d, t + i * 0.018 + Math.random() * 0.01, 0.02, 3000 + Math.random() * 4000, 4, 0.18 * k); },
-      // the overdrive finisher rising: a long climb with a choir-like fifth on top
+      // the afterburn finisher rising: a long climb with a choir-like fifth on top
       odRise(d, t, k) {
         for (const det of [1, 1.008, 1.5]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110 * det, t); o.frequency.exponentialRampToValueAtTime(440 * det, t + 0.9);
           const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(5000, t + 0.9); f.Q.value = 3;
@@ -134,11 +137,57 @@ window.DuelSfx = (() => {
           o.connect(f).connect(g).connect(d); o.start(t); o.stop(t + 1.1); }
         hiss(d, t, 0.9, 800, 1.2, 0.2 * k, 'bandpass', 0.7, 6000);
       },
-      // the overdrive finisher landing, on top of the crit's boom (which carries the low end): a bright crack,
+      // the afterburn finisher landing, on top of the crit's boom (which carries the low end): a bright crack,
       // a violet ring of bells and a rushing tail
       odSlam(d, t, k) { hiss(d, t, 0.05, 4200, 0.5, 0.8 * k); hiss(d, t + 0.03, 0.9, 1400, 0.7, 0.3 * k, 'bandpass', 0.02, 5000);
         ring(d, t + 0.01, 659.25, 1.3, 0.16 * k); ring(d, t + 0.03, 987.77, 1.1, 0.1 * k); tone(d, t, 'triangle', 220, 70, 0.5, 0.25 * k); },
     };
+    // ---------- Showdown's spells (28 Nov 2026, duel-spellfx.js): each hit is a crack on top, a body in the middle and a
+    // tail that rolls on, so a spell lands with weight instead of a blip. A low sub under every big one.
+    const sub = (d, t, f0, f1, len, vol) => tone(d, t, 'sine', f0, f1, len, vol, 0.003);
+    Object.assign(S, {
+      // the wind-up: a charge whine rising under a swelling hiss, ending on a tight high note
+      sdWind(d, t, k) { tone(d, t, 'sawtooth', 120, 520, 0.42, 0.05 * k, 0.35); tone(d, t, 'sine', 240, 1040, 0.42, 0.1 * k, 0.36); hiss(d, t, 0.42, 900, 2.2, 0.16 * k, 'bandpass', 0.38, 5200); },
+      // the release: a punchy whoomp as the spell leaves
+      sdRelease(d, t, k) { sub(d, t, 180, 60, 0.18, 0.55 * k); hiss(d, t, 0.18, 2400, 0.9, 0.35 * k, 'bandpass', 0.004, 700); },
+      // the generic heavy hit: a crack, a thump and a rolling tail
+      sdHeavy(d, t, k) { hiss(d, t, 0.04, 4200, 0.6, 0.7 * k); sub(d, t, 110, 38, 0.38, 0.85 * k); hiss(d, t + 0.02, 0.6 * k + 0.2, 600, 0.6, 0.3 * k, 'lowpass', 0.01, 140); },
+      // the glitch blade's cut: a hiss of air, a digital shred and the ring of the edge
+      sdSlash(d, t, k) { hiss(d, t, 0.12, 2200, 1.2, 0.55 * k, 'bandpass', 0.01, 7000); for (let i = 0; i < 5; i++) tone(d, t + 0.02 + i * 0.022, 'square', 1800 - i * 260, 900 - i * 120, 0.02, 0.07 * k, 0.001); ring(d, t + 0.03, 1480, 0.5, 0.11 * k); sub(d, t, 130, 50, 0.22, 0.6 * k); },
+      // the second cut: heavier, a wider shred, a deep hit and a long glitch tail
+      sdSlash2(d, t, k) { hiss(d, t, 0.06, 5200, 0.7, 0.75 * k); hiss(d, t, 0.16, 1600, 1, 0.5 * k, 'bandpass', 0.005, 6000); for (let i = 0; i < 8; i++) tone(d, t + 0.03 + i * 0.03, 'square', 2400 - i * 220, 600, 0.025, 0.06 * k * (1 - i / 10), 0.001);
+        sub(d, t, 95, 30, 0.6, 0.95 * k); ring(d, t + 0.02, 990, 0.8, 0.12 * k); hiss(d, t + 0.05, 0.7, 500, 0.6, 0.25 * k, 'lowpass', 0.02, 120); },
+      // ice taking hold: a cold crack, crystals growing in a rising crackle
+      sdIce(d, t, k) { hiss(d, t, 0.05, 6000, 0.8, 0.6 * k); for (let i = 0; i < 9; i++) tone(d, t + 0.02 + i * 0.018, 'sine', 2200 + i * 260, 2600 + i * 300, 0.06, 0.05 * k, 0.002); sub(d, t, 120, 60, 0.3, 0.6 * k); ring(d, t + 0.01, 1900, 0.9, 0.08 * k); },
+      // the ice breaking: glass bursting, a heavy crack, shards raining down
+      sdShatter(d, t, k) { hiss(d, t, 0.08, 5000, 0.5, 0.9 * k); sub(d, t, 100, 34, 0.5, 0.9 * k); for (let i = 0; i < 12; i++) tone(d, t + 0.02 + Math.random() * 0.35, 'sine', 2600 + Math.random() * 3200, 2000 + Math.random() * 2000, 0.05, 0.06 * k, 0.001);
+        hiss(d, t + 0.04, 0.6, 3800, 1.4, 0.22 * k, 'bandpass', 0.02, 1800); },
+      // a bolt from the sky: a snap, a crack and a short rumble
+      sdThunder(d, t, k) { hiss(d, t, 0.025, 5200, 0.5, 0.7 * k); for (let i = 0; i < 3; i++) hiss(d, t + 0.01 + i * 0.02, 0.02, 2600 + i * 900, 3, 0.3 * k); sub(d, t, 90, 40, 0.3, 0.55 * k); hiss(d, t + 0.02, 0.45, 300, 0.7, 0.3 * k, 'lowpass', 0.02, 90); },
+      // the last bolt: the whole sky cracking open, a deep boom and thunder rolling away
+      sdThunderBig(d, t, k) { hiss(d, t, 0.06, 4800, 0.5, 0.9 * k); for (let i = 0; i < 6; i++) hiss(d, t + i * 0.025, 0.03, 2000 + i * 700, 2.5, 0.3 * k);
+        sub(d, t, 70, 24, 1.0, 1.0 * k); hiss(d, t + 0.05, 1.6, 260, 0.6, 0.45 * k, 'lowpass', 0.15, 70); tone(d, t + 0.25, 'sine', 55, 32, 1.0, 0.35 * k, 0.2); },
+      // the black hole going off: a suck inward (rising), a hard implosion crack, a huge boom with a long tail
+      sdCollapse(d, t, k) { hiss(d, t - 0.0, 0.05, 6000, 0.6, 0.85 * k); sub(d, t, 80, 22, 1.2, 1.0 * k); tone(d, t, 'triangle', 220, 55, 0.6, 0.3 * k);
+        hiss(d, t + 0.03, 1.4, 900, 0.5, 0.4 * k, 'lowpass', 0.02, 90); ring(d, t + 0.02, 440, 1.4, 0.1 * k); hiss(d, t + 0.05, 0.6, 2000, 1, 0.2 * k, 'bandpass', 0.05, 6000); },
+      // the kernel panic taking hold: an error buzz and a frozen digital hold
+      sdPanic(d, t, k) { tone(d, t, 'square', 220, 220, 0.32, 0.12 * k, 0.002); tone(d, t, 'square', 233, 233, 0.32, 0.1 * k, 0.002); hiss(d, t, 0.04, 4000, 0.7, 0.6 * k); sub(d, t, 120, 55, 0.3, 0.6 * k); tone(d, t + 0.05, 'sine', 1760, 1760, 0.4, 0.05 * k, 0.01); },
+      // the blue screen breaking: a crash of glass and plastic, a power-down whine falling
+      sdCrash(d, t, k) { hiss(d, t, 0.07, 3800, 0.5, 0.9 * k); sub(d, t, 105, 32, 0.6, 0.95 * k); tone(d, t + 0.02, 'sawtooth', 880, 60, 0.7, 0.07 * k, 0.005);
+        for (let i = 0; i < 8; i++) hiss(d, t + 0.03 + Math.random() * 0.3, 0.04, 2000 + Math.random() * 4000, 4, 0.14 * k); },
+      // a data spike punching up out of the floor
+      sdSpike(d, t, k) { hiss(d, t, 0.04, 3600, 0.8, 0.6 * k); sub(d, t, 140, 50, 0.22, 0.75 * k); tone(d, t, 'square', 660, 1320, 0.06, 0.06 * k, 0.002); },
+      sdSpikeBig(d, t, k) { hiss(d, t, 0.06, 4200, 0.6, 0.85 * k); sub(d, t, 100, 30, 0.55, 1.0 * k); tone(d, t, 'square', 440, 1760, 0.12, 0.07 * k, 0.002); hiss(d, t + 0.03, 0.6, 500, 0.6, 0.3 * k, 'lowpass', 0.02, 120); },
+      // a packet hitting home: a short bright blip with a tick under it
+      sdPacket(d, t, k) { tone(d, t, 'square', 1400 + Math.random() * 600, 700, 0.04, 0.09 * k, 0.001); hiss(d, t, 0.025, 5000, 2, 0.25 * k); sub(d, t, 160, 90, 0.06, 0.4 * k); },
+      sdPacketBig(d, t, k) { hiss(d, t, 0.05, 4400, 0.6, 0.75 * k); sub(d, t, 110, 40, 0.4, 0.9 * k); for (let i = 0; i < 4; i++) tone(d, t + i * 0.03, 'square', 1800 - i * 300, 900, 0.03, 0.06 * k, 0.001); },
+      // the nova: a sharp crack, a wide boom and a bright shimmering tail
+      sdNova(d, t, k) { hiss(d, t, 0.06, 5000, 0.5, 0.9 * k); sub(d, t, 85, 26, 0.9, 1.0 * k); hiss(d, t + 0.02, 1.0, 1200, 0.6, 0.3 * k, 'bandpass', 0.02, 5200); ring(d, t + 0.02, 784, 1.1, 0.1 * k); ring(d, t + 0.04, 1175, 0.9, 0.07 * k); },
+      // the purge wall going through: a scanning buzz and a clean hit
+      sdPurge(d, t, k) { tone(d, t, 'sawtooth', 330, 660, 0.2, 0.06 * k, 0.01); hiss(d, t, 0.04, 4000, 0.7, 0.6 * k); sub(d, t, 120, 45, 0.35, 0.8 * k); ring(d, t + 0.01, 1320, 0.5, 0.08 * k); },
+      // the lock clamping shut: two metal clanks and a deep clunk
+      sdRoot(d, t, k) { ring(d, t, 620, 0.5, 0.18 * k); hiss(d, t, 0.03, 3600, 0.8, 0.6 * k); ring(d, t + 0.07, 930, 0.4, 0.14 * k); sub(d, t + 0.07, 100, 36, 0.45, 0.95 * k); hiss(d, t + 0.08, 0.5, 600, 0.6, 0.25 * k, 'lowpass', 0.02, 120); },
+    });
     // the collision's crackle: a loop whose pitch follows the collision point. set(k, x): k loudness 0..1, x 0..1
     S.loop = {
       beamCrackle(d) {

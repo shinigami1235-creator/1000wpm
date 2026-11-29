@@ -38,11 +38,13 @@
 //   sc.ricochet(side, to)             Clash: packet storm sends a hit from side back to to
 //   sc.fizzle(side, spellId)          Clash: a spell word with a typo flies broken and is dodged or blocked
 //   sc.spellReady(side, spellId)      Showdown: a spell word typed clean, its circle lights under the bot
-//   sc.overdrive(side, o)             Showdown overdrive: the bot charges past full while the other side types.
+//   sc.overdrive(side, o)             Showdown afterburn: the bot charges past full while the other side types.
 //                                     o: { start } as it begins, then per word { n, tier, up, clean, chain }
-//   sc.exchange(..., { onOd(attack) }) the overdrive part of a strike lands with the overdrive hits; strikes
-//                                     with attack.od 1-3 play bigger (OD2 extra hits, OD3 the overdrive finisher)
+//   sc.exchange(..., { onOd(attack) }) the afterburn part of a strike lands with the afterburn hits; strikes
+//                                     with attack.od 1-3 play bigger (OD2 extra hits, OD3 the afterburn finisher)
 //   sc.cast(..., { blocked })         a spell stopped by safe mode flies and is batted back
+// Showdown's spells are drawn by DuelSpellFx (js/app/duel-spellfx.js) at the bots' size, each hit sold with an impact
+// frame, hitstop, a punch-in and a shake; the 'sdspell' shot follows the wind-up, then the landing. Clash keeps Combat.FX.
 //   sc.dispose()
 window.DuelScene = (() => {
   let libs = null;
@@ -790,7 +792,7 @@ window.DuelScene = (() => {
         if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + 170); shake = Math.max(shake, 0.55); punch = 1; }
       }
       if (how.od) {
-        // an overdrive strike: violet shards over the side's own, a second ring in the overdrive colour
+        // an afterburn strike: violet shards over the side's own, a second ring in the afterburn colour
         const oc = odColOf(1 - to, Math.max(1, how.od));
         burst(at, 6 + how.od * 6, 8 + how.od * 2, oc, { shard: true, size: 0.3, life: 0.7, dir: away, up: 0.5, grav: 8, k: 1.5 });
         flare(at, oc, 1.2 + how.od * 0.4, 0.1);
@@ -818,6 +820,7 @@ window.DuelScene = (() => {
       if (o.how && o.how.beams) for (const B of o.how.beams) if (B.on) { B.hold = 0; B.t = Math.max(B.t, B.grow); }
       burst(at, 14, 7, C('#7dffc4'), { size: 0.24, life: 0.4, grav: 3, dir: -f.dir });
       flare(at, C('#bfffe6'), 1.6, 0.12);
+      if (sx && o.how && o.how.sd) sx.parry(to, at, C('#7dffc4'));
       xs('clang', 1, to); xs('ricochet', 0.8, to);
       if (!reduce) stopUntil = Math.max(stopUntil, clockMs() + 60);
       // the shot goes home, smaller and redder, and fizzles on the thrower's shield
@@ -1242,6 +1245,34 @@ window.DuelScene = (() => {
     }
     const runeTex = own(new THREE.CanvasTexture(runeCv));
     const runes = [0, 1].map(() => { const m = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }))); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 3; scene.add(m); return { m, t: 9, col: new THREE.Color() }; });
+    // ---------- Showdown's own spell effects (js/app/duel-spellfx.js) ----------
+    // Gid, 28 Nov 2026: "The glitch blade and other effects aren't flashy enough... you get to see them with that oomph
+    // and hit." Showdown's spells are drawn by DuelSpellFx at the bots' size, and every hit is sold here: an impact frame
+    // (the arena inverted or blown white for two frames), hitstop, a punch-in and a shake sized by the spell's power.
+    let ifr = 0, spunch = 0;
+    const sdAx = { a: STG.a, n: STG.n };
+    function impactFrame(kind) {
+      if (reduce || warming || !canFlash()) return;
+      ifr = 2;
+      renderer.domElement.style.filter = kind === 'invert' ? 'invert(1) hue-rotate(180deg) contrast(1.35)' : 'brightness(1.9) contrast(1.7) saturate(0.55)';
+    }
+    const sx = BOTS && window.DuelSpellFx ? DuelSpellFx.create(THREE, scene, camera, {
+      reduce, floor: arena ? 0.36 : 0.05,
+      chest: (i, out) => chest(i, out), head: (i, out) => headOf(i, out), feet: (i, out) => feetOf(i, out), muzzle: (i, out) => muzzleOf(i, out),
+      bf: i => F[i].bf, side: i => (i ? -1 : 1), axis: () => sdAx,
+      land: i => { if (sdQ[i].length) sdHit(i); },
+      hurt: (i, name, o = {}) => { const f = F[i]; if (f.bf && !f.ko) f.bf.hurt(name, { side: (f.hurtSide = -(f.hurtSide || 1)), ...o }); },
+      react: (i, kind, power) => react(i, kind, power),
+      smoke: (at, n, speed, o) => smoke(at, n, speed, o),
+      juice: {
+        stop: ms => { if (!reduce) stopUntil = Math.max(stopUntil, clockMs() + ms); },
+        shake: k => { if (!reduce) shake = Math.max(shake, k); },
+        punch: k => { if (!reduce) spunch = Math.max(spunch, k); },
+        frame: impactFrame,
+        light: k => { hitLightK = Math.max(hitLightK, Math.min(6, k)); },
+      },
+      sfx: (name, k, side) => xs(name, k, side),
+    }) : null;
     // A spell (Gid, 28 Nov 2026: "proper effects and animation when landing a hit on the enemy, not just
     // a close-up of the caster"): the caster rises and casts, the spell (Combat.FX) flies and lands,
     // the target reacts the spell's own way (adapters above: knocked back, frozen stiff, pulled in,
@@ -1309,18 +1340,23 @@ window.DuelScene = (() => {
       if (!f.bf || f.ko || F[to].ko) return;
       const col = new THREE.Color(sp && sp.color ? sp.color : '#9ff5ff').lerp(C('#8a8f92'), 0.45);
       f.bf.move('cast', { len: 0.7, strike: true, power: 0.2 });
-      after(0.2, () => { if (alive && !f.ko) { f.bf.typo(); f.glitch = 0.35; } });
-      xs('sputter', 0.9, from);
-      burst(casterOf(from).pos(new V()), 10, 3, RED, { shard: true, size: 0.2, life: 0.5, grav: 6 });
+      // Showdown: it winds up like the real spell in its own colour, then the charge cracks and sputters
+      const sdc = !!(sx && o.mode);
+      if (sdc) { sx.charge(from, C(sp && sp.color ? sp.color : '#9ff5ff'), 0.3); after(0.3, () => { if (alive && !f.ko) { sx.crack(from, C(sp && sp.color ? sp.color : '#9ff5ff')); f.bf.typo(); f.glitch = 0.35; xs('sputter', 0.9, from); } }); }
+      else {
+        after(0.2, () => { if (alive && !f.ko) { f.bf.typo(); f.glitch = 0.35; } });
+        xs('sputter', 0.9, from);
+        burst(casterOf(from).pos(new V()), 10, 3, RED, { shard: true, size: 0.2, life: 0.5, grav: 6 });
+      }
       const dodge = o.mode ? o.mode === 'dodge' : t - F[to].typeAt < 1.2;
-      if (o.mode === 'dodge') after(0.62, () => { if (alive && !F[to].ko) { const dv = pick('d' + to, ['roll', 'duck', 'leap']); if (dv === 'roll') F[to].bf.dodge(to ? 1 : -1); else F[to].bf.move(dv, { len: 0.45 }); xs('dodge', 0.7, to); } });
+      if (o.mode === 'dodge') after(0.62, () => { if (alive && !F[to].ko) { const dv = pick('d' + to, ['roll', 'duck', 'leap']); if (dv === 'roll') F[to].bf.dodge(to ? 1 : -1); else F[to].bf.move(dv, { len: 0.45 }); xs('dodge', 0.7, to); if (sx) sx.dodge(to, dv === 'duck' ? -1 : 1); } });
       if (o.onLand) after(1.05, o.onLand);
       after(0.42, () => {
         if (!alive) return;
         const hx = '#' + col.getHexString();
         if (dodge) shot(from, 1, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: hx, size: 1.2, flick: true, arc: 1.3, dodge: true,
           land: () => { const at = centre(to, new V()).addScaledVector(STG.a, -F[to].dir * 2).addScaledVector(STG.n, -0.8); smoke(at, 6, 1.2, { size: 1.2, life: 1.0, op: 0.45 }); burst(at, 10, 3, col, { size: 0.2, life: 0.5, grav: 3 }); xs('fizzleShield', 0.6, to); } });
-        else shot(from, 1, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: hx, size: 1.2, flick: true, arc: 1.3, how: { deflect: true } });
+        else shot(from, 1, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: hx, size: 1.2, flick: true, arc: 1.3, how: { deflect: true, sd: sdc } });
       });
     }
     const threats = [];
@@ -1372,7 +1408,7 @@ window.DuelScene = (() => {
     let lastScene = '';
     function exchange(attacks, o = {}) {
       const onLand = o.onLand || (() => {}), st = o.onStart || (() => {});
-      // the overdrive part of each strike lands once, with its overdrive hits; whatever didn't show lands at the end
+      // the afterburn part of each strike lands once, with its afterburn hits; whatever didn't show lands at the end
       const odDone = new Set(), onOd = a2 => { if (odDone.has(a2)) return; odDone.add(a2); if (o.onOd) o.onOd(a2); };
       const done = () => { STG.xCloseT = 0; attacks.forEach(a2 => { if (a2.kind !== 'spell' && !a2.dodged) onOd(a2); }); odClear(); if (o.onDone) o.onDone(); };
       const strikes = attacks.filter(a2 => a2.kind !== 'spell'), spells = attacks.filter(a2 => a2.kind === 'spell' && !a2.od), odSpells = attacks.filter(a2 => a2.kind === 'spell' && a2.od);
@@ -1388,7 +1424,7 @@ window.DuelScene = (() => {
       else if (B && o.close && !B.dodged && A.tier <= 2 && B.tier <= 2 && lastScene !== 'clash') kind = 'clash';
       if (A) lastScene = kind;
       STG.xCloseT = 1.2;   // they close in for the exchange
-      // a charge with nothing behind it (no clean overdrive word, or a dodged strike) goes out as the exchange starts
+      // a charge with nothing behind it (no clean afterburn word, or a dodged strike) goes out as the exchange starts
       strikes.forEach(a2 => { if (!a2.od || a2.dodged) after(0.15, () => odRelease(a2.from)); });
       const acc = o.acc || [1, 1];
       const howOf = a2 => ({ graze: !a2.crit && acc[a2.from] < 0.9, heavy: !!a2.crit && a2.tier >= 2, od: a2.dodged ? 0 : a2.od || 0 });
@@ -1418,15 +1454,15 @@ window.DuelScene = (() => {
         const r1 = attackBeat(A, 0, howOf(A), onLand, kind === 'trade' ? null : kind, st, onOd);
         end = r1.odEnd + 0.9;
         if (B) {
-          // the answer: right off the dodge or the parry, or once the hit bot has recovered (and A's overdrive is done)
+          // the answer: right off the dodge or the parry, or once the hit bot has recovered (and A's afterburn is done)
           const t2 = kind === 'trade' ? r1.odEnd + (A.tier >= 3 ? 0.75 : 0.6) : r1.contact + 0.28;
           if (kind !== 'trade') after(t2 - 0.05, () => xs('counter', 0.9, B.from));
           const r2 = attackBeat(B, t2, howOf(B), onLand, B.dodged ? 'dodge' : null, st, onOd);
           end = r2.odEnd + (B.tier >= 4 ? 1.2 : 0.9);
         }
       }
-      // the round's spells, after both strikes, in the rules' order; then any overdrive special
-      if (spells.length) end = spellBeat(spells, Math.max(0, end - 0.35), onLand, st);
+      // the round's spells, after both strikes, in the rules' order; then any afterburn special
+      if (spells.length) end = spellBeat(spells, Math.max(0.3, end - 0.35), onLand, st);
       if (odSpells.length) end = spellBeat(odSpells, Math.max(0, end - 0.35), onLand, st, true);
       after(end, done);
       return end;
@@ -1441,18 +1477,25 @@ window.DuelScene = (() => {
     function sdFlush(i, a2) { for (let k = 0; k < sdQ[i].length; k++) if (sdQ[i][k].a === a2) { const q = sdQ[i].splice(k--, 1)[0]; q.cb(q.a, { part: q.part, last: q.last }); } }
     function spellBeat(list, t0, onLand, st, od = false) {
       const both = list.length > 1;
-      // an overdrive special: the caster's gauge flashes violet and a ring goes up as it casts
+      // an afterburn special: the caster's gauge flashes violet and a ring goes up as it casts
       if (od) list.forEach(a2 => after(t0, () => { const at = chest(a2.from, new V()), col = odColOf(a2.from, 3); ringAt(a2.from, col, 5.5, 0.6); flare(at, col, 2.2, 0.16); burst(at, 18, 6, col, { size: 0.26, life: 0.7, grav: -3, up: 1 }); xs('odTier', 1, a2.from); }));
       let end = t0 + 1.2;
       if (both) after(t0, () => want('xspell2', { pri: 3 }));
       list.forEach((a2, k) => {
         const at = t0 + (both ? 0 : 0) + k * (both ? 0.05 : 0);
         const P = window.DuelRules && DuelRules.PVP[a2.spell], hits = (P && P.hits.length ? P.hits : [[450, 1]]).map(h => h[0] / 1000);
-        const last = hits[hits.length - 1];
-        end = Math.max(end, at + (a2.fizzled ? 1.6 : 0.55 + last + 1.0));
+        const last = hits[hits.length - 1], spec = sx && sx.SPEC[a2.spell];
+        end = Math.max(end, at + (a2.fizzled ? 1.6 : spec ? spec.len + 0.25 : 0.55 + last + 1.0));
+        // a single spell gets its own shot: the caster winding up, then the landing from low beside the target
+        if (spec && !a2.fizzled && !both) after(Math.max(0, at - 0.25), () => {
+          const P2 = shots.sdspell.parts, land = spec.hits[spec.hits.length - 1];
+          P2[0].len = spec.wind - 0.03; P2[1].len = land - spec.wind + 0.7;
+          want('sdspell', { x: { from: a2.from, cam: spec.cam, wind: spec.wind, land } });
+        });
         after(at, () => {
           st(a2);
           if (a2.fizzled) { fizzle(a2.from, a2.spell, { mode: pick('fz' + a2.from, ['dodge', 'reflect']), onLand: () => onLand(a2, { part: 0, last: true }) }); return; }
+          if (spec && !F[a2.from].ko) { sdCast(a2, spec, onLand, od); return; }
           // the damage shared over the hits, whole numbers, the remainder on the last
           const n = hits.length, per = Math.floor(a2.dmg / n);
           const parts = hits.map((h, k2) => (k2 === n - 1 ? a2.dmg - per * (n - 1) : per));
@@ -1466,6 +1509,20 @@ window.DuelScene = (() => {
       });
       return end;
     }
+    // a Showdown spell drawn by DuelSpellFx: the damage is shared over its hits as the spec says, each part showing
+    // as that hit lands; the caster rises into its cast while the spell winds up
+    function sdCast(a2, spec, onLand, od) {
+      const n = spec.hits.length;
+      let left = a2.dmg;
+      spec.share.forEach((sh, k) => { const part = k === n - 1 ? left : Math.min(left, Math.round(a2.dmg * sh)); left -= part; sdQ[a2.to].push({ a: a2, part, last: k === n - 1, cb: onLand }); });
+      const f = F[a2.from], col = C(sx.COL[a2.spell]);
+      if (f.bf && !f.ko) { f.bf.move('cast', { strike: true, power: 1, len: spec.wind + 0.5 }); xs('rise', 0.8, a2.from); }
+      const R = runes[a2.from]; R.t = 0; R.col.copy(col); R.m.visible = true;
+      csnd(a2.spell);
+      if (BOTS) { stageWord(a2.from, 0.6); STG.lift[a2.from] = 0.5; after(spec.wind + 0.6, () => { STG.lift[a2.from] = 0; }); }
+      sx.cast(a2.spell, a2.from, { od });
+      after(spec.len + 0.1, () => sdFlush(a2.to, a2));
+    }
     // a spell word just typed clean in Showdown: its circle lights under the bot in the spell's colour
     function spellReady(i, id) {
       const sp = window.Combat && Combat.spell ? Combat.spell(id) : null;
@@ -1475,11 +1532,11 @@ window.DuelScene = (() => {
       if (!warming) csnd('tierUp', 1);
     }
 
-    // ---------- Showdown: overdrive (28 Nov 2026) ----------
+    // ---------- Showdown: afterburn (28 Nov 2026) ----------
     // Gid: "if I finish all my words fast, it gets boring waiting... more words mean better hits and better
     // animation and effects." A side done with its 10 words charges while the other side types: a column of
-    // energy rises round its bot (its own colour inside, overdrive violet round it), sparks stream up off a
-    // gauge ring at its feet that lights a third for each overdrive tier, the bot itself runs hotter
+    // energy rises round its bot (its own colour inside, afterburn violet round it), sparks stream up off a
+    // gauge ring at its feet that lights a third for each afterburn tier, the bot itself runs hotter
     // (BotFighter boost), and at OD3 lightning crawls over it. Every clean word pulses it brighter with a note
     // that climbs; a typo dims it. In the exchange the charge goes into the strike (attackBeat, odExtra,
     // odFinisher). One set of meshes per side, made once; nothing is created while it plays.
@@ -1561,10 +1618,10 @@ window.DuelScene = (() => {
       arcs.visible = false; arcs.frustumCulled = false; arcs.renderOrder = 8; scene.add(arcs);
       return { on: false, n: 0, tier: 0, lvl: 0, tgt: 0, pulse: 0, dim: 0, surge: 0, rel: 0, ringTier: 0, sparkT: 0, arcT: 0, spin: 0, tongueT: 0, tI: 0, tongues: tongues[i],
         outer: odMat(odTexA, 6), inner: odMat(odTexB, 6), ring, arcs, col: new THREE.Color(), mix: new THREE.Color(),
-        // the overdrive finisher's pillar where it lands on this side: the same streaks, straight up
+        // the afterburn finisher's pillar where it lands on this side: the same streaks, straight up
         pil: [odMat(odTexA, 7, odMask), odMat(odTexB, 7, odMask)], pilT: 9 };
     });
-    // overdrive is two-tone: the side's own colour at the core, violet round it. Mixing the two goes grey
+    // afterburn is two-tone: the side's own colour at the core, violet round it. Mixing the two goes grey
     // (green and violet sit opposite each other), so the violet only leans a touch toward the side
     const odColOf = (i, tier = OD[i].tier, out = new THREE.Color()) => out.copy(OD_COL).lerp(sideCol(i), 0.12).lerp(OD_HOT, tier >= 3 ? 0.12 : 0);
     const odHex = i => '#' + odColOf(i, Math.max(2, OD[i].tier)).getHexString();
@@ -1731,11 +1788,11 @@ window.DuelScene = (() => {
       });
     }
 
-    // ---------- Showdown: the overdrive in the exchange ----------
-    // OD1: a bigger strike (bigger shots and trails, a violet shockwave on the hit) and its overdrive damage
+    // ---------- Showdown: the afterburn in the exchange ----------
+    // OD1: a bigger strike (bigger shots and trails, a violet shockwave on the hit) and its afterburn damage
     //      pops off the target a beat after the hit. OD2: two quick follow-up hits carry it. OD3: three, and
-    //      when the strike is a dash strike or the finisher, the overdrive finisher replaces it (odFinisher).
-    // Returns when the last of it lands (seconds from now). onOd(a2) lands the strike's overdrive damage.
+    //      when the strike is a dash strike or the finisher, the afterburn finisher replaces it (odFinisher).
+    // Returns when the last of it lands (seconds from now). onOd(a2) lands the strike's afterburn damage.
     function odExtra(a2, at, onOd) {
       const i = a2.from, j = a2.to, od = a2.dodged ? 0 : a2.od || 0;
       if (!od) { if (a2.odDmg) after(at, () => onOd(a2)); return at; }
@@ -1761,7 +1818,7 @@ window.DuelScene = (() => {
       }
       return at + 0.05 + (n - 1) * gap + 0.3;
     }
-    // an overdrive hit landing: violet shards, a flare and a small knock; the last one rings
+    // an afterburn hit landing: violet shards, a flare and a small knock; the last one rings
     function odHit(j, i, last, od) {
       const at = centre(j, new V()).add(tmp.set(rnd(-0.3, 0.3), rnd(-0.2, 0.5), 0.3)), col = odColOf(i, Math.max(2, od));
       burst(at, 6 + (last ? 8 : 0), 6, col, { shard: true, size: 0.22, life: 0.45, dir: j ? 0.6 : -0.6, grav: 9, k: 1.25 });
@@ -1770,7 +1827,7 @@ window.DuelScene = (() => {
       if (last) { ringAt(j, col, 2.4 + od * 0.5, 0.45); flashLight(at, col, 3); if (F[j].bf) F[j].bf.hurt(od >= 3 ? 'knock' : 'jolt', { k: 0.8, side: (F[j].hurtSide = -(F[j].hurtSide || 1)) }); }
       if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + (last ? 60 : 25)); shake = Math.max(shake, last ? 0.22 : 0.1); }
     }
-    // OD3 on a dash strike or a finisher: the overdrive finisher. The bot rises inside its column and blazes,
+    // OD3 on a dash strike or a finisher: the afterburn finisher. The bot rises inside its column and blazes,
     // blinks in with two cuts from either side, then comes down on the other bot behind a thick beam: a
     // white-violet pillar, two shockwaves, the longest hit stop in the duel. The camera: low on the rise in
     // slow motion, the wide on the cuts, a hard cut low past the target as it lands.
@@ -1794,7 +1851,7 @@ window.DuelScene = (() => {
         after(tt, () => { STG.lift[i] = 0.35; f.bf.move(mv, { len, strike: true, power: 1, side: sd }); xs(mv === 'spin' ? 'spin' : 'slash', 0.9, i); });
         after(tt + len * hit, () => {
           const at = centre(j, new V()), dirV = tmp.subVectors(at, centre(i, new V()));
-          slashArc(at, dirV, roll, 1.9, col, 0.34);   // the overdrive finisher's cut slashArc(at, dirV, roll + 0.5, 1.5, sc, 0.16);
+          slashArc(at, dirV, roll, 1.9, col, 0.34);   // the afterburn finisher's cut slashArc(at, dirV, roll + 0.5, 1.5, sc, 0.16);
           burst(at, 12, 9, col, { shard: true, size: 0.26, life: 0.5, dir: j ? 0.8 : -0.8, grav: 10, k: 1.3 });
           flare(at, col, 1.4, 0.08); react(j, 'hit', 0.5, 1.2);
           if (F[j].bf) F[j].bf.hurt(pick('ofh' + j, ['jolt', 'spinout']), { k: 0.7, side: sd });
@@ -1822,7 +1879,7 @@ window.DuelScene = (() => {
       after(contact + 0.32, () => { odHit(j, i, true, 3); onOd(a2); });
       return { contact, odEnd: contact + 0.45 };
     }
-    // a pillar of light where the overdrive finisher lands, with a second shockwave after the first
+    // a pillar of light where the afterburn finisher lands, with a second shockwave after the first
     function odPillar(j, col) {
       const at = feetOf(j, new V()).setY(arena ? arena.PAD_TOP : 0.22);
       OD[j].pilT = 0;
@@ -1919,7 +1976,7 @@ window.DuelScene = (() => {
     function attackBeat(a2, t0, how, onLand, out, st, onOd = () => {}) {
       const i = a2.from, j = a2.to, f = F[i], col = C(opts.sides[i].color || (i ? '#f29d30' : '#8cff58'));
       const od = out ? 0 : a2.od || 0;
-      // OD3 on a dash strike or the finisher: the overdrive finisher instead
+      // OD3 on a dash strike or the finisher: the afterburn finisher instead
       if (od >= 3 && a2.tier >= 3) { after(t0, () => st && st(a2)); return odFinisher(a2, t0, how, onLand, onOd); }
       const v = attackVariant(i, a2.tier), land = () => onLand(a2), big = 1 + 0.15 * od;
       if (od) after(t0 + 0.05, () => { OD[i].surge = 0.6; OD[i].pulse = 1; });
@@ -2268,7 +2325,7 @@ window.DuelScene = (() => {
         { len: 0.8, cut: 1, slow: 0.5, fov: 36, pose(c, out) { const i = c.x; fr(out.pos, fp[i], i, -(3.4 + c.u * 0.6), fc[i].y + 0.6 + c.u * 0.3, 11.5); fr(out.look, MID, i, 0.3, 2.8 + Math.max(0, fc[i].y - 3.6) * 0.6, 0); } },
         { len: 1.1, cut: 1, slow: 0.7, fov: 40, omega: 3, pose(c, out) { const i = c.x, hi = Math.max(0, fc[i].y - 3.6); fr(out.pos, MID, i, -1.5, 1.6 + c.u * 0.4 + hi * 0.5, 12.5 + hi); fr(out.look, MID, i, 1.5, 2.4 + hi * 0.75, 0); } },
       ] },
-      // the overdrive finisher (Showdown OD3): low in front of the bot as it rises inside its column, in slow
+      // the afterburn finisher (Showdown OD3): low in front of the bot as it rises inside its column, in slow
       // motion; the wide from the side on the two cuts; then a hard cut low past the target as the drop lands
       odfin: { pri: 3.6, parts: [
         { len: 1.15, cut: 1, slow: 0.6, fov: 40, pose(c, out) { const i = c.x; fr(out.pos, fp[i], i, 3.6 + c.u * 0.4, 1.6, 12.5 - c.u * 0.8); fr(out.look, fp[i], i, 0.6, 3.9 + c.u * 0.5, 0); } },
@@ -2295,6 +2352,20 @@ window.DuelScene = (() => {
       bbreak: { pri: 4, parts: [
         { len: 0.6, cut: 1, slow: 0.5, fov: 36, pose(c, out) { const w = c.x.win, l = c.x.lose; fr(out.pos, fp[w], w, -5.2, fc[w].y + 1.5, 7.8); out.look.lerpVectors(fc[w], fc[l], 0.68); } },
         { len: 1.3, cut: 1, fov: 34, omega: 4, pose(c, out) { const l = c.x.lose; fr(out.pos, fp[l], l, 1.6, 2.5, 11.5); fr(out.look, fc[l], l, 1.2, Math.max(2.3, fc[l].y), 0); } },
+      ] },
+      // a Showdown spell (DuelSpellFx): close and low in front of the caster as it winds up, then a hard cut to the
+      // landing, low beside the target and looking up at it (sky: lower and wider, for bolts and pillars from above;
+      // wide: the black hole and the target together). c.x = { from, cam, wind, land }
+      sdspell: { pri: 3.2, parts: [
+        { len: 0.42, cut: 1, fov: 32, omega: 5, pose(c, out) { const i = c.x.from, j = 1 - i; fr(out.pos, fp[i], i, 3.4, fc[i].y + 0.2, 10.8 - c.u * 1.0); out.look.lerpVectors(fc[i], fc[j], 0.3).setY(fc[i].y + 0.2); } },
+        { len: 1.6, cut: 1, fov: 36, omega: 4, pose(c, out) {
+          const i = c.x.from, j = 1 - i, k = c.x.cam, hi = Math.max(0, fc[j].y - 3.4);
+          // the camera stands just past the target on the near side, so the caster stays on its own side of the
+          // screen, small behind the spell, and the target fills the frame
+          if (k === 'wide') { fr(out.pos, fp[j], j, 0.6 - c.u * 0.4, 1.6 + hi * 0.5, 11.8 - c.u * 0.6); out.look.lerpVectors(fc[j], fc[i], 0.3).setY(fc[j].y + 0.5); }
+          else if (k === 'sky') { fr(out.pos, fp[j], j, -1.6, 0.8 + hi * 0.4, 10.2 - c.u * 0.6); fr(out.look, fc[j], j, 1.2, fc[j].y + 1.7, 0); }
+          else { fr(out.pos, fp[j], j, -1.4 - c.u * 0.3, 1.1 + hi * 0.5, 8.6 - c.u * 0.7); fr(out.look, fc[j], j, 1.4, fc[j].y + 0.4, 0); }
+        } },
       ] },
       // two spells going up together in Showdown: wide, low and centred
       xspell2: { pri: 3, len: 2.6, fov: 38, omega: 3, pose(c, out) { const span = Math.abs(along(fp[1]) - along(fp[0])) + 6, D = fitD(span, 7.5, 38); fr(out.pos, MID, 0, 0, 1.9 + c.u * 0.6, D - c.u * 1.2); out.look.copy(MID).setY(2.9); } },
@@ -2542,11 +2613,17 @@ window.DuelScene = (() => {
         camera.position.set(0, 4.8, Math.max(17, 8.6 / (tanV(camera.fov) * camera.aspect) + 1.5)); camera.lookAt(0, 2.5, 0);
       }
       if (shake > 0 && !reduce) camera.position.add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
-      const zoom = 1 + punch * 0.07;
+      spunch = Math.max(0, spunch - creal * 4.5);
+      const zoom = 1 + punch * 0.07 + (reduce ? 0 : spunch * spunch * 0.16);
       if (Math.abs(camera.zoom - zoom) > 0.001) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
       if (fx) fx.update(dt);
+      if (sx) sx.update(dt);
+      // a Showdown spell on screen: the bloom eases off a little so its colours stay crisp instead of hazing to white
+      if (sx) { const bk = sx.busy() ? 0.48 : 0.7; if (Math.abs(bloom.strength - bk) > 0.005) bloom.strength += (bk - bloom.strength) * Math.min(1, creal * 6); }
       drawFar();
       composer.render();
+      // the impact frame shows for two drawn frames, then the arena's own colours come back
+      if (ifr > 0 && --ifr === 0) renderer.domElement.style.filter = '';
     }
     const smoothU = x => x * x * (3 - 2 * x);
     // tests: hold fighter i in a move at time t (frozen), or let go
@@ -2582,19 +2659,22 @@ window.DuelScene = (() => {
       // the beam struggle's meshes, once
       stBegin('sd', [orbCol(0), orbCol(1)]); struggle.fire = struggle.fireT = [1, 1]; struggle.core = struggle.coreT = [1, 1];
       stRing(centre(0, new V()), STG.a, WHITE, 2, 0.4);
-      // overdrive's column, gauge ring and lightning, once on each side
+      // afterburn's column, gauge ring and lightning, once on each side
       if (BOTS) for (const side of [0, 1]) { overdrive(side, { start: true }); overdrive(side, { n: 7, tier: 3, up: true, clean: true }); }
       F.forEach((f, i) => { ['typo', 'block', 'poison', 'poisonTick', 'flash'].forEach(k => react(i, k)); react(i, i ? 'freeze' : 'stun', 1); react(1 - i, 'fog', 1); });
       if (fx) {
         for (const name of ['ward', 'hyper', 'root', 'split']) aura(0, name, true);
         for (const id of fx.SPELLS) { const sp = window.Combat && Combat.spell(id); cast(0, id, [{ at: performance.now() + 120, dmg: 1 }], (sp && sp.effect) || {}); }
       }
+      if (sx) sx.warm();
       await frames(40);
       F.forEach((f, i) => { react(i, i ? 'stun' : 'freeze', 1); react(i, 'cleanse'); });
       ko(0); ko(1);
       await frames(20);
       // put everything back as it was
       if (fx) { for (const name of ['ward', 'hyper', 'root', 'split']) aura(0, name, false); fx.clear(); }
+      if (sx) sx.clear();
+      ifr = 0; spunch = 0; renderer.domElement.style.filter = '';
       for (const g of glyphs) { g.on = false; g.cb = null; g.s.visible = false; g.tr.forEach(x => { x.visible = false; }); if (g.tail) { g.tail.core.visible = g.tail.glow.visible = false; g.tail = null; } }
       for (const p of parts) { p.s.visible = false; p.life = 0; }
       for (const p of puffs) { p.s.visible = false; p.life = 0; }
@@ -2624,6 +2704,7 @@ window.DuelScene = (() => {
       if (arena) arena.dispose();
       ro.disconnect(); io.disconnect();
       if (fx) fx.dispose();
+      if (sx) sx.dispose();
       F.forEach(f => { if (f.tex) f.tex.dispose(); });
       glyphTex.forEach(x => x.dispose());
       keep.forEach(x => { try { x.dispose(); } catch (e) {} });
@@ -2634,7 +2715,7 @@ window.DuelScene = (() => {
 
     return { spellReady, overdrive, struggle: () => struggle, _od: () => OD, shot, key, wpm, hold, strike, exchange, deflect, ricochet, fizzle, clear, cast, react, aura, setLook, setHp, ko, revive, rise, phase, result, screen, warm, dispose, director: () => dir, debugPose,
       _kb: (i, kb) => { F[i].kb = kb; }, _scene: () => scene, _cam: () => camera, _hold: on => { if (on && !testHold) testClock = performance.now() / 1000; testHold = !!on; }, _step: s => { testStep += s; }, _frames: () => frameN, _stg: () => STG,   // tests: a side's keyboard, stepping time by hand
-      arena: () => arena, renderer: () => renderer, bloom: () => bloom, info: () => ({ warming, quality: qLevel, fx: fx ? fx.info() : null, letters: glyphs.filter(g => g.on).length, shot: dir ? dir.shot() : 'game', log: dir ? dir.log().slice(-12) : [], moves: F.map(f => (f.mv ? f.mv.name() : '')), at: F.map(f => (f.bf ? +f.bf.group.position.x.toFixed(2) : 0)), hurt: F.map(f => (f.bf ? f.bf.motion().hurt + ':' + f.bf.motion().push.toFixed(2) : '')) }) };
+      arena: () => arena, renderer: () => renderer, bloom: () => bloom, sx: () => sx, info: () => ({ warming, quality: qLevel, fx: fx ? fx.info() : null, sx: sx ? sx.info() : null, letters: glyphs.filter(g => g.on).length, shot: dir ? dir.shot() : 'game', log: dir ? dir.log().slice(-12) : [], moves: F.map(f => (f.mv ? f.mv.name() : '')), at: F.map(f => (f.bf ? +f.bf.group.position.x.toFixed(2) : 0)), hurt: F.map(f => (f.bf ? f.bf.motion().hurt + ':' + f.bf.motion().push.toFixed(2) : '')) }) };
   }
 
   return { mount };

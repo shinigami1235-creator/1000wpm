@@ -1,9 +1,9 @@
 // Bot against bot Showdowns to tune ShowdownRules (js/app/showdown-rules.js): match length and win rates
-// with and without the spell words, and with and without overdrive. Each side is a NetBot typing the round's
+// with and without the spell words, and with and without afterburn. Each side is a NetBot typing the round's
 // words the way the Showdown page takes keys (js/app/showdown.js sideKey), 20 ms steps. A side done with its
-// 10 words types the overdrive stream until the round ends, the special word included when it comes up.
+// 10 words types the afterburn stream until the round ends, the special word included when it comes up.
 //   node tools/bots/showdown-sim.js [matches per pair, 60]          the spell and no-spell tables
-//   node tools/bots/showdown-sim.js od [matches per pair, 400]      overdrive off and on, side by side
+//   node tools/bots/showdown-sim.js od [matches per pair, 400]      afterburn off and on, side by side
 const load = require('../net/load');
 const G = load(['js/app/showdown-rules.js']);
 const SR = G.ShowdownRules, C = SR.CONFIG;
@@ -20,17 +20,17 @@ function roundWords(seed, r, spells, od) {
 }
 
 // one round of typing for both sides, as the page counts it
-// odBots type the overdrive stream (same wpm and accuracy, their own random stream), so a match with
-// overdrive on types its 10 words key for key as the same match with it off and the two compare fairly
+// odBots type the afterburn stream (same wpm and accuracy, their own random stream), so a match with
+// afterburn on types its 10 words key for key as the same match with it off and the two compare fairly
 function typeRound(bots, list, sp, odList, odSpell, odBots) {
   const blank = () => ({ idx: 0, typed: '', good: 0, bad: 0, words: 0, doneAt: null, lastAt: 0, clean: true, wclean: true, spell: null, od: odList ? SR.odState() : null, oi: 0, sw: false });
   const S = [blank(), blank()];
-  // the word on screen: one of the 10, or past them the overdrive stream (the special word when it's due)
+  // the word on screen: one of the 10, or past them the afterburn stream (the special word when it's due)
   const cur = s => (s.idx < C.words ? list[s.idx] : !s.od ? null : s.sw ? G.Combat.spell(odSpell).word : odList[s.oi % odList.length]);
   const submit = (s, t) => {
     const w = cur(s), ok = s.typed === w;
     if (s.idx >= C.words) {
-      // an overdrive word
+      // an afterburn word
       if (s.sw) { SR.odSpecial(s.od, ok && s.wclean, odSpell); s.sw = false; }
       else { SR.odWord(s.od, ok && s.wclean, t - s.lastAt); s.oi++; }
       s.lastAt = t; s.typed = ''; s.wclean = true;
@@ -100,7 +100,7 @@ function match(a, b, seed, spells, od = false) {
   return m;
 }
 
-// overdrive off and on for the same seeds: win rates, rounds, and what overdrive added
+// afterburn off and on for the same seeds: win rates, rounds, and what afterburn added
 function odTable(N, pairs = [[60, 80], [60, 100], [80, 120], [100, 150], [60, 60], [100, 204]], acc = 0.95) {
   const rows = [];
   for (const [wa, wb] of pairs) {
