@@ -29,6 +29,7 @@ window.SuperAudio = (() => {
     windupSlam: 1.0, windupLaser: 1.2, windupBreach: 1.2, counter: 1.4, key: 8,
     boot: 1.2, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
+    levRush: 0.9, levCoil: 0.9, levSpike: 1.0, levUnzip: 1.0, levShock: 0.9,
   };
   const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count']);
   let ac = null, master, limiter, outG, musicBus, duckG, sfxBus, stingBus;
@@ -276,6 +277,16 @@ window.SuperAudio = (() => {
       levDie(t) { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(160, t + 2.6); env(g, t, 0.2, 0.35, 2.6); f.connect(g).connect(out);
         for (const [a2, b2] of [[96, 28], [98, 29]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a2, t); o.frequency.exponentialRampToValueAtTime(b2, t + 2.8); o.connect(f); o.start(t); o.stop(t + 3); }
         for (let i = 0; i < 14; i++) tone(t + 1.4 + Math.random() * 2, 'sine', 200 + Math.random() * 500, 500 + Math.random() * 500, 0.06, 0.04); },
+      // the rework (29 Nov 2026): a surge through the water, the coil grinding round the bot, the finisher's spike going
+      // into the core, the body unzipping into packets, the ring of light across the sea
+      levRush(t) { hiss(t, 1.1, 300, 0.7, 0.32, 'bandpass', 0.25, 1800); hiss(t + 0.15, 0.8, 2400, 0.6, 0.12, 'highpass', 0.2); tone(t, 'sine', 70, 55, 0.9, 0.18, 0.2); },
+      levCoil(t, ms = 2000) { const len = Math.min(3.2, ms / 1000); hiss(t, len, 180, 1.2, 0.3, 'bandpass', len * 0.6, 900);
+        for (let i = 0; i < Math.floor(len * 6); i++) { const w = t + i / 6 + Math.random() * 0.05; hiss(w, 0.07, 1400 + Math.random() * 900, 2.5, 0.08 + 0.12 * i / (len * 6), 'bandpass', 0.005); }
+        tone(t, 'sawtooth', 46, 70, len, 0.12, len * 0.8); },
+      levSpike(t) { tone(t, 'square', 1900, 600, 0.06, 0.12); hiss(t, 0.08, 6000, 1, 0.3, 'highpass', 0.001); tone(t + 0.02, 'sine', 140, 30, 1.3, 0.85); hiss(t + 0.02, 1.4, 1200, 0.5, 0.45, 'lowpass', 0.01, 90);
+        chord(t + 0.05, [880, 1318, 1760], 'triangle', 0.9, 0.06, 0.02); },
+      levUnzip(t) { for (let i = 0; i < 26; i++) { const w = t + i * 0.055 + Math.random() * 0.03; tone(w, 'square', 900 + Math.random() * 1400, 300, 0.04, 0.05); hiss(w, 0.05, 3000 + Math.random() * 3000, 2, 0.08, 'bandpass', 0.002); } tone(t, 'sine', 90, 40, 1.4, 0.35, 0.05); },
+      levShock(t) { hiss(t, 1.8, 600, 0.6, 0.4, 'bandpass', 0.05, 4000); tone(t, 'sine', 60, 26, 1.6, 0.7); chord(t + 0.1, [392, 587, 784], 'sine', 1.6, 0.05, 0.04); },
       levSurface(t) { hiss(t, 0.7, 250, 0.7, 0.3, 'lowpass', 0.25, 1400); tone(t, 'sine', 90, 60, 0.6, 0.15, 0.2); },
       key(t, k = 0) { const f = 520 * Math.pow(2, Math.min(24, k) / 12); tone(t, 'triangle', f, f, 0.05, 0.08); },
       count(t, go) { tone(t, 'square', go ? 1320 : 880, go ? 1320 : 880, go ? 0.35 : 0.12, 0.14); if (go) tone(t, 'sine', 110, 55, 0.4, 0.4); },

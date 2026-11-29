@@ -44,7 +44,8 @@
 // one move: { move, to, end, side, len, stand, face, color }. Moves: dash (to a point short of to), blast (charge,
 // then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light), slash (through to and out to
 // end, the blade swinging), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
-// boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise.
+// boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise, ride (along
+// sp.path(u, out), a world point: the Leviathan's spine run) and plunge (blade first down into to, and stays).
 // to and end are world points (the scene resolves anchor keys). B.finisher(false) gives the bot back.
 window.SuperBots = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -60,7 +61,7 @@ window.SuperBots = (() => {
   const CAP = 4;
   // how each kind of attack is dodged when the block word is in: a weave
   const WEAVE_V = { lunge: 'lunge3', volley: 'thread', wave: 'leap', beam: 'roll' };
-  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
+  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
 
   function create(THREE, scene, K, o) {
     const V = THREE.Vector3, C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
@@ -206,6 +207,7 @@ window.SuperBots = (() => {
       if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); swing = 0; }
       if (m === 'victory') { bladeTo = 0; }
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
+      if (m === 'ride') { if (bot) bot.move('pass', { len: mv.len }); }
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
     const fp = new V(), fq = new V(), fr = new V();
@@ -284,6 +286,18 @@ window.SuperBots = (() => {
         face = 'cam';
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
+      } else if (m === 'ride' && mv.path) {
+        // (the Leviathan's finisher) along a path the boss gives, mv.path(u, out) a world point for the bot's middle:
+        // the run down its spine
+        mv.path(u, fq); at(fq.x, fq.y - bodyH, fq.z);
+        for (let i = 0; i < 2; i++) trail(1.6);
+        face = 'travel';
+      } else if (m === 'plunge') {
+        // (the Leviathan's finisher) drives down into to with the blade pointing down, and stays there
+        const e = Math.pow(u, 2.4);
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
+        swing = sm(u); trail(1.8);
+        face = 'to';
       }
       return face;
     }
