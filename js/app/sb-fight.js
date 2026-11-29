@@ -879,7 +879,10 @@ window.SuperFight = (() => {
             // fight stays close to before. Phase 1: the strike. Phase 2 on: the breach, the tail sweep and the coil too;
             // in phase 3 the sweep and the coil take a two-word block
             const r = F.rng(), p = F.phase;
-            const kind = p < 2 ? 'lunge' : r < 0.27 ? 'breach' : r < 0.52 ? 'sweep' : r < 0.77 ? 'coil' : 'lunge';
+            let kind = p < 2 ? 'lunge' : r < 0.27 ? 'breach' : r < 0.52 ? 'sweep' : r < 0.77 ? 'coil' : 'lunge';
+            // test hook for review clips: window.__levSeq = ['sweep', 'coil'] picks the next attacks in turn
+            const seq = typeof window !== 'undefined' && window.__levSeq;
+            if (seq && seq.length) kind = seq.shift();
             const two = p >= 3 && (kind === 'sweep' || kind === 'coil');
             const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
             const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'coil' ? 1000 : 500);
