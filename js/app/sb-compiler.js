@@ -350,10 +350,174 @@ SuperModels.compiler = function (THREE, K, ctx) {
   const locks = Array.from({ length: 2 }, () => { const m = new THREE.Mesh(G.merge([[K.own(new THREE.TorusGeometry(1.55, 0.07, 4, 36))], [bx(0.5, 0.1, 0.05), [1.95, 0, 0]], [bx(0.5, 0.1, 0.05), [-1.95, 0, 0]], [bx(0.1, 0.5, 0.05), [0, 1.95, 0]], [bx(0.1, 0.5, 0.05), [0, -1.95, 0]]]), lockMat); m.visible = false; m.renderOrder = 5; group.add(m); return m; });
   function aimLine(i, a, b, w) { const m = aims[i]; m.visible = w > 0; if (!m.visible) return; m.position.copy(a); m.lookAt(b); m.scale.set(w, w, a.distanceTo(b)); }
 
+  // ---------- pressure attacks (29 Nov 2026): coolant tubes that slam down round the arena, and the firewall trap ----------
+  // Gid: "tubes are dropping down and slamming on the screen ... Or it creates walls that trap the bot and the bot needs
+  // to keep attacking to break through before being crushed". Tubes telescope down out of hatches that hover below the
+  // HUD's top band, so nothing ever passes over the HP bars; the near ones land just in front of the camera in the gaps
+  // beside the word line. The cage closes round Art's bot: four firewall panels with a hex face, a ring on the floor that
+  // runs out with the time, and a pip for every word still needed.
+  const tubeMat = K.armor({ color: '#262b33', seam: '#ff4d5e', seamK: 0.55, rim: '#ff8a8a', rimK: 0.35, metal: 0.9, rough: 0.3, scale: 1.4, density: 0.4 });
+  const pGlow = K.glow('#ffffff', 1);   // its instances carry their own (HDR) colour
+  const TUBE_L = 14, NT = 12;
+  const cyl = (r0, r1, h, s = 14, open = false) => K.own(new THREE.CylinderGeometry(r0, r1, h, s, 1, open));
+  // a tube hangs from its top (y 0) down to -TUBE_L: a ribbed body, five collars, a heavy clawed foot
+  const tubeGeo = (() => {
+    const p = [[cyl(0.95, 0.95, TUBE_L - 1.3), [0, -(TUBE_L - 1.3) / 2, 0]]];
+    for (let i = 0; i < 5; i++) p.push([cyl(1.22, 1.22, 0.5, 14), [0, -1.3 - i * 2.4, 0]]);
+    for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; p.push([bolt, [Math.cos(a) * 1.25, -1.3 - i * 2.4, Math.sin(a) * 1.25], [0, Math.PI / 2 - a, 0]]); }
+    p.push([cyl(1.2, 1.8, 1.5, 10), [0, -TUBE_L + 0.75, 0]]);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; p.push([G.cbox(0.55, 1.7, 0.8, 0.12, 0.7, 1), [Math.cos(a) * 1.75, -TUBE_L + 0.7, Math.sin(a) * 1.75], [0, -a, Math.cos(a) * 0.25]]); }
+    return G.merge(p);
+  })();
+  const tubeGlowGeo = (() => {
+    const p = [];
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + 1; p.push([bx(0.16, TUBE_L - 3.5, 0.16), [Math.cos(a) * 0.98, -TUBE_L / 2 - 0.4, Math.sin(a) * 0.98]]); }
+    for (let i = 0; i < 5; i++) p.push([K.own(new THREE.TorusGeometry(1.24, 0.07, 4, 20)), [0, -1.3 - i * 2.4 - 0.27, 0], [Math.PI / 2, 0, 0]]);
+    p.push([K.own(new THREE.TorusGeometry(1.5, 0.09, 4, 20)), [0, -TUBE_L + 1.55, 0], [Math.PI / 2, 0, 0]]);
+    return G.merge(p);
+  })();
+  // the hatch it drops from: a shrouded ring with four clamps and thruster pods, a red iris inside, and a faint beam
+  // down to where the tube will land (the telegraph)
+  const hatchGeo = G.merge([[K.own(new THREE.TorusGeometry(1.7, 0.3, 6, 18)), [0, 0, 0], [Math.PI / 2, 0, 0]], [cyl(2.0, 1.75, 0.55, 16, true), [0, 0.35, 0]],
+    ...[0, 1, 2, 3].map(k => [G.cbox(0.6, 0.75, 0.75, 0.12), [Math.cos(k * Math.PI / 2 + 0.785) * 2.05, 0.1, Math.sin(k * Math.PI / 2 + 0.785) * 2.05], [0, -(k * Math.PI / 2 + 0.785), 0]]),
+    ...[0, 1, 2, 3].map(k => [cyl(0.32, 0.22, 0.6, 8), [Math.cos(k * Math.PI / 2) * 2.0, -0.3, Math.sin(k * Math.PI / 2) * 2.0]])]);
+  const hatchGlowGeo = G.merge([[K.own(new THREE.TorusGeometry(1.32, 0.1, 4, 22)), [0, -0.05, 0], [Math.PI / 2, 0, 0]], ...[0, 1, 2, 3].map(k => [K.own(new THREE.CircleGeometry(0.2, 8)), [Math.cos(k * Math.PI / 2) * 2.0, -0.61, Math.sin(k * Math.PI / 2) * 2.0], [Math.PI / 2, 0, 0]])]);
+  const beamGeo = K.own(new THREE.CylinderGeometry(1.05, 1.5, 1, 14, 1, true).translate(0, -0.5, 0));
+  const beamMat2 = K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+  const beamIM = new THREE.InstancedMesh(beamGeo, beamMat2, NT); beamIM.frustumCulled = false; beamIM.count = 0; beamIM.renderOrder = 5; group.add(beamIM);
+  beamIM.setColorAt(0, col.set(0xffffff));
+  // where each tube lands: a red ring with ticks on the floor, brighter as the drop comes
+  const landGeo = G.merge([[K.own(new THREE.RingGeometry(1.7, 1.95, 40))], [K.own(new THREE.RingGeometry(1.0, 1.08, 32))], ...[0, 1, 2, 3].map(k => [bx(0.9, 0.12, 0.01), [Math.cos(k * Math.PI / 2) * 2.35, Math.sin(k * Math.PI / 2) * 2.35, 0], [0, 0, k * Math.PI / 2]])]);
+  landGeo.rotateX(-Math.PI / 2);
+  const landIM = new THREE.InstancedMesh(landGeo, K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })), NT);
+  landIM.frustumCulled = false; landIM.count = 0; landIM.renderOrder = 3; group.add(landIM); landIM.setColorAt(0, col.set(0xffffff));
+  const tubeIM = new THREE.InstancedMesh(tubeGeo, tubeMat, NT), tubeGlowIM = new THREE.InstancedMesh(tubeGlowGeo, pGlow, NT);
+  const hatchIM = new THREE.InstancedMesh(hatchGeo, armMat, NT), hatchGlowIM = new THREE.InstancedMesh(hatchGlowGeo, pGlow, NT);
+  for (const m of [tubeIM, tubeGlowIM, hatchIM, hatchGlowIM]) { m.frustumCulled = false; m.count = 0; group.add(m); }
+  for (const m of [tubeGlowIM, hatchGlowIM]) m.setColorAt(0, col.set(0xffffff));
+
+  // the cage: rails top and bottom (stretched to the side's length), posts at the corners, a hex face per side
+  const wallMat = K.armor({ color: '#23181c', seam: '#ff4d5e', seamK: 1.1, rim: '#ff4d5e', rimK: 0.5, metal: 0.85, rough: 0.32, scale: 0.9, density: 0.5 });
+  const railIM = new THREE.InstancedMesh(G.merge([[bx(1, 0.5, 0.55)], [bx(1, 0.12, 0.12), [0, 0, 0.32]]]), wallMat, 8);
+  const postIM = new THREE.InstancedMesh(G.merge([[G.cbox(0.75, 1, 0.75, 0.12)], [G.cbox(1.05, 0.08, 1.05, 0.03), [0, 0.5, 0]], [G.horn(1.1, 0.28, 0.3, 4, 3), [0, 0.5, 0], [-Math.PI / 2, 0, 0]]]), wallMat, 4);
+  const pipIM = new THREE.InstancedMesh(bx(0.34, 0.34, 0.34), pGlow, 6);
+  // the bulkhead: a heavy plate along the bottom of each side, with vents and a warning stripe
+  const plateIM = new THREE.InstancedMesh(G.merge([[G.cbox(1, 1, 0.42, 0.06)], ...[-0.3, -0.1, 0.1, 0.3].map(x => [bx(0.07, 0.35, 0.05), [x, 0.05, 0.23]])]), wallMat, 4);
+  const stripeIM = new THREE.InstancedMesh(bx(1, 0.08, 0.05), pGlow, 4); stripeIM.setColorAt(0, col.set(0xffffff));
+  const faceMat = K.own(new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uA: { value: 0 }, uDmg: { value: 0 }, uHit: { value: 0 }, uC: { value: C('#ff4d5e') } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    vertexShader: `varying vec2 vUv; varying vec2 vS; void main(){ vUv = uv; vS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uT, uA, uDmg, uHit; uniform vec3 uC; varying vec2 vUv; varying vec2 vS;
+      float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
+      float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){ vec2 p = vUv * vS * 0.9; float e = hex(p);
+        float line = smoothstep(0.14, 0.0, e);
+        vec2 cell = floor(vec2(p.x * 1.1547, p.y + mod(floor(p.x * 1.1547), 2.0) * 0.5));
+        float flick = step(0.82, h1(cell + floor(uT * 7.0)));
+        float scan = smoothstep(0.0, 0.08, abs(fract(vUv.y * 2.0 - uT * 0.9) - 0.5) - 0.42);
+        // cracks: cells go dark and their edges white-hot as the words land
+        float broke = step(1.0 - uDmg * 0.85, h1(cell * 1.7));
+        float edge = 1.0 - smoothstep(0.0, 0.05, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
+        float fadeTop = smoothstep(1.0, 0.75, vUv.y) * 0.6 + 0.4;
+        float base = smoothstep(0.2, 0.17, vUv.y);   // the bulkhead plate covers the bottom
+        vec3 c = uC * (line * (0.32 + flick * 0.3) * (1.0 - broke * 0.85) + 0.012 + scan * 0.06 + edge * 0.5) * fadeTop * (1.0 - base);
+        c += vec3(1.0, 0.75, 0.7) * (broke * line * 0.5 + uHit * line * 0.3) * (1.0 - base);
+        gl_FragColor = vec4(c * uA, 1.0); }`,
+  }));
+  const faceIM = new THREE.InstancedMesh(K.own(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), faceMat, 4);
+  // the clock on the floor: a ring of segments that go out as the time runs down
+  const clockMat = K.own(new THREE.ShaderMaterial({
+    uniforms: { uF: { value: 1 }, uA: { value: 0 }, uN: { value: 24 }, uC: { value: C('#ff4d5e') }, uT: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uF, uA, uN, uT; uniform vec3 uC; varying vec2 vUv;
+      void main(){ vec2 d = vUv - 0.5; float r = length(d) * 2.0; float a = fract(atan(d.x, -d.y) / 6.28318 + 1.0);
+        float band = smoothstep(0.78, 0.8, r) * smoothstep(1.0, 0.97, r);
+        float seg = step(0.12, fract(a * uN)) ;
+        float on = step(a, uF);
+        float low = uF < 0.3 ? 0.6 + 0.4 * sin(uT * 22.0) : 1.0;
+        vec3 c = mix(vec3(1.0, 0.95, 0.9), uC, 0.35 + 0.65 * (1.0 - uF)) * band * seg * (on * 1.6 * low + 0.12);
+        gl_FragColor = vec4(c * uA, 1.0); }`,
+  }));
+  const clockM = new THREE.Mesh(K.own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), clockMat);
+  for (const m of [railIM, postIM, pipIM, faceIM, plateIM, stripeIM]) { m.frustumCulled = false; m.count = 0; group.add(m); }
+  pipIM.setColorAt(0, col.set(0xffffff));
+  clockM.visible = false; clockM.renderOrder = 4; group.add(clockM);
+  faceIM.renderOrder = 6;
+
+  // a tube landing: dust and sparks thrown along the floor, a ring, a red flash on the armour round it
+  function slamFx(x, z, s = 1, hit = false) {
+    v1.set(x, 0.12, z);
+    K.fx.shock(v1, hit ? RED : C('#ffb0a0'), 0.8 * s, 8 * s, 0.45);
+    K.fx.shock(v1, C('#8a8f98'), 1.2 * s, 5.5 * s, 0.8, { w: 0.5 });
+    K.fx.burst(v2.set(x, 0.6, z), Math.round(50 * s), '#ffd6c8', { speed: 15 * s, up: 3, g: 16, life: 0.6, size: 0.3, floor: 0.05 });
+    K.fx.burst(v2.set(x, 0.6, z), Math.round(24 * s), '#ff4d5e', { speed: 9 * s, up: 5, g: 12, life: 0.8, size: 0.36, floor: 0.05 });
+    K.fx.burst(v2.set(x, 1.2, z), Math.round(16 * s), '#6d737c', { speed: 4 * s, up: 2, g: -0.5, life: 1.3, size: 0.9, drag: 2 });
+    K.fx.light(v2.set(x, 2.5, z), '#ff6b5e', 50 * s, 6, 26 * s);
+  }
+  // what the pressure attacks show this frame (the animation fills it; pose() sets it for stills)
+  //   tubes: [{ x, z, top, u (0 in the hatch .. 1 on the floor), s, red (0..1 the hatch's warning), hit }]
+  //   wall:  { x, z, y0, h, r (half size), a (fade), f (time left 0..1), need, left, dmg (0..1), hit }
+  const PR = { tubes: [], wall: null };
+  function drawPressure(t) {
+    let n = 0;
+    for (const tb of PR.tubes) {
+      if (n >= NT) break;
+      const s = tb.s || 1, ky = (tb.top / TUBE_L) * clamp(tb.u, 0.001, 1);
+      tmpO.position.set(tb.x, tb.top + 0.2, tb.z); tmpO.rotation.set(0, tb.spin || 0, 0); tmpO.scale.set(s, 1, s); tmpO.updateMatrix(); hatchIM.setMatrixAt(n, tmpO.matrix);
+      hatchGlowIM.setMatrixAt(n, tmpO.matrix);
+      hatchGlowIM.setColorAt(n, col.copy(RED).multiplyScalar(0.6 + (tb.red || 0) * (2.2 + Math.sin(t * 24 + n) * 0.8)));
+      // the telegraph beam down to the floor, while the tube is still in its hatch
+      tmpO.position.y = tb.top; tmpO.scale.set(s, tb.top, s); tmpO.updateMatrix(); beamIM.setMatrixAt(n, tmpO.matrix);
+      beamIM.setColorAt(n, col.copy(RED).multiplyScalar((tb.red || 0) * (1 - clamp(tb.u * 4, 0, 1)) * (0.8 + Math.sin(t * 30 + n) * 0.2)));
+      tmpO.position.set(tb.x, 0.07, tb.z); tmpO.rotation.set(0, t * 0.8 + n, 0); tmpO.scale.set(s, 1, s); tmpO.updateMatrix(); landIM.setMatrixAt(n, tmpO.matrix);
+      landIM.setColorAt(n, col.copy(RED).multiplyScalar((tb.red || 0) * (1.2 + Math.sin(t * (10 + (tb.red || 0) * 20)) * 0.4) * (1 - clamp(tb.u * 2, 0, 1)) + (tb.u >= 1 ? 0.25 : 0)));
+      tmpO.position.y = tb.top; tmpO.scale.set(s, ky, s); tmpO.updateMatrix();
+      tubeIM.setMatrixAt(n, tmpO.matrix); tubeGlowIM.setMatrixAt(n, tmpO.matrix);
+      tubeGlowIM.setColorAt(n, col.copy(tb.hit ? WHITE : RED).lerp(ctx.pal.a, tb.cool || 0).multiplyScalar(1.4 + (tb.flash || 0) * 3));
+      n++;
+    }
+    for (const m of [tubeIM, tubeGlowIM, hatchIM, hatchGlowIM, beamIM, landIM]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    const w = PR.wall;
+    const on = !!w && w.a > 0.01;
+    for (const m of [railIM, postIM, faceIM, pipIM, plateIM, stripeIM]) m.count = 0;
+    clockM.visible = on;
+    if (!on) return;
+    const r = w.r, len = r * 2 + 0.7, top = w.y0 + w.h;
+    // sides: 0 front (toward the boss), 1 back (toward the camera), 2 left, 3 right
+    const sides = [[0, -r, 0], [0, r, Math.PI], [-r, 0, Math.PI / 2], [r, 0, -Math.PI / 2]];
+    sides.forEach(([dx, dz, ry], i) => {
+      const lift = (1 - w.rise) * -w.h;
+      for (let k = 0; k < 2; k++) {
+        tmpO.position.set(w.x + dx, (k ? top : w.y0) + lift, w.z + dz); tmpO.rotation.set(0, ry, 0); tmpO.scale.set(len, 1, 1); tmpO.updateMatrix(); railIM.setMatrixAt(i * 2 + k, tmpO.matrix);
+      }
+      tmpO.position.set(w.x + dx, w.y0 + lift, w.z + dz); tmpO.scale.set(len - 0.2, w.h, 1); tmpO.updateMatrix(); faceIM.setMatrixAt(i, tmpO.matrix);
+      tmpO.position.set(w.x + dx, w.y0 + lift + w.h * 0.1, w.z + dz); tmpO.scale.set(len - 0.3, w.h * 0.2, 1); tmpO.updateMatrix(); plateIM.setMatrixAt(i, tmpO.matrix);
+      tmpO.position.set(w.x + dx * 1.07, w.y0 + lift + w.h * 0.17, w.z + dz * 1.07); tmpO.scale.set(len - 0.6, 1, 1); tmpO.updateMatrix(); stripeIM.setMatrixAt(i, tmpO.matrix);
+      stripeIM.setColorAt(i, col.copy(RED).multiplyScalar(1.6 + (w.hit || 0) * 2 + (w.f < 0.3 ? Math.sin(t * 20) + 1 : 0)));
+    });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
+      tmpO.position.set(w.x + sx * r, w.y0 + (1 - w.rise) * -w.h, w.z + sz * r); tmpO.rotation.set(0, 0, 0); tmpO.scale.set(1, w.h + 0.6, 1); tmpO.updateMatrix(); postIM.setMatrixAt(i, tmpO.matrix);
+    });
+    // a pip over the front wall for every word still needed, lit white, the broken ones dark red
+    const np = Math.min(6, w.need);
+    for (let i = 0; i < np; i++) {
+      tmpO.position.set(w.x + (i - (np - 1) / 2) * 0.62, top + 1.0 + (1 - w.rise) * -w.h, w.z - r); tmpO.rotation.set(t * 1.5 + i, 0.6, 0); tmpO.scale.setScalar(i < w.left ? 1 : 0.7); tmpO.updateMatrix(); pipIM.setMatrixAt(i, tmpO.matrix);
+      pipIM.setColorAt(i, i < w.left ? col.set('#ffd9d9').multiplyScalar(2.2 + Math.sin(t * 8 + i) * 0.4) : col.copy(RED).multiplyScalar(0.25));
+    }
+    railIM.count = 8; postIM.count = 4; faceIM.count = 4; pipIM.count = np; plateIM.count = 4; stripeIM.count = 4;
+    for (const m of [railIM, postIM, faceIM, pipIM, plateIM, stripeIM]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    faceMat.uniforms.uT.value = t; faceMat.uniforms.uA.value = w.a * (0.75 + (w.f < 0.3 ? 0.25 * Math.sin(t * 20) : 0)); faceMat.uniforms.uDmg.value = w.dmg || 0; faceMat.uniforms.uHit.value = w.hit || 0;
+    wallMat.userData.u.uSeam.value.copy(RED).multiplyScalar(1 + (w.hit || 0) * 2 + (w.f < 0.3 ? Math.sin(t * 20) * 0.6 + 0.6 : 0));
+    clockM.position.set(w.x, 0.08, w.z); clockM.scale.setScalar(r * 2 + 3.4);
+    clockMat.uniforms.uF.value = clamp(w.f, 0, 1); clockMat.uniforms.uA.value = w.a; clockMat.uniforms.uT.value = t;
+  }
+
   // ---------- state ----------
   let stack = null, laser = null, compileT = -9, compileArm = 0, compileX = 0, roarT = -9, bootT = -9, bombT = -9, dead = false, deadT = 0, finishing = false, lost = false;
   let bigFlash = 0, screenPulse = 0, screenRed = 0, screenHit = 0, glitch = 0, towerKb = 0, towerKbV = 0, headKb = 0, headKbV = 0, eyeBlink = 0, lookAway = null, nextGlance = 3, phaseNow = 1;
-  let scorch = 0, stackHitDone = true;
+  let scorch = 0, stackHitDone = true, weakT = -99, weakForce = null, laneOver = null;
   const scorchAt = new V();
   const lineOrder = [];   // live line ids in the order the page shows them (the newest at the bottom)
   const deathFx = { eye: false, arms: false, panels: false, glass: false, core: false };
@@ -361,7 +525,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // the columns sit on the hands: where the hand of side sd holds the base of its column
   const colBase = (a, out) => out.copy(a.wrist).add(v5.set(0, 0.9, 0.3));
   function event(n, d, t) {
-    if (n === 'countdown') { bootT = t; sfx('boot'); }
+    if (n === 'countdown') { bootT = t; sfx('boot'); weakT = -99; }
+    if (n === 'stagger') { weakT = t; sfx('panic'); }
+    if (n === 'finishFail' || n === 'go') weakT = -99;
     if (n === 'windup' && d.kind === 'overflow') { endStack(true); stack = { t0: t, len: d.ms / 1000, n: [0, 0], thrown: false, mark: K.fx.mark(v1.copy(art).setY(0.06), 3.4, '#ff4d5e', 1) }; stack.mark.track(out => out.copy(art)); sfx('servo', 0.5); }
     if (n === 'windup' && d.kind === 'laser') {
       endLaser();
@@ -534,13 +700,16 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const pr = t - roarT, roar = pr < 2.2 ? hump(pr / 2.2) : 0;
     const panic = pr < 1.0 ? 1 - pulse(pr, 0.75, 1.0) : 0;
     const boot = t - bootT;
-    const sag = finishing ? 1 : 0;
+    // the stagger (sb-fight.js 'stagger', about 1.5 s before the finishing word): it slumps forward and to one side,
+    // sparks, and its screen flickers, and it holds that through the finisher
+    const weak = weakForce != null ? weakForce : weakT > -9 && !dead ? pulse(t - weakT, 0, 0.35) : 0;
+    const sag = Math.max(finishing ? 1 : 0, weak * 1.8);
     // the tower: a slow hum, recoil, a sag on the finish, a collapse when it dies
     const fall = dead ? easeIn(clamp((deadT - 1.25) / 2.4, 0, 1)) : 0;
     const hum = Math.sin(t * 1.1) * 0.06;
     const shiver = (bigFlash * 0.12 + roar * 0.12 + panic * 0.1 + (dead && deadT < 1.25 ? 0.14 : 0));
     tower.position.set(Math.sin(t * 37) * shiver, hum - sag * 0.8 - fall * 14, -rec);
-    tower.rotation.set(-sag * 0.06 + fall * 0.32 - towerKb * 0.012, 0, (finishing ? Math.sin(t * 1.6) * 0.02 : 0) + fall * 0.12 + Math.sin(t * 31) * shiver * 0.01);
+    tower.rotation.set(-sag * 0.06 + weak * 0.11 + fall * 0.32 - towerKb * 0.012, weak * 0.05, (finishing ? Math.sin(t * 1.6) * 0.02 : 0) - weak * 0.075 + fall * 0.12 + Math.sin(t * 31) * shiver * 0.01 + weak * Math.sin(t * 43) * 0.004);
     // colours: the phase palette, hotter with each phase
     const hot = ph >= 3 ? 1 : ph === 2 ? 0.35 : 0;
     for (const m of [frameMat, darkMat, armMat, sinkMat]) {
@@ -569,7 +738,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     U.uBreak.value = dead ? clamp(deadT / 0.7, 0, 0.5) + (deathFx.glass ? clamp((deadT - 1.05) * 3, 0, 0.5) : 0) : 0;
     U.uPanic.value = Math.max(panic, dead ? 0.5 * (1 - pulse(deadT, 0.3, 0.7)) : 0);
     U.uOn.value = boot < 3 ? pulse(boot, 0.35, 1.2) : pr >= 1.0 && pr < 1.9 ? pulse(pr, 1.0, 1.75) : 1;
-    U.uHit.value = screenHit; U.uGlitch.value = glitch + panic * 0.6 + (dead ? 0.6 : 0);
+    U.uHit.value = screenHit; U.uGlitch.value = glitch + panic * 0.6 + (dead ? 0.6 : 0) + weak * (0.35 + (Math.sin(t * 17) > 0.6 ? 0.5 : 0));
+    if (weak > 0) { U.uRed.value = Math.max(U.uRed.value, weak * (0.45 + Math.sin(t * 11) * 0.15)); U.uOn.value *= 1 - weak * (Math.sin(t * 29) > 0.75 ? 0.6 : 0.08); }
     tower.updateMatrixWorld();
 
     // vents on the head open from phase 2 (and blast on a phase break); phase 3 leaks steam
@@ -857,6 +1027,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     rotorMat.color.copy(RED).multiplyScalar(0.35);
 
+    if (weak > 0.2 && Math.random() < dt * 22 * weak) {
+      const sd = Math.random() < 0.5 ? -1 : 1;
+      v1.set(T.x + sd * (T.w / 2 + rnd(0, 2)), T.y + rnd(-T.h / 2, T.h / 2 + 4), T.z + 1.4).applyMatrix4(tower.matrixWorld);
+      K.fx.burst(v1, 10, Math.random() < 0.6 ? '#ffd9a0' : '#ffffff', { speed: 7, g: 12, life: 0.6, size: 0.22 });
+      if (Math.random() < 0.3) K.fx.light(v1, '#ffb070', 12, 8, 14);
+    }
+    drawPressure(t);
     // ---------- light on the floor ----------
     ctx.lightPool(2, v1.set(T.x, 3, T.z + 4), ctx.pal.a, (0.5 + screenPulse * 0.8) * (boot < 3 ? pulse(boot, 0.35, 1.2) : 1) * (dead ? Math.max(0, 1 - deadT * 0.3) : 1));
     ctx.lightPool(3, v1.set(T.x - 14, 4, T.z + 2), ctx.pal.a, 0.35 + hot * 0.15);
@@ -974,8 +1151,19 @@ SuperModels.compiler = function (THREE, K, ctx) {
 
   // Art's bot keeps to a lane right of the tower (botLane, world x), so from the game shot the code laid over the
   // screen never hides it (sb-bots.js, sb-cam.js)
+  const LANE = [9.5, 13];
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, packets, reset, shots, dispose() {}, height: 27, width: 50, camY: 9, focus: new V(0, 12, -6), face: 'core',
-    botLane: [9.5, 13],
+    get botLane() { return laneOver || LANE; },
+    // stills for review (the storyboard): pose({ tubes, wall, weak, lane }); pose(null) hands everything back
+    pose(o) {
+      if (!o) { PR.tubes = []; PR.wall = null; weakForce = null; laneOver = null; return; }
+      if (o.tubes) PR.tubes = o.tubes;
+      if ('wall' in o) PR.wall = o.wall;
+      if ('weak' in o) weakForce = o.weak;
+      if ('lane' in o) laneOver = o.lane;
+      if (o.slam) for (const q of o.slam) slamFx(q.x, q.z, q.s, q.hit);
+      if (o.burst) for (const [x, y, z, n, c, sp] of o.burst) K.fx.burst(v1.set(x, y, z), n, c, { speed: sp || 10, g: 8, life: 0.7, size: 0.3 });
+    },
     info: () => ({ stack: blocks.filter(b => b.mode === 'col').length, blocks: blocks.length, laser: laser ? (laser.fired ? 'fired' : 'charging') : null, drones: drones.size }),
     // joint check: the elbow's bend (0 = straight) and which way it points; it must stay behind the arm
     // (toward the pole), so the forearm always folds forward like an elbow, never backward
