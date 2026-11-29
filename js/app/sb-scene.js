@@ -12,6 +12,40 @@
 //   sc.setBoss(id), sc.setReduce(on), sc.pause(on), sc.info(), sc.dispose()
 // Hitstop, flashes, shake and damage popups follow the action-juice ladder. Shake is moderate,
 // and Reduce shake (or reduced motion) cuts it to a quarter. Flashes go through one gate, 3 a second.
+//
+// ---------- the end of a fight: the stagger and the finisher (Gid, 29 Nov 2026) ----------
+// The boss models (sb-hydra.js, sb-compiler.js, sb-leviathan.js) plug into these through model.event(name, data, t)
+// and the optional model.finisher. A boss that does neither keeps its old death on 'win'.
+//
+//   stagger   event stagger { ms } at 0 HP: about 1.5 s where keys do nothing, then finish { phrase, ms } as before.
+//             ctx.finishing (model.update's third argument) is true through the stagger and the finish phrase, so a
+//             boss without its own weakened pose falls back to its finish pose. A boss with one starts it on 'stagger'
+//             and holds it through 'finish'; it also calls off anything it was still doing (a beam in flight).
+//
+//   finisher  on the last right key of the phrase the fight is won (rules unchanged) and the scene plays the boss's
+//             finisher, a scripted cinematic of about 8 to 12 s, then the celebration, then the page shows the summary.
+//     model.finisher(F) -> script     called once at the last key. F: { side, anchor(key, out), art(out), heads }
+//                                     (side: -1 or 1, the side of the arena Art's bot is on; heads: the Hydra's heads still up)
+//     script = {
+//       beats: [ { at, name, bot, cam, slow, stop, flash, shake, sfx, music, kill }, ... ],   in time order
+//       shots: { name: a CamDirector shot (sb-cam.js), ... },                                 the boss's own camera shots
+//       len,                                                                                   seconds to the celebration
+//     }
+//       at     seconds from the last key on the scene clock (slow motion stretches the real time)
+//       name   the beat; the model gets model.event('finisherBeat', { beat: name, i, at, len }, t) and animates its side
+//       bot    what Art's bot does (sb-bots.js finisher moves): { move, to, side, len, color }
+//                move: dash | tackle | blast | blade | slash | behind | turn | land | strike | rise | victory
+//                to:   an anchor key ('head:fork', 'core', 'head', ...) or (out) => out, a world point
+//       cam    a shot name from shots or sb-cam.js (finWide, finClose, finCutIn, finBehind, finOrbit); the director plays
+//              it over everything, since no attack needs answering after the last key
+//       slow   [k, secs] slow motion; stop: hitstop ms; flash, shake: 0 to 1, through the scene's gates
+//       sfx    a SuperAudio sound for the beat; music: 'cue' cuts the battle bed to the finisher cue, 'end' the victory sting
+//       cutin  an anime cut-in over the frame (speed lines, a freeze and a flash): { ms, color }
+//       kill   the kill: the model gets 'win' at this beat (not at the last key), and the scene's death effects play
+//     The last beat is followed by the celebration: Art's bot's victory pose, a burst of light and confetti, the boss's
+//     name stamped DEFEATED. sc.finisher() -> { on, t, len, done } (done: a promise the page waits on before the
+//     summary); sc.skip() jumps to the celebration (the page allows it once the streamer has seen this boss's finisher).
+//     A boss with no model.finisher gets the stock one: Art's bot dashes in and strikes, and the kill lands with it.
 window.SuperScene = (() => {
   let libs = null;
   function load() {
@@ -608,7 +642,7 @@ window.SuperScene = (() => {
       snap = s; snapAt = performance.now();
       if (s.phase !== phase) { phase = s.phase; palette(phase - 1, false); }
       enraged = !!s.enraged;
-      finishing = s.status === 'finish';
+      finishing = s.status === 'finish' || s.status === 'stagger';
       if (s.status === 'won' && !dead) { dead = true; deadT = 0; }
       if (s.status !== 'won' && dead && s.status !== 'lost') { dead = false; }
       lost = s.status === 'lost';

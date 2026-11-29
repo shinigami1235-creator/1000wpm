@@ -215,7 +215,7 @@ window.SuperBots = (() => {
     function updateCrowd(snap) {
       if (!crowd) return;
       const hype = snap && snap.hype ? clamp(snap.hype.n / Math.max(1, snap.hype.goal), 0, 1) : 0;
-      const want = snap && (snap.status === 'fight' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
+      const want = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
       crowdN += clamp(want - crowdN, -0.02, 0.02);
       o.focus(v2);
       crowdSeed.forEach((s, i) => {
@@ -297,7 +297,7 @@ window.SuperBots = (() => {
       const snap = c.snap;
       if (snap && snap.art) { wpm = snap.art.wpm || 0; combo = snap.art.combo || 0; tier = snap.art.tier || 0; }
       if (bot) bot.setWpm(wpm);
-      const fight = snap && (snap.status === 'fight' || snap.status === 'finish');
+      const fight = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish');
       o.focus(foc); v1.copy(foc);
       // ---------- where the bot wants to be ----------
       let w = 3.0, gx = M.goal.x, gz = M.goal.z, gl = M.goalLift;
