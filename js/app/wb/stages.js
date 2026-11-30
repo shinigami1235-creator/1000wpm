@@ -28,7 +28,7 @@ window.WBStages = (() => {
     { env: 'hall', fog: '#0b0304', near: 50, far: 170, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, tint: '#d8a8a0', floorK: 0.75,
       hemi: ['#c8606a', '#0b0506', 0.35], dig: [30, 46, 8, 20], flick: 0.15, edge: '#ff3a2a', line: '#ff4a3a', lineK: 0.7, code: 0, alarm: 1 },
     { env: 'vault', fog: '#05100f', near: 45, far: 150, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, tint: '#b8c8c0', floorK: 1,
-      hemi: ['#6f9a98', '#0a0806', 0.45], dig: [36, 56, 9, 24], flick: 0.6, edge: '#f2a040', line: '#36d6e6', lineK: 0.5, code: 0 },
+      hemi: ['#6f9a98', '#0a0806', 0.45], dig: [36, 56, 9, 24], flick: 0.35, edge: '#f2a040', line: '#36d6e6', lineK: 0.5, code: 0 },
     { env: 'roof', fog: '#0b0f1c', near: 90, far: 360, a: '#ff6a3d', b: '#3ee6ff', w: '#dfe8ff', r: '#ff3030', wK: 1.2, tint: '#c0c8e4', floorK: 1,
       hemi: ['#7d8cc0', '#0b0a10', 0.5], dig: [27, 44, 22, 40], flick: 0.2, edge: '#ff6a3d', line: '#3ee6ff', lineK: 0.55, code: 0, sky: '#66729e', codeSky: 0.16 },
     { env: 'roof', fog: '#170509', near: 70, far: 300, a: '#ff2a3a', b: '#f29d30', w: '#ffc0b0', r: '#ff2020', wK: 0.9, tint: '#d8a0a8', floorK: 0.9,
@@ -94,7 +94,7 @@ window.WBStages = (() => {
         inject(sh);
         sh.fragmentShader = DIG_PARS + '\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
           { float dg = wbDig(); if (dg > 1.0) discard;
-            ${glowOnly ? '' : 'float eg = smoothstep(0.84, 1.0, dg); gl_FragColor.rgb = mix(gl_FragColor.rgb, uEdge, eg * 0.85) + uEdge * eg * eg * 0.6;'} }
+            ${glowOnly ? '' : 'float eg = smoothstep(0.93, 1.0, dg); gl_FragColor.rgb = mix(gl_FragColor.rgb, uEdge, eg * 0.9) + uEdge * eg * eg * 0.3;'} }
           #include <fog_fragment>`);
       };
       m.customProgramCacheKey = () => 'wbdig' + (glowOnly ? 'g' : 'r');
