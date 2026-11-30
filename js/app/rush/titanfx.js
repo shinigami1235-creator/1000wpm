@@ -377,7 +377,7 @@ window.RushTitanFX = (() => {
     const flashSpr = o.glowTex ? new THREE.Sprite(own(new THREE.SpriteMaterial({ map: o.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }))) : null;
     if (flashSpr) { flashSpr.visible = false; root.add(flashSpr); }
     let lightK = 0, flashCol = new THREE.Color();
-    function flash(at, col, k = 1) { lightK = Math.max(lightK, k * (calm ? 0.6 : 1)); flashCol.set(col); if (flashSpr) { flashSpr.position.copy(at); flashSpr.material.color.copy(flashCol).multiplyScalar(1.6); } }
+    function flash(at, col, k = 1) { lightK = Math.max(lightK, k * (calm ? 0.6 : 1)); flashCol.set(col); if (flashSpr) { flashSpr.position.copy(at); flashSpr.material.color.copy(flashCol).multiplyScalar(1.2); } }
 
     let clock = 0;
     function update(dt) {
@@ -410,7 +410,8 @@ window.RushTitanFX = (() => {
       if (beamMesh.visible) { beamMat.uniforms.uT.value = clock; if (!beamOn) { beamMat.uniforms.uA.value -= dt / 0.25; if (beamMat.uniforms.uA.value <= 0) beamMesh.visible = false; } }
       if (lightK > 0) {
         lightK = Math.max(0, lightK - dt * 4);
-        if (flashSpr) { flashSpr.visible = lightK > 0; flashSpr.material.opacity = Math.min(1, lightK); flashSpr.scale.setScalar(2.5 + 3.5 * lightK); }
+        // a tight, short flash (crisp, not foggy): the light lift carries the rest
+        if (flashSpr) { flashSpr.visible = lightK > 0; flashSpr.material.opacity = Math.min(0.75, lightK * 0.75); flashSpr.scale.setScalar(1.2 + 1.8 * lightK); }
         if (o.onFlash) o.onFlash(flashCol, lightK);
       }
     }

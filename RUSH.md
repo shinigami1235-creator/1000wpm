@@ -11,6 +11,7 @@ Boss rush is a near-endless run of boss fights at `#/play/rush`, the third game 
 | `js/app/rush/fight.js` | `RushFight`, one fight's rules with no DOM, which lets node run it |
 | `js/app/rush/scene.js` | `RushScene`, the arena and the boss figures in three.js (the five Breach bosses drawn here, the titans and Syntax Error from `js/app/bosskit.js`), with the combat effects, each titan's arena and the camera director |
 | `js/app/rush/titans.js` | `RushTitans`, each titan's attacks (wind-up, strike, recovery), its entrance and its death |
+| `js/app/rush/brawl.js` | `RushBrawl`, the fight moves: the boss walking, closing in, its own movement and reactions, and your bot's moves through `Combat.Moves` (see The fight moves) |
 | `js/app/rush/titanfx.js` | `RushTitanFX`, the titans' pooled effects: floor telegraphs, particles, debris, shockwave rings, trails, the beam and the light pulse |
 | `js/app/rush/audio.js` | `RushAudio`, the music, the stinger between bosses and the effects |
 | `tools/rush/music.py` | Makes each boss's music, `audio/rush-<boss>-<phase>.mp3`, in code |
@@ -19,7 +20,7 @@ Boss rush is a near-endless run of boss fights at `#/play/rush`, the third game 
 | `css/rush.css` | The rush's own styles on top of the World Boss page's `.page-boss` rules |
 | `tools/rush/sim.js` | Director tests with simulated players |
 
-Load order (`js/app/lazy.js`): the combat files, then `data`, `director`, `fight`, `audio`, `titanfx`, `titans`, `scene`, `page`.
+Load order (`js/app/lazy.js`): the combat files and the moves kit, then `data`, `director`, `fight`, `audio`, `titanfx`, `titans`, `jackpot`, `bot`, `brawl`, `scene`, `page`.
 
 ## The run
 
@@ -354,3 +355,40 @@ Boss 1 is now The Jackpot (`js/app/rush/jackpot.js`), a clickbait slot machine o
 - Camera: no cutaway plays during a wind-up or while reel words are up (camdir's lock). The cabinet and marquee are keep-out spheres for every cutaway (`occ()`), so the camera never ends up inside it when it lunges.
 - Sounds (`RushAudio.titan`): a ratchet per lever step, reel spin and stops, coins, the lever slam, payout, jam, the marquee's flicker on a hit, the tilt alarm, the power-on jingle and glass.
 - Cost: no fill light, no reflections on the legs and panels, edge lines on the cabinet only, and only live coins are drawn (one instanced mesh, packed each frame).
+
+## The fight moves (1 Dec 2026)
+
+Gid: "Bosses barely do anything animation wise. It's mostly pew pew until finish... I need same dynamic moving around treatment like superbosses. And some movements and back and forth dodging, attacking etc." and "3 correct words is a 3 hit combo". `js/app/rush/brawl.js` (`RushBrawl`) moves both fighters round the arena. It only decides how the fight looks: damage, HP, every timer and `node tools/rush/sim.js` are unchanged.
+
+Your bot fights with the shared moves kit, `Combat.Moves` (`js/app/combat/moves.js` and `moves/`, copied unchanged from `imp/duelmoves` at d8e3eff, with the 6-line `extra(P)` hook in `js/app/bot-fighter.js` from the same commit). The boss is the kit's anchor; where the bot stands is the brawl's, so the kit never puts it behind the boss.
+
+| You do | Your bot |
+|---|---|
+| Clean words in a row | a melee string: each word is the next cut (slash, backslash, then an uppercut, spin or thrust), 3 words are 3 hits. It flies up to the boss's core for each cut and back out |
+| A long word, a crit, the weak point | a heavy: hammer overhead, spear thrust, shoulder tackle or spin |
+| Words faster than 0.28 s apart | shots (bolt, volley, disc, lance) so it keeps up |
+| A typo | it stumbles |
+| A spell | the summon gesture (a rune circle), then the spell |
+| Block a wind-up | it gets out of the way of the blow (a hop over a slam, a duck under a sweep, a roll from a beam, a sidestep from a lane), then counters with a heavy that throws the boss back |
+| A blow lands | thrown sideways and back (never into the lens), then it comes back in |
+
+Every number shows as the cut or shot connects. A word whose move is cut short still shows its number on time.
+
+The boss, every one of the 12:
+
+- Stalks between attacks: walks to a new spot round your bot every 1.6 to 3 s (closer, further or round to the side), turning to face it. It keeps to the back half of the arena; an attack may carry it further forward and it walks back after.
+- Wind-ups: it closes the gap to the attack's reach by the time it lands, or backs off for a ranged one (`PROF[boss].reach`). Your bot holds its ground while it comes.
+- Its own movement in a lull (nothing at you, your bot not mid-string, every 7 to 11 s): the Jackpot hops on its piston legs, the Siege Titan leaps and lands in a quake, the Signboard scuttles sideways, the Warden advances behind its shield and shoves, the Announcer floats round you, the Colossus glides low, the Press rams (your bot rolls clear), the King's throne glides, the Correction and Syntax Error blink to your other flank, Half-Compiled stutters across, and the Brute charges past (your bot rolls out of its path). Nothing in them hits you.
+- Swipes: when your bot hangs close it jabs at it (a third of an attack, no telegraph, no damage). The bot ducks, steps or hops it, or meets it blade first in a clash that throws both back. It's quicker to swing back after a string's finisher.
+- Reactions: every cut makes it flinch; finishers, heavies and crits knock it back across the floor with a skid of dust.
+- Guards and slips: now and then it takes a cut on its guard (an arm comes across, white sparks, a clang, the bot bounces off) or slips a shot (it steps aside, the shot follows and clips it). The hit still counts.
+- The titans' legs step as it walks (the planted-feet layer is on for the Warden, Half-Compiled, the Brute, the King's upper body and the Colossus too, not only the Siege Titan). Telegraphs and blows aim where it faces.
+- The lean bosses' blows have shape and travel and land on the rules' time: the Signboard and the Press lunge in body first, the Announcer fires three sound rings, the Correction a red pen stroke, Syntax Error a volley of blocks. A floor lane fills under each wind-up like the titans'. Blocked in the air, they're batted back at the boss.
+
+Camera: the game shot is built round where your bot stands, not its strike runs, and stays back far enough to fit the whole boss when it comes close. The block cutaway is wide and side on, the signature cutaway waits until nothing is going on between the two, the weak-point cutaway is off (the weak point is a heavy in the game shot). CamDir's lock is unchanged: no cutaway while an attack at you is coming.
+
+Look: the bloom only catches true light sources (threshold 0.8) and the titans' flash sprite is smaller and fainter (Gid: crisp, not foggy).
+
+Sound: each new action has a sound made in code: the kit's own (`Combat.MovesSfx`, on the effects bus) for every move of the bot's, and `RushAudio.titan` for the bosses' (hops, leap, quake landing, scuttle, shove, glide, ram, skid, blink, glitch steps, swipe, guard clang, body hit, board and press slams, rings, pen stroke, block volley), levelled from offline renders.
+
+Tests: `_rush.sceneCtl().brawl()` (both fighters' places, the bot's move, the shot), `_rush.sceneCtl().internals().brawl.sig()` (the boss's own movement now), `window.__rushNoMoves` (the fight as it was). `tools/rush/moves_moments.py` captures six moments of each boss (a string, a wind-up, the block, the counter, a hit that lands, the boss's movement); `tools/rush/rec_moves.py` records a review video with sound (`rush_audio.py` logs every sound call and `audio_render.html` renders the log at real speed).

@@ -992,7 +992,7 @@ window.RushScene = (() => {
       // then side on and wide: the boss reeling, the bot holding its ground
       blockOut: (u, o, l) => { botFrame(); const H = bossTop(); dB.copy(dA).lerp(YOU, 0.5); const d = fitD(H, 0.85, 42); o.copy(dB).addScaledVector(fR, d * 0.95).addScaledVector(fG, d * 0.25); o.y = H * 0.32; l.copy(dB); l.y = H * 0.42; },
       // a blow lands on the bot: side on, close, as it's thrown back across the frame
-      hurt: (u, o, l) => { botFrame(); o.copy(BOTP()).addScaledVector(fR, 3.4 + 0.4 * u).addScaledVector(fG, -1.2); o.y = BOTP().y + 0.5; coreWorld(dB); l.copy(YOU).lerp(dB, 0.22); },
+      hurt: (u, o, l) => { botFrame(); const w = brawl ? 1.5 : 1; o.copy(BOTP()).addScaledVector(fR, (3.4 + 0.4 * u) * w).addScaledVector(fG, brawl ? 0.4 : -1.2); o.y = BOTP().y + 0.5 * w; coreWorld(dB); l.copy(YOU).lerp(dB, brawl ? 0.35 : 0.22); },
       // the bot goes down: over it as it falls, the boss behind
       down: (u, o, l) => { botFrame(); o.copy(BOTP()).addScaledVector(fR, 4.2).addScaledVector(fG, 3.0); o.y = BOTP().y + 2.0 - 0.5 * u; l.copy(YOU); l.y -= 0.4; },
       // a shot at the weak point: behind the bot's shoulder as it fires

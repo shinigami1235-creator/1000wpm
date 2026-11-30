@@ -75,7 +75,7 @@ window.RushBrawl = (() => {
       next: 0, sigNext: 0, swipeNext: 0, approach: null, recoverAt: -9, strikeAt: -9, guardAt: -9, guardK: 0, slipK: 0, home: new V(), yawHold: false, swing: 0 };
     let entering = 0, dying = false, lost = false, wind = null, lastGuard = -9, lastWord = -9;
     // ---------- your bot's place (W): a floor point, ours; the kit's moves go on top of it ----------
-    const W = { pos: new V(0, 0, 8), phi: -0.35, rate: 0.08, rho: 7.6, rhoT: 7.6, hold: false, alt: 1.0, altT: 1.0, side: -1 };
+    const W = { push: new V(), pos: new V(0, 0, 8), phi: -0.35, rate: 0.08, rho: 7.6, rhoT: 7.6, hold: false, alt: 1.0, altT: 1.0, side: -1 };
     const proxy = { bot: new THREE.Object3D(), boss: new THREE.Object3D() };
     const front = (out, d = 1) => out.set(Math.sin(B.yaw) * d, 0, Math.cos(B.yaw) * d);
     const coreW = out => (o.coreWorld ? o.coreWorld(out) : out.set(B.pos.x, 4.5, B.pos.z));
@@ -129,7 +129,7 @@ window.RushBrawl = (() => {
       B.yaw = 0; B.lift = 0; B.pitch = B.roll = B.sq = 0; B.act = null; B.approach = null; B.guardK = B.slipK = 0; B.swing = 0;
       B.next = t + 2.5; B.sigNext = t + rnd(6, 9); B.swipeNext = t + 4;
       dying = false; lost = false; wind = null; entering = 0; timers.length = 0;
-      W.phi = -0.35; W.rate = 0.08; W.rho = W.rhoT = P.pref; W.hold = false; W.alt = W.altT = 1.0;
+      W.phi = -0.35; W.rate = 0.08; W.push.set(0, 0, 0); W.rho = W.rhoT = P.pref; W.hold = false; W.alt = W.altT = 1.0;
       W.pos.set(B.pos.x + Math.sin(W.phi) * W.rho, 0, B.pos.z + Math.cos(W.phi) * W.rho);
       if (kit) {
         kit.clear(); dir.reset();
@@ -298,8 +298,9 @@ window.RushBrawl = (() => {
       },
     };
     // the kit's slide for your bot's place: back along the line from the boss, or sideways
-    function pushW(d) { v1.copy(W.pos).sub(B.pos).setY(0).normalize(); W.pos.addScaledVector(v1, d); }
-    function sideW(d) { v1.copy(W.pos).sub(B.pos).setY(0).normalize(); W.pos.x += v1.z * d; W.pos.z -= v1.x * d; }
+    // (spread over about a third of a second, so the bot slides there and never jumps)
+    function pushW(d) { v1.copy(W.pos).sub(B.pos).setY(0).normalize(); W.push.addScaledVector(v1, d); }
+    function sideW(d) { v1.copy(W.pos).sub(B.pos).setY(0).normalize(); W.push.x += v1.z * d; W.push.z -= v1.x * d; }
 
     // ---------- small effects ----------
     function dust(p, k = 1) {
@@ -335,6 +336,8 @@ window.RushBrawl = (() => {
       if (bot) bot.f.attack(mine && kit.MOVES[mine.move] && kit.MOVES[mine.move].range > 0 ? 0 : Math.min(3, h.tier || 0));
       const mv = mine && kit.MOVES[mine.move];
       if (!mv) return;
+      // a string's finisher (or a heavy): the boss is quick to swing back once the bot is clear
+      if (HEAVY[mine.move]) B.swipeNext = Math.min(B.swipeNext, t + at + 0.7);
       // the boss answers some strikes: a cut taken on its guard, a shot slipped (the hit still counts)
       if (free() && !(t < stunUntil) && t - lastGuard > 2.2) {
         if (mv.range > 0 && Math.random() < P.guard) { lastGuard = t; B.guardAt = t + at - 0.18; B.guardFor = mine.move; }
@@ -464,9 +467,10 @@ window.RushBrawl = (() => {
     // a blow reached your bot (a titan's contact, a lean boss's slam, a thrown word): knocked back, and its place with it
     function botHurt(power = 1) {
       if (!kit || lost) return false;
-      const big = power >= 0.95;
-      kit.hurt(0, power > 1.1 ? 'launch' : big ? 'knockback' : power > 0.6 ? 'stagger' : 'flinch', { power: Math.min(1.2, 0.6 + power * 0.4) });
-      if (big) pushW(1.6);
+      // thrown sideways and back, never straight back into the lens (the camera sits behind it)
+      const big = power >= 0.95, out = W.phi < -0.1 ? -1 : 1;
+      kit.hurt(0, power > 1.1 ? 'launch' : big ? 'stagger' : power > 0.6 ? 'stagger' : 'flinch', { power: Math.min(1.2, 0.6 + power * 0.4) });
+      if (big) { sideW(out * 2.4); pushW(0.5); }
       return true;
     }
     // a fizzled spell it steps out of the way of
@@ -514,7 +518,9 @@ window.RushBrawl = (() => {
             B.swipeNext = t + rnd(2.2, 3.6);
             if (fig.P.T && fig.P.T.swipe) fig.P.T.swipe(); else if (o.swipe) o.swipe();
             sfx('swipe');
-            kit.play(0, pick(['backstep', 'duck', 'hop', 'sidestep']), { at: 0.26, mirror: Math.random() < 0.5 ? -1 : 1 });
+            // the bot ducks or steps it, or now and then meets it blade first: a clash that throws both back
+            if (Math.random() < 0.3) kit.play(0, 'clash', { at: 0.26, power: 0.8, onContact: () => { v1.copy(B.pos).sub(W.pos).setY(0).normalize(); B.kv.addScaledVector(v1, 2.4 / P.weight); pushW(1.2); sfx('guardClang'); } });
+            else kit.play(0, pick(['backstep', 'duck', 'hop', 'sidestep']), { at: 0.26, mirror: Math.random() < 0.5 ? -1 : 1 });
           }
         }
         // walk toward the goal: quicker for an attack's approach, a crawl while stunned
@@ -570,6 +576,7 @@ window.RushBrawl = (() => {
       }
     }
     function stepW(dt, c) {
+      if (W.push.lengthSq() > 1e-5) { const k = Math.min(1, dt * 7); W.pos.addScaledVector(W.push, k); W.push.multiplyScalar(1 - k); }
       if (W.hold && !dying) {
         // holding its ground: only the angle and gap are read back
       } else {
