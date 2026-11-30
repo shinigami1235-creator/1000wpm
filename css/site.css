@@ -811,8 +811,8 @@ dialog.confirm .row { display: flex; gap: 10px; justify-content: flex-end; }
   --amber: #f29d30; --amber-2: #ffc46b;
   --ease-out: cubic-bezier(.23,1,.32,1);
   --ease-drawer: cubic-bezier(.32,.72,0,1);
-  /* what the fight needs below and above the arena, so it fits without scrolling */
-  --reserve: 372px;
+  /* what the fight needs below and above the arena, so it fits without scrolling (the top bar is 44 px on fight pages) */
+  --reserve: 348px;
   max-width: none; padding: 14px 20px 8px;
 }
 body:has(.page-boss) #rain { opacity: 0; }
@@ -1219,7 +1219,7 @@ body:has(.page-boss) #rain { opacity: 0; }
 
 /* short laptop screens such as 1366x768 */
 @media (max-height: 820px) and (min-width: 701px) {
-  .page-boss { --reserve: 342px; padding-top: 10px; }
+  .page-boss { --reserve: 318px; padding-top: 10px; }
   .page-boss .wb-mech { min-height: 60px; padding-top: 8px; }
   .page-boss .wb-strip { padding-top: 6px; }
   .page-boss .wb-demo { margin-top: 6px; }
