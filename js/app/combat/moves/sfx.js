@@ -88,7 +88,7 @@
         if (!cx) return;
         if (cx !== c) { c = cx; ch = chain(c); ch.out.connect((o.out && o.out()) || c.destination); S = kit(c); }
         if (!S[name]) return;
-        const g = c.createGain(); g.gain.value = (LEVEL[name] || 0.5) * (o.vol == null ? 1 : o.vol);
+        const g = c.createGain(); g.gain.value = (LEVEL[name] || 0.5) * 0.75 * (o.vol == null ? 1 : o.vol);
         if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(ch.inp); } else g.connect(ch.inp);
         S[name](g, c.currentTime + 0.005, Math.max(0.1, Math.min(1.4, k)));
       } catch (e) {}

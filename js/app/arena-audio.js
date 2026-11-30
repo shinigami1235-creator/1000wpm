@@ -134,6 +134,16 @@ window.ArenaAudio = (() => {
       if (o.ctx) { const c = o.ctx(); return c; }
       if (!own) {
         own = new (window.AudioContext || window.webkitAudioContext)();
+        // one last stage for every sound on this context (1 Dec 2026): the arena, the duel's moves, the orbs and the
+        // keyboards each have their own compressor, and their peaks summed past full scale. Anything that connects to
+        // destination now goes through a limiter and a soft clip first, so the sum never clips
+        try {
+          const real = own.destination, lim = own.createDynamicsCompressor(), clip = own.createWaveShaper(), curve = new Float32Array(1024);
+          lim.threshold.value = -8; lim.knee.value = 2; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.12;
+          for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 1.15) / Math.tanh(1.15) * 0.94; }
+          clip.curve = curve; lim.connect(clip).connect(real);
+          Object.defineProperty(own, 'destination', { configurable: true, get: () => lim });
+        } catch (e) {}
         const comp = own.createDynamicsCompressor();
         comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.18;
         const master = own.createGain(); master.gain.value = 0.9;
