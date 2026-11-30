@@ -408,7 +408,7 @@ window.WBMoves = (() => {
       const at = (ang, r, y) => cam.position.set(Math.sin(g + ang) * r, y, Math.cos(g + ang) * r);
       if (trans.kind === 'fall') {
         if (u < 1.25) { const k = smooth(u / 1.25); at(0.12, 26 - 3 * k, 2.2 + 0.3 * k); cam.lookAt(R.x, 9 - 1.5 * k, R.z); cam.fov = 46; }
-        else if (u < 4.45) { const k = (u - 1.25) / 3.2; at(0.75, 10.5, 6.5 - 1.5 * k); cam.lookAt(R.x * 0.5, 2.5 - 1.5 * k, R.z * 0.5 + 2); cam.fov = 66; }
+        else if (u < 4.45) { const k = (u - 1.25) / 3.2; at(0.35, 7, 15 - 2 * k); cam.lookAt(R.x * 0.4, -4 - 4 * k, R.z * 0.4 + 1); cam.fov = 64; }   // from above, down the hole with them
         else { const k = smooth((u - 4.45) / 1.55); at(0.1, 25 + 2 * k, 2.6 + 0.8 * k); cam.lookAt(0, 6.5 + k, -1); cam.fov = 50; }
       } else {
         if (u < 0.9) { const k = smooth(u / 0.9); at(0.12, 25 - 2 * k, 3); cam.lookAt(R.x, 10 + k, R.z); cam.fov = 46; }

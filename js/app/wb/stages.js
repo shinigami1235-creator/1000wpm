@@ -24,15 +24,15 @@ window.WBStages = (() => {
   // real world starts and finishes dissolving), flick: how much the boundary drifts, edge: its glow
   const LOOKS = [
     { env: 'hall', fog: '#04080a', near: 60, far: 190, a: '#4dff9a', b: '#3ee6ff', w: '#e6f2ff', r: '#ff3a3a', wK: 1.5, tint: '#c8d4dc', floorK: 1,
-      hemi: ['#a9bccb', '#0b0e10', 0.45], dig: [44, 62, 19, 34], flick: 0, edge: '#4dff9a', line: '#2fd6a0', lineK: 0.32, code: 0.05 },
+      hemi: ['#a9bccb', '#0b0e10', 0.45], dig: [44, 62, 19, 34], flick: 0, edge: '#4dff9a', line: '#2fd6a0', lineK: 0.32, code: 0 },
     { env: 'hall', fog: '#0b0304', near: 50, far: 170, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, tint: '#d8a8a0', floorK: 0.75,
-      hemi: ['#c8606a', '#0b0506', 0.35], dig: [30, 46, 8, 20], flick: 0.15, edge: '#ff3a2a', line: '#ff4a3a', lineK: 0.7, code: 0.12, alarm: 1 },
+      hemi: ['#c8606a', '#0b0506', 0.35], dig: [30, 46, 8, 20], flick: 0.15, edge: '#ff3a2a', line: '#ff4a3a', lineK: 0.7, code: 0, alarm: 1 },
     { env: 'vault', fog: '#05100f', near: 45, far: 150, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, tint: '#b8c8c0', floorK: 1,
-      hemi: ['#6f9a98', '#0a0806', 0.45], dig: [36, 56, 9, 24], flick: 0.6, edge: '#f2a040', line: '#36d6e6', lineK: 0.5, code: 0.08 },
+      hemi: ['#6f9a98', '#0a0806', 0.45], dig: [36, 56, 9, 24], flick: 0.6, edge: '#f2a040', line: '#36d6e6', lineK: 0.5, code: 0 },
     { env: 'roof', fog: '#0b0f1c', near: 90, far: 360, a: '#ff6a3d', b: '#3ee6ff', w: '#dfe8ff', r: '#ff3030', wK: 1.2, tint: '#c0c8e4', floorK: 1,
-      hemi: ['#7d8cc0', '#0b0a10', 0.5], dig: [27, 44, 22, 40], flick: 0.2, edge: '#ff6a3d', line: '#3ee6ff', lineK: 0.55, code: 0, sky: '#9aa8d8', codeSky: 0.16 },
+      hemi: ['#7d8cc0', '#0b0a10', 0.5], dig: [27, 44, 22, 40], flick: 0.2, edge: '#ff6a3d', line: '#3ee6ff', lineK: 0.55, code: 0, sky: '#66729e', codeSky: 0.16 },
     { env: 'roof', fog: '#170509', near: 70, far: 300, a: '#ff2a3a', b: '#f29d30', w: '#ffc0b0', r: '#ff2020', wK: 0.9, tint: '#d8a0a8', floorK: 0.9,
-      hemi: ['#c06a78', '#0d0507', 0.45], dig: [20, 36, 14, 30], flick: 0.45, edge: '#ff2a3a', line: '#ff4a3a', lineK: 0.8, code: 0, sky: '#d8606e', codeSky: 0.32, panic: 1 },
+      hemi: ['#c06a78', '#0d0507', 0.45], dig: [20, 36, 14, 30], flick: 0.45, edge: '#ff2a3a', line: '#ff4a3a', lineK: 0.8, code: 0, sky: '#a2404c', codeSky: 0.3, panic: 1 },
   ];
   // texture sets (tools/wb/textures.py): metres per tile, and how bright the set is drawn
   const SETS = { floor: [6, 0.85], conc: [4, 0.75], debris: [3, 0.8], metal: [3, 1.1], plate: [1.2, 0.9], steel: [2, 1.0], grate: [1.6, 0.7], rock: [7, 0.9] };
@@ -433,11 +433,13 @@ window.WBStages = (() => {
       const G = new THREE.Group(); G.name = 'wb-roof';
       // the sky sits inside the camera's far plane (220) and is drawn first, behind everything
       sky.mat = keep(new THREE.MeshBasicMaterial({ map: tex('sky.jpg', true), side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false, color: C('#9aa8d8') }));
-      const sph = new THREE.Mesh(keep(new THREE.SphereGeometry(205, 40, 20)), sky.mat); sph.renderOrder = -2; sph.frustumCulled = false; G.add(sph);
+      const sph = new THREE.Mesh(keep(new THREE.SphereGeometry(150, 40, 20)), sky.mat); sph.renderOrder = -2; sph.frustumCulled = false; G.add(sph);
+      sky.domes = [sph];
       // the code sky: falling characters over the stars
       const ct = keep(codeTex.clone()); ct.needsUpdate = true; ct.repeat.set(24, 6);
       sky.code = keep(new THREE.MeshBasicMaterial({ map: ct, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, color: C('#3ee6ff') }));
-      const csp = new THREE.Mesh(keep(new THREE.SphereGeometry(200, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.55)), sky.code); csp.renderOrder = -1; csp.frustumCulled = false; G.add(csp);
+      const csp = new THREE.Mesh(keep(new THREE.SphereGeometry(145, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.55)), sky.code); csp.renderOrder = -1; csp.frustumCulled = false; G.add(csp);
+      sky.domes.push(csp);
       const deck = mesh('deck'); G.add(deck);
       const hv = []; for (const [a, r] of [[0.9, 27], [2.0, 29], [3.6, 26], [4.6, 30], [5.5, 27]]) hv.push(place(Math.sin(a) * r, 0, Math.cos(a) * r, a + rnd(-0.3, 0.3)));
       G.add(inst('hvac', hv));
@@ -568,6 +570,8 @@ window.WBStages = (() => {
       if (moves && !dbg.cam && moves.camera(t, camera)) camera.updateProjectionMatrix();
       if (dbg.cam) { camera.position.copy(dbg.cam.p); camera.lookAt(dbg.cam.l); if (dbg.cam.fov && camera.fov !== dbg.cam.fov) { camera.fov = dbg.cam.fov; camera.updateProjectionMatrix(); } }
       camera.updateMatrixWorld();
+      // the sky stays centred on the camera, so none of it ever falls past the far plane (220)
+      if (groups.roof && groups.roof.visible && sky.domes) { camera.getWorldPosition(v1); groups.roof.updateMatrixWorld(); groups.roof.worldToLocal(v1); sky.domes.forEach(m => m.position.copy(v1)); }
       waterRender();
     }
     function poses(L, t) { for (const p of dbg.poses) L.push(p); if (moves) moves.poses(L, t); }

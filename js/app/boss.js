@@ -1430,6 +1430,7 @@ Router.register('boss', (() => {
     readyAt = Math.max(readyAt, performance.now() + left + R.TRANSITION.count);
     if (target && target.kind) { typed = ''; target = null; }
     heightLeft = 0; cutPh = ph;
+    if (chg) releaseCharge();   // the charge orb fires now, so it isn't left hanging in the cutscene's shots
     if (window.WBAudio) timers.push(setTimeout(() => { if (el) WBAudio.bed(ph); }, left * 0.72));
     if (scene) scene.setPhase(ph, true);
     if (window.WBAudio) WBAudio.sting(ph, left / 1000);
