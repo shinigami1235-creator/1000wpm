@@ -944,7 +944,7 @@ window.RushScene = (() => {
       // further back for a taller boss, so its head always fits
       const k = Math.max(1, H / 7.8);
       // far enough back to fit the whole boss when it comes close (RushBrawl walks it in on your bot)
-      const gap = Math.hypot(botS.x - gA.x, botS.z - gA.z), need = brawl ? fitD(H, 0.7, GAME.fov) - gap : 0;
+      const gap = Math.hypot(botS.x - gA.x, botS.z - gA.z), need = brawl ? fitD(H, 0.76, GAME.fov) - gap : 0;
       o.pos.copy(botS).addScaledVector(gB, Math.max(GAME.back * k, need));
       o.pos.x += gB.z * GAME.side * k; o.pos.z -= gB.x * GAME.side * k;
       o.pos.y = GAME.y + 0.04 * H;
@@ -1038,7 +1038,8 @@ window.RushScene = (() => {
             SP((u, o, l) => { bossAt(dA); const H = bossH(), d = fitD(H, 0.7, 42); o.set(dA.x + d * 0.85, H * 0.38, dA.z + d * 0.5); l.set(dA.x, H * 0.48, dA.z + 1.2); }, { len: 0.9, cut: 1, fov: 42, omega: 8 }),
           ] },
           // its blow landed: with your bot, side on as the bot is thrown back (asked for at contact, by botHit)
-          hit: bot ? { pri: 2, parts: [SP(BOT_SHOT.hurt, { len: 0.85, slow: 0.35, cut: 1, fov: 42, omega: 10, frame: ['bot', -0.2, 0] })] } : { pri: 2, parts: [
+          // with RushBrawl the blow and the bot thrown aside read best wide and side on, like the block
+          hit: brawl ? { pri: 2, parts: [SP(BOT_SHOT.blockOut, { len: 1.0, slow: 0.35, cut: 1, fov: 42, omega: 9, frame: ['bot', -0.45, -0.05] })] } : bot ? { pri: 2, parts: [SP(BOT_SHOT.hurt, { len: 0.85, slow: 0.35, cut: 1, fov: 42, omega: 10, frame: ['bot', -0.2, 0] })] } : { pri: 2, parts: [
             SP((u, o, l) => { bossAt(dA); const H = bossH(), d = fitD(H, 0.68, 42) * (1 - 0.06 * u); o.set(dA.x + d * 0.5, 2.2 + 0.5 * u, dA.z + d * 0.86); l.set(dA.x - 0.4, H * 0.5, dA.z + 1.4); }, { len: 0.9, slow: 0.3, cut: 1, fov: 42, omega: 9 }),
           ] },
           down: { pri: 4, free: true, parts: [SP(BOT_SHOT.down, { len: 2.2, slow: 0.5, cut: 1, fov: 42, omega: 5, frame: ['bot', -0.1, -0.15] })] },
