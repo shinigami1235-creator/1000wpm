@@ -399,7 +399,7 @@
       if (phase !== 'fight' || boss.kind !== 'golem') return;
       weakUntil = clock + boss.weakMs;
       emit({ type: 'weak', on: true, until: weakUntil, at: clock });
-      if (art) emit({ type: 'callout', text: 'Core is open. Everything you have, now.', at: clock });
+      if (art) emit({ type: 'callout', text: "Core's open. Hit it with everything.", at: clock });
       schedule(weakUntil, () => { if (phase === 'fight') emit({ type: 'weak', on: false, at: clock }); });
       schedule(clock + boss.weakEvery[0] + r() * (boss.weakEvery[1] - boss.weakEvery[0]), openCore);
     }
@@ -440,13 +440,13 @@
         x.regrowAt = clock + boss.regrow + 5000 * (x.regrows - 1);
         emit({ type: 'regrowing', id: x.id, at: x.regrowAt });
         schedule(x.regrowAt, () => { if (phase === 'fight' && !x.alive && alive().length) { x.alive = true; x.hp = Math.round(x.maxHp * boss.regrowK); x.regrowAt = 0; emit({ type: 'regrow', id: x.id, hp: x.hp, at: clock }); } });
-        if (art) emit({ type: 'callout', text: 'Head down. Drop the others before it grows back.', at: clock });
+        if (art) emit({ type: 'callout', text: "Head's down. Get the rest before it grows back.", at: clock });
       } else if (boss.kind === 'twins') {
         if (!alive().length) return clearFight();
         relinkAt = clock + boss.relink;
         emit({ type: 'relink', id: x.id, until: relinkAt, at: clock });
         schedule(relinkAt, () => { if (phase === 'fight' && !x.alive && alive().length && relinkAt && clock >= relinkAt) { x.alive = true; x.hp = Math.round(x.maxHp / 2); relinkAt = 0; emit({ type: 'regrow', id: x.id, hp: x.hp, at: clock }); } });
-        if (art) emit({ type: 'callout', text: `${x.name} is down. Ten seconds to drop the other one.`, at: clock });
+        if (art) emit({ type: 'callout', text: `${x.name} is down. You've got 12 seconds for the other one.`, at: clock });
       } else if (boss.kind === 'snake') {
         if (x.kind === 'head') return clearFight();
         if (p) p.stats.cuts++;

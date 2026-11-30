@@ -76,7 +76,7 @@ Router.register('duel', (() => {
       <div class="du-menu">
         <div class="du-modes">
           <a class="panel du-mode" href="#/duel/showdown/quick"><span class="label">&gt; Quick match</span><h3>A typist near your MMR</h3><p>Picked within about 100 of your Showdown MMR.</p></a>
-          <a class="panel du-mode art" href="#/duel/showdown/art"><span class="label">&gt; Challenge Art</span><h3>Art's ghost, ${NetRating.ART} MMR</h3><p>204 wpm on his race pace. Finish first or he strikes first.</p></a>
+          <a class="panel du-mode art" href="#/duel/showdown/art"><span class="label">&gt; Challenge Art</span><h3>Art's ghost, ${NetRating.ART} MMR</h3><p>204 wpm on his race pace. Finish before him to strike first.</p></a>
           <a class="panel du-mode" href="#/duel/showdown/watch"><span class="label">&gt; Watch</span><h3>Two bots</h3><p>See a few rounds before you play.</p></a>
         </div>
         <section class="panel du-rec" aria-label="Your Showdown record"><div class="ph">// YOUR SHOWDOWN RECORD<span class="meta">THIS DEVICE</span></div><div data-rec></div></section>

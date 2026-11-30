@@ -227,7 +227,7 @@
     ['led-gold', 'Gold', 300, { c: '#ffb020' }],
     ['led-orange', 'Sunset orange', 300, { c: '#ff7a2a' }],
     ['led-blue', 'Deep blue', 300, { c: '#3a6bff' }],
-    ['led-pulse', 'Red pulse', 700, { c: '#ff3b4f', anim: 'pulse', desc: 'Breathes slowly, like an alarm.' }],
+    ['led-pulse', 'Red pulse', 700, { c: '#ff3b4f', anim: 'pulse', desc: 'Pulses slowly, like an alarm.' }],
     ['led-streak', 'Streak light', 0, { bonus: 'roomlight', c: '#3ee6ff', desc: 'Your 60-day streak colour, set on the Profile page.' }],
     ['led-rainbow', 'Rainbow cycle', 900, { c: '#ff3b4f', anim: 'rainbow', sw: 'linear-gradient(90deg,#ff4d5e,#f2c230,#39ff88,#3ee6ff,#b45cff)', desc: 'Runs through every colour.' }],
   ]);
@@ -249,11 +249,11 @@
     ['monstera', 'Monstera', 700, { hm: 0.5, desk: true }],
     ['plasma-ball', 'Plasma ball', 800, { hm: 0.22, glow: '#b45cff' }],
     ['laptop', 'Laptop', 1200, { hm: 0.2, desk: true }],
-    ['arcade', 'Mini arcade', 1500, { hm: 0.34, glow: '#3ee6ff', desc: 'A desk-size arcade cabinet that really lights up.' }],
+    ['arcade', 'Mini arcade', 1500, { hm: 0.34, glow: '#3ee6ff', desc: 'A desk-size arcade cabinet with a lit screen.' }],
     ['pc-tower', 'Gaming PC', 2400, { hm: 0.44, desk: true, glow: '#39ff88' }],
     ['pc-white', 'White gaming PC', 2400, { hm: 0.44, desk: true, glow: '#3ee6ff' }],
     ['aquarium', 'Aquarium', 3500, { hm: 0.42, desk: true, glow: '#3ec8ff' }],
-    ['gift-crt', 'Green CRT terminal', 0, { hm: 0.24, gift: true, glow: '#39ff88', desc: 'An old terminal that still boots.' }],
+    ['gift-crt', 'Green CRT terminal', 0, { hm: 0.24, gift: true, glow: '#39ff88', desc: 'An old terminal with green code on the screen.' }],
     ['gift-trophy', 'Gold keycap trophy', 0, { hm: 0.18, gift: true, desc: 'A keycap cast in gold.' }],
   ]);
   add('holo', [
@@ -265,7 +265,7 @@
   ]);
   add('pet', [
     ['cat', 'Sleeping cat', 1500, { mode: 'sit', hm: 0.3, desc: 'A ginger tabby, asleep wherever you put it.' }],
-    ['pet-drone', 'Camera drone', 2500, { mode: 'hover', hm: 0.2, desc: 'Hovers and watches the room.' }],
+    ['pet-drone', 'Camera drone', 2500, { mode: 'hover', hm: 0.2, desc: 'Hovers over the room with its camera on.' }],
   ]);
   add('banner', [
     ['ban-ctrl', 'CTRL emblem', 0],
@@ -378,11 +378,11 @@
   ]);
   add('mood', [
     ['mood-night', 'Night', 0, { sw: 'linear-gradient(90deg,#0b1220,#1d2a3a)' }],
-    ['mood-late', 'Late night', 600, { sw: 'linear-gradient(90deg,#020305,#0b1014 60%,#2fe0c0)', desc: 'Darker, so the lights carry the room.' }],
+    ['mood-late', 'Late night', 600, { sw: 'linear-gradient(90deg,#020305,#0b1014 60%,#2fe0c0)', desc: 'Darker, with your LEDs as the main light.' }],
     ['mood-dusk', 'Golden hour', 900, { sw: 'linear-gradient(90deg,#3a1d0c,#ff9a3d)', desc: 'Warm low sun across the walls.' }],
     ['mood-blue', 'Blue hour', 900, { sw: 'linear-gradient(90deg,#0b1430,#4a7cff)', desc: 'Cold blue light after sunset.' }],
-    ['mood-haze', 'Neon haze', 1200, { sw: 'linear-gradient(90deg,#2a0a3a,#ff3fb8,#3ee6ff)', desc: 'A coloured haze that softens the dark.' }],
-    ['mood-alert', 'Red alert', 1500, { sw: 'linear-gradient(90deg,#2a0306,#ff3b4f)', desc: 'Emergency red that breathes.' }],
+    ['mood-haze', 'Neon haze', 1200, { sw: 'linear-gradient(90deg,#2a0a3a,#ff3fb8,#3ee6ff)', desc: 'A pink and cyan haze over the dark.' }],
+    ['mood-alert', 'Red alert', 1500, { sw: 'linear-gradient(90deg,#2a0306,#ff3b4f)', desc: 'Emergency red that pulses.' }],
     ['mood-storm', 'Thunderstorm', 2000, { sw: 'linear-gradient(90deg,#0a0e16,#c8d8ff)', desc: 'Dim and blue, with lightning outside now and then.' }],
   ]);
   add('poster', [
@@ -398,7 +398,7 @@
   ]);
   add('screen', [
     ['scr-ctrl', 'CTRL wing mark', 300, { desc: 'The wing mark with a slow cyan sweep.', glow: '#3ee6ff' }],
-    ['scr-clock', 'Clock', 350, { desc: 'The time, big.' }],
+    ['scr-clock', 'Clock', 350, { desc: 'The time in big numbers.' }],
     ['scr-type', 'Typing test', 450, { desc: 'A test running, with the wpm going up.' }],
     ['scr-viz', 'Music visualiser', 700, { desc: 'Bars that move to a beat.', glow: '#ff3fb8' }],
     ['scr-bot', 'Your bot', 800, { desc: 'Your division\'s bot and its stats.', glow: '#3ee6ff' }],

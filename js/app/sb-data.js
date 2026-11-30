@@ -41,7 +41,7 @@ window.SuperData = (() => {
       core: 'Each word hits the head in its colour. Heads left alone heal.',
       phases: [
         'Each word hits the head in its colour. Heads left alone heal.',
-        'Patch puts cut heads back on now.',
+        'Patch now brings cut heads back at half HP, so cut Patch first.',
         'The heads grow back in 6 seconds and Root\'s breath needs two words to block.',
       ],
       finish: ['sever every head', 'cut the kernel loose', 'no head grows back'],
@@ -83,10 +83,10 @@ window.SuperData = (() => {
     {
       id: 'leviathan', name: 'Packet Leviathan', n: 3, hpK: 1, enrageS: 270,
       look: 'A serpent made of packets that circles the arena.',
-      core: 'Type the lit weak point word before the segment passes. Triple damage.',
+      core: 'Type the lit weak point word before the segment passes for triple damage.',
       phases: [
         'Type the lit weak point word before the segment passes.',
-        'Ignore the red decoy.',
+        'A red decoy opens too. Typing its word costs Art 8 HP.',
         'The weak point windows get shorter and the tail sweep needs two words to block.',
       ],
       finish: ['drop every packet', 'close the last port', 'sink the leviathan'],

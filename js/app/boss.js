@@ -20,12 +20,12 @@ Router.register('boss', (() => {
   const tipsFor = name => ({
     slam: 'Type the red lit word before its timer runs out to block.',
     phrase: 'Type both lit words to block.',
-    volley: 'Type the green lit word to send a packet back. Triple damage.',
+    volley: 'Type the green lit word to send a packet back for triple damage.',
     shield: 'Your hits go into the firewall until the raid breaks it. The kernel opens when it breaks.',
     adds: `Type the purple lit words to delete bugs before they heal ${name}.`,
     weak: 'The kernel is open and your hits deal double damage.',
     weak3: 'The kernel is open and your hits deal triple damage.',
-    stagger: `Type six words fast to stagger ${name}. Your next three hits crit.`,
+    stagger: `Six clean words within 4.5 s stagger ${name}, and your next 3 hits deal double damage.`,
     start: 'Type the highlighted word and press Space. Each word deals one damage per letter.',
     combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it to the last floor: 99 to 75, 30 to 25.',
     spell: 'Type a spell\'s lit words with no typo to cast it.',
@@ -136,7 +136,7 @@ Router.register('boss', (() => {
         if (scene) scene.act(opId(e.who), 'hit');
         if (!el || !e.who.you) return;
         if (e.dmg >= 12) smear();
-        if (e.shielded) pushFeed({ text: 'Your recruit shield saved you. You can go down from CL-02', cls: 'you' });
+        if (e.shielded) pushFeed({ text: 'Recruit shield: you stay up at 1 integrity until CL-02', cls: 'you' });
       }),
       squad.on('down', e => { if (scene) scene.act(opId(e.who), 'down'); if (!el) return; pushFeed({ text: e.who.you ? "You're down. Each word you type brings you back a second sooner" : `${e.who.name} is down. Type ${e.who.handle} to revive them`, cls: 'alert' }); if (e.who.you) { sfx('blockFail'); typed = ''; target = null; renderQueue(); } }),
       squad.on('revive', e => { if (scene) { scene.act(opId(e.who), 'up'); if (e.by) scene.act(opId(e.by), 'revive'); } if (!el) return; if (e.by && e.by.you) { sfx('blockOk'); pop('REVIVED', 'green'); } pushFeed({ text: `${e.by.you ? 'You' : e.by.name} revived ${name(e.who)}`, cls: e.by.you || e.who.you ? 'you' : '' }); }),
@@ -2100,7 +2100,7 @@ Router.register('boss', (() => {
       <ul class="gd-key">
         ${lit('t-block', 'block', 'An attack aimed at you. Type it before its timer runs out.')}
         ${lit('t-dodge', 'dodge', 'A lock-on. Type it to step out of the way.')}
-        ${lit('t-assist', 'cover', "Locks a teammate's part of the raid shield.")}
+        ${lit('t-assist', 'cover', "After you block, blocks the same attack for a teammate.")}
         ${lit('t-return', 'return', 'Sends a packet back for triple damage.')}
         ${lit('t-add', 'debug', `Deletes a bug before it heals ${esc(NAME)}.`)}
         ${lit('t-heal', 'heal', 'Heals, covers or revives a squadmate.')}
@@ -2109,15 +2109,15 @@ Router.register('boss', (() => {
       <h3>Spells</h3>
       <p>Combos of 10, 25, 50 and 100 earn spells, rarer the higher you go. A typo in a spell word fizzles it.</p>
       <ul>
-        <li><b>Combo shield</b>: for 10 seconds typos don't break your combo. They just add nothing.</li>
+        <li><b>Combo shield</b>: for 10 seconds a typo adds nothing to your combo and doesn't break it.</li>
         <li><b>Frenzy mode</b>: for 8 seconds your hits deal triple damage and clean words count twice for your combo. One miss ends it.</li>
       </ul>
       <h3>Play better</h3>
       <ul>
-        <li>Accuracy beats speed. One typo costs a whole combo level.</li>
-        <li>Red words first. A hit that lands takes a quarter of your integrity.</li>
-        <li>Six words in a row, fast, staggers ${esc(NAME)} and your next three hits crit.</li>
-        <li>When the kernel opens, push. Your hits deal double, and triple in the late phases.</li>
+        <li>Type accurately before you type fast, since one typo costs a whole combo level.</li>
+        <li>Type red words first, since a hit that lands takes a quarter of your integrity.</li>
+        <li>Six clean words within 4.5 s stagger ${esc(NAME)}, and your next 3 hits deal double damage.</li>
+        <li>While the kernel is open your hits deal double damage, or triple in Kernel panic.</li>
       </ul>
       <p class="gd-esc"><kbd>Esc</kbd> opens the menu, where you can end the raid. <kbd>Tab</kbd> opens the scoreboard.</p>
     </aside>`;

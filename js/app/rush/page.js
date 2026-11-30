@@ -9,12 +9,12 @@ window.RushPage = (() => {
   if (window.WPM && WPM.events) WPM.events.register('rush_boss', 'rush_run');
   const D = () => window.RushData;
   const MOVE = {
-    gifts: { name: 'Free gifts', how: 'Type each gift before it reaches you.', text: 'Throws three gifts. Type them all to stun it.' },
-    fixsign: { name: 'Fix the sign', how: 'Type the sign spelled right.', text: 'Puts up a misspelled sign. Type it spelled right to stun it.' },
-    speakers: { name: 'Mute the speakers', how: 'Type them in order, one to six.', text: 'Turns on six speakers. Mute them in order to stun it.' },
-    press: { name: 'Double press', how: 'Block both wind-ups.', text: 'Winds up twice in a row. Three blocks in a row overheat it.' },
-    spell: { name: 'Which one is spelled right?', how: 'Type the right spelling.', text: 'Asks which word is spelled right. The right one stuns it.' },
-    volley: { name: 'Packets', how: 'Type each packet to send it back.', text: 'Fires packets. Type them to send them back for triple damage.' },
+    gifts: { name: 'Free gifts', how: 'Type each gift before it reaches you.', text: 'Throws 3 gifts. Type all 3 to stun it for 6 s. Each one that reaches you hits for 8.' },
+    fixsign: { name: 'Fix the sign', how: 'Type the sign spelled right.', text: 'Puts up a misspelled sign. Type it spelled right to stun it for 6 s.' },
+    speakers: { name: 'Mute the speakers', how: 'Type them in order, one to six.', text: 'Turns on 6 speakers. Mute all 6 in order to stun it for 6 s. Each one left on hits you for 5.' },
+    press: { name: 'Double press', how: 'Block both wind-ups.', text: 'Winds up twice in a row. Block 3 in a row to stun it for 6 s.' },
+    spell: { name: 'Which one is spelled right?', how: 'Type the right spelling.', text: 'Shows 3 spellings of a word. Type the right one to stun it for 6 s.' },
+    volley: { name: 'Packets', how: 'Type each packet to send it back.', text: 'Fires 4 packets. Type each one to send it back for triple damage. Each one that lands hits you for 6.' },
   };
   const LABEL = { block: 'Block', gift: 'Gift', fix: 'Spell it right', speaker: 'Mute', answer: 'Spelled right?', packet: 'Send back', boost: 'Boost from Art', weak: 'Weak point' };
   const CLS = { block: 'block', gift: 'add', speaker: 'add', packet: 'return', fix: 'fix', answer: 'fix', boost: 'boost', weak: 'weak' };
@@ -35,7 +35,7 @@ window.RushPage = (() => {
   const TIPS = {
     start: 'Type the highlighted word and press Space to hit the boss.',
     block: 'Type the red lit words before their timer runs out to block.',
-    weak: 'The amber lit word is the weak point: 5% of the boss\'s HP.',
+    weak: 'Typing the amber lit word takes 5% of the boss\'s HP.',
     combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it one tier.',
     spell: 'Type a spell\'s lit words with no typo to cast it.',
     stun: 'Your words deal double damage while the boss is stunned.',
@@ -85,7 +85,7 @@ window.RushPage = (() => {
             </div>
             <ol class="rush-roster" aria-label="Bosses">
               ${D().ROSTER.map((x, i) => `<li style="--c:${x.color};--c2:${x.color2}"><span class="rr-n">${i + 1}</span><b>${esc(x.name)}</b><span>${esc(D().SIG[x.id].name)}</span></li>`).join('')}
-              <li class="rr-more"><span class="rr-n">7</span><b>Mark II</b><span>The six again with more HP and a firewall</span></li>
+              <li class="rr-more"><span class="rr-n">${D().ROSTER.length + 1}</span><b>Mark II</b><span>The ${D().ROSTER.length} again with more HP and a firewall</span></li>
             </ol>
           </section>
           <section class="rush-board" aria-label="Scoreboard">
@@ -382,7 +382,7 @@ window.RushPage = (() => {
           break;
         case 'move': {
           const m = plan.boss.mv || MOVE[p.move];
-          if (p.move !== 'press') { banner('Its own move', m.name, m.how, 1800); scene.windupEnd(); A.titanStop(); }
+          if (p.move !== 'press') { banner('Special move', m.name, m.how, 1800); scene.windupEnd(); A.titanStop(); }
           A.play('warn');
           const chips = f.chips(now());
           if (p.move === 'gifts') { const g = chips.filter(c => c.kind === 'gift'); scene.gifts(g.map(c => c.id), p.due, g.map(c => c.word)); if (plan.boss.id === 'jackpot') g.forEach((c, i) => { reelNo[c.id] = i + 1; }); }
@@ -404,7 +404,7 @@ window.RushPage = (() => {
           scene.stage(p.n);
           A.music(D().musicFor(plan.boss.id, p.n));
           A.play('roar');
-          banner(`Phase ${p.n} of 3`, plan.slot.title, p.n === 3 ? `${sg.name}, twice as many. Faster attacks.` : 'Faster attacks from here.', 1800);
+          banner(`Phase ${p.n} of 3`, plan.slot.title, p.n === 3 ? `Faster attacks. ${sg.p3}` : 'Faster attacks from here.', 1800);
           paintHead();
           break;
         }
@@ -416,10 +416,10 @@ window.RushPage = (() => {
         case 'sigDone': scene.sigDone(p.id); dropTag(p.id, 'done'); A.play('addKill'); break;
         case 'sigHit': scene.sigHit(p.id); dropTag(p.id, 'hit'); break;
         case 'sigGone': scene.sigGone(p.id); dropTag(p.id, 'gone'); break;
-        case 'bite': p.ids.forEach(id => dropTag(id, 'hit')); scene.slam(); pop('BITTEN', 'red'); A.play('blockFail'); break;
+        case 'bite': p.ids.forEach(id => dropTag(id, 'hit')); scene.slam(); pop(plan.boss.id === 'king' ? 'DECREES HIT' : 'POP-UPS HIT', 'red'); A.play('blockFail'); break;
         case 'shout': scene.slam(); pop('SHOUT', 'red'); A.play('roar'); break;
         case 'pen': scene.lunge(); renderQueue(); A.play('warn'); break;
-        case 'penBeat': pop('NICE CATCH', 'green'); break;
+        case 'penBeat': pop('1.5X DAMAGE', 'green'); break;
         case 'penHit': pop('RED PEN', 'red'); renderQueue(); break;
         case 'decoyHit': dropTag(p.id, 'hit'); scene.sigHit(p.id); pop('FAKE', 'red'); break;
         case 'damage':

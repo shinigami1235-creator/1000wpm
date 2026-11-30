@@ -525,7 +525,7 @@
       el.querySelectorAll('[data-b]').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === o.boss));
       el.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-checked', b.dataset.d === o.dial));
       const d = SuperData.dial(o.dial), B = SuperData.boss(o.boss);
-      q('dialnote').textContent = `Timers give a ${d.wpm} wpm typist just enough time. The boss has ${fmt(Math.round(d.wpm * 26 * B.hpK))} HP.`;
+      q('dialnote').textContent = `Timers are set for a ${d.wpm} wpm typist. The boss has ${fmt(Math.round(d.wpm * 26 * B.hpK))} HP.`;
       q('look').textContent = B.look;
       q('stream').href = `#/superboss/stream/${o.boss}/${o.dial}`;
       q('watch').href = `#/superboss/watch/${o.boss}/${o.dial}`;

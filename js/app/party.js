@@ -216,10 +216,10 @@ Router.register('party', (() => {
   const COLORS = ['#3ee6ff', '#f2b330', '#ff7ad9'];
   const colorOf = id => { if (id === 'me') return Theme.hex('accent'); const others = run.players.filter(p => p.id !== 'me'); return COLORS[Math.max(0, others.findIndex(p => p.id === id)) % COLORS.length]; };
   const HOW = {
-    hydra: 'Drop all three heads close together or they grow back.',
+    hydra: 'A cut head grows back after 15 s, so drop all three within 15 s of each other.',
     swarm: 'Type a lit word to pop a mite before it lands.',
     snake: 'Type lit words to cut cars off the tail.',
-    golem: 'When the core opens, everything does double damage.',
+    golem: 'When the core opens, every hit does double damage for 6 s.',
     twins: 'Drop both within 12 s of each other.',
   };
   HOW.mites = 'Type a lit word to pop a mite before it lands.';
@@ -500,7 +500,7 @@ Router.register('party', (() => {
           scene.clear();
           sfx('defeat');
           if (window.RushAudio) RushAudio.sting();
-          banner(ev.fight + 1 < (st ? st.of : 3) ? 'Cleared. Next fight soon.' : 'Run cleared', 'won', 3000);
+          banner(ev.fight + 1 < (st ? st.of : 3) ? 'Fight cleared. Next one in 6 s.' : 'Run cleared', 'won', 3000);
         }
         break;
       case 'hit': {
