@@ -62,6 +62,11 @@ g.dispose()
 
 Damage multiplier for a word = tier x accuracy x speed x buffs, capped at 20 (x6 over the old top tier of x2.5, kept in proportion for x8).
 
+Specials (1 Dec 2026), checked against the numbers before them, none of the HP scales moved:
+- Superboss (`tools/superboss/balance.js`, the bot picking a card at random, against the inline spells the streamer page had): dial-speed wins took 2% less time on average over the 12 boss and dial pairs (Typemaster: Hydra 85 s to 82 s, Compiler 173 to 161, Leviathan 134 to 122; Casual 158/197/181 to 152/206/160), and the win rates of the bots at 70% speed stayed where they were (Hydra Typemaster 4 of 6 to 3 of 6, the rest 0).
+- Boss Rush (`tools/rush/sim.js`): mean fight 45.8 s before, 45.6 s after; 160 won and 33 lost before, 154 and 35 after; every director check passes.
+- World Boss: casting at 100 resets the combo, so a raider's mean combo multiplier over a session drops (`node tools/net/combo-walk.js`, last table): x2.24 to x2.06 at 93% clean words over 300 words, x5.36 to x2.29 at 99% over 600. That is the cap on fast typists Gid asked for: the best typists lose the most. The raid's length is set by the simulated raiders, whose damage doesn't use the tiers, so `HP_SCALE.boss` stays at 2.6. With real raiders who all cast every 100, a server would want it nearer 2.0.
+
 Boss HP in each mode is multiplied by `Combat.HP_SCALE` to keep fights as long as before: World Boss x2.6 (2,600,000 HP), Boss Rush x1.3, Superboss x1.5, party x1. When the combo floors came in (28 Nov 2026) the Superboss went from x1.1 to x1.5, matched with `tools/superboss/balance.js` (dial-speed wins 185 s before and after, 146 s and 143 s with `INLINE=1`). Party and Boss Rush moved 3% or less on their tools and stayed. The World Boss has no fight tool: `node tools/net/combo-walk.js` gives the floors 1.6x to 2.1x the combo damage of the old tier rule over a 300 to 600 word session at 93% to 97% clean words, so it went from x1.5 to x2.6. Duels keep their own x3.5 cap; with the floors the faster typist's win rate didn't go up (`tools/net/balance.js`).
 
 - Accuracy: `0.6 + 0.4 * acc^4` over the last 60 keys. 100% gives x1, 95% x0.93, 90% x0.86, 80% x0.76.
@@ -85,7 +90,21 @@ The World Boss, the Superboss and Boss Rush no longer put spell words into your 
 | Meltdown | 100 | gold | the cutscenes in `js/app/combat/cine/` (`Cine.list()`); until those load, Zero Day |
 
 - A tier shows its whole set when it has 5 or fewer, or 5 of them at random, kept in set order. The Superboss leaves binary rain out (Art has no HP to heal there), so its Pulse shows 4. A buff that's already running isn't offered again.
-- Each tier looks and sounds a step bigger than the one below: Surge and up cast with a column of light at you, a ring of glyphs and an anamorphic streak on the first hit (`fx.cast(..., { effect: { tier } })`), and every pick plays a sting that grows with the tier (`sfx.play('sting', tierIndex)`) and a cast layer under the special's own sound (`tierCast`).
+- Each tier looks and sounds a step bigger than the one below: Surge and up cast with a column of light at you, a ring of glyphs, the scene dimming for half a second and, on the first hit, an anamorphic streak, a shake and a short hitstop (`fx.cast(..., { effect: { tier } })`); every pick plays a sting that grows with the tier (`sfx.play('sting', tierIndex)`) and a cast layer under the special's own sound (`tierCast`).
+- Every special has its own shape and motion, so no two end alike (Gid, 1 Dec 2026: too many ended as a glowing ring). Pulse: data spike is crystal spikes, safe mode a wall of hex plates in front of you (held as three small plates), binary rain falls from a cloud of code, echo pulse a bar graph of your last eight words that fires as a volley, cryo lock a cage of ice bars. Surge: electro storm a storm cloud and lightning, Glitch Blade a blade, a crack in space and a blast, packet storm a buzzing swarm that dives in, neon nova a burst of neon blades, hyper thread a braided beam that ties you to the target, system purge a wall of scan light sweeping the field. Hits can leave their rings out (`impact(..., { noRing: true })`) and these do; a buff's readout keeps its timer ring.
+- The cards' drawings are as distinct: a hex wall, falling digits, a bar graph, a snowflake, a cloud and bolt, a blade, a swarm of packets with speed lines, a burst of blades, a braid, a sweep over a grid.
+
+### Sound levels
+
+Rendered through the boss bus's compressor (`Combat.Audio.render`), loudest 100 ms: a spell cast sits at about -19 dB. The stings climb with the tier, -22 dB (Pulse), -17 (Surge), -14 (Overdrive), -13 (Meltdown); the cast layer under a Surge special is -20; 3, 2, 1 is -21 and GO -17; the cards' key ticks -34, a rejected letter -30. Glitch Blade's own sound (`rift`: the blade, the cut, the hum climbing and the blast) is -16. Every peak is under -3 dB.
+
+### Duels
+
+Duels keep the spell offers and never pause. They get the new looks: Clash draws every spell with Combat.FX already, and Showdown (js/app/duel-spellfx.js) now hands data spike, glitch blade, cryo lock, electro storm, packet storm, neon nova and system purge to Combat.FX at the bots' size (`api.fx`), keeping its own wind-up, timing, camera and hit juice; each reaction of the target lands that hit's share of the damage, as before. Glitch Blade and cryo lock take the specials' timing there (Glitch Blade's slash at 1.07 s and the crack's blast at 2.4 s, so a round with it runs about 1.6 s longer); the damage and its shares don't change. Glitch Blade plays its new sound. Void sphere, kernel panic and root access are still drawn by Showdown until the 50 and 75 sets are built.
+
+### The 100 tier
+
+`Cine.list()` gives each cutscene's `len` (ms) and `hits` (`at` ms from its start). The cutscene plays with the fight held; its hits land on GO through the mode's ordinary cast path with no spell effect on top (`r.cineDone`). In the World Boss the first one each raider casts in a phase holds the raid (NET.md, `cine`). Until js/app/combat/cine/ has loaded, a stub stands in with Zero Day.
 
 ### The selector's rules
 
