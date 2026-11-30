@@ -220,7 +220,7 @@ window.WBStages = (() => {
       const tanks = []; for (let k = 0; k < 9; k++) { const a = (k + 0.3) / 9 * Math.PI * 2; tanks.push(place(Math.sin(a) * 47, -1.6, Math.cos(a) * 47, a)); }
       G.add(inst('tank', tanks));
       const stacks = [];
-      for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2 + rnd(-0.08, 0.08), r = rnd(33, 39); stacks.push(place(Math.sin(a) * r, -1.2 - rnd(0, 1.5), Math.cos(a) * r, a + Math.PI + rnd(-0.4, 0.4), 1, rnd(-0.2, 0.2), rnd(-0.25, 0.25))); }
+      for (let k = 0; k < 18; k++) { const a = (k + 0.5) / 18 * Math.PI * 2 + rnd(-0.06, 0.06), r = rnd(39, 43); stacks.push(place(Math.sin(a) * r, -1.2 - rnd(0, 1.5), Math.cos(a) * r, a + Math.PI + rnd(-0.4, 0.4), 1, rnd(-0.2, 0.2), rnd(-0.25, 0.25))); }
       G.add(inst('stack', stacks));
       const walls = []; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; walls.push(place(Math.sin(a) * 62, -1.6, Math.cos(a) * 62, a + Math.PI)); }
       G.add(inst('vwall', walls));
@@ -487,7 +487,7 @@ window.WBStages = (() => {
         for (let i = 0; i < 9; i++) piece(['slab_c2', 'slab_c3', 'slab_c4', 'column_c5'][i % 4], SP.clone().add(new V(rnd(-2, 3), rnd(-3, 1.5), rnd(-6, -1))), rnd(0, 3), rnd(0, 3), rnd(0, 3), rnd(0.3, 0.6));
         dust(new V(-2.5, 0.2, 5.5), 50, 4, 6, '#7a6f64', 2.8, 0.4);
         dust(SP.clone().add(new V(0.5, -0.5, -3)), 30, 2.5, 3, '#7a6f64', 2, 0.3);
-        dbg.cam = { p: new V(-22, 1.8, 21), l: new V(0, 10.5, 3), fov: 54 };
+        dbg.cam = { p: new V(-12, 2.4, 22), l: new V(0, 10.5, 3), fov: 56 };
         // your bot breaking sideways out of its line, a streak where it was
         const you = new V(-3.2, 0, 17.5);
         dbg.bot = { p: you.clone(), ry: Math.PI + 0.4, rz: 0.5 };
