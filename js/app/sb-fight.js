@@ -37,7 +37,9 @@ window.SuperFight = (() => {
     const emit = (n, p = {}) => bus.emit(n, p);
     // the streamer has no HP to heal here, so Binary rain stays out of the offers
     const IL = o.inline && window.InlineLine ? InlineLine.create({ flow: o.inline.flow, cps: () => Math.max(T.wpm * 0.8, wpmNow()) * 5 / 60 }) : null;
-    const me = Combat.create({ now, rng, earn: !!IL, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
+    // opts.select: combo tiers open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials"). The page
+    // holds the fight's clock while Art chooses and hands the pick back with f.pickCast(result)
+    const me = Combat.create({ now, rng, earn: !!IL && !o.select, select: !!o.select, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
     const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
     const ART_MAX = 100;
 
@@ -146,6 +148,7 @@ window.SuperFight = (() => {
     // ---------- typing ----------
     function char(ch) {
       if (status !== 'fight' && status !== 'finish') return;
+      if (me.selection()) return;
       const at = t();
       if (status === 'finish') {
         if (typed.length >= finish.phrase.length) return;
@@ -351,11 +354,11 @@ window.SuperFight = (() => {
       if (r.fizzled) { stats.missed++; emit('fizzle', { spell: tg.spell }); return; }
       runCast(r.spell, r.hits, r.effect, false);
     }
-    function runCast(sp, hits, e, crowd) {
+    function runCast(sp, hits, e, crowd, x = null) {
       stats.casts++; stats.spells.push(sp.id);
-      emit('cast', { spell: sp.id, word: sp.word, rarity: sp.rarity, hits: hits.map(h => ({ at: h.at, amount: h.amount, power: h.power })), effect: e, crowd });
+      emit('cast', { spell: sp.id, word: sp.word, rarity: sp.rarity, hits: hits.map(h => ({ at: h.at, amount: h.amount, power: h.power })), effect: e, crowd, ...(x ? { sound: x.sound, strike: x.strike, tier: x.tier } : {}) });
       const over = t() < sup.overUntil ? 1.5 : 1;
-      hits.forEach((h, i) => later(h.at, () => deal(h.amount * over, { src: 'spell', spell: sp.id, i, last: i === hits.length - 1, at: mod.spellAt ? mod.spellAt() : 'body', crit: sp.rarity >= 3 && i === hits.length - 1 })));
+      hits.forEach((h, i) => later(h.at, () => deal(h.amount * over, { src: 'spell', spell: sp.id, i, last: i === hits.length - 1, at: mod.spellAt ? mod.spellAt() : 'body', crit: sp.rarity >= 3 && i === hits.length - 1, ...(x ? { strike: x.strike } : {}) })));
       if (e.debuff === 'freeze') for (const x of targets) if (x.kind === 'block' || x.kind === 'packet') { x.due += e.ms; x.total += e.ms; }
       if (e.cleanse) { chaos.fogUntil = 0; chaos.speedUntil = 0; emit('cleanse', {}); }
       if (e.clearAdds && mod.clearAdds) mod.clearAdds();
@@ -375,6 +378,8 @@ window.SuperFight = (() => {
     me.on('spellEarned', e => { if (IL) earned.push({ id: 'spell:' + e.spell.id + ':' + (++idN), kind: 'spell', word: e.spell.word, spell: e.spell.id, due: Infinity, total: null }); });
     me.on('spellOffer', o2 => { if (stackOn) fixStack(); emit('offer', { spells: o2.spells.map(s => s.id), until: o2.until }); });
     me.on('offerEnd', e => emit('offerEnd', { reason: e.reason }));
+    me.on('select', e => emit('select', { combo: e.combo, tier: e.tier, spells: e.spells.map(s => s.id) }));
+    me.on('selectEnd', e => emit('selectEnd', { reason: e.reason, tier: e.tier, spell: e.spell ? e.spell.id : null }));
     me.on('ward', () => emit('ward', {}));
     me.on('guard', () => emit('guard', {}));
     me.on('status', e => emit('status', { name: e.name, on: e.on }));
@@ -552,6 +557,7 @@ window.SuperFight = (() => {
 
     return {
       start, tick, char, back, support, state, result, on: bus.on, off: bus.off,
+      pickCast: r => { if (r && (status === 'fight' || status === 'finish')) runCast(r.spell, r.hits, r.effect, false, r); },
       get status() { return status; }, boss: B, tune: T, me,
       debug: {
         phase: n => { if (status !== 'fight') return; const f = n === 2 ? 0.66 : n === 3 ? 0.33 : 1; hp = Math.floor(maxHp * f) - 1; checkPhase(); },

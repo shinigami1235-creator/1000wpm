@@ -394,6 +394,93 @@ Combat.FX = (() => {
       _m.compose(at, _cq, _cs.set(r, len, r));
       drops.setMatrixAt(nDrop, _m); drops.setColorAt(nDrop, col); nDrop++;
     }
+    // ---------- the rift: a tear in space, for Glitch Blade (Gid, 30 Nov 2026) ----------
+    // Additive light can't draw black, so the tear is its own ribbon with normal blending: a black core
+    // full of static, violet edges broken into pixel blocks, a red fringe on one side and a cyan one on the
+    // other. Its points are laid each frame facing the camera. One pooled ribbon, one draw call.
+    const RFN = 48;
+    const rfPos = new Float32Array(RFN * 2 * 3), rfUv = new Float32Array(RFN * 2 * 2), rfIdx = [];
+    for (let i = 0; i < RFN; i++) { rfUv.set([i / (RFN - 1), 0, i / (RFN - 1), 1], i * 4); if (i < RFN - 1) { const a = i * 2; rfIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const rfGeo = own(new THREE.BufferGeometry());
+    rfGeo.setAttribute('position', new THREE.BufferAttribute(rfPos, 3).setUsage(THREE.DynamicDrawUsage));
+    rfGeo.setAttribute('uv', new THREE.BufferAttribute(rfUv, 2)); rfGeo.setIndex(rfIdx);
+    const rfMat = own(new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uAmt: { value: 0 }, uHot: { value: 0 }, uCol: { value: new THREE.Color('#b44dff') } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform float uAmt; uniform float uHot; uniform vec3 uCol; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+        void main(){
+          float d = abs(vUv.y - 0.5) * 2.0;
+          // the edge steps in pixel blocks that change a few times a second
+          float bx = floor(vUv.x * 64.0), fr = floor(uTime * 14.0);
+          float edge = 0.5 + 0.28 * h(vec2(bx, fr)) - 0.12 * uHot * h(vec2(bx * 3.1, fr + 7.0));
+          float core = 1.0 - smoothstep(edge - 0.06, edge, d);
+          float rim = smoothstep(edge - 0.08, edge, d) * (1.0 - smoothstep(edge + 0.05, 1.0, d));
+          // static inside the void: sparse violet and white specks on black
+          vec2 q = floor(vec2(vUv.x * 160.0, vUv.y * 10.0) + vec2(0.0, fr));
+          float sp = step(0.93, h(q)) * (0.4 + 0.6 * h(q + 3.0));
+          vec3 inside = mix(vec3(0.0), uCol * 1.6, sp * 0.7) + vec3(0.02, 0.0, 0.05);
+          // the fringes: red on one side, cyan on the other, as if the channels came apart
+          vec3 fr2 = vUv.y < 0.5 ? vec3(1.0, 0.18, 0.32) : vec3(0.25, 0.9, 1.0);
+          vec3 edgeCol = mix(uCol * 1.4, vec3(1.3), 0.1 + 0.35 * uHot);
+          vec3 col = inside * core + (edgeCol * rim) + fr2 * rim * smoothstep(edge, 1.0, d) * 1.6;
+          float a = clamp(core * 0.96 + rim * 0.9, 0.0, 1.0) * uAmt;
+          gl_FragColor = vec4(col * uAmt, a);
+        }`,
+      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false,
+    }));
+    const rift = new THREE.Mesh(rfGeo, rfMat);
+    rift.frustumCulled = false; rift.visible = false; rift.renderOrder = 5; root.add(rift);
+    const _rs = new V(), _rt = new V(), _rv = new V();
+    // lays the ribbon along pts (at least 2), w wide at its middle and pointed at both ends
+    function riftDraw(pts, w, amt, hot) {
+      const n = RFN;
+      for (let i = 0; i < n; i++) {
+        const f = i / (n - 1) * (pts.length - 1), j = Math.min(pts.length - 2, Math.floor(f)), u = f - j;
+        _rs.lerpVectors(pts[j], pts[j + 1], u);
+        _rt.subVectors(pts[j + 1], pts[j]).normalize();
+        _rv.subVectors(camera.position, _rs).normalize();
+        _rv.crossVectors(_rt, _rv).normalize();
+        const s = i / (n - 1), ww = w * Math.pow(Math.sin(Math.PI * s), 0.7);
+        rfPos[i * 6] = _rs.x + _rv.x * ww; rfPos[i * 6 + 1] = _rs.y + _rv.y * ww; rfPos[i * 6 + 2] = _rs.z + _rv.z * ww;
+        rfPos[i * 6 + 3] = _rs.x - _rv.x * ww; rfPos[i * 6 + 4] = _rs.y - _rv.y * ww; rfPos[i * 6 + 5] = _rs.z - _rv.z * ww;
+      }
+      rfGeo.attributes.position.needsUpdate = true;
+      rfMat.uniforms.uAmt.value = amt; rfMat.uniforms.uHot.value = hot; rfMat.uniforms.uTime.value = clock;
+      rift.visible = amt > 0.003;
+    }
+
+    // ---------- the blade: a long violet blade with a white cutting edge and a glitching body ----------
+    // Flat, double-sided, along +x from the hilt (0) to the tip (1); additive, so the bloom catches its edge.
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0, -0.05); bladeShape.lineTo(0.74, -0.05);
+    bladeShape.quadraticCurveTo(0.93, -0.045, 1.0, 0.035);
+    bladeShape.lineTo(0.9, 0.06); bladeShape.lineTo(0, 0.06); bladeShape.lineTo(0, -0.05);
+    const bladeGeo = own(new THREE.ShapeGeometry(bladeShape, 16));
+    { const p = bladeGeo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = (p.getY(i) + 0.05) / 0.11; } bladeGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+    const bladeMat = own(new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uAmt: { value: 0 }, uForm: { value: 1 }, uCol: { value: new THREE.Color('#b44dff') } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform float uAmt; uniform float uForm; uniform vec3 uCol; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){
+          // it builds from the hilt out in pixel blocks while uForm runs 0 to 1
+          vec2 b = floor(vUv * vec2(48.0, 5.0));
+          if (vUv.x > uForm * 1.08 - 0.08 * h(b)) discard;
+          float edge = 1.0 - smoothstep(0.0, 0.16, vUv.y);                  // the cutting edge, along the bottom
+          float bevel = smoothstep(0.12, 0.3, vUv.y) * (1.0 - smoothstep(0.3, 0.42, vUv.y));
+          float fuller = smoothstep(0.55, 0.62, vUv.y) * (1.0 - smoothstep(0.7, 0.77, vUv.y)) * step(vUv.x, 0.82);
+          float spine = smoothstep(0.9, 1.0, vUv.y);
+          float band = step(0.86, fract(vUv.x * 5.0 - uTime * 2.6));        // light running down the fuller
+          float gl = step(0.92, h(vec2(floor(vUv.x * 24.0), floor(uTime * 18.0))));
+          vec3 body = uCol * 0.22 + uCol * bevel * 0.9 + uCol * spine * 0.7 + uCol * fuller * (1.1 + 1.6 * band) + vec3(0.3, 0.9, 1.0) * gl * 0.5;
+          vec3 col = mix(body, vec3(1.0, 0.92, 1.0) * 2.6, edge);
+          gl_FragColor = vec4(col * uAmt, 1.0);
+        }`,
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
+    }));
+    const blade = new THREE.Mesh(bladeGeo, bladeMat);
+    blade.frustumCulled = false; blade.visible = false; blade.renderOrder = 6; root.add(blade);
     const lampGone = false;
     function drawLamp(dt) {
       if (!lamp) return;
@@ -1392,77 +1479,179 @@ Combat.FX = (() => {
       };
     };
 
+    // Glitch Blade, rebuilt (Gid, 30 Nov 2026: "a purple blade that actually slashes and there's a crack in
+    // the space that glitches before exploding"). Four beats on its own clock:
+    //   0.00 to 0.55  the blade builds itself out of pixel blocks beside the target, cocked back, a glint runs down it
+    //   0.55 to 0.85  it swings through the target; the first hit lands at 0.62 with a hitstop
+    //   0.62 to 1.95  the cut stays behind as a crack in space: black inside, violet edges in pixel blocks, the
+    //                 colours split red and cyan, tears flicker across it and it widens; it draws in just before...
+    //   1.95          ...it blows up: the second, big hit. Then glitch blocks drift and smoke clears.
+    // The beats run on fixed times that match the spell's hits (spells.js); a different hit list (the rush's
+    // boost) still plays the same beats.
+    const GB = { form: [0.1, 0.42], swing: [0.55, 0.7], cut: 0.62, boom: 1.95, end: 3 };
     SP['glitch-blade'] = (e, cs, tg) => {
       const S = sizeOf(tg) / 6;
-      const cols = [C('#ff5cf0'), C('#3ee6ff'), WHITE];
+      const VIO = C('#b44dff'), PINK = C('#ff5cf0'), RED = C('#ff3d6a'), CYA = C('#3ee6ff'), HOT = C('#f3e6ff'), DEEP = C('#4a1580');
+      const L = 15 * S, R0 = 10.4 * S, th0 = 1.85, th1 = -0.2, thEnd = -0.42;
+      // one early hit (a party run, the rush's boost) plays the same beats faster, the cut on that hit
+      const K = e.hits.length === 1 ? clamp(e.hits[0].at / 1000 / GB.cut, 0.35, 1) : 1;
+      e.n = new V(); e.u = new V(); e.v = new V(); e.c = new V(); e.P = new V(); e.crack = []; e.jit = [];
+      const frame = () => {
+        P(tg, 'pos', e.c);
+        e.n.subVectors(camera.position, e.c).normalize();
+        e.c.addScaledVector(e.n, 3 * S);
+        e.u.copy(UP).cross(e.n).normalize(); e.v.copy(e.n).cross(e.u).normalize();
+        e.P.copy(e.c).addScaledVector(e.u, -8.5 * S).addScaledVector(e.v, -6 * S);
+      };
+      const at = (th, r, out) => out.copy(e.P).addScaledVector(e.u, Math.cos(th) * r).addScaledVector(e.v, Math.sin(th) * r);
+      // the cut: the arc the blade passes through the target, made jagged once so it holds its shape
+      const NC = 18;
+      for (let i = 0; i <= NC; i++) e.jit.push([(i % 4 === 2 ? rnd(-0.45, 0.45) : rnd(-0.12, 0.12)) * S * (i && i < NC ? 1 : 0), rnd(-1, 1)]);
+      const crackPts = () => { for (let i = 0; i <= NC; i++) { const th = 1.4 - 1.5 * i / NC; at(th, R0 + e.jit[i][0], (e.crack[i] ||= new V())); } e.crack.length = NC + 1; return e.crack; };
+      frame();
+      sigil(cs, VIO, 0.45, 2);
       P(cs, 'pos', t1);
-      flare(t1, cols[0], 3, 0.2, 1.1);
-      burst(t1, 14, 5, cols[0], 0.4, 0.35, G.box, { drag: 3 });
-      e.arcPts = Array.from({ length: 24 }, () => new V());
-      P(cs, 'pos', e.src = new V());
-      e.flyPts = Array.from({ length: 13 }, () => new V());
-      e.strike = (i, h) => {
-        react(tg, 'stagger', h.power); juice('stop', 70); juice('glitch', 1, 0.45);
-        P(tg, 'pos', t1); t1.z += 1.2 * S;
-        impact(t1, cols[0], 1.2 * S, { glyph: G.box, shake: 0.5 });
-        // pixels torn off along the cut, falling
-        if (!reduce) for (let k = 0; k < 24; k++) { const p = e.arcPts[Math.floor(rnd(2, 22))]; spawn(p, _pv.set(rnd(-3, 3), rnd(-1, 4), rnd(0, 3)), cols[k % 3], rnd(0.4, 0.9) * S, rnd(0.6, 1.1), G.box, { grav: 9, drag: 0.6 }); }
-      };
-      e.update = () => {
-        strikes(e);
-        P(tg, 'pos', t1);
-        // the blade flies: a crescent in three split colours, tilted like the cut it's about to make,
-        // growing as it closes on the target, with two fading afterimages behind it
-        const fly = 0.2;
-        if (e.t < fly + 0.02) {
-          t5.copy(t1); t5.z += 1.2 * S;
-          for (let g = 2; g >= 0; g--) {
-            const u = clamp((e.t - g * 0.025) / fly, 0, 1); if (u <= 0) continue;
-            // it leaves a little ahead of you, small, so it never fills the screen near the camera
-            t2.lerpVectors(e.src, t5, 0.12 + 0.88 * (easeIn(u) * 0.6 + u * 0.4)); t2.y += Math.sin(u * Math.PI) * 1.2;
-            t3.subVectors(camera.position, t2).normalize();
-            _u.copy(UP).cross(t3).normalize(); _v.copy(t3).cross(_u).normalize();
-            const R = (0.35 + 3.4 * u * u) * S * Math.min(1, t2.distanceTo(camera.position) / 14), tilt = -0.55, ct = Math.cos(tilt), st = Math.sin(tilt);
-            for (let i = 0; i <= 12; i++) {
-              const a = -1.25 + 2.5 * i / 12, x = Math.sin(a) * R, y = (Math.cos(a) - 1) * R * 0.55;
-              e.flyPts[i].copy(t2).addScaledVector(_u, x * ct - y * st).addScaledVector(_v, x * st + y * ct);
-            }
-            const gk = g ? 0.35 / g : 1;
-            for (let c = 0; c < 3; c++) {
-              const off = (c - 1) * 0.22 * S * (1 + Math.sin(e.t * 70) * 0.6);
-              for (let i = 0; i < 12; i++) {
-                t3.copy(e.flyPts[i]).addScaledVector(_u, off); t4.copy(e.flyPts[i + 1]).addScaledVector(_u, off);
-                const w = Math.sin(Math.PI * (i + 0.5) / 12);
-                seg(t3, t4, (c === 2 ? 0.22 : 0.6) * S * w, cols[c], (c === 2 ? 1.8 : 0.75) * gk);
-              }
-            }
-            if (!g) { flare(t2, cols[0], 3.4 * S, 0.05, 0.9, 0.1); if (!reduce) spawn(e.flyPts[Math.floor(rnd(1, 12))], _pv.set(rnd(-2, 2), rnd(-2, 2), rnd(-2, 2)), cols[Math.floor(rnd(0, 3))], 0.5 * S, 0.4, G.box, { drag: 2 }); }
+      // a stream of blocks leaves you for the spot where the blade will form
+      comet(t1, out => out.copy(e.P), 0.22, VIO, 1, p0 => { flare(p0, HOT, 3 * S, 0.12, 1.1); burst(p0, 16, 6 * S, PINK, 0.4, 0.4, G.box, { drag: 3 }); }, { arc: 3, glyph: G.box });
+      e.update = dt => {
+        frame();
+        const t = e.t / K;
+        // ---- the blade ----
+        let th = th0;
+        if (t < GB.swing[0]) th = th0 + 0.08 * Math.sin(Math.min(1, t / GB.swing[0]) * Math.PI);   // a slow draw back
+        else if (t < GB.swing[1]) { const u = (t - GB.swing[0]) / (GB.swing[1] - GB.swing[0]); th = th0 + (th1 - th0) * (u * u * (3 - 2 * u)); }
+        else th = th1 + (thEnd - th1) * ease((t - GB.swing[1]) / 0.2);
+        const form = clamp((t - GB.form[0]) / (GB.form[1] - GB.form[0]), 0, 1);
+        const gone = t < 0.85 ? 1 : Math.max(0, 1 - (t - 0.85) / 0.18);
+        if (form > 0 && gone > 0) {
+          t2.set(Math.cos(th), Math.sin(th), 0); // x, y in the u, v plane
+          t3.copy(e.u).multiplyScalar(t2.x).addScaledVector(e.v, t2.y);           // along the blade
+          t4.copy(e.u).multiplyScalar(-t2.y).addScaledVector(e.v, t2.x);          // its back, away from the cut
+          blade.matrixAutoUpdate = false;
+          blade.matrix.makeBasis(t5.copy(t3).multiplyScalar(L), t6.copy(t4).multiplyScalar(L), t7.copy(e.n));
+          blade.matrix.setPosition(e.P);
+          blade.matrixWorldNeedsUpdate = true;
+          blade.visible = true;
+          bladeMat.uniforms.uForm.value = form;
+          const swing = t > GB.swing[0] && t < GB.swing[1] + 0.05;
+          bladeMat.uniforms.uAmt.value = gone * (swing ? 1.25 : 1) * (0.85 + 0.15 * Math.sin(t * 50));
+          // the hilt: a guard across the blade, a grip and a pommel light, in glowing bars
+          at(th, 0, h1); h2.copy(h1).addScaledVector(t4, 1.1 * S); h3.copy(h1).addScaledVector(t4, -1.1 * S);
+          seg(h2, h3, 0.34 * S, VIO, 0.9 * form * gone); seg(h2, h3, 0.1 * S, HOT, 1.3 * form * gone);
+          h2.copy(h1).addScaledVector(t3, -2.4 * S);
+          seg(h1, h2, 0.36 * S, DEEP, 1.2 * form * gone); seg(h1, h2, 0.08 * S, PINK, 1.0 * form * gone);
+          flare(h2, PINK, 1.6 * S, 0.05, 0.8 * form * gone, 0.1);
+          // forming: blocks fly in onto the blade as it builds from the hilt out
+          if (form < 1 && !reduce) for (let k = 0; k < 4; k++) {
+            at(th, L * form * rnd(0.6, 1), h4);
+            _pv.copy(e.u).multiplyScalar(rnd(-1, 1)).addScaledVector(e.v, rnd(-1, 1)).normalize().multiplyScalar(rnd(2, 4) * S);
+            h5.copy(h4).add(_pv);
+            spawn(h5, _pv.multiplyScalar(-1 / 0.22), [VIO, PINK, CYA, HOT][k], rnd(0.4, 0.8) * S, 0.22, G.box);
           }
-        }
-        // the cut lies in the plane facing the camera, from upper left to lower right
-        t2.subVectors(camera.position, t1).normalize();
-        _u.copy(UP).cross(t2).normalize(); _v.copy(t2).cross(_u).normalize();
-        t6.copy(_u); t7.copy(_v);
-        const n = 22;
-        for (let i = 0; i <= n; i++) { const a = 2.4 - (i / n) * 2.6; e.arcPts[i].copy(t1).addScaledVector(t6, Math.cos(a) * 9 * S - 2 * S).addScaledVector(t7, Math.sin(a) * 9 * S - 3 * S).addScaledVector(t2, 1.5 * S); }
-        // the tell: a thin line traces the cut before the blade comes
-        if (e.t < 0.2) { const k = e.t / 0.2; for (let i = 0; i < n * k; i++) seg(e.arcPts[i], e.arcPts[i + 1], 0.06 * S, WHITE, 0.6 + Math.sin(e.t * 80) * 0.3); }
-        const rev = ease((e.t - 0.12) / 0.11), fade = e.t < 0.3 ? 1 : 1 - (e.t - 0.3) / 0.4;
-        if (fade <= 0 || rev <= 0) return e.t < 1.2;
-        for (let c = 0; c < 3; c++) {
-          const off = (c - 1) * 0.35 * S * (1 + Math.sin(e.t * 60) * 0.5);
-          for (let i = 0; i < n * rev; i++) {
-            t3.copy(e.arcPts[i]).addScaledVector(t6, off); t4.copy(e.arcPts[i + 1]).addScaledVector(t6, off);
-            if (Math.random() < 0.06) t4.addScaledVector(t6, rnd(-0.8, 0.8) * S);
-            const w = Math.sin(Math.PI * i / n + 0.15);
-            seg(t3, t4, (c === 2 ? 0.3 : 0.85) * S * w, cols[c], (c === 2 ? 1.7 : 0.7) * fade);
+          // the glint: a white light runs down the edge once it has formed
+          if (t > GB.form[1] && t < GB.swing[0]) { const g = (t - GB.form[1]) / (GB.swing[0] - GB.form[1]); at(th, L * (0.15 + 0.85 * g), h4); flare(h4, HOT, 3.2 * S, 0.05, 1.3, 0.1); }
+          // the swing smear: the arc behind the blade, brightest at the tip
+          if (swing) {
+            const lag = Math.min(1.2, (th0 - th) * 0.7), NF = 30;
+            for (let k = 1; k <= NF; k++) {
+              const a = th + lag * k / NF, f = 1 - k / NF;
+              seg(at(a, 0.3 * L, h4), at(a, 0.97 * L, h5), 1.6 * S, VIO, 0.16 * f * f);
+              seg(at(a, 0.82 * L, h4), at(a, 1.0 * L, h5), 1.0 * S, HOT, 0.32 * f * f * f);
+            }
+            for (let k = 0; k < 12; k++) seg(at(th + lag * k / 12, L * 1.0, h4), at(th + lag * (k + 1) / 12, L * 1.0, h5), 0.22 * S, HOT, 1.4 * (1 - k / 12));
           }
-          if (c === 0 && e.t < 0.3 && !reduce) spawn(t4, _pv.set(rnd(-4, 4), rnd(-2, 4), rnd(-1, 3)), cols[Math.floor(rnd(0, 2))], 0.7 * S, 0.5, G.box, { drag: 2 });
+        } else blade.visible = false;
+        // ---- the cut ----
+        if (t >= GB.cut && !e.cutDone) {
+          e.cutDone = true;
+          const cp = crackPts();
+          react(tg, 'stagger', (e.hits[0] && e.hits[0].power) || 50);
+          juice('stop', 75); juice('glitch', 1, 0.4); juice('shake', 0.4); juice('tint', '#b44dff', 0.25);
+          for (let i = 2; i < cp.length - 1; i += 4) { flare(cp[i], HOT, 2.4 * S, 0.1, 0.9); if (!reduce) burst(cp[i], 10, 9 * S, i % 8 ? PINK : CYA, 0.45 * S, 0.5, G.box, { drag: 3 }); }
+          // side cracks: short jagged branches off the tear, like glass that took a hit
+          e.forks = [3, 6, 9, 12, 15].map((i, k) => ({ i, side: k % 2 ? 1 : -1, len: rnd(1.6, 3.4) * S, lean: rnd(-0.6, 0.6), pts: [] }));
+          light(e.c, VIO, 1.6, 0.3);
         }
-        // the afterimage: the same cut, wider and faint, a beat behind
-        if (e.t > 0.25) for (let i = 0; i < n; i++) seg(e.arcPts[i], e.arcPts[i + 1], 1.8 * S * Math.sin(Math.PI * i / n + 0.15), cols[0], 0.18 * fade);
-        return true;
+        if (t >= GB.cut && t < GB.boom + 0.3) {
+          const cp = crackPts();
+          const hang = clamp((t - GB.cut) / (GB.boom - GB.cut), 0, 1);           // 0 at the cut, 1 at the blast
+          const inhale = t > GB.boom - 0.22 && t < GB.boom ? (t - (GB.boom - 0.22)) / 0.22 : 0;
+          const post = t >= GB.boom ? (t - GB.boom) / 0.3 : 0;
+          let w = (0.15 + 0.95 * ease((t - GB.cut) / 0.2) + 0.85 * hang) * S;
+          w *= 1 + 0.18 * Math.sin(t * 37) * Math.sin(t * 11);
+          if (inhale) w *= 1 - 0.65 * inhale;
+          if (post) w = (0.4 + 2.6 * ease(post * 3)) * S * (1 - post);
+          const hot = Math.min(1, 0.25 + 0.75 * hang * hang + inhale);
+          riftDraw(cp, w, post ? (1 - post) : Math.min(1, (t - GB.cut) / 0.05), hot);
+          if (!post) {
+            // the bright seam in the middle of the first moment, and the split colours on either side
+            if (t - GB.cut < 0.12) line(cp, 0.3 * S, HOT, 1.6 * (1 - (t - GB.cut) / 0.12));
+            const off = w + (0.15 + 0.4 * hot) * S * (0.6 + 0.4 * Math.sin(t * 61));
+            for (let i = 0; i < cp.length - 1; i++) {
+              if (((i + Math.floor(t * 22)) % 5) === 0) continue;
+              const ww = Math.pow(Math.sin(Math.PI * (i + 0.5) / (cp.length - 1)), 0.7);
+              seg(h4.copy(cp[i]).addScaledVector(e.u, off * ww), h5.copy(cp[i + 1]).addScaledVector(e.u, off * ww), 0.06 * S, RED, 0.8 * hot);
+              seg(h4.copy(cp[i]).addScaledVector(e.u, -off * ww), h5.copy(cp[i + 1]).addScaledVector(e.u, -off * ww), 0.06 * S, CYA, 0.8 * hot);
+            }
+            for (const f of e.forks || []) {
+              const g = ease((t - GB.cut) / 0.35) * (0.7 + 0.3 * hang), p0 = cp[f.i];
+              h4.copy(p0).addScaledVector(e.u, f.side * w * 0.6);
+              h5.copy(h4).addScaledVector(e.u, f.side * f.len * g).addScaledVector(e.v, f.lean * f.len * g);
+              if ((Math.floor(t * 20) + f.i) % 4 === 0 || !f.pts.length) jag(h4, h5, 5, 0.18, f.pts);
+              line(f.pts, 0.16 * S, VIO, 1.0 * (0.5 + hot), 0.5); line(f.pts, 0.05 * S, HOT, 1.2 * (0.4 + hot), 0.5);
+            }
+            // tears: thin bars sliding sideways across the crack, a new set many times a second
+            const nT = Math.round(2 + 6 * hot);
+            for (let k = 0; k < nT; k++) {
+              const fr = Math.floor(t * 18) * 7 + k * 13;
+              const i = 1 + (fr * 7919) % (cp.length - 2), sgn = (fr % 2) ? 1 : -1;
+              const len = (1.5 + ((fr * 31) % 7) * 0.7) * S, dy = (((fr * 17) % 9) - 4) * 0.18 * S;
+              h4.copy(cp[i]).addScaledVector(e.v, dy).addScaledVector(e.u, sgn * 0.4 * S);
+              h5.copy(h4).addScaledVector(e.u, sgn * len);
+              seg(h4, h5, 0.09 * S, k % 3 ? VIO : HOT, 1.1 * hot, 0.22 * S);
+            }
+            // pixel blocks hanging round it, jumping to new spots
+            const nB = Math.round(6 + 14 * hot);
+            for (let k = 0; k < nB; k++) {
+              const fr = Math.floor(t * 12) * 3 + k * 29;
+              const i = (fr * 104729) % cp.length, side = ((fr * 13) % 2) ? 1 : -1;
+              const sz = (0.25 + ((fr * 7) % 5) * 0.12) * S;
+              h4.copy(cp[i]).addScaledVector(e.u, side * (w + ((fr * 11) % 7) * 0.25 * S)).addScaledVector(e.v, (((fr * 3) % 7) - 3) * 0.3 * S);
+              h5.copy(h4).addScaledVector(e.n, 0.01);
+              seg(h4, h5.addScaledVector(e.u, sz), sz, [VIO, PINK, CYA, HOT][k % 4], 1.2, sz);
+            }
+            if (!reduce && Math.random() < 0.5 + hot * 0.5) { const p = cp[1 + Math.floor(rnd(0, cp.length - 2))]; spawn(p, _pv.copy(e.u).multiplyScalar(rnd(-3, 3) * S).addScaledVector(e.v, rnd(-1, 2) * S), Math.random() < 0.5 ? VIO : CYA, rnd(0.3, 0.6) * S, rnd(0.4, 0.8), G.box, { drag: 1.5 }); }
+            if (Math.random() < 0.12 + 0.4 * hot) flare(cp[Math.floor(rnd(1, cp.length - 1))], VIO, rnd(2, 4) * S, 0.06, 0.8);
+            if (inhale && !reduce) for (let k = 0; k < 3; k++) { const p = cp[Math.floor(rnd(1, cp.length - 1))]; _pv.copy(e.u).multiplyScalar(rnd(-1, 1)).addScaledVector(e.v, rnd(-1, 1)).normalize().multiplyScalar(4 * S); h4.copy(p).add(_pv); spawn(h4, _pv.multiplyScalar(-1 / 0.18), HOT, 0.35 * S, 0.18, G.dot); }
+            if (inhale) juice('shake', 0.12 * inhale);
+          }
+        } else if (rift.visible && t > GB.boom + 0.3) riftDraw(crackPts(), 0, 0, 0);
+        // ---- the blast ----
+        if (t >= GB.boom && !e.boomDone) {
+          e.boomDone = true;
+          const h = e.hits[1] || e.hits[e.hits.length - 1];
+          react(tg, 'stagger', (h && h.power) || 170);
+          juice('stop', 110); juice('glitch', 1, 0.6); juice('tint', '#b44dff', 0.4);
+          impact(e.c, VIO, 1.8 * S, { glyph: G.box, shake: 0.8 });
+          bigFlash(e.c, PINK, 9 * S, 0.8);
+          e.sh = shell(); e.sh.m.material.uniforms.uCol.value.copy(VIO); e.sh.m.material.uniforms.uHex.value = 0; e.shAt = t;
+          shock(e.c, HOT, 1 * S, 16 * S, 0.45, 0.2 * S, null, 1.6);
+          shock(e.c, PINK, 0.5 * S, 11 * S, 0.6, 0.35 * S, null, 1.1);
+          const cp = crackPts();
+          if (!reduce) for (let i = 0; i < cp.length; i += 2) burst(cp[i], 9, 14 * S, [VIO, PINK, CYA, HOT][i % 4], rnd(0.5, 0.9) * S, rnd(0.6, 1.1), G.box, { drag: 1.6 });
+          smoke(e.c, 10, DEEP, 4 * S, 1.8, { speed: 5 * S, spread: 3 * S, alpha: 0.45, tint: 0.7 });
+          light(e.c, VIO, 2.4, 0.7);
+        }
+        if (e.sh) {
+          const u = (t - e.shAt) / 0.5;
+          if (u >= 1) { freeShell(e.sh); e.sh = null; }
+          else { e.sh.m.position.copy(e.c); e.sh.m.scale.setScalar((1 + 9 * ease(u)) * S); e.sh.m.material.uniforms.uAmt.value = 0.9 * (1 - u) * (1 - u); }
+        }
+        // the aftermath: a few blocks still glitching where the crack was
+        if (t > GB.boom + 0.1 && t < GB.end - 0.3 && !reduce && Math.random() < 0.5) { const cp = crackPts(); const p = cp[Math.floor(rnd(0, cp.length))]; seg(p, h4.copy(p).addScaledVector(e.u, 0.4 * S), 0.4 * S, Math.random() < 0.5 ? VIO : CYA, 1.3 * (1 - (t - GB.boom) / (GB.end - GB.boom)), 0.4 * S); }
+        return t < GB.end;
       };
+      e.cleanup = () => { blade.visible = false; riftDraw(e.crack.length ? e.crack : [e.c, e.c], 0, 0, 0); if (e.sh) freeShell(e.sh); };
     };
 
     SP['cryo-lock'] = (e, cs, tg) => {
@@ -1543,7 +1732,7 @@ Combat.FX = (() => {
     };
 
     SP['electro-storm'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#9fd8ff'), core = C('#f2fbff'), dark = C('#3d5d86'), cloud = C('#2a3442');
+      const S = sizeOf(tg) / 6, col = C('#9fd8ff'), core = C('#f2fbff'), dark = C('#3d5d86'), cloud = C('#4a5a74');
       const last = e.hits.length ? e.hits[e.hits.length - 1].at / 1000 : 3;
       sigil(cs, col, 0.5, 1.8);
       e.bolts = [];
@@ -1599,18 +1788,18 @@ Combat.FX = (() => {
         // the cloud: dark puffs turning in a disk over the target, lit from inside now and then
         const cloudOn = e.t < last + 0.4, grow = Math.min(1, e.t / 0.7);
         if (cloudOn) {
-          e.cloudAcc = (e.cloudAcc || 0) + dt * (reduce ? 10 : 20);
+          e.cloudAcc = (e.cloudAcc || 0) + dt * (reduce ? 16 : 40);
           for (; e.cloudAcc >= 1; e.cloudAcc--) {
             const a = rnd(0, Math.PI * 2), r = rnd(0, 8) * S * grow;
             t2.set(t1.x + Math.cos(a) * r, t1.y + 2.4 * S + rnd(-0.8, 0.8) * S, t1.z + Math.sin(a) * r * 0.5);
-            puff(t2, _pv.set(-Math.sin(a) * 2.5, rnd(-0.2, 0.2), Math.cos(a) * 1.2), Math.random() < 0.2 ? dark : cloud, rnd(3.5, 5) * S, rnd(1.2, 1.6), 0.6);
+            puff(t2, _pv.set(-Math.sin(a) * 2.5, rnd(-0.2, 0.2), Math.cos(a) * 1.2), Math.random() < 0.3 ? dark : cloud, rnd(5, 7.5) * S, rnd(1.3, 1.8), 0.72);
           }
           for (let k = 0; k < 2; k++) {
             const a = rnd(0, Math.PI * 2), r = rnd(0, 8) * S * grow;
             t2.set(t1.x + Math.cos(a) * r, t1.y + 2.4 * S + rnd(-0.8, 0.8) * S, t1.z + Math.sin(a) * r * 0.5);
             if (k === 0 && Math.random() < 0.6) spawn(t2, _pv.set(-Math.sin(a) * 2.5, 0, Math.cos(a) * 1.2), Math.random() < 0.3 ? col : dark, rnd(0.5, 0.9) * S, rnd(0.5, 0.9), G.dot);
           }
-          if (Math.random() < 0.22) { t2.set(t1.x + rnd(-6, 6) * S, t1.y + 2.4 * S, t1.z); flare(t2, col, 4.5 * S, 0.12, 0.55); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
+          if (Math.random() < 0.3) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, col, 7 * S, 0.14, 0.6); light(t2, col, 0.5, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
         }
         for (let b = e.bolts.length - 1; b >= 0; b--) {
           const B = e.bolts[b];
@@ -1629,7 +1818,7 @@ Combat.FX = (() => {
           }
           // thickest and brightest on the first frame, then thinner, then breaking apart
           const u = B.t / B.life, k = u < 0.15 ? 1.3 : 1 - u * 0.8, wk = u < 0.15 ? 1.35 : 1 - u * 0.5;
-          const w = (B.big ? 1.8 : B.chain ? B.w : 1.1) * S * wk;
+          const w = (B.big ? 2.4 : B.chain ? B.w : 1.4) * S * wk;
           for (let i = 0; i < B.pts.length - 1; i++) {
             if (u > 0.6 && ((i * 7 + Math.floor(B.t * 60)) % 3 === 0)) continue;
             const bend = 1 + 0.6 * Math.abs(Math.sin(i * 2.1));
@@ -2071,7 +2260,50 @@ Combat.FX = (() => {
       if (!fn) return null;
       const e = add({ id, hits: ctx.hits || [], effect: ctx.effect || {}, strike: () => {} });
       try { fn(e, ctx.caster, ctx.target); } catch (err) { console.error(err); e.update = () => false; }
+      const tier = (ctx.effect && ctx.effect.tier) || ctx.tier || 0;
+      if (tier >= 25) flourish(tier, id, ctx);
       return e;
+    }
+    // A special from the selector is dressed up by its tier (Gid, 30 Nov 2026: each tier clearly better
+    // than the one below). Surge (25) and up: a column of light goes up from you as it leaves, glyphs ring
+    // it, and the first hit throws a long anamorphic streak and a second ring.
+    const TIER_FX = { 25: '#38b6ff', 50: '#a35bff', 75: '#ff7a3d', 100: '#ffb020' };
+    function flourish(tier, id, ctx) {
+      const sp = window.Combat && Combat.spell ? Combat.spell(id) : null;
+      const col = C(sp ? sp.color : TIER_FX[tier] || '#38b6ff'), tc = C(TIER_FX[tier] || '#38b6ff'), big = tier >= 50 ? 1.4 : 1;
+      const cs = ctx.caster, tg = ctx.target, S = sizeOf(tg) / 6;
+      const first = ctx.hits && ctx.hits.length ? ctx.hits[0].at / 1000 : -1;
+      const e = add({ id: 'tier' + tier, src: new V(), hit: new V(), done: false });
+      P(cs, 'pos', e.src);
+      decal(h0.set(e.src.x, 0.05, e.src.z), tc, 7 * big, 1.2, 0, 0.5);
+      light(e.src, tc, 1.2 * big, 0.5);
+      e.update = () => {
+        P(cs, 'pos', e.src);
+        const u = e.t / 0.55;
+        if (u < 1) {
+          const k = (1 - u) * (1 - u), g = ease(u / 0.3);
+          t1.set(e.src.x, 0, e.src.z); t2.set(e.src.x, 30 * g, e.src.z);
+          seg(t1, t2, 1.3 * big * k, tc, 0.22 * k); seg(t1, t2, 0.16 * big * k, WHITE, 1.0 * k);
+          for (let i = 0; i < 3; i++) circle(t3.set(e.src.x, 0.2 + i * 1.6 + u * 5, e.src.z), UP, (2.6 + i * 0.6) * (0.6 + 0.4 * g), 0.07, i ? tc : WHITE, 1.4 * k, 36, e.t * (3 + i), 0.82);
+          if (!reduce && Math.random() < 0.7) { const a = rnd(0, 6.28); spawn(t3.set(e.src.x + Math.cos(a) * 2.6, 0.3, e.src.z + Math.sin(a) * 2.6), _pv.set(0, rnd(6, 12), 0), Math.random() < 0.4 ? WHITE : tc, 0.5, 0.6, [G.hash, G.brace, G.one, G.zero][Math.floor(rnd(0, 4))], { drag: 1 }); }
+        }
+        if (first >= 0 && !e.done && e.t >= first) {
+          e.done = e.t;
+          P(tg, 'pos', e.hit); e.hit.addScaledVector(h1.subVectors(camera.position, e.hit).normalize(), 2 * S);
+          shock(e.hit, WHITE, 1 * S, 9 * S * big, 0.35, 0.08 * S, null, 1.2);
+          light(e.hit, col, 1.6 * big, 0.3);
+        }
+        if (e.done) {
+          const v = (e.t - e.done) / 0.32;
+          if (v < 1) {
+            h1.subVectors(camera.position, e.hit).normalize(); h2.copy(UP).cross(h1).normalize();
+            const k = (1 - v) * (1 - v), len = (14 + 10 * v) * S * big;
+            seg(h3.copy(e.hit).addScaledVector(h2, -len), h4.copy(e.hit).addScaledVector(h2, len), 0.5 * S * k, col, 0.35 * k, 0.12 * S * k);
+            seg(h3.copy(e.hit).addScaledVector(h2, -len * 0.7), h4.copy(e.hit).addScaledVector(h2, len * 0.7), 0.14 * S * k, WHITE, 1.4 * k, 0.04 * S * k);
+          } else return false;
+        }
+        return e.t < Math.max(0.6, first + 0.5);
+      };
     }
 
     // ---------- fizzles (Gid, 28 Nov 2026: "some fizzles or mistakes lead to the enemy blocking or dodging it") ----------
@@ -2436,6 +2668,7 @@ Combat.FX = (() => {
         f.m.material.opacity = (1 - u);
       }
       for (const s of shells) if (s.busy) s.m.material.uniforms.uTime.value = clock;
+      bladeMat.uniforms.uTime.value = clock;
       // smoke: drifts, slows, grows and thins out
       sAlive = 0;
       for (let i = 0; i < SN; i++) {
@@ -2472,7 +2705,7 @@ Combat.FX = (() => {
       shells.forEach(freeShell);
       pulls.length = 0;
       chg.on = false; chg.L = 0; chg.show = 0; chg.wind = 0; chg.pull = -1; chg.sh = null; coreSpr.visible = false;
-      voidCore.visible = false; disk.visible = false;
+      voidCore.visible = false; disk.visible = false; rift.visible = false; blade.visible = false;
       segs.count = 0;
       sLife.fill(0); sCol.fill(0); for (let i = 0; i < SN; i++) sPos[i * 3 + 1] = -1000;
       decals.forEach(d => { d.on = false; }); decalGlow.count = decalDark.count = 0; crystals.count = 0;

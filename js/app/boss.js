@@ -220,9 +220,11 @@ Router.register('boss', (() => {
     TIPS = tipsFor(NAME);
     if (window.Combat && Combat.create) {
       // CTRL division perks count here (js/app/ops.js); duels never pass them
-      me = Combat.create({ earn: true, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
+      // combo 10, 25, 50, 75 and 100 open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials")
+      me = Combat.create({ select: true, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
       cSnd = Combat.Audio.create({ ctx: () => A.out().ac, out: () => A.out().bus, on: () => A.on });
       wireCombat();
+      wireSpecials();
     }
     words = window.WordBank ? WordBank.stream({ theme: 'mix', difficulty: STACK_DIFF[0] }) : null;
     resetFight();
@@ -887,10 +889,15 @@ Router.register('boss', (() => {
       pushFeed({ text: `${sp.word} fizzled on a typo`, cls: 'alert' });
       return;
     }
+    runCast(sp, r);
+  }
+  // a spell goes off: from a spell word, or picked in the specials selector
+  function runCast(sp, r) {
     sess.good++; sess.casts++;
     if (window.WPM && WPM.track) WPM.track('spell_cast', { spell: sp.id, mode: 'boss' });
     const e = r.effect, t = now();
-    cSfx(sp.id);
+    cSfx(r.sound || sp.id);
+    if (r.tier) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
     if (sp.rarity >= 3) A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4);
     if (scene) scene.cast(sp.id, { hits: r.hits, effect: e });
     pop(sp.word, 'spell');
@@ -904,13 +911,57 @@ Router.register('boss', (() => {
     r.hits.forEach((h, i) => later(h.at, () => {
       if (!el || !st || st.defeatedAt) return;
       WorldBossNet.sendDamage(h.amount, { kind: 'spell', spell: sp.id, pierce: r.pierce, jam: now() < jamUntil });
-      if (sp.strike) cSfx(sp.strike, h.power);
+      if (r.strike) cSfx(r.strike, h.power);
       if (i === 0 && e.clearAdds) clearAdds();
       if (i === last) later(300, () => { if (el) pushFeed({ text: `Your ${sp.word} dealt ${fmt(castDmg[sp.id] || 0)}`, cls: 'you' }); });
     }));
     if (!r.hits.length) pushFeed({ text: `You cast ${sp.word}`, cls: 'you' });
     streak(t);
     paintMe(t);
+  }
+  // ---------- the specials selector (js/app/combat/selector.js) ----------
+  // Reaching a tier pauses only you (Gid, 30 Nov 2026): your line and your attack timers stop and
+  // nothing can hit you while you choose; the raid fights on. An attack winding up on you keeps the
+  // wind-up it had left, so the pause never dodges anything.
+  let spx = null, selAt = 0, selLast = 0, selQ = [];
+  function wireSpecials() {
+    if (!window.Combat || !Combat.Selector || !me) return;
+    spx = Combat.Selector.flow({
+      me, host: () => q('stage'), sfx: cSfx, shield: () => !!(st && st.shield),
+      note: () => 'Only you are paused. The raid fights on.',
+      pause: (on, info) => selPause(on, info),
+      cast: r => { if (el && st && !st.defeatedAt) runCast(r.spell, r); },
+      cine: r => playCine(r),
+    });
+  }
+  function selPause(on) {
+    if (on) { selAt = now(); selLast = selAt; selQ = []; if (A.duck) A.duck(0.55, 1.2); return; }
+    if (!selAt) return;
+    const t = now(), d = t - selAt;
+    if (st) for (const e of R.eventsAt(st, t, 60000)) {
+      if (e.type === 'slam' && !done.has(e.id) && e.hit + (grace[e.id] || 0) > selAt) grace[e.id] = (grace[e.id] || 0) + d;
+      if (e.type === 'volley') for (const x of e.shots) if (!done.has(x.id) && x.arrive + (grace[x.id] || 0) > selAt) grace[x.id] = (grace[x.id] || 0) + d;
+    }
+    if (me) me.shift(d);
+    if (jamUntil > selAt) jamUntil += d;
+    selQ.forEach(([ms, fn]) => later(ms, fn)); selQ = [];
+    selAt = 0;
+    lastKeyAt = performance.now();
+    tick(); renderQueue();
+  }
+  // while you choose, the squad goes on round you; a lock-on at you waits with you
+  function selHold(t) {
+    const dt = t - selLast; selLast = t;
+    const y = squad && squad.me && squad.me();
+    if (y && y.lockUntil) { y.lockAt += dt; y.lockUntil += dt; }
+    if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
+  }
+  // a 100 special: its cutscene (js/app/combat/cine/), then the countdown
+  function playCine(r) {
+    const C = Combat.Specials.cine();
+    const ctx = Object.assign({}, scene && scene.cineCtx ? scene.cineCtx() : {}, { mode: 'boss', spell: r.spell.id, hits: r.hits,
+      fallback: id => { if (scene) scene.cast(id, { hits: r.hits, effect: r.effect }); } });
+    return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null);
   }
   // cryo lock: the attack winding up now, or the next one, waits longer for you
   function freezeNext(ms) {
@@ -1036,6 +1087,7 @@ Router.register('boss', (() => {
     batTick();   // battery: drain, low warnings, the idle clock
     if (chg && performance.now() - chg.last > CHARGE_IDLE) releaseCharge();
     const t = now();
+    if (selAt) { selHold(t); return; }
     if (me) me.tick();
     if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
     const isDown = !!(squad && squad.down()) || !!batOut;   // battery: once your bot is out, nothing reaches you
@@ -1105,9 +1157,10 @@ Router.register('boss', (() => {
         }
       } else if (e.type === 'volley') {
         for (const s of e.shots) {
-          if (t >= s.launch && t < s.arrive && !mine.has(s.id) && !isDown) list.push({ kind: 'return', id: s.id, word: s.word, due: s.arrive, total: s.arrive - s.launch });
+          const arrive = s.arrive + (grace[s.id] || 0);
+          if (t >= s.launch && t < arrive && !mine.has(s.id) && !isDown) list.push({ kind: 'return', id: s.id, word: s.word, due: arrive, total: arrive - s.launch });
           if (t >= s.launch && !sent.has('l:' + s.id)) { sent.add('l:' + s.id); if (t < s.launch + 600) sfx('launch'); }
-          if (t >= s.arrive && !done.has(s.id)) {
+          if (t >= arrive && !done.has(s.id)) {
             done.add(s.id);
             if (!mine.has(s.id) && !spared.has(s.id) && active() && !isDown) {
               const had = combo;
@@ -1630,6 +1683,8 @@ Router.register('boss', (() => {
       card({ who: e.you ? 'You' : e.by, what: `broke the ${R.ATTACK_NAME.charge}`, color: '#3ee6ff' });
     }
     if (e.type === 'impact' && e.kind === 'charge') {
+      // it lands on you once your pause is over, after the wind-up you had left
+      if (selAt) { selQ.push([now() - selAt, () => onEvent(e)]); return; }
       pushFeed({ text: `The ${R.ATTACK_NAME.charge} hit the raid`, cls: 'alert' });
       const t = now(), isDown = !!(squad && squad.down());
       const dmg = Math.round(CHARGE_DMG * R.teamGuard(st, t));
@@ -2077,13 +2132,13 @@ Router.register('boss', (() => {
         ${lit('t-return', 'return', 'Sends a packet back for triple damage.')}
         ${lit('t-add', 'debug', `Deletes a bug before it heals ${esc(NAME)}.`)}
         ${lit('t-heal', 'heal', 'Heals, covers or revives a squadmate.')}
-        ${lit('t-spell', 'spell', 'A spell you earned. Type it with no typo to cast it.')}
       </ul>
-      <h3>Spells</h3>
-      <p>Combos of 10, 25, 50 and 100 earn spells, rarer the higher you go. A typo in a spell word fizzles it.</p>
+      <h3>Specials</h3>
+      <p>Combo 10, 25, 50, 75 and 100 stop your typing and show that tier's specials. Type a name to cast it, or press Esc to skip. You have 10 seconds. Only you are paused, the raid fights on, and an attack coming at you keeps the time it had left.</p>
       <ul>
-        <li><b>Combo shield</b>: for 10 seconds typos don't break your combo. They just add nothing.</li>
-        <li><b>Frenzy mode</b>: for 8 seconds your hits deal triple damage and clean words count twice for your combo. One miss ends it.</li>
+        <li><b>10</b>: data spike, safe mode, binary rain, echo pulse, cryo lock.</li>
+        <li><b>25</b>: electro storm, glitch blade, packet storm, neon nova, hyper thread, system purge.</li>
+        <li><b>100</b>: a cutscene that stops the whole raid, once each phase. Casting it puts your combo back to 0.</li>
       </ul>
       <h3>Play better</h3>
       <ul>
@@ -2181,7 +2236,7 @@ Router.register('boss', (() => {
       if (r && r.warn) batWarn(r.warn);
     }
     if (idleT) {
-      const d = q('drawer'), r = idleT.step(dt, live && !(d && d.classList.contains('open')), !!foE);
+      const d = q('drawer'), r = idleT.step(dt, live && !selAt && !(d && d.classList.contains('open')), !!foE);
       if (r === 'warn') idleWarn(true);
       else if (r === 'knock') { eject('idle'); return; }
       if (idleT.state() === 'warn') idlePaint();
@@ -2380,6 +2435,11 @@ Router.register('boss', (() => {
       slip: () => me && me.miss('typo'),     // a typo: one combo floor down
       hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
       offer: ids => me && me.debug.offer(ids),
+      // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
+      select: n => me && me.debug.select(n),
+      special: id => { const r = me && me.debug.special(id); if (r) runCast(r.spell, r); return !!r; },
+      spx: () => spx && spx.sel,
+      paused: () => !!selAt,
       // casts a spell as if it had been offered and typed cleanly
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },
       // a fizzle of it, as if typed with a typo; how picks the block or dodge ('shield' | 'swat' | 'dodge')
@@ -2403,6 +2463,7 @@ Router.register('boss', (() => {
     record(!!(st && st.defeatedAt));
     payOwed();
     spellT.forEach(clearTimeout); spellT = [];
+    if (spx) { spx.off(); spx = null; } selAt = 0;
     if (me) me.bus.clear();
     me = null; cSnd = null; words = null; chg = null;
     squadOffs.forEach(f => f()); squadOffs = [];

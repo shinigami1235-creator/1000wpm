@@ -15,6 +15,8 @@ Combat.Audio = (() => {
     'data-spike': 0.6, 'safe-mode': 0.64, 'binary-rain': 2.05, 'echo-pulse': 0.73, 'glitch-blade': 0.95, 'cryo-lock': 0.89, 'electro-storm': 2.06,
     'hyper-thread': 0.77, 'packet-storm': 4.4, 'neon-nova': 1.79, 'system-purge': 2.01, 'void-sphere': 0.24, 'kernel-panic': 3.52, 'root-access': 1.02,
     'quantum-split': 1.4, 'zero-day': 1.09, 'combo-shield': 0.9, frenzy: 0.45,
+    // the specials selector and its stings (30 Nov 2026), set from renders like the rest
+    selOpen: 1.0, selKey: 1.2, selTypo: 1.3, selTick: 1.1, selSkip: 1.2, count: 1.1, go: 0.9, sting: 0.8, tierCast: 0.9, rift: 1.0,
     'op-attack': 1.6, 'op-cover': 1.0, 'op-heal': 2.2, 'op-revive': 1.8, 'op-dodge': 4.0, 'op-hit': 1.0, 'op-down': 0.7, 'op-victory': 2.0,
   };
   const GAP = { tick: 40, blip: 35, pulse: 60, shot1: 25, shot2: 25 };
@@ -282,6 +284,88 @@ Combat.Audio = (() => {
       'op-hit'(t) { tone(t, 'sine', 120, 45, 0.25, 0.5, 0.002); hiss(t, 0.12, 1800, 0.7, 0.32, 'lowpass', 0.001, 300); tone(t, 'square', 220, 110, 0.1, 0.05, 0.001); },
       'op-down'(t) { tone(t, 'sawtooth', 330, 70, 0.7, 0.07, 0.01); tone(t + 0.1, 'sine', 90, 40, 0.5, 0.35, 0.01); hiss(t + 0.35, 0.2, 800, 0.7, 0.18, 'lowpass', 0.01, 200); },
       'op-victory'(t) { const v = wet(0.5); [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, 'triangle', f, f, 0.35, 0.09, 0.005, v)); chime(t + 0.36, [1047, 1319, 1568], 0.8, 0.07, 0.01, v); },
+
+      // ---- the specials selector (Gid, 30 Nov 2026) ----
+      // the fight stops: a tape-stop sweep down, a soft sub and a chord that grows with the tier
+      selOpen(t, tier = 1) {
+        const v = wet(0.55, 2.2);
+        tone(t, 'sawtooth', 900, 90, 0.42, 0.07, 0.005); tone(t, 'sawtooth', 905, 91, 0.42, 0.05, 0.005);
+        hiss(t, 0.5, 6000, 0.7, 0.12, 'lowpass', 0.01, 300);
+        tone(t + 0.05, 'sine', 70, 40, 0.6, 0.45, 0.01);
+        const root = [0, 220, 246.9, 261.6, 293.7, 329.6][Math.min(5, tier)] || 220;
+        [0, 7, 12, 16, 19, 24].slice(0, 2 + tier).forEach((n, i) => tone(t + 0.12 + i * 0.03, 'sine', root * semis(n), root * semis(n), 1.1 + tier * 0.15, 0.05, 0.25, v));
+        if (tier >= 2) riser(t + 0.1, 0.6, 3000, 9000, 0.05, v);
+      },
+      selKey(t, n = 1) { tone(t, 'triangle', 1400 + Math.min(12, n) * 60, 1300, 0.04, 0.08, 0.001); hiss(t, 0.02, 7000, 2, 0.06, 'bandpass', 0.001); },
+      selTypo(t) { tone(t, 'square', 140, 110, 0.12, 0.08, 0.002); hiss(t, 0.08, 900, 1.5, 0.1, 'bandpass', 0.002); },
+      selTick(t, s = 3) { tone(t, 'sine', 1800 - s * 100, 1700, 0.05, 0.12, 0.001); tone(t, 'sine', 160, 90, 0.06, 0.2, 0.002); },
+      selSkip(t) { tone(t, 'triangle', 880, 440, 0.18, 0.1, 0.003); tone(t + 0.08, 'triangle', 660, 330, 0.18, 0.07, 0.003); },
+      // 3, 2, 1: a clock hit on a low drum, each a step higher; GO: a bright hit and the music's way back in
+      count(t, n = 3) {
+        const v = wet(0.35);
+        const f = [0, 880, 784, 659][n] || 659;
+        tone(t, 'sine', 120, 50, 0.32, 0.6, 0.003); hiss(t, 0.06, 2600, 0.8, 0.22, 'bandpass', 0.001);
+        tone(t, 'triangle', f, f, 0.35, 0.12, 0.002, v); tone(t, 'sine', f * 2, f * 2, 0.2, 0.04, 0.002, v);
+      },
+      go(t, tier = 1) {
+        const v = wet(0.5, 1.8);
+        tone(t, 'sine', 150, 38, 0.5, 0.85, 0.002); hiss(t, 0.3, 9000, 0.6, 0.3, 'highpass', 0.001);
+        riser(t - 0.25, 0.25, 400, 6000, 0.14);
+        chime(t, [1047, 1319, 1568, 2093].slice(0, 2 + Math.min(2, tier)), 0.7, 0.07, 0.01, v);
+      },
+      // the sting when a special is picked: a short cinematic hit that gets bigger with the tier.
+      // 1 Pulse: a bright arpeggio. 2 Surge: a brass stab over a low drum and a cymbal swell. 3 and up add
+      // a sub, an octave and a choir-like pad; 5 is the full chord with a long tail.
+      sting(t, tier = 1) {
+        const v = wet(0.6, 1.6 + tier * 0.5);
+        const key = [0, 261.6, 293.7, 329.6, 349.2, 392][Math.min(5, tier)];
+        if (tier <= 1) {
+          [0, 4, 7, 12].forEach((n, i) => tone(t + i * 0.05, 'triangle', key * 2 * semis(n), key * 2 * semis(n), 0.35, 0.1, 0.003, v));
+          tone(t, 'sine', 110, 55, 0.25, 0.4, 0.002);
+          return;
+        }
+        // a brass stab: detuned saws through a filter that opens and closes
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.2;
+        f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(3200 + tier * 600, t + 0.06); f.frequency.exponentialRampToValueAtTime(700, t + 0.7 + tier * 0.15);
+        f.connect(v);
+        const chord = tier >= 4 ? [0, 7, 12, 16, 19, 24] : tier >= 3 ? [0, 7, 12, 15, 19] : [0, 7, 12, 15];
+        chord.forEach(n => [-6, 6].forEach(d => { const o = tone(t, 'sawtooth', key * semis(n) * (1 + d / 1200), key * semis(n) * (1 + d / 1200), 0.7 + tier * 0.2, 0.05, 0.012, f); }));
+        // the drum: a deep hit with a skin snap
+        tone(t, 'sine', 90, 34, 0.6 + tier * 0.1, 0.9, 0.002); hiss(t, 0.09, 1500, 0.8, 0.3, 'bandpass', 0.001, 400);
+        // the cymbal swell into it and its wash after
+        riser(t - 0.22, 0.22, 2000, 11000, 0.12 + tier * 0.02);
+        hiss(t, 1.2 + tier * 0.3, 9000, 0.5, 0.1, 'highpass', 0.003, undefined, v);
+        if (tier >= 3) { tone(t, 'sine', 55, 30, 1.4, 0.7, 0.01); chord.slice(0, 3).forEach(n => tone(t + 0.04, 'sine', key * 2 * semis(n), key * 2 * semis(n), 1.6 + tier * 0.3, 0.04, 0.35, v)); }
+        if (tier >= 5) { [0, 0.18, 0.36].forEach((d, i) => tone(t + d, 'sine', 80 - i * 10, 30, 0.8, 0.7, 0.003)); }
+      },
+      // laid under a special's own cast sound by its tier: from a clean click to a heavy launch
+      tierCast(t, tier = 1) {
+        if (tier <= 1) { hiss(t, 0.05, 5000, 1, 0.18, 'highpass', 0.001); return; }
+        const v = wet(0.4, 1.5);
+        riser(t - 0.05, 0.3, 300, 5000, 0.1 + tier * 0.03);
+        tone(t + 0.25, 'sine', 110, 36, 0.5 + tier * 0.1, 0.5 + tier * 0.08, 0.003);
+        hiss(t + 0.25, 0.5, 1200, 0.6, 0.18, 'lowpass', 0.01, 200, v);
+      },
+      // Glitch Blade, rebuilt: the blade builds (glitch blips and a shing), the swing whooshes and cuts at
+      // 0.62 s, the crack hums and climbs, draws in, and blows up at 1.95 s (fx3d.js GB)
+      rift(t) {
+        const v = wet(0.5, 2), d = drive(3);
+        for (let i = 0; i < 10; i++) tone(t + 0.08 + i * 0.03, 'square', R(300, 2400), R(300, 2400), 0.02, 0.05, 0.001);
+        tone(t + 0.42, 'triangle', 2400, 3300, 0.5, 0.05, 0.02, v); tone(t + 0.42, 'triangle', 3600, 4950, 0.4, 0.025, 0.02, v);
+        hiss(t + 0.52, 0.14, 700, 0.8, 0.35, 'bandpass', 0.06, 6000);                   // the swing
+        hiss(t + 0.62, 0.06, 7000, 1, 0.4, 'highpass', 0.001); tone(t + 0.62, 'sine', 120, 40, 0.3, 0.6, 0.002);
+        tone(t + 0.62, 'triangle', 3300, 3100, 0.5, 0.06, 0.003, v);
+        // the hum: two detuned saws and a buzz climbing toward the blast, with glitch stutters on top
+        const g = c.createGain(); g.gain.setValueAtTime(0.0001, t + 0.62); g.gain.exponentialRampToValueAtTime(0.09, t + 1.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.96);
+        g.connect(d);
+        [[55, 110], [55.7, 111.5], [110, 330]].forEach(([a, b]) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a, t + 0.62); o.frequency.exponentialRampToValueAtTime(b, t + 1.9); o.connect(g); o.start(t + 0.62); o.stop(t + 2); });
+        for (let i = 0; i < 9; i++) hiss(t + 0.8 + i * 0.12, 0.025, R(2000, 8000), 4, 0.05 + i * 0.01, 'bandpass', 0.001);
+        riser(t + 1.73, 0.22, 6000, 300, 0.2);                                          // the draw in
+        // the blast
+        tone(t + 1.95, 'sine', 80, 24, 1.3, 1, 0.002); hiss(t + 1.95, 1.2, 1800, 0.5, 0.6, 'lowpass', 0.002, 80, v);
+        hiss(t + 1.95, 0.25, 9000, 0.8, 0.35, 'highpass', 0.001);
+        for (let i = 0; i < 6; i++) tone(t + 1.97 + i * 0.03, 'square', R(500, 3000), R(100, 600), 0.05, 0.05, 0.001, v);
+      },
 
       // ---- the sound each spell hit makes ----
       crack(t) { hiss(t, 0.08, 5000, 1, 0.35, 'highpass', 0.001); tone(t, 'triangle', 2600, 1300, 0.1, 0.1, 0.001); tone(t, 'sine', 140, 50, 0.2, 0.4); },

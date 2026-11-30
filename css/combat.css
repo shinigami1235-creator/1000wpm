@@ -332,3 +332,119 @@
 }
 @media (max-height: 760px) and (min-width: 761px) { .pa-run:has(.pa-gauge) .pa-stage { --stage-h: clamp(210px, calc(100svh - 498px), 600px); } }
 .du-gauge .cg, .pa-gauge .cg { max-width: 900px; }
+
+/* ---------- the specials selector (js/app/combat/selector.js, Gid 30 Nov 2026) ----------
+   Covers the arena only: the HP bar above it and the word line below it stay in view. --tc is the
+   tier's colour, --sc a special's own. Each tier dresses it up a step more than the one below. */
+.spx { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; font-family: var(--f-head); }
+.spx-veil { position: absolute; inset: 0; opacity: 0; transition: opacity 180ms ease-out;
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(2,5,7,.8), rgba(2,5,7,.94)); }
+.spx.on .spx-veil { opacity: 1; }
+.spx-panel { position: relative; width: min(1120px, calc(100% - 40px)); display: grid; gap: 12px; }
+.spx-head { display: flex; align-items: baseline; gap: 14px; padding: 0 2px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tc) 45%, transparent); }
+.spx-combo { font: 500 13px/1 var(--f-head); color: var(--ink-2); }
+.spx-combo b { font: 600 34px/.8 var(--f-mono); color: var(--tc); text-shadow: 0 0 16px color-mix(in srgb, var(--tc) 70%, transparent); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.spx-tier { font: 600 14px/1 var(--f-head); color: var(--tc); text-transform: uppercase; letter-spacing: .2em; }
+.spx-hint { font: 400 14px/1 var(--f-head); color: var(--ink); margin-left: 6px; }
+.spx-time { margin-left: auto; display: flex; align-items: center; gap: 9px; }
+.spx-time > i { display: block; width: 130px; height: 3px; background: rgba(255,255,255,.1); }
+.spx-time > i > i { display: block; height: 100%; background: var(--tc); transform-origin: left; }
+.spx-time b { font: 600 15px/1 var(--f-mono); color: var(--ink); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.spx.late .spx-time b { color: var(--red); }
+.spx.late .spx-time > i > i { background: var(--red); }
+.spx-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.spx-cards.shake { animation: spx-shake 240ms ease-out; }
+.spx-card { position: relative; display: grid; grid-template-rows: 62px auto auto 1fr; gap: 8px; padding: 14px 15px 13px;
+  background: linear-gradient(180deg, #0c1114, #05080a);
+  border-top: 2px solid var(--sc);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  transition: transform 140ms var(--ease-out, ease-out), opacity 140ms ease-out, box-shadow 140ms ease-out; }
+.spx.on .spx-card { animation: spx-in 280ms var(--ease-out, ease-out) backwards; animation-delay: calc(var(--i) * 45ms + 60ms); }
+.spx-ico { display: block; height: 62px; color: var(--sc); }
+.spx-ico svg { height: 100%; width: auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; overflow: visible;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--sc) 80%, transparent)); }
+.spx-ico svg text { fill: currentColor; stroke: none; font: 700 13px var(--f-mono); }
+.spx-name { font: 600 23px/1.05 var(--f-mono); color: var(--ink-hi); white-space: nowrap; letter-spacing: -.01em; }
+.spx-name .ok { color: var(--tc); text-shadow: 0 0 12px color-mix(in srgb, var(--tc) 80%, transparent); }
+.spx-line { font: 400 13px/1.35 var(--f-head); color: var(--ink-2); min-height: 2.7em; }
+.spx-dmg { align-self: end; font: 400 12px/1 var(--f-mono); color: var(--ink-3); }
+.spx-dmg b { font: 600 17px/1 var(--f-mono); color: var(--ink); }
+.spx-dmg.buff { color: var(--sc); letter-spacing: .08em; text-transform: uppercase; }
+.spx-card.hot { transform: translateY(-6px); box-shadow: inset 0 0 0 1px var(--sc), 0 0 28px -8px var(--sc); }
+.spx-card.dim > * { opacity: .3; }
+.spx-card.dim { border-top-color: color-mix(in srgb, var(--sc) 35%, #000); }
+.spx-note { margin: 2px 0 0; font: 400 13px/1 var(--f-head); color: var(--ink-2); }
+.spx.chosen .spx-card:not(.picked) { opacity: 0; transform: translateY(14px); transition-duration: 220ms; }
+.spx-card.picked { animation: spx-pick 420ms var(--ease-out, ease-out) forwards; }
+.spx.gone .spx-panel { opacity: 0; transform: translateY(10px); transition: opacity 200ms ease-out, transform 200ms ease-out; }
+.spx.gone .spx-veil { opacity: 0; }
+
+/* the line drawings move a little */
+.spx-ico .a1 { animation: spx-a 1.6s ease-in-out infinite; }
+.spx-ico .a2 { animation: spx-a 1.6s ease-in-out infinite .2s; }
+.spx-ico .a3 { animation: spx-a 1.6s ease-in-out infinite .4s; }
+.spx-card[data-id="binary-rain"] .spx-ico text { animation: spx-fall 1.4s linear infinite; }
+.spx-card[data-id="binary-rain"] .spx-ico .a2 { animation-delay: -.5s; }
+.spx-card[data-id="binary-rain"] .spx-ico .a3 { animation-delay: -.9s; }
+.spx-card[data-id="echo-pulse"] .spx-ico circle { transform-origin: 24px 24px; animation: spx-ring 1.8s ease-out infinite; }
+.spx-card[data-id="echo-pulse"] .spx-ico .a2 { animation-delay: .3s; } .spx-card[data-id="echo-pulse"] .spx-ico .a3 { animation-delay: .6s; }
+.spx-card[data-id="packet-storm"] .spx-ico { animation: spx-spin 6s linear infinite; }
+.spx-card[data-id="system-purge"] .spx-ico .a1 { animation: spx-scan 1.6s ease-in-out infinite alternate; }
+.spx-card[data-id="glitch-blade"] .spx-ico svg { animation: spx-glitch 2.2s steps(1) infinite; }
+.spx-card[data-id="electro-storm"] .spx-ico .a2 { animation: spx-flash 1.3s steps(1) infinite; }
+
+/* Surge (25) and up: a light runs along the top edge, a faint scan texture, a brighter head */
+.spx[data-t="2"] .spx-card, .spx[data-t="3"] .spx-card, .spx[data-t="4"] .spx-card, .spx[data-t="5"] .spx-card {
+  background: repeating-linear-gradient(180deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), linear-gradient(180deg, color-mix(in srgb, var(--tc) 12%, #0a0e11), #05080a); }
+.spx[data-t="2"] .spx-card::before, .spx[data-t="3"] .spx-card::before, .spx[data-t="4"] .spx-card::before, .spx[data-t="5"] .spx-card::before {
+  content: ''; position: absolute; left: 0; top: -2px; width: 34%; height: 2px;
+  background: linear-gradient(90deg, transparent, #fff, transparent); animation: spx-sheen 1.9s ease-in-out infinite; animation-delay: calc(var(--i) * 120ms); }
+.spx[data-t="2"] .spx-head, .spx[data-t="3"] .spx-head, .spx[data-t="4"] .spx-head, .spx[data-t="5"] .spx-head { border-bottom-width: 2px; }
+.spx[data-t="2"] .spx-veil, .spx[data-t="3"] .spx-veil, .spx[data-t="4"] .spx-veil, .spx[data-t="5"] .spx-veil { background: radial-gradient(ellipse 70% 60% at 50% 50%, color-mix(in srgb, var(--tc) 10%, rgba(2,5,7,.8)), rgba(2,5,7,.94)); }
+/* Overdrive (50) and up: cards glow from inside */
+.spx[data-t="3"] .spx-card, .spx[data-t="4"] .spx-card, .spx[data-t="5"] .spx-card { box-shadow: inset 0 -30px 40px -30px color-mix(in srgb, var(--sc) 45%, transparent); }
+.spx[data-t="5"] .spx-combo b { font-size: 44px; }
+
+/* 3, 2, 1, GO */
+.spx-count { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; }
+.spx-count[hidden] { display: none; }
+.spx.counting .spx-panel { opacity: 0; transform: scale(.97); transition: opacity 160ms ease-out, transform 160ms ease-out; }
+.spx-count b { font: 700 150px/.9 var(--f-mono); color: var(--ink-hi); text-shadow: 0 0 34px color-mix(in srgb, var(--tc) 90%, transparent), 0 0 4px #fff; font-variant-numeric: tabular-nums; }
+.spx-count span { font: 600 18px/1 var(--f-head); color: var(--tc); letter-spacing: .28em; }
+.spx-count .spx-ring { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -150px 0 0 -130px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--tc) 70%, transparent); opacity: 0; }
+.spx-count.beat b { animation: spx-beat var(--spx-beat, 700ms) var(--ease-out, ease-out); }
+.spx-count.beat .spx-ring { animation: spx-ringout 620ms ease-out; }
+.spx-count[data-i="0"] b { color: var(--tc); font-size: 120px; }
+.spx.going .spx-veil { opacity: 0; transition: opacity 300ms ease-in; }
+
+@keyframes spx-in { from { opacity: 0; transform: translateY(20px); } }
+@keyframes spx-pick { 0% { transform: translateY(-6px) scale(1); } 35% { transform: translateY(-10px) scale(1.07); box-shadow: inset 0 0 0 2px #fff, 0 0 46px -4px var(--sc); } 100% { transform: translateY(-8px) scale(1.04); box-shadow: inset 0 0 0 1px var(--sc), 0 0 36px -6px var(--sc); } }
+@keyframes spx-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+@keyframes spx-a { 50% { opacity: .45; } }
+@keyframes spx-fall { from { transform: translateY(-10px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(12px); opacity: 0; } }
+@keyframes spx-ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
+@keyframes spx-spin { to { transform: rotate(360deg); } }
+@keyframes spx-scan { from { transform: translateY(-16px); } to { transform: translateY(16px); } }
+@keyframes spx-glitch { 0%, 70% { transform: none; filter: drop-shadow(0 0 5px var(--sc)); } 72% { transform: translate(3px, -2px); filter: drop-shadow(-3px 0 0 #3ee6ff) drop-shadow(3px 0 0 #ff4d5e); } 76% { transform: translate(-2px, 1px); } 80% { transform: none; } }
+@keyframes spx-flash { 0%, 60% { opacity: 1; } 62% { opacity: .1; } 66% { opacity: 1; } 70% { opacity: .2; } }
+@keyframes spx-sheen { from { left: -34%; } 60%, to { left: 100%; } }
+@keyframes spx-beat { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); } }
+@keyframes spx-ringout { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spx-ico *, .spx-ico, .spx-card::before, .spx-cards.shake, .spx-count.beat b, .spx-count.beat .spx-ring { animation: none !important; }
+}
+@media (max-width: 900px) {
+  .spx-cards { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spx-card { grid-template-rows: 40px auto auto 1fr; padding: 10px 11px; }
+  .spx-ico { height: 40px; }
+  .spx-name { font-size: 18px; }
+  .spx-hint { display: none; }
+  .spx-count b { font-size: 96px; }
+}
+/* the Superboss: its HUD (boss bar, Art's box, the word box, the camera and chat) stays above the cards */
+.sb-arena .spx { z-index: 2; }
+.sb-arena .spx-panel { position: absolute; top: 27cqh; left: calc(var(--edge, 4cqh) * 1.5); right: calc(var(--edge, 4cqh) * 2.5 + var(--cam-w, 40cqh)); width: auto; }
+html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }

@@ -15,10 +15,12 @@ The shared combat code for every typing fight: the combo, spells, damage and the
 | `js/app/combat/sfx.js` | `Combat.Audio`: every tier and spell sound, made in code with Web Audio |
 | `js/app/combat/fx3d.js` | `Combat.FX`: tier shots and spell effects in three.js |
 | `js/app/combat/gauge.js` | `Combat.Gauge()`: the combo charge gauge under the words in every mode |
+| `js/app/combat/specials.js` | `Combat.Specials`: the specials tiers, their sets and the selector's rules. No DOM |
+| `js/app/combat/selector.js` | `Combat.Selector`: the specials cards, the 3-2-1 countdown and the pause flow every boss mode shares |
 | `js/wordbank.js`, `js/wordbank-common.js` | `WordBank`: the words every mode types |
 | `css/combat.css` | The combo readout, the charge gauge (`.cg`), spell chips and buff flags |
 
-Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `sfx`, `fx3d`, `inline`, `gauge`, then the mode. `wordbank-common.js` goes before `wordbank.js`.
+Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `specials`, `bank`, `sfx`, `fx3d`, `inline`, `gauge`, `selector`, then the mode. `wordbank-common.js` goes before `wordbank.js`.
 
 ## Rules
 
@@ -70,6 +72,54 @@ CTRL perks (`js/app/combat/perks.js`, CTRL.md) add a perk part to the multiplier
 
 The mode applies its own multipliers after these. The world boss adds the weak point, crits and the damage-halved debuff.
 
+## Specials (Gid, 30 Nov 2026)
+
+The World Boss, the Superboss and Boss Rush no longer put spell words into your line. Reaching combo 10, 25, 50, 75 or 100 pauses the typing safely and shows that tier's specials as cards: a name, one line of what it does, its damage and a small moving drawing. Type a name to cast it. Then 3, 2, 1, GO and the fight goes on, and the special goes off on GO. Duels keep the spell offers below; a pause there would hand one side a free breather. Party runs keep them too.
+
+| Tier | Combo | Colour | Specials |
+|---|---|---|---|
+| Pulse | 10 | green | data spike, safe mode, binary rain, echo pulse, cryo lock |
+| Surge | 25 | blue | electro storm, glitch blade, packet storm, neon nova, hyper thread, system purge |
+| Overdrive | 50 | purple | void sphere, kernel panic, root access, quantum split, combo shield (today's epic spells, until the 50 set is built) |
+| Critical | 75 | orange | void sphere, kernel panic, root access, quantum split, frenzy mode (the same, until the 75 set is built) |
+| Meltdown | 100 | gold | the cutscenes in `js/app/combat/cine/` (`Cine.list()`); until those load, Zero Day |
+
+- A tier shows its whole set when it has 5 or fewer, or 5 of them at random, kept in set order. The Superboss leaves binary rain out (Art has no HP to heal there), so its Pulse shows 4. A buff that's already running isn't offered again.
+- Each tier looks and sounds a step bigger than the one below: Surge and up cast with a column of light at you, a ring of glyphs and an anamorphic streak on the first hit (`fx.cast(..., { effect: { tier } })`), and every pick plays a sting that grows with the tier (`sfx.play('sting', tierIndex)`) and a cast layer under the special's own sound (`tierCast`).
+
+### The selector's rules
+
+| Rule | What happens |
+|---|---|
+| Time to choose | 10 seconds (`Combat.Specials.RULES.pickMs`). The bar turns red for the last 3 with a tick each second. When it runs out the pick is skipped and the combo stays |
+| A typo in the cards | Costs nothing: the pause is safe. A letter that doesn't start any name shakes the cards and isn't typed; Backspace works |
+| Esc | Skips. The combo stays, and Esc never opens the page's pause menu while the cards are up |
+| The countdown | 3, 2, 1 at 0.7 s each, then GO; the fight and your special start on GO. It runs after a skip too |
+| No dodging | The pause can't be used to get out of an attack. In the Superboss and Boss Rush the whole fight's clock stops, so everything keeps the time it had left. In the World Boss only your own clock stops: every attack still coming at you gets the length of your pause added (`grace`), a lock-on at you waits with you, and a charged punch that lands on the raid while you choose lands on you after the countdown, as late as it was into your pause |
+| Your buffs | Timed buffs and debuffs stop with you (`me.shift(ms)`) |
+| At 100 | Casting a 100 special plays its cutscene and puts the combo back to 0. Skipping it keeps the combo, and every 25 after (125, 150 ...) offers the 100 set again |
+| World Boss | Only you are paused; the raid fights on. Only a 100 cutscene pauses the whole raid, once per player per phase (see NET.md, `cine`) |
+
+### Engine and page API
+
+```js
+const me = Combat.create({ select: true, ... })    // tiers open the selector instead of spell words
+me.on('select', ev)        // { combo, tier, index (1..5), name, color, cine, spells, cards: [{ id, name, line, dmg, color }] }
+me.pick(word, { shield })  // the special's cast result (as me.cast), or null if it isn't on the cards; no fizzle
+me.skip(reason)            // 'skip' | 'time'; the combo stays
+me.selection()             // the open choice or null
+me.on('selectEnd', e)      // { reason: 'pick' | 'skip' | 'time', spell, tier }
+me.debug.select(n)         // opens the cards for combo n
+me.debug.special(id)       // casts a special as if picked from its tier, with no pause
+
+// the whole pause, the same in every mode (selector.js)
+Combat.Selector.flow({ me, host, pause(on, info), cast(result), cine(result), sfx, note, shield })
+```
+
+A pick's result carries `tier`, the effect with `tier` in it (so the effects dress it up) and the sounds to play: `sound` for the cast and `strike` for each hit. A spell can have a `sel: { hits, cast, strike }` in spells.js that the boss modes use in place of its own hits and sounds, so they can be tuned without moving duels or party runs. Glitch Blade uses it.
+
+Test hooks: `_wb.select(n)`, `_sb.select(n)`, `_rush.select(n)` open the cards; `.spx().type('data spike')` picks; `.special(id)` casts one with no pause.
+
 ## Spells
 
 At combo 10, 25, 50 and then every 25, two or three spell words are offered (two at combo 10). The offer lasts 15 seconds. Typing one in full with no typo casts it, and the rest of the offer goes. A typo while typing it makes it fizzle: the offer stays and the combo drops a floor like any typo. A new combo point replaces an open offer. One spell in each offer is from the highest rarity unlocked, and the words in one offer start with different letters.
@@ -80,7 +130,7 @@ At combo 10, 25, 50 and then every 25, two or three spell words are offered (two
 | safe mode | Common | A hex shield around you stops the next attack that would hit you |
 | binary rain | Common | Heals you: zeros and ones rain down on you and restore a fifth of your HP (30 HP in a duel). Not offered in Superboss, where the streamer has no HP. |
 | echo pulse | Common | Rings carry the damage of your last 8 words to the target again |
-| glitch blade | Common | One huge glitching slash, 70, triple against a firewall |
+| glitch blade | Common | One huge glitching slash, 70, triple against a firewall. As a Surge special (30 Nov 2026): a violet blade builds itself out of pixel blocks beside the target and swings through it, 50, and the cut stays behind as a crack in space (black inside, edges in pixel blocks, the colours split red and cyan, tears across it) that hums, widens, draws in and blows up, 170. Both hits triple against a firewall |
 | cryo lock | Common | An ice cage holds the target. The attack winding up gets 5 more seconds for you to block it. 30 |
 | electro storm | Rare (25) | A storm cloud forms over the target and lightning strikes it 7 times. 7 x 22 |
 | hyper thread | Rare | Your attacks deal double damage for 8 seconds |

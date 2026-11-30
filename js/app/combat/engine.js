@@ -16,6 +16,11 @@
 //   offer. It's picked at random, leaning toward the stronger ones the more accurate you've been
 //   (spellEarned { spell, combo }); the page puts its words into your line and it waits there until you
 //   type it: clean casts it, a typo fizzles it. me.earned() lists the spells waiting.
+//   select: true (World Boss, Superboss, Boss Rush; Gid 30 Nov 2026): reaching combo 10, 25, 50, 75 or 100
+//   opens a choice of that tier's specials instead (Combat.Specials, specials.js). The mode pauses and
+//   shows them (selector.js); me.pick(word) casts one (no fizzle: a typo there just needs retyping),
+//   me.skip(reason) closes it and keeps the combo. Casting a 100 special puts the combo back to 0.
+//   Events: select { combo, tier, name, color, spells, cards }, selectEnd { reason, spell }.
 //   me.status(name), me.consume(name), me.statuses(), me.state(), me.reset(), me.debug
 //   me.on(event, fn)                    events: hit combo tierUp tierDown spellOffer offerEnd spellCast fizzle miss ward guard status perk
 //
@@ -43,6 +48,8 @@ Combat.create = function create(opts = {}) {
   const KEYS = 60, RECENT = 8;
 
   let keys = [], recent = [], statuses = {}, offer = null, lastWordAt = 0, earned = [];
+  const SEL = opts.select && Combat.Specials ? Combat.Specials : null;
+  let pending = null;
 
   function acc() { return keys.length ? keys.reduce((a, b) => a + b, 0) / keys.length : 1; }
   function key(ok) { keys.push(ok ? 1 : 0); if (keys.length > KEYS) keys.shift(); }
@@ -78,7 +85,7 @@ Combat.create = function create(opts = {}) {
 
   // ---------- offers ----------
   function pool(maxRarity) {
-    return Combat.SPELLS().filter(s => s.rarity <= maxRarity && (!allowed || allowed.has(s.id))
+    return Combat.SPELLS().filter(s => s.rarity <= maxRarity && !s.selectOnly && (!allowed || allowed.has(s.id))
       && !(s.effect.status && status(s.effect.status)));
   }
   function makeOffer(n) {
@@ -131,8 +138,44 @@ Combat.create = function create(opts = {}) {
     bus.emit('combo', { ...st, from: r.from, reason });
     if (r.up) bus.emit('tierUp', { tier: r.tier, name: st.name, combo: r.combo });
     if (r.down) bus.emit('tierDown', { tier: r.tier, name: st.name, combo: r.combo, from: r.from, reason });
-    if (r.combo > r.from && offerAt(r.combo)) { if (opts.earn) earnSpell(r.combo); else makeOffer(r.combo); }
+    // a frenzy's double step can pass a point, so every point crossed counts (a debug jump opens none)
+    if (SEL) { if (r.combo > r.from && reason !== 'debug') for (let n = r.from + 1; n <= r.combo; n++) if (SEL.isPoint(n)) { openSelect(n); break; } }
+    else if (r.combo > r.from && offerAt(r.combo)) { if (opts.earn) earnSpell(r.combo); else makeOffer(r.combo); }
     return st;
+  }
+
+  // ---------- the specials selector ----------
+  function openSelect(n) {
+    if (pending) return null;
+    const tier = SEL.tierFor(n);
+    if (!tier) return null;
+    // a buff that's already running isn't offered again
+    const list = SEL.choices(tier, { allowed, rng, skip: s => !!(s.effect.status && !s.hits.length && status(s.effect.status)) });
+    if (!list.length) return null;
+    pending = { combo: n, tier: tier.at, spells: list.map(s => s.id), at: now() };
+    bus.emit('select', { combo: n, tier: tier.at, index: SEL.tierIndex(tier), name: tier.name, color: tier.color, cine: !!tier.cine,
+      spells: list, cards: list.map(SEL.card) });
+    return pending;
+  }
+  function pick(text, { shield = false } = {}) {
+    const s = Combat.spellByWord(text);
+    if (!pending || !s || !pending.spells.includes(s.id)) return null;
+    const p = pending; pending = null;
+    const out = fire(s, shield, true);
+    out.combo = combo.state().combo; out.tier = p.tier;
+    if (s.sel && 'cast' in s.sel) out.sound = s.sel.cast;
+    if (s.sel && 'strike' in s.sel) out.strike = s.sel.strike;
+    out.effect = Object.assign({}, out.effect, { tier: p.tier });   // the effects dress a cast up by its tier
+    bus.emit('selectEnd', { reason: 'pick', spell: s, tier: p.tier });
+    bus.emit('spellCast', out);
+    // a 100 special spends the whole combo (Gid, 30 Nov 2026)
+    if (p.tier >= SEL.TOP.at) { after(combo.break(), 'spent'); out.combo = 0; }
+    return out;
+  }
+  function skip(reason = 'skip') {
+    if (!pending) return;
+    const p = pending; pending = null;
+    bus.emit('selectEnd', { reason, tier: p.tier });
   }
   function slip(reason) {
     // Frenzy (Gid, 28 Nov 2026): one miss ends it
@@ -204,6 +247,14 @@ Combat.create = function create(opts = {}) {
       return { fizzled: true, spell: s };
     }
     if (!fromEarned) closeOffer('cast');
+    const out = fire(s, shield);
+    const st = after(combo.add(), 'cast');
+    out.combo = st.combo;
+    bus.emit('spellCast', out);
+    return out;
+  }
+  // a spell goes off: its statuses start and its hits are worked out
+  function fire(s, shield, sel = false) {
     const e = s.effect;
     if (e.status) start(e.status, e);
     if (e.crits) start('crits', { charges: e.crits, ms: 20000 });
@@ -211,15 +262,12 @@ Combat.create = function create(opts = {}) {
     if (e.debuff === 'freeze') start('frozen-target', { ms: e.ms });
     if (e.cleanse) bus.emit('status', { name: 'cleanse', on: true });
     const sm = statusMult() * (perks ? P.spell(perks) : 1) * teamMult();
-    const hits = Combat.hitsFor(s, { recent }).map(h => {
+    const hits = Combat.hitsFor(s, { recent }, sel).map(h => {
       const d = D.spell(h.power, { acc: acc(), statusMult: sm, vsShield: e.vsShield || 1, shield });
       return { at: h.at, power: h.power, amount: d.amount, mult: d.mult };
     });
     const total = hits.reduce((a, h) => a + h.amount, 0);
-    const st = after(combo.add(), 'cast');
-    const out = { spell: s, hits, total, effect: e, pierce: !!e.pierce || pierce(), combo: st.combo };
-    bus.emit('spellCast', out);
-    return out;
+    return { spell: s, hits, total, effect: e, pierce: !!e.pierce || pierce(), combo: 0, sound: s.id, strike: s.strike };
   }
 
   function tick() {
@@ -227,19 +275,20 @@ Combat.create = function create(opts = {}) {
     if (offer && now() >= offer.until) closeOffer('time');
   }
   function reset() {
-    combo.reset(); keys = []; recent = []; offer = null; earned = [];
+    combo.reset(); keys = []; recent = []; offer = null; earned = []; pending = null;
     for (const k in statuses) end(k);
     statuses = {};
   }
   function state() {
     const c = combo.state();
     const list = Object.keys(statuses).map(status).filter(Boolean);
-    return { ...c, acc: acc(), offer: offer && { ...offer, left: Math.max(0, offer.until - now()) }, statuses: list, mult: statusMult() };
+    return { ...c, acc: acc(), offer: offer && { ...offer, left: Math.max(0, offer.until - now()) }, statuses: list, mult: statusMult(), select: pending && { ...pending } };
   }
 
   return {
     bus, on: bus.on, off: bus.off,
-    key, word, miss, hurt, cast, matchOffer, tick, reset, state,
+    key, word, miss, hurt, cast, matchOffer, tick, reset, state, pick, skip,
+    selection: () => pending && { ...pending },
     status, consume, statuses: () => Object.keys(statuses).map(status).filter(Boolean), start, end,
     // a paused fight moves its timed statuses and the open spell offer on, so a pause doesn't eat them
     shift(ms) { for (const k in statuses) if (statuses[k].until) statuses[k].until += ms; if (offer) offer.until += ms; },
@@ -250,6 +299,10 @@ Combat.create = function create(opts = {}) {
     tiers: combo.tiers,
     debug: {
       setCombo: n => after(combo.set(n), 'debug'),
+      // opens the selector for combo n as if it had just been reached
+      select: n => { combo.set(n); pending = null; return openSelect(n); },
+      // casts a special as if it had just been picked from its tier's cards, with no pause
+      special: id => { const s = Combat.spell(id); if (!s || !SEL) return null; pending = { combo: combo.state().combo, tier: SEL.tierOf(id) || 10, spells: [id], at: now() }; return pick(s.word); },
       offer: ids => { offer = { combo: combo.state().combo, at: now(), until: now() + OFFER_MS, spells: ids }; bus.emit('spellOffer', { ...offer, spells: ids.map(Combat.spell) }); },
     },
   };
