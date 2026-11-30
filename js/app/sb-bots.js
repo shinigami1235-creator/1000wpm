@@ -246,7 +246,8 @@ window.SuperBots = (() => {
       if (sp.look) mv.look = typeof sp.look === 'function' ? sp.look(new V()) : sp.look.clone();
       if (m === 'evade') { bot.dodge(sp.side || 1); if (o.sfx) o.sfx('whoosh', 1.3); }
       if (m === 'hop') { bot.move('leap', { len: mv.len }); if (o.sfx) o.sfx('whoosh', 1.1); }
-      if (m === 'kick') { bot.move('slam', { len: mv.len }); if (o.sfx) o.sfx('whoosh', 1.5); }
+      // a spinning kick: the body whirls into it (the slam's own rise would lift it off the target)
+      if (m === 'kick') { mv.spun = false; if (o.sfx) o.sfx('whoosh', 1.5); }
       if (m === 'leap') { bot.move('leap', { len: mv.len * 0.8 }); bladeTo = sp.blade ?? bladeTo; if (o.sfx) o.sfx('whoosh', 1.2); }
       if (m === 'stab' || m === 'drag' || m === 'flip' || m === 'flick' || m === 'hold') { bladeTo = 1; fin.bp = { hand: [0, 0, 0], dir: [0, 0, 1], k: 1 }; }
       if (m === 'drag') bot.move('pass', { len: mv.len });
@@ -367,7 +368,7 @@ window.SuperBots = (() => {
         // a coil back, then a drive into the target with the whole body, contact, and a bounce off it
         fq.copy(mv.to).sub(fr.set(F.x, mv.toL + bodyH, F.z));
         if (u < 0.22) { const e = sm(u / 0.22); at(F.x - fq.x * 0.08 * e, F.y + 0.5 * e, F.z - fq.z * 0.08 * e); }
-        else if (u < 0.5) { const e = Math.pow((u - 0.22) / 0.28, 1.8); at(F.x + fq.x * (-0.08 + 1.0 * e), F.y + 0.5 + (mv.toL - F.y - 0.5) * e, F.z + fq.z * (-0.08 + 1.0 * e)); trail(1.4); }
+        else if (u < 0.5) { if (!mv.spun) { mv.spun = true; bot && bot.move('spin', { len: mv.len * 0.5 }); } const e = Math.pow((u - 0.22) / 0.28, 1.8); at(F.x + fq.x * (-0.08 + 1.0 * e), F.y + 0.5 + (mv.toL - F.y - 0.5) * e, F.z + fq.z * (-0.08 + 1.0 * e)); trail(1.4); }
         else {
           if (!mv.hit) { mv.hit = true; K.fx.burst(mv.to, 46, '#ffd88a', { speed: 13, g: 8, life: 0.55, size: 0.3 }); K.fx.shock(mv.to, C('#ffb85a'), 0.5, 5, 0.4, { flat: false, face: cam.p, w: 0.15 }); K.fx.light(mv.to, '#ffb85a', 35, 6); if (o.sfx) o.sfx('finTackle'); if (o.onHit) o.onHit('kick'); }
           const e = 1 - Math.pow(1 - (u - 0.5) / 0.5, 3);
@@ -389,7 +390,7 @@ window.SuperBots = (() => {
         else if (u < 0.6) { const e = Math.pow((u - 0.45) / 0.15, 2); at(F.x + (mv.to.x - F.x) * (0.3 + 0.7 * e), F.y + 1.6 + (mv.toL - F.y - 1.6) * e, F.z + (mv.to.z - F.z) * (0.3 + 0.7 * e));
           bpK(P, [-0.15, 0.75, 1.45], [0.35, 0.1, -1], [0.75, 0.65, -0.7], [0.15, 0.05, -1], e); fin.pitch = -0.35 + 0.85 * e; trail(1.6); }
         else { if (!mv.hit) { mv.hit = true; if (o.onHit) o.onHit('stab'); }
-          const e = sm((u - 0.6) / 0.4); at(mv.to.x, mv.toL - 0.25 * e, mv.to.z); bpK(P, [0.75, 0.65, -0.7], [0.15, 0.05, -1], [0.75, 0.65, -0.75], [0.15, 0.05, -1], 1); fin.pitch = 0.5 - 0.15 * e; }
+          const e = sm((u - 0.6) / 0.4); at(mv.to.x, mv.toL - 0.1 * e, mv.to.z); bpK(P, [0.75, 0.65, -0.7], [0.15, 0.05, -1], [0.75, 0.65, -0.75], [0.15, 0.05, -1], 1); fin.pitch = 0.5 - 0.15 * e; }
         face = mv.look ? 'look' : 'boss';
       } else if (m === 'drag' && mv.path) {
         // the run to the tail with the blade dragged behind it through the back, low and at its right side

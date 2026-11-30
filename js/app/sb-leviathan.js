@@ -970,8 +970,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const skullSide = out => out.copy(fin.sw1).add(v5.set(-1.4, 1.5, 0.8));
     const skullTop = out => { out.copy(fin.lie.head).add(v5.set(0, 3.35, 0)); return out; };
     // the dash: from the top of the head down the neck to the middle of the back; the run: from there to the tail
-    const along = (i0, i1) => (u, out) => { const x = i0 + (i1 - i0) * clamp(u, 0, 1), a = Math.min(SEG - 2, Math.floor(x)); segTop(a, out, 1.25); segTop(a + 1, v4, 1.25); return out.lerp(v4, x - a); };
-    const dash = (u, out) => { if (u < 0.3) { skullTop(out); segTop(2, v4, 1.25); return out.lerp(v4, smooth(u / 0.3)); } return along(2, CORE - 1)((u - 0.3) / 0.7, out); };
+    const along = (i0, i1) => (u, out) => { const x = i0 + (i1 - i0) * clamp(u, 0, 1), a = Math.min(SEG - 2, Math.floor(x)); segTop(a, out, 1.6); segTop(a + 1, v4, 1.6); return out.lerp(v4, x - a); };
+    const dash = (u, out) => { if (u < 0.3) { skullTop(out); segTop(2, v4, 1.6); return out.lerp(v4, smooth(u / 0.3)); } return along(2, CORE - 1)((u - 0.3) / 0.7, out); };
     fin.LAND = W([0, B0.y, 1.5]);
     const beats = [
       { at: 0, name: 'rear', cam: 'lvRear', music: 'cue', sfx: 'levRoar', bot: { move: 'rise', len: 0.8 } },
@@ -982,7 +982,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       { at: FT.summon, name: 'summon', cam: 'lvSummon', slow: [0.35, 0.9], bot: { move: 'blade', len: 0.7 } },
       { at: FT.jump, name: 'jump', cam: 'lvJump', bot: { move: 'leap', to: P2(skullTop), peak: 3.2, blade: 1, len: 0.55 } },
       { at: FT.dash, name: 'dash', cam: 'lvRun', sfx: 'whoosh', bot: { move: 'ride', path: dash, len: FT.stab - FT.dash } },
-      { at: FT.stab, name: 'stab', cam: 'lvStab', bot: { move: 'stab', to: P2(o => segTop(CORE, o, 1.0)), look: P2(o => o.copy(q[CORE + 3])), len: 0.75 } },
+      { at: FT.stab, name: 'stab', cam: 'lvStab', bot: { move: 'stab', to: P2(o => segTop(CORE, o, 1.55)), look: P2(o => o.copy(q[CORE + 3])), len: 0.75 } },
       { at: FT.impact, name: 'impact', stop: 140, slow: [0.25, 0.8], shake: 0.8, flash: 0.3, sfx: 'levStab' },
       { at: FT.run, name: 'run', cam: 'lvRun', sfx: ['whoosh', 'levUnzip'], bot: { move: 'drag', path: along(CORE, SEG - 1), len: FT.flip - FT.run } },
       { at: FT.flip, name: 'flip', cam: 'lvFlip', bot: { move: 'flip', to: P2(o => o.copy(fin.LAND)), peak: 6.5, len: FT.land - FT.flip } },
