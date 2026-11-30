@@ -583,7 +583,7 @@ Combat.FX = (() => {
     }
     // a bolt that flies from `from` to to(out) over dur, on an arc, with a tapered trail, then calls onHit
     function comet(from, to, dur, col, w = 1, onHit, o2 = {}) {
-      const e = add({ a: from.clone(), hit: false, arc: o2.arc == null ? 2.5 : o2.arc, side: o2.side || 0, delay: o2.delay || 0 });
+      const e = add({ a: from.clone(), hit: false, arc: o2.arc == null ? 2.5 : o2.arc, side: o2.side || 0, delay: o2.delay || 0, core: o2.core || WHITE });
       const path = (s, out) => { out.lerpVectors(e.a, h0, s); out.y += Math.sin(s * Math.PI) * e.arc; out.x += Math.sin(s * Math.PI) * e.side; return out; };
       e.update = () => {
         to(h0);
@@ -596,10 +596,10 @@ Combat.FX = (() => {
             path(tl + (hd - tl) * i / 8, h3);
             const f = i / 8;
             seg(h2, h3, w * 0.9 * f, col, 0.5 * f);
-            seg(h2, h3, w * 0.28 * f, WHITE, 1.5 * f);
+            seg(h2, h3, w * 0.28 * f, e.core, 1.5 * f);
             h2.copy(h3);
           }
-          flare(h3, col, w * 3.6, 0.05, 1.2, 0.1); flare(h3, WHITE, w * 1.3, 0.04, 1.1, 0.1);
+          flare(h3, col, w * 3.6, 0.05, 1.2, 0.1); flare(h3, e.core, w * 1.3, 0.04, 1.1, 0.1);
           if (!reduce) spawn(h3, _pv.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(2), Math.random() < 0.4 ? WHITE : col, 0.32 * w, 0.35, o2.glyph || G.dot, { drag: 2 });
           return true;
         }
@@ -1486,9 +1486,9 @@ Combat.FX = (() => {
             const top = t3.copy(t2).addScaledVector(UP, b.h * 0.6).clone();
             const side = (b.i % 2 ? 1 : -1) * (1 + 0.4 * b.i) * S, arc = (1.5 + (b.i % 3) * 0.9) * Math.max(0.4, S);
             const aim = out => { P(tg, 'pos', out); out.z += 1 * S; out.x += Math.sin(b.i * 2.3) * 1.4 * S; out.y += Math.cos(b.i * 1.7) * 1.6 * S; return out; };
-            comet(top, aim, FLY, col, 0.9, at => { flare(at, hi, 3 * S, 0.1, 1.2); flare(at, col, 5 * S, 0.2, 0.6); if (!reduce) burst(at, 10, 7 * S, hi, 0.3, 0.4, G.dot, { drag: 3 }); }, { arc, side });
-            comet(top, aim, FLY, deep, 0.6, null, { arc, side, delay: 0.05 });
-            comet(top, aim, FLY, deep, 0.4, null, { arc, side, delay: 0.1 });
+            comet(top, aim, FLY, col, 0.9, at => { flare(at, hi, 2.4 * S, 0.08, 1.1); if (!reduce) { burst(at, 14, 9 * S, col, 0.42, 0.45, G.shard, { drag: 3 }); burst(at, 6, 5 * S, hi, 0.3, 0.3, G.dot, { drag: 3 }); } }, { arc, side, core: hi });
+            comet(top, aim, FLY, deep, 0.6, null, { arc, side, delay: 0.05, core: col });
+            comet(top, aim, FLY, deep, 0.4, null, { arc, side, delay: 0.1, core: col });
             flare(top, hi, 1.4, 0.12, 1.2);
           }
           if (b.fired) continue;
@@ -1878,7 +1878,7 @@ Combat.FX = (() => {
           const c0 = st ? hi : col;
           for (let i = 0; i < N * reach - 1; i++) {
             const s = i / N, s1 = (i + 1) / N;
-            const r0 = R0 * Math.sin(Math.PI * s) * (1 - 0.8 * tight) + 0.1, r1 = R0 * Math.sin(Math.PI * s1) * (1 - 0.8 * tight) + 0.1;
+            const r0 = R0 * 1.4 * Math.pow(s, 0.8) * (1 - s * s) * (1 - 0.8 * tight) + 0.08, r1 = R0 * 1.4 * Math.pow(s1, 0.8) * (1 - s1 * s1) * (1 - 0.8 * tight) + 0.08;
             const f0 = s * 20 - e.t * 16 + st * Math.PI, f1 = s1 * 20 - e.t * 16 + st * Math.PI;
             e.p1.copy(e.a).addScaledVector(e.d, L * s).addScaledVector(e.x, Math.cos(f0) * r0).addScaledVector(e.y, Math.sin(f0) * r0);
             e.p2.copy(e.a).addScaledVector(e.d, L * s1).addScaledVector(e.x, Math.cos(f1) * r1).addScaledVector(e.y, Math.sin(f1) * r1);
@@ -1923,8 +1923,10 @@ Combat.FX = (() => {
           // a buzzing cloud: three sines per packet make a squashed blob, not an orbit
           t2.set(Math.sin(e.t * p.f[0] + p.p[0]) * 6.5 * S, Math.sin(e.t * p.f[1] + p.p[1]) * 3 * S, Math.sin(e.t * p.f[2] + p.p[2]) * 2.6 * S).multiplyScalar(p.r).add(e.sc);
           if (p.dive >= 0) {
-            const u = (e.t - p.dive) / 0.1;
+            const u = (e.t - p.dive) / 0.12;
             p.pos.lerpVectors(p.from, t1, easeIn(u));
+            // the dive: a hard streak from where it left the swarm to where it is, so each one is seen going in
+            seg(p.from, p.pos, 0.12 * S, hi, 1.4 * (1 - u * 0.5)); seg(p.from, p.pos, 0.36 * S, col, 0.5 * (1 - u * 0.5));
             if (u >= 1) {
               p.done = true;
               t3.copy(t1).add(_pv.set(rnd(-1, 1) * S, rnd(-1, 1) * S, 1.2 * S));
@@ -1968,10 +1970,10 @@ Combat.FX = (() => {
           const d = new V().copy(_u).multiplyScalar(Math.cos(a)).addScaledVector(_v, Math.sin(a)).addScaledVector(t2, rnd(-0.35, 0.5)).normalize();
           return { d, len: (k % 3 === 0 ? 17 : k % 3 === 1 ? 11 : 7) * S * rnd(0.85, 1.15), w: (k % 3 === 0 ? 0.75 : 0.5) * S, c: k % 2 ? hi : col };
         });
-        bigFlash(t1, col, 8 * S, 0.9);
+        bigFlash(t1, col, 5 * S, 0.8);
         burst(t1, 70, 22 * S, col, 0.5, 0.9, G.star, { drag: 1.4 });
         burst(t1, 40, 12 * S, EMBER, 0.35, 1.2, G.ember, { drag: 1, grav: 6 });
-        impact(t1, col, 1.6 * S, { shake: 0.7, noRing: true });
+        impact(t1, col, 1.1 * S, { shake: 0.7, noRing: true });
         smoke(t1, 10, deep, 4 * S, 2, { speed: 8 * S, alpha: 0.35, spread: 2 * S });
         P(tg, 'base', t3); decal(t3, col, 16 * S, 1.6, 0.9, 0.4);
         react(tg, 'stagger', h.power);
@@ -2020,7 +2022,7 @@ Combat.FX = (() => {
       const hitAt = e.hits.length ? e.hits[0].at / 1000 : 0.7, A = Math.max(0.05, hitAt - 0.45), B = hitAt + 0.45;
       e.strike = (i, h) => {
         react(tg, 'flash', h.power); P(tg, 'pos', t1); t1.z += S;
-        impact(t1, col, 1 * S, { glyph: G.hash, shake: 0.3, noRing: true });
+        impact(t1, col, 0.6 * S, { glyph: G.hash, shake: 0.3, noRing: true });
         if (!reduce) for (let k = 0; k < 44; k++) {
           t2.copy(t1).add(_pv.set(rnd(-4, 4), rnd(-6, 6), rnd(-1, 1)).multiplyScalar(S));
           t3.copy(e.r).multiplyScalar(rnd(3, 8) * S); t3.y += rnd(-1, 3) * S;
