@@ -4,8 +4,9 @@
 //   a long word, a crit, a set   a heavy move: hammer overhead, spear thrust, a tackle or a spin
 //   a typo or a wrong word   the typer stumbles, and the other side's next word within 1.6 s punishes it with a tackle
 //   both strike at once      a clash: the blades meet in the middle and both are thrown back (both hits still count)
-//   a word finished while the other side's strike is coming   the answer: a guard (the hit lands on the blade), then
-//                            this word's own strike as the counter
+//   a word finished while the other side's strike is coming   the answer: a guard, a parry or a dodge (the hit still
+//                            lands, so the dodge is clipped), then this word's own strike as the counter
+//   the word that ends a round  a heavy finisher at full power (w.finisher)
 //   a spell                  the summon gesture, then the spell's own effect (fire), timed so its hits land on time
 //   a rules block            a parry: the blow is thrown off, no reaction
 //   between strings          the pair circles, backs off, and now and then crosses to the other end of the arena
@@ -24,6 +25,8 @@
     ['flurry', 'slash', 'spin'],
   ];
   const HEAVY = ['overhead', 'thrust', 'tackle', 'spin'];
+  const FINISH = ['overhead', 'uppercut', 'spin', 'tackle'];
+  const ANSWERS = ['guard', 'parry', 'hop', 'backstep', 'sidestep'];
   const SHAPE = tier => (tier >= 3 ? 'lance' : tier >= 2 ? 'disc' : 'bolt');
 
   function create(kit, o = {}) {
@@ -59,7 +62,10 @@
       const incoming = !name && o2.strikes.find(x => x.at > t + 0.06 && x.at < land - 0.05 && !x.guarded && !x.clash);
       if (incoming) {
         incoming.guarded = true;
-        kit.play(side, R(side, s.n, 'g') < 0.5 ? 'guard' : 'parry', { at: incoming.at - t });
+        // a guard, a parry, or a dodge that is clipped anyway (in Clash every unblocked hit lands)
+        const ans = ANSWERS[Math.floor(R(side, s.n, 'g') * ANSWERS.length)];
+        incoming.dodged = ['hop', 'backstep', 'sidestep'].includes(ans);
+        kit.play(side, ans, { at: Math.max(0.08, incoming.at - t - (incoming.dodged ? 0.1 : 0)) });
         // the counter leaves once the guard has taken the blow
         const counter = pickStrike(side, w, r);
         later(incoming.at + 0.02, () => kit.play(side, counter, { at: Math.max(0.1, land - now()), power, onContact: w.onContact }));
@@ -67,6 +73,8 @@
         s.str = null;
         return mine;
       }
+      // the word that ends the round: a heavy finisher at full power
+      if (!name && w.finisher) { name = FINISH[Math.floor(R(side, s.n, 'f') * FINISH.length)]; power = 1; s.str = null; s.pos = 0; }
       if (!name && t < s.open && t - (s.tackleAt || -9) > 3) { name = 'tackle'; s.open = -9; s.tackleAt = t; power = Math.max(power, 0.8); }
       if (!name) name = pickStrike(side, w, r);
       mine.move = name;
@@ -134,6 +142,7 @@
       const s = S[side], t = now(), p = h.power == null ? 0.5 : h.power;
       const x = S[1 - side].strikes.find(y => Math.abs(y.at - t) < 0.2);
       if (x && x.parried) return;
+      if (x && x.dodged) { kit.hurt(side, 'flinch', { power: 0.5 }); return; }
       if (x && x.guarded) { kit.hurt(side, 'guardhit', { power: 0.6 + p * 0.4 }); return; }
       const mv = h.move || (x && x.move) || '';
       const big = t - s.heavyHitAt > 1.4 || s.heavyHitAt == null;

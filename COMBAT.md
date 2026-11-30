@@ -336,11 +336,11 @@ How typing becomes moves (the director):
 | What happened | What plays |
 |---|---|
 | Clean words in a row | A string: each word is the next hit (slash, backslash, then an uppercut, spin or thrust finisher). 3 clean words are a 3-hit combo |
-| A long word (8+ letters), a crit or a finished set | A heavy: hammer overhead, spear thrust, shoulder tackle or spin |
+| A long word (8+ letters), a crit, a finished set or every sixth clean word in a row | A heavy: hammer overhead, spear thrust, shoulder tackle or spin |
 | Words faster than 0.28 s apart | A shot (bolt, volley) so the bot keeps up; about one string in four is shots anyway: bolt at tiers 0-1, disc at 2, lance at 3 and up |
-| A typo or a wrong word | The typer stumbles; the other side's next word within 1.6 s is a tackle |
+| A typo or a wrong word | The typer stumbles (at most once a second); a wrong word or every second typo leaves an opening, and the other side's next word within 1.6 s is a tackle (at most one every 3 s) |
 | Both strike within 0.14 s | A clash: blades meet in the middle, both are thrown back (both hits still count) |
-| A word finished while the other side's strike is coming | A guard or parry as it lands, then this word's own strike as the counter |
+| A word finished while the other side's strike is coming | A guard, a parry or a dodge (hop, backstep, sidestep) as it lands, then this word's own strike as the counter. In Clash every unblocked hit lands, so a dodge is clipped by it |
 | A spell | The summon gesture (rise, a rune circle in front and on the floor), then the spell's own effect leaves as the gesture pushes out, so its hits land on time |
 | The rules block a hit | A parry, no reaction |
 | Between strings | The pair circles, backs off, wanders the floor and now and then crosses to the other end |

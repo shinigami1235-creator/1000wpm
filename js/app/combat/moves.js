@@ -37,6 +37,7 @@
 //   kit.hurt(side, name, { power, from })   a reaction layered over whatever the fighter is doing (it never cancels
 //                                           its own strike, so a slower typist's hits still play out)
 //   kit.summon(side, weapon) / kit.dismiss(side)   'sword' | 'hammer' | 'spear' | 'blades'
+//   kit.stop(side, keepHurt)  end its move now (a KO); keepHurt lets the reaction to the last hit play out
 //   kit.cross(seconds)        both circle round each other to swap ends of the arena
 //   kit.orbit(rate)           circle-strafe: radians a second round the pair's middle (decays back to a slow drift)
 //   kit.range(k)              0 close in, 1 back off (the gap between them when nobody strikes)
@@ -58,7 +59,8 @@
 //
 // ---------- the director (moves/director.js) ----------
 //   const dir = Combat.MovesDirector.create(kit, { seed })   then feed it what the typing did:
-//   dir.word(side, { at, letters, clean, tier, crit, long, set, n })   a word that hits, landing in `at` s
+//   dir.word(side, { at, letters, clean, tier, crit, long, set, finisher, onContact })   a word that hits, landing in `at` s;
+//                                        finisher: it ends the round (a heavy at full power)
 //   dir.typo(side) / dir.miss(side)     a slip: a stumble, and an opening the other side punishes
 //   dir.cast(side, { at, spell, fire })  a spell: the gesture plays, fire() runs when the spell should leave
 //   dir.block(side, { at })              the rules blocked a hit on side (a clean parry)
@@ -478,7 +480,7 @@
 
     return {
       play, hurt, update, cross,
-      stop: side => { const f = F[side]; if (f.act) f.act.done = true; f.act = null; f.hurt = null; }, orbit, range, wander, pose, hurtPose, release, clear,
+      stop: (side, keepHurt) => { const f = F[side]; if (f.act) f.act.done = true; f.act = null; if (!keepHurt) f.hurt = null; }, orbit, range, wander, pose, hurtPose, release, clear,
       summon: (side, w) => { if (FX.summon(side, w)) sfx('summon', 0.7, side); F[side].weapon = w; F[side].idleW = 0; },
       dismiss: side => { const f = F[side]; if (f.weapon) { FX.dismiss(side, f.weapon); f.weapon = null; } },
       frame: () => ({ mid: _mid.addVectors(F[0].pos, F[1].pos).multiplyScalar(0.5), axis: ST.axis, perp: ST.perp, sep: F[0].pos.distanceTo(F[1].pos), theta: ST.th, lift: ST.lift }),

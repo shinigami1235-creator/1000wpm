@@ -1158,11 +1158,11 @@ window.DuelScene = (() => {
       lastTier[to] = tier + (o.crit ? 1 : 0);
       if (muted || f.ko || F[to].ko) { if (onLand) after(T, onLand); return T; }
       const word = String(o.word || '');
-      kdir.word(from, { at: T, tier, crit: !!o.crit, letters: word.length, clean: !o.graze, set: !!o.set,
+      kdir.word(from, { at: T, tier, crit: !!o.crit, letters: word.length, clean: !o.graze, set: !!o.set, finisher: !!o.lethal,
         onContact: hit => { kitLand(to, tier, !!o.crit, col, how, hit); if (onLand) onLand(); } });
       if (how.ward) kdir.block(to);
       csnd('op-attack');
-      if ((tier >= 4 || (o.crit && tier >= 3)) && !warming && !o.noCut) want('strike', { x: from, pri: 2 });
+      if ((tier >= 4 || (o.crit && tier >= 3) || o.lethal) && !warming && !o.noCut) want('strike', { x: from, pri: o.lethal ? 3 : 2 });
       return T;
     }
     // what the hit does on top of the kit's sparks: the rules' tier sound, hit stop, shake, the crowd
@@ -2261,7 +2261,7 @@ window.DuelScene = (() => {
         if (reduce) slowUntil = 0;
       }
       if (f.op) { f.mv.act('knock'); f.landT = 0; if (w.op) { w.won = true; w.mv.release(); } return; }
-      if (kit) { kit.stop(i); kit.dismiss(i); kdir.ko(i); }
+      if (kit) { kit.stop(i, true); kit.dismiss(i); kdir.ko(i); }
       if (f.bf) { f.bf.ko(); f.koLand = t + 0.8; csnd('op-down'); return; }
       if (!reduce && !warming) { slowUntil = clockMs() + 1500; slowK = 0.3; }
       if (f.broken) return;

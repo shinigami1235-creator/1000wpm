@@ -428,7 +428,8 @@ Router.register('duel', (() => {
         pend.set(k, { landed: false, ev: null, at: performance.now() });
         // ward: the target's safe mode will block it, so the choreography plays a parry (the rules still decide)
         const tw = lastState && lastState.sides[1 - ev.side], ward = !!(tw && (tw.statuses || []).some(x => x.name === 'ward'));
-        scene.shot(ev.side, ev.tier, () => landed(k), { color: sideCols[ev.side], word: ev.word, crit: ev.crit, combo: ev.combo, ms: ev.landAt - Net.match.clock(), graze: !ev.crit && !!s && s.acc != null && s.acc < 88, ward });
+        const lethal = !ward && !!tw && tw.hp - (ev.dmg || 0) <= 0;   // the word that ends the round: the choreography plays a finisher
+        scene.shot(ev.side, ev.tier, () => landed(k), { color: sideCols[ev.side], word: ev.word, crit: ev.crit, combo: ev.combo, ms: ev.landAt - Net.match.clock(), graze: !ev.crit && !!s && s.acc != null && s.acc < 88, ward, lethal });
         break;
       }
       case 'hit': {
