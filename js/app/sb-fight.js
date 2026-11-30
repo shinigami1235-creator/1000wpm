@@ -841,7 +841,7 @@ window.SuperFight = (() => {
     // Packet Leviathan: a weak point word shows on the segment facing you for a split second.
     // It lunges (block word), spits packets (send them back) and from phase 2 shows a red decoy.
     leviathan(F) {
-      let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0, pend = null;
+      let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0, pend = null, burId = null, holdCut = 0;
       const DMG = { lunge: 10, breach: 11, sweep: 11, coil: 11, burrow: 11 };
       // the burrow strike (1 Dec 2026): it dives for BURROW_DIVE ms first, and its block word only comes up with the flash
       // under Art's bot, so a fast typist can't block it before the tell and every dial gets the same window to react
@@ -877,7 +877,9 @@ window.SuperFight = (() => {
             F.emit('weakOpen', { id: weak.id, ms });
             nextWeak = at + ms + F.gap([0, 2300, 2000, 1700][F.phase]);
           }
-          if (pend && at >= pend.at) { F.addTarget('block', pend.w, pend.ms, { owner: 'serpent', attack: 'burrow', dmg: pend.dmg }); pend = null; }
+          if (pend && at >= pend.at) { burId = F.addTarget('block', pend.w, pend.ms, { owner: 'serpent', attack: 'burrow', dmg: pend.dmg }).id; pend = null; }
+          // once it is answered (or not) the burst plays out in the game shot: no cutaway for 1.3 s
+          if (burId && !F.targets.some(x => x.id === burId)) { burId = null; holdCut = at + 1300; }
           if (at >= nextLunge && !pend && !F.targets.some(x => x.kind === 'block')) {
             // (29 Nov 2026, Gid: more intensity) it attacks more often and each hit is lighter, so the damage over a
             // fight stays close to before. Phase 1: the strike. Phase 2 on: the breach, the tail sweep and the coil too;
@@ -913,14 +915,14 @@ window.SuperFight = (() => {
             nextSpit = at + F.gap([0, 9000, 8000, 7000][F.phase]);
           }
         },
-        phase() { const at = F.now(); pend = null; dive = 0; nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
+        phase() { const at = F.now(); pend = null; dive = 0; burId = null; nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
         resume() { const at = F.now(); pend = null; nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; },
         spellAt: () => 'seg:front',
         stackAt: () => 'body',
         returnShots() { for (const x of F.targets.filter(x => x.kind === 'packet')) { F.drop(x.id); F.emit('packet', { returned: true, id: x.id, auto: true }); F.deal(30, { src: 'packet', at: 'head' }); } },
         clearAdds() { this.returnShots(); },
         // dive: ms to the burrow strike landing while it is still under, before its word is up (the camera holds off cutaways)
-        snap(at) { return { dive: pend && dive > at ? Math.round(dive - at) : 0 }; },
+        snap(at) { return { dive: pend && dive > at ? Math.round(dive - at) : holdCut > at ? Math.round(holdCut - at) : 0 }; },
       };
     },
   };
