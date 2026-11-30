@@ -238,7 +238,8 @@
     // The bonus is the same table as TypeOpts.FX: damage on that word when it's typed right and clean.
     const FX_BONUS = { crossed: 0.2, drift: 0.2, fog: 0.3, flicker: 0.3, scramble: 0.3, redacted: 0.4, mirror: 0.5, upside: 0.5, vanish: 0.6 };
     const FX_MOVE = { hydra: 'fog', swarm: 'flicker', snake: 'drift', golem: 'crossed', twins: 'mirror' };
-    const litAt = (p, i) => p.marks.some(m => i >= m.pos && i < m.pos + m.n);
+    // lit words keep their own look, and a word under 3 letters (a, I, to) takes no effect
+    const litAt = (p, i) => p.marks.some(m => i >= m.pos && i < m.pos + m.n) || ((p.list && p.list[i % Math.max(1, p.list.length)]) || '').length < 3;
     function fxPick(p) {
       const ids = p.fx_.ids.filter(id => FX_BONUS[id] && id !== p.fxLast);
       const list = ids.length ? ids : p.fx_.ids.filter(id => FX_BONUS[id]);
