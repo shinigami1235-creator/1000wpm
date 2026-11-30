@@ -133,5 +133,16 @@ function eng(extra = {}) { let t = 0; const me = Combat.create({ now: () => t, r
   // perfect with a combo shield on: the shield keeps it
   { const { me } = eng({ rule: 'perfect' }); me.debug.setCombo(42); me.start('cshield', { ms: 5000 }); me.key(false); eq(me.state().combo, 42, 'perfect: combo shield keeps it'); }
 }
+// score by rule (Gid, 1 Dec 2026): Forgiving x0.80 at 90% raw accuracy or less, easing to x0.95 at 100%
+{
+  eq(Combat.ruleScore('forgiving', 0.85), 0.8, 'forgiving 85%'); eq(Combat.ruleScore('forgiving', 90), 0.8, 'forgiving 90% (a percentage)');
+  eq(Combat.ruleScore('forgiving', 0.95), 0.875, 'forgiving 95%'); eq(Combat.ruleScore('forgiving', 1), 0.95, 'forgiving 100%');
+  ok(Combat.ruleScore('forgiving', 1) < Combat.ruleScore('strict', 1), 'a flawless forgiving run stays under strict');
+  eq(Combat.ruleScore('strict', 0.9), 1, 'strict'); eq(Combat.ruleScore('perfect', 0.9), 1.15, 'perfect');
+  // forgiving's tiers count for less (soft): Pulse x1.5 at soft 0.5 deals like x1.25
+  const a = eng({ rule: 'forgiving', soft: 0.5 }).me, b = eng().me;
+  a.debug.setCombo(15); b.debug.setCombo(15);
+  eq(a.word({ letters: 10 }).amount, 13, 'soft 0.5 at Pulse'); eq(b.word({ letters: 10 }).amount, 15, 'strict at Pulse');
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
