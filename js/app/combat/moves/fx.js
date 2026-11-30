@@ -474,7 +474,7 @@
       dot(p, WHITE, 0.5 + power * 0.35, 0.07, 0.8);
       dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 0.9 + power * 0.6, 0.16, 0.7);
       if (camera) ring(p, tmp.subVectors(camera.position, p), col2 ? WHITE : col, 0.5 + power * 0.7, 0.16);
-      if (kind === 'blunt' && power > 1.3) ring(tmp2.copy(p).setY(o.floor || 0).add(tmp.set(0, 0.06, 0)), tmp.set(0, 1, 0), col, 2.6 + power * 1.4, 0.45);
+
     }
 
     function update(dt) { drawWeapons(dt); drawRibbons(dt); drawSparks(dt); drawRings(dt); drawShots(dt); drawSigils(dt); }

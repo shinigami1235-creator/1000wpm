@@ -78,7 +78,8 @@
   const out = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
   const inn = u => Math.pow(clamp(u, 0, 1), 2);
   // p runs 0..1 through the wind-up and 1..2 through the recovery; contact is p = 1
-  const approach = (p, a0 = 0.05, a1 = 0.95, hold = 1.2, back = 0.55) => (p < 1 ? sm(ramp(p, a0, a1)) : 1 - back * sm(ramp(p, hold, 2)));
+  // in to the hit, a beat held there, then back out: strings read as in and out instead of a clinch
+const approach = (p, a0 = 0.05, a1 = 0.95, hold = 1.2, back = 0.55) => (p < 1 ? sm(ramp(p, a0, a1)) : 1 - Math.min(1, back * 1.6) * sm(ramp(p, hold, 2)));
 
   // Blade keys: [p, az, el, fwd, right, up] in the fighter's frame (degrees; az 0 straight ahead, + to its right; el + up).
   // grip offsets are added to the rest grip at its right side. A segment into the contact key accelerates; out of it, eases.
@@ -416,7 +417,7 @@
         FX.impact(hitAt, cols[i], (M.heavy ? 1.4 : 0.8) + a.power * 0.6, dir, M.kind, M.kind === 'clash' ? cols[1 - i] : null);
         if (!M.shot) sfx(M.kind === 'clash' ? 'clang' : M.kind === 'blunt' ? (M.w === 'hammer' ? 'slam' : 'tackle') : M.kind === 'pierce' ? 'stab' : 'cut', 0.6 + a.power * 0.4, i);
         else sfx('shotHit', 0.6 + a.power * 0.4, i);
-        if ((M.w === 'hammer' || a.name === 'tackle') && a.power > 0.75) FX.ring(tmp.copy(g.pos).setY(AR.floor + 0.05), UP, cols[i], 3, 0.4);
+        if ((M.w === 'hammer' || a.name === 'tackle') && a.power > 0.75) FX.ring(tmp.copy(g.pos).setY(AR.floor + 0.05), UP, cols[i], 2.2, 0.35);
         const info = { from: i, move: a.name, power: a.power, at: hitAt, dir, kind: M.kind, last };
         if (o.contact) o.contact(1 - i, info);
         if (last && a.onContact) a.onContact(info);

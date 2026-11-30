@@ -80,7 +80,7 @@
       mine.move = name;
       mine.onContact = w.onContact;
       const isMelee = kit.MOVES[name].range > 0;
-      kit.range(isMelee ? 0.15 : 0.7);
+      kit.range(isMelee ? 0.45 : 0.8);
       kit.play(side, name, { at, power, onContact: w.onContact });
       // the stage between strings: circle away, back off, now and then cross over
       if (s.pos === 0 && s.str === null) betweenStrings(side, r);

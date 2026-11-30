@@ -385,7 +385,7 @@ window.DuelScene = (() => {
       // the camera's side of the arena: it holds still while they circle a little, then follows slowly, so a
       // circle reads as movement and the pair never lines up behind each other for long
       const a1 = Math.atan2(fr.perp.z, fr.perp.x), d1 = wrapA(a1 - camAz), d2 = wrapA(a1 + Math.PI - camAz), rel = Math.abs(d1) < Math.abs(d2) ? d1 : d2;
-      const over = Math.abs(rel) - 0.55;
+      const over = Math.abs(rel) - 0.4;
       if (over > 0 && !reduce) camAz += Math.sign(rel) * Math.min(over, creal * (0.3 + over * 1.8));
       // each bot turns its face a little toward the camera, less while it strikes
       F.forEach((f, i) => {
@@ -2398,12 +2398,12 @@ window.DuelScene = (() => {
       const depth = Math.abs((fp[0].x - fp[1].x) * dx + (fp[0].z - fp[1].z) * dz);
       const x0 = s0 - 2.2, x1 = s1 + 2.2, sc = (x0 + x1) / 2;
       const lift = Math.max(0, top - 4.4), rise = Math.min(1, depth / 6) * 1.5;
-      const D = Math.min(26, fitD(x1 - x0, 5.6 + lift * 1.1 + rise * 0.4, GFOV) + 1.0 + depth * 0.15);
+      const D = Math.min(26, fitD(x1 - x0, 6.1 + lift * 1.1 + rise * 0.4, GFOV) + 1.0 + depth * 0.15);
       const bx = mx + rx * sc, bz = mz + rz * sc;
       out.pos.set(bx + dx * D, 2.7 + D * 0.05 + lift * 0.35 + rise, bz + dz * D);
       // the stands start at 21: the camera stays inside them
       const h = Math.hypot(out.pos.x, out.pos.z); if (h > 19.5) { out.pos.x *= 19.5 / h; out.pos.z *= 19.5 / h; }
-      out.look.set(bx, 2.35 + lift * 0.5 - rise * 0.15, bz);
+      out.look.set(bx, 2.55 + lift * 0.5 - rise * 0.15, bz);
     }
     const shots = {
       game: { fov: GFOV, omega: 3.2, pose(c, out) {
