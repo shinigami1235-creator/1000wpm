@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     page = ctx.new_page(); errs = []; page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(f'http://127.0.0.1:{a.port}/index.html#/superboss/stream/leviathan/typemaster')
     page.wait_for_function('window._sb && _sb.model() && _sb.model().body', timeout=300000)
-    page.add_style_tag(content='.buddy { display: none !important; }')
+    page.add_style_tag(content='.buddy { display: none !important; } .sb-result { display: none !important; }')
     J = page.evaluate
     J("_sb.streamer(true); _sb.start()")
     if a.mode == 'fin':
@@ -59,12 +59,12 @@ with sync_playwright() as pw:
                 time.sleep(0.03)
             page.screenshot(path=f'{a.out}/{name}.png'); print(name, b, flush=True)
         J("_sb.bot(220)")
-        for at, name in [(0.1, 'b5_burst'), (0.22, 'b6_jaws'), (0.45, 'b7_bite'), (1.1, 'b8_over'), (2.3, 'b9_pour')]:
+        for at, name in [(0.12, 'b5_burst'), (0.32, 'b6_jaws'), (0.62, 'b7_bite'), (1.3, 'b8_over'), (2.6, 'b9_pour')]:
             while True:
                 b = J("_sb.model().info().bur")
                 if not b or (b['done'] and b['s'] >= at): break
                 time.sleep(0.03)
-            page.screenshot(path=f'{a.out}/{name}.png'); print(name, b, flush=True)
+            page.screenshot(path=f'{a.out}/{name}.png'); c = J('_sb.arena().scene.cameraAt()'); print(name, b, 'cam', c['shot'], [round(x, 1) for x in c['p']], 'bot', J('_sb.arena().scene.bots().info().p'), flush=True)
             J("_sb.bot(0)")
     open(f'{a.out}/errors.txt', 'w').write('\n'.join(errs) or 'none'); print('errors', errs[:3])
     br.close()

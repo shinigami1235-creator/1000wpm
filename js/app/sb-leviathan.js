@@ -578,6 +578,17 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (Cc[m] <= s) lo = m; else hi = m; }
     return out.copy(P2[lo]).lerp(P2[hi], (s - Cc[lo]) / Math.max(1e-6, Cc[hi] - Cc[lo]));
   }
+  // behind the head the track relaxes a little every frame (each point toward the middle of its neighbours), so the body
+  // cuts the corners the head took instead of following every one; the holes in the floor stay put
+  const trR = new V();
+  function relaxTrack(sMax, dt) {
+    const P2 = TR.p, k = 1 - Math.exp(-dt * 6);
+    for (let it = 0; it < 2; it++) for (let i = 1; i < P2.length - 1 && TR.c[i] < sMax; i++) {
+      if (Math.abs(P2[i].y) < 0.8) continue;
+      trR.copy(P2[i - 1]).add(P2[i + 1]).multiplyScalar(0.5); P2[i].lerp(trR, k);
+    }
+    // (the arc lengths stay as they were, so the head and the beats keyed to them don't jump)
+  }
   const HL = SOCKET.length();   // from the head's middle back to the neck socket
   // the body on the track with the head's middle at s: segment i sits its own length further back along it
   function trackBody(s, out) { let d = s - HL; for (let i = 0; i < SEG; i++) { if (i > 0) d -= segL[i]; trackAt(d, out[i]); } }
@@ -594,9 +605,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     TR.p.length = 0; TR.c.length = 0;
     const body = []; for (let i = SEG - 1; i >= 0; i--) body.push(q[i].clone());
     const H0 = headPos.clone();
+    // the way in: a smooth curve from where the head is, along the way it faces, round and down into the hole (a cubic
+    // with its handles along both ends' directions, so the body behind never has a corner to fold at)
     const hF = new V(0, 0, 1).applyQuaternion(head.quaternion); hF.y = Math.max(-0.3, Math.min(0.3, hF.y)); hF.normalize();
-    a.pts = [...body, H0, H0.clone().addScaledVector(hF, 5),
-      a.Ein.clone().addScaledVector(dIn, -9).setY(clamp(H0.y + 3, 7, 9.5)), a.Ein.clone().addScaledVector(dIn, -3.2).setY(4.2),
+    const A2 = a.Ein.clone().addScaledVector(dIn, -3.5).setY(4.6), tA = a.Ein.clone().sub(A2).normalize();
+    const kk = Math.max(4, H0.distanceTo(A2) * 0.45);
+    const c1 = H0.clone().addScaledVector(hF, kk), c2 = A2.clone().addScaledVector(tA, -kk);
+    const appr = []; for (let k = 1; k <= 6; k++) { const u = k / 6; appr.push(bez4(H0, c1, c2, A2, u, new V())); }
+    a.pts = [...body, H0, ...appr,
       a.Ein.clone().setY(0), a.Ein.clone().addScaledVector(dIn, 2.4).setY(-5.5),
       a.Ein.clone().lerp(a.Eout, 0.5).setY(-8), a.Eout.clone().addScaledVector(dIn, -2.5).setY(-7.5)];
     trackAdd(a.pts, 0);
@@ -616,9 +632,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const bDir = v3.copy(C2).sub(R).normalize().clone();
     a.Bh = headFor(C2, bDir, new V());
     a.R = R;
-    const away = new V(E.x + a.side * 4, 0, E.z - 4);
-    trackAdd([TR.p[n - 2], TR.p[n - 1], E.clone().setY(-2.5), E.clone().setY(1.5), R, a.Bh,
-      a.Bh.clone().add(new V(a.side * 1.5, 7, -5)), away.clone().setY(8), away.clone().add(new V(a.side * 2, -1, -9)), away.clone().add(new V(a.side * 3, -10, -19))], 1);
+    // after the bite it carries on the way it struck, past the bot on its left and down into the sea, then away under it
+    // (no turn back over itself, so the neck never folds)
+    const sx = -1;
+    // up out of the floor and over onto the bot in one arc (a cubic from straight up into the bite's direction)
+    const S0 = E.clone().setY(1.0), kk = Math.max(2.5, a.Bh.distanceTo(S0) * 0.55);
+    const arc = []; for (let k = 1; k <= 5; k++) arc.push(bez4(S0, S0.clone().add(new V(0, kk, 0)), a.Bh.clone().addScaledVector(bDir, -kk), a.Bh, k / 6, new V()));
+    a.R = arc[2].clone();
+    trackAdd([TR.p[n - 2], TR.p[n - 1], E.clone().setY(-2.5), S0, ...arc, a.Bh,
+      C2.clone().add(new V(sx * 5.5, -1.8, 0.5)), C2.clone().add(new V(sx * 9, -5.5, 0.5)), C2.clone().add(new V(sx * 11.5, -9, -5)), C2.clone().add(new V(sx * 12, -9.5, -16)), C2.clone().add(new V(sx * 12, -9.5, -30))], 1);
     // where along it the bite lands (the head's middle at Bh)
     let kb = n, bd = 1e9; for (let k = n; k < TR.p.length; k++) { const d = TR.p[k].distanceTo(a.Bh); if (d < bd) { bd = d; kb = k; } }
     let kr = n; bd = 1e9; for (let k = n; k < kb; k++) { const d = TR.p[k].distanceTo(R); if (d < bd) { bd = d; kr = k; } }
@@ -663,7 +685,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       }
       trackAt(a.sH, target); trackAt(a.sH + 4, look);
       if (!a.inDone && a.sH >= a.sIn) { a.inDone = true; decIn.t0 = t; decIn.end = -1; decIn.at.copy(a.Ein); floorBreak(a.Ein, false, t); sfx('levBurrow'); }
-      if (t - a.t0 > a.len + 1.2) burrowEnd(a, 15);
+      // (the streamer's one-line view can give the word longer than the windup said: it waits under the bot for it)
+      if (t - a.t0 > a.len + 3.5) burrowEnd(a, 15);
       return;
     }
     warnSet(art, 0, t);
@@ -676,37 +699,38 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       return;
     }
     const hit = a.how === 'blockFail', C2 = a.contact;
-    if (s < 0.17) {
+    if (s < 0.2) {
       // up out of the floor head first, jaws wide
-      a.sH = a.sFrom + (a.sR - a.sFrom) * ease(s / 0.17);
+      a.sH = a.sFrom + (a.sR - a.sFrom) * ease(s / 0.2);
       trackAt(a.sH, target); look.copy(target).add(v4.set(0, 12, 0)).add(v3.copy(C2).sub(target).setY(0).multiplyScalar(0.3));
       a.jaw = 1.25; a.eye = 3; a.lure = 3; a.throat = 2.5;
       if (!a.outDone && target.y > -2) { a.outDone = true; decOut.t0 = t; decOut.end = -1; decOut.at.copy(a.Eout); floorBreak(a.Eout, true, t); sfx('levBurrowOut'); }
-    } else if (s < 0.27) {
-      // the top of the burst: it hangs there a beat, jaws wide over the bot
+    } else if (s < 0.45) {
+      // the top of the burst: it hangs there a beat, jaws wide over the bot (Gid: big moments need time to read)
       a.sH = a.sR; target.copy(a.R).add(v4.set(Math.sin(t * 47) * 0.15, Math.sin(s * 30) * 0.2, 0)); look.copy(C2).add(v4.set(0, 1.5, 0));
       a.jaw = 1.3; a.eye = 3; a.lure = 3; a.throat = 3;
-    } else if (s < 0.39) {
-      a.sH = a.sR + (a.sB - a.sR) * easeIn((s - 0.27) / 0.12);
+    } else if (s < 0.57) {
+      a.sH = a.sR + (a.sB - a.sR) * easeIn((s - 0.45) / 0.12);
       trackAt(a.sH, target); look.copy(C2).addScaledVector(v4.copy(C2).sub(a.R).normalize(), 10);
       a.jaw = 1.25; a.eye = 3; a.lure = 3; a.throat = 3;
-    } else if (s < 0.56) {
-      a.sH = a.sB; contact(a, t); target.copy(a.Bh); look.copy(C2).addScaledVector(v4.copy(C2).sub(a.R).normalize(), 10);
+    } else if (s < 0.75) {
+      a.sH = a.sB; contact(a, t); trackAt(a.sB, target); look.copy(C2).addScaledVector(v4.copy(C2).sub(a.R).normalize(), 10);
       if (hit) { target.x += Math.sin(t * 55) * 0.25; tiltV += Math.sin(t * 40) * 2; }
       a.jaw = hit ? 0.05 : 0.5; a.eye = 2.5;
-    } else if (s < 2.0) {
-      // up and over the top, away from the camera, and into the sea; the rest of it pours out of the floor behind
-      const k = (s - 0.56) / 1.44;
+    } else if (s < 2.2) {
+      // on past the bot's left side and down into the sea; the rest of it pours out of the floor after it
+      const k = (s - 0.75) / 1.45;
       a.sH = a.sB + (a.sOut - a.sB) * (k * 0.8 + 0.2 * smooth(k));
       trackAt(a.sH, target); trackAt(a.sH + 5, look);
       a.jaw = 0.45 - 0.2 * k; a.eye = 2;
-      if (!a.fell && target.y < 0.4 && k > 0.4) { a.fell = true; burstWater(v4.copy(target).setY(0), true, t); sfx('splash'); }
+      if (!a.fell && target.y < 0.4 && k > 0.1) { a.fell = true; burstWater(v4.copy(target).setY(0), true, t); sfx('splash'); }
     } else {
       // the tail runs out through both holes after it, on along the track under the sea
-      a.sH = a.sOut + (s - 2.0) * (a.sOut - a.sB) / 1.44;
+      a.sH = a.sOut + (s - 2.2) * (a.sOut - a.sB) / 1.45;
       trackAt(a.sH, target); trackAt(a.sH + 5, look);
-      if (s > 3.6) burrowEnd(a, (a.sOut - a.sB) / 1.44);
+      if (s > 3.8) burrowEnd(a, (a.sOut - a.sB) / 1.45);
     }
+    relaxTrack(a.sH - 9, dt);
     // body dust: where the body goes in and comes out of the floor it throws up grit
     if (Math.random() < dt * 14) K.fx.burst(v3.copy(a.Ein).setY(0.3), 3, DUST, { speed: 4, up: 3, g: 6, life: 0.8, size: 0.5, spread: 1.6, floor: 0.05 });
     if (s > 0.2 && Math.random() < dt * 14) K.fx.burst(v3.copy(a.Eout).setY(0.3), 3, DUST, { speed: 4, up: 3, g: 6, life: 0.8, size: 0.5, spread: 1.6, floor: 0.05 });
@@ -973,8 +997,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const runDir = (c, out) => { let bi = 1, bd = 1e9; for (let i = 1; i < SEG - 1; i++) { const dd2 = c.bot.distanceTo(q[i]); if (dd2 < bd) { bd = dd2; bi = i; } } return out.copy(q[Math.min(SEG - 1, bi + 2)]).sub(q[Math.max(1, bi - 1)]).setY(0).normalize(); };
     const rd = new V(), sd = new V();
     const shots = {
-      lvRear: { fov: 46, omega: 5, pose: (c, o) => { o.pos.copy(c.bot).add(v5.set(1.8, -1.2, 8.5)); clearCam(o.pos); o.look.copy(headPos).setY(headPos.y + 0.5).lerp(c.bot, 0.25); } },
-      lvMiss: { fov: 42, omega: 3, pose: (c, o) => { o.pos.copy(fin.B0).add(v5.set(-10.5, -1.9, 5.5)); o.look.copy(fin.B0).add(v5.set(2.2, 0.5, -2.5)); } },
+      lvRear: { fov: 44, omega: 4, pose: (c, o) => { o.pos.copy(fin.B0).add(v5.set(3.5, 0.8, 16)); clearCam(o.pos); o.look.copy(headPos).lerp(fin.B0, 0.45); } },
+      lvMiss: { fov: 44, omega: 3, pose: (c, o) => { o.pos.copy(fin.B0).add(v5.set(-17, -0.8, 9)); o.look.copy(fin.B0).add(v5.set(2.5, 0.8, -3.5)); } },
       lvSwipe: { fov: 42, omega: 4, pose: (c, o) => { o.pos.copy(fin.B0).add(v5.set(6.5, 0.6, 14)); o.look.copy(fin.B0).add(v5.set(-1.2, 1.0, -3)); } },
       lvCounter: { fov: 40, omega: 5, pose: (c, o) => { o.pos.copy(fin.B0).add(v5.set(-3, -0.6, 11)); o.look.copy(c.bot).lerp(headPos, 0.45); } },
       lvSummon: { fov: 40, omega: 3, pose: (c, o) => { o.pos.copy(c.bot).add(v5.set(3.2, -1.6, 8)); clearCam(o.pos); o.look.copy(c.bot).add(v5.set(-1.5, 0.8, -3)); } },
@@ -1032,7 +1056,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       if (e > FT.chain && !finGone[i] && i > F.chainI - 4) return orC.set('#ff8a3d').multiplyScalar(1.6 + Math.sin(t * 30 + i));
       return null;
     };
-    return { head: L.head, look: L.look, spine: L.spine, gap: L.gap, jaw, eye, lure, throat, roll, heat: e > FT.chain ? 0.7 : e > FT.impact ? 0.45 : 0.3, segC };
+    return { head: L.head, look: L.look, spine: L.spine, gap: L.gap, jaw, eye: Math.min(eye, 2.2), lure: Math.min(lure, 1.6), throat: Math.min(throat, 1.4), roll, heat: e > FT.chain ? 0.7 : e > FT.impact ? 0.45 : 0.3, segC };
   }
   // what happens on each beat; and the moments of contact the bot reports (botHit)
   function finBeat(d, t) {
