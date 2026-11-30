@@ -2436,7 +2436,7 @@ Router.register('boss', (() => {
       hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
       offer: ids => me && me.debug.offer(ids),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
-      select: n => me && me.debug.select(n),
+      select: (n, ids) => me && me.debug.select(n, ids),
       special: id => { const r = me && me.debug.special(id); if (r) runCast(r.spell, r); return !!r; },
       spx: () => spx && spx.sel,
       paused: () => !!selAt,

@@ -145,12 +145,12 @@ Combat.create = function create(opts = {}) {
   }
 
   // ---------- the specials selector ----------
-  function openSelect(n) {
+  function openSelect(n, force) {
     if (pending) return null;
     const tier = SEL.tierFor(n);
     if (!tier) return null;
     // a buff that's already running isn't offered again
-    const list = SEL.choices(tier, { allowed, rng, skip: s => !!(s.effect.status && !s.hits.length && status(s.effect.status)) });
+    const list = force ? force.map(id => Combat.spell(id)).filter(Boolean) : SEL.choices(tier, { allowed, rng, skip: s => !!(s.effect.status && !s.hits.length && status(s.effect.status)) });
     if (!list.length) return null;
     pending = { combo: n, tier: tier.at, spells: list.map(s => s.id), at: now() };
     bus.emit('select', { combo: n, tier: tier.at, index: SEL.tierIndex(tier), name: tier.name, color: tier.color, cine: !!tier.cine,
@@ -300,7 +300,7 @@ Combat.create = function create(opts = {}) {
     debug: {
       setCombo: n => after(combo.set(n), 'debug'),
       // opens the selector for combo n as if it had just been reached
-      select: n => { combo.set(n); pending = null; return openSelect(n); },
+      select: (n, ids) => { combo.set(n); pending = null; return openSelect(n, ids); },
       // casts a special as if it had just been picked from its tier's cards, with no pause
       special: id => { const s = Combat.spell(id); if (!s || !SEL) return null; pending = { combo: combo.state().combo, tier: SEL.tierOf(id) || 10, spells: [id], at: now() }; return pick(s.word); },
       offer: ids => { offer = { combo: combo.state().combo, at: now(), until: now() + OFFER_MS, spells: ids }; bus.emit('spellOffer', { ...offer, spells: ids.map(Combat.spell) }); },

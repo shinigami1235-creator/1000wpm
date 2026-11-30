@@ -779,7 +779,7 @@
       support: (id, buyer) => fight.support(id, buyer || 'nova_k'), combo: n => fight.debug.combo(n), offer: ids => fight.debug.offer(ids), crowd: () => fight.debug.crowd(),
       artHp: n => fight.debug.artHp(n), type: s => { for (const ch of s) fight.char(ch); },
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
-      select: n => fight.me.debug.select(n), spx: () => spx && spx.sel,
+      select: (n, ids) => fight.me.debug.select(n, ids), spx: () => spx && spx.sel,
       special: id => { const r = fight.me.debug.special(id); if (r) fight.pickCast(r); return !!r; },
       pause: on => arena.scene.pause(on), slow: k => arena.scene.slow(k), audio: () => SuperAudio.state(), render: (n, a2, s) => SuperAudio.render(n, a2, s), mix: t => SuperAudio.renderMix(t),
       camera: on => camera(on), streamer: on => streamerMode(on), slot: v => { q('slot').value = v; slot(v); },

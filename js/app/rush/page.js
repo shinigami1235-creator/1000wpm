@@ -1047,7 +1047,7 @@ window.RushPage = (() => {
       top: () => (f ? top() : ''),
       setCombo: n => me && me.debug.setCombo(n),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
-      select: n => me && me.debug.select(n),
+      select: (n, ids) => me && me.debug.select(n, ids),
       special: id => { const r = me && me.debug.special(id); if (r && f) runCast(r.spell, r); return !!r; },
       spx: () => spx && spx.sel,
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },
