@@ -729,7 +729,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       a.sH = a.sB + (a.sOut - a.sB) * (k * 0.8 + 0.2 * smooth(k));
       trackAt(a.sH, target); trackAt(a.sH + 5, look);
       a.jaw = 0.45 - 0.2 * k; a.eye = 2;
-      if (!a.fell && target.y < 0.4 && k > 0.1) { a.fell = true; burstWater(v4.copy(target).setY(0), true, t); sfx('splash'); }
+      if (!a.fell && target.y < 0.4 && k > 0.1) { a.fell = true; burstWater(v4.copy(target).setY(0), false, t); sfx('splash'); }
     } else {
       // the tail runs out through both holes after it, on along the track under the sea
       a.sH = a.sOut + (s - 2.2) * (a.sOut - a.sB) / 1.45;
