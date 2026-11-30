@@ -33,7 +33,11 @@
 //   counter, mite, heal, revive, shield, buff or spell lights up stream words two or more ahead
 //   (state().players[i].marks). Typing those words right does the thing. Bots type extras by name.
 //   run.input(playerId, k, t), run.advance(t), run.state(), run.on(fn), run.result()
-//   players: [{ id, name, role, bot, division?, rank? }]   division and rank: the CTRL perks (CTRL.md)
+//   players: [{ id, name, role, bot, division?, rank?, rule?, fx? }]   division and rank: the CTRL perks (CTRL.md)
+//   rule: the player's combo rule (Combat.RULES, strict if left out). Party is co-op, so each player keeps their
+//   own, with Forgiving's softer tiers (Combat.ruleSoft('party')) the same as the World Boss.
+//   fx: { ids, rate } the word effects the player has on (TypeOpts.fx(), TypeOpts.fxRate()), or null. They're
+//   placed here, seeded, so the bonus damage is checked on this side: state().players[i].fx [{ pos, id, at }]
 //   words(playerId, fight) -> [word]   counters(fight) -> [word]   foeWords(fight) -> [word] (mites, cars; counters if missing)
 //   fights: ['golem', ...] replaces the run's areas (tests)
 //   art: { fight, ms } or null         when Art drops in (simulated now; the server decides later). While he is
@@ -134,7 +138,8 @@
 
     const blank = () => ({ keys: 0, good: 0, words: 0, wrong: 0, typos: 0, chars: 0, dmg: 0, blocks: 0, buffs: 0, bestCombo: 0, spells: [], ms: 0, heals: 0, healed: 0, shields: 0, revives: 0, pops: 0, cuts: 0, downs: 0, taken: 0 });
     const teamK = 1 + Math.max(0, ...o.players.map(p => (root.Combat && root.Combat.Perks && p.division ? root.Combat.Perks.team(p.division, p.rank || 1) : 0)));
-    o.players.forEach((p, i) => P.set(p.id, { ...p, i, handle: H[p.id], hp: cfg.hp, down: false, downUntil: 0, shield: 0, healAt: 0, shieldAt: 0, target: null, stats: blank(), fightStats: [], lit: LIT.has(p.id), marks: [] }));
+    o.players.forEach((p, i) => P.set(p.id, { ...p, fx_: p.fx && p.fx.ids && p.fx.ids.length ? { ids: p.fx.ids.slice(), rate: p.fx.rate || 1 / 25 } : null,
+      fx: undefined, fxRng: root.NetCore.rng(`${o.seed}:fx:${p.id}`), i, handle: H[p.id], hp: cfg.hp, down: false, downUntil: 0, shield: 0, healAt: 0, shieldAt: 0, target: null, stats: blank(), fightStats: [], lit: LIT.has(p.id), marks: [] }));
 
     // ---------- foes ----------
     const alive = () => foes.filter(x => x.alive);
@@ -170,11 +175,13 @@
       // CTRL division perks (js/app/combat/perks.js): each player's own, plus an Architect's bonus for the whole team
       p.eng = Cb().create({ rng: root.NetCore.rng(`${o.seed}:${f}:${p.id}`), now: () => clock,
         perks: p.division ? { division: p.division, rank: p.rank || 1 } : null,
-        targetHp: () => (boss.maxHp ? bossHp() / boss.maxHp : null), teamMult: () => teamK });
+        targetHp: () => (boss.maxHp ? bossHp() / boss.maxHp : null), teamMult: () => teamK,
+        rule: p.rule, soft: Cb().ruleSoft ? Cb().ruleSoft('party', p.rule) : 1 });
       p.eng.on('spellOffer', x => emit({ type: 'offer', id: p.id, spells: x.spells.map(s => s.id), until: x.until, at: clock }));
       p.eng.on('offerEnd', x => emit({ type: 'offerEnd', id: p.id, reason: x.reason, at: clock }));
       p.eng.on('combo', c => { p.stats.bestCombo = Math.max(p.stats.bestCombo, c.combo); });
-      p.ty = root.NetTypist.create({ stream: () => p.list[p.idx % Math.max(1, p.list.length)] || '', extras: () => (p.lit ? [] : extrasFor(p)) });
+      p.fx = []; p.fxFront = 0;
+      p.ty = root.NetTypist.create({ rule: p.rule, stream: () => p.list[p.idx % Math.max(1, p.list.length)] || '', extras: () => (p.lit ? [] : extrasFor(p)) });
     }
 
     // the words a player may type besides the stream, most urgent first
@@ -223,6 +230,44 @@
         const who = x.who ? P.get(x.who) : null;
         p.marks.push({ id: x.id, kind: x.kind, word: x.word, pos: i, n, ok: true,
           label: x.kind === 'spell' ? x.word.toUpperCase() : LIT_LABEL[x.kind] + (who && who !== p ? ' ' + who.handle.toUpperCase() : '') });
+      }
+    }
+    // ---------- word effects (js/app/combat/wordfx.js, COMBAT.md) ----------
+    // An effect lands on a stream word 3 or 4 ahead of the one the player is on and stays until it's sent; never two
+    // within 5 words and never on a lit word. A boss attack brings 2 words of its fight's effect, 12 s apart at most.
+    // The bonus is the same table as TypeOpts.FX: damage on that word when it's typed right and clean.
+    const FX_BONUS = { crossed: 0.2, drift: 0.2, fog: 0.3, flicker: 0.3, scramble: 0.3, redacted: 0.4, mirror: 0.5, upside: 0.5, vanish: 0.6 };
+    const FX_MOVE = { hydra: 'fog', swarm: 'flicker', snake: 'drift', golem: 'crossed', twins: 'mirror' };
+    // lit words keep their own look, and a word under 3 letters (a, I, to) takes no effect
+    const litAt = (p, i) => p.marks.some(m => i >= m.pos && i < m.pos + m.n) || ((p.list && p.list[i % Math.max(1, p.list.length)]) || '').length < 3;
+    function fxPick(p) {
+      const ids = p.fx_.ids.filter(id => FX_BONUS[id] && id !== p.fxLast);
+      const list = ids.length ? ids : p.fx_.ids.filter(id => FX_BONUS[id]);
+      return list.length ? list[Math.floor(p.fxRng() * list.length)] : null;
+    }
+    function fxPut(p, pos, id) { p.fx.push({ pos, id, at: clock }); p.fxLast = id; }
+    function syncFx(p) {
+      if (!p.fx_ || !p.fx) return;
+      if (phase !== 'fight' || p.down) { p.fx = p.fx.filter(x => x.pos >= (p.idx || 0)); return; }
+      p.fx = p.fx.filter(x => x.pos >= p.idx && (x.pos === p.idx || !litAt(p, x.pos)));
+      p.fxFront = Math.max(p.fxFront, p.idx + 3);
+      while (p.fxFront <= p.idx + 4) {
+        const pos = p.fxFront++;
+        if (litAt(p, pos) || p.fx.some(x => Math.abs(x.pos - pos) < 5)) continue;
+        if (p.fxRng() < p.fx_.rate) { const id = fxPick(p); if (id) fxPut(p, pos, id); }
+      }
+    }
+    function fxBurst(kind) {
+      const id = FX_MOVE[kind];
+      if (!id) return;
+      for (const p of P.values()) {
+        if (!p.fx_ || !p.fx || p.down || !p.fx_.ids.includes(id) || clock - (p.fxBurstAt || -1e9) < 12000) continue;
+        let n = 0;
+        for (let pos = p.idx + 3; n < 2 && pos < p.idx + 9; pos++) {
+          if (litAt(p, pos) || p.fx.some(x => x.pos === pos)) continue;
+          fxPut(p, pos, id); n++;
+        }
+        if (n) { p.fxBurstAt = clock; p.fxFront = Math.max(p.fxFront, p.fx.reduce((a, x) => Math.max(a, x.pos), 0) + 1); }
       }
     }
     const healer = p => p.role === 'support' || !has('support');
@@ -288,6 +333,7 @@
       if (boss.kind === 'twins' && alive().length === 1) gap *= 0.75;
       const lead = Math.max(0, Math.min(cfg.lead || 0, gap - windup - 500));
       attack = { id, word, start: clock, show: clock + lead, land: clock + lead + windup, done: false, dmg, target, from: from ? from.id : null };
+      fxBurst(boss.kind);
       emit({ type: 'attack', id, word, start: clock, show: attack.show, land: attack.land, dmg, target, from: attack.from, at: clock });
       if (art) {
         const who = target === 'team' ? 'everyone' : P.get(target).name;
@@ -482,6 +528,9 @@
 
     function onSubmit(p, s, t) {
       const st = p.stats;
+      // the team combo goes by the raw word (no wrong key at all) under every rule, so one player's Forgiving
+      // eases their own combo and not the whole team's (s.raw from NetTypist)
+      if (s.raw === undefined) s = { ...s, raw: s.clean };
       const slip = () => { st.typos++; teamSlip(); };
       if (p.down) {
         // typing while down speeds up the reboot
@@ -521,7 +570,7 @@
         if (!s.ok) { slip(); p.eng.miss('wrong'); emit({ type: 'miss', id: p.id, word: s.word, typed: s.typed, at: t }); return; }
         st.chars += s.word.length + 1; st.words++;
         p.eng.word({ letters: 0, clean: s.clean });
-        if (s.clean) teamClean(p); else slip();
+        if (s.raw !== false) teamClean(p); else slip();
         if (x.kind === 'mite') {
           x.alive = false; st.pops++; recent.set(x.word, t);
           emit({ type: 'foeGone', id: x.id, how: 'pop', by: p.id, at: t });
@@ -538,7 +587,7 @@
         emit({ type: 'aim', id: p.id, foe: x.id, at: t });
         // the name counts as a word aimed at that head
         st.words++; st.chars += s.word.length + 1;
-        if (s.clean) teamClean(p); else slip();
+        if (s.raw !== false) teamClean(p); else slip();
         const w = p.eng.word({ letters: s.letters, clean: s.clean, ms: s.ms });
         damage(p, x, w.amount * ROLES[p.role].mult * dmgMult(), 'word', { tier: w.tier, combo: w.combo });
         return;
@@ -548,7 +597,7 @@
         if (!q) return;
         if (!s.ok) { slip(); return; }
         st.chars += s.word.length + 1;
-        if (s.clean) teamClean(p); else slip();
+        if (s.raw !== false) teamClean(p); else slip();
         if (s.kind === 'revive' && q.down) { st.revives++; up(q, cfg.reviveHp, p.id); }
         else if (s.kind === 'heal' && !q.down && canHeal(p, q)) {
           const add = Math.min(cfg.hp - q.hp, cfg.heal + (q.hp < cfg.hp * 0.35 ? cfg.healLow : 0));
@@ -588,6 +637,8 @@
         }
         return;
       }
+      // a word effect on this stream word, typed right and clean: bonus damage
+      const fx = p.fx ? p.fx.find(x => x.pos === p.idx) : null;
       p.idx++;
       if (!s.ok) {
         // finishing a mite or car word a teammate took a moment ago is not a mistake
@@ -595,12 +646,14 @@
         if (late != null && t - late < 2500) { emit({ type: 'late', id: p.id, word: s.typed, at: t }); return; }
         st.wrong++; p.eng.miss('wrong'); teamSlip(); emit({ type: 'miss', id: p.id, word: s.word, typed: s.typed, at: t }); return;
       }
-      if (!s.clean) slip(); else teamClean(p);
+      if (s.raw === false) slip(); else teamClean(p);
       st.words++; st.chars += s.word.length + 1;
       const w = p.eng.word({ letters: s.letters, clean: s.clean, ms: s.ms });
       const tg = streamTarget(p);
       const k = boss.kind === 'swarm' ? 0.7 : 1;    // the wraith hides behind its mites
-      damage(p, tg, w.amount * ROLES[p.role].mult * dmgMult() * (w.crit ? 1.5 : 1) * k, 'word', { tier: w.tier, crit: w.crit, combo: w.combo });
+      const fxK = fx && s.clean ? 1 + FX_BONUS[fx.id] : 1;
+      if (fxK > 1) st.fxWords = (st.fxWords || 0) + 1;
+      damage(p, tg, w.amount * ROLES[p.role].mult * dmgMult() * (w.crit ? 1.5 : 1) * k * fxK, 'word', { tier: w.tier, crit: w.crit, combo: w.combo, fx: fxK > 1 ? fx.id : undefined });
     }
 
     function advance(t) {
@@ -615,7 +668,7 @@
       }
       clock = Math.max(clock, t);
       if (phase === 'fight') for (const p of P.values()) p.eng.tick();
-      for (const p of P.values()) syncMarks(p);
+      for (const p of P.values()) { syncMarks(p); syncFx(p); }
     }
 
     function input(id, k, t) {
@@ -646,6 +699,7 @@
           shield: !!p.shield, target: p.target, healIn: Math.max(0, p.healAt - clock), shieldIn: Math.max(0, p.shieldAt - clock),
           typed: p.ty ? p.ty.state().typed : '', idx: p.idx || 0,
           marks: p.lit ? p.marks.map(m => ({ id: m.id, kind: m.kind, pos: m.pos, n: m.n, label: m.label })) : [],
+          fx: p.fx ? p.fx.map(x => ({ pos: x.pos, id: x.id, at: x.at })) : [], rule: p.rule || 'strict',
           combo: p.eng ? p.eng.state().combo : 0, tier: p.eng ? p.eng.state().tier : 0, acc: p.eng ? Math.round(p.eng.acc() * 1000) / 10 : 100,
           offer: p.eng && p.eng.offer() ? p.eng.offer().spells.slice() : [], offerUntil: p.eng && p.eng.offer() ? p.eng.offer().until : 0,
           statuses: p.eng ? p.eng.statuses().map(x => x.name) : [],

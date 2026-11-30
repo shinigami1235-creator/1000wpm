@@ -45,6 +45,7 @@ Forgiving is the default for every player (Gid, 1 Dec 2026); Strict and Perfect 
 - World Boss 0.55 (`node tools/net/combo-walk.js`): a raider with 95% clean words who fixes 80% of their typos holds x2.63 against Strict's x2.70 over 300 words. A sloppier typist still gains (x2.42 against x1.79 at 90%) and a cleaner one gives a little back (x2.72 against x3.26 at 97%).
 - Superboss 0.15 (`INLINE=1 RULE=forgiving node tools/superboss/balance.js`; `SOFT=` tries another value): the bot fixes every typo, so Forgiving takes all of its drops away. Fast-bot win times averaged over Hydra Normal, Compiler Typemaster, Leviathan Normal, Hydra Brutal and Hydra Typemaster: Strict 123 s, Forgiving 122 s.
 - Boss Rush 0.8 (`RULE=forgiving node tools/rush/sim.js`): the director adapts on its own; the strong and weak players' rushes took 8,733 s against Strict's 8,758 s in all.
+- Party 0.25 (`RULE=forgiving node tools/net/party-balance.js <difficulty>`, `SOFT=` tries another value): over easy, normal and hard, 172 fights, the mean fight took 105.2 s against Strict's 106.4 s, and the teams won 34 of 36 runs against 32. The team combo counts the raw word (no wrong key at all, `raw` from NetTypist) under every rule, so one player's Forgiving eases only their own combo.
 
 **Score.** `Combat.ruleScore(rule, acc)` scales the run's score, coins and XP (`scoreK` in `WPM.record`, the run score in Boss Rush). Forgiving's share rises with raw accuracy, every wrong key counted even when fixed: x0.80 at 90% or below, easing up (smoothstep) to x0.95 at 100%, so a flawless Forgiving run lands just under Strict.
 
@@ -56,7 +57,7 @@ Worked examples: a Boss Rush run worth 10,000 scores 8,750 on Forgiving at 95%, 
 
 **Ranking.** Each rule ranks on its own: the World Boss and Boss Rush boards have a Forgiving, Strict and Perfect switch and open on your own rule, and every saved run keeps `rule` (runs saved before 1 Dec 2026 count as Strict). The server boards will split the same way.
 
-Duels always play Strict, whatever either player picked: both sides type the same words for each other's HP and the rating moves with the result, so one rule for both is the only fair way. `duel-rules.js` never passes a rule. Party passes none yet either, so party runs are Strict too.
+Duels always play Strict, whatever either player picked: both sides type the same words for each other's HP and the rating moves with the result, so one rule for both is the only fair way. `duel-rules.js` never passes a rule. Party is co-op, so each player keeps their own: `players[i].rule` in `PartyRules.run`, which builds their engine and NetTypist with it (bots play Strict).
 
 Art's combo levels (25 Nov 2026). Each has its own colour, which runs through the shot, the combo box, the word block and the charge gauge; reaching one shows "<NAME> PROTOCOL ACTIVATED".
 
@@ -256,7 +257,7 @@ WordBank.list(theme), WordBank.counts(), WordBank.THEMES
 - `seed` or `rng` makes the pick repeatable. The world boss seeds attack words from the fight so every raider sees the same ones. Unseeded picks avoid the last 400 entries handed out.
 - The score weighs length, rare letters (q, z, x, j, k, v), same-finger and top-to-bottom row reaches on QWERTY, long one-hand runs, Shift, symbols and digits.
 
-`basic` is the 200 most used words in `band1`'s frequency order, the default pool for every fight stack (Art, 30 Nov 2026). Each fight mode draws its own line through `TypeOpts.pick(mode, opts)`, which uses the lists the player turned on in the typing options and splits phrases and drills into their words. Attack words, counter words, spells and boss phrases keep their own themes, so a seeded attack word stays the same for every raider.
+`basic` is 200 everyday words chosen by hand from the first band (1 Dec 2026): the short function words (a, I, is, as, has, us, am) and the verbs, nouns and adjectives a typist meets every day, in our own frequency order. It's the default pool for every fight stack and the typing test (Art, 30 Nov 2026). `MISSING` in wordbank.js adds the common words the generated bands drop to the band of their frequency; of the words `build_common.py` blocks as violent, fight, war, soldier, die, dead and death come back since a school reading list has them, while kill, gun and blood stay out for the young players. Word effects skip words under 3 letters. Each fight mode draws its own line through `TypeOpts.pick(mode, opts)`, which uses the lists the player turned on in the typing options and splits phrases and drills into their words. Attack words, counter words, spells and boss phrases keep their own themes, so a seeded attack word stays the same for every raider.
 
 Counts: 200 basic words, 8000 common words in five bands (1000, 1500, 2000, 2000, 1500), 900 more long words, 294 hard spelling words, 11 themed packs of 173 to 240 words, 201 phrases, 91 punctuation drills, 81 number drills and 95 sentences written for this site.
 
@@ -282,7 +283,8 @@ Counts: 200 basic words, 8000 common words in five bands (1000, 1500, 2000, 2000
 - Boss moves bring bursts of 2 or 3 words, at least 12 s apart. World Boss: the scan line fogs, the code rain scrambles, the memory grab makes words vanish, the segfault makes them drift, the kernel laser flickers them and the overflow punch redacts them; each phase leans the random ones (Corrupted: crossed out and flicker, Memory leak: vanishing and fog, Kernel exposed: scrambled and redacted, Kernel panic: flicker, redacted and scrambled). Superboss: the Hydra's breath fogs, the Compiler's overflow scrambles, its laser flickers and its bomb crosses out, the Leviathan's breach fogs and its sweep makes words drift. Boss Rush: each boss's wind-up brings its own (the Jackpot and the Announcer flicker, Siege and the Brute drift, the Warden fogs, the Colossus, Half-Compiled and Syntax Error scramble, the Kernel King redacts, the Press crosses out).
 - Each landing plays a short quiet sound (`TypeOpts.fxSound`): a hiss for fog, a pen scratch for crossed out, chirps for the glitch ones, a rising tone for the flips and drift, a shimmer for vanishing. A burst plays one.
 - Reduce flashing turns Flicker into a slow fade, and reduced motion holds Drift still at a tilt and drops the landing ring.
-- Duels and party runs have none.
+- Party places them on the rules side (`players[i].fx` in, `state().players[i].fx` out, seeded per player) so a server checks the bonus the same way: 1 word in your chosen rate, at least 5 apart, landing 3 or 4 ahead, off lit words, and each boss attack brings 2 words of its fight's effect at most every 12 s (hydra fog, swarm flicker, snake drift, golem crossed out, twins mirrored). Bots get none.
+- Duels have none.
 
 ## World boss wiring
 

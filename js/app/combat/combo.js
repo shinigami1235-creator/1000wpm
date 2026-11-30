@@ -47,7 +47,7 @@ Combat.ruleOf = r => (Combat.RULES.includes(r) ? r : 'strict');
 Combat.wordClean = (rule, clean, ok) => (rule === 'forgiving' ? !!ok : !!clean && (ok === undefined || !!ok));
 // Forgiving keeps fight times the same as Strict (Gid, 1 Dec 2026): its combo tiers count for less, only the part
 // over x1 (x1.5 becomes 1 + 0.5 * soft). Each mode's number came from its balance tool (COMBAT.md).
-Combat.RULE_SOFT = { forgiving: { boss: 0.55, rush: 0.8, superboss: 0.15 } };
+Combat.RULE_SOFT = { forgiving: { boss: 0.55, rush: 0.8, superboss: 0.15, party: 0.25 } };
 Combat.ruleSoft = (mode, rule) => { const r = Combat.RULE_SOFT[rule]; return r && r[mode] !== undefined ? r[mode] : 1; };
 // The run's score, coins and XP by rule (Gid, 1 Dec 2026). Strict x1, Perfect x1.15. Forgiving rises with raw
 // accuracy (every wrong key, fixed or not): x0.80 at 90% or below, easing up to x0.95 at 100%, so a flawless

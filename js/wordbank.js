@@ -700,6 +700,21 @@ window.WordBank = (() => {
     'suck sucks sucked sucking sucker nude naked sexy sex sexual porn boobs breast breasts nipple drunk').split(' '));
   const teenOk = w => !String(w).toLowerCase().split(/[^a-z]+/).some(x => TEEN_OFF.has(x));
   const BANDS = C ? C.bands.map(b => b.split(' ').filter(teenOk)) : [];
+  // Common words the generated bands miss (Art and Gid, 1 Dec 2026): short function words wordfreq's filter dropped
+  // (one- and two-letter words, "I" with its capital) and everyday words, each put in the band of its frequency.
+  // Of the words build_common.py blocks as violent, fight, war, soldier, die, dead and death come back since a school
+  // reading list has them; kill, gun and blood stay out for the young players.
+  const MISSING = [
+    'a I is as has us am oh rather unit fight war die dead death sat led',
+    'soldier',
+    'insect invent plural verb noun probable govern',
+    'vowel magnet excite',
+    'syllable consonant suffix',
+  ];
+  if (BANDS.length) {
+    const have = new Set(BANDS.flat());
+    MISSING.forEach((s, i) => { if (BANDS[i]) BANDS[i].push(...s.split(' ').filter(w => !have.has(w) && teenOk(w))); });
+  }
   const LONG = C ? C.long.split(' ').filter(teenOk) : [];
   if (!C && window.WORDS) { BANDS.push(window.WORDS.common.filter(teenOk)); LONG.push(...window.WORDS.long.filter(teenOk)); }
 
@@ -754,9 +769,11 @@ window.WordBank = (() => {
     POOLS[name] = { kind, list: out };
     out.forEach(w => seen.add(w));
   }
-  // basic: the 200 most used words, in band1's frequency order. The default pool in every fight
-  // (Art, 30 Nov 2026); the bands and packs below are the extended libraries (js/typeopts.js)
-  if (BANDS[0]) addPool('basic', BANDS[0].slice(0, 200));
+  // basic: 200 everyday words, the default pool in every fight and the typing test (Art, 30 Nov 2026). Chosen by hand
+  // from the first band (1 Dec 2026): the short function words, then common verbs, nouns and adjectives a typist meets
+  // every day, in our own frequency order. The bands and packs below are the extended libraries (js/typeopts.js)
+  const BASIC = W(`the to and of a in for that is you it on with I this was as be are have at he not by but from my or we an your all so his they me if one can will just like about up out what when more do no were who had has their there her which time get would she new people how some them now other our than good only after first him into know see two make over think any then could back these want because go well way most much very where should may here need right work year day before off why take many never us life say world down great through last while man home long look use same both every come part three around between always find help high little old under thing give house place school again next each end must show feel am keep put number name night play few let set group start change live point read mean tell water call head small line order run open face story early hand become problem large move ask late leave turn child plan word hold follow stand seem write eye begin`);
+  addPool('basic', BASIC.filter(teenOk));
   BANDS.forEach((b, i) => addPool('band' + (i + 1), b));
   addPool('long', LONG);
   addPool('hard', HARD);

@@ -28,6 +28,8 @@ window.WordFX = (() => {
     const enabled = () => (window.TypeOpts ? TypeOpts.fx() : []);
     const rate = () => (window.TypeOpts ? TypeOpts.fxRate() : 1 / 25);
     const at = i => items.find(x => x.pos === i);
+    // a, I, an, to: too short for an effect to mean anything
+    const short = w => !w || w.length < 3;
     function pickId() {
       const on = enabled();
       if (!on.length) return null;
@@ -54,7 +56,7 @@ window.WordFX = (() => {
       while (front <= LAND[1]) {
         const i = front++;
         if (i < LAND[0] || i >= base.length || !on.length) continue;
-        if (at(i) || busy(i) || i - last < GAP) continue;
+        if (at(i) || busy(i) || i - last < GAP || short(base[i])) continue;
         if (rng() < rate()) { const id = pickId(); if (id) put(i, id, base); }
       }
     }
@@ -62,7 +64,7 @@ window.WordFX = (() => {
       if (!enabled().includes(id) || now() - lastBurst < BURST_GAP) return 0;
       let got = 0;
       for (let i = LAND[0]; got < n && i < Math.min(base.length, LAND[0] + n + 4); i++) {
-        if (at(i) || busy(i)) continue;
+        if (at(i) || busy(i) || short(base[i])) continue;
         quiet = got > 0; put(i, id, base); got++;   // one sound for the whole burst
       }
       quiet = false;
