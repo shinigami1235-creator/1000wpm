@@ -152,6 +152,8 @@
   function toast(kind, html, ms = 3200) { queue.push({ kind, html, ms }); pump(); }
   function pump() {
     if (!queue.length || next) return;
+    // nothing covers the word line: toasts wait while a fight is on (js/app/game-guard.js) and show after it
+    if (window.GameGuard && GameGuard.active()) { next = setTimeout(() => { next = 0; pump(); }, 1000); return; }
     const max = matchMedia('(max-width: 700px)').matches ? 1 : 2;
     if (box.querySelectorAll('.toast:not(.out)').length >= max) { next = setTimeout(() => { next = 0; pump(); }, 250); return; }
     const { kind, html, ms } = queue.shift();

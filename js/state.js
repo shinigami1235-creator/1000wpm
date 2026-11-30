@@ -166,8 +166,10 @@ window.WPM = (() => {
     // run.coins, when given, replaces the formula (the academy and free typing set their own)
     const base = run.coins !== undefined ? Math.round(run.coins) : Math.round(words / 2 * accF) + (newBest ? 25 : 0);
     // CTRL clearance: +5% from CL-02, +10% from CL-05 (js/app/ops.js)
-    const coins = Math.round(base * (window.Ops ? Ops.coinMult() : 1));
-    const xp = Math.round(words * accF * 2 + (run.wpm || 0) / 4);
+    // run.scoreK: the combo rule's share (Combat.ruleScore: Forgiving x0.80 to x0.95, Perfect x1.15)
+    const rk = run.scoreK > 0 ? run.scoreK : 1;
+    const coins = Math.round(base * (window.Ops ? Ops.coinMult() : 1) * rk);
+    const xp = Math.round((words * accF * 2 + (run.wpm || 0) / 4) * rk);
     save();
     addCoins(coins, 'typing');
     addXP(xp);

@@ -14,6 +14,8 @@
 //                                             (block, assist, dodge, return, add, heal, revive, cover, spell)
 //                                             and runs a timer under it when ms is set; label is a
 //                                             short word shown small over it (BLOCK, HEAL KITE)
+//                                             fx: [fx|null, ...] by index (0 = cur), word effects from
+//                                             js/app/combat/wordfx.js: { id, el, open, oel, settled, glyphs, item }
 //   flow.push(word, typed, ok, threat)        after a word is submitted (threat: true or the tag's kind)
 //   flow.clear()
 //   flow.ahead()                              how many of the next words are already planned: the rest of
@@ -26,32 +28,55 @@
 window.WordFlow = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // a wrong letter carries the key you pressed in data-t, for the typing options' "Show what I typed"
   function letters(word, typed, caret) {
     let s = '';
     for (let i = 0; i < Math.max(word.length, typed.length); i++) {
       const a = typed[i], c = word[i];
       if (a === undefined) s += `<i class="${caret && i === typed.length ? 'at' : ''}">${esc(c)}</i>`;
       else if (c === undefined) s += `<i class="bad extra">${esc(a)}</i>`;
-      else s += `<i class="${a === c ? 'ok' : 'bad'}">${esc(c)}</i>`;
+      else s += a === c ? `<i class="ok">${esc(c)}</i>` : `<i class="bad" data-t="${esc(a === ' ' ? '_' : a)}">${esc(c)}</i>`;
     }
     if (caret && typed.length >= word.length) s += '<i class="at end"></i>';
     return s;
   }
 
+  // word effects: classes and the CSS clocks (negative delays, so a repaint carries on where it was)
+  function fxCls(f, cur, typed) {
+    if (!f) return '';
+    return ` wfx wfx-${f.id}${f.open ? ' wfx-open' : ''}${f.settled ? ' wfx-set' : ''}${cur && typed && f.id === 'vanish' ? ' wfx-go' : ''}`;
+  }
+  function fxVars(f) {
+    if (!f) return '';
+    const go = f.item && f.item.goAt ? performance.now() - f.item.goAt : 0;
+    return `--fxe:-${Math.round(f.el)}ms;--fxo:-${Math.round(f.oel || 0)}ms;--fxv:-${Math.round(go)}ms`;
+  }
+  // a scrambled word: each letter shows a glyph, then turns into itself one after another
+  function scrambled(w, f) {
+    let s = '';
+    for (let k = 0; k < w.length; k++) s += `<i class="sc" style="--k:${k}" data-g="${esc(f.glyphs[k] || '#')}">${esc(w[k])}</i>`;
+    return s;
+  }
+  const badCount = (w, t) => { let n = 0; for (let i = 0; i < t.length; i++) if (t[i] !== w[i]) n++; return n; };
+
   function create(box, { lines = 3 } = {}) {
     let done = [];
-    let last = null, ahead = 6;
+    let last = null, ahead = 6, badCur = '', bad = 0;
     function paint(st) {
-      const { cur, typed = '', mine = true, next = [], pens = null, fog = 0, threat = null, tags = null } = st;
+      const { cur, typed = '', mine = true, next = [], pens = null, fog = 0, threat = null, tags = null, fx = null } = st;
+      const fx0 = fx && fx[0];
+      if (fx0 && fx0.id === 'vanish' && mine && typed && fx0.item && !fx0.item.goAt) fx0.item.goAt = performance.now();
+      const fxOf = i => fx && fx[i];
       const fg = i => (i < fog ? ' fog' : '');
       // the timer and the slashes run as CSS animations started in the past (a negative delay),
       // so a repaint on every key carries on from where they were
       const tg = i => tags && tags[i];
       const th = i => (threat && threat.i === i ? ' threat' : '') + (tg(i) ? ` tag t-${tg(i).kind}${tg(i).first ? ' first' : ''}${tg(i).last ? ' last' : ''}${tg(i).soon ? ' soon' : ''}` : '');
       const thAttr = i => {
-        if (threat && threat.i === i) return ` style="--tw:${Math.round(threat.ms)}ms;--te:-${Math.round(threat.el)}ms"`;
-        const g = tg(i); if (!g) return '';
-        const v = [g.ms ? `--tw:${Math.round(g.ms)}ms;--te:-${Math.round(g.el)}ms` : '', g.color ? `--sc:${g.color}` : ''].filter(Boolean).join(';');
+        const fv = fxVars(fxOf(i));
+        if (threat && threat.i === i) return ` style="--tw:${Math.round(threat.ms)}ms;--te:-${Math.round(threat.el)}ms${fv ? ';' + fv : ''}"`;
+        const g = tg(i);
+        const v = [g && g.ms ? `--tw:${Math.round(g.ms)}ms;--te:-${Math.round(g.el)}ms` : '', g && g.color ? `--sc:${g.color}` : '', fv].filter(Boolean).join(';');
         return v ? ` style="${v}"` : '';
       };
       const lbl = i => (tg(i) && tg(i).label ? `<b class="fw-lbl" aria-hidden="true">${esc(tg(i).label)}</b>` : '');
@@ -60,11 +85,22 @@ window.WordFlow = (() => {
       const pen = i => (pens && pens[i] ? `<em class="fw-pen">${esc(pens[i])}</em>` : '');
       box.innerHTML = `<div class="fw-lines" style="--fw-lines:${lines}">` +
         done.map(d => `<span class="fw done${d.ok ? '' : ' miss'}${d.threat ? ' was-threat' : ''}${typeof d.threat === 'string' ? ' was-' + d.threat : ''}">${letters(d.word, d.typed, false)}</span>`).join('') +
-        `<span class="fw cur${mine ? '' : ' wait'}${pen(0) ? ' pen' : ''}${fg(0)}${th(0)}" aria-current="${mine}"${thAttr(0)}>${pen(0)}${thFx(0)}${letters(cur, mine ? typed : '', mine)}</span>` +
-        next.map((w, i) => pen(i + 1) ? `<span class="fw pen">${pen(i + 1)}<s>${esc(w)}</s></span>` : `<span class="fw${fg(i + 1)}${th(i + 1)}"${thAttr(i + 1)}>${thFx(i + 1)}${esc(w)}</span>`).join('') + '</div>';
+        `<span class="fw cur${mine ? '' : ' wait'}${pen(0) ? ' pen' : ''}${fg(0)}${th(0)}${fxCls(fx0, true, mine && typed)}" aria-current="${mine}"${thAttr(0)}>${pen(0)}${thFx(0)}${letters(cur, mine ? typed : '', mine)}</span>` +
+        next.map((w, i) => {
+          if (pen(i + 1)) return `<span class="fw pen">${pen(i + 1)}<s>${esc(w)}</s></span>`;
+          const f = fxOf(i + 1);
+          const body = f && f.id === 'scramble' && !f.settled ? scrambled(w, f) : esc(w);
+          return `<span class="fw${fg(i + 1)}${th(i + 1)}${fxCls(f)}"${thAttr(i + 1)}>${thFx(i + 1)}${body}</span>`;
+        }).join('') + '</div>';
     }
     function render(st) {
       last = st;
+      // a new wrong letter in the word you're on: the error sound and flash from the typing options
+      const typed = st.typed || '', cw = st.cur || '';
+      const n = st.mine === false ? 0 : badCount(cw, typed);
+      if (cw !== badCur || !typed) { badCur = cw; bad = 0; }
+      if (n > bad && window.TypeOpts) TypeOpts.typo(box);
+      bad = n;
       paint(st);
       // keep the current word on the first two lines: drop the top line once it reaches the third
       for (let guard = 0; guard < 4; guard++) {

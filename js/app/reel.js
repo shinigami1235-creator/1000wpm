@@ -25,9 +25,8 @@ window.ReelPage = (() => {
   const clean = t => (t || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
 
   // words and characters in the chosen text, for the line under the settings
-  // Monkeytype's English 1k, the list Art's reels use; the word bank's first band until it loads
+  // the 1,000 most used English words (the word bank's first band), like the list Art's reels use
   function common1k() {
-    if (window.MONKEYTYPE) return MONKEYTYPE.english_1k;
     try { if (window.WordBank && WordBank.list) { const l = WordBank.list('band1').map(e => typeof e === 'string' ? e : e.text); if (l.length) return l; } } catch (e) { /* fall back */ }
     return ((window.WORDS && WORDS.common) || []).slice(0, 1000);
   }
