@@ -220,7 +220,7 @@ window.SuperBots = (() => {
       path = null; chase = null; mode = 'fin'; weaveQ = null;
       // the viewers' bots fly off so the finisher has the stage to itself
       allies.forEach(leave);
-      if (bot) bodyH = bodyAt(v3).y - M.lift;
+      if (bot) { bot.group.rotation.order = 'YXZ'; bot.group.rotation.x = 0; bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.updateMatrixWorld(true); bodyH = bodyAt(v3).y - M.lift; }
     }
     function finMove(sp) {
       if (!fin) finStart();
@@ -248,6 +248,8 @@ window.SuperBots = (() => {
     function finFrame(dt) {
       const mv = fin.mv;
       let face = 'boss';
+      // (30 Nov 2026) a held frame for storyboard stills: B.finPose(o)
+      if (fin.still) { const S = fin.still; M.p.x = S.p[0]; M.p.z = S.p[2]; M.lift = S.p[1] - bodyH; M.v.set(0, 0, 0); swing = S.swing ?? swing; return 'fixed'; }
       if (!mv) { M.lift += Math.sin(t * 2) * 0.004; return face; }
       const u = clamp((t - mv.t0) / mv.len, 0, 1), m = mv.move;
       const F = mv.from, at = (x, l, z) => { M.v.set((x - M.p.x) / Math.max(dt, 1e-3), 0, (z - M.p.z) / Math.max(dt, 1e-3)); M.p.x = x; M.p.z = z; M.lift = l; };
@@ -375,6 +377,9 @@ window.SuperBots = (() => {
       keyVec(A[1], bH); keyVec(B2[1], v2); bH.lerp(v2, k).multiplyScalar(R);
       keyVec(A[2], bD).normalize(); keyVec(B2[2], v2).normalize();
       bq.setFromUnitVectors(bU, bD); bq2.setFromUnitVectors(bU, v2); bq.slerp(bq2, k);
+      // a pose of its own instead of the swing (fin.bp: { hand: [f, r, u], dir: [f, r, u], k }), and the bot's pitch in a flip
+      if (fin && fin.bp && fin.bp.k > 0) { const P = fin.bp; keyVec(P.hand, v2).multiplyScalar(R); bH.lerp(v2, P.k); keyVec(P.dir, v2).normalize(); bq2.setFromUnitVectors(bU, v2); bq.slerp(bq2, P.k); }
+      if (fin && fin.pitch) { bq2.setFromAxisAngle(v2.copy(right).negate(), fin.pitch); bH.applyQuaternion(bq2); bq.premultiply(bq2); }
       blade.g.position.copy(v3).add(bH);
       // roll the edge into the cut: the flat of the blade faces the bot's side, the edge leads the swing
       blade.g.quaternion.copy(bq);
@@ -729,10 +734,17 @@ window.SuperBots = (() => {
       else if (face === 'to' && fin.mv && fin.mv.to) { yawTo = Math.atan2(fin.mv.to.x - M.p.x, fin.mv.to.z - M.p.z); turnK = 10; }
       else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
       else if (face === 'turn') turnK = 4;
+      else if (face === 'fixed') { yawTo = fin.still.yaw; turnK = 1e3; }
       else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z); turnK = 4; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);
-      if (bot) { bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw; bot.update(dt); }
+      if (bot) {
+        bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw;
+        // a flip turns the bot round its middle, not round its feet
+        const pt = fin ? (fin.pitch || 0) : 0; bot.group.rotation.x = pt;
+        if (pt) { const zf = -bodyH * Math.sin(pt); bot.group.position.x += Math.sin(M.yaw) * zf; bot.group.position.z += Math.cos(M.yaw) * zf; bot.group.position.y += bodyH * (1 - Math.cos(pt)); }
+        bot.update(dt);
+      }
       bladeFrame(dt);
       bodyAt(v2);
       // the camera's subject trails the bot a little, so the frame breathes instead of locking on
@@ -849,6 +861,9 @@ window.SuperBots = (() => {
       finisher: on => { if (on) finStart(); else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
       run: (q = 0.9) => { o.focus(foc); startRun(q); },   // test hook: a run now
       finMove, path: () => (path ? { kind: path.kind, side: path.side, deep: path.deep, capped: !!path.capped, back: path.backAt != null } : null),
+      // a held frame for storyboard stills (30 Nov 2026): { p: [x, y, z] the bot's middle, yaw, swing, blade 0..1, pitch,
+      // bp (a blade pose, see bladeFrame), body: a BotFighter still ('move:duck', 'move:leap', ...) at u }; null lets go
+      finPose: q2 => { if (!q2) { if (fin) fin.still = null; return; } if (!fin) finStart(); fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = bladeK = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5); },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
       info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),

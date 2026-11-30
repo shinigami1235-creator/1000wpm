@@ -842,7 +842,7 @@ window.SuperFight = (() => {
     // It lunges (block word), spits packets (send them back) and from phase 2 shows a red decoy.
     leviathan(F) {
       let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0;
-      const DMG = { lunge: 10, breach: 11, sweep: 11, coil: 11 };
+      const DMG = { lunge: 10, breach: 11, sweep: 11, coil: 11, burrow: 11 };
       return {
         init() { const at = F.now(); nextWeak = at + 1800; nextLunge = at + F.gap(6500); nextSpit = at + F.gap(6500); },
         typed(tg, text, ok) {
@@ -885,7 +885,7 @@ window.SuperFight = (() => {
             if (seq && seq.length) kind = seq.shift();
             const two = p >= 3 && (kind === 'sweep' || kind === 'coil');
             const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
-            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'coil' ? 1000 : 500);
+            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'coil' || kind === 'burrow' ? 1000 : 500);
             F.addTarget('block', w, ms, { owner: 'serpent', attack: kind, dmg: DMG[kind] + (two ? 1 : 0) });
             dive = at + ms;
             F.emit('windup', { kind, ms });

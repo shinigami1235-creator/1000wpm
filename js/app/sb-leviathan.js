@@ -248,6 +248,94 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     transparent: true, depthWrite: false,
   }));
   const boil = new THREE.Mesh(G.own(new THREE.CircleGeometry(1, 48)), boilMat); boil.rotation.x = -Math.PI / 2; boil.visible = false; boil.renderOrder = 2; group.add(boil);
+  // ---------- the burrow strike (30 Nov 2026, Gid): it dives head first through the sea floor, the warning flashes under
+  // Art's bot, and it bursts up under it jaws first. Two decals on the floor: where it went in (a broken hole with
+  // its cracks) and under the bot (the flash, then cracks that run out from the middle, then the hole it bursts from).
+  //   uGrow  how far the cracks have run (0..1)   uFlash the warning strobe (0..1)   uHole the broken middle (0..1)
+  const crackMat = K.own(new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uGrow: { value: 0 }, uFlash: { value: 0 }, uHole: { value: 0 }, uA: { value: 1 }, uSeed: { value: 0 }, uGlow: { value: C('#ff4d5e') }, uHot: { value: C('#ffd2a0') } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT; uniform float uGrow; uniform float uFlash; uniform float uHole; uniform float uA; uniform float uSeed; uniform vec3 uGlow; uniform vec3 uHot; varying vec2 vP;
+      vec2 h22(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p + uSeed) * 43758.5453); }
+      float h11(float x){ return fract(sin(x * 91.7 + uSeed * 3.1) * 43758.5453); }
+      // the distance to the nearest edge between cells: the crack network
+      float edge(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); vec2 o = h22(i + g); float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+        return d2 - d1; }
+      void main(){
+        float r = length(vP), a = atan(vP.y, vP.x);
+        if (r > 1.0) discard;
+        // radial cracks: nine jagged rays from the middle, each its own length
+        float ray = 1.0;
+        for (int k = 0; k < 9; k++) { float ak = float(k) / 9.0 * 6.2832 + h11(float(k)) * 0.6; float len = 0.55 + 0.45 * h11(float(k) + 7.0);
+          float wob = sin(r * 23.0 + float(k) * 4.0) * 0.035 + sin(r * 57.0 + float(k)) * 0.012;
+          float da = abs(mod(a - ak + 3.1416 + wob / max(r, 0.05), 6.2832) - 3.1416) * r;
+          ray = min(ray, da + smoothstep(len * 0.9, len, r / max(uGrow, 0.001)) * 0.2); }
+        float net = edge(vP * 5.5 + vec2(sin(vP.y * 3.0), cos(vP.x * 3.0)) * 0.3);
+        float reach = uGrow * (0.75 + 0.25 * sin(a * 3.0 + uSeed));
+        float inR = 1.0 - smoothstep(reach * 0.85, reach, r);
+        float crack = max(1.0 - smoothstep(0.012, 0.035, ray), (1.0 - smoothstep(0.02, 0.05, net)) * smoothstep(0.15, 0.6, r) * 0.8) * inR;
+        float glowC = max(1.0 - smoothstep(0.0, 0.09, ray), (1.0 - smoothstep(0.0, 0.12, net)) * 0.5) * inR;
+        // the broken middle: a dark hole with a hot, ragged rim
+        float hr = 0.3 * uHole * (1.0 + 0.18 * sin(a * 7.0 + uSeed) + 0.08 * sin(a * 17.0));
+        float hole = 1.0 - smoothstep(hr - 0.03, hr, r);
+        float rim = exp(-pow((r - hr) / 0.05, 2.0)) * step(0.01, uHole);
+        // the warning: a red disc and ring strobing under the bot
+        float ring = exp(-pow((r - 0.86) / 0.05, 2.0)) + exp(-pow((r - 0.55) / 0.035, 2.0)) * 0.6;
+        float disc = (1.0 - smoothstep(0.2, 1.0, r)) * 0.45 + ring;
+        vec3 c = uGlow * (glowC * (0.9 + 0.6 * uFlash) + disc * uFlash * 1.6) + uHot * (crack * 0.7 * (0.6 + 0.4 * sin(uT * 9.0 + r * 12.0)) + rim * 1.4);
+        float dark = max(crack * 0.85, hole);
+        vec3 col = mix(c, vec3(0.0), hole * 0.92);
+        float alpha = clamp(max(dark, max(glowC * 0.55, disc * uFlash * 0.85) + rim), 0.0, 1.0) * uA;
+        gl_FragColor = vec4(col, alpha); }`,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+  }));
+  const crackGeo = G.own(new THREE.CircleGeometry(1, 64));
+  const crackAt = (seed) => { const m = new THREE.Mesh(crackGeo, crackMat.clone()); K.own(m.material); m.material.uniforms.uSeed.value = seed; m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2; group.add(m); return m; };
+  const crackIn = crackAt(1.7), crackOut = crackAt(4.3);
+  // the tell rises off the floor too: under the game shot the floor at Art's spot sits behind the word line, so a column
+  // of red light streaks up round the bot from the cracks and strobes faster as the burst comes
+  const warnMat = K.own(new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: C('#ff3b4e') } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT; uniform float uA; uniform vec3 uC; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){ float col = floor(vUv.x * 40.0); float sp = 0.6 + h(vec2(col, 1.0)) * 0.9;
+        float streak = smoothstep(0.55, 1.0, sin(vUv.y * 9.0 - uT * 7.0 * sp + h(vec2(col, 2.0)) * 6.28) * 0.5 + 0.5) * step(0.45, h(vec2(col, 5.0)));
+        float base = exp(-vUv.y * 5.0);
+        float a = (base * 0.55 + streak * 0.7 * (1.0 - vUv.y)) * uA;
+        gl_FragColor = vec4(uC * a, 1.0); }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  const warn = new THREE.Mesh(G.own(new THREE.CylinderGeometry(2.6, 3.4, 1, 40, 1, true).translate(0, 0.5, 0)), warnMat); warn.visible = false; warn.renderOrder = 5; group.add(warn);
+  function warnSet(at, k, t, h = 7.5) { warn.visible = k > 0.01; if (!warn.visible) return; warn.position.set(at.x, 0.02, at.z); warn.scale.set(1, h, 1); warnMat.uniforms.uA.value = k; warnMat.uniforms.uT.value = t; ctx.lightPool(5, v3.set(at.x, 0, at.z), '#ff4d5e', 1.4 * k); }
+  // rubble: dark chunks of the floor thrown up where it goes in and where it bursts out, falling back into the sea
+  const NRB = 64;
+  const rubMat = K.armor({ color: '#14191d', seam: '#ff4d5e', seamK: 0.5, rim: '#3ee6ff', rimK: 0.25, metal: 0.3, rough: 0.8, scale: 1.2, density: 0.25 });
+  const rubMesh = new THREE.InstancedMesh(G.rock(0.5, 0, 0.3, 1, 0.7, 1.2, 3), rubMat, NRB); rubMesh.frustumCulled = false; rubMesh.count = 0; rubMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(rubMesh);
+  const RB = [];
+  function rubble(at, n, o = {}) {
+    for (let k = 0; k < n; k++) {
+      if (RB.length >= NRB) RB.shift();
+      const a = Math.random() * TAU, sp = (o.speed ?? 9) * rnd(0.4, 1);
+      RB.push({ p: new V(at.x + Math.cos(a) * rnd(0, o.spread ?? 1.5), (at.y ?? 0) + rnd(0, 0.6), at.z + Math.sin(a) * rnd(0, o.spread ?? 1.5)), v: new V(Math.cos(a) * sp * 0.6, rnd(0.6, 1.3) * (o.up ?? 11), Math.sin(a) * sp * 0.6),
+        r: new V(rnd(0, 6), rnd(0, 6), rnd(0, 6)), w: new V(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), s: rnd(0.4, 1.3) * (o.size ?? 1), age: 0 });
+    }
+  }
+  function updRubble(dt) {
+    for (let k = RB.length - 1; k >= 0; k--) {
+      const d = RB[k]; d.age += dt; d.v.y -= 22 * dt; d.p.addScaledVector(d.v, dt); d.r.addScaledVector(d.w, dt);
+      if (d.p.y < -0.4 && d.v.y < 0) { if (Math.random() < 0.3) ripple(d.p, 1.2, 0.6, 0.6); RB.splice(k, 1); }
+    }
+    for (let k = 0; k < RB.length; k++) { const d = RB[k]; tmpO.position.copy(d.p); tmpO.rotation.set(d.r.x, d.r.y, d.r.z); tmpO.scale.setScalar(d.s); tmpO.updateMatrix(); rubMesh.setMatrixAt(k, tmpO.matrix); }
+    rubMesh.count = RB.length; rubMesh.instanceMatrix.needsUpdate = true;
+  }
+  // a crack decal's look at a point: size, cracks, flash, hole, fade
+  function crackSet(m, at, size, grow, flash, hole, a, t) {
+    m.visible = a > 0.01; if (!m.visible) return;
+    m.position.set(at.x, 0.06, at.z); m.scale.setScalar(size);
+    const u = m.material.uniforms; u.uT.value = t; u.uGrow.value = grow; u.uFlash.value = flash; u.uHole.value = hole; u.uA.value = a;
+  }
   let spout = null;   // { t0, at, big }
   function burstWater(at, big, t) {
     spout = { t0: t, at: at.clone().setY(0), big };
@@ -1022,7 +1110,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (!poseO && calm && (hy < 0.6) !== (lastHY < 0.6) && Math.abs(hy - lastHY) > dt * 2) { burstWater(v5.copy(hp).setY(0), false, t); sfx(hy < lastHY ? 'dive' : 'splash'); }
     lastHY = hy;
 
-    updDebris(dt, t);
+    updDebris(dt, t); updRubble(dt);
     // ----- weak point and decoy rigs -----
     rig(weakR, fin && fin.t0 != null ? (fin.e > FL.core - 0.1 && fin.e < FL.unzip ? CORE : -1) : weakI >= 0 ? weakI : finishing && !dead ? 4 : -1, dt, t);
     rig(decoyR, decoyI, dt, t);
@@ -1148,6 +1236,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // segments past the end of the given points carry on the same way, sinking
     for (let i = 1; i < SEG; i++) { const d = i * step; if (d <= total) curve.getPointAt(d / total, q[i]); else { dir.y -= 0.12; dir.normalize(); q[i].copy(q[i - 1]).addScaledVector(dir, step); } }
     if (poseO.weak != null) weakI = poseO.weak;
+    if (poseO.noPackets) for (const [, r] of pk) r.m.visible = false;
     if (poseO.boil) { const [x, z, u] = poseO.boil; boil.visible = true; boilMat.uniforms.uA.value = u; boilMat.uniforms.uT.value = performance.now() / 1000; boil.scale.setScalar(2.5 + u * 3.2); boil.position.set(x, 0.05, z); }
   }
   // test hook: how close the head comes to its own body. The skull's points (in the head's frame, sampled
@@ -1174,6 +1263,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const r2 = a => a.toArray().map(x => +x.toFixed(2));
     return { min: +worst.toFixed(2), seg: at, pt: wp >= 0 ? r2(skullPts[wp]) : null, q: at >= 0 ? [r2(q[at - 1]), r2(q[at])] : null, hp: r2(headPos), back: r2(hBack) };
   }
-  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow }); },
+  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
+    // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
+    body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind }),
     info: () => ({ weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
