@@ -383,7 +383,7 @@ window.DuelScene = (() => {
       // circle reads as movement and the pair never lines up behind each other for long
       const a1 = Math.atan2(fr.perp.z, fr.perp.x), d1 = wrapA(a1 - camAz), d2 = wrapA(a1 + Math.PI - camAz), rel = Math.abs(d1) < Math.abs(d2) ? d1 : d2;
       const over = Math.abs(rel) - 0.55;
-      if (over > 0 && !reduce) camAz += Math.sign(rel) * Math.min(over, creal * (0.2 + over * 0.7));
+      if (over > 0 && !reduce) camAz += Math.sign(rel) * Math.min(over, creal * (0.3 + over * 1.8));
       // each bot turns its face a little toward the camera, less while it strikes
       F.forEach((f, i) => {
         const p = f.bf.group.position, c = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);

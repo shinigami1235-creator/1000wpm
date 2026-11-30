@@ -127,7 +127,7 @@
       const set = {};
       for (const k in WEAPONS) {
         const W = WEAPONS[k], n = W.twin ? 2 : 1, parts = [];
-        const metalMat = own(dissolve(new THREE.MeshStandardMaterial({ color: '#c3ccd3', metalness: 0.25, roughness: 0.4, emissive: col.clone().multiplyScalar(0.06) }), col.clone().lerp(WHITE, 0.4), false));
+        const metalMat = own(dissolve(new THREE.MeshStandardMaterial({ color: '#a3aeb6', metalness: 0.4, roughness: 0.38, emissive: col.clone().multiplyScalar(0.06) }), col.clone().lerp(WHITE, 0.4), false));
         const edgeMat = own(dissolve(new THREE.MeshBasicMaterial({ color: col.clone().lerp(WHITE, 0.35).multiplyScalar(1.25), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), col.clone().lerp(WHITE, 0.5), true));
         for (let j = 0; j < n; j++) {
           const g = new THREE.Group(); g.visible = false;
@@ -145,7 +145,7 @@
       g.position.copy(grip);
       qt.setFromUnitVectors(tmp.set(0, 1, 0), dir);
       if (roll) g.quaternion.setFromAxisAngle(dir, roll).multiply(qt); else g.quaternion.copy(qt);
-      w.base[j].copy(grip).addScaledVector(dir, w.W.len * 0.7);
+      w.base[j].copy(grip).addScaledVector(dir, w.W.len * 0.8);
       w.tip[j].copy(grip).addScaledVector(dir, w.W.len);
     }
     // summon: it materialises hilt to tip in about 0.16 s; dismiss: it dissolves tip to hilt in 0.3 s
@@ -154,7 +154,7 @@
       for (const k in set) if (k !== kind && set[k].state !== 'off') dismiss(side, k, true);
       const w = set[kind];
       if (w.state === 'on' || w.state === 'in') return false;
-      w.state = 'in'; w.t = 0; w.parts.forEach(g => { g.visible = true; });
+      w.state = 'in'; w.t = 0; w.flare = null; w.parts.forEach(g => { g.visible = true; });
       w.mats.forEach(m => { m.userData.u.uDir.value = 1; m.userData.u.uCut.value = -0.6; });
       return true;
     }
@@ -171,9 +171,15 @@
         w.t += dt;
         const L = w.W.len + 0.4;
         if (w.state === 'in') {
-          const u = clamp(w.t / 0.16, 0, 1);
+          const u = clamp(w.t / 0.24, 0, 1);
           w.mats.forEach(m => { m.userData.u.uCut.value = -0.5 + u * (L + 0.6); });
-          if (Math.random() < dt * 90) for (const g of w.parts) spark(tmp.copy(g.position).addScaledVector(tmp2.set(0, 1, 0).applyQuaternion(g.quaternion), u * w.W.len), w.mats[1].color, 1.6, 0.25, 0.4);
+          for (const g of w.parts) {
+            const cutAt = tmp3.copy(g.position).addScaledVector(tmp2.set(0, 1, 0).applyQuaternion(g.quaternion), clamp(-0.5 + u * (L + 0.6), 0, w.W.len));
+            if (!w.flare) { w.flare = dot(g.position, w.mats[1].color.clone().lerp(WHITE, 0.5), 2.6, 0.32, 0.8); ring(g.position, camera ? tmp.subVectors(camera.position, g.position) : tmp.set(0, 0, 1), w.mats[1].color, 1.6, 0.3); }
+            if (Math.random() < dt * 40) dot(cutAt, w.mats[1].color.clone().lerp(WHITE, 0.6), 0.9, 0.12, 0.6);
+          }
+          if (u >= 1) w.flare = null;
+          if (Math.random() < dt * 140) for (const g of w.parts) spark(tmp.copy(g.position).addScaledVector(tmp2.set(0, 1, 0).applyQuaternion(g.quaternion), u * w.W.len), w.mats[1].color, 1.6, 0.25, 0.4);
           if (u >= 1) w.state = 'on';
         } else if (w.state === 'out') {
           const u = clamp(w.t / 0.3, 0, 1);
@@ -235,9 +241,9 @@
           }
           // the edge (b, the tip) burns white-hot, the inside of the arc stays in the colour
           // a swing arc: the colour deep inside, white-hot along the tip's path, bright enough to bloom
-          const hot = R.flat ? 0.5 : 0, B = R.flat ? 1 : 1.5;
-          rCol[c] = (R.col.r * (1 - hot) + hot) * k * B; rCol[c + 1] = (R.col.g * (1 - hot) + hot) * k * B; rCol[c + 2] = (R.col.b * (1 - hot) + hot) * k * B; rCol[c + 3] = k * (R.flat ? 1 : 0.35);
-          const e = R.flat ? 0.5 : 0.4, B2 = R.flat ? 1.4 : 2.4;
+          const hot = R.flat ? 0.5 : 0, B = R.flat ? 1 : 1.6;
+          rCol[c] = (R.col.r * (1 - hot) + hot) * k * B; rCol[c + 1] = (R.col.g * (1 - hot) + hot) * k * B; rCol[c + 2] = (R.col.b * (1 - hot) + hot) * k * B; rCol[c + 3] = k * (R.flat ? 1 : 0.7);
+          const e = R.flat ? 0.5 : 0.3, B2 = R.flat ? 1.4 : 2.0;
           rCol[c + 4] = (R.col.r * (1 - e) + e) * k * B2; rCol[c + 5] = (R.col.g * (1 - e) + e) * k * B2; rCol[c + 6] = (R.col.b * (1 - e) + e) * k * B2; rCol[c + 7] = Math.min(1, k);
         }
       }
@@ -339,7 +345,7 @@
     }
 
     // ---------- shots: bolt, disc, lance (instanced), each with a halo dot and a tail ribbon ----------
-    const boltGeo = own(new THREE.OctahedronGeometry(1, 0)); boltGeo.scale(0.16, 0.16, 0.85);
+    const boltGeo = own(new THREE.OctahedronGeometry(1, 0)); boltGeo.scale(0.24, 0.24, 0.7);
     // the disc: a toothed ring blade
     const discGeo = (() => {
       const sh = new THREE.Shape(), N = 10;
@@ -369,6 +375,7 @@
       P.halo = null; P.tail = null;
       return P;
     }
+    const _up = new V();
     const bez = (out, a, c, b, u) => { const v = 1 - u; return out.set(v * v * a.x + 2 * v * u * c.x + u * u * b.x, v * v * a.y + 2 * v * u * c.y + u * u * b.y, v * v * a.z + 2 * v * u * c.z + u * u * b.z); };
     function drawShots(dt) {
       for (const k in SHAPES) {
@@ -380,8 +387,8 @@
           if (P.t < 0) { sh.mesh.setMatrixAt(i, m4.makeScale(0, 0, 0)); continue; }
           if (!P.tail) {
             const PP = P;
-            P.tail = ribbon(P.col, out => { out.copy(PP.p); return PP.on; }, { flat: true, w: (k === 'lance' ? 0.5 : k === 'disc' ? 0.7 : 0.34) * P.size, life: k === 'lance' ? 0.16 : 0.12, k: 1.2 });
-            P.halo = dot(P.p, P.col.clone().lerp(WHITE, 0.25), (k === 'disc' ? 1.9 : k === 'lance' ? 1.6 : 1.1) * P.size, P.dur + 0.05, 0, null, out => out.copy(PP.p));
+            P.tail = ribbon(P.col, out => { out.copy(PP.p); return PP.on; }, { flat: true, w: (k === 'lance' ? 0.4 : k === 'disc' ? 0.35 : 0.3) * P.size, life: k === 'lance' ? 0.09 : 0.06, k: 0.9 });
+            P.halo = dot(P.p, P.col.clone().lerp(WHITE, 0.25), (k === 'disc' ? 1.5 : k === 'lance' ? 1.3 : 1.0) * P.size, P.dur + 0.05, 0, null, out => out.copy(PP.p));
           }
           if (P.to) P.to(P.b);
           const u = clamp(P.t / P.dur, 0, 1), e = k === 'lance' ? u * u * (0.6 + 0.4 * u) : u;
@@ -391,7 +398,9 @@
           if (k === 'disc') {
             // flies nearly flat, spinning hard about its own axis
             P.spin += dt * 26;
-            qt.setFromUnitVectors(tmp2.set(0, 0, 1), tmp3.set(0, 1, 0).addScaledVector(tmp, 0.35).normalize());
+            // its face turned toward the camera, so it reads as a disc and never as a line
+            if (camera) tmp3.subVectors(camera.position, P.p).normalize().multiplyScalar(0.9).add(_up.set(0, 0.5, 0)).addScaledVector(tmp, 0.2).normalize(); else tmp3.set(0, 1, 0);
+            qt.setFromUnitVectors(tmp2.set(0, 0, 1), tmp3);
             qt.multiply(new THREE.Quaternion().setFromAxisAngle(tmp2.set(0, 0, 1), P.spin));
           } else qt.setFromUnitVectors(tmp2.set(0, 0, 1), tmp);
           const s = P.size * (k === 'bolt' ? 1 + 0.3 * Math.sin(P.t * 60) : 1) * Math.min(1, u * 6 + 0.3);
@@ -434,7 +443,7 @@
         S.front.visible = S.floor.visible = fade > 0;
         S.front.position.copy(S.at); S.front.lookAt(tmp.copy(S.at).add(S.dir)); S.front.rotateZ(S.t * 2.2);
         S.front.scale.setScalar(0.4 + 2.1 * grow * (1 + 0.25 * Math.max(0, u - 1)));
-        S.front.material.color.copy(S.col).lerp(WHITE, 0.2).multiplyScalar(1.6 * fade);
+        S.front.material.color.copy(S.col).lerp(WHITE, 0.3).multiplyScalar(2.4 * fade);
         S.floor.position.copy(S.foot); S.floor.position.y += 0.03; S.floor.rotation.set(-Math.PI / 2, 0, -S.t * 1.4);
         S.floor.scale.setScalar(0.6 + 3.2 * grow);
         S.floor.material.color.copy(S.col).multiplyScalar(1.1 * fade);
@@ -447,8 +456,8 @@
       const n = Math.round((q ? 14 : 7) * (0.6 + power));
       for (let i = 0; i < n; i++) spark(p, i % 3 === 0 ? WHITE : col, 5 + power * 4, 0.05, 0.4 + power * 0.1, dir, kind === 'pierce' ? 0.5 : 1.1);
       if (col2) for (let i = 0; i < n; i++) spark(p, col2, 5 + power * 4, 0.05, 0.45, dir ? tmp.copy(dir).negate() : null, 1.1);
-      dot(p, WHITE, 1.2 + power * 1.0, 0.09, 0.8);
-      dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 2.4 + power * 1.8, 0.22, 0.6);
+      dot(p, WHITE, 0.7 + power * 0.5, 0.08, 0.8);
+      dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 1.4 + power * 1.0, 0.2, 0.7);
       if (camera) ring(p, tmp.subVectors(camera.position, p), col2 ? WHITE : col, 0.5 + power * 0.7, 0.16);
       if (kind === 'blunt' || power > 1.2) ring(tmp2.copy(p).setY(o.floor || 0).add(tmp.set(0, 0.06, 0)), tmp.set(0, 1, 0), col, 2.6 + power * 1.4, 0.45);
     }

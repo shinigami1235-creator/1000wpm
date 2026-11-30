@@ -146,7 +146,7 @@
       path(p, T, o) { T.l = o.mirror * 1.7 * env(p, 0, 0.7, 2); T.y = 0.25 * Math.sin(Math.PI * ramp(p, 0, 1.2)); },
       body(p, P, o) { const s = env(p, 0, 0.6, 2); P.roll += o.mirror * 0.45 * s; P.sq -= 0.08 * env(p, 0, 0.3, 0.8); } },
     roll: { wind: 0.14, rec: 0.3, w: undefined, range: 0, kind: null,
-      path(p, T, o) { T.l = o.mirror * 2.3 * env(p, 0, 0.9, 2); T.y = -0.2 * env(p, 0, 0.6, 1.6); },
+      path(p, T, o) { T.l = o.mirror * 2.3 * env(p, 0, 0.9, 2); T.back = 0.9 * env(p, 0, 0.8, 2); T.y = 0.5 * Math.sin(Math.PI * ramp(p, 0, 1.6)); },
       body(p, P, o) { P.spin += o.mirror * TAU * sm(ramp(p, 0, 1.5)); P.sq -= 0.12 * env(p, 0, 0.5, 1.6); } },
     backstep: { wind: 0.12, rec: 0.24, w: undefined, range: 0, kind: null,
       path(p, T) { T.back = 1.4 * env(p, 0, 0.8, 2); T.y = 0.3 * Math.sin(Math.PI * ramp(p, 0, 1.3)); },
@@ -356,9 +356,11 @@
       ST.lift = Math.max(...F.map(f => f.off.y));
       // a streak behind a fighter moving fast (a dash, a tackle, a roll, the pair crossing over)
       for (let i = 0; i < F.length; i++) {
-        const f = F[i], fast = f.vel.lengthSq() > 30 && f.frozen == null;
-        if (fast && !f.streak) { const ff = f; f.streak = FX.ribbon(cols[i], A2 => { chestOf(ff.i, A2).addScaledVector(ff.vel, -0.07); return true; }, { flat: true, w: 0.9, life: 0.2, k: 0.4 }); f.slowFor = 0; }
-        else if (f.streak && !fast) { f.slowFor = (f.slowFor || 0) + dt; if (f.slowFor > 0.06) { f.streak.feed = null; f.streak = null; } }
+        const f = F[i], fast = f.vel.lengthSq() > 16 && f.frozen == null;
+        // and a skid of light on the floor under it, so a circle or a dash leaves its path
+        if (fast && !f.streak) { const ff = f; f.streak = FX.ribbon(cols[i], A2 => { chestOf(ff.i, A2).addScaledVector(ff.vel, -0.07); return true; }, { flat: true, w: 0.9, life: 0.2, k: 0.4 });
+          f.skid = FX.ribbon(cols[i], A2 => { A2.copy(ff.A.root.position); A2.y = AR.floor + 0.06; return true; }, { flat: true, w: 0.45, life: 0.55, k: 0.7 }); f.slowFor = 0; }
+        else if (f.streak && !fast) { f.slowFor = (f.slowFor || 0) + dt; if (f.slowFor > 0.06) { f.streak.feed = null; f.streak = null; if (f.skid) { f.skid.feed = null; f.skid = null; } } }
         else if (fast) f.slowFor = 0;
       }
       // the weapons ride on each fighter
@@ -372,7 +374,12 @@
       if (M.swing && p >= M.swing[0] && !a.sounded.swing) { a.sounded.swing = 1; sfx(M.w === 'hammer' ? 'swingHeavy' : M.w === 'spear' ? 'thrust' : M.w === 'blades' ? 'flurry' : 'swing', 0.5 + a.power * 0.5, i); }
       if (!M.swing && !M.shot && !M.cast && p > 0.05 && !a.sounded.go) { a.sounded.go = 1; const n = { tackle: 'charge', dash: 'dash', sidestep: 'dodge', roll: 'roll', backstep: 'dodge', duck: 'dodge', hop: 'hop', stumble: 'stumble', guard: 'brace' }[a.name]; if (n) sfx(n, 0.6, i); }
       if (M.cast && p > 0.02 && !a.sounded.go) { a.sounded.go = 1; sfx('gesture', 0.8, i); }
-      if (M.cast) FX.moveSigil(i, tmp.copy(chestOf(i, tmp3)).addScaledVector(fw[i], 1.3), fw[i], f.A.root.position);
+      if (M.cast) {
+        // the rune circle faces its target, turned partway to the camera so it never shows edge-on
+        const face = tmp2.copy(fw[i]); if (o.camera) face.add(tmp3.subVectors(o.camera.position, f.A.root.position).setY(0).normalize().multiplyScalar(1.1)).normalize();
+        const at3 = tmp.copy(chestOf(i, tmp3)).addScaledVector(fw[i], 1.3); at3.y += 0.2;
+        FX.moveSigil(i, at3, face, f.A.root.position);
+      }
       // shots: they leave at `fire` and land on the target exactly at contact
       if (M.shot && p >= M.fire && a.fired < (M.n || 1)) {
         const n = M.n || 1, k = a.fired++;
@@ -384,7 +391,7 @@
         const fixed = evading ? chestOf(1 - i, new V()) : null;
         const aim = fixed ? fixed : out2 => chestOf(1 - i, out2).add(tmp2.set((k - 1.5) * 0.12, (k % 2) * 0.2, 0));
         const bend = M.shot === 'disc' ? tmp2.copy(rt[i]).multiplyScalar(a.mirror * 2.4).setY(0.4) : M.shot === 'lance' ? tmp2.set(0, 0.2, 0) : tmp2.copy(rt[i]).multiplyScalar((k - (n - 1) / 2) * 1.2).setY(0.9 + (k % 2) * 0.5);
-        FX.shot(M.shot, from, aim, dur, cols[i], { bend: bend.clone(), size: M.shot === 'bolt' && n > 1 ? 0.75 : 1 });
+        FX.shot(M.shot, from, aim, dur, cols[i], { bend: bend.clone(), size: M.shot === 'bolt' ? (n > 1 ? 1.0 : 1.4) : M.shot === 'disc' ? 1.5 : 1.15 });
         FX.dot(from, cols[i].clone().lerp(new THREE.Color('#ffffff'), 0.4), 1.4, 0.12, 1);
         sfx(M.shot === 'disc' ? 'disc' : M.shot === 'lance' ? 'lance' : 'bolt', n > 1 ? 0.5 : 0.8, i);
         if (a.onFire) a.onFire(k);
@@ -467,7 +474,7 @@
     function hurtPose(side, name, u, k = 1, mirror = 1) { const H = HURTS[name]; F[side].hurt = { name, H, t0: t - u * H.len, k, mirror }; }
     function release() { F.forEach(f => { f.frozen = null; if (f.act) f.act.done = true; f.act = null; }); }
 
-    function clear() { pend.length = 0; F.forEach(f => { f.streak = null; f.act = null; f.hurt = null; f.frozen = null; f.weapon = null; f.trail = null; f.off.set(0, 0, 0); f.offT.set(0, 0, 0); }); FX.clear(); ST.cross = null; ST.om = ST.omT = 0.08; }
+    function clear() { pend.length = 0; F.forEach(f => { f.streak = null; f.skid = null; f.act = null; f.hurt = null; f.frozen = null; f.weapon = null; f.trail = null; f.off.set(0, 0, 0); f.offT.set(0, 0, 0); }); FX.clear(); ST.cross = null; ST.om = ST.omT = 0.08; }
 
     return {
       play, hurt, update, cross,

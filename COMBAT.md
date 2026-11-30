@@ -308,3 +308,47 @@ A special never changes or adds a word. It lights up words already in your line,
 - Party: `PartyRules.run({ lit: ['me'] })` lights the player's stream words on the rules side (`players[i].marks`), so a server checks them the same way. Bots still type extras by name.
 - Spells are earned into the line from the combo in every mode.
 - Checks: `INLINE=1 node tools/superboss/balance.js`; test/nochange.py counts words that changed after showing (0 in every mode, 27 Nov).
+
+## Fight choreography (Combat.Moves)
+
+Gid, 1 Dec 2026: "Duels are too boring... It's just pew pew pew. Let them circle around like the arena is all around... Dodge, tackle, summon weapons, summon spells etc." `Combat.Moves` turns what the typing does into fight moves for any typing fight. It only decides how a fight looks: it never reads keys and never changes damage, HP or timing. Each move is told when its hit must land (the rules' land time) and shapes its wind-up round that moment. Clash duels use it now; Boss Rush and the Superboss can use the same calls.
+
+Files: `js/app/combat/moves.js` (the API, the stage, the move library), `moves/fx.js` (weapons, swing arcs, shot shapes, sparks, rune circles, all pooled), `moves/director.js` (typing events to moves), `moves/sfx.js` (a sound for every action, Web Audio). Load the three `moves/` files and `moves.js` before the page that uses them (the duel group in `js/app/lazy.js` shows the order).
+
+```js
+const kit = Combat.Moves.create(THREE, scene, {
+  fighters: [A, B],   // { root, radius, height, chest(out)?, pose(P)? }: the kit places root on the floor and turns it to face
+                      // the other; pose(P) gets an extra body pose each frame (side, up, fwd, pitch, roll, yaw, spin, sq, glow, flash, shield)
+  camera, colors: ['#8cff58', '#f29d30'], arena: { r: 10, floor: 0 },
+  anchor: -1,         // 0 or 1: that fighter stays on its spot (a boss) and the other circles it
+  sep: [3, 8.6],      // closest and widest gap between them when nobody strikes
+  sfx: Combat.MovesSfx.create({ ctx: () => audioCtx }).play,
+  contact: (side, hit) => {},   // a strike connected on side: draw your own hit and show the rules' number here
+});
+const dir = Combat.MovesDirector.create(kit, { seed });
+// every frame: kit.update(dt); dir.update();
+dir.word(side, { at, letters, clean, tier, crit, set, onContact })   // a word that hits, landing in `at` seconds
+dir.typo(side); dir.miss(side); dir.cast(side, { at, fire }); dir.block(side); dir.hurt(side, { power, move }); dir.ko(side); dir.reset();
+```
+
+How typing becomes moves (the director):
+
+| What happened | What plays |
+|---|---|
+| Clean words in a row | A string: each word is the next hit (slash, backslash, then an uppercut, spin or thrust finisher). 3 clean words are a 3-hit combo |
+| A long word (8+ letters), a crit or a finished set | A heavy: hammer overhead, spear thrust, shoulder tackle or spin |
+| Words faster than 0.28 s apart | A shot (bolt, volley) so the bot keeps up; about one string in four is shots anyway: bolt at tiers 0-1, disc at 2, lance at 3 and up |
+| A typo or a wrong word | The typer stumbles; the other side's next word within 1.6 s is a tackle |
+| Both strike within 0.14 s | A clash: blades meet in the middle, both are thrown back (both hits still count) |
+| A word finished while the other side's strike is coming | A guard or parry as it lands, then this word's own strike as the counter |
+| A spell | The summon gesture (rise, a rune circle in front and on the floor), then the spell's own effect leaves as the gesture pushes out, so its hits land on time |
+| The rules block a hit | A parry, no reaction |
+| Between strings | The pair circles, backs off, wanders the floor and now and then crosses to the other end |
+
+Moves (`kit.MOVES`): melee `slash`, `backslash`, `uppercut`, `spin`, `thrust`, `overhead`, `flurry`, `tackle`; ranged `bolt`, `disc`, `lance`, `volley`; evades `sidestep`, `roll`, `backstep`, `duck`, `hop`; `guard`, `parry`, `clash`; `gesture` (cast); `dash`, `stumble`. Reactions (`kit.HURTS`): `flinch`, `stagger`, `knockback`, `launch`, `guardhit`. Each move has a wind-up, a contact (phase 1) and a recovery; `kit.play(side, name, { at, power, onContact })` plays one directly and `kit.pose(side, name, phase)` freezes one for stills.
+
+Weapons (`sword`, `hammer`, `spear`, `blades`) are summoned by the move that needs them: they form hilt to tip behind a bright cut line with a flare at the grip, ride at the fighter's right side, leave a swing arc while they cut and dissolve tip to hilt after 1.6 s unused.
+
+Fairness: a reaction is layered on top of whatever the fighter is doing and never cancels its own strike, so a slower typist's hits still play out; heavy reactions (knockback, launch) play at most once every 1.4 s per fighter. A strike cut short by the next one still lands its sparks on time. Every choice is a hash of the seed, the side and that side's word count, so two screens fed the same events pick the same moves.
+
+Cost: weapons are code-made meshes shared per kind (two materials each, one dissolve program for all); every swing arc and shot tail is one dynamic mesh, sparks are one line cloud and one point cloud, rings and each shot shape one instanced mesh. Nothing is created during a fight. `tools/bots/duel-storyboard.py` renders storyboard stills from the real duel page.

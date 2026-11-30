@@ -30,7 +30,7 @@ HELP = r"""() => { window.SB = (() => {
 # Each shot: a name and an async JS body using SB. The camera's home side is camAz (pi/2: from +z, the start view).
 SHOTS = [
   ('circle', """SB.place(0.55, 0, 0.5, 6.2); await SB.cam(Math.PI / 2 + 0.1, 30);
-     SB.kit().orbit(2.0); SB.kit().play(0, 'dash', { at: 0.4 }); await SB.step(16);"""),
+     SB.kit().orbit(1.1); SB.kit().stage.om = 1.1; await SB.step(30); SB.kit().play(0, 'dash', { at: 0.3 }); await SB.step(10);"""),
   ('combo1_slash', """SB.place(0.1, 0, 0, 6.0); await SB.cam(Math.PI / 2, 30);
      SB.strike(0, 'slash', 0.34, 0.6); await SB.until(0, 1.06);"""),
   ('combo2_backslash', """SB.place(0.1, 0, 0, 6.0); await SB.cam(Math.PI / 2, 30);
@@ -38,8 +38,8 @@ SHOTS = [
   ('combo3_uppercut', """SB.place(0.1, 0, 0, 6.0); await SB.cam(Math.PI / 2, 30);
      SB.strike(0, 'slash', 0.34, 0.6); await SB.until(0, 1.25); SB.strike(0, 'backslash', 0.3, 0.7); await SB.until(0, 1.25);
      SB.strike(0, 'uppercut', 0.34, 0.9, 'launch'); await SB.until(0, 1.3);"""),
-  ('dodge_roll', """SB.place(-0.15, 0, 0, 7.5); await SB.cam(Math.PI / 2, 30);
-     SB.kit().play(1, 'bolt', { at: 0.5, power: 0.6 }); await SB.step(10); SB.kit().play(0, 'roll', { at: 0.15, mirror: 1 }); await SB.until(1, 0.86);"""),
+  ('dodge_hop', """SB.place(-0.15, 0, 0, 7.5); await SB.cam(Math.PI / 2, 30);
+     SB.kit().play(1, 'bolt', { at: 0.55, power: 0.6 }); await SB.step(12); SB.kit().play(0, 'hop', { at: 0.16 }); await SB.until(1, 0.9);"""),
   ('tackle', """SB.place(0.2, 0, 0, 7.0); await SB.cam(Math.PI / 2, 30);
      SB.strike(1, 'tackle', 0.42, 1.0, 'knockback'); await SB.until(1, 1.12);"""),
   ('summon_sword', """SB.place(0, 0, 0, 7.0); await SB.cam(Math.PI / 2, 30);
@@ -49,19 +49,19 @@ SHOTS = [
   ('hammer_slam', """SB.place(0, 0, 0, 6.5); await SB.cam(Math.PI / 2, 30);
      SB.strike(0, 'overhead', 0.6, 1.0, 'knockback'); await SB.until(0, 1.04);"""),
   ('spell_gesture', """SB.place(-0.1, 0, 0, 7.5); await SB.cam(Math.PI / 2, 30);
-     const now = performance.now(); SB.im().cast(0, 'electro-storm', [800, 1180, 1560].map(x => ({ at: now + x, dmg: 5 })), Combat.spell('electro-storm').effect); await SB.until(0, 0.92);"""),
+     SB.im()._mute(false); const now = performance.now(); SB.im().cast(0, 'electro-storm', [800, 1180, 1560].map(x => ({ at: now + x, dmg: 5 })), Combat.spell('electro-storm').effect); SB.im()._mute(true); await SB.until(0, 0.92);"""),
   ('spell_release', """SB.place(-0.1, 0, 0, 7.5); await SB.cam(Math.PI / 2, 30);
-     const now = performance.now(); SB.im().cast(0, 'electro-storm', [800, 1180, 1560].map(x => ({ at: now + x, dmg: 5 })), Combat.spell('electro-storm').effect); await SB.until(0, 1.2); await SB.step(14);"""),
+     SB.im()._mute(false); const now = performance.now(); SB.im().cast(0, 'electro-storm', [800, 1180, 1560].map(x => ({ at: now + x, dmg: 5 })), Combat.spell('electro-storm').effect); SB.im()._mute(true); await SB.until(0, 1.2); await SB.step(16);"""),
   ('clash', """SB.place(0.05, 0, 0, 7.0); await SB.cam(Math.PI / 2, 30);
-     SB.kit().play(0, 'clash', { at: 0.4, power: 0.8 }); SB.kit().play(1, 'clash', { at: 0.4, power: 0.8 }); await SB.until(0, 1.03);"""),
-  ('behind', """SB.place(1.15, 0, 0, 6.0); await SB.cam(Math.PI / 2, 30);
+     SB.kit().play(0, 'clash', { at: 0.4, power: 0.8 }); SB.kit().play(1, 'clash', { at: 0.4, power: 0.8 }); await SB.until(0, 1.07);"""),
+  ('behind', """SB.place(0.68, 0, 0, 7.0); await SB.cam(Math.PI / 2, 30);
      SB.strike(1, 'thrust', 0.36, 0.7); SB.kit().play(0, 'guard', { at: 0.36 }); await SB.until(1, 1.02);"""),
-  ('beside', """SB.place(-0.35, 1.5, 1.0, 3.6); await SB.cam(Math.PI / 2, 30);
-     SB.strike(0, 'spin', 0.4, 0.8); SB.kit().play(1, 'duck', { at: 0.3 }); await SB.until(0, 0.95);"""),
+  ('beside', """SB.place(-0.55, 1.0, 0.5, 6.5); await SB.cam(Math.PI / 2, 30);
+     SB.kit().play(1, 'sidestep', { at: 0.2, mirror: -1 }); await SB.step(10); SB.strike(0, 'backslash', 0.32, 0.7); await SB.until(0, 1.05);"""),
   ('volley_disc', """SB.place(0.3, 0, 0, 8.0); await SB.cam(Math.PI / 2, 30);
      SB.kit().play(0, 'disc', { at: 0.5, power: 0.6 }); SB.kit().play(1, 'volley', { at: 0.5, power: 0.6 }); await SB.until(0, 0.72);"""),
   ('wide_arena', """SB.place(0.8, -2, 1, 6.5); await SB.cam(Math.PI / 2, 10);
-     SB.kit().orbit(1.2); SB.strike(0, 'slash', 0.4, 0.6); SB.im()._camOv([6, 27, 22], [0, 0, -2], 52); await SB.until(0, 1.0);"""),
+     SB.kit().orbit(1.2); SB.strike(0, 'slash', 0.4, 0.6); SB.im()._camOv([0, 15, 19], [0, 0, -3], 58); await SB.until(0, 1.0);"""),
 ]
 only = set(x for x in a.only.split(',') if x)
 if a.js: nm, body = a.js.split('=', 1); SHOTS.append((nm, body)); only = {nm}
