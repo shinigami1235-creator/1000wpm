@@ -464,33 +464,84 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // segment eases toward it (slower down the body), stays its length behind the one in front along its own last
   // direction (follow-the-leader, which can't flip), bends at most BEND against it, and keeps clear of the rest of the
   // body. The head moves on a critically damped spring instead of a plain lerp, and the swim speed eases.
-  const S2 = Array.from({ length: SEG }, () => new V()), hv = new V();
+  const S2 = Array.from({ length: SEG }, () => new V()), hv = new V(), restL = new Float32Array(SEG), lenS = new Float32Array(SEG);
   let sInit = false, speedNow = 0;
-  const sdN = new V(), sdP = new V(), sdQ = new Q();
+  const sdN = new V(), sdP = new V(), sdQ = new Q(), sdQ2 = new Q(), hF2 = new V(), hN = new V();
+  // the trail: where the neck socket has actually been, newest last. Backing up along it pulls it back in, so the neck
+  // folds back the way it came instead of into the head
+  const TRL = [], TRLMAX = 170;
+  let trlLen = 0;
+  function trailPush(p) {
+    if (!TRL.length) { TRL.push(p.clone()); return; }
+    while (TRL.length > 1 && p.distanceTo(TRL[TRL.length - 2]) < TRL[TRL.length - 1].distanceTo(TRL[TRL.length - 2])) TRL.pop();
+    const last = TRL[TRL.length - 1];
+    if (p.distanceTo(last) > 0.3) TRL.push(TRL.length > 400 ? TRL.shift().copy(p) : p.clone());
+    // keep about one and a half bodies of it
+    let L = 0, k = TRL.length - 1;
+    for (; k > 0 && L < TRLMAX; k--) L += TRL[k].distanceTo(TRL[k - 1]);
+    if (k > 0) TRL.splice(0, k);
+    trlLen = L;
+  }
+  const D = Array.from({ length: SEG }, () => new V()), PD = Array.from({ length: SEG }, () => new V()), PB = Array.from({ length: SEG }, () => new V()), tw = new V();
+  // where each segment wants to be: on the head's own trail, its length after the one in front, so the body follows the
+  // path the head took and can't swing wide. Its reactions ride on top of that: hit kicks and waves, the stagger's sag, the
+  // kill's thrash (each the change they make to its place on the loop). The coil is drawn on its ring, so there the body
+  // leans toward its place on the ring down its length
+  function desired(a) {
+    let seg = TRL.length - 1, acc = 0, from = q[0];
+    let want = 0;
+    for (let i = 1; i < SEG; i++) {
+      want += lenS[i];
+      // walk back along the trail to the arc length `want` behind the socket
+      let ok = false;
+      while (seg >= 0) {
+        const p = TRL[seg], d = from.distanceTo(p);
+        if (acc + d >= want) { tw.copy(from).lerp(p, (want - acc) / Math.max(1e-6, d)); ok = true; break; }
+        acc += d; from = p; seg--;
+      }
+      const u = (i - 1) / (SEG - 2);
+      // past the oldest point of the trail it carries on the way the trail was going
+      if (!ok && TRL.length > 1) { const o = TRL[0]; tw.copy(o).sub(TRL[1]).normalize().multiplyScalar(want - acc).add(o); ok = true; }
+      if (!ok) D[i].copy(q[i]);
+      else if (a && a.kind === 'coil') D[i].copy(tw).lerp(PD[i], 0.25 + 0.6 * u);
+      else D[i].copy(tw).add(P[i]).sub(PB[i]);
+      if (!ok) { seg = -1; }
+    }
+  }
   function smoothBody(dt, a) {
+    // each segment's length: the swim's spacing (eased), a little longer at the neck so the first segments clear the skull
+    for (let i = 1; i < SEG; i++) { const Lr = Math.max(restL[i] || 2.4, i <= 4 ? 2.6 : 0); lenS[i] = lenS[i] > 0 ? lenS[i] + (Lr - lenS[i]) * (1 - Math.exp(-dt * 0.8)) : Lr; }
+    // the trail starts as the body itself, tail to neck, so nothing has to grow in
+    if (!sInit && !TRL.length) for (let i = SEG - 1; i >= 1; i--) TRL.push(q[i].clone());
+    trailPush(q[0]);
     if (!sInit || window.__levRawBody || poseO || dt <= 0 || (a && a.kind === 'burrow') || burW > 0) { for (let i = 0; i < SEG; i++) S2[i].copy(q[i]); sInit = true; return; }
     const coil = a && a.kind === 'coil', sweep = a && a.kind === 'sweep';
+    desired(a);
     S2[0].copy(q[0]);
     for (let i = 1; i < SEG; i++) {
-      const L = q[i].distanceTo(q[i - 1]);
+      // its length eases toward the rope's (the skull stretches the neck clear of it), so it never jumps in one frame
+      const L = lenS[i];
       const tight = sweep && i > SEG - 13 ? 1 : 0;
-      const rate = tight ? 60 : 17 - 9 * (i / SEG);
-      v1.copy(S2[i]).lerp(q[i], 1 - Math.exp(-dt * rate));
+      if (tight) D[i].copy(q[i]);
+      const rate = tight ? 60 : 24 - 10 * (i / SEG);
+      v1.copy(S2[i]).lerp(D[i], 1 - Math.exp(-dt * rate));
       sdN.copy(v1).sub(S2[i - 1]); let d = sdN.length();
-      if (d < 1e-4) sdN.copy(q[i]).sub(q[i - 1]), d = sdN.length() || 1;
+      if (d < 1e-4) sdN.copy(D[i]).sub(S2[i - 1]), d = sdN.length() || 1;
       sdN.divideScalar(d);
       if (i >= 2) {
+        // each segment turns at most BEND against the one in front (the coil's tight ring needs the most). The neck's first
+        // joint is left free: a diving head pitches steeper than its path, and holding the neck to the skull's axis threw
+        // the body up behind it
         sdP.copy(S2[i - 1]).sub(S2[i - 2]).normalize();
-        // the sharpest a segment may turn against the one in front: the coil's tight ring needs the most
-        const BEND = (coil ? 50 : tight ? 46 : i < 5 ? 40 : 30) * Math.PI / 180;
+        const BEND = (coil ? 50 : tight ? 46 : 40) * Math.PI / 180;
         const c = clamp(sdN.dot(sdP), -1, 1), ang = Math.acos(c);
-        if (ang > BEND) { sdQ.setFromUnitVectors(sdP, sdN); const k = BEND / ang; sdQ.slerpQuaternions(qI, sdQ, k); sdN.copy(sdP).applyQuaternion(sdQ); }
+        if (ang > BEND) { sdQ2.setFromUnitVectors(sdP, sdN); sdQ.slerpQuaternions(qI, sdQ2, BEND / ang); sdN.copy(sdP).applyQuaternion(sdQ); }
       }
       S2[i].copy(S2[i - 1]).addScaledVector(sdN, L);
     }
     // it never passes through itself: segments three or more apart keep their radii apart, pushed a little each frame
-    const mx = 24 * dt;
-    for (let i = 1; i < SEG; i++) for (let j = i + 3; j < SEG; j++) {
+    const mx = 8 * dt;
+    for (let i = 1; i < SEG; i++) for (let j = i + 4; j < SEG; j++) {
       sdN.copy(S2[j]).sub(S2[i]); const d = sdN.length(), need = (radiusOf(i) + radiusOf(j)) * 0.82;
       if (d >= need || d < 1e-4) continue;
       S2[j].addScaledVector(sdN.divideScalar(d), Math.min(mx, need - d));
@@ -543,7 +594,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     TR.p.length = 0; TR.c.length = 0;
     const body = []; for (let i = SEG - 1; i >= 0; i--) body.push(q[i].clone());
     const H0 = headPos.clone();
-    a.pts = [...body, H0,
+    const hF = new V(0, 0, 1).applyQuaternion(head.quaternion); hF.y = Math.max(-0.3, Math.min(0.3, hF.y)); hF.normalize();
+    a.pts = [...body, H0, H0.clone().addScaledVector(hF, 5),
       a.Ein.clone().addScaledVector(dIn, -9).setY(clamp(H0.y + 3, 7, 9.5)), a.Ein.clone().addScaledVector(dIn, -3.2).setY(4.2),
       a.Ein.clone().setY(0), a.Ein.clone().addScaledVector(dIn, 2.4).setY(-5.5),
       a.Ein.clone().lerp(a.Eout, 0.5).setY(-8), a.Eout.clone().addScaledVector(dIn, -2.5).setY(-7.5)];
@@ -574,13 +626,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   // the decals left on the floor: where it went in and where it came out; each fades once the tail has gone through
   const decIn = { t0: -1, end: -1, at: new V() }, decOut = { t0: -1, end: -1, at: new V() };
-  const DUST = C('#7c8f99', 0.8), EMBER = C('#ff4d5e', 1.4);
+  const DUST = C('#4a5a62', 0.7), EMBER = C('#ff4d5e', 1.2);
   function floorBreak(at, big, t) {
     rubble(at, big ? 30 : 20, { speed: big ? 12 : 9, up: big ? 15 : 11, spread: big ? 2.4 : 2, size: big ? 1.15 : 1 });
-    K.fx.burst(v3.copy(at).setY(0.4), big ? 110 : 70, DUST, { speed: big ? 11 : 8, up: 4, g: 5, life: 1.6, size: 0.7, spread: big ? 3 : 2.2, floor: 0.05, drag: 1.5 });
-    K.fx.burst(v3.copy(at).setY(0.6), big ? 40 : 24, EMBER, { speed: big ? 16 : 11, up: 6, g: 14, life: 0.7, size: 0.26, spread: 1.4, floor: 0.05 });
-    K.fx.shock(v3.copy(at).setY(0.1), C('#ff4d5e', 0.8), 1, big ? 11 : 8, 0.6, { w: 0.18, k: 0.8 });
-    K.fx.light(v3.copy(at).setY(1.5), '#ff6a4d', big ? 60 : 40, 3);
+    // (Gid: crisp, not foggy) dark grit and a few embers rather than a cloud, a thin ring, a short warm light
+    K.fx.burst(v3.copy(at).setY(0.4), big ? 60 : 40, DUST, { speed: big ? 11 : 8, up: 4, g: 9, life: 1.1, size: 0.45, spread: big ? 3 : 2.2, floor: 0.05, drag: 1.5 });
+    K.fx.burst(v3.copy(at).setY(0.6), big ? 24 : 14, EMBER, { speed: big ? 16 : 11, up: 6, g: 14, life: 0.6, size: 0.22, spread: 1.4, floor: 0.05 });
+    K.fx.shock(v3.copy(at).setY(0.1), C('#ff4d5e', 0.7), 1, big ? 10 : 7, 0.5, { w: 0.12, k: 0.8 });
+    K.fx.light(v3.copy(at).setY(1.5), '#ff6a4d', big ? 30 : 20, 3);
     ctx.juice.shake(big ? 0.6 : 0.35);
   }
   function burrowFrame(a, t, dt, target, look) {
@@ -1184,7 +1237,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     else damp(hp, target, hv, follow * 1.45, dt);
     // turn toward the look point
     tmpO.position.copy(hp); tmpO.up.set(0, 1, 0); tmpO.lookAt(look.x === hp.x && look.z === hp.z ? look.add(v5.set(0, 0, 0.01)) : look);
-    tmpO.rotateZ(tilt + weakRoll);
+    // the neck limits the head (1 Dec 2026): it turns at most HT off the way the neck runs into it, so the skull never
+    // swings round into its own neck (that kinked the neck when the skull pushed it aside)
+    if (sInit && !poseO && !window.__levRawBody && !(a && a.kind === 'burrow') && !(fin && fin.t0 != null)) {
+      hF2.set(0, 0, 1).applyQuaternion(tmpO.quaternion); hN.copy(q[0]).sub(q[1]); const nl = hN.length();
+      if (nl > 1e-3) {
+        hN.divideScalar(nl); const HT = (snap ? 80 : a ? 65 : 55) * Math.PI / 180, ang = Math.acos(clamp(hF2.dot(hN), -1, 1));
+        if (ang > HT) { sdQ2.setFromUnitVectors(hN, hF2); sdQ.slerpQuaternions(qI, sdQ2, HT / ang); hF2.copy(hN).applyQuaternion(sdQ); tmpO.lookAt(v5.copy(hp).add(hF2)); tmpO.rotateZ(tilt + weakRoll); }
+      }
+    }
     if (snap) head.quaternion.copy(tmpO.quaternion); else head.quaternion.slerp(tmpO.quaternion, Math.min(1, dt * 7));
     head.position.copy(hp);
     head.visible = !(fin && fin.headGone);
@@ -1214,7 +1275,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     P[0].copy(idleP);
     const bi = dead && !fin ? SEG - 1 - Math.floor(Math.max(0, deadT - 0.2) * 18) : SEG;   // segments past bi have burst
     for (let i = 1; i < SEG; i++) {
-      pathAt(serpS - i * GAPU, P[i]);
+      pathAt(serpS - i * GAPU, P[i]); PB[i].copy(P[i]);
       segKick[i] = Math.max(0, segKick[i] - dt * 2.2); segFlash[i] = Math.max(0, segFlash[i] - dt * 3);
       P[i].z -= segKick[i] * 2.5 + S.kb * 1.0; P[i].y += segKick[i] * 1.2;
       for (const w of waves) { const d = Math.abs(i - w.i) - (t - w.t0) * 18; if (d > -3 && d < 3) P[i].y += Math.cos(d / 3 * Math.PI * 0.5) * w.k * 1.4 * Math.max(0, 1 - (t - w.t0) * 1.2); }
@@ -1225,11 +1286,12 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     // a lunge or the finish pulls the neck down into the sea behind the head; a breach takes it straight down
     for (let i = 1; i < SEG; i++) {
-      const L = P[i].distanceTo(P[i - 1]);
+      const L = P[i].distanceTo(P[i - 1]); restL[i] = L;
       v5.copy(P[i]);
       const nd = neckDive * (smooth((i - 1) / 2) * (1 - smooth((i - 9) / 5)));
       if (nd > 0) v5.y = v5.y * (1 - nd) - 12 * nd;
       if (neckDown > 0 && i < 10) { v1.set(q[i - 1].x, q[i - 1].y - 30, q[i - 1].z - 4); v5.lerp(v1, neckDown * (1 - smooth((i - 6) / 4))); }
+      PD[i].copy(v5);
       // the neck leaves the back of the skull: the first segments are pulled onto the head's own back axis,
       // so the body can't fold forward into the head when the head turns faster than the body follows
       if (i <= NECK.length) v5.lerp(v1.copy(q[i - 1]).addScaledVector(hBack, L), NECK[i - 1]);
@@ -1260,7 +1322,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         if (s < 0.45 && Math.random() < dt * 80) K.fx.spark(v5.copy(TT), v4.set(rnd(-2, 2), rnd(-1, 2), rnd(-2, 2)), ctx.pal.a, { size: 0.45, end: 0, life: 0.3, drag: 0 });
       }
       const K0 = SEG - 12;
-      v1.copy(q[K0]); v3.copy(q[K0]).sub(q[K0 - 1]).normalize();
+      // it bends off the body where the body actually is (the smoothed one), so the joint doesn't kink
+      const QQ = sInit ? S2 : q;
+      v1.copy(QQ[K0]); v3.copy(QQ[K0]).sub(QQ[K0 - 1]).normalize();
       const len = v1.distanceTo(TT);
       v4.copy(v1).addScaledVector(v3, len * 0.35).add(v5.set(0, len * 0.35, 0));
       v5.copy(TT).add(xA.set(0, len * 0.45, 0)).addScaledVector(zA.copy(TT).sub(v1).setY(0).normalize(), -len * 0.15);
@@ -1274,7 +1338,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
     }
     smoothBody(dt, atk);
-    if (!(atk && atk.kind === 'burrow')) for (let k = 0; k < 2; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
+    if (!(atk && atk.kind === 'burrow')) for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
     if (sInit) for (let i = 1; i < SEG; i++) S2[i].copy(q[i]);
 
     if (poseO) posedBody();
@@ -1429,7 +1493,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
 
   function reset() {
     dead = false; deadT = 0; clearAtk(); weakI = decoyI = -1; splashedHead = false; burst.fill(0); waves.length = 0;
-    fin = null; finGone.fill(0); head.visible = true; DB.length = 0; weakRoll = 0;
+    fin = null; finGone.fill(0); head.visible = true; DB.length = 0; weakRoll = 0; TRL.length = 0; sInit = false;
     for (const [, r] of pk) r.m.visible = false; pk.clear();
     spout = null; column.visible = crown.visible = boil.visible = false;
   }
