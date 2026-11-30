@@ -40,7 +40,7 @@ with sync_playwright() as pw:
             for _ in range(400):
                 f = J("_sb.arena().scene.finisher()")
                 if not f or f['t'] >= at: break
-                J("_sb.arena().scene.step(Math.min(0.1, %f - _sb.arena().scene.finisher().t + 0.001), 30)" % at)
+                J("_sb.arena().scene.step(Math.min(0.1, %f - _sb.arena().scene.finisher().t + 0.001), 15)" % at)
             page.screenshot(path=f'{a.out}/{name}.png'); print(name, round(J("_sb.arena().scene.finisher().t"), 2), flush=True)
     elif a.mode == 'swim':
         time.sleep(4); J("_sb.phase(2)"); time.sleep(3); J("_sb.hold(true); _sb.pause(true)")
