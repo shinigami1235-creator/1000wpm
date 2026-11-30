@@ -18,7 +18,8 @@ function rngOf(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B
 // know: chance they know the right spelling on The Correction's question.
 function fight(plan, bot, rng) {
   let t = 0;
-  const me = Combat.create({ now: () => t, rng });
+  // RULE=forgiving|strict|perfect: the combo rule (Combat.RULES); a fixed typo counts clean under forgiving
+  const me = Combat.create({ now: () => t, rng, rule: process.env.RULE });
   const f = RushFight.create({ plan, me, now: () => t, rng, pick: o => WordBank.pick({ ...o, rng }) });
   f.start(0);
   const msChar = 12000 / bot.wpm;
@@ -75,7 +76,7 @@ function fight(plan, bot, rng) {
     if (!clean && rng() < 0.2) text = word.slice(0, -1) + (word.endsWith('x') ? 'y' : 'x');
     const ms = (word.length + extra + 1) * msChar * (0.85 + rng() * 0.3);
     busy = t + ms;
-    cur = { text, word, clean: clean && text === word, ms, target, spell };
+    cur = { text, word, clean: Combat.wordClean(Combat.ruleOf(process.env.RULE), clean, text === word), ms, target, spell };
   }
   return f.summary();
 }

@@ -37,7 +37,9 @@ window.SuperFight = (() => {
     const emit = (n, p = {}) => bus.emit(n, p);
     // the streamer has no HP to heal here, so Binary rain stays out of the offers
     const IL = o.inline && window.InlineLine ? InlineLine.create({ flow: o.inline.flow, cps: () => Math.max(T.wpm * 0.8, wpmNow()) * 5 / 60 }) : null;
-    const me = Combat.create({ now, rng, earn: !!IL, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
+    // o.rule: the streamer's combo rule from the typing options (Combat.RULES), strict if none
+    const RULE = Combat.ruleOf ? Combat.ruleOf(o.rule) : 'strict';
+    const me = Combat.create({ now, rng, rule: RULE, earn: !!IL, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
     const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
     const ART_MAX = 100;
 
@@ -187,7 +189,7 @@ window.SuperFight = (() => {
       const all = typeables();
       const exact = all.filter(x => x.word === typed).sort((a, b) => PRIO[a.kind] - PRIO[b.kind] || a.due - b.due)[0];
       const tg = IL ? all[0] : exact || (cur && all.find(x => x.id === cur));
-      const text = typed, wasClean = clean;
+      const text = typed, wasClean = Combat.wordClean ? Combat.wordClean(RULE, clean, !!tg && tg.word === text) : clean;
       stats.keys++;
       typed = ''; cur = null; clean = true;
       // a lit stack word: every word of the run typed right, and the last one fires its special

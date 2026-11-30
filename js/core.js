@@ -75,21 +75,31 @@ window.TT = (() => {
     });
     ta.addEventListener('focus', () => box.classList.add('focused'));
     ta.addEventListener('blur', () => box.classList.remove('focused'));
+    // typing options (js/typeopts.js): Backspace off sends every word as typed; Caps Lock shows a warning
+    const TO = window.TypeOpts;
+    const back = whole => { if (TO && TO.noBack()) return; onBack && onBack(whole); };
+    let capsEl = null;
+    const caps = e => {
+      const on = !!(TO && TO.get('caps') === 'on' && e.getModifierState && e.getModifierState('CapsLock'));
+      if (on && !capsEl) { capsEl = document.createElement('b'); capsEl.className = 'caps-warn'; capsEl.textContent = 'CAPS LOCK'; capsEl.setAttribute('role', 'status'); }
+      if (capsEl) { if (on && !capsEl.isConnected) box.appendChild(capsEl); else if (!on && capsEl.isConnected) capsEl.remove(); }
+    };
     ta.addEventListener('keydown', e => {
+      caps(e);
       if (e.ctrlKey || e.metaKey || e.altKey) {
-        if (e.key === 'Backspace') { e.preventDefault(); onBack && onBack(true); }
+        if (e.key === 'Backspace') { e.preventDefault(); back(true); }
         return;
       }
       if (e.key === 'Unidentified' || e.isComposing) return;
       if (e.key.length === 1) { e.preventDefault(); onChar(e.key); }
-      else if (e.key === 'Backspace') { e.preventDefault(); onBack && onBack(false); }
+      else if (e.key === 'Backspace') { e.preventDefault(); back(false); }
       else if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault(); onKey && onKey(e.key);
       }
     });
     ta.addEventListener('input', () => {
       const v = ta.value;
-      if (v.length < SENT.length) onBack && onBack(false);
+      if (v.length < SENT.length) back(false);
       else for (const ch of v.slice(SENT.length)) ch === '\n' ? onKey && onKey('Enter') : onChar(ch);
       ta.value = SENT;
     });
@@ -184,6 +194,7 @@ window.TT = (() => {
       s.classList.remove('demo');
       s.classList.add(ok ? 'ok' : 'bad');
       if (window.Motion) Motion.letter(s, ok);
+      if (!ok) { s.dataset.t = ch === ' ' ? '_' : ch; if (window.TypeOpts) TypeOpts.typo(this.el); }
       this.typed++;
       if (ok) this.correct++; else this.errors++;
       this.times[this.pos] = now - this.startT;
@@ -197,6 +208,7 @@ window.TT = (() => {
       const s = this.spans[this.pos];
       if (s.classList.contains('ok')) this.correct--;
       s.classList.remove('ok', 'bad');
+      delete s.dataset.t;
       this.place(this.caret, this.pos);
     }
     backWord() {
@@ -251,7 +263,7 @@ window.TT = (() => {
   const clickBufs = new Map();
   function setProfile(name) { profile = PROFILES[name] || PROFILES.creamy; }
   function click(big = false, up = false) {
-    if (!on) return;
+    if (!on || (window.TypeOpts && TypeOpts.get('clicks') === 'off')) return;
     try {
       ac ||= new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();

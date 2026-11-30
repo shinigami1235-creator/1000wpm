@@ -29,6 +29,25 @@ Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `sfx`, `fx3d`, `inline
 - Sentinel's Unbreakable and the spells that keep the combo (quantum split, combo shield, safe mode) work as before. A Ghost's tiers come sooner but the floors stay where they are. A mode can pass its own list as `Combat.create({ floors })`; none does yet.
 - `node tools/net/combo-test.js` checks these.
 
+### Combo rules (Gid and Art, 30 Nov 2026)
+
+Each player picks one in the typing options (`#/settings`, `js/typeopts.js`), saved per device. `Combat.RULES` and `Combat.wordClean(rule, clean, ok)` are in combo.js; a mode passes `rule` to `Combat.create` for the player's own fighter and runs each sent word through `TypeOpts.clean(clean, ok)`.
+
+| Rule | A wrong key fixed before sending | A word sent wrong |
+|---|---|---|
+| Forgiving | costs nothing | one floor down |
+| Strict (default) | one floor down when sent | one floor down |
+| Perfect | the combo breaks to 0 on the key | 0 |
+
+Accuracy counts every wrong key under all three, so the accuracy part of the damage and the run's accuracy stay the same. Hits you don't block drop two floors under every rule.
+
+Duels always play Strict, whatever either player picked: both sides type the same words for each other's HP and the rating moves with the result, so one rule for both is the only fair way. `duel-rules.js` never passes a rule. Party passes none yet either, so party runs are Strict too. The World Boss, Boss Rush and the Superboss use the player's own rule since the raid is co-op and the other two are solo; every saved run keeps its rule (`rule` in `WPM.record`) so the global boards can rank Forgiving runs on their own once the server exists.
+
+What Forgiving does to fight length, for a typist who fixes 80% of their typos (`node tools/net/combo-walk.js`, `RULE=forgiving` on the other two):
+- World Boss: the combo multiplier over a 300-word session goes from x2.24 to x3.80 at 93% clean words (1.7x) and from x3.26 to x4.12 at 97% (1.26x). A Forgiving raider deals about 25% to 70% more.
+- Superboss (`INLINE=1 tools/superboss/balance.js`, the bot fixes every typo): Hydra on Normal at 99 wpm 114 s to 80 s, Compiler on Typemaster at 165 wpm 176 s to 86 s; the 63 wpm bot wins the Hydra 4 of 4 instead of 1 of 4.
+- Boss Rush (`tools/rush/sim.js`): the director adapts, so the strong player's 12 fights took 171 s instead of 189 s.
+
 Art's combo levels (25 Nov 2026). Each has its own colour, which runs through the shot, the combo box, the word block and the charge gauge; reaching one shows "<NAME> PROTOCOL ACTIVATED".
 
 | Tier | From combo | Name | Colour | Shot | Damage |
@@ -225,7 +244,9 @@ WordBank.list(theme), WordBank.counts(), WordBank.THEMES
 - `seed` or `rng` makes the pick repeatable. The world boss seeds attack words from the fight so every raider sees the same ones. Unseeded picks avoid the last 400 entries handed out.
 - The score weighs length, rare letters (q, z, x, j, k, v), same-finger and top-to-bottom row reaches on QWERTY, long one-hand runs, Shift, symbols and digits.
 
-Counts: 8000 common words in five bands (1000, 1500, 2000, 2000, 1500), 900 more long words, 294 hard spelling words, 11 themed packs of 173 to 240 words, 201 phrases, 91 punctuation drills, 81 number drills and 95 sentences written for this site.
+`basic` is the 200 most used words in `band1`'s frequency order, the default pool for every fight stack (Art, 30 Nov 2026). Each fight mode draws its own line through `TypeOpts.pick(mode, opts)`, which uses the lists the player turned on in the typing options and splits phrases and drills into their words. Attack words, counter words, spells and boss phrases keep their own themes, so a seeded attack word stays the same for every raider.
+
+Counts: 200 basic words, 8000 common words in five bands (1000, 1500, 2000, 2000, 1500), 900 more long words, 294 hard spelling words, 11 themed packs of 173 to 240 words, 201 phrases, 91 punctuation drills, 81 number drills and 95 sentences written for this site.
 
 `tools/wordbank/build_common.py` regenerates the bands from wordfreq. It keeps lower-case dictionary words only and drops names, places, brands, slurs, swear words and sexual, violent and drug terms. `tools/wordbank/check_bank.py` counts every theme and fails if a blocked word appears anywhere in the bank.
 

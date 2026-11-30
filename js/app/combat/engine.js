@@ -16,6 +16,8 @@
 //   offer. It's picked at random, leaning toward the stronger ones the more accurate you've been
 //   (spellEarned { spell, combo }); the page puts its words into your line and it waits there until you
 //   type it: clean casts it, a typo fizzles it. me.earned() lists the spells waiting.
+//   rule: 'forgiving' | 'strict' | 'perfect' (Combat.RULES, combo.js), strict if left out. Forgiving
+//   counts every word that hit as clean; perfect breaks the combo to 0 on the first wrong key of a word.
 //   me.status(name), me.consume(name), me.statuses(), me.state(), me.reset(), me.debug
 //   me.on(event, fn)                    events: hit combo tierUp tierDown spellOffer offerEnd spellCast fizzle miss ward guard status perk
 //
@@ -41,11 +43,18 @@ Combat.create = function create(opts = {}) {
   const offerSize = opts.offerSize || (n => (n < 25 ? 2 : 3));
   const allowed = opts.spells ? new Set(opts.spells) : null;
   const KEYS = 60, RECENT = 8;
+  // the combo rule (Combat.RULES in combo.js): opts.rule, strict if none. Pages pass Combat.myRule()
+  // for the player's own fighter; duels and bots leave it out.
+  const rule = Combat.ruleOf(opts.rule);
 
-  let keys = [], recent = [], statuses = {}, offer = null, lastWordAt = 0, earned = [];
+  let keys = [], recent = [], statuses = {}, offer = null, lastWordAt = 0, earned = [], broke = false;
 
   function acc() { return keys.length ? keys.reduce((a, b) => a + b, 0) / keys.length : 1; }
-  function key(ok) { keys.push(ok ? 1 : 0); if (keys.length > KEYS) keys.shift(); }
+  function key(ok) {
+    keys.push(ok ? 1 : 0); if (keys.length > KEYS) keys.shift();
+    // perfect: the first wrong key in a word breaks the combo there and then; the word itself costs nothing more
+    if (!ok && rule === 'perfect' && !broke) { slip('typo'); broke = true; }
+  }
 
   // ---------- statuses ----------
   function status(name) {
@@ -135,6 +144,8 @@ Combat.create = function create(opts = {}) {
     return st;
   }
   function slip(reason) {
+    // perfect: the wrong key already broke the combo for this word
+    if (rule === 'perfect' && broke) { broke = false; return combo.state(); }
     // Frenzy (Gid, 28 Nov 2026): one miss ends it
     if (status('frenzy')) end('frenzy');
     // Combo shield: until its timer runs out a typo or a wrong word keeps the combo, it just adds nothing
@@ -146,7 +157,7 @@ Combat.create = function create(opts = {}) {
       bus.emit('perk', { id: 'sentinel', name: 'Unbreakable' });
       return combo.state();
     }
-    const r = combo.drop();
+    const r = rule === 'perfect' ? combo.break() : combo.drop();
     const st = after(r, reason);
     bus.emit('miss', { reason, combo: r.combo, from: r.from, tier: r.tier });
     return st;
@@ -155,6 +166,8 @@ Combat.create = function create(opts = {}) {
   // a word that hit. clean: no wrong key was pressed while typing it
   function word({ letters = 0, clean = true, ms = 0, useCrit = true } = {}) {
     let st;
+    // forgiving: a word that hit was sent right, so any wrong key in it was fixed
+    if (rule === 'forgiving') clean = true;
     if (clean) {
       let r = combo.add();
       // in a frenzy each clean word counts twice for the combo
@@ -162,6 +175,7 @@ Combat.create = function create(opts = {}) {
       st = after(r, 'word');
     }
     else st = slip('typo');
+    broke = false;
     const wpm = ms > 0 && letters ? (letters + 1) / 5 / (ms / 60000) : 0;
     const hp = opts.targetHp ? opts.targetHp() : null;
     const perkMult = (perks ? P.word(perks, { wpm, clean, acc: acc(), targetHp: hp }) : 1) * teamMult();
@@ -181,7 +195,7 @@ Combat.create = function create(opts = {}) {
     if (cs && letters && useCrit) { crit = true; consume('crits'); }
     return { amount: d.amount, mult: d.mult, parts: d.parts, tier: st.tier, combo: st.combo, pierce: pierce(), crit };
   }
-  function miss(reason = 'miss') { return slip(reason); }
+  function miss(reason = 'miss') { const st = slip(reason); broke = false; return st; }
   function hurt(kind = 'hit') {
     if (consume('ward')) { bus.emit('ward', { kind }); return { blocked: true }; }
     if (status('stunned-target')) return { blocked: true };
@@ -200,9 +214,10 @@ Combat.create = function create(opts = {}) {
     if (fromEarned) earned.splice(earned.indexOf(s.id), 1);
     if (!clean) {
       bus.emit('fizzle', { spell: s });
-      slip('fizzle');
+      slip('fizzle'); broke = false;
       return { fizzled: true, spell: s };
     }
+    broke = false;
     if (!fromEarned) closeOffer('cast');
     const e = s.effect;
     if (e.status) start(e.status, e);
@@ -227,7 +242,7 @@ Combat.create = function create(opts = {}) {
     if (offer && now() >= offer.until) closeOffer('time');
   }
   function reset() {
-    combo.reset(); keys = []; recent = []; offer = null; earned = [];
+    combo.reset(); keys = []; recent = []; offer = null; earned = []; broke = false;
     for (const k in statuses) end(k);
     statuses = {};
   }
@@ -247,6 +262,7 @@ Combat.create = function create(opts = {}) {
     earned: () => earned.slice(),
     closeOffer,
     acc,
+    rule,
     tiers: combo.tiers,
     debug: {
       setCombo: n => after(combo.set(n), 'debug'),

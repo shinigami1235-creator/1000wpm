@@ -2,6 +2,8 @@
 // session, from combo 0, for the floor rule (Combat.COMBO_FLOORS) against the tier rule it replaced
 // on 28 Nov 2026 (a typo dropped to the start of the tier below, an unblocked hit to 0).
 // Each word is clean with chance p; every 30 words a block comes and 15% of them are missed.
+// The forgiving rule (30 Nov 2026) counts a word clean when it's sent right, so only the typos you don't fix
+// drop the combo: with fix share f, a strict clean rate p becomes 1 - (1 - p) * (1 - f).
 // node tools/net/combo-walk.js
 const load = require('./load');
 const { Combat } = load();
@@ -26,5 +28,14 @@ for (const N of [150, 300, 600]) {
   for (const p of [0.85, 0.9, 0.93, 0.95, 0.97, 0.99]) {
     const a = session(p, 'tiers', N), b = session(p, 'floors', N);
     console.log(`  ${Math.round(p * 100)}% clean words: tier rule x${a.toFixed(2)}, floors x${b.toFixed(2)}, ratio ${(b / a).toFixed(2)}`);
+  }
+}
+// strict against forgiving, both on the floors, for a typist who fixes 80% (or 60%) of their typos
+for (const N of [300, 600]) {
+  console.log(`session of ${N} words: strict against forgiving`);
+  for (const p of [0.85, 0.9, 0.93, 0.95, 0.97]) {
+    const a = session(p, 'floors', N);
+    const f8 = session(1 - (1 - p) * 0.2, 'floors', N), f6 = session(1 - (1 - p) * 0.4, 'floors', N);
+    console.log(`  ${Math.round(p * 100)}% clean words: strict x${a.toFixed(2)}, forgiving x${f8.toFixed(2)} (80% fixed, ${(f8 / a).toFixed(2)}x) x${f6.toFixed(2)} (60% fixed, ${(f6 / a).toFixed(2)}x)`);
   }
 }

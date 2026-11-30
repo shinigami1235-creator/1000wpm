@@ -169,7 +169,7 @@ window.RushPage = (() => {
       run = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), n: 1, score: 0, retryUsed: false, fights: [], coins: 0, xp: 0, done: false };
       dir = RushDirector.create({ model: RushBoard.director(), prior: priorWpm(), say: e => { if (debugLog()) console.debug('[rush director]', e); } });
       dir.startRun();
-      me = Combat.create({ earn: true, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
+      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
       wireCombat();
       comboShown = false;
       fightView();
@@ -303,7 +303,8 @@ window.RushPage = (() => {
     }
     function submit() {
       if (!typed || !f || f.phase !== 'fight') return;
-      const t = now(), h = head(), sent = typed, word = top(), wasClean = clean;
+      // the combo rule from the typing options: under Forgiving a word sent right is clean
+      const t = now(), h = head(), sent = typed, word = top(), wasClean = window.TypeOpts ? TypeOpts.clean(clean, sent === word) : clean;
       heard(sent);
       typed = ''; target = null; clean = true;
       if (line) line.release();
@@ -547,7 +548,7 @@ window.RushPage = (() => {
       };
       if (!T.keys) return { out, res: null, rec: null, coins: 0, xp: 0 };
       const res = RushBoard.add(out);
-      const rec = WPM.record({ mode: 'rush', wpm: T.avgWpm, acc: Math.round(T.acc), correct: T.letters, keys: T.keys, ms: out.ms, score: out.score });
+      const rec = WPM.record({ mode: 'rush', rule: me ? me.rule : 'strict', wpm: T.avgWpm, acc: Math.round(T.acc), correct: T.letters, keys: T.keys, ms: out.ms, score: out.score });
       WPM.track('rush_run', { bosses: out.bosses, score: out.score, wpm: T.avgWpm, acc: T.acc, combo: T.combo, spells: T.spells });
       const R = (window.REWARDS && REWARDS.rush) || { run: { coins: 10, xp: 20, minBosses: 3 }, newBest: { coins: 25 }, maxPerRun: 250 };
       let coins = run.coins, xp = run.xp;

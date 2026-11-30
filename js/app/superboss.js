@@ -584,7 +584,7 @@
       if (host) host.close();
       offs.forEach(f => f()); offs.length = 0;
       holdAt = 0;
-      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, inline: { flow: () => arena.flow } });
+      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', inline: { flow: () => arena.flow } });
       host = SuperStream.host([bc], { fight, name: 'Art', sim: true, onChat: m => side.chat(m), onViewers: n => side.watching(n) });
       offs.push(fight.on('*', (n, d) => {
         arena.event(n, d);
@@ -609,7 +609,7 @@
       recorded = true;
       const words = r.correct / 5, accF = Math.max(0, (r.acc - 50) / 50);
       const bonus = r.won ? ((SuperData.R().win || {})[T.id] || 0) : 0;
-      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, coins: Math.round(words / 2 * accF) + bonus });
+      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', coins: Math.round(words / 2 * accF) + bonus });
       if (r.won) WPM.track('superboss_win', { boss: B.id, dial: T.id, ms: r.ms, wpm: r.wpm, combo: r.bestCombo });
       if (r.bestCombo) WPM.track('combo', { n: r.bestCombo, mode: 'superboss' });
       return res;

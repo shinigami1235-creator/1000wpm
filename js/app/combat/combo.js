@@ -35,6 +35,18 @@ Combat.comboFloorBelow = (n, floors = Combat.COMBO_FLOORS) => {
   for (const x of floors) if (x < n) f = x;
   return f;
 };
+// Combo rules (Gid and Art, 30 Nov 2026), picked per device in the typing options (js/typeopts.js):
+//   forgiving  a wrong letter fixed with backspace before the word is sent costs nothing; only a
+//              word sent wrong drops the combo a floor
+//   strict     any wrong key in a word drops the combo a floor when the word is sent (the rule since 28 Nov)
+//   perfect    a wrong key breaks the combo to 0 the moment it's pressed, with no floors
+// Accuracy counts every wrong key under all three. Duels always play strict (COMBAT.md).
+Combat.RULES = ['forgiving', 'strict', 'perfect'];
+Combat.ruleOf = r => (Combat.RULES.includes(r) ? r : 'strict');
+// clean: no wrong key was pressed in the word; ok: the word was sent right
+Combat.wordClean = (rule, clean, ok) => (rule === 'forgiving' ? !!ok : !!clean && (ok === undefined || !!ok));
+// the player's own rule from the typing options, strict where there are none (node tools, tests)
+Combat.myRule = () => Combat.ruleOf(typeof TypeOpts !== 'undefined' && TypeOpts.rule ? TypeOpts.rule() : 'strict');
 Combat.Combo = function Combo(opts = {}) {
   const tiers = opts.tiers || Combat.TIERS;
   const floors = opts.floors || Combat.COMBO_FLOORS;

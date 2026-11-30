@@ -17,7 +17,8 @@ function fight(boss, dial, wpm, seed, acc = 0.985) {
   clock = 0;
   const rng = rngOf(seed);
   // INLINE=1: the one line (Gid, 27 Nov 2026), the way the streamer page runs it
-  const f = ctx.SuperFight.create({ boss, dial, now: () => clock, rng, inline: process.env.INLINE ? { flow: () => null } : null });
+  // RULE=forgiving|strict|perfect: the streamer's combo rule (Combat.RULES)
+  const f = ctx.SuperFight.create({ boss, dial, now: () => clock, rng, rule: process.env.RULE, inline: process.env.INLINE ? { flow: () => null } : null });
   const bot = ctx.SuperBot.create({ state: f.state, char: f.char, back: f.back, now: () => clock }, { wpm, acc, rng, react: 300 });
   f.start();
   let phases = 1;

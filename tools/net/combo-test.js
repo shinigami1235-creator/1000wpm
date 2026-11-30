@@ -109,5 +109,29 @@ function eng(extra = {}) { let t = 0; const me = Combat.create({ now: () => t, r
   me.debug.setCombo(99); me.miss('typo'); eq(me.state().combo, 50, 'custom floors');
 }
 
+// combo rules (Combat.RULES, 30 Nov 2026): forgiving, strict and perfect
+{
+  eq(Combat.ruleOf('nope'), 'strict', 'unknown rule is strict');
+  eq(Combat.wordClean('forgiving', false, true), true, 'forgiving: a fixed typo in a right word is clean');
+  eq(Combat.wordClean('forgiving', true, false), false, 'forgiving: a wrong word is never clean');
+  eq(Combat.wordClean('strict', false, true), false, 'strict: a fixed typo is not clean');
+  eq(Combat.wordClean('perfect', true, true), true, 'perfect: no wrong key is clean');
+  // strict (the default): a fixed typo drops a floor when the word is sent
+  { const { me } = eng(); me.debug.setCombo(42); me.key(false); eq(me.state().combo, 42, 'strict: a wrong key alone keeps 42');
+    me.word({ letters: 5, clean: false }); eq(me.state().combo, 25, 'strict: the fixed word drops 42 to 25'); eq(me.rule, 'strict', 'default rule'); }
+  // forgiving: the same word costs nothing, a wrong word still drops a floor, accuracy still counts the key
+  { const { me } = eng({ rule: 'forgiving' }); me.debug.setCombo(42); me.key(false); me.word({ letters: 5, clean: false });
+    eq(me.state().combo, 43, 'forgiving: a fixed typo adds one'); ok(me.acc() < 1, 'forgiving: accuracy counts the wrong key');
+    me.miss('wrong'); eq(me.state().combo, 25, 'forgiving: a wrong word drops 43 to 25'); }
+  // perfect: the wrong key breaks it at once, the word adds nothing more, the next word starts again
+  { const { me } = eng({ rule: 'perfect' }); me.debug.setCombo(42); me.key(true); me.key(false);
+    eq(me.state().combo, 0, 'perfect: a wrong key breaks 42 to 0'); me.key(false); eq(me.state().combo, 0, 'perfect: one break per word');
+    me.word({ letters: 5, clean: false }); eq(me.state().combo, 0, 'perfect: the fixed word adds nothing');
+    me.key(true); me.word({ letters: 5, clean: true }); eq(me.state().combo, 1, 'perfect: the next clean word counts');
+    me.debug.setCombo(30); me.miss('wrong'); eq(me.state().combo, 0, 'perfect: a wrong word breaks to 0');
+    me.debug.setCombo(30); me.hurt('slam'); eq(me.state().combo, 10, 'perfect: a hit still drops two floors'); }
+  // perfect with a combo shield on: the shield keeps it
+  { const { me } = eng({ rule: 'perfect' }); me.debug.setCombo(42); me.start('cshield', { ms: 5000 }); me.key(false); eq(me.state().combo, 42, 'perfect: combo shield keeps it'); }
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
