@@ -62,7 +62,7 @@ window.SuperBots = (() => {
   const CAP = 4;
   // how each kind of attack is dodged when the block word is in: a weave
   const WEAVE_V = { lunge: 'lunge3', volley: 'thread', wave: 'leap', beam: 'roll' };
-  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
+  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', burrow: 'roll', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
 
   function create(THREE, scene, K, o) {
     const V = THREE.Vector3, C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
@@ -860,6 +860,8 @@ window.SuperBots = (() => {
       away: () => !!(path || goal2 || fin),
       finisher: on => { if (on) finStart(); else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
       run: (q = 0.9) => { o.focus(foc); startRun(q); },   // test hook: a run now
+      // the tip of the light blade (world), for effects off it: the finisher's flick throws drops of light from here
+      bladeTip: out => out.set(0, 0.62 + BL * Math.max(0.02, sm(Math.max(0, bladeK * 1.25 - 0.25))) + 0.4, 0).applyQuaternion(blade.g.quaternion).add(blade.g.position),
       finMove, path: () => (path ? { kind: path.kind, side: path.side, deep: path.deep, capped: !!path.capped, back: path.backAt != null } : null),
       // a held frame for storyboard stills (30 Nov 2026): { p: [x, y, z] the bot's middle, yaw, swing, blade 0..1, pitch,
       // bp (a blade pose, see bladeFrame), body: a BotFighter still ('move:duck', 'move:leap', ...) at u }; null lets go

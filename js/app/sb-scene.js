@@ -609,6 +609,8 @@ window.SuperScene = (() => {
       for (const x of snap.targets) if (THREAT.has(x.kind) && x.left != null) m = Math.min(m, x.left - (nowMs - snapAt));
       // the streamer's page fights on one line (InlineLine): its specials are in line.tags, not in targets
       if (snap.line && snap.line.tags) for (const g of snap.line.tags) if (g && g.first && THREAT.has(g.kind) && g.ms) m = Math.min(m, g.ms - g.el - (nowMs - snapAt));
+      // an attack on its way before its word is up (the Leviathan's burrow strike dives first): b.dive is ms to it landing
+      if (snap.b && snap.b.dive > 0) m = Math.min(m, snap.b.dive - (nowMs - snapAt));
       return m === Infinity ? Infinity : dirT + Math.max(0, m) / 1000;
     }
     const threatIn = nowMs => { const a = threatAt(nowMs); return a === Infinity ? Infinity : a - dirT; };
@@ -858,7 +860,7 @@ window.SuperScene = (() => {
     const cineEl = document.createElement('div'); cineEl.className = 'sb-cine'; cineEl.setAttribute('aria-hidden', 'true');
     host.append(cineEl, cutEl, stampEl);
     const pt = x => (x == null ? null : x.isVector3 ? x.clone() : typeof x === 'function' ? x(new V()) : worldOf(x, new V()));
-    const music = (fn, a, b) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a, b); } catch (e) {} };
+    const music = (fn, a, b, c) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a, b, c); } catch (e) {} };
     // the stock finisher, for a boss without its own: Art's bot dashes in and strikes, and the old death plays
     function stockScript() {
       const deathS = model && model.deathSecs ? model.deathSecs : 3.4;
@@ -885,7 +887,11 @@ window.SuperScene = (() => {
       let extra = 0;
       for (const b of sc.beats) { if (killB && b.at > killB.at) break; if (b.slow) extra += b.slow[1] * (1 - b.slow[0]); extra += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
       fin.cueSecs = killB ? Math.max(5, killB.at + extra + 0.6) : 9;
-      if (!fin.cue) music('finisher', bossId, fin.cueSecs);
+      // (1 Dec 2026) every beat's time in real seconds, the same sum, so a cue can follow the beats (the Leviathan's finale)
+      fin.marks = {}; let ex2 = 0;
+      for (const b of sc.beats) { if (fin.marks[b.name] == null) fin.marks[b.name] = +(b.at + ex2).toFixed(3); if (b.slow) ex2 += b.slow[1] * (1 - b.slow[0]); ex2 += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
+      fin.marks.len = +(fin.len + ex2).toFixed(3);
+      if (!fin.cue) music('finisher', bossId, fin.cueSecs, fin.marks);
       finCtxUpdate();
     }
     function finCtxUpdate() { if (bots) bots.aim(finCtx.bot); else finCtx.bot.copy(artPos); finCtx.focus.copy(model && model.focus ? model.focus : anchors.core); }
@@ -937,7 +943,7 @@ window.SuperScene = (() => {
       if (b.flash && canFlash()) flashAmt = Math.max(flashAmt, b.flash);
       if (b.shake) juice.shake(b.shake);
       if (b.sfx) [].concat(b.sfx).forEach(n => mctx.sfx(n));
-      if (b.music === 'cue') music('finisher', bossId, fin.cueSecs);
+      if (b.music === 'cue') { const m0 = fin.marks[b.name] || 0, mk = {}; for (const k in fin.marks) mk[k] = fin.marks[k] - m0; music('finisher', bossId, fin.cueSecs - m0, mk); }
       if (b.music === 'end') music('victory');
       if (b.cutin) cutin(b.cutin);
     }

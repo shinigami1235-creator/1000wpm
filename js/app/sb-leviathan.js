@@ -456,8 +456,230 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   const radiusOf = i => (i < 5 ? 1.75 + i * 0.17 : i < 9 ? 2.6 : 2.6 - (i - 9) / (SEG - 10) * 1.85) * (dead ? 1 : 1);
 
+  // ---------- one heavy body (1 Dec 2026, Gid: "sometimes the body flails around and it doesn't look smooth") ----------
+  // The rope above is worked out fresh every frame: each segment points from the one in front toward its place on the
+  // swim loop. When the body crosses its own loop (an attack pulls the head far off it) that direction flips from one
+  // frame to the next and the segment whips round; the head also jumped between targets (its follow rate changed in
+  // steps) and the skull pushed segments out in one frame. So the rope is now only where the body wants to be: each
+  // segment eases toward it (slower down the body), stays its length behind the one in front along its own last
+  // direction (follow-the-leader, which can't flip), bends at most BEND against it, and keeps clear of the rest of the
+  // body. The head moves on a critically damped spring instead of a plain lerp, and the swim speed eases.
+  const S2 = Array.from({ length: SEG }, () => new V()), hv = new V();
+  let sInit = false, speedNow = 0;
+  const sdN = new V(), sdP = new V(), sdQ = new Q();
+  function smoothBody(dt, a) {
+    if (!sInit || window.__levRawBody || poseO || dt <= 0 || (a && a.kind === 'burrow') || burW > 0) { for (let i = 0; i < SEG; i++) S2[i].copy(q[i]); sInit = true; return; }
+    const coil = a && a.kind === 'coil', sweep = a && a.kind === 'sweep';
+    S2[0].copy(q[0]);
+    for (let i = 1; i < SEG; i++) {
+      const L = q[i].distanceTo(q[i - 1]);
+      const tight = sweep && i > SEG - 13 ? 1 : 0;
+      const rate = tight ? 60 : 17 - 9 * (i / SEG);
+      v1.copy(S2[i]).lerp(q[i], 1 - Math.exp(-dt * rate));
+      sdN.copy(v1).sub(S2[i - 1]); let d = sdN.length();
+      if (d < 1e-4) sdN.copy(q[i]).sub(q[i - 1]), d = sdN.length() || 1;
+      sdN.divideScalar(d);
+      if (i >= 2) {
+        sdP.copy(S2[i - 1]).sub(S2[i - 2]).normalize();
+        // the sharpest a segment may turn against the one in front: the coil's tight ring needs the most
+        const BEND = (coil ? 50 : tight ? 46 : i < 5 ? 40 : 30) * Math.PI / 180;
+        const c = clamp(sdN.dot(sdP), -1, 1), ang = Math.acos(c);
+        if (ang > BEND) { sdQ.setFromUnitVectors(sdP, sdN); const k = BEND / ang; sdQ.slerpQuaternions(qI, sdQ, k); sdN.copy(sdP).applyQuaternion(sdQ); }
+      }
+      S2[i].copy(S2[i - 1]).addScaledVector(sdN, L);
+    }
+    // it never passes through itself: segments three or more apart keep their radii apart, pushed a little each frame
+    const mx = 24 * dt;
+    for (let i = 1; i < SEG; i++) for (let j = i + 3; j < SEG; j++) {
+      sdN.copy(S2[j]).sub(S2[i]); const d = sdN.length(), need = (radiusOf(i) + radiusOf(j)) * 0.82;
+      if (d >= need || d < 1e-4) continue;
+      S2[j].addScaledVector(sdN.divideScalar(d), Math.min(mx, need - d));
+    }
+    for (let i = 1; i < SEG; i++) q[i].copy(S2[i]);
+  }
+  const qI = new Q();
+  // a critically damped spring (smooth damp) for the head: no step in its speed when its target jumps
+  function damp(cur, target, vel, omega, dt) {
+    const x = omega * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    v4.copy(cur).sub(target); v5.copy(vel).addScaledVector(v4, omega).multiplyScalar(dt);
+    vel.addScaledVector(v5, -omega).multiplyScalar(ex);
+    cur.copy(target).add(v4.add(v5).multiplyScalar(ex));
+  }
+
+  // ---------- the burrow strike (1 Dec 2026, Gid) ----------
+  // It speeds up and dives head first into the floor out in front; the head and the front of the body go under while the
+  // rest still arches above it, sliding down the hole. The floor under Art's bot flashes red (the tell: the block word
+  // comes up with it), cracks run out from it, and it bursts up head first just in front of the bot, jaws wide, bites
+  // at it, and arcs away over the top into the sea, the rest of the body pouring out of the ground after it.
+  // The body runs along one track (a polyline from the tail through both holes), so it goes down one hole and comes up
+  // the other like a real burrow instead of hanging off the head.
+  const TR = { p: [], c: [] };   // track points and the arc length at each
+  let burW = 0, burS = 0, burV = 0;   // after the strike: the track body blending back into the swim
+  const segL = new Float32Array(SEG);
+  function trackAdd(curvePts, from) {
+    const cv = new THREE.CatmullRomCurve3(curvePts, false, 'centripetal'), n = Math.max(8, Math.ceil(cv.getLength() / 0.6));
+    for (let k = from; k <= n; k++) { const p = cv.getPoint(k / n); const l = TR.p.length; TR.c.push(l ? TR.c[l - 1] + p.distanceTo(TR.p[l - 1]) : 0); TR.p.push(p); }
+  }
+  function trackAt(s, out) {
+    const P2 = TR.p, Cc = TR.c, n = P2.length;
+    if (s <= 0) return out.copy(P2[0]).addScaledVector(v4.copy(P2[1]).sub(P2[0]).normalize(), s);
+    if (s >= Cc[n - 1]) return out.copy(P2[n - 1]).addScaledVector(v4.copy(P2[n - 1]).sub(P2[n - 2]).normalize(), s - Cc[n - 1]);
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (Cc[m] <= s) lo = m; else hi = m; }
+    return out.copy(P2[lo]).lerp(P2[hi], (s - Cc[lo]) / Math.max(1e-6, Cc[hi] - Cc[lo]));
+  }
+  const HL = SOCKET.length();   // from the head's middle back to the neck socket
+  // the body on the track with the head's middle at s: segment i sits its own length further back along it
+  function trackBody(s, out) { let d = s - HL; for (let i = 0; i < SEG; i++) { if (i > 0) d -= segL[i]; trackAt(d, out[i]); } }
+  // a polyline's length to a point
+  const trackLen = () => TR.c[TR.c.length - 1];
+  function burrowStart(a) {
+    for (let i = 1; i < SEG; i++) segL[i] = Math.max(1.6, q[i].distanceTo(q[i - 1]));
+    const side = a.side;
+    // where it goes in: out in front of the boss, left of centre or near it (the right of the stream is under the chat and
+    // the camera slot); where it comes out: in front of Art's bot, far enough out that the game shot sees the jaws over it
+    a.Ein = new V(clamp(art.x + (side > 0 ? 3 : -8), -14, 9), 0, art.z - 18);
+    a.Eout = new V(art.x, 0, art.z - 7.5);
+    const dIn = v1.copy(a.Eout).sub(a.Ein).setY(0).normalize().clone();
+    TR.p.length = 0; TR.c.length = 0;
+    const body = []; for (let i = SEG - 1; i >= 0; i--) body.push(q[i].clone());
+    const H0 = headPos.clone();
+    a.pts = [...body, H0,
+      a.Ein.clone().addScaledVector(dIn, -9).setY(clamp(H0.y + 3, 7, 9.5)), a.Ein.clone().addScaledVector(dIn, -3.2).setY(4.2),
+      a.Ein.clone().setY(0), a.Ein.clone().addScaledVector(dIn, 2.4).setY(-5.5),
+      a.Ein.clone().lerp(a.Eout, 0.5).setY(-8), a.Eout.clone().addScaledVector(dIn, -2.5).setY(-7.5)];
+    trackAdd(a.pts, 0);
+    // arc length of the head now, of the hole going in, and of the wait under the bot
+    let best = 0, bd = 1e9; for (let k = 0; k < TR.p.length; k++) { const d = TR.p[k].distanceTo(H0); if (d < bd) { bd = d; best = k; } }
+    a.s0 = TR.c[best];
+    let kIn = 0; bd = 1e9; for (let k = best; k < TR.p.length; k++) { const d = TR.p[k].distanceTo(a.Ein); if (d < bd) { bd = d; kIn = k; } }
+    a.sIn = TR.c[kIn]; a.sEnd = trackLen();
+    a.sH = a.s0; a.inDone = false;
+  }
+  // the burst and what follows, added to the track once the block word is in (or missed): up out of the floor in front of
+  // the bot, the bite, then up and away over the top into the sea behind
+  function burrowOut(a) {
+    const C2 = a.contact, E = a.Eout, n = TR.p.length;
+    const dir = v2.copy(C2).sub(E).setY(0); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize();
+    const R = E.clone().add(new V(0, 7.2, 0)).addScaledVector(dir, -1.5);
+    const bDir = v3.copy(C2).sub(R).normalize().clone();
+    a.Bh = headFor(C2, bDir, new V());
+    a.R = R;
+    const away = new V(E.x + a.side * 4, 0, E.z - 4);
+    trackAdd([TR.p[n - 2], TR.p[n - 1], E.clone().setY(-2.5), E.clone().setY(1.5), R, a.Bh,
+      a.Bh.clone().add(new V(a.side * 1.5, 7, -5)), away.clone().setY(8), away.clone().add(new V(a.side * 2, -1, -9)), away.clone().add(new V(a.side * 3, -10, -19))], 1);
+    // where along it the bite lands (the head's middle at Bh)
+    let kb = n, bd = 1e9; for (let k = n; k < TR.p.length; k++) { const d = TR.p[k].distanceTo(a.Bh); if (d < bd) { bd = d; kb = k; } }
+    let kr = n; bd = 1e9; for (let k = n; k < kb; k++) { const d = TR.p[k].distanceTo(R); if (d < bd) { bd = d; kr = k; } }
+    a.sFrom = a.sH; a.sR = TR.c[kr]; a.sB = TR.c[kb]; a.sOut = trackLen(); a.outDone = false;
+  }
+  // the decals left on the floor: where it went in and where it came out; each fades once the tail has gone through
+  const decIn = { t0: -1, end: -1, at: new V() }, decOut = { t0: -1, end: -1, at: new V() };
+  const DUST = C('#7c8f99', 0.8), EMBER = C('#ff4d5e', 1.4);
+  function floorBreak(at, big, t) {
+    rubble(at, big ? 30 : 20, { speed: big ? 12 : 9, up: big ? 15 : 11, spread: big ? 2.4 : 2, size: big ? 1.15 : 1 });
+    K.fx.burst(v3.copy(at).setY(0.4), big ? 110 : 70, DUST, { speed: big ? 11 : 8, up: 4, g: 5, life: 1.6, size: 0.7, spread: big ? 3 : 2.2, floor: 0.05, drag: 1.5 });
+    K.fx.burst(v3.copy(at).setY(0.6), big ? 40 : 24, EMBER, { speed: big ? 16 : 11, up: 6, g: 14, life: 0.7, size: 0.26, spread: 1.4, floor: 0.05 });
+    K.fx.shock(v3.copy(at).setY(0.1), C('#ff4d5e', 0.8), 1, big ? 11 : 8, 0.6, { w: 0.18, k: 0.8 });
+    K.fx.light(v3.copy(at).setY(1.5), '#ff6a4d', big ? 60 : 40, 3);
+    ctx.juice.shake(big ? 0.6 : 0.35);
+  }
+  function burrowFrame(a, t, dt, target, look) {
+    const e = t - a.t0;
+    a.jaw = 0.3; a.eye = 1.6; a.lure = 1.4; a.throat = 0.8;
+    if (!a.done) {
+      if (e < a.dive) {
+        // it speeds up along the track and goes in head first, just past the hole
+        const k = e / a.dive;
+        a.sH = a.s0 + (a.sIn + 7 - a.s0) * Math.pow(k, 1.8);
+        a.jaw = 0.35 + 0.5 * k; a.eye = 1 + 2 * k; a.lure = 1 + 2 * k;
+      } else {
+        // under the floor it creeps up under the bot and waits there
+        const k = clamp((e - a.dive) / Math.max(0.4, a.len - a.dive), 0, 1);
+        a.sH = Math.min(a.sEnd, a.sIn + 7 + (a.sEnd - a.sIn - 7) * ease(k * 1.25));
+        // the tell: the floor under Art's bot strobes red, faster as the burst comes, cracks running out from it
+        a.fl = (a.fl || 0) + dt * (3 + 9 * k) * TAU;
+        const fl = 0.55 + 0.45 * Math.sin(a.fl);
+        v5.copy(a.Eout).lerp(art, 0.45);
+        crackSet(crackOut, v5, 7.5, 0.12 + 0.55 * k, fl, 0, Math.min(1, (e - a.dive) * 6), t);
+        warnSet(art, (0.55 + 0.45 * fl) * Math.min(1, (e - a.dive) * 5), t, 6 + 2 * k);
+        // something moving under the floor: puffs of dust and grit over the head
+        trackAt(a.sH, v4);
+        if (v4.y < -2 && Math.random() < dt * 22) K.fx.burst(v3.set(v4.x, 0.2, v4.z), 4, DUST, { speed: 3, up: 3, g: 6, life: 0.9, size: 0.5, spread: 1.4, floor: 0.05 });
+        if (Math.random() < dt * (6 + 20 * k)) K.fx.spark(v3.set(a.Eout.x + rnd(-3, 3), 0.15, a.Eout.z + rnd(-2, 4)), v4.set(rnd(-0.5, 0.5), rnd(2, 5) * (0.5 + k), rnd(-0.5, 0.5)), EMBER, { size: 0.24, life: 0.5, g: 10, floor: 0.05 });
+        if (!a.warned) { a.warned = true; sfx('levRumble', (a.len - a.dive) * 1000); }
+      }
+      trackAt(a.sH, target); trackAt(a.sH + 4, look);
+      if (!a.inDone && a.sH >= a.sIn) { a.inDone = true; decIn.t0 = t; decIn.end = -1; decIn.at.copy(a.Ein); floorBreak(a.Ein, false, t); sfx('levBurrow'); }
+      if (t - a.t0 > a.len + 1.2) burrowEnd(a, 15);
+      return;
+    }
+    warnSet(art, 0, t);
+    const s = t - a.t1;
+    if (a.how === 'cancel') {
+      // called off under the floor: it carries on under and away, the body after it
+      a.sH += dt * 20; trackAt(a.sH, target); trackAt(a.sH + 4, look);
+      crackSet(crackOut, v5.copy(a.Eout).lerp(art, 0.45), 7.5, 0.6, 0, 0, Math.max(0, 1 - s * 2), t);
+      if (s > 1.4) burrowEnd(a, 20);
+      return;
+    }
+    const hit = a.how === 'blockFail', C2 = a.contact;
+    if (s < 0.17) {
+      // up out of the floor head first, jaws wide
+      a.sH = a.sFrom + (a.sR - a.sFrom) * ease(s / 0.17);
+      trackAt(a.sH, target); look.copy(target).add(v4.set(0, 12, 0)).add(v3.copy(C2).sub(target).setY(0).multiplyScalar(0.3));
+      a.jaw = 1.25; a.eye = 3; a.lure = 3; a.throat = 2.5;
+      if (!a.outDone && target.y > -2) { a.outDone = true; decOut.t0 = t; decOut.end = -1; decOut.at.copy(a.Eout); floorBreak(a.Eout, true, t); sfx('levBurrowOut'); }
+    } else if (s < 0.27) {
+      // the top of the burst: it hangs there a beat, jaws wide over the bot
+      a.sH = a.sR; target.copy(a.R).add(v4.set(Math.sin(t * 47) * 0.15, Math.sin(s * 30) * 0.2, 0)); look.copy(C2).add(v4.set(0, 1.5, 0));
+      a.jaw = 1.3; a.eye = 3; a.lure = 3; a.throat = 3;
+    } else if (s < 0.39) {
+      a.sH = a.sR + (a.sB - a.sR) * easeIn((s - 0.27) / 0.12);
+      trackAt(a.sH, target); look.copy(C2).addScaledVector(v4.copy(C2).sub(a.R).normalize(), 10);
+      a.jaw = 1.25; a.eye = 3; a.lure = 3; a.throat = 3;
+    } else if (s < 0.56) {
+      a.sH = a.sB; contact(a, t); target.copy(a.Bh); look.copy(C2).addScaledVector(v4.copy(C2).sub(a.R).normalize(), 10);
+      if (hit) { target.x += Math.sin(t * 55) * 0.25; tiltV += Math.sin(t * 40) * 2; }
+      a.jaw = hit ? 0.05 : 0.5; a.eye = 2.5;
+    } else if (s < 2.0) {
+      // up and over the top, away from the camera, and into the sea; the rest of it pours out of the floor behind
+      const k = (s - 0.56) / 1.44;
+      a.sH = a.sB + (a.sOut - a.sB) * (k * 0.8 + 0.2 * smooth(k));
+      trackAt(a.sH, target); trackAt(a.sH + 5, look);
+      a.jaw = 0.45 - 0.2 * k; a.eye = 2;
+      if (!a.fell && target.y < 0.4 && k > 0.4) { a.fell = true; burstWater(v4.copy(target).setY(0), true, t); sfx('splash'); }
+    } else {
+      // the tail runs out through both holes after it, on along the track under the sea
+      a.sH = a.sOut + (s - 2.0) * (a.sOut - a.sB) / 1.44;
+      trackAt(a.sH, target); trackAt(a.sH + 5, look);
+      if (s > 3.6) burrowEnd(a, (a.sOut - a.sB) / 1.44);
+    }
+    // body dust: where the body goes in and comes out of the floor it throws up grit
+    if (Math.random() < dt * 14) K.fx.burst(v3.copy(a.Ein).setY(0.3), 3, DUST, { speed: 4, up: 3, g: 6, life: 0.8, size: 0.5, spread: 1.6, floor: 0.05 });
+    if (s > 0.2 && Math.random() < dt * 14) K.fx.burst(v3.copy(a.Eout).setY(0.3), 3, DUST, { speed: 4, up: 3, g: 6, life: 0.8, size: 0.5, spread: 1.6, floor: 0.05 });
+  }
+  // the strike is over: the body leaves the track and eases back into the swim
+  function burrowEnd(a, speed) {
+    if (atk !== a) return;
+    burS = a.sH; burV = speed; burW = 1;
+    if (decIn.t0 >= 0 && decIn.end < 0) decIn.end = tNow + 0.8;
+    if (decOut.t0 >= 0 && decOut.end < 0) decOut.end = tNow + 1.6;
+    atk = null;
+  }
+  const Tq = Array.from({ length: SEG }, () => new V());
+  function decals(t) {
+    for (const [D, m, hole] of [[decIn, crackIn, 1], [decOut, crackOut, 1]]) {
+      if (D.t0 < 0) continue;
+      const g = smooth((t - D.t0) / 0.35), aa = D.end < 0 ? 1 : 1 - smooth((t - D.end) / 1.6);
+      if (aa <= 0) { D.t0 = -1; m.visible = false; continue; }
+      crackSet(m, D.at, D === decOut ? 7.5 : 6.5, 0.5 + 0.5 * g, 0, hole * g, aa, t);
+      // light from the broken floor, cooling
+      if (D.end < 0 || t < D.end + 0.8) ctx.lightPool(D === decIn ? 0 : 5, v3.copy(D.at).setY(0.5), '#ff6a4d', 0.6 * aa * (0.8 + 0.2 * Math.sin(t * 9)));
+    }
+  }
+
   // ---------- events ----------
-  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil'];
+  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil', 'burrow'];
   // the coil reads from higher up: the director plays this in place of the game shot while it winds up and lands. It
   // starts where the game shot is and cranes up and back (a glide, never a cut), keeps the bot above the word line and
   // the whole ring in frame, and comes back down to the game shot as it unwinds
@@ -470,12 +692,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       out.fov = 37 + 7 * k;
     } }] },
   };
-  function startAtk(kind, ms, t) {
+  function startAtk(kind, ms, t, d = {}) {
     if (atk && atk.mark) atk.mark.off();
     if (atk && atk.orb) atk.orb.pop();
     const side = (headPos.x - art.x) >= 0 ? 1 : -1;
     atk = { kind, t0: t, len: Math.max(0.6, ms / 1000), done: false, from: headPos.clone(), side, entered: false, hitDone: false, surfaced: false };
-    atk.mark = K.fx.mark(v1.copy(art).setY(0.06), kind === 'breach' ? 3.8 : kind === 'coil' ? 9 : 3.2, '#ff4d5e', 1); atk.mark.track(out => out.copy(art));
+    // the burrow's tell is its own flash on the floor, and only once it is under (the word comes up with it)
+    if (kind !== 'burrow') { atk.mark = K.fx.mark(v1.copy(art).setY(0.06), kind === 'breach' ? 3.8 : kind === 'coil' ? 9 : 3.2, '#ff4d5e', 1); atk.mark.track(out => out.copy(art)); }
+    if (kind === 'burrow') { atk.dive = Math.max(0.6, (d.dive || 1500) / 1000); burrowStart(atk); sfx('levRush'); }
     // the strike: it rears on the flank it is already on, 10 units up, a little in front of Art
     // (left of centre or near it: the right of the stream is under the chat and the camera slot)
     atk.stance = new V(art.x - 2 - (side < 0 ? 5 : 0), 10.5, art.z - 14);
@@ -497,6 +721,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const hit = how === 'blockFail';
     a.contact = hit ? ctx.artAim(new V()) : ctx.shieldAt(new V());
     if (a.kind === 'breach') a.emerge = new V(a.contact.x, 0, a.contact.z - (hit ? 5.2 : 4.2));
+    if (a.kind === 'burrow' && how !== 'cancel') burrowOut(a);
     if (a.kind === 'sweep') a.tailFrom = (a.tailNow || a.tailUp).clone();
     if (how === 'cancel') { if (a.orb) { mouthW(v1); K.fx.burst(v1, 60, '#bfefff', { speed: 12, g: 2, life: 0.6, size: 0.35 }); K.fx.shock(v1, C('#3ee6ff'), 0.5, 7, 0.5, { flat: false, face: ctx.camPos }); a.orb.pop(); a.orb = null; } kbHV += 4; return; }
     if (a.kind === 'lunge') sfx('levStrike');
@@ -526,7 +751,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     ctx.juice.shake(hit ? 0.5 : 0.4);
   }
   function event(n, d, t) {
-    if (n === 'windup' && ATTACKS.includes(d.kind)) startAtk(d.kind, d.ms, t);
+    if (n === 'windup' && ATTACKS.includes(d.kind)) startAtk(d.kind, d.ms, t, d);
     if (n === 'windup' && d.kind === 'spit') { spitT = t; orb = K.fx.orb(ctx.pal.a, out => mouthW(out)); orb.grow(0.6); }
     if ((n === 'block' || n === 'blockFail' || n === 'cancel') && atk && ATTACKS.includes(d.attack)) resolve(n, t);
     if (n === 'packet' && d.returned) {
@@ -541,7 +766,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       for (const [, r] of pk) r.m.visible = false; pk.clear();
       roarT = t; lightning(true); sfx('levRoar'); want('levRoar');
       ripple(v1.copy(headPos).setY(0), 9, 1.3, 1.6); ripple(v1, 5, 1, 1.2);
-      if (atk) { if (atk.mark) atk.mark.off(); if (atk.orb) atk.orb.pop(); atk = null; }
+      if (atk) { const o2 = orb; orb = null; clearAtk(); orb = o2; }
     }
     if (n === 'countdown') want('levRise');
     if (n === 'hit') {
@@ -557,7 +782,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (n === 'stagger') { clearAtk(); for (const [, r] of pk) r.m.visible = false; pk.clear(); weakT = t; }
     if (n === 'finisherBeat') finBeat(d, t);
   }
-  function clearAtk() { if (atk) { if (atk.mark) atk.mark.off(); if (atk.orb) atk.orb.pop(); } atk = null; if (orb) { orb.pop(); orb = null; } }
+  function clearAtk() { if (atk) { if (atk.mark) atk.mark.off(); if (atk.orb) atk.orb.pop(); if (atk.kind === 'burrow' && atk.sH != null) { burS = atk.sH; burV = 15; burW = 1; decIn.end = decIn.end < 0 ? tNow : decIn.end; decOut.end = decOut.end < 0 ? tNow : decOut.end; } } atk = null; if (orb) { orb.pop(); orb = null; } }
 
   // targets from the snapshot: which segment is the weak point and which the decoy
   // The streamer's page runs the fight on one line of words (InlineLine): its snapshot has no targets,
@@ -721,16 +946,20 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // bursts of speed between attacks, and a close pass now and then
     const calm = !atk && !dead && !finishing && !fin;
     surgeT -= dt; closeT -= dt;
-    if (surgeT < 0 && calm) { surgeUntil = t + 1.5; surgeT = rnd(4.5, 8); sfx('levRush'); }
-    surge += ((t < surgeUntil ? 1 : 0) - surge) * Math.min(1, dt * (t < surgeUntil ? 5 : 2));
+    // (1 Dec 2026, Gid: "at times it should move much faster") a surge is now a sprint: about three and a half times the
+    // swim for two seconds or so, easing in and out
+    if (surgeT < 0 && calm) { surgeUntil = t + rnd(1.7, 2.5); surgeT = rnd(5, 9); sfx('levRush'); }
+    surge += ((t < surgeUntil ? 1 : 0) - surge) * Math.min(1, dt * (t < surgeUntil ? 2.6 : 1.6));
     if (closeT < 0 && calm) { closeTo = closeTo ? 0 : 1; closeT = closeTo ? rnd(5, 7) : rnd(9, 14); }
     closeK += ((atk || finishing || dead ? 0 : closeTo) - closeK) * Math.min(1, dt * 0.7);
-    const speed = [0, 0.5, 0.58, 0.68][phaseN] * (1 + surge * 1.3) * (S.enraged ? 1.25 : 1) * (fin ? 0 : dead ? Math.max(0, 1 - deadT) : finishing ? 0.12 : 1);
-    serpS += dt * speed;
+    const speed = [0, 0.5, 0.58, 0.68][phaseN] * (1 + surge * 2.5) * (S.enraged ? 1.25 : 1) * (fin ? 0 : dead ? Math.max(0, 1 - deadT) : finishing ? 0.12 : 1);
+    speedNow += (speed - speedNow) * Math.min(1, dt * 2.2);
+    serpS += dt * speedNow;
     // springs: the head thrown back by hits and blocks, and tilted
     kbHV += (-kbH * 70 - kbHV * 9) * dt; kbH = clamp(kbH + kbHV * dt, -0.5, 3);
     tiltV += (-tilt * 60 - tiltV * 7) * dt; tilt = clamp(tilt + tiltV * dt, -0.6, 0.6);
 
+    crackIn.visible = crackOut.visible = false; warn.visible = false;
     // ----- the head: where it wants to be -----
     pathAt(serpS, v1); pathAt(serpS + 0.04, v2);
     travelV.copy(v2).sub(v1).normalize();
@@ -862,7 +1091,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
           else atk = null;
         }
       }
+      else if (a.kind === 'burrow') burrowFrame(a, t, dt, target, look);
     } else { boil.visible = false; }
+    if (a && a.kind === 'burrow') { snap = true; neckDive = 0; swimTo = 0; jawK = a.jaw; eyeK = a.eye; lureK = a.lure; throat = a.throat; follow = 30; }
     if (!(a && a.kind === 'breach')) boil.visible = false;
     // spitting packets: the jaws open wide for a moment and the head kicks back on each one
     const sp = t - spitT;
@@ -949,7 +1180,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // hits throw the head back from Art and tilt it
     v3.copy(aimV).sub(target).setY(0); if (v3.lengthSq() > 1e-4) v3.normalize();
     target.addScaledVector(v3, -kbH * 3.2); target.y += kbH * 1.6 + S.kb * 0.6;
-    if (snap) hp.copy(target); else hp.lerp(target, Math.min(1, dt * follow));
+    if (snap || window.__levRawBody) { if (dt > 0) hv.copy(target).sub(hp).divideScalar(Math.max(dt, 1e-3)); if (hv.length() > 40) hv.setLength(40); if (snap) hp.copy(target); else hp.lerp(target, Math.min(1, dt * follow)); }
+    else damp(hp, target, hv, follow * 1.45, dt);
     // turn toward the look point
     tmpO.position.copy(hp); tmpO.up.set(0, 1, 0); tmpO.lookAt(look.x === hp.x && look.z === hp.z ? look.add(v5.set(0, 0, 0.01)) : look);
     tmpO.rotateZ(tilt + weakRoll);
@@ -1034,8 +1266,16 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       v5.copy(TT).add(xA.set(0, len * 0.45, 0)).addScaledVector(zA.copy(TT).sub(v1).setY(0).normalize(), -len * 0.15);
       for (let i = K0 + 1; i < SEG; i++) { bez4(v1, v4, v5, TT, (i - K0) / (SEG - 1 - K0), yA); q[i].lerp(yA, w); }
     }
-    // a last pass over the whole body (the tail sweep included): nothing stays inside the head
-    for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
+    // the burrow strike runs the body along its track; just after it, the body eases off the track back into the swim
+    if (a && atk === a && a.kind === 'burrow' && a.sH != null) trackBody(a.sH, q);
+    else {
+      if (burW > 0) { burS += burV * dt; trackBody(burS, Tq); burW = Math.max(0, burW - dt / 1.1); const w = smooth(burW); for (let i = 1; i < SEG; i++) q[i].lerp(Tq[i], w); }
+      // a last pass over the whole body (the tail sweep included): nothing stays inside the head
+      for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
+    }
+    smoothBody(dt, atk);
+    if (!(atk && atk.kind === 'burrow')) for (let k = 0; k < 2; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
+    if (sInit) for (let i = 1; i < SEG; i++) S2[i].copy(q[i]);
 
     if (poseO) posedBody();
 
@@ -1110,7 +1350,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (!poseO && calm && (hy < 0.6) !== (lastHY < 0.6) && Math.abs(hy - lastHY) > dt * 2) { burstWater(v5.copy(hp).setY(0), false, t); sfx(hy < lastHY ? 'dive' : 'splash'); }
     lastHY = hy;
 
-    updDebris(dt, t); updRubble(dt);
+    updDebris(dt, t); updRubble(dt); decals(t);
     // ----- weak point and decoy rigs -----
     rig(weakR, fin && fin.t0 != null ? (fin.e > FL.core - 0.1 && fin.e < FL.unzip ? CORE : -1) : weakI >= 0 ? weakI : finishing && !dead ? 4 : -1, dt, t);
     rig(decoyR, decoyI, dt, t);
@@ -1266,5 +1506,5 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
     body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind }),
-    info: () => ({ weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
+    info: () => ({ bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
