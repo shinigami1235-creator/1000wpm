@@ -207,7 +207,7 @@
           meteor.scale.setScalar(RM);
           meteor.rotation.set(t * 0.25, t * 0.4, 0);
           heat.value = 0.8 + 0.7 * u; shellU.uK.value = 0.4 + 0.9 * u;
-          if (meteor.visible) { if (!halo) { halo = kit.flare(meteor.position, FIRE, 1, 1, 1); halo.hold = true; } halo.m.visible = true; halo.m.position.copy(meteor.position); halo.m.scale.setScalar(RM * (3.2 + 2 * u)); halo.m.material.opacity = 0.55 + 0.45 * u; }
+          if (meteor.visible) { if (!halo) { halo = kit.flare(meteor.position, FIRE, 1, 1, 1); halo.hold = true; } halo.m.visible = true; halo.m.position.copy(meteor.position); halo.m.scale.setScalar(RM * (2.2 + 1.2 * u)); halo.m.material.opacity = 0.4 + 0.4 * u; }
           else if (halo) halo.m.visible = false;
           if (dt > 0 && meteor.visible) for (let i = 0; i < 4 + 6 * u; i++) { v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(RM * 0.8)); kit.line(v4, v1.copy(fallDir).multiplyScalar(-(30 + Math.random() * 30)), Math.random() < 0.4 ? HOT : FIRE, 0.35, RM * (0.15 + Math.random() * 0.2), 0.7, { a: 0.6 }); }
           if (dt > 0 && meteor.visible) {

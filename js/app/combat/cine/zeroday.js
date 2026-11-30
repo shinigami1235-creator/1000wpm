@@ -91,7 +91,7 @@
           const G = S.grade;
           G.uDark.value = 0.78 * dark * (shot === 0 ? 1 : 0.75) - (t > 5.8 && t < 6.4 ? 0.3 * (1 - k(t, 5.8, 6.4)) : 0);
           G.uVig.value = 0.5 + 0.3 * dark;
-          G.uSat.value = 1 - 0.4 * dark;
+          G.uSat.value = 1.12 - 0.25 * dark;
           G.uTint.value.set(RED); G.uTintK.value = 0.12 * dark;
           // the split: the picture torn along the lance, then knitting back
           const sp = t > 5.8 ? (1 - smooth(k(t, 6.6, 9.4))) : 0;

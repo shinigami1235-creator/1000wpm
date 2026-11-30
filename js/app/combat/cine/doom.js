@@ -142,7 +142,7 @@
           G.uVig.value = 0.45 + red * 0.25;
           const vis = holeScreen(r);
           G.uLensK.value = vis && on ? 0.6 * grow * (1 - easeIn(col)) : 0;
-          G.uSat.value = 1 - 0.15 * red;
+          G.uSat.value = 1.12 - 0.1 * red;
         }
         if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(v1.set(0.06, 0.004, 0.01), 0.1 * red);
 

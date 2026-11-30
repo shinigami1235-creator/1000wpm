@@ -121,6 +121,8 @@ window.Cine = (() => {
       if (uSplitK > 0.0) { float sd = abs(dot((vUv - uSplitA) * vec2(uAspect, 1.0), uSplitN)); c += uTint * smoothstep(0.012, 0.0, sd) * min(1.0, uSplitK * 40.0) * 1.4; }
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(l), c, uSat);
+      // crisp (Gid, 1 Dec 2026: "I prefer crisper, more contrast colors"): deeper blacks and a firmer midtone
+      c = max(c - 0.02, 0.0) * 1.02; c = clamp((c - 0.5) * 1.12 + 0.5, 0.0, 1.0);
       c = mix(c, c * uTint * 1.6, uTintK);
       vec2 q = vUv - 0.5;
       c *= 1.0 - uDark * (0.55 + 0.45 * smoothstep(0.1, 0.6, length(q)));
@@ -134,7 +136,7 @@ window.Cine = (() => {
     const U = {
       tDiffuse: { value: null }, uBars: { value: 0 }, uVig: { value: 0.35 }, uDark: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintK: { value: 0 },
       uLens: { value: new THREE.Vector2(0.5, 0.5) }, uLensR: { value: 0.05 }, uLensK: { value: 0 }, uSplitA: { value: new THREE.Vector2(0.5, 0.5) }, uSplitN: { value: new THREE.Vector2(1, 0) },
-      uSplitK: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uGrain: { value: 0.025 }, uSat: { value: 1 }, uAspect: { value: 1.78 }, uChroma: { value: 0.004 },
+      uSplitK: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uGrain: { value: 0.012 }, uSat: { value: 1.12 }, uAspect: { value: 1.78 }, uChroma: { value: 0.004 },
     };
     const pass = new Pass({ uniforms: U, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: GRADE_FS });
     return { pass, U };
@@ -214,6 +216,10 @@ window.Cine = (() => {
     // the grade pass goes on the end of the scene's composer, after its own post
     let grade = null;
     if (raw.composer && raw.ShaderPass) { grade = gradePass(THREE, raw.ShaderPass); raw.composer.addPass(grade.pass); }
+    // the scene's bloom is held well down for the cutscene, so glow stays on the true lights and the edges stay sharp
+    const bloom = raw.composer && raw.composer.passes.find(p => p.strength !== undefined && p.radius !== undefined && p.threshold !== undefined);
+    const bloomWas = bloom ? { s: bloom.strength, r: bloom.radius, th: bloom.threshold } : null;
+    if (bloom) { bloom.strength *= 0.5; bloom.radius = Math.min(bloom.radius, 0.25); bloom.threshold = Math.max(bloom.threshold, 0.85); }
     const kit = window.CineKit ? CineKit.create(THREE, raw.scene, raw.camera, { calm, reduce, quality: ctx.quality, renderer: raw.renderer }) : null;
     const music = window.CineScore ? CineScore.open(raw.audio) : null;
     // the flash gate: a coloured lift of the frame, never white, at most 2 a second
@@ -339,6 +345,7 @@ window.Cine = (() => {
       for (const x of saved) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q); x.o.scale.copy(x.s); x.o.visible = x.v; }
       for (const L of lights) { L.o.color.copy(L.c); L.o.intensity = L.i; if (L.g) L.o.groundColor.copy(L.g); }
       if (kit) kit.dispose();
+      if (bloom) { bloom.strength = bloomWas.s; bloom.radius = bloomWas.r; bloom.threshold = bloomWas.th; }
       if (grade) { raw.composer.removePass(grade.pass); grade.pass.material.dispose(); if (grade.pass.fsQuad) grade.pass.fsQuad.dispose(); }
       if (music) music.close();
       if (savedEnv.bg && raw.scene.background && raw.scene.background.isColor) raw.scene.background.copy(savedEnv.bg);

@@ -188,7 +188,7 @@ window.CineKit = (() => {
     });
     function flare(at, col, size, life = 0.3, k = 1) {
       const f = flares.find(x => !x.m.visible) || flares[0];
-      f.m.visible = true; f.m.position.copy(at); f.m.material.color.set(col).multiplyScalar(k); f.t = 0; f.life = life; f.size = size; f.k = k;
+      f.m.visible = true; f.m.position.copy(at); f.m.material.color.set(col).multiplyScalar(k * 0.75);   // restrained: Gid wants crisp, not foggy f.t = 0; f.life = life; f.size = size; f.k = k;
       f.m.scale.setScalar(size); f.m.material.opacity = 1;
       return f;
     }
@@ -268,13 +268,20 @@ window.CineKit = (() => {
       // a point at the top, a flat base at y 0. No flatShading: its normals come from screen-space derivatives, which
       // on a sliver of a far crystal can be zero and give a NaN pixel that the bloom then spreads over the whole frame
       const g = new THREE.CylinderGeometry(0.0, 1, 1, 6, 1, false).translate(0, 0.5, 0);
-      const env = tex('sky');
-      const m = new THREE.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.08, metalness: 0.15, envMap: env, envMapIntensity: 2.2, transparent: true, opacity: 0.86 });
+      // the sky (Poly Haven) is looked up along the reflected ray by hand: no envMap, so no PMREM pass mid-frame
+      const sky = tex('sky');
+      const m = new THREE.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.86 });
       // instance colour over 1 is the glow of a crack running through the crystal
       m.onBeforeCompile = sh => {
-        sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#if defined( USE_INSTANCING_COLOR )\n diffuseColor.rgb *= min(vColor, vec3(1.0));\n#endif')
+        sh.uniforms.uSky = { value: sky };
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSky;')
+          .replace('#include <color_fragment>', '#if defined( USE_INSTANCING_COLOR )\n diffuseColor.rgb *= min(vColor, vec3(1.0));\n#endif')
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.0);
+          vec3 vdir = normalize(vViewPosition + vec3(1e-5));
+          float fr = pow(1.0 - clamp(abs(dot(vdir, normal)), 0.0, 1.0), 2.0);
+          vec3 wr = inverseTransformDirection(reflect(-vdir, normal), viewMatrix);
+          vec2 euv = vec2(atan(wr.z, wr.x) * 0.1591 + 0.5, asin(clamp(wr.y, -1.0, 1.0)) * 0.3183 + 0.5);
+          totalEmissiveRadiance += texture2D(uSky, euv).rgb * (0.35 + fr * 0.9);
           totalEmissiveRadiance += vec3(0.25, 0.65, 1.0) * (0.12 + fr * 1.1);
           #if defined( USE_INSTANCING_COLOR )
           totalEmissiveRadiance += vec3(0.55, 0.85, 1.0) * max(vColor.r - 1.0, 0.0) * 2.0;

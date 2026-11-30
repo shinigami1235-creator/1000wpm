@@ -126,7 +126,7 @@
         if (S.grade) {
           const G = S.grade;
           G.uTint.value.set('#a8d8ff'); G.uTintK.value = 0.28 * cold;
-          G.uSat.value = 1 - 0.35 * cold * (1 - k(t, 9.6, 10.2) * 0.5);
+          G.uSat.value = 1.12 - 0.2 * cold * (1 - k(t, 9.6, 10.2) * 0.5);
           G.uDark.value = (t > 8.6 && t < 9.6 ? 0.18 * k(t, 8.6, 9.0) : 0);
           G.uVig.value = 0.45;
         }
