@@ -1,7 +1,7 @@
 // The Packet Leviathan (sb-scene.js mounts it): a sea serpent of armoured packet segments that arcs in
 // and out of an open sea under a storm. Data runs down its spine as light.
-//   body        28 segments on a rope: each hangs from the one in front and leans toward its place on the
-//               swim loop, so the head can rear, strike and dive while the body follows it like a real
+//   body        28 segments that follow the trail the head took (1 Dec 2026), each eased, bend-limited and kept
+//               clear of the rest, so the head can rear, strike and dive while the body follows it like one heavy
 //               serpent. Every segment has scutes, belly plates, a dorsal spine, a seam band and flank
 //               lights; fins on every third one. The water ripples, foams and sprays where it crosses
 //   weak point  the segment facing Art opens four plates round a white core; the decoy opens on a red one
@@ -12,6 +12,8 @@
 //   tail sweep  (phase 3) the tail rises out of the sea beside Art and sweeps through him, or stops on
 //               the barrier and rebounds
 //   spit        the jaws open and packets fly one after another to Art; typed ones fly back into its face
+//   burrow      (phase 2 on) dives through the floor, the floor flashes red under Art (the block word comes up with
+//               it), bursts out jaws first, bites and carries on into the sea; the body runs one track through both holes
 // Lures on its brow, gills and flank lights pulse at rest, it breathes, blinks and tracks Art.
 // Phase 2 turns its lures and spines gold and stirs the sea; phase 3 cracks its armour with light and
 // raises its spines. Phase breaks make it rear up and roar under lightning. On the kill it thrashes,

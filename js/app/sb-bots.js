@@ -47,6 +47,10 @@
 // the blade cutting down across its front from upper right to lower left, a trail of light behind it), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
 // boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise, ride (along
 // sp.path(u, out), a world point: the Leviathan's spine run) and plunge (blade first down into to, and stays).
+// The Leviathan's finisher (1 Dec 2026) adds: evade (roll aside), hop (up over a sweep), kick (coil, spinning drive, contact,
+// bounce), leap (an arc onto a point), stab (wind-up overhead, drive down, hold), drag (run along sp.path with the blade dragged
+// behind), flip (a backflip arc to a point), flick (the blade swung across and snapped out, drops off it) and hold (facing the
+// camera, blade low at its right). Contact moments call o.onHit(kind). B.bladeTip(out) is the blade's tip.
 // to and end are world points (the scene resolves anchor keys). B.finisher(false) gives the bot back.
 window.SuperBots = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
