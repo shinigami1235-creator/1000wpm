@@ -672,5 +672,122 @@
       } },
   };
 
+
+  // ---------------------------------------------------------------- the rendered views (30 Nov 2026)
+  // Every view is now a Blender render (tools/room-views-blender.py) seen from the same high window in
+  // the rooms' night light: <scene>.webp far, <scene>-n.webp near (parallax), <scene>-s.webp for the
+  // shop card. draw() above stays as the fallback when the picture can't load. The moving layers below
+  // take uv(u, v): where a point of the picture (0 to 1 across and down) lands on the layer, so lights
+  // and glints sit on the picture's own things; without it (the shop card) they use the layer's box.
+  const at = (uv, w, h) => uv || ((u, v) => [u * w, v * h]);
+  const rainFx = (r, n, slant, a0) => {
+    const rain = Array.from({ length: n }, (_, i) => { const d = i % 3; return [r(), r(), 0.5 + d * 0.45 + r() * 0.3, 3 + d * 4]; });
+    return (c, w, h, t) => {
+      c.lineCap = 'round';
+      for (let d = 0; d < 3; d++) {
+        c.strokeStyle = `rgba(205,218,240,${a0 + d * 0.06})`; c.lineWidth = 0.35 + d * 0.25; c.beginPath();
+        for (let i = d; i < rain.length; i += 3) { const [x, y, sp, len] = rain[i], yy = ((y + t * sp) % 1) * (h + len) - len, xx = ((x * w - yy * slant) % w + w) % w; c.moveTo(xx, yy); c.lineTo(xx - len * slant, yy + len); }
+        c.stroke();
+      }
+    };
+  };
+  const dropsFx = (r, n) => {
+    const drops = Array.from({ length: n }, () => [r(), r(), 0.6 + r() * 1.3, r() * 9]);
+    return (c, w, h, t) => {
+      for (const [x, y, sz, p] of drops) {
+        const k = (t * 0.07 + p) % 1, run = k > 0.8 ? (k - 0.8) / 0.2 : 0, yy = (y + run * run * 0.6) % 1 * h, xx = x * w;
+        c.fillStyle = 'rgba(190,205,235,.22)'; c.beginPath(); c.ellipse(xx, yy, sz * 0.7, sz, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(xx - sz * 0.3, yy - sz * 0.45, 0.7, 0.7);
+        if (run) { c.strokeStyle = 'rgba(190,205,235,.12)'; c.lineWidth = sz * 0.5; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy - run * h * 0.2); c.stroke(); }
+      }
+    };
+  };
+  const blinkFx = (marks, ph) => (c, t, P) => {
+    for (let i = 0; i < marks.length; i++) {
+      const [u, v, dist, kind] = marks[i]; if (kind !== 'a') continue;
+      const b = Math.max(0, Math.sin((t + ph[i % ph.length]) * 4.2)) ** 6; if (b < 0.05) continue;
+      const [x, y] = P(u, v), rad = Math.max(0.7, 3.2 - dist / 900);
+      const g = c.createRadialGradient(x, y, 0, x, y, rad * 2.2); g.addColorStop(0, `rgba(255,90,80,${0.9 * b})`); g.addColorStop(1, 'rgba(255,40,40,0)');
+      c.fillStyle = g; c.fillRect(x - rad * 2.2, y - rad * 2.2, rad * 4.4, rad * 4.4);
+    }
+  };
+  const twinkleFx = (r, n, v0, v1) => {
+    const st = Array.from({ length: n }, () => [r(), v0 + r() * (v1 - v0), r() * 9, 0.4 + r() * 0.9]);
+    return (c, t, P) => { for (const [u, v, p, s] of st) { const b = 0.5 + 0.5 * Math.sin(t * (1.3 + s) + p * 7); if (b < 0.6) continue; const [x, y] = P(u, v); c.fillStyle = `rgba(230,240,255,${(b - 0.6) * 1.6})`; c.fillRect(x - s * 0.5, y - s * 0.5, s, s); } };
+  };
+  const RAIN_MARKS = [];
+  const R2 = {
+    rain: { glow: '#8fa4bf', fine: 0.5, fade: 0.85, near: true, nearK: 0.4, keep: 0.45, sat: 0.9, marks: RAIN_MARKS,
+      layer: r => { const rain = rainFx(r, 300, 0.1, 0.12), drops = dropsFx(r, 46), ph = Array.from({ length: 300 }, () => r() * 9), blink = blinkFx(RAIN_MARKS, ph);
+        const wisps = Array.from({ length: 5 }, () => [r(), 0.12 + r() * 0.25, 0.004 + r() * 0.006, 0.25 + r() * 0.3]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // low cloud drifting across the tower tops
+          for (const [x0, v, sp, sz] of wisps) { const [x, y] = P(((x0 + t * sp) % 1.4) - 0.2, v); const rad = sz * w * 0.5; const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(150,165,185,.16)'); g.addColorStop(1, 'rgba(150,165,185,0)'); c.save(); c.translate(x, y); c.scale(2.4, 0.5); c.translate(-x, -y); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); c.restore(); }
+          if (uv) blink(c, t, P); rain(c, w, h, t); drops(c, w, h, t); }; } },
+    snow: { glow: '#9fc0ff', fine: 0.5, fade: 0.85, near: true, nearK: 0.35, keep: 0.45, sat: 0.9,
+      layer: r => { const f = Array.from({ length: 300 }, (_, i) => [r(), r(), 0.02 + (i % 3) * 0.025 + r() * 0.02, 0.4 + (i % 3) * 0.55 + r() * 0.3, r() * 9]);
+        return (c, w, h, t) => { for (const [x, y, sp, s, p] of f) { const yy = ((y + t * sp) % 1) * h, xx = (((x + Math.sin(t * 0.6 + p) * 0.012 + t * 0.004) % 1) + 1) % 1 * w; c.fillStyle = `rgba(235,242,255,${0.35 + s * 0.25})`; c.beginPath(); c.arc(xx, yy, s * 0.7, 0, TAU); c.fill(); } }; } },
+    forest: { glow: '#6fd4a8', fine: 0.5, fade: 0.9, near: true, nearK: 0.4, keep: 0.45, sat: 0.9,
+      layer: r => { const ff = Array.from({ length: 46 }, () => [r(), 0.6 + r() * 0.34, r() * 9, 0.3 + r() * 0.5, r() * 0.02 - 0.01]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          for (const [u, v, p, s, dr] of ff) { const b = Math.max(0, Math.sin(t * (0.7 + s) + p)) ** 2; if (b < 0.05) continue;
+            const [x, y] = P(u + Math.sin(t * 0.3 + p) * 0.01 + dr * Math.sin(t * 0.1), v + Math.cos(t * 0.4 + p) * 0.008), rad = 1.2 + s * 2;
+            const g = c.createRadialGradient(x, y, 0, x, y, rad * 2.5); g.addColorStop(0, `rgba(220,255,150,${0.9 * b})`); g.addColorStop(0.3, `rgba(160,255,120,${0.35 * b})`); g.addColorStop(1, 'rgba(120,255,100,0)');
+            c.fillStyle = g; c.fillRect(x - rad * 2.5, y - rad * 2.5, rad * 5, rad * 5); } }; } },
+    aurora: { glow: '#39ffa0', fine: 0.5, fade: 0.8, near: true, nearK: 0.35, keep: 0.5, sat: 0.95,
+      layer: r => { const tw = twinkleFx(r, 70, 0.02, 0.42), bands = Array.from({ length: 7 }, () => [r(), 0.08 + r() * 0.2, 0.004 + r() * 0.006, 0.05 + r() * 0.08, r() * 9]); let shoot = null;
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // the curtains ripple: soft bright rays sliding along them, added on
+          c.globalCompositeOperation = 'lighter';
+          for (const [x0, v, sp, wd, p] of bands) { const u = ((x0 + t * sp) % 1.2) - 0.1, [x, y] = P(u, v), [, y2] = P(u, v + 0.22), b = 0.5 + 0.5 * Math.sin(t * 0.8 + p);
+            const g = c.createLinearGradient(x, y, x, y2); g.addColorStop(0, 'rgba(122,92,255,0)'); g.addColorStop(0.6, `rgba(47,224,192,${0.12 * b})`); g.addColorStop(1, `rgba(57,255,136,${0.2 * b})`);
+            c.fillStyle = g; c.fillRect(x - wd * w * 0.5, y, wd * w, y2 - y); }
+          c.globalCompositeOperation = 'source-over';
+          tw(c, t, P);
+          if (!shoot && Math.sin(t * 0.37) > 0.995) shoot = [t, 0.1 + (t * 7 % 1) * 0.6, 0.05 + (t * 3 % 1) * 0.2];
+          if (shoot) { const k = (t - shoot[0]) / 0.9; if (k > 1) shoot = null; else { const [x, y] = P(shoot[1] + k * 0.18, shoot[2] + k * 0.08), [x2, y2] = P(shoot[1] + k * 0.18 - 0.04, shoot[2] + k * 0.08 - 0.018); const g = c.createLinearGradient(x, y, x2, y2); g.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.strokeStyle = g; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); } }
+        }; } },
+    sunset: { glow: '#ff9a7a', fine: 0.5, fade: 0.85, near: true, nearK: 0.45, keep: 0.5, sat: 0.92,
+      layer: r => { const gl = Array.from({ length: 90 }, () => [0.5 + (r() - 0.5) * 0.14, 0.52 + Math.pow(r(), 1.5) * 0.42, r() * 9, 0.6 + r()]), tw = twinkleFx(r, 30, 0.02, 0.25);
+        const birds = Array.from({ length: 5 }, () => [r(), 0.18 + r() * 0.15, 0.006 + r() * 0.006, r() * 9]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // glints on the water under the sun, wider farther down
+          for (const [u, v, p, s] of gl) { const b = Math.max(0, Math.sin(t * (2 + s) + p * 5)) ** 8; if (b < 0.1) continue; const sp = (v - 0.5) * 1.6; const [x, y] = P(0.5 + (u - 0.5) * (0.4 + sp * 4), v); c.fillStyle = `rgba(255,215,170,${b})`; c.fillRect(x - s * 1.4, y - 0.3, s * 2.8, 0.6 + s * 0.3); }
+          tw(c, t, P);
+          for (const [x0, v, sp, p] of birds) { const [x, y] = P(((x0 + t * sp) % 1.3) - 0.15, v + Math.sin(t * 0.5 + p) * 0.01), f = Math.sin(t * 7 + p) * 1.6; c.strokeStyle = 'rgba(20,16,30,.75)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 2.4, y - f); c.quadraticCurveTo(x - 1, y - 0.6, x, y); c.quadraticCurveTo(x + 1, y - 0.6, x + 2.4, y - f); c.stroke(); }
+        }; } },
+    sakura: { glow: '#ffa6c8', fine: 0.5, fade: 0.9, near: true, nearK: 0.5, keep: 0.45, sat: 0.92,
+      layer: r => { const pt = Array.from({ length: 70 }, () => [r(), r(), 0.025 + r() * 0.035, r() * 9, 0.6 + r() * 0.9]), gl = Array.from({ length: 50 }, () => [r(), 0.62 + r() * 0.2, r() * 9]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // lantern light shimmering on the canal
+          for (const [u, v, p] of gl) { const b = Math.max(0, Math.sin(t * 1.7 + p * 4)) ** 4; if (b < 0.1) continue; const [x, y] = P(u, v); c.fillStyle = `rgba(255,190,140,${0.5 * b})`; c.fillRect(x - 1.6, y, 3.2, 0.5); }
+          // petals falling, turning as they go
+          for (const [x0, y0, sp, p, s] of pt) { const k = (y0 + t * sp) % 1, x = ((x0 + Math.sin(t * 0.7 + p) * 0.03 + t * 0.01) % 1 + 1) % 1 * w, y = k * h, rot = t * 1.5 + p;
+            c.save(); c.translate(x, y); c.rotate(rot); c.scale(1, Math.abs(Math.cos(rot * 0.7)) * 0.8 + 0.2); c.fillStyle = `rgba(255,${190 + (p * 9 % 30) | 0},214,.85)`; c.beginPath(); c.ellipse(0, 0, s * 1.4, s * 0.8, 0, 0, TAU); c.fill(); c.restore(); }
+        }; } },
+    ocean: { glow: '#3ec8d8', fine: 0.5, fade: 0.9, near: true, nearK: 0.5, keep: 0.5, sat: 0.95,
+      layer: r => { const fish = Array.from({ length: 22 }, () => [r(), 0.25 + r() * 0.45, (0.008 + r() * 0.015) * (r() < 0.5 ? 1 : -1), r() * 9, 0.6 + r() * 1.2]), bub = Array.from({ length: 34 }, () => [r(), r(), 0.04 + r() * 0.07, r() * 9]);
+        const rays = Array.from({ length: 6 }, () => [r(), 0.03 + r() * 0.05, r() * 9]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // light from the surface, its shafts swaying
+          c.globalCompositeOperation = 'lighter';
+          for (const [u, wd, p] of rays) { const sw = Math.sin(t * 0.3 + p) * 0.04, [x, y] = P(u + sw, 0), [x2, y2] = P(u + sw - 0.12, 0.9), b = 0.5 + 0.5 * Math.sin(t * 0.5 + p * 2); const g = c.createLinearGradient(x, y, x2, y2); g.addColorStop(0, `rgba(150,240,255,${0.1 * b})`); g.addColorStop(1, 'rgba(150,240,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - wd * w, y); c.lineTo(x + wd * w, y); c.lineTo(x2 + wd * w * 2, y2); c.lineTo(x2 - wd * w * 2, y2); c.fill(); }
+          c.globalCompositeOperation = 'source-over';
+          for (const [x0, v, sp, p, s] of fish) { const [x, y] = P(((x0 + t * sp) % 1.3 + 1.3) % 1.3 - 0.15, v + Math.sin(t * 0.8 + p) * 0.02), dir = Math.sign(sp), wig = Math.sin(t * 9 + p) * 0.6;
+            c.fillStyle = 'rgba(160,215,220,.55)'; c.beginPath(); c.ellipse(x, y, 2.4 * s, 0.8 * s, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(x - dir * 2.2 * s, y); c.lineTo(x - dir * 3.6 * s, y - (0.9 + wig) * s); c.lineTo(x - dir * 3.6 * s, y + (0.9 - wig) * s); c.fill(); }
+          for (const [x, y, sp, p] of bub) { const yy = (1 - ((y + t * sp) % 1)) * h, xx = (x + Math.sin(t * 2 + p) * 0.006) * w; c.strokeStyle = 'rgba(210,250,255,.45)'; c.lineWidth = 0.4; c.beginPath(); c.arc(xx, yy, 0.6 + (p % 1), 0, TAU); c.stroke(); }
+        }; } },
+    space: { glow: '#5c9cff', fine: 0.5, fade: 0.9, near: false, keep: 0.6, sat: 0.95,
+      layer: r => { const tw = twinkleFx(r, 90, 0.02, 0.4), fl = Array.from({ length: 10 }, () => [0.15 + r() * 0.7, 0.62 + r() * 0.3, r() * 40, 0.5 + r()]), sat = [r(), 0.2 + r() * 0.15];
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          tw(c, t, P);
+          // lightning in the clouds on the night side, a flash now and then
+          for (const [u, v, p, s] of fl) { const k = (t * 0.25 + p) % 10; if (k > 0.35) continue; const b = (Math.sin(k * 60) > 0 ? 1 : 0.3) * (1 - k / 0.35); const [x, y] = P(u, v), rad = 4 + s * 4; const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(210,225,255,${0.55 * b})`); g.addColorStop(1, 'rgba(210,225,255,0)'); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+          // a satellite crossing, catching the sun
+          const [x, y] = P(((sat[0] + t * 0.006) % 1.2) - 0.1, sat[1] + (t * 0.002 % 0.1)); c.fillStyle = 'rgba(255,250,235,.9)'; c.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+        }; } },
+  };
+  for (const k in R2) Object.assign(SCENES[k], R2[k]);
+
   window.RoomScenes = { SCENES, K: K2, fbm, noise, fbm3 };
 })();
