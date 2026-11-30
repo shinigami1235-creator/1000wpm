@@ -471,8 +471,8 @@
       const n = Math.round((q ? 14 : 7) * (0.6 + power));
       for (let i = 0; i < n; i++) spark(p, i % 3 === 0 ? WHITE : col, 5 + power * 4, 0.05, 0.4 + power * 0.1, dir, kind === 'pierce' ? 0.5 : 1.1);
       if (col2) for (let i = 0; i < n; i++) spark(p, col2, 5 + power * 4, 0.05, 0.45, dir ? tmp.copy(dir).negate() : null, 1.1);
-      dot(p, WHITE, 0.5 + power * 0.35, 0.07, 0.8);
-      dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 0.9 + power * 0.6, 0.16, 0.7);
+      dot(p, WHITE, 0.35 + power * 0.2, 0.06, 0.6);
+      dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 0.7 + power * 0.4, 0.14, 0.6);
       if (camera) ring(p, tmp.subVectors(camera.position, p), col2 ? WHITE : col, 0.5 + power * 0.7, 0.16);
 
     }

@@ -1177,8 +1177,9 @@ window.DuelScene = (() => {
       }
       kdir.hurt(to, { power: clamp(0.2 + Math.max(0, p) * 0.17, 0, 1), move: hit && hit.move });
       if (f.bf && !f.ko) { f.bf.hit(tmp.set((Math.random() - 0.5) * 0.6, 0, -1), Math.min(0.9, 0.25 + Math.max(0, p) * 0.12)); csnd('op-hit'); }
-      flare(at, col, 0.7 + Math.max(0, p) * 0.2, 0.08 + Math.max(0, p) * 0.015);
-      flashLight(at, col, 2 + Math.max(0, p) * 2.5);
+      // the flare is a flash: through the same gate as the rest (at most 3 a second), and small
+      if (canFlash()) flare(at, col, 0.45 + Math.max(0, p) * 0.12, 0.07 + Math.max(0, p) * 0.01);
+      flashLight(at, col, 1.5 + Math.max(0, p) * 1.5);
       if (p >= 2) smoke(at, 2 + p, 1.4, { size: 1.3, life: 0.9, op: 0.3 });
       if (!reduce) {
         stopUntil = Math.max(stopUntil, clockMs() + (crit ? 110 : how.graze ? 20 : 25 + tier * 18));
