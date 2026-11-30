@@ -3,9 +3,9 @@
 
 /* ---------- streak button in the nav ---------- */
 .streak-chip {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-  font: 600 16px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--accent);
-  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: rgba(var(--accent-rgb),.05);
+  position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; height: 36px;
+  font: 600 15px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--accent);
+  padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: rgba(var(--accent-rgb),.05);
 }
 .streak-chip svg { width: 18px; height: 18px; flex: none; filter: drop-shadow(0 0 4px rgba(var(--accent-rgb),.6)); }
 .streak-chip:hover, .streak-chip:focus-visible { border-color: var(--accent); background: rgba(var(--accent-rgb),.12); }
@@ -14,8 +14,8 @@
 .streak-chip .dot { position: absolute; top: 4px; right: 4px; width: 5px; height: 5px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 
 .today-pop {
-  position: fixed; inset: 76px 16px auto auto; margin: 0;
-  width: min(390px, calc(100vw - 24px)); max-height: calc(100vh - 92px); max-height: calc(100svh - 92px); overflow: auto;
+  position: fixed; inset: calc(var(--top-h, 56px) + 6px) 16px auto auto; margin: 0;
+  width: min(390px, calc(100vw - 24px)); max-height: calc(100vh - var(--top-h, 56px) - 18px); max-height: calc(100svh - var(--top-h, 56px) - 18px); overflow: auto;
   color: var(--ink); overscroll-behavior: contain;
 }
 .today-pop::backdrop { background: transparent; }
@@ -183,9 +183,9 @@ html.fx-hit .page-boss .dmg.you:not(.sh):not(.ret) {
 }
 @media (max-width: 560px) {
   .top-right { gap: 6px; }
-  .streak-chip { padding: 7px 7px; font-size: 14px; gap: 4px; }
+  .streak-chip { padding: 0 7px; font-size: 14px; gap: 4px; }
   .streak-chip svg { width: 16px; height: 16px; }
-  .today-pop { inset: 66px 8px auto 8px; width: auto; }
+  .today-pop { inset: calc(var(--top-h, 52px) + 6px) 8px auto 8px; width: auto; }
   .sk-cycle { gap: 3px; }
   .sk-cycle b { font-size: 12px; }
   .ach-panel .ph .seg { margin-left: 0; width: 100%; }
@@ -195,11 +195,4 @@ html.fx-hit .page-boss .dmg.you:not(.sh):not(.ret) {
   .ach2 b { font-size: 13px; }
   .ach2 small { font-size: 12px; }
 }
-/* The streak button needs room in the phone header. The avatar link gives it up since
-   Profile is also in the menu. Below 370px the logo keeps only its mark. */
-@media (max-width: 430px) {
-  .top-right .me { display: none; }
-}
-@media (max-width: 370px) {
-  .logo b { display: none; }
-}
+
