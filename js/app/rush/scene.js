@@ -1054,7 +1054,11 @@ window.RushScene = (() => {
           // each titan's own shot, for the quiet moments when nothing is coming at you (asked for in the loop)
           // priority 3 lets it past the cutaway budget (it keeps its own: one every 12 s at most) but never past an attack
           signature: { pri: 3, parts: [
-            SP((u, o, l, c) => { bossAt(dA); const H = bossH(); SIG_SHOT[fig && fig.P.T ? fig.P.T.id : 'siege'](u, o, l, dA, H); }, { len: SIG_LEN, cut: 1, fov: 40, omega: 5, hand: 0.05 }),
+            SP((u, o, l, c) => {
+              bossAt(dA); const H = bossH(); SIG_SHOT[fig && fig.P.T ? fig.P.T.id : 'siege'](u, o, l, dA, H);
+              // the shots were set for a boss facing the camera; RushBrawl turns it to face your bot, so they turn with it
+              if (brawl && fig) { const y = fig.root.rotation.y, cy = Math.cos(y), sy = Math.sin(y); for (const p of [o, l]) { const x = p.x - dA.x, z = p.z - dA.z; p.x = dA.x + x * cy + z * sy; p.z = dA.z - x * sy + z * cy; } }
+            }, { len: SIG_LEN, cut: 1, fov: 40, omega: 5, hand: 0.05 }),
           ] },
           kill: { pri: 4, free: true, parts: [
             SP((u, o, l) => { bossAt(dA); coreWorld(dB); const H = bossH(), r = fitD(H, 0.7, 42), a = 0.55 + 1.0 * u; o.set(dA.x + Math.sin(a) * r, 2.2 + 2.2 * u, dA.z + Math.cos(a) * r); l.copy(dB).lerp(dA.set(dA.x, H * 0.3, dA.z), 0.4 * u); }, { len: 3.0, slow: 0.6, cut: 1, fov: 42, omega: 5 }),
