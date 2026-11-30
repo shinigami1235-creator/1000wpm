@@ -40,8 +40,14 @@
 //              it over everything, since no attack needs answering after the last key
 //       slow   [k, secs] slow motion; stop: hitstop ms; flash, shake: 0 to 1, through the scene's gates
 //       sfx    a SuperAudio sound for the beat; music: 'cue' cuts the battle bed to the finisher cue, 'end' the victory sting
-//       cutin  an anime cut-in over the frame (speed lines, a freeze and a flash): { ms, color }
+//       cutin  an anime cut-in over the frame (speed lines, a freeze and a flash): { ms, color, soft }
+//              soft: a short flash in the cut-in's colour instead of white, and no flash or desaturation with Reduce flashing
 //       kill   the kill: the model gets 'win' at this beat (not at the last key), and the scene's death effects play
+//     script.flash = { cap, calm } (optional): the most the whole frame may flash in the finisher (0 to 1), and with the
+//     site's Reduce flashing on (calm, default 0); a boss that leaves it out flashes as before. The flash is tinted
+//     (script.flash.color) instead of white. Viewers' items are off the stage for the whole finisher (sb-support.js
+//     hide, sb-bots.js finisher): their effects, bots, drops and the crowd.
+//     A beat's flashC tints the flash from that beat on.
 //     The last beat is followed by the celebration: Art's bot's victory pose, a burst of light and confetti, the boss's
 //     name stamped DEFEATED. sc.finisher() -> { on, t, len, done } (done: a promise the page waits on before the
 //     summary); sc.skip() jumps to the celebration (the page allows it once the streamer has seen this boss's finisher).
@@ -98,6 +104,9 @@ window.SuperScene = (() => {
   function build(host, opts, THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, ext) {
     const V = THREE.Vector3;
     const motionOff = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // the site's Reduce flashing (on unless turned off, the same setting the bosses read) or reduced motion
+    let calmFlash = motionOff;
+    try { const s0 = JSON.parse(localStorage.getItem('wpm-breach-settings') || '{}'); calmFlash = calmFlash || s0.reduceFlash !== false; } catch (e) {}
     let reduceShake = !!opts.reduceShake;
     const shakeK = () => (motionOff ? 0.15 : reduceShake ? 0.25 : 1);
     const rnd = (a, b) => a + Math.random() * (b - a);
@@ -360,9 +369,9 @@ window.SuperScene = (() => {
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const post = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: C('#ff4d5e') }, uTintAmt: { value: 0 }, uGlitch: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: C('#ff4d5e') }, uTintAmt: { value: 0 }, uGlitch: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C('#ffffff') } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; uniform float uTintAmt; uniform float uGlitch; uniform float uDim; uniform float uFlash; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; uniform float uTintAmt; uniform float uGlitch; uniform float uDim; uniform float uFlash; uniform vec3 uFlashC; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
         void main(){
           vec2 uv = vUv; float row = floor(uv.y * 34.0);
@@ -373,7 +382,7 @@ window.SuperScene = (() => {
           c = mix(c, uTint, smoothstep(0.38, 0.8, length(q * vec2(1.0, 1.25))) * uTintAmt);
           c *= 1.0 - smoothstep(0.45, 0.95, length(q)) * 0.5;
           c *= 1.0 - uDim * (0.35 + 0.65 * smoothstep(0.05, 0.5, length(q)));
-          c += uFlash * 0.35;
+          c += uFlashC * uFlash * 0.35;
           // grade: a touch less saturation in the mids and more contrast, so colour is kept for light
           c = clamp(c, 0.0, 1.0);
           float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -521,7 +530,7 @@ window.SuperScene = (() => {
       if (bossId !== 'compiler') return null;
       const { x, y, z, w, h } = TOWER;
       const a = proj(v1.set(x - w / 2 + 0.3, y + h / 2 - 0.3, z), {}), b = proj(v2.set(x + w / 2 - 0.3, y - h / 2 + 0.3, z), {});
-      return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+      return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, game: !!debugCam || (cam.shot() === 'game' && !(fin && fin.camOn)) };
     }
 
     // Packet Leviathan
@@ -750,7 +759,7 @@ window.SuperScene = (() => {
       if (n === 'block') cam.want('dodge');
       if (n === 'tier' && d.tier >= 2) cam.want('power');
       if (n === 'hit' && d.src !== 'spell' && ((d.crit && (d.tier || 0) >= 3) || d.src === 'counter')) cam.want('hero');
-      if (n === 'drop' && d.kind === 'support' && d.ms >= 1400) cam.want('chase', null, Math.min(2.6, d.ms / 1000 - 0.15));
+      if (n === 'drop' && !fin && d.kind === 'support' && d.ms >= 1400) cam.want('chase', null, Math.min(2.6, d.ms / 1000 - 0.15));
       if (n === 'hit') {
         const crit = !!d.crit, big = d.src === 'sever' || d.src === 'weak' || (d.src === 'spell' && d.last);
         const land = () => {
@@ -840,7 +849,7 @@ window.SuperScene = (() => {
       if (n === 'finish') { juice.glitch(0.3, 0.5); }
       if (n === 'finishFail') { juice.shake(0.5); juice.tint('#ff4d5e', 1); }
       if (n === 'lose') { juice.tint('#ff4d5e', 1); juice.glitch(1, 1.5); juice.dim(0.5, 3); }
-      if (n === 'support') { const c = d.kind === 'chaos' ? C('#ff4da6') : C('#f2c230'); wave(v1.copy(artPos).setY(0.2), c, 1, 9, 0.6); flare((bots ? bots.aim(v1) : v1.copy(artPos).setY(1.5)), c, 2, 0.25); }
+      if (n === 'support' && !fin) { const c = d.kind === 'chaos' ? C('#ff4da6') : C('#f2c230'); wave(v1.copy(artPos).setY(0.2), c, 1, 9, 0.6); flare((bots ? bots.aim(v1) : v1.copy(artPos).setY(1.5)), c, 2, 0.25); }
       if (n === 'decoy') { if (decoyI >= 0) segFlash[decoyI] = 1; juice.tint('#ff4d5e', 0.6); }
       if (n === 'weak' && !d.hit) weakI = -1;
       if (n === 'packet' && d.returned) { const pk = packets.get(d.id); if (pk) { pk.gone = clock.t; flare(pk.pos, C('#3ee6ff'), 3, 0.25); } }
@@ -875,7 +884,11 @@ window.SuperScene = (() => {
       if (!sc || !sc.beats) sc = stockScript();
       if (sc.shots) cam.add(sc.shots);
       fin = { sc, t0: clock.t, i: 0, len: sc.len || 8, cel: 0, over: false, camOn: false, resolve: null, cue: sc.beats.some(b => b.music === 'cue'), end: sc.beats.some(b => b.music === 'end') };
+      fin.cap = sc.flash ? (calmFlash ? sc.flash.calm || 0 : sc.flash.cap ?? 1) : 1;
+      if (sc.flash && sc.flash.color) post.uniforms.uFlashC.value.set(sc.flash.color);
       fin.done = new Promise(r => { fin.resolve = r; });
+      // the finisher has the stage to itself: the viewers' items, their bots, the drops and the crowd go
+      sup.hide(true);
       if (bots) bots.finisher(true);
       host.classList.add('fin-on');
       if (!fin.cue) music('finisher', bossId);
@@ -886,7 +899,7 @@ window.SuperScene = (() => {
       if (dead) return;
       dead = true; deadT = 0;
       if (model) model.event('win', winData, t);
-      juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, C('#ffffff'), 2, 1); juice.dim(0, 0.1);
+      juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, fin && fin.sc.flash ? C(fin.sc.flash.color || '#ffd9a0') : C('#ffffff'), 2, 1); juice.dim(0, 0.1);
     }
     function cutin(c) {
       // the anime cut-in: the frame freezes, inked hard, speed lines and a white flash over it
@@ -894,7 +907,9 @@ window.SuperScene = (() => {
       juice.stop(ms);
       cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
       cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
-      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.6) saturate(0.3)';
+      const soft = !!(c && c.soft);
+      cutEl.classList.toggle('soft', soft); cutEl.classList.toggle('calm', soft && calmFlash);
+      renderer.domElement.style.filter = motionOff || (soft && calmFlash) ? '' : soft ? 'contrast(1.25) saturate(1.15)' : 'contrast(1.6) saturate(0.3)';
       clearTimeout(cutin.t);
       cutin.t = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove('on'); renderer.domElement.style.filter = ''; }, ms * (window.__sbHold || 1));
     }
@@ -902,6 +917,7 @@ window.SuperScene = (() => {
       const t = clock.t;
       if (model) model.event('finisherBeat', { beat: b.name, i, at: b.at, len: fin.len, skip: !!quiet }, t);
       if (b.bot && bots && !quiet) bots.finMove({ ...b.bot, to: pt(b.bot.to), end: pt(b.bot.end) });
+      if (b.flashC && !quiet) post.uniforms.uFlashC.value.set(b.flashC);
       if (b.kill) finKill(t);
       if (quiet) return;
       if (b.cam && cam.cut(b.cam, b.camX)) fin.camOn = true;
@@ -953,6 +969,7 @@ window.SuperScene = (() => {
     }
     function finClear() {
       fin = null; finSlowK = 1;
+      sup.hide(false); post.uniforms.uFlashC.value.set('#ffffff');
       if (bots) bots.finisher(false);
       host.classList.remove('fin-on');
       cam.release();
@@ -1016,7 +1033,7 @@ window.SuperScene = (() => {
       floorMat.uniforms.uTime.value = t; floorMat.uniforms.uA.value.copy(pal.a); floorMat.uniforms.uB.value.copy(pal.b); floorMat.uniforms.uBg.value.copy(pal.bg);
       floorMat.uniforms.uPulse.value = Math.max(0, floorMat.uniforms.uPulse.value - dt * 2);
       blockMat.uniforms.uTime.value = t; blockMat.uniforms.uFog.value.copy(pal.bg);
-      bloom.strength = pal.bloom + (enraged ? 0.12 : 0) + flashAmt * 0.4;
+      bloom.strength = pal.bloom + (enraged ? 0.12 : 0) + flashAmt * (fin && fin.cap < 1 ? 0.25 : 0.4);
       hitGlow = Math.max(0, hitGlow - rdt * 4);
       blockMat.uniforms.uHit.value = hitGlow;
       recoil = Math.max(0, recoil - dt * 3);
@@ -1069,7 +1086,9 @@ window.SuperScene = (() => {
       post.uniforms.uGlitch.value = gl + (lost ? 0.3 : 0);
       dimCur += ((nowS() < dimUntil ? dimK : 0) - dimCur) * Math.min(1, dt * 3);
       post.uniforms.uDim.value = dimCur;
-      flashAmt = Math.max(0, flashAmt - rdt * 5);
+      // in a finisher that caps it, the flash is short and never takes the frame to white (script.flash)
+      if (fin && fin.cap < 1) flashAmt = Math.min(flashAmt, fin.cap);
+      flashAmt = Math.max(0, flashAmt - rdt * (fin && fin.cap < 1 ? 9 : 5));
       post.uniforms.uFlash.value = flashAmt;
       post.uniforms.uTime.value = nowMs / 1000;
       if (fx) fx.update(adt);

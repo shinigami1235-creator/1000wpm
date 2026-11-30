@@ -45,7 +45,8 @@
 // then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light), slash (through to and out to
 // end, the blade swinging), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
 // boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise.
-// to and end are world points (the scene resolves anchor keys). B.finisher(false) gives the bot back.
+// to and end are world points (the scene resolves anchor keys). face: 'cam' (with yawOff, radians) turns the bot to the
+// camera for a pose. B.finisher(false) gives the bot back.
 window.SuperBots = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -188,8 +189,11 @@ window.SuperBots = (() => {
     function finStart() {
       fin = { mv: null, yaw: M.yaw };
       path = null; chase = null; mode = 'fin'; weaveQ = null;
-      // the viewers' bots fly off so the finisher has the stage to itself
-      allies.forEach(leave);
+      // the finisher has the stage to itself (Gid, 30 Nov 2026: a viewer's item showed in the sword shot): the viewers'
+      // bots and the items still on the floor go at once (the finisher opens on a cut), and the crowd stays away until
+      // the victory pose
+      for (const a of allies.slice()) drop1(a);
+      for (const dp of drops.slice()) removeDrop(dp);
       if (bot) bodyH = bodyAt(v3).y - M.lift;
     }
     function finMove(sp) {
@@ -287,7 +291,8 @@ window.SuperBots = (() => {
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
       }
-      return face;
+      // a move can say which way the bot ends up facing (face: 'cam', turned yawOff off the camera, for a pose)
+      return mv.face || face;
     }
     // a streak of light left behind the bot as it flies
     function trail(k) { bodyAt(v3); K.fx.spark(v3.add(v2.set(rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5))), v2.set(0, 0, 0), C('#7ff0ff', 1.2 * k), { size: 0.3 * k, end: 0.02, life: 0.35, drag: 0 }); }
@@ -443,6 +448,9 @@ window.SuperBots = (() => {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), up = new V(0, 1, 0);
     function updateCrowd(snap) {
       if (!crowd) return;
+      const away = !!fin && !(fin.mv && fin.mv.move === 'victory');
+      crowd.meshes.forEach(m => { m.visible = !away; });
+      if (away) return;
       const hype = snap && snap.hype ? clamp(snap.hype.n / Math.max(1, snap.hype.goal), 0, 1) : 0;
       const want = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
       crowdN += clamp(want - crowdN, -0.02, 0.02);
@@ -493,7 +501,7 @@ window.SuperBots = (() => {
       if (n === 'lose' && bot) { bot.ko(); allies.forEach(leave); }
       if (n === 'go' || n === 'countdown') { if (bot) { bot.rise(); bot.clear(); } path = null; goal2 = null; runAt = t + 8; }
       // a viewer's item drops into the arena, and the viewer's bot flies in with it
-      if (n === 'drop' && d.kind === 'support') {
+      if (n === 'drop' && d.kind === 'support' && !fin) {
         const a = spawnAlly(d.buyer, d.id);
         if (d.ms > 0) {
           const spot = spotFor(d.spot || 0), vis = makeDrop(d);
@@ -621,7 +629,7 @@ window.SuperBots = (() => {
       else if (face === 'to' && fin.mv && fin.mv.to) { yawTo = Math.atan2(fin.mv.to.x - M.p.x, fin.mv.to.z - M.p.z); turnK = 10; }
       else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
       else if (face === 'turn') turnK = 4;
-      else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z); turnK = 4; }
+      else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z) + ((fin && fin.mv && fin.mv.yawOff) || 0); turnK = fin && fin.mv && fin.mv.face ? 7 : 4; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);
       if (bot) { bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw; bot.update(dt); }

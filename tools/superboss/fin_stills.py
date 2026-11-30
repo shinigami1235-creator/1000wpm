@@ -4,6 +4,9 @@ headless Chrome, types the phrase, then steps the paused scene to given times in
 python3 tools/superboss/fin_stills.py <boss> <out_dir> [--port 8793] [--size 1280x720] [--at 0.6,1.5,...] [--names a,b,...]
     [--phrase-shot name]   also save the finish phrase on screen (after the stagger), before the phrase is typed
     [--fps 20]             the step rate (the scene caps a step at 50 ms)
+    [--support slowmo,shield,overclock]   viewers' items bought during the finish phrase, so their effects are live when
+                           the finisher starts (they must stay out of it)
+    [--full-flash]         Reduce flashing off (the site's setting, on unless turned off), to check the full versions
 Prints the shot and where Art's bot is on screen for each frame.
 """
 import argparse, os, time
@@ -12,6 +15,7 @@ p = argparse.ArgumentParser(); p.add_argument('boss'); p.add_argument('out')
 p.add_argument('--port', type=int, default=8793); p.add_argument('--size', default='1280x720')
 p.add_argument('--at', default=''); p.add_argument('--names', default=''); p.add_argument('--phrase-shot', default='')
 p.add_argument('--fps', type=int, default=20); p.add_argument('--dial', default='typemaster')
+p.add_argument('--support', default=''); p.add_argument('--full-flash', action='store_true')
 a = p.parse_args()
 W, H = map(int, a.size.split('x'))
 os.makedirs(a.out, exist_ok=True)
@@ -24,6 +28,7 @@ WHERE = """(() => { const S = _sb.arena().scene, c = S.cameraAt(), b = S.bots();
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
     ctx = b.new_context(viewport={'width': W, 'height': H}); ctx.add_init_script(INIT)
+    ctx.add_init_script("localStorage.setItem('wpm-breach-settings', JSON.stringify({ reduceFlash: %s }))" % ('false' if a.full_flash else 'true'))
     page = ctx.new_page(); errs = []
     page.set_default_timeout(600000)
     page.on('pageerror', lambda e: errs.append(str(e)))
@@ -40,6 +45,9 @@ with sync_playwright() as pw:
         page.evaluate('_sb.pause(true)'); page.evaluate('_sb.arena().scene.step(0.4, 10)')
         page.screenshot(path=os.path.join(a.out, a.phrase_shot + '.png')); print(a.phrase_shot, page.evaluate(WHERE))
         page.evaluate('_sb.pause(false)')
+    for i, it in enumerate([x for x in a.support.split(',') if x]):
+        print('support', it, page.evaluate(f"JSON.stringify(_sb.support('{it}', 'viewer_{i}'))")); time.sleep(0.6)
+    if a.support: time.sleep(2.5)
     page.evaluate('_sb.pause(true)')
     page.evaluate('_sb.type(_sb.state().finish.phrase)')
     for T, n in zip(ats, names):
