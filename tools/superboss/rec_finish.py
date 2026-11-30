@@ -6,7 +6,7 @@ python3 tools/superboss/rec_finish.py finish <boss> <out.mp4> [--port 8817] [--n
 python3 tools/superboss/rec_finish.py runs <boss> <out.mp4> [--port 8817] [--no-audio]     runs to the flank and behind, and a boss's orbit
 python3 tools/superboss/rec_finish.py glitch <boss> <out.mp4> [--hp 0.12] [--secs 7]          the fight with the boss weakened (the Compiler's
                                                                                           screen glitches harder the weaker it is)
-  [--support slowmo,shield]   finish: viewers' items bought during the finish phrase (they must stay out of the finisher)
+  [--support slowmo,shield]   finish: viewers' items bought during the stagger (they must stay out of the finisher)
 
 Sound: every sound call is logged on the game clock and rendered offline at real speed (tools/superboss/sb_audio.py),
 then muxed on. Tracking: Art's bot is projected to the screen on every rendered frame (window.__sbTrack, sb-scene.js);
@@ -59,10 +59,10 @@ with sync_playwright() as pw:
         J('_sb.bot(160)'); time.sleep(real(6)); J('_sb.bot(0)')
         marks['start'] = now()
         J('_sb.finish()')
+        # viewers' items bought during the stagger, so they are live when the finisher starts (the phrase's window is short)
+        for i, it in enumerate([x for x in a.support.split(',') if x]): J(f"_sb.support('{it}', 'viewer_{i}')"); time.sleep(real(0.3))
         while J("_sb.state().status") != 'finish': time.sleep(0.2)
         time.sleep(real(0.8))
-        for i, it in enumerate([x for x in a.support.split(',') if x]): J(f"_sb.support('{it}', 'viewer_{i}')"); time.sleep(real(0.5))
-        if a.support: time.sleep(real(2.5))
         ph = J("_sb.state().finish.phrase")
         # most of the phrase at a fast typist's pace, the last key on its own
         page.keyboard.type(ph[:-1], delay=int(60000 / (150 * 5) / S))

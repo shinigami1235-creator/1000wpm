@@ -934,12 +934,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     // a blade. The group's origin is the hand; +y runs up the blade. Hilt: a pommel, a grip and the cursor's serif as the
     // crossguard; then a long white-hot blade with a point, in two cyan glows (bloom makes them a halo)
     const g = new THREE.Group(); g.visible = false; group.add(g);
-    const core = K.glow('#ffffff', 2.2), halo = K.glow('#7ff0ff', 1.2, { add: true, opacity: 0.4 }), edge = K.glow('#3ee6ff', 1.6);
+    const core = K.glow('#ffffff', 2.2), halo = K.glow('#7ff0ff', 1.0, { add: true, opacity: 0.2 }), edge = K.glow('#3ee6ff', 1.6);
     const hilt = new THREE.Group();
     hilt.add(new THREE.Mesh(G.merge([[bx(0.46, 0.46, 0.46), [0, -0.85, 0]], [bx(0.3, 1.05, 0.3), [0, -0.2, 0]], [bx(0.42, 0.55, 0.48), [0, 0.45, 0]]]), armMat), new THREE.Mesh(bx(2.3, 0.26, 0.34).translate(0, 0.45, 0), K.glow('#7ff0ff', 1.3)));
     const bladeGeo = (w, d) => G.merge([[bx(w, SW_BL, d), [0, SW_BL / 2, 0]], [K.own(new THREE.ConeGeometry(w * 0.72, 1.0, 4).rotateY(Math.PI / 4)), [0, SW_BL + 0.5, 0]]]);
     const blade = new THREE.Group(); blade.position.y = 0.62;
-    blade.add(new THREE.Mesh(bladeGeo(0.46, 0.12), edge), new THREE.Mesh(bladeGeo(0.3, 0.16), core), new THREE.Mesh(bladeGeo(0.8, 0.34), halo));
+    blade.add(new THREE.Mesh(bladeGeo(0.46, 0.12), edge), new THREE.Mesh(bladeGeo(0.3, 0.16), core), new THREE.Mesh(bladeGeo(0.6, 0.26), halo));
     // the cursor block it starts as: a white block that blinks in the hand before the blade runs out of it
     const blink = new THREE.Mesh(bx(0.5, 0.95, 0.22).translate(0, 0.62 + 0.48, 0), K.glow('#ffffff', 2.4)); g.add(blink);
     g.add(hilt, blade);
@@ -1028,7 +1028,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         void main(){ float on = smoothstep(vR, vR - 0.6, uR - 0.0) ; on = 1.0 - on; if (uR < vR) discard;
           float core = 1.0 - abs(vS); core *= core;
           float front = smoothstep(2.5, 0.0, uR - vR);
-          vec3 c = mix(uC, vec3(1.0), 0.45 + core * 0.55) * (0.5 + core * 1.1 + front * 1.4) * (0.85 + 0.15 * sin(uT * 23.0 + vR * 3.0));
+          vec3 c = mix(uC, vec3(1.0), 0.2 + core * 0.45) * (0.5 + core * 1.0 + front * 1.2) * (0.85 + 0.15 * sin(uT * 23.0 + vR * 3.0));
           gl_FragColor = vec4(c * uK, 1.0); }` })));
     m.renderOrder = 5; m.visible = false; m.frustumCulled = false;
     return m;
@@ -1302,7 +1302,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         W2(T.x + sd * 15.7, 11, T.z + 1.2);
         K.fx.burst(v1, 120, '#ffd9a0', { speed: 15, g: 9, life: 1.0, size: 0.34 }); K.fx.burst(v1, 40, '#ff7a50', { speed: 7, g: -1, life: 1.2, size: 0.6, drag: 1.4 });
         K.fx.shock(v1, C('#ffd0a0'), 0.5, 9, 0.5, { flat: false, face: ctx.camPos, k: 0.6 }); K.fx.light(v1, '#ffb070', 70, 4, 30);
-        flashAt(v1, 6, '#ffb070', 0.18); ctx.juice.shake(0.35);
+        flashAt(v1, 4, '#ffb070', 0.15); ctx.juice.shake(0.35);
       }
       if (what === 'glass') {
         deathFx.glass = true; FN.glassT = nowT;
@@ -1353,12 +1353,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const p = FN.core;
     // thin coloured rings and a fireball, not a white disc over the frame (Gid, 30 Nov 2026: the explosion washed out),
     // so the machine breaking apart stays readable through it
-    K.fx.shock(p, C('#ffb070'), 1, 18, 0.8, { flat: false, face: ctx.camPos, w: 0.6, k: 0.16 }); K.fx.shock(v1.set(T.x, 0.15, T.z + 3), C('#ff9a4d'), 2, 50, 1.4, { w: 0.25, k: 0.4 });
+    K.fx.shock(v1.set(T.x, 0.15, T.z + 3), C('#ff9a4d'), 2, 50, 1.4, { w: 0.25, k: 0.4 });
     K.fx.shock(v1.set(T.x, 0.2, T.z + 3), C('#5fd8ff'), 1, 34, 1.2, { w: 0.5, k: 0.3 });
     K.fx.burst(p, 60, '#ffd9a0', { speed: 30, g: 6, life: 1.0, size: 0.32 }); K.fx.burst(p, 70, '#5fd8ff', { speed: 18, g: 5, life: 1.8, size: 0.45 });
     // the fireball: slow, heavy embers rolling out of the head and the racks, and burning plating
-    for (const q of [p, v2.set(T.x - 15.7, 12, T.z + 1), v3.set(T.x + 15.7, 12, T.z + 1)]) { K.fx.burst(q, 70, '#ff6a1e', { speed: 11, g: -1.5, life: 2.0, size: 1.3, drag: 1.5 }); K.fx.burst(q, 40, '#5a3a2a', { speed: 6, g: -2, life: 2.4, size: 2.2, drag: 1.2, k: 0.6 }); K.fx.burst(q, 25, '#ffb050', { speed: 6, g: -1, life: 1.2, size: 0.9, drag: 2 }); }
-    flashAt(p, 5, '#ffb070', 0.25); flashAt(v1.set(T.x, 8, T.z + 2), 7, '#ff7a2e', 0.35);
+    for (const q of [p, v2.set(T.x - 15.7, 12, T.z + 1), v3.set(T.x + 15.7, 12, T.z + 1)]) { K.fx.burst(q, 60, '#ff6a1e', { speed: 11, g: -1.5, life: 1.8, size: 0.95, drag: 1.5 }); K.fx.burst(q, 40, '#5a3a2a', { speed: 6, g: -2, life: 2.4, size: 2.2, drag: 1.2, k: 0.6 }); K.fx.burst(q, 25, '#ffb050', { speed: 6, g: -1, life: 1.2, size: 0.9, drag: 2 }); }
+    flashAt(p, 3.5, '#ffb070', 0.2); flashAt(v1.set(T.x, 8, T.z + 2), 5, '#ff7a2e', 0.28);
     for (let i = 0; i < 16; i++) shard(v1.set(T.x + rnd(-10, 10), rnd(3, 20), T.z + rnd(-1, 2)), v2.set(rnd(-16, 16), rnd(6, 18), rnd(4, 16)), v3.set(rnd(0.8, 2.6), rnd(0.6, 1.8), rnd(0.3, 0.8)), 3);
     deathFx.eye = deathFx.panels = deathFx.glass = true;
   }
@@ -2062,7 +2062,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         const hot = FN.on ? '#ffb070' : '#ffffff';
         K.fx.burst(v1, FN.on ? 90 : 170, hot, { speed: 26, g: 8, life: 1.3, size: 0.45 });
         K.fx.burst(v1, 100, ctx.pal.a, { speed: 16, g: 6, life: 1.7, size: 0.55 });
-        K.fx.shock(v1, C(hot), 1, 24, 1.1, { flat: false, face: ctx.camPos, k: FN.on ? 0.25 : 0.6, w: FN.on ? 0.12 : undefined });
+        if (!FN.on) K.fx.shock(v1, C(hot), 1, 24, 1.1, { flat: false, face: ctx.camPos, k: 0.6 });   // no haze disc over the finisher's wide
         K.fx.shock(v2.set(T.x, 0.1, T.z + 2), ctx.pal.a, 2, 40, 1.4);
         K.fx.light(v1, FN.on ? '#ff9a4d' : '#ffffff', FN.on ? 40 : 80, 1.8, 60);
         ctx.juice.shake(1); ctx.juice.stop(120); ctx.juice.flash(FN.on ? 0.2 : 0.4); if (!FN.on) { sfx('boom'); sfx('collapse'); }
