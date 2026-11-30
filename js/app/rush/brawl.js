@@ -376,6 +376,8 @@ window.RushBrawl = (() => {
         B.kv.addScaledVector(v1, (3.2 + 2.5 * pw) * heavy / P.weight * (stunned ? 0.5 : 1));
         B.hitPitch = Math.min(0.35, 0.16 + 0.15 * heavy);
         sfx('bodyHit');
+        // a beat of hit-stop and a little shake so the blow reads as landing
+        if (J.stop) J.stop(55 + 35 * heavy); if (J.shake) J.shake(0.18 + 0.12 * heavy);
         if (tfx) tfx.burst(v4.copy(B.pos).setY(0.1), 6, { kind: 'dust', col: '#8a8f96', speed: 2.4, size: 1.2, life: 0.8, alpha: 0.5 });
       } else B.kv.addScaledVector(v1, (0.7 + 0.8 * pw) / P.weight);
     }
