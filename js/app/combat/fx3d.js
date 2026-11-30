@@ -1923,7 +1923,8 @@ Combat.FX = (() => {
             if (u >= 1) {
               p.done = true;
               t3.copy(t1).add(_pv.set(rnd(-1, 1) * S, rnd(-1, 1) * S, 1.2 * S));
-              burst(t3, 10, 8, hi, 0.35, 0.4, G.box, { drag: 3 }); flare(t3, col, 3.5 * S, 0.14); flare(t3, WHITE, 1.6 * S, 0.06, 1.2);
+              // a white flash on every fourth packet only, so sixteen landings in a second don't strobe
+              burst(t3, 10, 8, hi, 0.35, 0.4, G.box, { drag: 3 }); flare(t3, col, 3 * S, 0.14, 0.7); if ((p.i & 3) === 3) flare(t3, WHITE, 1.4 * S, 0.06, 0.9);
               if (alive === 1) impact(t3, col, 1.2 * S, { glyph: G.box, noRing: true }); else if ((e.k & 3) === 0) light(t3, col, 0.5, 0.12);
               react(tg, 'flinch', 9);
               continue;
@@ -2325,14 +2326,13 @@ Combat.FX = (() => {
       P(cs, 'pos', e.src);
       decal(h0.set(e.src.x, 0.05, e.src.z), tc, 7 * big, 1.2, 0, 0.5);
       light(e.src, tc, 1.2 * big, 0.5);
-      juice('dim', 0.3 * big, 0.5);
       e.update = () => {
         P(cs, 'pos', e.src);
         const u = e.t / 0.55;
         if (u < 1) {
           const k = (1 - u) * (1 - u), g = ease(u / 0.3);
           t1.set(e.src.x, 0, e.src.z); t2.set(e.src.x, 30 * g, e.src.z);
-          seg(t1, t2, 1.3 * big * k, tc, 0.22 * k); seg(t1, t2, 0.16 * big * k, WHITE, 1.0 * k);
+          seg(t1, t2, 1.3 * big * k, tc, 0.2 * k); seg(t1, t2, 0.14 * big * k, WHITE, 0.6 * k);
           for (let i = 0; i < 3; i++) circle(t3.set(e.src.x, 0.2 + i * 1.6 + u * 5, e.src.z), UP, (2.6 + i * 0.6) * (0.6 + 0.4 * g), 0.07, i ? tc : WHITE, 1.4 * k, 36, e.t * (3 + i), 0.82);
           if (!reduce && Math.random() < 0.7) { const a = rnd(0, 6.28); spawn(t3.set(e.src.x + Math.cos(a) * 2.6, 0.3, e.src.z + Math.sin(a) * 2.6), _pv.set(0, rnd(6, 12), 0), Math.random() < 0.4 ? WHITE : tc, 0.5, 0.6, [G.hash, G.brace, G.one, G.zero][Math.floor(rnd(0, 4))], { drag: 1 }); }
         }

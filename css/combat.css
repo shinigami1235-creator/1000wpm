@@ -466,6 +466,8 @@
 }
 /* the Superboss: its HUD (boss bar, Art's box, the word box, the camera and chat) stays above the cards */
 .sb-arena .spx { z-index: 2; }
+.sb-arena .spx-name { font-size: clamp(14px, 3.1cqh, 23px); white-space: normal; }
+.sb-arena .spx-card { padding: 12px 11px 11px; }
 .sb-arena .spx-panel { position: absolute; top: 27cqh; left: calc(var(--edge, 4cqh) * 1.5); right: calc(var(--edge, 4cqh) * 2.5 + var(--cam-w, 40cqh)); width: auto; }
 html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 /* the viewers' read-only copy of Art's cards */
