@@ -612,10 +612,10 @@ SuperModels.hydra = function (THREE, K, ctx) {
         { at: 5.5, name: 'slash', cam: 'hyCut', slow: [0.5, 0.45], bot: { move: 'slash', to: out => cutAt(out).add(v1.set(side * 3.2, -0.8, 0)), end: away, side, len: 0.75 } },
         // the blade passes the neck at 0.4 of the slash: a freeze with the cut-in, then a held beat in slow motion
         { at: 5.8, name: 'cutHit', sfx: 'slashCut', shake: 0.35, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
-        // it lands behind the Hydra, clear of the pillars, where the shot of the falling neck can still see it
-        { at: 6.3, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5 } },
-        // it turns to face the Hydra and puts the blade away before the neck goes
-        { at: 7.0, name: 'turn', bot: { move: 'turn', len: 0.7, sheath: true } },
+        // it lands behind the Hydra, clear of the pillars, where the shot of the falling neck can still see it, putting the
+        // blade away as it comes in (held out, it pointed at the landing shot's camera and covered the bot in a glare)
+        { at: 6.3, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5, sheath: true } },
+        { at: 7.0, name: 'turn', bot: { move: 'turn', len: 0.7 } },
         { at: 7.4, name: 'slide', cam: 'hySlide' },
         // the boom waits for the upper neck to hit the water (still 0.55 s, the slide 1.35 s, the fall about 1 s)
         // the bot rises as the Hydra blows, so its flight to the celebration clears the hull
