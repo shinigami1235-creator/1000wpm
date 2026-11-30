@@ -319,7 +319,7 @@
     ov.classList.toggle('head-on', t >= T.head);
     set(q('.en-title'), 'ti', decoded('STORMTYPER', T.head + 0.1, t, 0.55, 13) || 'STORMTYPER');
     // the strong line
-    if (T.strong != null) set(q('.en-strong'), 'sg', typed('Your next keystroke changes everything.', T.strong, t, 90) || '');
+    if (T.strong != null) set(q('.en-strong'), 'sg', typed('Every keystroke counts.', T.strong, t, 90) || '');
     // the logo
     drawLogo(t);
     drawFx(t);
