@@ -38,15 +38,15 @@
             vec2 g = vec2(lon * 44.0, lat * 44.0); vec2 cell = fract(g) - 0.5;
             float dotM = smoothstep(0.2, 0.1, length(cell)) * isLand;
             float day = 0.2 + 0.8 * smoothstep(-0.25, 0.7, dot(vP, normalize(vec3(-0.3, 0.5, 0.8))));
-            float grid = max(smoothstep(0.03, 0.0, abs(fract(lon * 18.0 / 6.2832) - 0.5) - 0.47), smoothstep(0.03, 0.0, abs(fract(lat * 9.0 / 3.1416) - 0.5) - 0.47));
+            float grid = max(smoothstep(0.47, 0.5, abs(fract(lon * 18.0 / 6.2832) - 0.5)), smoothstep(0.47, 0.5, abs(fract(lat * 9.0 / 3.1416) - 0.5)));
             float fr = pow(1.0 - max(0.0, dot(vN, vV)), 2.5);
             vec2 cg = vec2(lon * 240.0, lat * 240.0); float cityC = step(0.93, h(vec3(floor(cg), 2.0))) * smoothstep(0.35, 0.1, length(fract(cg) - 0.5)) * isLand * step(0.62, land);
             float coast = smoothstep(0.03, 0.0, abs(land - 0.515));
             float coast2 = smoothstep(0.012, 0.0, abs(land - 0.515));
-            vec3 c = (vec3(0.002, 0.006, 0.014) + vec3(0.03, 0.28, 0.34) * dotM * 0.55 + vec3(0.1, 0.6, 0.75) * coast2 * 0.18 + vec3(0.05, 0.3, 0.4) * grid * 0.05) * day + vec3(1.0, 0.75, 0.35) * cityC * (1.6 - day);
+            vec3 c = (vec3(0.002, 0.006, 0.014) + vec3(0.05, 0.5, 0.6) * dotM * 0.8 + vec3(0.1, 0.6, 0.75) * coast2 * 0.3 + vec3(0.05, 0.3, 0.4) * grid * 0.25) * day + vec3(1.0, 0.75, 0.35) * cityC * (1.6 - day);
             c += vec3(0.1, 0.55, 1.0) * pow(fr, 3.0) * 0.5;
             // the scan line that runs round it
-            c += vec3(0.2, 0.9, 1.0) * smoothstep(0.02, 0.0, abs(fract(lat * 1.5 - uT * 0.2) - 0.5) - 0.48) * 0.35;
+            c += vec3(0.2, 0.9, 1.0) * smoothstep(0.485, 0.5, abs(fract(lat * 1.5 - uT * 0.2) - 0.5)) * 0.35;
             // the arena: a pulse of light where the raid is
             float hot = max(0.0, dot(vP, normalize(uHot))); c += vec3(0.4, 1.0, 0.6) * (smoothstep(0.9993, 0.9999, hot) * 3.0 + smoothstep(0.995, 1.0, hot) * (0.5 + 0.5 * sin(uT * 8.0)));
             // the breach the rock comes out of: a burning crack
@@ -156,7 +156,7 @@
       // ---------- shots ----------
       S.cam.shots([
         // the caster calls it: low in front, against the sky
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 4.6, 1.6, -0.6, o.pos); o.pos.y = Math.max(1.4, o.pos.y); S.at(C, 0, 0.2, 0.7 + u * 1.2, o.look); o.fov = 38; } },
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 5.2, 2.0, -0.4, o.pos); o.pos.y = Math.max(1.6, o.pos.y); S.at(C, 0, 0.3, 0.5 + u * 1.0, o.look); o.fov = 40; } },
         // out to the world: off the raid's point, pulling back until the globe sits whole in the frame
         { at: 1.5, len: 1.15, cut: 1, pose: (u, t, o) => { const d = RG + 8 + 70 * (easeIn(u) * 0.5 + ease(u) * 0.5); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - ease(u))); o.fov = 44; } },
         // the rock breaks out of it and comes on, slowly

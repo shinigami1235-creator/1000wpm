@@ -41,8 +41,8 @@
       const slots = [];
       for (let i = 0; i < N; i++) {
         const ring = Math.floor(Math.sqrt(i / 2)), inRing = i - 2 * ring * ring, nIn = 4 * ring + 2;
-        const a = (inRing / nIn) * Math.PI * 2 + ring * 0.7, r = H * (0.9 + 0.22 * ring);
-        slots.push(new V(B.x + Math.cos(a) * r, H * (0.25 + 0.09 * ring) + Math.sin(a * 3) * 1.5, B.z + Math.sin(a) * r * 0.9));
+        const a = (inRing / nIn) * Math.PI * 2 + ring * 0.7, r = H * (0.75 + 0.09 * ring);
+        slots.push(new V(B.x + Math.cos(a) * r, H * (0.3 + 0.13 * ring) + Math.sin(a * 3) * 1.5, B.z + Math.sin(a) * r * 0.9));
       }
       // a copy is born at 1.2 + 0.35 * log2(i + 1): the doubling
       const born = slots.map((_, i) => 1.2 + 0.36 * Math.floor(Math.log2(i + 1)));
@@ -148,7 +148,7 @@
           cg.position.y += Math.sin(t * 1.5) * 0.04;
           const sn = t - 6.1, snap = sn > 0 && sn < 0.3 ? Math.sin(sn / 0.3 * Math.PI) * 0.45 : 0;
           cg.rotation.z = snap;
-          if (!snapped && t > 6.1) { snapped = true; S.at(C, 0.5, 0.5, 0.25, v1); kit.flare(v1, glowHex, 1.2, 0.35, 1.5); kit.ring(v1, null, HI, 0.05, 1.4, 0.4, 0.18); }
+          if (!snapped && t > 6.1) { snapped = true; S.at(C, 0.35, 0.55, 0.3, v1); kit.flare(v1, glowHex, 0.35, 0.3, 1.5); kit.ring(v1, null, HI, 0.02, 0.45, 0.35, 0.2); }
           if (cbot) S.faceOf(cbot, t > 6.05 && t < 6.5 ? 'snap' : 'smug');
         }
         // the raid looks up at the swarm, then cheers it on

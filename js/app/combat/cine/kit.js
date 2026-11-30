@@ -265,9 +265,11 @@ window.CineKit = (() => {
     let shards = null, nH = 0;
     function shardMesh() {
       if (shards) return shards;
-      const g = new THREE.CylinderGeometry(0.0, 1, 1, 6, 1, false).translate(0, 0.5, 0);   // a point at the top, flat base at y 0
+      // a point at the top, a flat base at y 0. No flatShading: its normals come from screen-space derivatives, which
+      // on a sliver of a far crystal can be zero and give a NaN pixel that the bloom then spreads over the whole frame
+      const g = new THREE.CylinderGeometry(0.0, 1, 1, 6, 1, false).translate(0, 0.5, 0);
       const env = tex('sky');
-      const m = new THREE.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.08, metalness: 0.15, envMap: env, envMapIntensity: 2.2, transparent: true, opacity: 0.86, flatShading: true });
+      const m = new THREE.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.08, metalness: 0.15, envMap: env, envMapIntensity: 2.2, transparent: true, opacity: 0.86 });
       // instance colour over 1 is the glow of a crack running through the crystal
       m.onBeforeCompile = sh => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#if defined( USE_INSTANCING_COLOR )\n diffuseColor.rgb *= min(vColor, vec3(1.0));\n#endif')

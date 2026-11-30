@@ -72,7 +72,7 @@
         // the seam opens over the boss
         { at: 3.0, len: 1.2, cut: 1, pose: (u, t, o) => { S.at(C, 17, 3.5, 4.5, o.pos); S.at(B, 0, 0, H * 1.05 + u, o.look); o.fov = 50; } },
         // the lock: low by its feet, the rings closing round it
-        { at: 4.2, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(B, H * 0.62, -H * 0.45, 1.3, o.pos); o.look.copy(F.core); o.look.y *= 0.85; o.fov = 52 - u * 4; } },
+        { at: 4.2, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.3, H * 0.5, 1.6, o.pos); o.look.copy(F.core); o.look.y *= 0.8; o.fov = 50 - u * 4; } },
         // silence: the caster's eyes
         { at: 5.2, len: 0.6, cut: 1, pose: (u, t, o) => { S.at(C, 2.7 - u * 0.25, 0.35, 0.18, o.pos); S.at(C, 0, 0.05, 0.22, o.look); o.fov = 30; } },
         // the lance, wide
@@ -114,7 +114,7 @@
         const n = Math.min(LINE.length, Math.floor(k(t, 0.15, 1.0) * LINE.length));
         if (n !== typed || shot === 0) { typed = n; drawTerm(n, Math.floor(t * 4) % 2 === 0); }
         term.visible = t < 2.2;
-        S.at(C, 0.6, 1.25, 0.95, term.position); term.scale.set(2.4, 0.45, 1); term.material.opacity = 1 - k(t, 1.6, 2.2);
+        S.at(C, 0.4, 1.05, 0.75, term.position); term.scale.set(1.5, 0.28, 1); term.material.opacity = 1 - k(t, 1.6, 2.2);
         if (cg) {
           if (shot === 0 || shot === 4) S.face(cg, camPos); else S.face(cg, t > 7.3 ? F.core : SEAM);
           cg.position.y += Math.sin(t * 1.5) * 0.04;
