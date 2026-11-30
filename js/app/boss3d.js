@@ -89,6 +89,7 @@ window.BossScene = (() => {
       director: () => impl && impl.director && impl.director(),
       dbg: () => impl && impl.dbg(),
       aq: () => impl && impl.aq(),   // tests: the scene, camera, renderer and the dress
+      stages: () => impl && impl.stages(),   // the stages (js/app/wb/stages.js), for tests and stills
       raidInfo: () => impl && impl.raidInfo(),
       // with no scene (WebGL off or still loading) the release lands at once
       release: (tier, power, onLand) => { if (impl && impl.live()) impl.release(tier, power, onLand); else if (onLand) onLand(null, null); },
@@ -256,6 +257,10 @@ window.BossScene = (() => {
     pillars.frustumCulled = false;
     env.add(pillars);
     let pilH = 0.35, pilHT = 0.35;
+    // the World Boss stages (js/app/wb/stages.js, 30 Nov 2026): the server hall, the flooded vaults and the
+    // broken roof, one look per phase; they take over from the wall of code, the grid and the data pillars
+    const wbs = window.WBStages && opts.stages !== false && !window.__wbNoStages ? WBStages.create({ THREE, scene, env, camera, renderer, calm, reduce, hide: [wall, grid, pillars],
+      you: () => { const c = crew.find(x => x.id === 'you'); return c && c.op.group; }, kit: () => kit, root: () => root }) : null;
 
     // ---------- the body: blocks laid out on a grid in the shape of a giant ----------
     const S = 0.95;
@@ -1464,6 +1469,7 @@ window.BossScene = (() => {
       if (np === phase && !instant) return;
       const up = np > phase;
       phase = np;
+      if (wbs) wbs.look(np, instant);
       palFrom = palTo; palTo = np; palT = instant ? 1 : 0; palAt = nowS();
       if (instant) applyPal(1);
       pilHT = [0.35, 0.55, 0.75, 0.95, 1.15][np];
@@ -2874,6 +2880,7 @@ window.BossScene = (() => {
       }
       // the arm cannon's recoil: the shot kicks the cannon up and the elbow folds before the arm drops
       if (sl && sl.kind === 'laser' && cfx && !sl.cut) { const a = t - sl.h; if (a > 0.04 && a < 1.3) L.push(['cannonPull', Math.sin(clamp((a - 0.04) / 1.26, 0, 1) * Math.PI) * 0.85]); }
+      if (wbs) wbs.poses(L, t);
       kit.mix(L);
       return { busy, tremble, gl, gr, trail };
     }
@@ -3624,6 +3631,7 @@ window.BossScene = (() => {
                 P2(raidPos[0], 'm0'), P2(raidPos[3], 'fl1'), P2(raidPos[7], 'fl2')] });
       }
       if (fx) fx.update(adt);
+      if (wbs) wbs.tick(t, adt);
       renderer.info.reset();
       composer.render();
       lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
@@ -3641,6 +3649,7 @@ window.BossScene = (() => {
     }
 
     function dispose() {
+      if (wbs) wbs.dispose();
       if (aq) aq.dispose();
       renderer.setAnimationLoop(null);
       crew.forEach(c => c.op.dispose()); crew.length = 0;
@@ -3710,6 +3719,7 @@ window.BossScene = (() => {
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
     return { eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
+      stages: () => wbs,
       dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }
 

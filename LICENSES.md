@@ -34,6 +34,10 @@ The World Boss music (`audio/wb-*.mp3`) is made by `tools/boss/music.py`, the Su
 
 `audio/sfx/pew-*`, `laser-*`, `crunch-*`, `boom-*`, `thud-*` and `field-*` are from Sci-Fi Sounds 1.0 by Kenney (www.kenney.nl), CC0 1.0 (public domain), downloaded 26 Nov 2026 and checked against their published file hashes. Credit is optional; the credits can list "Sound effects: Kenney.nl". `audio/sfx/blast-*`, `clang-1` and `glitch-1` were rendered by us from the sound bank in Earshot 0.4.1 (github.com/Leonxlnx/earshot, MIT): the renders are ours and the MIT licence covers Earshot's code, which the site doesn't ship. `tools/sfx/bank.py` lists which file came from which take.
 
+## World Boss stage textures
+
+`assets/wb/tex/` holds textures from Poly Haven (polyhaven.com), CC0 1.0 (public domain), shrunk by `tools/wb/textures.py` and `tools/wb/hdri.py`: `floor_*` is Concrete Floor Damaged 01, `conc_*` Cracked Concrete, `debris_*` Concrete Debris, `metal_*` Blue Metal Plate, `plate_*` Metal Plate, `steel_*` Metal Plate 02, `grate_*` Rusty Metal Grid and `rock_*` Dark Rock 02. `hall_env.jpg` is a tone-mapped copy of the Dresden Station Night HDRI and `sky.jpg` of Qwantani Night (Pure Sky). The models in `assets/wb/*.glb` are ours, made in code by `tools/wb/kit.py`.
+
 ## Free typing passages
 
 `js/learn/passages.js` holds 149 passages in the public domain, copied word for word from Project Gutenberg's plain-text editions through the GITenberg mirror on GitHub: books by Lewis Carroll, Arthur Conan Doyle, Jane Austen, Mary Shelley, Bram Stoker, Robert Louis Stevenson, H. G. Wells, L. Frank Baum, Mark Twain, Rudyard Kipling, Herman Melville, Charles Dickens, J. M. Barrie, Jack London, Charles Darwin and Michael Faraday, all published before 1929, plus the Gettysburg Address, the Declaration of Independence and the preamble of the US Constitution. Only the Project Gutenberg texts were used, not its trademark or licence header.
