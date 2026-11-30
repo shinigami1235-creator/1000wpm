@@ -23,15 +23,15 @@ window.WBStages = (() => {
   // what each phase looks like. dig: [r0, r1, h0, h1] the digital boundary (radius and height where the
   // real world starts and finishes dissolving), flick: how much the boundary drifts, edge: its glow
   const LOOKS = [
-    { env: 'hall', fog: '#04080a', near: 44, far: 150, a: '#4dff9a', b: '#3ee6ff', w: '#e6f2ff', r: '#ff3a3a', wK: 1.5, tint: '#c8d4dc', floorK: 1,
+    { env: 'hall', fog: '#04080a', near: 60, far: 190, a: '#4dff9a', b: '#3ee6ff', w: '#e6f2ff', r: '#ff3a3a', wK: 1.5, tint: '#c8d4dc', floorK: 1,
       hemi: ['#a9bccb', '#0b0e10', 0.45], dig: [44, 62, 19, 34], flick: 0, edge: '#4dff9a', line: '#2fd6a0', lineK: 0.32, code: 0.05 },
-    { env: 'hall', fog: '#0b0304', near: 36, far: 130, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, tint: '#d8a8a0', floorK: 0.75,
+    { env: 'hall', fog: '#0b0304', near: 50, far: 170, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, tint: '#d8a8a0', floorK: 0.75,
       hemi: ['#c8606a', '#0b0506', 0.35], dig: [30, 46, 8, 20], flick: 0.15, edge: '#ff3a2a', line: '#ff4a3a', lineK: 0.7, code: 0.12, alarm: 1 },
-    { env: 'vault', fog: '#05100f', near: 26, far: 115, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, tint: '#b8c8c0', floorK: 1,
+    { env: 'vault', fog: '#05100f', near: 45, far: 150, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, tint: '#b8c8c0', floorK: 1,
       hemi: ['#6f9a98', '#0a0806', 0.45], dig: [36, 56, 9, 24], flick: 0.6, edge: '#f2a040', line: '#36d6e6', lineK: 0.5, code: 0.08 },
-    { env: 'roof', fog: '#0b0f1c', near: 70, far: 360, a: '#ff6a3d', b: '#3ee6ff', w: '#dfe8ff', r: '#ff3030', wK: 1.2, tint: '#c0c8e4', floorK: 1,
+    { env: 'roof', fog: '#0b0f1c', near: 90, far: 360, a: '#ff6a3d', b: '#3ee6ff', w: '#dfe8ff', r: '#ff3030', wK: 1.2, tint: '#c0c8e4', floorK: 1,
       hemi: ['#7d8cc0', '#0b0a10', 0.5], dig: [27, 44, 22, 40], flick: 0.2, edge: '#ff6a3d', line: '#3ee6ff', lineK: 0.55, code: 0, sky: '#9aa8d8', codeSky: 0.16 },
-    { env: 'roof', fog: '#170509', near: 55, far: 280, a: '#ff2a3a', b: '#f29d30', w: '#ffc0b0', r: '#ff2020', wK: 0.9, tint: '#d8a0a8', floorK: 0.9,
+    { env: 'roof', fog: '#170509', near: 70, far: 300, a: '#ff2a3a', b: '#f29d30', w: '#ffc0b0', r: '#ff2020', wK: 0.9, tint: '#d8a0a8', floorK: 0.9,
       hemi: ['#c06a78', '#0d0507', 0.45], dig: [20, 36, 14, 30], flick: 0.45, edge: '#ff2a3a', line: '#ff4a3a', lineK: 0.8, code: 0, sky: '#d8606e', codeSky: 0.32, panic: 1 },
   ];
   // texture sets (tools/wb/textures.py): metres per tile, and how bright the set is drawn
@@ -403,9 +403,9 @@ window.WBStages = (() => {
       // the ceiling with the hole the fight came through, a shaft of light and water pouring in
       const ceil = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 70, 64, 2).rotateX(Math.PI / 2))), role('conc')); ceil.position.copy(HOLE); G.add(ceil);
       const sh = mesh('shaft'); sh.position.set(HOLE.x, HOLE.y - 26, HOLE.z); sh.scale.set(HOLE_R / 9, 1, HOLE_R / 9); G.add(sh);
-      const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.035), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.02), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R - 4, HOLE_R + 1, 31, 32, 1, true)), beamMat); beam.position.set(HOLE.x, HOLE.y - 15.5, HOLE.z); G.add(beam);
-      const fallMat = keep(new THREE.MeshBasicMaterial({ map: fallTex, color: C('#cfefff', 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const fallMat = keep(new THREE.MeshBasicMaterial({ map: fallTex, color: C('#cfefff', 0.35), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       water.falls = [];
       for (const a of [0.6, 2.4, 4.3]) {
         const f = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 30)), fallMat); f.position.set(HOLE.x + Math.sin(a) * (HOLE_R + 0.2), 15, HOLE.z + Math.cos(a) * (HOLE_R + 0.2)); f.rotation.y = a; G.add(f);
@@ -538,6 +538,8 @@ window.WBStages = (() => {
       if (!ready) return;
       const L = LOOKS[cur];
       if (!moves || !moves.ownsFog()) { scene.fog.color.set(L.fog); scene.fog.near = L.near; scene.fog.far = L.far; scene.background.set(L.fog); }
+      // Gid, 1 Dec 2026: "I prefer crisper, more contrast colors": the glow is held to light sources and the code lines
+      const bl = ctx.bloom && ctx.bloom(); if (bl) { bl.strength = Math.min(bl.strength, 0.34); bl.radius = 0.12; bl.threshold = 0.86; }
       if (ctx.codeWall) { const w = ctx.codeWall; w.visible = L.code > 0 && envOn !== 'roof'; w.scale.set(1.25, 1.1, 1.25); w.material.opacity = L.code; }
       if (envOn === 'vault' && water.mat) {
         water.mat.uniforms.uT.value = t;

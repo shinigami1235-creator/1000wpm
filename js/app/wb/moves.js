@@ -35,7 +35,7 @@ window.WBMoves = (() => {
 
     // ---------- pooled bits: dust puffs, sparks, chunks ----------
     // dust: soft sprites that grow and fade; sparks: points flying with gravity; chunks: broken pieces
-    const dustMat = S.keep(new THREE.SpriteMaterial({ map: S.softTex, color: C('#8a8278'), transparent: true, opacity: 0.35, depthWrite: false }));
+    const dustMat = S.keep(new THREE.SpriteMaterial({ map: S.softTex, color: C('#8a8278'), transparent: true, opacity: 0.25, depthWrite: false }));
     const puffs = [];
     function puff(p, n, R, H, col = '#8a8278', size = 3, life = 2.2, up = 1) {
       for (let i = 0; i < n; i++) {
@@ -442,7 +442,7 @@ window.WBMoves = (() => {
     function tick(t, dt) {
       const b = B(); if (!b) return;
       // pooled things
-      for (const s of puffs) if (s.on) { s.t += dt; const u = s.t / s.life; if (u >= 1) { s.on = false; s.sp.visible = false; continue; } s.sp.position.addScaledVector(s.v, dt); s.v.multiplyScalar(1 - dt * 0.8); s.sp.scale.setScalar(s.size * (0.6 + u)); s.sp.material.opacity = 0.38 * (1 - u) * Math.min(1, u * 6); }
+      for (const s of puffs) if (s.on) { s.t += dt; const u = s.t / s.life; if (u >= 1) { s.on = false; s.sp.visible = false; continue; } s.sp.position.addScaledVector(s.v, dt); s.v.multiplyScalar(1 - dt * 0.8); s.sp.scale.setScalar(s.size * (0.6 + u)); s.sp.material.opacity = 0.26 * (1 - u) * Math.min(1, u * 6); }
       for (let k = 0; k < SPK; k++) if (spkLife[k] > 0) { spkLife[k] -= dt; spkV[k * 3 + 1] -= 14 * dt; for (let j = 0; j < 3; j++) spkPos[k * 3 + j] += spkV[k * 3 + j] * dt; if (spkLife[k] <= 0) spkPos[k * 3 + 1] = -999; }
       spkGeo.attributes.position.needsUpdate = true;
       for (let i = chunks.length - 1; i >= 0; i--) {
@@ -518,7 +518,7 @@ window.WBMoves = (() => {
           X.add(new THREE.Mesh(S.keep(new THREE.TubeGeometry(cv, 48, 0.22, 8, false)), addMat('#ff7a4a', 1.4, 0.3)));
           for (let i = 0; i < 4; i++) { const g = S.mesh('slab_c' + i); g.position.copy(SP).add(new V(rnd(-2, 3), rnd(-3, 1), rnd(-5, -1))); g.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); g.scale.setScalar(0.5); X.add(g); }
           S.dbg.bot = { p: new V(-3.2, 0, 17.5), ry: Math.PI + 0.4, rz: 0.5 };
-          S.dbg.cam = { p: new V(-12, 2.4, 22), l: new V(0, 10.5, 3), fov: 56 };
+          S.dbg.cam = { p: new V(-7, 6.5, 33), l: new V(-1, 9.5, 5), fov: 52 };
           S.dbg.poses = [['cast', 1], ['cast_body', 1]];
         },
       };
