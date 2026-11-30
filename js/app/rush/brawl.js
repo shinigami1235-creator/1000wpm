@@ -612,6 +612,8 @@ window.RushBrawl = (() => {
     return {
       PROF, setBoss, attach, enter, update, pose, word, typo, dodge, cast, windup, windupEnd, slam, block, stun, botHurt, flinch, stage, defeat, lose,
       kit: () => kit, active: () => !!kit,
+      // a boss's thrown shot in the kit's shapes (the King's decree): lands on onHit at to, in secs
+      shot: (kind, from, to, secs, col, onHit, arc = 1) => { if (!kit || !kit.fx) return false; kit.fx.shot(kind, from.clone(), to.clone(), secs, new THREE.Color(col), { bend: new V(0, arc * 1.4, 0), size: 2.2, land: p => onHit && onHit(p ? p.clone() : to.clone()) }); return true; },
       sig: n => { if (SIGMOVE[n || P.sig]) { B.act = null; SIGMOVE[n || P.sig](); } },
       // where your bot stands (its strikes go out from here and come back): the game shot is built round this
       // nothing going on between the two: no move of the bot's, no word for a moment, the boss on its own ground

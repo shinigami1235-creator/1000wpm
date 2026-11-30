@@ -45,7 +45,11 @@ window.RushTitans = (() => {
     function runTimers() { for (let i = timers.length - 1; i >= 0; i--) if (clock >= timers[i].at) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
     // something flying at you: a glowing bolt with a trail of sparks
     const flyers = [];
-    function fly(from, to, secs, colr, onHit, arc = 1) { flyers.push({ a: from.clone(), b: to.clone(), t: 0, secs, col: colr, onHit, arc }); }
+    function fly(from, to, secs, colr, onHit, arc = 1) {
+      // a real shape when the scene has the moves kit's shots (a spinning lance of light), not a line of sparks
+      if (c.shot && c.shot('lance', from, to, secs, colr, onHit, arc)) return;
+      flyers.push({ a: from.clone(), b: to.clone(), t: 0, secs, col: colr, onHit, arc });
+    }
     function runFlyers(dt) {
       for (let i = flyers.length - 1; i >= 0; i--) {
         const f = flyers[i]; f.t += dt / f.secs;

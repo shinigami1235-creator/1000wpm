@@ -475,7 +475,7 @@ window.RushScene = (() => {
         P.kit = k;
         let reel = 0;
         if (k.rich && window.RushTitans && tfx) {
-          P.T = RushTitans.create({ THREE, id: b.kit, kit: k, root, mover, tfx, you: YOU, col: b.color, col2: b.color2, juice, sfx: (n, a) => opts.sfx && opts.sfx(n, a), cam: (n, x) => want(n, x), onYou: (k, p) => { if (k === 'hit') botHit(p); } });
+          P.T = RushTitans.create({ THREE, id: b.kit, kit: k, root, mover, tfx, you: YOU, shot: brawl ? brawl.shot : null, col: b.color, col2: b.color2, juice, sfx: (n, a) => opts.sfx && opts.sfx(n, a), cam: (n, x) => want(n, x), onYou: (k, p) => { if (k === 'hit') botHit(p); } });
           if (bucket) bucket.push({ dispose: () => P.T.dispose() });
           P.set = arenaFor(b, env);
         }
