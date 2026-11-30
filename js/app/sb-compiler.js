@@ -934,12 +934,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     // a blade. The group's origin is the hand; +y runs up the blade. Hilt: a pommel, a grip and the cursor's serif as the
     // crossguard; then a long white-hot blade with a point, in two cyan glows (bloom makes them a halo)
     const g = new THREE.Group(); g.visible = false; group.add(g);
-    const core = K.glow('#ffffff', 2.2), halo = K.glow('#7ff0ff', 1.0, { add: true, opacity: 0.2 }), edge = K.glow('#3ee6ff', 1.6);
+    const core = K.glow('#e8fdff', 1.5), halo = K.glow('#7ff0ff', 1.0, { add: true, opacity: 0.2 }), edge = K.glow('#3ee6ff', 1.8);
     const hilt = new THREE.Group();
     hilt.add(new THREE.Mesh(G.merge([[bx(0.46, 0.46, 0.46), [0, -0.85, 0]], [bx(0.3, 1.05, 0.3), [0, -0.2, 0]], [bx(0.42, 0.55, 0.48), [0, 0.45, 0]]]), armMat), new THREE.Mesh(bx(2.3, 0.26, 0.34).translate(0, 0.45, 0), K.glow('#7ff0ff', 1.3)));
     const bladeGeo = (w, d) => G.merge([[bx(w, SW_BL, d), [0, SW_BL / 2, 0]], [K.own(new THREE.ConeGeometry(w * 0.72, 1.0, 4).rotateY(Math.PI / 4)), [0, SW_BL + 0.5, 0]]]);
     const blade = new THREE.Group(); blade.position.y = 0.62;
-    blade.add(new THREE.Mesh(bladeGeo(0.46, 0.12), edge), new THREE.Mesh(bladeGeo(0.3, 0.16), core), new THREE.Mesh(bladeGeo(0.6, 0.26), halo));
+    blade.add(new THREE.Mesh(bladeGeo(0.46, 0.12), edge), new THREE.Mesh(bladeGeo(0.17, 0.15), core), new THREE.Mesh(bladeGeo(0.6, 0.26), halo));
     // the cursor block it starts as: a white block that blinks in the hand before the blade runs out of it
     const blink = new THREE.Mesh(bx(0.5, 0.95, 0.22).translate(0, 0.62 + 0.48, 0), K.glow('#ffffff', 2.4)); g.add(blink);
     g.add(hilt, blade);
@@ -1066,7 +1066,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const p = a.cut.at;
     K.fx.burst(p, 110, '#ffe0c0', { speed: 17, g: 10, life: 0.9, size: 0.34 }); K.fx.burst(p, 40, '#3ee6ff', { speed: 11, g: 6, life: 0.6, size: 0.3 });
     K.fx.burst(p, 26, '#ff9a4d', { speed: 4, g: 14, life: 1.4, size: 0.36, end: 0.1 });   // molten drops
-    K.fx.shock(p, C('#bff6ff'), 0.3, 3.6, 0.35, { flat: false, face: ctx.camPos, k: 0.5 }); K.fx.light(p, '#ffd0a0', 60, 5, 22);
+    K.fx.light(p, '#ffd0a0', 60, 5, 22);
     flashAt(p, 3.5, '#bff6ff', 0.12);
   }
   // the finale music follows the beats (sb-audio.js, the Compiler's cue): tension, suspense through the charge, the
@@ -1080,9 +1080,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
     finProps();
     if (name === 'summon') { FN.exitT = t; FN.cursorT = t + 0.45; FN.face = 'boss'; FN.sw = 'guard'; FN.wreck = 0.6; weakT = Math.min(weakT, t - 1); }
     if (name === 'dashL') { L.swingT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.5); }
-    if (name === 'cutL') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: L, at: 'elbow', t: t + 0.09 }; }
+    if (name === 'cutL') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: L, at: 'elbow', t: t + 0.15 }; }
     if (name === 'dashR') { R.grabT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.6); }
-    if (name === 'cutR') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.09 }; }
+    if (name === 'cutR') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.15 }; }
     if (name === 'land') { FN.face = 'boss'; FN.sw = 'guard'; }
     if (name === 'charge') {
       FN.chargeT = t; FN.wreck = 0.85; screenRed = 1;
@@ -1105,7 +1105,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       finEyeFront(v1);
       // coloured light, not a white frame (Gid, 30 Nov 2026: the stab washed out): the blade's cyan and the eye's red,
       // so the eye and the blade going in stay readable through it
-      K.fx.burst(v1, 40, '#bff6ff', { speed: 22, g: 4, life: 0.8, size: 0.28 }); K.fx.burst(v1, 40, '#3ee6ff', { speed: 14, g: 5, life: 1.1, size: 0.32 });
+      K.fx.burst(v1, 18, '#bff6ff', { speed: 22, g: 4, life: 0.6, size: 0.24 }); K.fx.burst(v1, 40, '#3ee6ff', { speed: 14, g: 5, life: 1.1, size: 0.32 });
       K.fx.burst(v1, 50, '#ff4d5e', { speed: 10, g: 8, life: 1.1, size: 0.34 });
       K.fx.shock(v1, C('#7ff0ff'), 0.4, 4.5, 0.4, { flat: false, face: ctx.camPos, w: 0.6, k: 0.3 }); K.fx.shock(v1, C('#ff6b78'), 0.8, 7, 0.6, { flat: false, face: ctx.camPos, w: 0.6, k: 0.22 });
       K.fx.light(v1, '#5fd8ff', 30, 2.5, 34);
@@ -1149,10 +1149,10 @@ SuperModels.compiler = function (THREE, K, ctx) {
     swLow.copy(swUp).multiplyScalar(-0.55).addScaledVector(swF, 0.55).addScaledVector(swR, -0.6).normalize();
     let snap = false;
     if (mode === 'swing') {
-      const u = smooth((t - FN.swingT) / 0.2);
+      const u = smooth((t - FN.swingT) / 0.34);
       swH.copy(swB).addScaledVector(swR, 1.1 - 1.7 * u).addScaledVector(swF, 0.5 + 0.7 * Math.sin(u * Math.PI)).addScaledVector(swUp, 0.6 - 1.2 * u);
       swD.copy(swRaise).lerp(swLow, u).normalize(); snap = true;
-      if (t - FN.swingT > 0.45) FN.sw = 'guard';
+      if (t - FN.swingT > 0.7) FN.sw = 'guard';
     } else if (mode === 'raise') {
       swH.copy(swB).addScaledVector(swR, 1.1).addScaledVector(swUp, 0.6); swD.copy(swRaise);
     } else if (mode === 'thrust') {
@@ -1185,12 +1185,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const tr = FT.trail, s = tr.s;
     const fast = FN.sw === 'swing' || (FN.sw === 'flourish' && FN.swingT > 0 && nowT - FN.swingT < 0.3) || (FN.leapT > 0 && FN.stabT < 0) || botVel.lengthSq() > 120;
     if (FT.cursor.visible && fast) s.unshift({ a: FN.hand.clone().addScaledVector(FN.dir, 1.6), b: FN.tip.clone(), t });
-    while (s.length && (s.length > tr.n || t - s[s.length - 1].t > 0.14)) s.pop();
+    while (s.length && (s.length > tr.n || t - s[s.length - 1].t > 0.26)) s.pop();
     tr.m.visible = s.length > 1;
     if (!tr.m.visible) return;
     const P = tr.g.attributes.position.array, A = tr.g.attributes.aA.array;
     for (let i = 0; i < tr.n; i++) {
-      const q = s[Math.min(i, s.length - 1)], f = i < s.length ? Math.max(0, 1 - (t - q.t) / 0.14) * (1 - i / tr.n) : 0;
+      const q = s[Math.min(i, s.length - 1)], f = i < s.length ? Math.max(0, 1 - (t - q.t) / 0.26) * (1 - i / tr.n) : 0;
       P.set([q.a.x, q.a.y, q.a.z, q.b.x, q.b.y, q.b.z], i * 6); A[i * 2] = f * 0.35; A[i * 2 + 1] = f;
     }
     tr.g.attributes.position.needsUpdate = tr.g.attributes.aA.needsUpdate = true;
@@ -1229,9 +1229,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
     for (const a of arms) {
       if (!a.cut) continue;
       const age = t - a.cut.t0, heat = Math.exp(-age * 0.9);
-      const hc = col.set('#ffffff').lerp(C('#ffb060'), smooth(age / 0.6)).lerp(C('#a02a10'), smooth((age - 0.8) / 2)).multiplyScalar(0.6 + heat * 2.4);
+      const hc = col.set('#ffe0a0').lerp(C('#ff8a3d'), smooth(age / 0.5)).lerp(C('#a02a10'), smooth((age - 0.8) / 2)).multiplyScalar(0.5 + heat * 1.3);
       // [the point, the way the face looks out, its size, how far out from the point]
-      const faces = a.cut.mode === 'elbow' ? [[a.elbow, v1.copy(a.elbow).sub(a.shW), 0.62, 0.9], [a.cut.E, v2.copy(a.cut.E).sub(a.cut.W), 0.55, 0.05]] : [[a.shW, v1.copy(a.cut.n0), 0.8, 1.15], [a.cut.S, v2.copy(a.cut.S).sub(a.cut.E), 0.72, 0.05]];
+      const faces = a.cut.mode === 'elbow' ? [[a.elbow, v1.copy(a.elbow).sub(a.shW), 0.42, 0.9], [a.cut.E, v2.copy(a.cut.E).sub(a.cut.W), 0.38, 0.05]] : [[a.shW, v1.copy(a.cut.n0), 0.55, 1.15], [a.cut.S, v2.copy(a.cut.S).sub(a.cut.E), 0.5, 0.05]];
       for (const [p, nrm, r, off] of faces) {
         nrm.normalize(); tmpO.position.copy(p).addScaledVector(nrm, off); tmpO.lookAt(v3.copy(tmpO.position).add(nrm)); tmpO.scale.setScalar(r); tmpO.updateMatrix();
         FT.hot.setMatrixAt(nh, tmpO.matrix); FT.hot.setColorAt(nh, hc); nh++;
@@ -1246,7 +1246,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       if (FN.orb && FN.fireT < 0) FN.orb.grow(0.25 + easeIn(u) * 1.6);
       if (FN.fireT < 0) {
         if (Math.random() < dt * (40 + u * 80)) K.fx.suck(v1, 7 + u * 4, 1, Math.random() < 0.5 ? '#ff6b78' : '#ffe0e0', 0.45, 0.3);
-        if (t - FN.ringT > 0.32 - u * 0.15) { FN.ringT = t; K.fx.shock(v1, RED, 6.5 - u * 2, 0.9, 0.38, { flat: false, face: ctx.camPos, w: 0.3, k: 0.6 + u * 0.6 }); }
+        if (t - FN.ringT > 0.32 - u * 0.15) { FN.ringT = t; K.fx.shock(v1, RED, 6.5 - u * 2, 0.9, 0.38, { flat: false, face: ctx.camPos, w: 0.7, k: 0.3 + u * 0.3 }); }
         if (t - FN.arcT > 0.1) {
           // arcs of power from the tops of the racks into the head
           FN.arcT = t; const sd = Math.random() < 0.5 ? -1 : 1;
@@ -1418,7 +1418,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
         cxLeap: { fov: 46, omega: 8, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(c.bot).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate();
           out.pos.copy(c.bot).addScaledVector(fr3, 15).addScaledVector(FB2, -4).add(v5.set(0, 1.5, 0)); out.look.copy(c.bot).lerp(v4, 0.4); } },
         // the stab: close on the eye from below and to the side, the bot on the hilt in frame
-        cxStab: { fov: 40, pose: (c, out) => { finEye(v4); out.look.copy(v4).lerp(c.bot, 0.42); out.pos.copy(out.look).add(v5.set(10.5 - c.e * 0.8, -1.5, 11 - c.e * 0.8)); } },
+        cxStab: { fov: 40, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(c.bot).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate();
+          out.look.copy(v4).lerp(c.bot, 0.5); out.pos.copy(out.look).addScaledVector(fr3, 13 - c.e * 0.8).addScaledVector(FB2, -2).add(v5.set(0, -1.2, 0)); } },
         // the pose (Gid, 30 Nov 2026: the bot sat low in the corner, cut off): a low hero shot, the whole bot in the left
         // third facing the camera, the cracking machine behind it from the floor to the eye, clear of the chat on the right
         cxPose: { fov: 46, pose: (c, out) => { out.pos.set(POSE.x + 4.5 - c.e * 0.2, 2.0 + c.e * 0.05, POSE.z + 14 - c.e * 0.5); out.look.set(POSE.x + 1.0, 5.6, POSE.z - 6); } },
@@ -1764,7 +1765,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     irisMat.color.copy(charge > 0 ? col.set('#ff4d5e').multiplyScalar(1.6 + charge * 2) : col.copy(ctx.pal.a).multiplyScalar(1.4 + bigFlash * 2 + roar * 2)).multiplyScalar(eyeK * bootOpen);
     pupilMat.color.setScalar(3 * eyeK * bootOpen);
     // the wound: the eye pours white light from the stab on
-    if (FN.eyeDead && !dead) { irisMat.color.set('#7ff0ff').multiplyScalar(1.6 + Math.sin(t * 13) * 0.25); pupilMat.color.set('#ff8a95').multiplyScalar(2); }
+    if (FN.eyeDead && !dead) { irisMat.color.set('#7ff0ff').multiplyScalar(1.6 + Math.sin(t * 13) * 0.25); pupilMat.color.set('#ff6b78').multiplyScalar(1.3); }
     pupil.scale.setScalar(0.6 + charge * 0.8 + roar * 0.5 - (ph >= 3 ? 0.15 : 0));
     cross.visible = ph >= 3 && !dead; cross.rotation.z = t * 0.6;
     ctx.lightPool(1, v1, charge > 0 ? '#ff4d5e' : ctx.pal.a, (0.6 + charge * 1.5 + roar) * bootOpen);
