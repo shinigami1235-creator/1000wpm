@@ -178,41 +178,57 @@ window.SuperBots = (() => {
       const g = new THREE.Group(); g.visible = false;
       const coreM = own(new THREE.MeshBasicMaterial({ color: C('#f4fdff', 2.0), toneMapped: false }));
       const glowM = own(new THREE.MeshBasicMaterial({ color: C('#3ee6ff', 1.3), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      const innerM = own(new THREE.MeshBasicMaterial({ color: C('#7ff0ff', 1.6), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       const metal = own(new THREE.MeshStandardMaterial({ color: '#202a34', metalness: 0.85, roughness: 0.32, emissive: C('#3ee6ff'), emissiveIntensity: 0.25 }));
+      const dark = own(new THREE.MeshStandardMaterial({ color: '#10161c', metalness: 0.6, roughness: 0.55 }));
       const lit = own(new THREE.MeshBasicMaterial({ color: C('#7ff0ff', 2.4), toneMapped: false }));
       const len = new THREE.Group(); len.position.y = 0.62;
-      // the edge: a flat white core, a cyan sheath, a tapered tip
-      const core = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, BL, 0.05).translate(0, BL / 2, 0)), coreM);
-      const sheath = new THREE.Mesh(own(new THREE.BoxGeometry(0.42, BL + 0.1, 0.16).translate(0, BL / 2, 0)), glowM);
-      const tip = new THREE.Mesh(own(new THREE.ConeGeometry(0.21, 0.9, 4).rotateY(Math.PI / 4).scale(1, 1, 0.3).translate(0, BL + 0.45, 0)), coreM);
-      sheath.renderOrder = 6;
-      len.add(core, sheath, tip);
-      // the hilt: grip, guard with two emitters, pommel; the gauntlet's fist round the grip, a glowing ring at its wrist
-      const grip = new THREE.Mesh(own(new THREE.CylinderGeometry(0.1, 0.11, 0.95, 10)), metal);
-      const guard = new THREE.Mesh(own(new THREE.BoxGeometry(0.95, 0.14, 0.26).translate(0, 0.52, 0)), metal);
-      const emA = new THREE.Mesh(own(new THREE.BoxGeometry(0.16, 0.2, 0.3)), lit); emA.position.set(0.5, 0.56, 0);
-      const emB = emA.clone(); emB.position.x = -0.5;
-      const pommel = new THREE.Mesh(own(new THREE.SphereGeometry(0.16, 12, 8)), lit); pommel.position.y = -0.55;
-      const fist = new THREE.Mesh(own(new THREE.BoxGeometry(0.46, 0.4, 0.46)), metal); fist.position.set(0, -0.05, 0);
-      const knuckle = new THREE.Mesh(own(new THREE.BoxGeometry(0.5, 0.1, 0.12)), lit); knuckle.position.set(0, -0.05, 0.24);
+      // the blade (30 Nov 2026, Gid: "more detailed"): a flat six-sided white core tapering to the point, an inner cyan
+      // layer and a soft outer sheath round it, a bright line down each edge and glowing marks down the middle of the flat
+      const flat = (r0, r1, h, seg, z) => own(new THREE.CylinderGeometry(r1, r0, h, seg).scale(1, 1, z).translate(0, h / 2, 0));
+      const core = new THREE.Mesh(flat(0.09, 0.05, BL, 6, 0.35), coreM);
+      const inner = new THREE.Mesh(flat(0.17, 0.1, BL + 0.05, 8, 0.45), innerM);
+      const sheath = new THREE.Mesh(flat(0.3, 0.2, BL + 0.15, 10, 0.5), glowM);
+      const tip = new THREE.Mesh(own(new THREE.ConeGeometry(0.13, 0.95, 6).scale(1, 1, 0.35).translate(0, BL + 0.47, 0)), coreM);
+      const tipGlow = new THREE.Mesh(own(new THREE.ConeGeometry(0.26, 1.2, 8).scale(1, 1, 0.5).translate(0, BL + 0.55, 0)), glowM);
+      const edges = [-1, 1].map(sd => { const e = new THREE.Mesh(own(new THREE.BoxGeometry(0.022, BL * 0.96, 0.03).translate(0, BL * 0.48, 0)), coreM); e.position.x = sd * 0.135; e.rotation.z = -sd * 0.006; return e; });
+      const runes = new THREE.Group();
+      for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) { const m = new THREE.Mesh(own(new THREE.BoxGeometry(i % 3 === 1 ? 0.09 : 0.05, 0.2, 0.02)), lit); m.position.set(0, 0.55 + i * 0.6, sd * 0.07); runes.add(m); }
+      sheath.renderOrder = 6; inner.renderOrder = 6; tipGlow.renderOrder = 6;
+      len.add(core, inner, sheath, tip, tipGlow, ...edges, runes);
+      // the hilt: a wrapped grip, a swept guard with an emitter at each prong, a spiked pommel; the gauntlet's fist round
+      // the grip with plated fingers over it, a lit knuckle line and a ring at its wrist
+      const grip = new THREE.Mesh(own(new THREE.CylinderGeometry(0.1, 0.11, 0.95, 10)), dark);
+      const wraps = [-0.32, -0.12, 0.08, 0.28].map(y => { const w = new THREE.Mesh(own(new THREE.TorusGeometry(0.112, 0.022, 4, 14)), metal); w.rotation.x = Math.PI / 2; w.position.y = y; return w; });
+      const guard = new THREE.Mesh(own(new THREE.BoxGeometry(0.5, 0.16, 0.28).translate(0, 0.52, 0)), metal);
+      const prongs = [-1, 1].map(sd => { const m = new THREE.Mesh(own(new THREE.BoxGeometry(0.42, 0.1, 0.2).translate(sd * 0.21, 0, 0)), metal); m.position.set(sd * 0.22, 0.55, 0); m.rotation.z = sd * 0.45; return m; });
+      const emA = new THREE.Mesh(own(new THREE.BoxGeometry(0.12, 0.18, 0.24)), lit); emA.position.set(0.56, 0.75, 0); emA.rotation.z = 0.45;
+      const emB = emA.clone(); emB.position.x = -0.56; emB.rotation.z = -0.45;
+      const collar = new THREE.Mesh(own(new THREE.CylinderGeometry(0.16, 0.12, 0.14, 8)), lit); collar.position.y = 0.66;
+      const pommel = new THREE.Mesh(own(new THREE.OctahedronGeometry(0.17, 0)), lit); pommel.position.y = -0.58; pommel.scale.set(1, 1.5, 1);
+      const fist = new THREE.Mesh(own(new THREE.BoxGeometry(0.46, 0.42, 0.44)), metal); fist.position.set(0, -0.05, -0.04);
+      const fingers = [0.13, -0.02, -0.17].map(y => { const f = new THREE.Mesh(own(new THREE.BoxGeometry(0.42, 0.12, 0.16)), metal); f.position.set(0, y, 0.23); return f; });
+      const knuckle = new THREE.Mesh(own(new THREE.BoxGeometry(0.46, 0.05, 0.05)), lit); knuckle.position.set(0, 0.2, 0.31);
       const wrist = new THREE.Mesh(own(new THREE.TorusGeometry(0.27, 0.045, 6, 20)), lit); wrist.position.set(0, -0.05, -0.3); wrist.rotation.x = 0;
-      const hand = new THREE.Group(); hand.add(fist, knuckle, wrist);
-      g.add(len, grip, guard, emA, emB, pommel, hand);
+      const hand = new THREE.Group(); hand.add(fist, ...fingers, knuckle, wrist);
+      g.add(len, grip, ...wraps, guard, ...prongs, emA, emB, collar, pommel, hand);
       // the glow ribbon: a soft band along the blade turned to the camera every frame (scene root, world space)
       const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8;
       { const c2 = cv.getContext('2d'), gr = c2.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(255,255,255,.28)'); gr.addColorStop(0.46, 'rgba(255,255,255,1)'); gr.addColorStop(0.54, 'rgba(255,255,255,1)'); gr.addColorStop(0.7, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 8); }
       const ribM = own(new THREE.MeshBasicMaterial({ map: own(new THREE.CanvasTexture(cv)), color: C('#5feaff', 1.0), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
       const rib = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), ribM); rib.visible = false; rib.renderOrder = 7; rib.frustumCulled = false;
-      // the swing's trail: a strip of N samples (grip side, tip), brightest at the newest
-      const N = 22, tp = new Float32Array(N * 2 * 3), tc = new Float32Array(N * 2 * 3), idx = [];
-      for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      // the swing's trail: a crescent of N samples, three rows each (dark at the inner edge, cyan in the middle, white at
+      // the tip's path), so the arc reads as a sweep of light with a hot leading edge
+      const N = 40, R3 = 3, tp = new Float32Array(N * R3 * 3), tc = new Float32Array(N * R3 * 3), idx = [];
+      for (let i = 0; i < N - 1; i++) for (let r = 0; r < R3 - 1; r++) { const a2 = i * R3 + r, b2 = a2 + R3; idx.push(a2, a2 + 1, b2, a2 + 1, b2 + 1, b2); }
       const tg = own(new THREE.BufferGeometry());
       tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setIndex(idx);
       const trailM = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
       const trailMesh = new THREE.Mesh(tg, trailM); trailMesh.visible = false; trailMesh.frustumCulled = false; trailMesh.renderOrder = 7;
       scene.add(g, rib, trailMesh);
-      return { g, len, hand, glowM, coreM, rib, ribM, trail: { mesh: trailMesh, geo: tg, tp, tc, N, s: [] } };
+      return { g, len, hand, glowM, innerM, coreM, rib, ribM, trail: { mesh: trailMesh, geo: tg, tp, tc, N, R3, s: [] } };
     })();
+    const tipW = new V();
     let bladeK = 0, bladeTo = 0, swing = 0;
     function finStart() {
       fin = { mv: null, yaw: M.yaw };
@@ -264,11 +280,13 @@ window.SuperBots = (() => {
         if (u >= 0.62 && !mv.hit) {
           mv.hit = true; faceVecs(M.yaw);
           const from = bot ? bot.muzzle(new V()) : bodyAt(new V());
-          K.fx.beam(from, mv.to, '#bff6ff', 0.9, 0.5, { grow: 0.05 });
-          K.fx.beam(from, mv.to, '#3ee6ff', 1.8, 0.42, { grow: 0.05 });
-          K.fx.burst(mv.to, 55, '#bff6ff', { speed: 16, g: 6, life: 0.8, size: 0.3 });
-          K.fx.shock(mv.to, C('#3ee6ff'), 0.5, 5, 0.45, { flat: false, face: cam.p });
-          K.fx.light(mv.to, '#9feaff', 50, 8);
+          // mv.beam { w, k } scales the beam's width and its impact (the Hydra's is thin and dim enough to see the head)
+          const bw = mv.beam ? mv.beam.w : 1, bk = mv.beam ? mv.beam.k : 1;
+          K.fx.beam(from, mv.to, '#bff6ff', 0.9 * bw, 0.5, { grow: 0.05 });
+          K.fx.beam(from, mv.to, '#3ee6ff', 1.8 * bw, 0.42, { grow: 0.05 });
+          K.fx.burst(mv.to, Math.round(55 * bk), '#bff6ff', { speed: 16, g: 6, life: 0.8, size: 0.3 });
+          if (!mv.beam || mv.beam.ring !== false) K.fx.shock(mv.to, C('#3ee6ff'), 0.5, 5, 0.45, { flat: false, face: cam.p, k: bk });
+          K.fx.light(mv.to, '#9feaff', 50 * bk, 8);
           bot && bot.attack(3);
           jink(-fwd.x * 3, -fwd.z * 3, 0.5);
         }
@@ -308,6 +326,8 @@ window.SuperBots = (() => {
         // the wind-up: the blade drawn back over the right shoulder, the bot sinking into it
         at(F.x, F.y - 0.25 * sm(u), F.z);
         swing = mv.s0 + (0.18 - mv.s0) * sm(u);
+        // a glint runs to the point as the wind-up tops out: the beat before the cut
+        if (u >= 0.78 && !mv.hit) { mv.hit = true; K.fx.spark(tipW, v2.set(0, 0, 0), C('#ffffff', 3), { size: 1.9, end: 0.2, life: 0.4, drag: 0 }); K.fx.spark(tipW, v2.set(0, 0, 0), C('#7ff0ff', 2), { size: 3.2, end: 0.5, life: 0.5, drag: 0 }); }
         face = mv.to ? 'to' : 'boss';
       } else if (m === 'behind' || m === 'land') {
         const e = 1 - Math.pow(1 - u, 3);
@@ -367,6 +387,7 @@ window.SuperBots = (() => {
       blade.len.scale.set(1, Math.max(0.02, grow), 1);
       const strike = swing > 0.15 && swing < 0.7 ? 1 : 0;
       blade.glowM.opacity = (0.4 + Math.sin(t * 23) * 0.06 + strike * 0.25) * Math.min(1, grow * 1.5);
+      blade.innerM.opacity = (0.65 + strike * 0.3) * Math.min(1, grow * 1.5);
       // the ribbon along the blade, turned to the camera
       bB.set(0, 0.62, 0).applyQuaternion(bq).add(blade.g.position);
       bT.set(0, 0.62 + BL * grow + 0.6, 0).applyQuaternion(bq).add(blade.g.position);
@@ -386,17 +407,20 @@ window.SuperBots = (() => {
       if (Math.abs(swing - lastSwing) > 1e-4) swingAt = t;
       lastSwing = swing;
       const tr = blade.trail;
-      if (t - swingAt < 0.05 && grow > 0.5) { tr.s.unshift({ a: bB.clone().lerp(bT, 0.12), b: bT.clone(), t }); if (tr.s.length > tr.N) tr.s.pop(); }
-      while (tr.s.length && t - tr.s[tr.s.length - 1].t > 0.3) tr.s.pop();
+      // only the cut leaves a trail (swing past the wind-up), not drawing the blade back
+      if (t - swingAt < 0.05 && grow > 0.5 && swing > 0.22) { tr.s.unshift({ a: bB.clone().lerp(bT, 0.72), m: bB.clone().lerp(bT, 0.93), b: bT.clone(), t }); if (tr.s.length > tr.N) tr.s.pop(); }
+      const TL = 0.3;
+      while (tr.s.length && t - tr.s[tr.s.length - 1].t > TL) tr.s.pop();
       tr.mesh.visible = tr.s.length > 1;
       if (tr.mesh.visible) {
         for (let j = 0; j < tr.N; j++) {
-          const sm2 = tr.s[Math.min(j, tr.s.length - 1)], f = j < tr.s.length ? Math.pow(1 - (t - sm2.t) / 0.3, 1.5) * (1 - j / tr.N) : 0;
-          tr.tp.set([sm2.a.x, sm2.a.y, sm2.a.z, sm2.b.x, sm2.b.y, sm2.b.z], j * 6);
-          tr.tc.set([0.35 * f, 0.9 * f, 1.0 * f, 0.9 * f, 1.0 * f, 1.0 * f], j * 6);
+          const s2 = tr.s[Math.min(j, tr.s.length - 1)], f = j < tr.s.length ? Math.pow(Math.max(0, 1 - (t - s2.t) / TL), 1.3) * (1 - j / tr.N) : 0, o = j * tr.R3 * 3;
+          tr.tp.set([s2.a.x, s2.a.y, s2.a.z, s2.m.x, s2.m.y, s2.m.z, s2.b.x, s2.b.y, s2.b.z], o);
+          tr.tc.set([0, 0, 0, 0.02 * f, 0.2 * f, 0.28 * f, 0.85 * f, 1.0 * f, 1.0 * f], o);
         }
         tr.geo.attributes.position.needsUpdate = tr.geo.attributes.color.needsUpdate = true;
       }
+      tipW.copy(bT);
     }
 
     // ---------- the power aura: a glow, a ring and embers that grow with the combo tier ----------

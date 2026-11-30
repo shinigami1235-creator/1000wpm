@@ -858,7 +858,7 @@ window.SuperScene = (() => {
     const cineEl = document.createElement('div'); cineEl.className = 'sb-cine'; cineEl.setAttribute('aria-hidden', 'true');
     host.append(cineEl, cutEl, stampEl);
     const pt = x => (x == null ? null : x.isVector3 ? x.clone() : typeof x === 'function' ? x(new V()) : worldOf(x, new V()));
-    const music = (fn, a, b) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a, b); } catch (e) {} };
+    const music = (fn, a, b, c2) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a, b, c2); } catch (e) {} };
     // the stock finisher, for a boss without its own: Art's bot dashes in and strikes, and the old death plays
     function stockScript() {
       const deathS = model && model.deathSecs ? model.deathSecs : 3.4;
@@ -885,8 +885,26 @@ window.SuperScene = (() => {
       let extra = 0;
       for (const b of sc.beats) { if (killB && b.at > killB.at) break; if (b.slow) extra += b.slow[1] * (1 - b.slow[0]); extra += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
       fin.cueSecs = killB ? Math.max(5, killB.at + extra + 0.6) : 9;
-      if (!fin.cue) music('finisher', bossId, fin.cueSecs);
+      fin.marks = realMarks(sc.beats, fin.len);
+      if (!fin.cue) music('finisher', bossId, fin.cueSecs, fin.marks);
       finCtxUpdate();
+    }
+    // the real seconds from the last key to each beat and to the celebration (cel), walking the script's slow motion,
+    // hitstops and cut-in freezes the way the frame loop plays them, so a finale score can turn on the beats (30 Nov 2026)
+    function realMarks(beats, len) {
+      const out = {}, dt = 0.002;
+      let st = 0, rt = 0, k = 1, slowEnd = -1, stopEnd = -1, i = 0;
+      while (rt < 40) {
+        while (i < beats.length && beats[i].at <= st + 1e-9) {
+          const b = beats[i++]; out[b.name] = +rt.toFixed(3);
+          if (b.slow) { k = b.slow[0]; slowEnd = rt + b.slow[1]; }
+          const p2 = Math.max(b.stop || 0, b.cutin ? b.cutin.ms || 380 : 0) / 1000; if (p2) stopEnd = Math.max(stopEnd, rt + p2);
+        }
+        if (st >= len) { out.cel = +rt.toFixed(3); break; }
+        if (rt >= stopEnd) st += dt * (rt < slowEnd ? k : 1);
+        rt += dt;
+      }
+      return out;
     }
     function finCtxUpdate() { if (bots) bots.aim(finCtx.bot); else finCtx.bot.copy(artPos); finCtx.focus.copy(model && model.focus ? model.focus : anchors.core); }
     function finKill(t) {
@@ -937,7 +955,7 @@ window.SuperScene = (() => {
       if (b.flash && canFlash()) flashAmt = Math.max(flashAmt, b.flash);
       if (b.shake) juice.shake(b.shake);
       if (b.sfx) [].concat(b.sfx).forEach(n => mctx.sfx(n));
-      if (b.music === 'cue') music('finisher', bossId, fin.cueSecs);
+      if (b.music === 'cue') music('finisher', bossId, fin.cueSecs, fin.marks);
       if (b.music === 'end') music('victory');
       if (b.cutin) cutin(b.cutin);
     }

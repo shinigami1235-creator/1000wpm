@@ -29,7 +29,7 @@ window.SuperAudio = (() => {
     count: 9, support: 1.8, chaos: 2.2, hype: 0.8, phase: 0.75, enrage: 1.1, finish: 0.7, win: 0.8, lose: 0.75,
     snap: 2.2, roar: 1.0, slam: 1.0, splash: 1.1, boom: 0.9, assemble: 1.6, launch: 1.4, thunder: 0.9, dive: 1.2, plates: 1.6, spit: 1.6, pop: 1.6,
     pickup: 1.4, whoosh: 1.2, powerup: 1.0, ally: 2.2,
-    stagger: 0.8, finCue: 5, finCharge: 1.0, finBlast: 0.8, finTackle: 1.0, finImpact: 0.8, bladeOn: 1.2, slashCut: 1.1, neckSlide: 1.0, cheer: 1.3, lunge: 1.0,
+    stagger: 0.8, finCue: 5, finHydra: 0.95, finCharge: 1.0, finBlast: 0.8, finTackle: 1.0, finImpact: 0.8, bladeOn: 1.2, slashCut: 1.1, neckSlide: 1.0, cheer: 1.3, lunge: 1.0,
     windupSlam: 1.0, windupLaser: 1.2, windupBreach: 1.2, counter: 1.4, key: 8,
     boot: 1.2, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
@@ -119,25 +119,44 @@ window.SuperAudio = (() => {
   }
   function stopMusic(s = 0.5) { token++; if (cur && ac) fade(cur, s); cur = null; }
   function enrage() { track('wb-enrage'); }
+  // the win music under the summary card. It played at the battle bed's level, ducked under the win sting, and measured
+  // about -31 dB in Gid's review (30 Nov 2026): with nothing else playing under the card it now goes past the duck at
+  // 2.6 times the bed's level. After a finale score it waits for the score's victory part to end and fades in
+  const WIN_K = 2.6;
   async function victory() {
-    want = null; stopMusic(0.6); endCue(0.8); play('win');
+    want = null; stopMusic(0.6); play('win');
+    const scored = scoreEnd && ac && scoreEnd > ac.currentTime;
+    if (!scored) endCue(0.8);
     if (!on) return;
-    try { const buf = await load('wb-win'); if (!on) return; const src = ac.createBufferSource(); src.buffer = buf; const g = ac.createGain(); g.gain.value = 1; src.connect(g).connect(duckG); src.start(ac.currentTime + 0.7); } catch (e) {}
+    try {
+      const buf = await load('wb-win'); if (!on) return;
+      const src = ac.createBufferSource(); src.buffer = buf; const g = ac.createGain();
+      const t0 = scored ? scoreEnd - 2.5 : ac.currentTime + 0.7;
+      g.gain.setValueAtTime(scored ? 0.0001 : WIN_K, t0); if (scored) g.gain.exponentialRampToValueAtTime(WIN_K, t0 + 2.5);
+      src.connect(g).connect(musicBus); src.start(t0);
+    } catch (e) {}
   }
   function defeat() { want = null; stopMusic(1.2); play('lose'); }
   // the finisher: the bed cuts hard and the cue (a voice below, on the music bus so the music slider sets it) takes over
   let cueG = null;
-  function finisher(bossId, secs) {
+  // marks: the real seconds of each beat of the finisher from the last key (sb-scene.js). A boss with its own finale
+  // score (the Hydra: finHydra) plays it to the marks, its victory part included, and victory() then leaves it alone
+  let scoreEnd = 0;
+  function finisher(bossId, secs, marks) {
     want = null; stopMusic(0.2);
     if (!on) return;
     try {
       ctx(); live ||= kit(ac);
       if (cueG) { try { cueG.gain.setTargetAtTime(0, ac.currentTime, 0.05); } catch (e) {} }
       cueG = ac.createGain(); cueG.connect(musicBus);
-      live.set(cueG, 'finCue');
-      live.voices.finCue(ac.currentTime + 0.02, secs);
+      const score = marks && SCORES[bossId];
+      live.set(cueG, score || 'finCue');
+      scoreEnd = 0;
+      if (score) scoreEnd = ac.currentTime + live.voices[score](ac.currentTime + 0.02, marks);
+      else live.voices.finCue(ac.currentTime + 0.02, secs);
     } catch (e) {}
   }
+  const SCORES = { hydra: 'finHydra' };
   function endCue(s = 0.6) { if (cueG && ac) { try { cueG.gain.setTargetAtTime(0.0001, ac.currentTime, s / 3); } catch (e) {} cueG = null; } }
 
   // ---------- ducking ----------
@@ -322,6 +341,156 @@ window.SuperAudio = (() => {
         while (w < L - 1.6) { tone(t + w, 'sine', 96, 38, 0.42, 0.55); hiss(t + w, 0.09, 700, 1, 0.16, 'bandpass'); if (gap < 0.4) tone(t + w + gap / 2, 'sine', 140, 60, 0.2, 0.25); w += gap; gap = Math.max(0.16, gap * 0.93); }
         hiss(t + L - 3.2, 2.6, 400, 0.8, 0.12, 'bandpass', 2.4, 7000);
         tone(t + L - 0.6, 'sine', 60, 24, 1.6, 0.9);
+      },
+      // the Kernel Hydra's finale (30 Nov 2026, Gid: "a proper cinematic finale ... the story of a tough fight, then
+      // suspense ... then a big release on the kill, then a victory resolution under the summary card"). m holds the real
+      // seconds of each beat from the last key (sb-scene.js works them out from the script, slow motion and freezes
+      // counted), so every section turns on its beat:
+      //   the fight    0 to the blade: E minor, low strings driving in eighths, taiko, brass stabs, hits on the blast and
+      //                the tackle; the blast's slow motion muffles it
+      //   suspense     the blade to the cut: the drums stop, a low E pedal swells, high strings tremble a semitone apart, a
+      //                heartbeat that quickens and a riser into the cut; silence for the cut-in, then one high note held
+      //   the slide    strings sliding down while a roll builds, a breath of silence, then
+      //   the release  the kill: a C major tutti with a crash, D major, and G major as the celebration starts
+      //   victory      a G major theme in brass over strings and timpani, about 12 s, ending on a held chord
+      finHydra(t, m) {
+        const O = out, M = n => 440 * Math.pow(2, (n - 69) / 12);
+        const at = k => t + (m[k] != null ? m[k] : 0);
+        const bus = (f0 = 9000) => { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = f0; f.Q.value = 0.5; const g = c.createGain(); f.connect(g).connect(O); return { f, g, in: f }; };
+        // one held voice: oscillators (detuned saws for strings and brass, sine or triangle for the rest) through a
+        // lowpass with its own envelope, then an attack, sustain and release envelope
+        function note(dst, t0, f, len, v, o = {}) {
+          const type = o.type || 'sawtooth', a = o.a ?? 0.02, r = o.r ?? 0.12, det = o.det ?? 7;
+          const g = c.createGain(), fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = o.q ?? 0.8;
+          const cut = o.cut ?? 2400;
+          fl.frequency.setValueAtTime(o.cut0 ?? cut, t0); fl.frequency.linearRampToValueAtTime(cut, t0 + Math.max(0.01, o.ca ?? a * 2));
+          if (o.cut1) fl.frequency.exponentialRampToValueAtTime(o.cut1, t0 + len);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + a);
+          if (o.dec) g.gain.setTargetAtTime(v * (o.sus ?? 0.5), t0 + a, o.dec);
+          g.gain.setValueAtTime(o.dec ? v * (o.sus ?? 0.5) : v, Math.max(t0 + a, t0 + len - r)); g.gain.linearRampToValueAtTime(0.0001, t0 + len);
+          fl.connect(g).connect(dst.in || dst);
+          const n = type === 'sawtooth' || type === 'square' ? (o.voices || 2) : 1;
+          for (let i = 0; i < n; i++) {
+            const os = c.createOscillator(); os.type = type; os.frequency.setValueAtTime(f, t0);
+            if (o.f1) os.frequency.exponentialRampToValueAtTime(o.f1, t0 + len);
+            os.detune.value = n > 1 ? (i / (n - 1) - 0.5) * 2 * det : 0;
+            if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.2; lg.gain.setValueAtTime(0, t0); lg.gain.linearRampToValueAtTime(f * 0.006, t0 + Math.min(len, 0.5)); l.connect(lg).connect(os.frequency); l.start(t0); l.stop(t0 + len + 0.05); }
+            os.connect(fl); os.start(t0); os.stop(t0 + len + 0.05);
+          }
+          return g;
+        }
+        const chordN = (dst, t0, notes, len, v, o) => notes.forEach(n => note(dst, t0, M(n), len, v / Math.sqrt(notes.length), o));
+        function drum(dst, t0, f, v, len = 0.45) {
+          const os = c.createOscillator(), g = c.createGain(); os.type = 'sine'; os.frequency.setValueAtTime(f, t0); os.frequency.exponentialRampToValueAtTime(f * 0.42, t0 + len);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+          os.connect(g).connect(dst.in || dst); os.start(t0); os.stop(t0 + len + 0.05);
+          const nz = noise(0.12), nf = c.createBiquadFilter(), ng = c.createGain(); nf.type = 'bandpass'; nf.frequency.value = f * 6; nf.Q.value = 0.8;
+          ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(v * 0.35, t0 + 0.002); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+          nz.connect(nf).connect(ng).connect(dst.in || dst); nz.start(t0); nz.stop(t0 + 0.13);
+        }
+        function wash(dst, t0, len, v, f0, f1, type = 'highpass', a = 0.005) {
+          const nz = noise(len + a + 0.05), nf = c.createBiquadFilter(), ng = c.createGain(); nf.type = type; nf.frequency.setValueAtTime(f0, t0); if (f1) nf.frequency.exponentialRampToValueAtTime(f1, t0 + a + len); nf.Q.value = 0.6;
+          ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(v, t0 + a); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + a + len);
+          nz.connect(nf).connect(ng).connect(dst.in || dst); nz.start(t0); nz.stop(t0 + a + len + 0.05);
+        }
+        const crash = (dst, t0, v, len = 2.4) => { wash(dst, t0, len, v, 4200, 2500); wash(dst, t0, 0.5, v * 0.7, 9000); };
+        const hit = (dst, t0, notes, v) => { chordN(dst, t0, notes, 0.9, v, { a: 0.006, dec: 0.12, sus: 0.25, r: 0.4, cut: 3600, cut1: 700 }); drum(dst, t0, 70, v * 1.6, 0.9); crash(dst, t0, v * 0.35, 1.4); };
+
+        // ---------- the fight: 0 to the blade ----------
+        const A = bus(5200), aEnd = at('blade');
+        A.g.gain.setValueAtTime(1, t); A.g.gain.setValueAtTime(1, aEnd - 0.05); A.g.gain.linearRampToValueAtTime(0.0001, aEnd + 0.08);
+        // the blast's slow motion muffles the fight, the tackle opens it back up
+        if (m.blastHit != null) { A.f.frequency.setValueAtTime(5200, at('blastHit')); A.f.frequency.exponentialRampToValueAtTime(700, at('blastHit') + 0.12); A.f.frequency.setValueAtTime(700, at('blastBreak') + 0.4); A.f.frequency.exponentialRampToValueAtTime(5200, (m.tackleGo != null ? at('tackleGo') : at('blastBreak') + 1.2)); }
+        const B8 = 60 / 136 / 2;   // an eighth at 136 bpm
+        const roots = [40, 36, 38, 35];   // E, C, D, B: the bars of the fight
+        const triads = { 40: [52, 55, 59], 36: [48, 52, 55], 38: [50, 54, 57], 35: [47, 51, 54] };
+        for (let i = 0, w = 0; t + w < aEnd - 0.02; i++, w += B8) {
+          const bar = Math.floor(i / 8) % 4, r = roots[bar], st = i % 8;
+          // low strings: root, root, octave, root ... the push on the last two
+          const pat = [0, 0, 12, 0, 0, 12, 7, 12][st];
+          note(A, t + w, M(r + pat), B8 * 0.9, 0.16, { a: 0.008, r: 0.05, cut: 1400, cut0: 2600, ca: 0.06, det: 9 });
+          if (st === 0 || st === 3 || st === 4 || (st === 6 && bar % 2)) drum(A, t + w, st === 0 ? 88 : 110, st === 0 ? 0.55 : 0.34, 0.4);
+          if (st % 2 === 1) wash(A, t + w, 0.05, 0.05, 7000);
+          if (st === 0 || st === 3) chordN(A, t + w, triads[r], st ? B8 * 1.6 : B8 * 2.6, 0.16, { a: 0.01, dec: 0.08, sus: 0.4, r: 0.08, cut: 3000, cut1: 900, det: 12, voices: 3 });
+        }
+        if (m.blastHit != null) hit(A, at('blastHit'), [40, 52, 55, 59, 64], 0.5);
+        if (m.tackleHit != null) hit(A, at('tackleHit'), [36, 48, 52, 55, 60], 0.42);
+
+        // ---------- suspense: the blade to the cut ----------
+        const Bb = bus(2600), bS = aEnd, bEnd = m.cutHit != null ? at('cutHit') : bS + 2.6;
+        // the cut-in is silent: the suspense stops dead under it
+        Bb.g.gain.setValueAtTime(1, bS); Bb.g.gain.setValueAtTime(1, bEnd - 0.03); Bb.g.gain.linearRampToValueAtTime(0.0001, bEnd);
+        const bl = bEnd - bS + 0.05;
+        hit(Bb, bS, [40, 47, 52, 55], 0.34);
+        note(Bb, bS, M(28), bl, 0.2, { a: 1.2, cut: 300, cut1: 900, det: 5 });                    // the low E pedal swelling
+        note(Bb, bS, M(40), bl, 0.12, { a: 1.6, cut: 500, cut1: 2200, det: 9, voices: 3 });
+        note(Bb, bS, M(28) / 2, bl, 0.22, { type: 'sine', a: 1.4 });
+        // high strings trembling a semitone apart (B and C), the tremble quickening
+        for (const n of [71, 72]) {
+          const g = note(Bb, bS + 0.3, M(n), bl - 0.3, 0.05, { a: 1.0, cut: 5000, det: 10, voices: 3 });
+          const l = c.createOscillator(), lg = c.createGain(); l.frequency.setValueAtTime(7, bS); l.frequency.linearRampToValueAtTime(16, bEnd); lg.gain.value = 0.03; l.connect(lg).connect(g.gain); l.start(bS); l.stop(bEnd + 0.1);
+        }
+        // a heartbeat that quickens into the cut
+        for (let w = bS + 0.5, gap = 0.78; w < bEnd - 0.2; w += gap, gap = Math.max(0.3, gap * 0.9)) { drum(Bb, w, 62, 0.42, 0.35); drum(Bb, w + 0.17, 58, 0.26, 0.3); }
+        // the riser: from the lunge to the cut, a swell of noise and a climbing tone
+        const rS = m.lunge != null ? at('lunge') : bS + 0.8;
+        wash(Bb, rS, bEnd - rS, 0.16, 500, 7000, 'bandpass', bEnd - rS - 0.05);
+        note(Bb, rS, M(52), bEnd - rS, 0.08, { a: bEnd - rS - 0.05, f1: M(76), cut: 3000, det: 14, voices: 3 });
+        // the held beat after the cut: one high note and its fifth, glassy, over a low rumble
+        const hS = bEnd + 0.42, hEnd = m.slide != null ? at('slide') + 0.4 : hS + 2;
+        const H = bus(8000);
+        note(H, hS, M(88), hEnd - hS, 0.05, { type: 'sine', a: 0.05, r: 0.6 });
+        note(H, hS, M(95), hEnd - hS, 0.025, { type: 'sine', a: 0.3, r: 0.6 });
+        note(H, hS, M(28), hEnd - hS + 0.5, 0.12, { type: 'triangle', a: 0.4, r: 0.6 });
+
+        // ---------- the slide: strings sliding down, a roll building, a breath, then the kill ----------
+        const sS = m.slide != null ? at('slide') : hEnd, K0 = m.boom != null ? at('boom') : sS + 3.2;
+        const Sb = bus(4000);
+        Sb.g.gain.setValueAtTime(1, sS); Sb.g.gain.setValueAtTime(1, K0 - 0.3); Sb.g.gain.linearRampToValueAtTime(0.0001, K0 - 0.22);
+        chordN(Sb, sS, [52, 59, 64], K0 - sS, 0.2, { a: 0.6, f1: M(47), cut: 1800, det: 10, voices: 3, r: 0.1 });
+        note(Sb, sS, M(28), K0 - sS, 0.18, { a: 0.4, cut: 400, det: 6, r: 0.1 });
+        for (let w = sS + 0.8, gap = 0.2; w < K0 - 0.32; w += gap, gap = Math.max(0.05, gap * 0.93)) { const k = (w - sS) / (K0 - sS); drum(Sb, w, 150, 0.06 + 0.3 * k * k, 0.12); }
+        wash(Sb, K0 - 1.6, 1.3, 0.14, 1200, 9000, 'bandpass', 1.25);
+
+        // ---------- the release on the kill: C major, D major, then G major as the celebration starts ----------
+        const R = bus(7000), cel = m.cel != null ? at('cel') : K0 + 1.5, step2 = K0 + (cel - K0) * 0.55;
+        R.g.gain.value = 1.6;
+        drum(R, K0, 55, 1.0, 1.6); drum(R, K0, 82, 0.6, 1.0); crash(R, K0, 0.32, 3.2);
+        chordN(R, K0, [36, 48, 55, 60, 64, 67, 72], step2 - K0 + 0.15, 0.62, { a: 0.012, dec: 0.5, sus: 0.6, r: 0.15, cut: 4200, cut1: 1800, det: 10, voices: 3 });
+        note(R, K0, M(24), step2 - K0 + 0.15, 0.3, { type: 'sine', a: 0.01, r: 0.15 });
+        chordN(R, step2, [38, 50, 57, 62, 66, 69, 74], cel - step2 + 0.15, 0.55, { a: 0.05, r: 0.12, cut: 4000, det: 10, voices: 3 });
+        note(R, step2, M(26), cel - step2 + 0.15, 0.26, { type: 'sine', a: 0.03, r: 0.12 });
+        drum(R, step2, 82, 0.5, 0.6);
+        for (let i = 0; i < 6; i++) drum(R, cel - 0.36 + i * 0.06, 120 + i * 6, 0.18 + i * 0.05, 0.12);
+
+        // ---------- victory: a G major theme under the celebration and the summary card ----------
+        const Vb = bus(6500), Q4 = 60 / 104, V0 = cel, VL = Q4 * 26;
+        // louder than the action under it: nothing else plays under the card
+        Vb.g.gain.setValueAtTime(1.5, V0); Vb.g.gain.setValueAtTime(1.5, V0 + VL - 3); Vb.g.gain.linearRampToValueAtTime(0.0001, V0 + VL);
+        drum(Vb, V0, 55, 0.95, 1.4); crash(Vb, V0, 0.3, 3.4);
+        // the chords under the theme, a bar each: G, C, G/B, D, Em, C, D, G
+        const prog = [[43, [55, 59, 62, 67]], [36, [55, 60, 64, 67]], [35, [55, 59, 62, 67]], [38, [54, 57, 62, 66]], [40, [55, 59, 64, 67]], [36, [55, 60, 64, 67]], [38, [54, 57, 62, 69]], [43, [55, 59, 62, 67, 71]]];
+        const lastBar = prog.length - 1;
+        prog.forEach(([r, ch], i) => {
+          const b0 = V0 + i * Q4 * 3, bl2 = i === lastBar ? VL - i * Q4 * 3 : Q4 * 3 + 0.08;
+          chordN(Vb, b0, ch, bl2, 0.28, { a: 0.25, r: i === lastBar ? 2.5 : 0.15, cut: 2600, det: 12, voices: 3 });
+          note(Vb, b0, M(r), bl2, 0.2, { a: 0.04, cut: 900, det: 6, r: i === lastBar ? 2.5 : 0.1 });
+          note(Vb, b0, M(r - 12), bl2, 0.2, { type: 'sine', a: 0.04, r: i === lastBar ? 2.5 : 0.1 });
+          if (i < lastBar) { drum(Vb, b0, 66, 0.45, 0.6); drum(Vb, b0 + Q4 * 2, 88, 0.24, 0.35); drum(Vb, b0 + Q4 * 2.5, 88, 0.2, 0.3); }
+          // strings running up in eighths over each bar
+          if (i < lastBar) for (let k = 0; k < 6; k++) note(Vb, b0 + k * Q4 / 2, M(ch[k % ch.length] + 12), Q4 * 0.45, 0.045, { a: 0.01, r: 0.06, cut: 3800, det: 8 });
+        });
+        // the theme in brass: three beats a bar, [beat, midi, beats]
+        const theme = [[0, 67, 1], [1, 71, 1], [2, 74, 1], [3, 79, 2], [5, 76, 1], [6, 74, 1.5], [7.5, 71, 0.5], [8, 74, 1], [9, 78, 2], [11, 74, 1],
+          [12, 76, 1], [13, 79, 1], [14, 83, 1], [15, 84, 2], [17, 81, 1], [18, 79, 1], [19, 78, 1], [20, 81, 1], [21, 86, 4.5]];
+        for (const [b2, n, d] of theme) {
+          const t0 = V0 + 0.05 + b2 * Q4, len = d * Q4 * (d >= 4 ? 1 : 0.92);
+          note(Vb, t0, M(n), len, 0.2, { a: 0.03, dec: 0.25, sus: 0.7, r: d >= 4 ? 1.8 : 0.08, cut: 2600, cut0: 900, ca: 0.08, det: 6, voices: 3, vib: d >= 2 });
+          note(Vb, t0, M(n - 12), len, 0.09, { type: 'square', a: 0.03, r: d >= 4 ? 1.8 : 0.08, cut: 1500, det: 4 });
+        }
+        // bells on the big notes
+        for (const b2 of [3, 9, 15, 21]) { note(Vb, V0 + 0.05 + b2 * Q4, M(91), 1.6, 0.04, { type: 'sine', a: 0.003, dec: 0.3, sus: 0.1, r: 1 }); note(Vb, V0 + 0.05 + b2 * Q4, M(98), 1.2, 0.02, { type: 'sine', a: 0.003, dec: 0.2, sus: 0.1, r: 0.8 }); }
+        return V0 + VL - t;
       },
       // the bot charging a blast, then the blast
       finCharge(t, secs = 0.8) { const len = Math.max(0.3, secs); tone(t, 'sawtooth', 160, 1400, len, 0.07, len * 0.9); tone(t, 'sine', 320, 2400, len, 0.06, len * 0.9); hiss(t, len, 1200, 1.5, 0.12, 'bandpass', len * 0.9, 7000); },
