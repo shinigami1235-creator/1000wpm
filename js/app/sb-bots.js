@@ -241,6 +241,16 @@ window.SuperBots = (() => {
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
       if (m === 'ride') { bot.move('pass', { len: mv.len }); mv.s0 = swing; bladeTo = 1; }
       if (m === 'plunge') { mv.s0 = swing; bladeTo = 1; }
+      // (1 Dec 2026) the Leviathan's finisher moves: evade, hop, kick, leap, stab, drag, flip, flick, hold
+      fin.pitch = 0; if (!sp.keepBlade) fin.bp = null;
+      if (sp.look) mv.look = typeof sp.look === 'function' ? sp.look(new V()) : sp.look.clone();
+      if (m === 'evade') { bot.dodge(sp.side || 1); if (o.sfx) o.sfx('whoosh', 1.3); }
+      if (m === 'hop') { bot.move('leap', { len: mv.len }); if (o.sfx) o.sfx('whoosh', 1.1); }
+      if (m === 'kick') { bot.move('slam', { len: mv.len }); if (o.sfx) o.sfx('whoosh', 1.5); }
+      if (m === 'leap') { bot.move('leap', { len: mv.len * 0.8 }); bladeTo = sp.blade ?? bladeTo; if (o.sfx) o.sfx('whoosh', 1.2); }
+      if (m === 'stab' || m === 'drag' || m === 'flip' || m === 'flick' || m === 'hold') { bladeTo = 1; fin.bp = { hand: [0, 0, 0], dir: [0, 0, 1], k: 1 }; }
+      if (m === 'drag') bot.move('pass', { len: mv.len });
+      if (m === 'flip' && o.sfx) o.sfx('whoosh', 1.4);
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
     const fp = new V(), fq = new V(), fr = new V();
@@ -343,9 +353,80 @@ window.SuperBots = (() => {
         at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
         swing = u < 0.35 ? mv.s0 + (0.18 - mv.s0) * sm(u / 0.35) : 0.18 + 0.44 * sm((u - 0.35) / 0.65); trail(1.8);
         face = 'to';
+      } else if (m === 'evade') {
+        // a roll aside, out of the jaws' way
+        const e = 1 - Math.pow(1 - u, 2.5);
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e + Math.sin(e * Math.PI) * 0.5, F.z + (mv.to.z - F.z) * e);
+        face = mv.look ? 'look' : 'boss';
+      } else if (m === 'hop') {
+        // up and over whatever sweeps under it, tucked at the top
+        const h = mv.peak ?? 3.6, e = Math.sin(Math.PI * Math.min(1, u * 1.05));
+        at(F.x + (mv.to ? (mv.to.x - F.x) * sm(u) : 0), F.y + h * e + (mv.to ? (mv.toL - F.y) * sm(u) : 0), F.z + (mv.to ? (mv.to.z - F.z) * sm(u) : 0));
+        face = mv.look ? 'look' : 'boss';
+      } else if (m === 'kick') {
+        // a coil back, then a drive into the target with the whole body, contact, and a bounce off it
+        fq.copy(mv.to).sub(fr.set(F.x, mv.toL + bodyH, F.z));
+        if (u < 0.22) { const e = sm(u / 0.22); at(F.x - fq.x * 0.08 * e, F.y + 0.5 * e, F.z - fq.z * 0.08 * e); }
+        else if (u < 0.5) { const e = Math.pow((u - 0.22) / 0.28, 1.8); at(F.x + fq.x * (-0.08 + 1.0 * e), F.y + 0.5 + (mv.toL - F.y - 0.5) * e, F.z + fq.z * (-0.08 + 1.0 * e)); trail(1.4); }
+        else {
+          if (!mv.hit) { mv.hit = true; K.fx.burst(mv.to, 46, '#ffd88a', { speed: 13, g: 8, life: 0.55, size: 0.3 }); K.fx.shock(mv.to, C('#ffb85a'), 0.5, 5, 0.4, { flat: false, face: cam.p, w: 0.15 }); K.fx.light(mv.to, '#ffb85a', 35, 6); if (o.sfx) o.sfx('finTackle'); if (o.onHit) o.onHit('kick'); }
+          const e = 1 - Math.pow(1 - (u - 0.5) / 0.5, 3);
+          at(F.x + fq.x * (0.92 - 0.45 * e), F.y + (mv.toL - F.y) + 2.2 * Math.sin(e * Math.PI * 0.8), F.z + fq.z * (0.92 - 0.45 * e));
+        }
+        face = 'to';
+      } else if (m === 'leap') {
+        // an arc to a point, landing with its weight: a squash and a puff where it lands
+        const e = sm(u), h = mv.peak ?? 4;
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e + h * Math.sin(Math.PI * u), F.z + (mv.to.z - F.z) * e);
+        if (u >= 0.98 && !mv.hit) { mv.hit = true; bot && bot.move('duck', { len: 0.35 }); K.fx.burst(v3.set(M.p.x, M.lift + bodyH - 1, M.p.z), 18, '#3ee6ff', { speed: 5, up: 2, g: 8, life: 0.5, size: 0.25 }); if (o.sfx) o.sfx('levClang'); }
+        face = mv.look ? 'look' : 'to';
+      } else if (m === 'stab') {
+        // the wind-up: it rises with the blade raised over its right shoulder, point down; then drives it down into to with
+        // its whole body pitching into the blow, and holds there, crouched over it, the blade buried
+        const P = fin.bp;
+        if (u < 0.45) { const e = sm(u / 0.45); at(F.x + (mv.to.x - F.x) * 0.3 * e, F.y + 1.6 * e, F.z + (mv.to.z - F.z) * 0.3 * e);
+          bpK(P, [0.1, 0.9, 0.5], [0.8, 0.35, 0.45], [-0.15, 0.75, 1.45], [0.35, 0.1, -1], e); fin.pitch = -0.35 * e; }
+        else if (u < 0.6) { const e = Math.pow((u - 0.45) / 0.15, 2); at(F.x + (mv.to.x - F.x) * (0.3 + 0.7 * e), F.y + 1.6 + (mv.toL - F.y - 1.6) * e, F.z + (mv.to.z - F.z) * (0.3 + 0.7 * e));
+          bpK(P, [-0.15, 0.75, 1.45], [0.35, 0.1, -1], [0.75, 0.65, -0.7], [0.15, 0.05, -1], e); fin.pitch = -0.35 + 0.85 * e; trail(1.6); }
+        else { if (!mv.hit) { mv.hit = true; if (o.onHit) o.onHit('stab'); }
+          const e = sm((u - 0.6) / 0.4); at(mv.to.x, mv.toL - 0.25 * e, mv.to.z); bpK(P, [0.75, 0.65, -0.7], [0.15, 0.05, -1], [0.75, 0.65, -0.75], [0.15, 0.05, -1], 1); fin.pitch = 0.5 - 0.15 * e; }
+        face = mv.look ? 'look' : 'boss';
+      } else if (m === 'drag' && mv.path) {
+        // the run to the tail with the blade dragged behind it through the back, low and at its right side
+        mv.path(u, fq); at(fq.x, fq.y - bodyH, fq.z);
+        bpK(fin.bp, [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], 1); fin.pitch = 0.32;
+        trail(1.2);
+        face = 'travel';
+      } else if (m === 'flip') {
+        // pulls the blade free and backflips off: a high arc, one full turn backwards, landing facing the camera
+        const e = sm(u), h = mv.peak ?? 6;
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e + h * Math.sin(Math.PI * u), F.z + (mv.to.z - F.z) * e);
+        fin.pitch = -Math.PI * 2 * sm(clamp((u - 0.08) / 0.8, 0, 1));
+        bpK(fin.bp, [0.2, 1.2, 0.2], [-0.2, 0.4, 0.9], [0.3, 1.25, -0.2], [0.35, 0.45, -0.8], sm(u));
+        if (u > 0.1 && u < 0.9) trail(1.3);
+        if (u >= 0.98 && !mv.hit) { mv.hit = true; bot && bot.move('duck', { len: 0.45 }); K.fx.burst(v3.set(M.p.x, 0.3, M.p.z), 22, '#3ee6ff', { speed: 6, up: 2, g: 9, life: 0.6, size: 0.25, floor: 0.1 }); K.fx.shock(v3.set(M.p.x, 0.12, M.p.z), C('#3ee6ff', 0.7), 0.4, 4, 0.45, { w: 0.12 }); if (o.sfx) o.sfx('finImpact'); if (o.onHit) o.onHit('land'); }
+        face = 'cam';
+      } else if (m === 'flick') {
+        // the flick: the blade swung across the body to the left, then snapped out to the right and held; the drops fly
+        // off its edge at the snap
+        at(F.x, F.y + 0.25 * sm(u), F.z);
+        const P = fin.bp;
+        if (u < 0.4) bpK(P, [0.3, 1.25, -0.2], [0.35, 0.45, -0.8], [0.7, -0.4, 0.35], [0.45, -0.8, 0.4], sm(u / 0.4));
+        else if (u < 0.55) bpK(P, [0.7, -0.4, 0.35], [0.45, -0.8, 0.4], [0.35, 1.35, -0.1], [0.2, 0.9, -0.4], sm((u - 0.4) / 0.15));
+        else bpK(P, [0.35, 1.35, -0.1], [0.2, 0.9, -0.4], [0.3, 1.25, -0.35], [0.3, 0.45, -0.85], sm((u - 0.55) / 0.45));
+        if (u > 0.4 && u < 0.6) trail(0.8);
+        if (u >= 0.5 && !mv.hit) { mv.hit = true; if (o.onHit) o.onHit('flick'); }
+        face = 'cam';
+      } else if (m === 'hold') {
+        // standing over it all, facing the camera, the blade low at its right side
+        at(F.x, F.y + Math.sin(t * 1.6) * 0.06, F.z);
+        bpK(fin.bp, [0.3, 1.25, -0.35], [0.3, 0.45, -0.85], [0.3, 1.25, -0.35], [0.3, 0.45, -0.85], 1);
+        face = 'cam';
       }
       return face;
     }
+    // the blade's own pose between two keys (hand and direction in the bot's frame: forward, right, up)
+    function bpK(P, h0, d0, h1, d1, e) { for (let i = 0; i < 3; i++) { P.hand[i] = h0[i] + (h1[i] - h0[i]) * e; P.dir[i] = d0[i] + (d1[i] - d0[i]) * e; } P.k = 1; }
     // a streak of light left behind the bot as it flies
     function trail(k) { bodyAt(v3); K.fx.spark(v3.add(v2.set(rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5))), v2.set(0, 0, 0), C('#7ff0ff', 1.2 * k), { size: 0.3 * k, end: 0.02, life: 0.35, drag: 0 }); }
     // the blade's pose in the bot's frame (f forward, r its right, u up), from the swing (0 guard, 1 the follow-through):
@@ -735,6 +816,7 @@ window.SuperBots = (() => {
       else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
       else if (face === 'turn') turnK = 4;
       else if (face === 'fixed') { yawTo = fin.still.yaw; turnK = 1e3; }
+      else if (face === 'look' && fin.mv && fin.mv.look) { yawTo = Math.atan2(fin.mv.look.x - M.p.x, fin.mv.look.z - M.p.z); turnK = 10; }
       else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z); turnK = 4; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);

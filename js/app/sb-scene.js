@@ -445,7 +445,7 @@ window.SuperScene = (() => {
       variant: (attack, v) => { if (bots) bots.variant(attack, v); },
       // a boss can send Art's bot on a path (sb-bots.js): bot.orbit({ dir, secs, radius, lift, arc, fire }) round the
       // boss, bot.goTo({ x, z, lift } | null) to a point; bot.at(out) is where the bot is
-      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)) },
+      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)) },
     };
     const sup = SuperSupport.create(THREE, scene, K, { artPos, yaw: () => (bots ? bots.yaw() : Math.PI), glitch: (k, s2) => juice.glitch(k, s2), tint: (h, k) => juice.tint(h, k), now: () => clock.t });
     if (window.SuperBots) {
@@ -457,6 +457,8 @@ window.SuperScene = (() => {
           liftK: () => Math.max(0, ((model && model.height) || 16) - 16) * 0.25,
           target: (out, i) => worldOf(i % 3 === 2 ? 'body' : 'core', out),
           sfx: (n, a) => mctx.sfx(n, a),
+          // (1 Dec 2026) a finisher move's moment of contact (a kick lands, a stab goes in), told to the boss model
+          onHit: k => { if (model && model.event) model.event('botHit', { k }, clock.t); },
           // runs round the boss (29 Nov 2026): the ring they fly on, whether this boss has them, the camera's say
           ring: () => (model ? (model.ring || ((model.width || 38) * 0.5 + 3)) : 20),
           runs: () => !(model && model.botRuns === false),
