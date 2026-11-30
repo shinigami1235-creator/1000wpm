@@ -103,27 +103,117 @@ SuperModels.hydra = function (THREE, K, ctx) {
     necks[id] = n;
   }
 
-  // the finisher's cut (29 Nov 2026): the two hot faces of the slanted cut through Root's neck, each an ellipse with a
-  // white-hot rim, one on the stump and one on the part that slides off
-  // the face: white-hot at the core, orange, then a dark red band and a bright molten rim, with streaks where the blade
-  // dragged through (a canvas texture, so the face reads as cut metal and not a flat disc)
-  const cutTex = (() => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c2 = cv.getContext('2d');
-    const g = c2.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,246,224,1)'); g.addColorStop(0.35, 'rgba(255,176,80,1)'); g.addColorStop(0.7, 'rgba(210,60,16,0.95)'); g.addColorStop(0.88, 'rgba(120,24,8,0.9)'); g.addColorStop(0.95, 'rgba(255,214,160,1)'); g.addColorStop(1, 'rgba(255,214,160,0)');
-    c2.fillStyle = g; c2.fillRect(0, 0, 128, 128);
-    c2.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 14; i++) { const y = 20 + i * 6.5 + Math.random() * 3; c2.strokeStyle = `rgba(255,${150 + Math.random() * 90 | 0},70,${0.12 + Math.random() * 0.18})`; c2.lineWidth = 1 + Math.random() * 1.5; c2.beginPath(); c2.moveTo(10, y); c2.lineTo(118, y + rnd(-6, 6)); c2.stroke(); }
-    return K.own(new THREE.CanvasTexture(cv));
-  })();
-  const cutFaceM = K.own(new THREE.MeshBasicMaterial({ map: cutTex, color: C('#ffffff', 1.1), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  const heatM = K.own(new THREE.MeshBasicMaterial({ color: C('#ff6a20', 1.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  const heatGeo = K.own(new THREE.TorusGeometry(1, 0.2, 8, 40));
-  const cutRimM = K.own(new THREE.MeshBasicMaterial({ color: C('#ffe9c8', 1.9), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  const cutGeo = K.own(new THREE.CircleGeometry(1, 32)), cutRimGeo = K.own(new THREE.TorusGeometry(1, 0.045, 6, 40));
-  // each face carries a soft orange band round its rim: the armour next to the cut glowing hot
-  const cutFaces = [0, 1].map(() => { const g = new THREE.Group(); const f = new THREE.Mesh(cutGeo, cutFaceM), r = new THREE.Mesh(cutRimGeo, cutRimM), h = new THREE.Mesh(heatGeo, heatM); h.scale.setScalar(1.06); f.renderOrder = r.renderOrder = h.renderOrder = 6; g.add(f, r, h); g.visible = false; group.add(g); return g; });
-  const ZF = new V(0, 0, 1);
+  // the finisher's cut (29 Nov 2026; stage 2, 30 Nov: Gid said the faces "read like orange hoops, not sliced metal").
+  // The vertebrae either side of the cut are clipped at its plane (clipCut below), so the neck really ends there, and
+  // each face is a solid cross-section of the neck: three armour layers with dark seams between them, a fibrous
+  // padding ring, a cyan data conduit down the middle in a steel pipe, two hollow hydraulic lines and a ring of cables
+  // with copper cores. The blade's drag leaves streaks along the swing. Heat: a molten rim, a core that cools to dark
+  // steel faster than the rim, embers that flicker and die, and the armour next to the cut glowing and cooling with it.
+  const cutFaceM = K.own(new THREE.ShaderMaterial({
+    uniforms: { uAge: { value: 0 }, uC: { value: C('#3ee6ff') }, uSeed: { value: rnd(0, 40) }, uDir: { value: new THREE.Vector2(1, 0) } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uAge; uniform vec3 uC; uniform float uSeed; uniform vec2 uDir; varying vec2 vP;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
+      float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+      // hot metal: dark red, orange, yellow, white only at the very top
+      vec3 fire(float h){ h = clamp(h, 0.0, 1.0);
+        vec3 c = mix(vec3(0.0), vec3(0.5, 0.035, 0.0), smoothstep(0.08, 0.3, h));
+        c = mix(c, vec3(1.5, 0.36, 0.04), smoothstep(0.3, 0.58, h));
+        c = mix(c, vec3(2.4, 1.25, 0.3), smoothstep(0.58, 0.84, h));
+        return mix(c, vec3(2.8, 2.3, 1.6), smoothstep(0.9, 1.0, h)); }
+      float band(float r, float a, float b){ return smoothstep(a - 0.006, a + 0.006, r) - smoothstep(b - 0.006, b + 0.006, r); }
+      float disc(vec2 p, vec2 c, float r){ return 1.0 - smoothstep(r - 0.008, r + 0.008, length(p - c)); }
+      void main(){
+        vec2 p = vP; float r = length(p), an = atan(p.y, p.x);
+        if (r > 0.99 - n21(vec2(an * 4.0, uSeed)) * 0.035) discard;   // a torn edge, not a drawn circle
+        vec2 q = vec2(dot(p, uDir), dot(p, vec2(-uDir.y, uDir.x)));
+        float drag = n21(vec2(q.x * 1.5, q.y * 70.0)) * 0.7 + n21(vec2(q.x * 4.0, q.y * 160.0)) * 0.3;
+        // the cut steel, brushed along the swing; each part its own tone so the layers read apart
+        float br = 0.7 + 0.6 * drag;
+        vec3 col = vec3(0.045, 0.05, 0.055) * br;   // the dark filler between the inner parts
+        float hold = 0.55;   // how much each part holds heat: steel 1, filler and padding less, insulation least
+        float outer = band(r, 0.87, 1.0), mid = band(r, 0.76, 0.85), pad = band(r, 0.645, 0.745);
+        col = mix(col, vec3(0.3, 0.32, 0.35) * br, outer); hold = mix(hold, 1.0, outer);
+        col = mix(col, vec3(0.16, 0.17, 0.19) * br, mid); hold = mix(hold, 0.9, mid);
+        float fib = 0.5 + 0.5 * sin(an * 90.0 + n21(p * 24.0) * 4.0);
+        col = mix(col, vec3(0.07, 0.06, 0.05) * (0.5 + 0.9 * fib), pad); hold = mix(hold, 0.45 + 0.3 * fib, pad);
+        // bolts through the middle armour layer
+        float bolt = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236 + 0.26; bolt = max(bolt, disc(p, vec2(cos(a), sin(a)) * 0.805, 0.022)); }
+        col = mix(col, vec3(0.42, 0.44, 0.46), bolt);
+        // the seams between the layers stay black
+        float seam = max(max(1.0 - smoothstep(0.004, 0.014, abs(r - 0.86)), 1.0 - smoothstep(0.004, 0.013, abs(r - 0.752))), 1.0 - smoothstep(0.004, 0.012, abs(r - 0.64)));
+        // the data conduit: a bright steel pipe with Root's light still running in its bore
+        float bore = disc(p, vec2(0.0), 0.12), pipe = disc(p, vec2(0.0), 0.2) - bore;
+        col = mix(col, vec3(0.4, 0.42, 0.45) * br, pipe); hold = mix(hold, 1.0, pipe);
+        // two hollow hydraulic lines
+        float hyd = 0.0, hydIn = 0.0;
+        for (int i = 0; i < 2; i++) { vec2 c = vec2(cos(1.1 + float(i) * 3.2), sin(1.1 + float(i) * 3.2)) * 0.41; hydIn = max(hydIn, disc(p, c, 0.07)); hyd = max(hyd, disc(p, c, 0.125)); }
+        col = mix(col, vec3(0.34, 0.35, 0.37) * br, hyd - hydIn); hold = mix(hold, 1.0, hyd - hydIn);
+        // a ring of cables: black insulation round copper cores, two carrying Root's colour
+        float cab = 0.0, cu = 0.0, lit = 0.0;
+        for (int i = 0; i < 7; i++) { float a = float(i) * 0.898 + 0.35, rr = 0.47 + 0.03 * sin(float(i) * 2.3); vec2 c = vec2(cos(a), sin(a)) * rr;
+          if (abs(a - 1.1) < 0.3 || abs(a - 4.3) < 0.3) continue;
+          float o = disc(p, c, 0.092), k = disc(p, c, 0.052); cab = max(cab, o); cu = max(cu, k); if (i == 2 || i == 5) lit = max(lit, k); }
+        col = mix(col, vec3(0.012), cab - cu); hold = mix(hold, 0.2, cab - cu);
+        col = mix(col, vec3(0.75, 0.38, 0.14) * (0.8 + 0.4 * drag), cu - lit); hold = mix(hold, 1.1, cu);
+        // heat: the molten lip and the outer armour cool slowest, the core first; drag streaks keep it from reading as a gradient
+        float tRim = exp(-uAge * 0.2), tCore = exp(-uAge * 0.9);
+        float h = mix(0.62 * tCore, 0.5 * tRim, smoothstep(0.35, 0.9, r));
+        h += smoothstep(0.93, 0.975, r) * 0.42 * sqrt(tRim);   // the molten lip
+        h *= 0.85 + 0.3 * n21(p * 5.0 + vec2(uSeed));
+        h += (drag - 0.5) * 0.2 * tCore;
+        // as it cools a darker crust spreads in from the middle
+        h *= 1.0 - (1.0 - tCore) * 0.4 * smoothstep(0.5, 0.75, n21(p * 9.0 + 3.0)) * (1.0 - smoothstep(0.75, 0.92, r));
+        h *= hold * (1.0 - seam) * (1.0 - hydIn) * (1.0 - bore);
+        col = col * (1.0 - smoothstep(0.45, 0.8, h)) * (1.0 - seam * 0.85) * (1.0 - hydIn * 0.9) + fire(h);
+        col += uC * (bore * (1.1 + 0.5 * sin(uAge * 7.0 + r * 60.0)) + lit * 1.4) * (0.45 + 0.55 * tCore);
+        // embers: specks that flicker and go out as it cools
+        vec2 g = floor(p * 24.0); float e = h21(g);
+        float em = step(0.9, e) * (1.0 - smoothstep(0.05, 0.3, length(fract(p * 24.0) - 0.5))) * max(0.0, sin(uAge * (5.0 + e * 9.0) + e * 50.0)) * smoothstep(0.0, 0.5, tRim - e * 0.4);
+        col += vec3(2.2, 1.0, 0.25) * em * (1.0 - cab * 0.6) * (1.0 - seam);
+        gl_FragColor = vec4(col, 1.0); }`,
+    side: THREE.DoubleSide,
+  }));
+  const cutGeo = K.own(new THREE.CircleGeometry(1, 48));
+  const cutFaces = [0, 1].map(() => { const f = new THREE.Mesh(cutGeo, cutFaceM); f.visible = false; f.matrixAutoUpdate = false; f.frustumCulled = false; group.add(f); return f; });
+  // the vertebrae next to the cut are clipped at its plane: the stump keeps what is below it, the part that slides off
+  // what is above it (within uCutR of the cut, so the rest of the neck is never touched). Their insides show hot where
+  // a face doesn't cover them, and the armour glows near the cut and cools with the faces. Root's neck always draws
+  // with this (uCutOn 0 in the fight), so the part that slides off shares its shader and nothing compiles at the cut.
+  function clipCut(m, side) {
+    const u = { uCutOn: { value: 0 }, uCutP: { value: new V() }, uCutN: { value: new V(0, 1, 0) }, uCutR: { value: 3.4 }, uCutHeat: { value: 0 }, uCutSide: { value: side } };
+    m.userData.cut = u;
+    const ob = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      ob(sh, r); Object.assign(sh.uniforms, u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          { vec4 cw = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            cw = instanceMatrix * cw;
+          #endif
+            vCW = (modelMatrix * cw).xyz; }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW; uniform float uCutOn; uniform vec3 uCutP; uniform vec3 uCutN; uniform float uCutR; uniform float uCutHeat; uniform float uCutSide;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          float cutD = dot(vCW - uCutP, uCutN), cutIn = step(length(vCW - uCutP - uCutN * cutD), uCutR) * uCutOn;
+          if (cutIn > 0.5 && cutD * uCutSide < 0.0) discard;`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          { float hk = uCutHeat * (exp(-abs(cutD) * 9.0) + 0.2 * exp(-abs(cutD) * 2.2)) * cutIn; totalEmissiveRadiance += vec3(1.3, 0.3, 0.04) * hk + vec3(1.0, 0.7, 0.35) * hk * hk * hk; }`)
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+          if (!gl_FrontFacing && cutIn > 0.5) gl_FragColor.rgb = vec3(0.025) + vec3(1.3, 0.32, 0.05) * (0.25 + uCutHeat) * exp(-abs(cutD) * 1.6);`);
+    };
+    m.side = THREE.DoubleSide;
+    m.customProgramCacheKey = () => 'sbArmorCut';
+    return m;
+  }
+  clipCut(neckMat.root, 1);
+  const neckHiMat = clipCut(K.armor({ color: '#2a3138', seam: HC.root, seamK: 0.5, rim: HC.root, rimK: 0.22, metal: 0.75, rough: 0.38, scale: 0.7, density: 0.1 }), -1);
+  neckHiMat.userData.u.uSeed.value = neckMat.root.userData.u.uSeed.value;
+  const neckHi = new THREE.InstancedMesh(vert, neckHiMat, SEGS); neckHi.frustumCulled = false; neckHi.count = 0; group.add(neckHi);
+  const cutPose = Array.from({ length: SEGS }, () => ({ p: new V(), q: new Q(), r: 1 }));   // each vertebra of Root's neck before the cut moves it
+  const dbgM = Array.from({ length: SEGS }, () => new THREE.Matrix4());
+  const cX = new V(), cY = new V(), cT = new V(), cm4 = new THREE.Matrix4(), cq = new Q(), cp2 = new V();
 
   // ---------- heads ----------
   function buildHead(id) {
@@ -421,6 +511,28 @@ SuperModels.hydra = function (THREE, K, ctx) {
     chunks.forEach((c, i) => { tmpO.position.copy(c.p); tmpO.rotation.set(c.r.x, c.r.y, c.r.z); tmpO.scale.setScalar(c.s); tmpO.updateMatrix(); debris.setMatrixAt(i, tmpO.matrix); });
     debris.instanceMatrix.needsUpdate = true;
   }
+  // racks and broken pillars round the pit, as [x, z] (filled where the props are built): the shots keep them out of view
+  const obst = [];
+  // the landing shot's camera: 12 out from the landing spot, low, on the first bearing (straight out from the Hydra, then
+  // swinging either way) with no rack or pillar within 14 units inside a 38 degree cone toward the look, and the bot 8 to
+  // 26 degrees left of the middle of the frame (the stream overlays are on the right)
+  function pickBehind() {
+    const L = fin.land, look = new V(); cutAt(look); look.lerp(L, 0.25); look.y = Math.max(look.y, 5.6);
+    D2c.set(L.x, 0, L.z - BODY.z).normalize();
+    let best = null, bestS = -1e9;
+    for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) {
+      const pos = new V(Math.cos(a) * D2c.x - Math.sin(a) * D2c.z, 0, Math.sin(a) * D2c.x + Math.cos(a) * D2c.z).multiplyScalar(12).add(L); pos.y = 3.4;
+      const fwd = look.clone().sub(pos).setY(0).normalize();
+      let clear = Math.abs(pos.x) < 16.5 && pos.z > -36 && pos.z < 4;
+      for (const [x, z] of obst) { const ox = x - pos.x, oz = z - pos.z, d = Math.hypot(ox, oz); if (d < 14 && (ox * fwd.x + oz * fwd.z) / d > 0.79) clear = false; }
+      // the bot's bearing off the middle of the frame: + is to the left (the screen's right is (-fwd.z, fwd.x))
+      const bx = L.x - pos.x, bz = L.z - pos.z, off = Math.atan2(-(bx * -fwd.z + bz * fwd.x), bx * fwd.x + bz * fwd.z);
+      const sc2 = (clear ? 100 : 0) + (off > 0.14 && off < 0.45 ? 20 : off > 0 ? 8 : 0) - Math.abs(a) * 4;
+      if (sc2 > bestS) { bestS = sc2; best = { pos, look: look.clone(), fwd: fwd.clone() }; }
+    }
+    return best;
+  }
+  const D2c = new V();
   function finisher(F) {
     // the bot blasts the head on the far side of the Hydra from it, then tackles the one on its own side
     const side = F.side || 1, far = side > 0 ? 'fork' : 'patch', near = side > 0 ? 'patch' : 'fork';
@@ -457,21 +569,31 @@ SuperModels.hydra = function (THREE, K, ctx) {
       // the cut, side on to the neck: the cut's plane is edge on from here, so the cut-in's slash and the glowing cut lie
       // along the same slanted line; the bot crosses the frame through it
       hyCut: { fov: 42, omega: 5, pose: (c, out) => { ct(P2); out.look.copy(P2); out.look.y -= 0.8; out.look.z -= 1.2; out.pos.set(P2.x - side * 19, P2.y - 0.2, P2.z + 3); } },
-      // the bot landed behind the Hydra: low in front of it, the Hydra's back over its shoulder
-      hyBehind: { fov: 44, omega: 3, pose: (c, out) => { out.pos.set(c.bot.x + side * 2.5, Math.max(1.2, c.bot.y + 0.4), c.bot.z - 8.5 + c.e * 0.4); out.look.set(c.bot.x * 0.6, c.bot.y + 2.6, c.bot.z + 6); } },
+      // the bot lands behind the Hydra (stage 2: the old shot sat beside a broken pillar that filled half the frame). Low,
+      // out past the landing spot on a bearing picked once (pickBehind) so no rack or pillar stands in the view and the bot
+      // sits left of the middle, clear of the stream overlays, looking up past it at the cut neck: the bot flies in toward
+      // the camera, lands and turns under the Hydra's back
+      hyBehind: { fov: 46, omega: 3, pose: (c, out) => {
+        if (!fin.behind) fin.behind = pickBehind();
+        out.pos.copy(fin.behind.pos).addScaledVector(fin.behind.fwd, c.e * 0.5); out.look.copy(fin.behind.look); } },
       // the cut neck: still for a beat with the cut glowing, then the upper part slides forward off the slant and falls.
       // Side on, where the cut is a slanted line and the slide crosses the frame toward the front; a slow push in
       hySlide: { fov: 50, omega: 2, pose: (c, out) => {
         ct(P2); H2.copy(heads.root.g.position);
-        out.look.copy(P2).lerp(H2, 0.42); out.look.y -= Math.min(4, c.e * 1.1);
+        // the look follows the falling part down, but only so far: further, it tipped the frame into the hull's back
+        out.look.copy(P2).lerp(H2, 0.42); out.look.y = Math.max(5.5, out.look.y - Math.min(2.6, c.e * 0.8));
         // from the side away from the bot (it stands across the pit, in the frame behind the neck), inside the racks round
-        // the pit (from x 18 out)
-        out.pos.set(P2.x - side * (17 - Math.min(2, c.e * 0.5)), P2.y + 2.2, out.look.z + 2); } },
+        // the pit (from x 18 out), a little lower than the cut so the water it falls into stays in the frame
+        out.pos.set(P2.x - side * (17 - Math.min(1.5, c.e * 0.4)), P2.y + 1.2, out.look.z + 2.5); } },
       // the blast: wide and low in front, the bot small behind the hull
       hyBoom: { fov: 54, omega: 1.5, pose: (c, out) => { out.look.set(0, 5, -9); out.pos.set(side * -7 + c.e * side * 1.2, 2.6 + c.e * 0.3, 30 - c.e * 0.8); } },
     };
     const away = new V(side * 5.5, 2.4, -26);
     fin.away = away;
+    // where the bot lands behind the Hydra: far enough from the broken pillars at x -13 and 14 and from the tail that the
+    // landing shot can see it clear of them on either side, hovering high enough that the side-on shot of the slide sees it
+    // over the hull's back
+    fin.land = new V(side * 2, 6.8, -24);
     // the timeline (scene seconds; slow motion, freezes and the cut-in stretch the real time to about 14 s)
     return {
       len: 12.1, shots,
@@ -490,12 +612,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
         { at: 5.5, name: 'slash', cam: 'hyCut', slow: [0.5, 0.45], bot: { move: 'slash', to: out => cutAt(out).add(v1.set(side * 3.2, -0.8, 0)), end: away, side, len: 0.75 } },
         // the blade passes the neck at 0.4 of the slash: a freeze with the cut-in, then a held beat in slow motion
         { at: 5.8, name: 'cutHit', sfx: 'slashCut', shake: 0.35, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
-        // it lands off the Hydra's flank, where the shot of the falling neck can still see it
-        { at: 6.3, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.set(side * 13, 1.3 + 2.3, -15), len: 0.5 } },
-        { at: 7.0, name: 'turn', bot: { move: 'turn', len: 0.7 } },
+        // it lands behind the Hydra, clear of the pillars, where the shot of the falling neck can still see it
+        { at: 6.3, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5 } },
+        // it turns to face the Hydra and puts the blade away before the neck goes
+        { at: 7.0, name: 'turn', bot: { move: 'turn', len: 0.7, sheath: true } },
         { at: 7.4, name: 'slide', cam: 'hySlide' },
         // the boom waits for the upper neck to hit the water (still 0.55 s, the slide 1.35 s, the fall about 1 s)
-        { at: 10.6, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5 },
+        // the bot rises as the Hydra blows, so its flight to the celebration clears the hull
+        { at: 10.6, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5, bot: { move: 'rise', len: 1.3 } },
       ],
     };
   }
@@ -533,7 +657,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     if (b === 'lunge') {
       // Root coils through the wind-up and strikes at Art's bot; it's held mid-lunge when the slash lands
       endAct(R, null, t); ctx.bot.at(v1);
-      R.act = 'bite'; R.actT = t; R.actLen = 0.75; R.strikeT = t + 0.62; R.fired = false; R.biteFix = R.pos.clone().lerp(v1, 0.5); R.lungeHit = false;
+      R.act = 'bite'; R.actT = t; R.actLen = 0.75; R.strikeT = t + 0.62; R.fired = false; R.biteFix = R.pos.clone().lerp(v1, 0.5); R.lungeHit = false; R.finLunge = true;
     }
     if (b === 'slash' || (quiet && !fin.cut)) {
       // the cut: the neck parts at its middle on a slant; the head holds where it was
@@ -795,7 +919,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
           jaw = 0.8; eyeK = Math.max(0, 1 - u * 2); look.copy(v1).add(v2.set(D.dir * 2, -6, 3));
         }
       }
-      if (s.up) s.pos.lerp(v1, Math.min(1, dt * (s.act === 'finHold' ? 60 : s.limpFin ? 14 : s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3 ? 30 : s.kb > 0.05 ? 18 : 7)));
+      // (the finisher's lunge strikes on a softer spring: at 30 the whole neck swung 26 degrees in one frame)
+      if (s.up) s.pos.lerp(v1, Math.min(1, dt * (s.act === 'finHold' ? 60 : s.limpFin ? 14 : s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3 ? (s.finLunge ? 14 : 30) : s.kb > 0.05 ? 18 : 7)));
       else if (!dead || s.wasCut) {
         // a cut head flies off, spins and sinks
         s.fallV.y -= 22 * dt; s.fallP.addScaledVector(s.fallV, dt); s.fallR.addScaledVector(s.fallSpin, dt);
@@ -810,7 +935,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (shownUp) {
         Hg.position.copy(s.pos);
         tmpO.position.copy(s.pos); tmpO.lookAt(look); Hg.quaternion.slerp(tmpO.quaternion, Math.min(1, dt * 8));
-        if ((s.act === 'bite' && s.strikeT >= 0 && t - s.strikeT < 0.3) || s.act === 'finHold') Hg.quaternion.copy(s.act === 'finHold' && s.holdQ ? s.holdQ : tmpO.quaternion);
+        if ((s.act === 'bite' && !s.finLunge && s.strikeT >= 0 && t - s.strikeT < 0.3) || s.act === 'finHold') Hg.quaternion.copy(s.act === 'finHold' && s.holdQ ? s.holdQ : tmpO.quaternion);
         if (s.act === 'finHold' && !s.holdQ) s.holdQ = Hg.quaternion.clone();
         Hg.scale.setScalar(Math.max(0.05, growE));
         Hg.visible = true;
@@ -854,14 +979,12 @@ SuperModels.hydra = function (THREE, K, ctx) {
             if (!C2.fall) { C2.fall = true; C2.v.copy(C2.d).multiplyScalar(1.6 * 2.3 * Math.pow(SL, 1.3)); C2.tiltV = 0.52 * SL; }
             C2.v.y -= 15 * dt; C2.off.addScaledVector(C2.v, dt); C2.tiltV += 1.2 * dt; C2.tilt += C2.tiltV * dt;
           }
-          if (n.cutP.y + C2.off.y < 0.4 && !C2.splashed) { C2.splashed = true; v4.copy(n.cutP).add(C2.off).setY(0.3); K.fx.burst(v4, 140, '#cfefff', { speed: 14, up: 3, g: 16, life: 1.3, size: 0.5, spread: 3, floor: 0.05 }); K.fx.shock(v4.setY(0.08), C('#cfefff'), 1, 11, 0.9); ctx.sfx('splash'); ctx.juice.shake(0.5); }
+          if (n.cutP.y + C2.off.y < 0.4 && !C2.splashed) { C2.splashed = true; v4.copy(n.cutP).add(C2.off).setY(0.3); K.fx.burst(v4, 110, '#bfe6f5', { speed: 14, up: 3, g: 16, life: 1.3, size: 0.45, spread: 3, floor: 0.05 }); K.fx.shock(v4.setY(0.08), C('#8fd0ea', 0.55), 1, 7.5, 0.9); ctx.sfx('splash'); ctx.juice.shake(0.5); }
           if (C2.splashed) C2.off.y = Math.max(C2.off.y, -n.cutP.y - 6);
         }
         // it tips over the lower edge of the cut as it goes: a turn about the line across the slope
         cutQ.setFromAxisAngle(C2.tip, C2.tilt || 0);
-        // the faces of the cut: the stump's stays, the other rides on the falling part; both glow hot, then cool
-        const r0 = 1.7 - C2.u * 0.75, heatK = Math.max(0.35, 1 - Math.max(0, t - C2.t0 - 1.2) * 0.25);
-        cutFaceM.opacity = 0.85 * heatK; cutRimM.opacity = heatK; heatM.opacity = 0.32 * heatK;
+        const r0 = 1.7 - C2.u * 0.75;
         // the blade going through (the slash passes the neck about 0.3 s after it starts): molten metal sprays out
         // the side the blade leaves by, sparks along the cut, and its light on the armour round it
         const pass = C2.hit ? t - C2.hit : -1;
@@ -874,40 +997,77 @@ SuperModels.hydra = function (THREE, K, ctx) {
           }
           K.fx.light(n.cutP, pass < 0.12 ? '#fff0d8' : '#ff9a50', 34 * k + 10, 2.5, 16);
         }
-        for (let k = 0; k < 2; k++) {
-          const g2 = cutFaces[k]; g2.visible = !!C2.hit && t >= C2.hit;   // once the blade is through
-          g2.position.copy(n.cutP); g2.quaternion.setFromUnitVectors(ZF, C2.n);
-          g2.scale.set(r0 * 1.12, r0 * 1.4, 1);
-          if (k === 1) { g2.position.add(C2.off); g2.quaternion.premultiply(cutQ); g2.position.addScaledVector(v4.copy(C2.n).applyQuaternion(cutQ), 0.04); }
-          else g2.position.addScaledVector(C2.n, -0.04);
-        }
-        // the hot faces of the cut
+        // white-hot sparks off the cut while it is fresh, and molten drips off the part sliding away
         // (own temporaries: v3 holds the neck curve's control point p1 here, and writing a spark's velocity into it threw
         // the base of Root's neck to a random point on every frame a spark spawned, the "seizure" in Gid's 30 Nov review)
         for (let k = C2.hit && Math.random() < dt * 70 ? 2 : 0; k > 0; k--) { fxP.copy(n.cutP).add(fxV.set(rnd(-1.2, 1.2), rnd(-0.3, 0.3), rnd(-1.2, 1.2))); K.fx.spark(fxP, fxV.set(rnd(-1.5, 1.5), rnd(-0.5, 1.5), rnd(-1.5, 1.5)), C('#fff2d8', 2.2), { size: 0.34, end: 0.03, life: 0.6, g: 10 }); }
-                if (C2.slideT >= 0 && Math.random() < dt * 30) { fxP.copy(n.cutP).add(C2.off); K.fx.spark(fxP, fxV.set(rnd(-1, 1), rnd(-2, 0.5), rnd(-1, 1)), C('#ffd0a0', 1.4), { size: 0.24, end: 0.03, life: 0.45, g: 12 }); }
+        if (C2.slideT >= 0 && Math.random() < dt * 30) { fxP.copy(n.cutP).add(C2.off); K.fx.spark(fxP, fxV.set(rnd(-1, 1), rnd(-2, 0.5), rnd(-1, 1)), C('#ffd0a0', 1.4), { size: 0.24, end: 0.03, life: 0.45, g: 12 }); }
+        // embers lifting off the faces as they cool
+        if (C2.hit && Math.random() < dt * 14) { fxP.copy(n.cutP).add(fxV.set(rnd(-0.9, 0.9), 0, rnd(-0.9, 0.9)).multiplyScalar(r0)); K.fx.spark(fxP, fxV.set(rnd(-0.4, 0.4), rnd(0.6, 1.8), rnd(-0.4, 0.4)), C(Math.random() < 0.5 ? '#ffb050' : '#ff7a2a', 1.6), { size: rnd(0.1, 0.2), end: 0.02, life: rnd(0.8, 1.6), g: -0.6, drag: 0.8 }); }
       }
+      // each vertebra where the curve puts it, before the cut moves anything
       for (let i = 0; i < SEGS; i++) {
         const u = (i + 0.5) * segU;
         bez(baseW, p1, p2, endW, shownUp ? u : u / shown * 0.3, v4);
         v4.x += Math.sin(t * 1.6 + i * 0.5 + ph) * 0.18 * Math.sin(u * Math.PI);
-        const cutPart = C2 && u > C2.u;
-        if (cutPart) v4.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off);
         bez(baseW, p1, p2, endW, Math.min(1, (shownUp ? u : u / shown * 0.3) + 0.02), sc);
-        if (cutPart) sc.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off);
         sc.sub(v4).normalize();
         // each vertebra turned from the one below it (parallel transport), not from straight up: from straight up, a
         // neck hanging down (a limp head, the cut part falling) flipped its vertebrae and spikes half a turn between frames
         if (i === 0) q1.setFromUnitVectors(UP, sc); else { qT.setFromUnitVectors(tPrev, sc); q1.premultiply(qT); }
         tPrev.copy(sc);
-        const r = (1.7 - u * 0.75) * (shownUp ? 1 : 1 - i / SEGS * 0.2);
-        m4.compose(v4, q1, tmpO.scale.set(r, r * 1.1, r)); n.v.setMatrixAt(i, m4);
-        m4.compose(v4, q1, tmpO.scale.set(r * 1.04, 0.09, r * 1.04)); n.ring.setMatrixAt(i, m4);
+        const P = cutPose[i]; P.p.copy(v4); P.q.copy(q1); P.r = (1.7 - u * 0.75) * (shownUp ? 1 : 1 - i / SEGS * 0.2);
+      }
+      // the cut (once the blade is through): the part above it moves as one rigid piece (a turn about the cut, then the
+      // slide), so it can't twist against the stump. The vertebrae next to the cut are drawn on both sides, each clipped
+      // at the plane, so the neck ends exactly at the cut on the stump and on the part that slides off
+      const cutOn = C2 && C2.hit && t >= C2.hit;
+      let nLo = 0, nHi = 0;
+      for (let i = 0; i < SEGS; i++) {
+        const u = (i + 0.5) * segU, P = cutPose[i], r = P.r;
+        const upper = cutOn && u > C2.u, near = cutOn && Math.abs(u - C2.u) < segU * 3;
+        // the moved copy: turned about the cut, then slid
+        if (cutOn && (upper || near)) { cp2.copy(P.p).sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); cq.copy(cutQ).multiply(P.q); }
+        if (!upper || near) { m4.compose(P.p, P.q, tmpO.scale.set(r, r * 1.1, r)); n.v.setMatrixAt(nLo++, m4); }
+        if (cutOn && (upper || near)) { m4.compose(cp2, cq, tmpO.scale.set(r, r * 1.1, r)); neckHi.setMatrixAt(nHi++, m4); }
+        const wp = upper ? cp2 : P.p, wq = upper ? cq : P.q;
+        if (id === 'root') dbgM[i].compose(wp, wq, tmpO.scale.set(r, r * 1.1, r));
+        // the glowing band round each vertebra (none across the cut, where it would float over the face)
+        const rk = cutOn && Math.abs(u - C2.u) < segU * 1.6 ? 0.001 : 1;
+        m4.compose(wp, wq, tmpO.scale.set(r * 1.04 * rk, 0.09 * rk, r * 1.04 * rk)); n.ring.setMatrixAt(i, m4);
         // the spike on the back of each vertebra, tilted back along the neck
-        tmpO.position.copy(v4); tmpO.quaternion.copy(q1); tmpO.translateZ(-r * 0.85); tmpO.rotateX(-1.25); tmpO.scale.setScalar(r * 0.7); tmpO.updateMatrix();
+        tmpO.position.copy(wp); tmpO.quaternion.copy(wq); tmpO.translateZ(-r * 0.85); tmpO.rotateX(-1.25); tmpO.scale.setScalar(r * 0.7 * rk); tmpO.updateMatrix();
         n.sp.setMatrixAt(i, tmpO.matrix);
       }
-      n.v.count = n.sp.count = n.ring.count = SEGS;
+      n.v.count = id === 'root' ? nLo : SEGS; n.sp.count = n.ring.count = SEGS;
+      if (id === 'root') {
+        neckHi.count = nHi; neckHi.instanceMatrix.needsUpdate = true;
+        const U1 = neckMat.root.userData.cut, U2 = neckHiMat.userData.cut;
+        U1.uCutOn.value = U2.uCutOn.value = cutOn ? 1 : 0;
+        if (cutOn) {
+          const age = t - C2.hit;
+          // the armour round the cut: hot at once, then cooling over the slide and fall
+          const hk = Math.min(1, age * 12) * (0.25 + 0.75 * Math.exp(-age * 0.45));
+          U1.uCutP.value.copy(n.cutP); U1.uCutN.value.copy(C2.n); U1.uCutHeat.value = hk;
+          U2.uCutP.value.copy(n.cutP).add(C2.off); U2.uCutN.value.copy(C2.n).applyQuaternion(cutQ); U2.uCutHeat.value = hk;
+          cutFaceM.uniforms.uAge.value = age;
+          // the faces: ellipses where the plane crosses the neck, long along the slope; the stump's stays, the other
+          // rides on the part that slides off
+          bez(baseW, p1, p2, endW, Math.min(1, C2.u + 0.01), cT); bez(baseW, p1, p2, endW, Math.max(0, C2.u - 0.01), cX); cT.sub(cX).normalize();
+          const cosA = Math.max(0.42, Math.abs(cT.dot(C2.n)));
+          cY.copy(cT).addScaledVector(C2.n, -cT.dot(C2.n)).normalize(); cX.crossVectors(cY, C2.n);
+          const R = (1.7 - C2.u * 0.75) * 1.06;
+          U1.uCutR.value = U2.uCutR.value = R / cosA + 0.6;
+          cm4.makeBasis(cX.multiplyScalar(R), cY.multiplyScalar(R / cosA), v4.copy(C2.n)).setPosition(n.cutP);
+          // the blade's drag in the face's own frame, for the streaks
+          const fd = fin.flyDir || UP; cutFaceM.uniforms.uDir.value.set(fd.dot(cX) / R, fd.dot(cY) * cosA / R).normalize();
+          cutFaces[0].matrix.copy(cm4); cutFaces[0].matrixWorldNeedsUpdate = true;
+          m4.makeRotationFromQuaternion(cutQ); cutFaces[1].matrix.copy(cm4).premultiply(m4);
+          cutFaces[1].matrix.elements[12] = n.cutP.x + C2.off.x; cutFaces[1].matrix.elements[13] = n.cutP.y + C2.off.y; cutFaces[1].matrix.elements[14] = n.cutP.z + C2.off.z;
+          cutFaces[1].matrixWorldNeedsUpdate = true;
+        }
+        cutFaces[0].visible = cutFaces[1].visible = !!cutOn;
+      }
       // the head goes with the cut-off part of its neck
       if (C2 && (C2.off.lengthSq() > 0 || C2.tilt)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
       n.v.instanceMatrix.needsUpdate = n.sp.instanceMatrix.needsUpdate = n.ring.instanceMatrix.needsUpdate = true;
@@ -930,7 +1090,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     slam = null; wave = null; bolts.length = 0; body.userData.boom = false; dead = false; deadT = 0; roarT = -9;
     fin = null; stagT = -9; necks.root.cutP = null; cutFaces.forEach(g => { g.visible = false; });
     chunks.length = 0; debris.count = 0;
-    for (const id in st) { st[id].blastT = null; st[id].limpFin = null; st[id].limpSplash = false; st[id].holdP = null; st[id].holdQ = null; st[id].wasCut = false; }
+    for (const id in st) { st[id].finLunge = false; st[id].blastT = null; st[id].limpFin = null; st[id].limpSplash = false; st[id].holdP = null; st[id].holdQ = null; st[id].wasCut = false; }
     void soft;
   }
 
@@ -962,11 +1122,11 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const ledParts = [];
     for (let i = 0; i < 10; i++) {
       const sd = i % 2 ? 1 : -1, z = -26 + Math.floor(i / 2) * 6.5, x = sd * (18 + (i % 3) * 2.2), h = 6 + (i % 3) * 2.5, tilt = sd * (0.05 + (i % 4) * 0.04);
-      parts.push([G.cbox(3, h, 2.4, 0.12), [x, h / 2 - 1.2, z], [0, sd * 0.25, tilt]]);
+      parts.push([G.cbox(3, h, 2.4, 0.12), [x, h / 2 - 1.2, z], [0, sd * 0.25, tilt]]); obst.push([x, z]);
       for (let k = 0; k < 5; k++) ledParts.push([G.cbox(2.2, 0.08, 0.05, 0.01), [x - sd * Math.sin(tilt) * k, 0.6 + k * (h / 6), z + 1.22], [0, sd * 0.25, tilt]]);
     }
     // broken pillars in the water
-    for (const [x, z, h] of [[-13, -18, 14], [14, -20, 11], [-24, -6, 9], [25, -9, 13]]) parts.push([G.cbox(2.2, h, 2.2, 0.1), [x, h / 2 - 1, z], [0.04, 0.3, -0.05]]);
+    for (const [x, z, h] of [[-13, -18, 14], [14, -20, 11], [-24, -6, 9], [25, -9, 13]]) { parts.push([G.cbox(2.2, h, 2.2, 0.1), [x, h / 2 - 1, z], [0.04, 0.3, -0.05]]); obst.push([x, z]); }
     const racks = new THREE.Mesh(G.merge(parts), rackMat); props.add(racks);
     const ledMat = K.glow('#39ff88', 1.6);
     const leds = new THREE.Mesh(G.merge(ledParts), ledMat); props.add(leds);
@@ -980,7 +1140,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
   function dispose() { /* the kit owns every geometry and material */ }
   // for tests: each vertebra of a neck as [x, y, z, qx, qy, qz, qw] (tools/superboss/fin_stills.py logs these to find jitter)
   const dm = new THREE.Matrix4(), dp = new V(), dq = new Q(), ds = new V();
-  const neckDbg = id => Array.from({ length: SEGS }, (_, i) => { necks[id].v.getMatrixAt(i, dm); dm.decompose(dp, dq, ds); return [dp.x, dp.y, dp.z, dq.x, dq.y, dq.z, dq.w].map(x => +x.toFixed(4)); });
+  // (Root's neck: each vertebra where it is drawn, on the stump or on the part that slid off)
+  const neckDbg = id => Array.from({ length: SEGS }, (_, i) => { if (id === 'root') dm.copy(dbgM[i]); else necks[id].v.getMatrixAt(i, dm); dm.decompose(dp, dq, ds); return [dp.x, dp.y, dp.z, dq.x, dq.y, dq.z, dq.w].map(x => +x.toFixed(4)); });
   return { group, props, update, event, anchor, worldOf, attacker, subj, reset, dispose, finisher, neckDbg, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
     // for tests: where each head is, where its mouth is and which way its snout points
     heads: Object.fromEntries(Object.keys(st).map(k => { const g = heads[k].g, m = mouthWorld(k, new V()), f = new V(0, 0, 1).applyQuaternion(g.quaternion); return [k, { up: st[k].up, act: st[k].act, pos: g.position.toArray().map(x => +x.toFixed(2)), mouth: m.toArray().map(x => +x.toFixed(2)), fwd: f.toArray().map(x => +x.toFixed(3)), orb: st[k].orb ? st[k].orb.pos.toArray().map(x => +x.toFixed(2)) : null }]; })) }) };

@@ -7,6 +7,9 @@ python3 tools/superboss/fin_stills.py <boss> <out dir> --at 0.9,2.1,4.8 [--port 
   --at     real seconds after the last key of the phrase to screenshot (shot_<i>_<secs>.png)
   --log    a JS expression evaluated after every frame; the results go to <out dir>/log.json
   --until  real seconds to run (default: the last --at)
+  --side   1 or -1: hold Art's bot on that side of the arena when the phrase is typed (the finisher mirrors on it)
+  --cams   a JSON list of [pos, look, fov]: at each --at, also a still from each of these fixed cameras
+           (cam_<i>_<k>_<secs>.png), for trying out a shot
 Needs Playwright and Chrome.
 """
 import argparse, json, os, time
@@ -18,6 +21,7 @@ p.add_argument('--at', default=''); p.add_argument('--port', type=int, default=8
 p.add_argument('--log', default=''); p.add_argument('--until', type=float, default=0)
 p.add_argument('--size', default='1280x720'); p.add_argument('--fps', type=float, default=30)
 p.add_argument('--dial', default='typemaster')
+p.add_argument('--side', type=int, default=0); p.add_argument('--cams', default='')
 a = p.parse_args()
 W, H = map(int, a.size.split('x'))
 ats = sorted(float(x) for x in a.at.split(',') if x)
@@ -63,6 +67,7 @@ with sync_playwright() as pw:
     ctx.add_init_script(CLOCK)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
+    page.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     J = page.evaluate
     page.goto(f'http://127.0.0.1:{a.port}/index.html#/superboss/stream/{a.boss}/{a.dial}')
     while not J('!!window._sb'): time.sleep(0.3)
@@ -71,12 +76,15 @@ with sync_playwright() as pw:
     J('_sb.start()')
     while J('_sb.state().status') != 'fight': time.sleep(0.3)
     J('_sb.bot(160)'); time.sleep(4); J('_sb.bot(0)')
+    if a.side: J(f'_sb.arena().scene.bots().pin({{ x: {4 * a.side}, z: 15, lift: 2 }})'); time.sleep(1.5)
     J('_sb.finish(30000)')
     while J('_sb.state().status') != 'finish': time.sleep(0.2)
     time.sleep(0.5)
     J('__vfreeze()')
     cdp = ctx.new_cdp_session(page); cdp.send('Animation.enable'); cdp.send('Animation.setPlaybackRate', {'playbackRate': 0.02})
     J('(() => { const ph = _sb.state().finish.phrase; _sb.type(ph); })()')
+    if a.side: J('__adv(16); _sb.arena().scene.bots().pin(null)')
+    cams = json.loads(a.cams) if a.cams else []
     step = 1000 / a.fps
     t, i, logs = 0.0, 0, []
     nxt = list(ats)
@@ -88,6 +96,10 @@ with sync_playwright() as pw:
             page.screenshot(path=os.path.join(a.out, f'shot_{i:02d}_{s:05.2f}.png'))
             fin = J('(() => { const f = _sb.arena().scene.finisher(); return f ? +f.t.toFixed(3) : null; })()')
             print(f'shot {i} at {s:.2f} s real, scene t {fin}')
+            for k, c in enumerate(cams):
+                J(f'_sb.arena().scene.cam({json.dumps(c[0])}, {json.dumps(c[1])}, {c[2] if len(c) > 2 else 42}); __adv(0)')
+                page.screenshot(path=os.path.join(a.out, f'cam_{i:02d}_{k}_{s:05.2f}.png'))
+            if cams: J('_sb.arena().scene.cam(null); __adv(0)')
     if a.log: json.dump(logs, open(os.path.join(a.out, 'log.json'), 'w'))
     print('errors', errs[:5])
     b.close()

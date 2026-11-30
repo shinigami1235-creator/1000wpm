@@ -41,7 +41,7 @@
 //   Boss models reach both through ctx.bot (sb-scene.js): ctx.bot.orbit(o), ctx.bot.goTo(p).
 //
 // The finisher (sb-scene.js runs the script): B.finisher(true) hands the bot to the script and B.finMove(spec) plays
-// one move: { move, to, end, side, len, stand, face, color }. Moves: dash (to a point short of to), blast (charge,
+// one move: { move, to, end, side, len, stand, face, color, sheath } (sheath: the blade goes away with this move). Moves: dash (to a point short of to), blast (charge,
 // then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light from a gauntlet on its right
 // side, held out and forward), ready (winds the blade up over its right shoulder), slash (through to and out to end,
 // the blade cutting down across its front from upper right to lower left, a trail of light behind it), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
@@ -217,16 +217,41 @@ window.SuperBots = (() => {
       { const c2 = cv.getContext('2d'), gr = c2.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(255,255,255,.28)'); gr.addColorStop(0.46, 'rgba(255,255,255,1)'); gr.addColorStop(0.54, 'rgba(255,255,255,1)'); gr.addColorStop(0.7, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 8); }
       const ribM = own(new THREE.MeshBasicMaterial({ map: own(new THREE.CanvasTexture(cv)), color: C('#5feaff', 1.0), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
       const rib = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), ribM); rib.visible = false; rib.renderOrder = 7; rib.frustumCulled = false;
-      // the swing's trail: a crescent of N samples, three rows each (dark at the inner edge, cyan in the middle, white at
-      // the tip's path), so the arc reads as a sweep of light with a hot leading edge
-      const N = 40, R3 = 3, tp = new Float32Array(N * R3 * 3), tc = new Float32Array(N * R3 * 3), idx = [];
+      // the swing's trail (stage 2, 30 Nov 2026, Gid: the trail was "only a thin bright line"): the area the blade sweeps,
+      // from a quarter of the way up it to just past the point, N samples by five rows. A shader draws it as a slash: a
+      // white-hot core along the point's path, a cyan glow round it, a soft blue edge toward the hilt; thick at the blade,
+      // thinning to the point's line down the tail, and the tail breaking up into specks (sparks leave it too). It ages on
+      // its own clock (bladeFrame), so slow motion never leaves it hanging as a sheet.
+      const N = 40, R3 = 5, ROWS = [0.25, 0.5, 0.74, 0.93, 1.05], RV = [0, 0.3, 0.6, 0.86, 1];
+      const tp = new Float32Array(N * R3 * 3), tu = new Float32Array(N * R3 * 2), idx = [];
       for (let i = 0; i < N - 1; i++) for (let r = 0; r < R3 - 1; r++) { const a2 = i * R3 + r, b2 = a2 + R3; idx.push(a2, a2 + 1, b2, a2 + 1, b2 + 1, b2); }
       const tg = own(new THREE.BufferGeometry());
-      tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setIndex(idx);
-      const trailM = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+      tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('uv', new THREE.BufferAttribute(tu, 2)); tg.setIndex(idx);
+      const trailM = own(new THREE.ShaderMaterial({
+        uniforms: { uT: { value: 0 }, uK: { value: 1 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uT; uniform float uK; varying vec2 vUv;
+          float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+          void main(){
+            float age = vUv.x, y = vUv.y;
+            if (age >= 1.0) discard;
+            // the crescent: the full width at the blade, narrowing to the point's path down the tail
+            float inner = 0.8 * pow(age, 0.75);
+            float body = smoothstep(inner, inner + 0.14, y) * (1.0 - smoothstep(0.9, 1.0, y));
+            float core = exp(-pow((y - 0.87) / 0.035, 2.0)), glow = exp(-pow((y - 0.8) / 0.13, 2.0)), soft = smoothstep(inner, 0.85, y);
+            float fade = pow(1.0 - age, 1.5);
+            // the tail dissolves into specks
+            float n = n21(vec2(age * 16.0 - uT * 3.0, y * 5.0)) * 0.6 + n21(vec2(age * 44.0 + uT, y * 14.0)) * 0.4;
+            float keep = smoothstep(age * 1.3 - 0.3, age * 1.3 - 0.12, n);
+            vec3 c = vec3(1.7, 1.75, 1.7) * core * (1.0 - 0.55 * age) + vec3(0.1, 0.62, 1.0) * glow * 0.9 + vec3(0.03, 0.14, 0.5) * soft * 0.5;
+            gl_FragColor = vec4(c * body * fade * keep * uK, 1.0); }`,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }));
       const trailMesh = new THREE.Mesh(tg, trailM); trailMesh.visible = false; trailMesh.frustumCulled = false; trailMesh.renderOrder = 7;
       scene.add(g, rib, trailMesh);
-      return { g, len, hand, glowM, innerM, coreM, rib, ribM, trail: { mesh: trailMesh, geo: tg, tp, tc, N, R3, s: [] } };
+      return { g, len, hand, glowM, innerM, coreM, rib, ribM, trail: { mesh: trailMesh, mat: trailM, geo: tg, tp, tu, N, R3, ROWS, RV, s: [] } };
     })();
     const tipW = new V();
     let bladeK = 0, bladeTo = 0, swing = 0;
@@ -253,7 +278,7 @@ window.SuperBots = (() => {
       if (m === 'tackle') bot.move('spin', { len: mv.len * 0.9 });
       if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); mv.s0 = swing; bladeTo = 1; }
       if (m === 'ready') { mv.s0 = swing; bladeTo = 1; }
-      if (m === 'victory') { bladeTo = 0; }
+      if (m === 'victory' || sp.sheath) { bladeTo = 0; }
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
@@ -363,7 +388,7 @@ window.SuperBots = (() => {
     ];
     const bq = new THREE.Quaternion(), bq2 = new THREE.Quaternion(), bU = new V(0, 1, 0), bD = new V(), bH = new V(), bT = new V(), bB = new V(), bW = new V();
     const keyVec = (k, out) => out.set(0, 0, 0).addScaledVector(fwd, k[0]).addScaledVector(right, k[1]).addScaledVector(bU, k[2]);
-    let lastSwing = 0, swingAt = -9;
+    let lastSwing = 0, swingAt = -9, trT = 0, trReal = 0;
     function bladeFrame(dt) {
       bladeK += (bladeTo - bladeK) * Math.min(1, dt * (bladeTo > bladeK ? 3.2 : 5));
       const on = bladeK > 0.02 && !!bot;
@@ -403,22 +428,38 @@ window.SuperBots = (() => {
       blade.ribM.opacity = (0.42 + strike * 0.2) * Math.min(1, grow * 1.5) * sm((1 - Math.abs(bW.dot(v2.copy(cp).sub(bB).normalize()))) * 2.5);
       // sparks shed along the edge, more while it grows in
       if (Math.random() < dt * (20 + 40 * (1 - grow)) * bladeK) { K.fx.spark(v1.copy(bB).lerp(bT, Math.random()), v2.set(rnd(-0.4, 0.4), rnd(0.2, 1.4), rnd(-0.4, 0.4)), C('#bff6ff', 1.6), { size: 0.2, end: 0.02, life: 0.45, drag: 1 }); }
-      // the swing's trail: sampled while the blade moves fast, fading over a quarter second
+      // the swing's trail: sampled while the blade moves, each sample the blade's line (hilt end bB, point bT) at that
+      // moment; only the cut leaves one (swing past the wind-up), not drawing the blade back. Its clock holds still in a
+      // hitstop or freeze frame, and in slow motion runs at no less than three quarters of real time, so the slash
+      // holds in the cut-in and is gone half a second into the slow-motion hold (Gid: the "pale sheet")
       if (Math.abs(swing - lastSwing) > 1e-4) swingAt = t;
       lastSwing = swing;
-      const tr = blade.trail;
-      // only the cut leaves a trail (swing past the wind-up), not drawing the blade back
-      if (t - swingAt < 0.05 && grow > 0.5 && swing > 0.22) { tr.s.unshift({ a: bB.clone().lerp(bT, 0.72), m: bB.clone().lerp(bT, 0.93), b: bT.clone(), t }); if (tr.s.length > tr.N) tr.s.pop(); }
-      const TL = 0.3;
-      while (tr.s.length && t - tr.s[tr.s.length - 1].t > TL) tr.s.pop();
+      const rn = performance.now() / 1000, rd = trReal ? clamp(rn - trReal, 0, 0.1) : 0; trReal = rn;
+      trT += dt > 0 ? Math.max(dt, rd * 0.75) : 0;
+      const tr = blade.trail, now = trT, TL = 0.38;
+      if (t - swingAt < 0.05 && grow > 0.5 && swing > 0.22) {
+        const last = tr.s[0];
+        if (!last || last.b.distanceToSquared(bT) > 1e-4) { tr.s.unshift({ a: bB.clone(), b: bT.clone(), t: now }); if (tr.s.length > tr.N) tr.s.pop(); }
+      }
+      while (tr.s.length && now - tr.s[tr.s.length - 1].t > TL) tr.s.pop();
       tr.mesh.visible = tr.s.length > 1;
       if (tr.mesh.visible) {
+        tr.mat.uniforms.uT.value = now;
         for (let j = 0; j < tr.N; j++) {
-          const s2 = tr.s[Math.min(j, tr.s.length - 1)], f = j < tr.s.length ? Math.pow(Math.max(0, 1 - (t - s2.t) / TL), 1.3) * (1 - j / tr.N) : 0, o = j * tr.R3 * 3;
-          tr.tp.set([s2.a.x, s2.a.y, s2.a.z, s2.m.x, s2.m.y, s2.m.z, s2.b.x, s2.b.y, s2.b.z], o);
-          tr.tc.set([0, 0, 0, 0.02 * f, 0.2 * f, 0.28 * f, 0.85 * f, 1.0 * f, 1.0 * f], o);
+          const s2 = tr.s[Math.min(j, tr.s.length - 1)], age = j < tr.s.length ? clamp((now - s2.t) / TL, 0, 1) : 1;
+          for (let r = 0; r < tr.R3; r++) {
+            const o = j * tr.R3 + r; v1.copy(s2.a).lerp(s2.b, tr.ROWS[r]);
+            tr.tp[o * 3] = v1.x; tr.tp[o * 3 + 1] = v1.y; tr.tp[o * 3 + 2] = v1.z; tr.tu[o * 2] = age; tr.tu[o * 2 + 1] = tr.RV[r];
+          }
         }
-        tr.geo.attributes.position.needsUpdate = tr.geo.attributes.color.needsUpdate = true;
+        tr.geo.attributes.position.needsUpdate = tr.geo.attributes.uv.needsUpdate = true;
+        // the tail comes apart in sparks (about a hundred a second while the clock runs)
+        for (let k = dt > 0 ? Math.round(rd * 180) : 0; k > 0; k--) {
+          const s2 = tr.s[(Math.random() * tr.s.length) | 0], age = (now - s2.t) / TL;
+          if (age < 0.3 || Math.random() > 0.55) continue;
+          v1.copy(s2.a).lerp(s2.b, rnd(0.78, 0.98));
+          K.fx.spark(v1, v2.set(rnd(-1, 1), rnd(-0.4, 1.2), rnd(-1, 1)), C(Math.random() < 0.4 ? '#ffffff' : '#7ff0ff', 1.8), { size: rnd(0.12, 0.24), end: 0.01, life: rnd(0.25, 0.5), drag: 1.5 });
+        }
       }
       tipW.copy(bT);
     }
@@ -563,11 +604,13 @@ window.SuperBots = (() => {
       const want = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
       crowdN += clamp(want - crowdN, -0.02, 0.02);
       o.focus(v2);
+      // a crowd bot that drifts close to a camera inside the ring (a finisher shot) shrinks away, so it never fills the frame
+      const cpos = o.camPos ? o.camPos() : null;
       crowdSeed.forEach((s, i) => {
         const a = s.a + t * s.w, on = i < crowdN ? 1 : clamp(1 - (i - crowdN), 0, 1);
         v1.set(v2.x + Math.cos(a) * s.r, s.y + Math.sin(t * 0.8 + i) * 0.8, v2.z - 10 + Math.sin(a) * s.r * 0.42);
         q.setFromAxisAngle(up, Math.atan2(-Math.sin(a) * Math.sign(s.w), 0.42 * Math.cos(a) * Math.sign(s.w)));
-        sc.setScalar(0.7 * on);
+        sc.setScalar(0.7 * on * (cpos ? clamp((v1.distanceTo(cpos) - 7) / 6, 0, 1) : 1));
         m4.compose(v1.setY(v1.y - 2.3 * 0.7), q, sc);
         crowd.meshes.forEach(m => m.setMatrixAt(i, m4));
       });
