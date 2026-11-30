@@ -29,14 +29,14 @@ with sync_playwright() as pw:
         for ci, (kind, how) in enumerate(CASES):
             key = f'{kind}-{how}'
             page.evaluate(f"_sb.arena().scene.step({1.3 + rep * 2.9}, 30)")
-            win = 2.8 if kind == 'breach' else 2.2
-            ph = {'lunge': 1, 'breach': 2, 'sweep': 3}[kind]
+            win = 4.3 if kind == 'burrow' else 2.8 if kind in ('breach', 'coil') else 2.2
+            ph = {'lunge': 1, 'breach': 2, 'sweep': 3, 'coil': 2, 'burrow': 2}[kind]
             frames = SH.get((key, rep), [])
             page.evaluate("window.__rows = []")
             js_rec = """(tag) => { const m = _sb.model(), c = m.clearance(), i = m.info(); __rows.push({ tag, min: c.min, seg: c.seg, atk: i.atk, head: i.head }); }"""
             page.evaluate(f"window.__rec = {js_rec}")
             pre = round(win * 0.92 * 60); total = pre + round(60 * 3.4)
-            page.evaluate(f"_sb.arena().scene.event('windup', {{ kind: '{kind}', ms: {int(win * 1000)} }})")
+            page.evaluate(f"_sb.arena().scene.event('windup', {{ kind: '{kind}', ms: {int(win * 1000)}, dive: 1500 }})")
             done = 0
             def run_to(n):
                 global done
