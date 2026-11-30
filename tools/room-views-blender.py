@@ -305,6 +305,9 @@ def render(path, near, far, which):
     near.hide_render = which in ('far', 'mist')
     far.hide_render = which == 'near'
     sc.render.film_transparent = which in ('near', 'mist')
+    # light with no surface (the aurora) stays out of the distance pass, so no fog is laid over it
+    for ob in bpy.data.objects:
+        if ob.name.startswith('aur'): ob.hide_render = which == 'mist'
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
 
@@ -631,7 +634,7 @@ def build_forest(o):
     """Forested hills under the moon, mist lying in the valleys, a blue range far off."""
     near, far = collection('near'), collection('far')
     night_world(o.get('hdr_s', 0.3), o.get('hdr_rot', 120), '#8fb0d8')
-    moss = pbr('moss', 'rock_face_03', 10, (0.16, 0.24, 0.2), 1.0, 0.7)
+    moss = pbr('moss', 'rock_face_03', 10, (0.3, 0.4, 0.34), 1.0, 0.7)
     rock = pbr('rock', 'dark_rock_02', 14, (0.4, 0.46, 0.52), 1.0, 0.9)
     ground = slope_mix('hill', moss, rock, 0.45, 0.65)
     tm = conifer_mat('fir', False, '#0b1a14')
@@ -686,7 +689,7 @@ def build_aurora(o):
     em = node(nt, 'ShaderNodeEmission'); nt.links.new(ramp.outputs['Color'], em.inputs['Color']); nt.links.new(st, em.inputs['Strength'])
     tr = node(nt, 'ShaderNodeBsdfTransparent'); add = node(nt, 'ShaderNodeAddShader'); nt.links.new(tr.outputs[0], add.inputs[0]); nt.links.new(em.outputs[0], add.inputs[1])
     nt.links.new(add.outputs[0], out.inputs[0])
-    for k, (yc, amp, z0, hgt, ph) in enumerate([(9000, 2200, 3200, 3600, 0.0), (12500, 3000, 4200, 4200, 1.7), (7000, 1500, 2600, 2600, 3.1)]):
+    for k, (yc, amp, z0, hgt, ph) in enumerate([(9000, 2200, 2400, 3600, 0.0), (12500, 3000, 3400, 4200, 1.7), (7000, 1500, 1900, 2600, 3.1)]):
         n = 260; t = np.linspace(-1, 1, n); x = t * 16000; y = yc + amp * np.sin(t * 3.1 + ph) + 600 * np.sin(t * 9 + ph * 2)
         zb = z0 + 200 * np.sin(t * 5 + ph); H_ = hgt * (0.7 + 0.3 * np.sin(t * 4 + ph))
         V = np.concatenate([np.stack([x, y, zb], -1), np.stack([x, y + 200, zb + H_], -1)])
@@ -784,7 +787,7 @@ def build_sakura(o):
     blossom = plain('blossom', '#f6c2d6', 0.7, '#ff9ac0', 0.25, 0.3, 0.25)
     lantern = emit('lantern', hexc('#ffb36b'), 22)
     import bmesh
-    ico = bpy.data.meshes.new('ico'); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0); bm.to_mesh(ico); bm.free()
+    ico = bpy.data.meshes.new('ico'); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0); bm.to_mesh(ico); bm.free()
     IV = np.array([v.co[:] for v in ico.vertices]); IF = np.array([p.vertices[:] for p in ico.polygons])
     def tree(x, y, z, h, V, F, Bv, Bf, lean=0.0, spread_=1.0, fine=False):
         n0 = len(V); top = (x + lean * h * 0.3, y, z + h * 0.45)
@@ -792,9 +795,10 @@ def build_sakura(o):
         for l in range(rng.integers(4, 7)):
             a = rng.uniform(0, 2 * np.pi); L = h * rng.uniform(0.35, 0.6) * spread_
             end = (top[0] + np.cos(a) * L + lean * L * 0.6, top[1] + np.sin(a) * L * 0.7, top[2] + h * rng.uniform(0.1, 0.4))
-            n1 = len(V); V.extend([(top[0] - 0.18, top[1], top[2]), (top[0] + 0.18, top[1], top[2]), end]); F.append((n1, n1 + 1, n1 + 2))
-            for c in range(rng.integers(6, 10) * (4 if fine else 1)):
-                r = h * (rng.uniform(0.025, 0.045) if fine else rng.uniform(0.08, 0.15)); ctr = np.array(end) + rng.normal(0, h * (0.09 if fine else 0.12), 3) * (1, 0.8, 0.55)
+            bw = 0.35 if fine else 0.18
+            n1 = len(V); V.extend([(top[0] - bw, top[1], top[2]), (top[0] + bw, top[1], top[2]), end, (top[0], top[1], top[2] + bw)]); F.extend([(n1, n1 + 1, n1 + 2), (n1 + 1, n1 + 3, n1 + 2)])
+            for c in range(rng.integers(6, 10) * (9 if fine else 2)):
+                r = h * (rng.uniform(0.008, 0.016) if fine else rng.uniform(0.055, 0.1)); ctr = np.array(end) + rng.normal(0, h * (0.09 if fine else 0.12), 3) * (1, 0.8, 0.55)
                 k = len(Bv); Bv.extend((IV * r * (1, 1, 0.75) + ctr).tolist()); Bf.extend((IF + k).tolist())
     TV, TF, BV, BF = [], [], [], []
     for sx in (-1, 1):
@@ -811,11 +815,36 @@ def build_sakura(o):
     for i in range(10):
         L = bpy.data.lights.new('pl', 'POINT'); L.color = hexc('#ffb070'); L.energy = 2500 + 600 * i; L.shadow_soft_size = 2
         ob = bpy.data.objects.new('pl', L); ob.location = ((-1) ** i * 15, 40 + i * i * 14, 7); bpy.context.scene.collection.objects.link(ob)
-    # near: a blossoming branch across the top of the window
+    # near: a cherry branch reaching in from the top left corner, round limbs that taper, twigs, and
+    # small clusters of blossom along them
+    def tube(pts, r0, r1, V, F, seg=7):
+        pts = np.asarray(pts, float); n = len(pts)
+        for i, p_ in enumerate(pts):
+            d = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d) + 1e-9
+            a_ = np.cross(d, (0, 0, 1)); a_ = a_ / (np.linalg.norm(a_) + 1e-9) if np.linalg.norm(a_) > 1e-6 else np.array((1.0, 0, 0)); b_ = np.cross(d, a_)
+            r = r0 + (r1 - r0) * i / (n - 1)
+            for k in range(seg):
+                t = k / seg * 2 * np.pi; V.append(tuple(p_ + (a_ * np.cos(t) + b_ * np.sin(t)) * r))
+        base = len(V) - n * seg
+        for i in range(n - 1):
+            for k in range(seg):
+                a0 = base + i * seg + k; a1 = base + i * seg + (k + 1) % seg; F.append((a0, a1, a1 + seg, a0 + seg))
+    def curve(p0, p1, bend, n=10):
+        p0, p1 = np.array(p0, float), np.array(p1, float); mid = (p0 + p1) / 2 + np.array(bend, float)
+        return [(1 - t) ** 2 * p0 + 2 * (1 - t) * t * mid + t * t * p1 for t in np.linspace(0, 1, n)]
     NV, NF, NB, NBF = [], [], [], []
-    for (x, y, z, h, ln) in [(-16, 22, o['eye'] - 6, 18, 0.8), (17, 26, o['eye'] - 4, 15, -0.8)]:
-        tree(x, y, z, h, NV, NF, NB, NBF, ln, 1.3, True)
-    fast_mesh('neartrunk', NV, NF, bark, near, smooth=False)
+    ez = o['eye']
+    for sx, y0 in ((-1, 16), (1, 19)):
+        start = (sx * 12, y0, ez + 6); end = (sx * 3.5, y0 + 3, ez + 2.2)
+        main = curve(start, end, (0, 0, 1.2)); tube(main, 0.32, 0.08, NV, NF)
+        for j in range(7):
+            p0 = main[2 + j]; tip = p0 + np.array((rng.uniform(-2.5, 2.5), rng.uniform(-1, 1.5), rng.uniform(-2.2, 0.6)))
+            tw = curve(p0, tip, (0, 0, 0.4), 6); tube(tw, 0.06, 0.015, NV, NF, 5)
+            for q in tw[2:]:
+                for c in range(5):
+                    r = rng.uniform(0.07, 0.14); ctr = np.array(q) + rng.normal(0, 0.22, 3)
+                    k = len(NB); NB.extend((IV * r + ctr).tolist()); NBF.extend((IF + k).tolist())
+    fast_mesh('neartrunk', NV, NF, bark, near, smooth=True)
     fast_mesh('nearblossom', NB, NBF, blossom, near, smooth=True)
     return near, far
 
@@ -832,9 +861,9 @@ def build_ocean(o):
     nt.links.new(sep.outputs[2], ramp.inputs['Fac'])
     bg = node(nt, 'ShaderNodeBackground'); bg.inputs['Strength'].default_value = o.get('sky_s', 1.0); nt.links.new(ramp.outputs['Color'], bg.inputs['Color']); nt.links.new(bg.outputs[0], out.inputs[0])
     rock = pbr('rock', 'rock_face_03', 6, (0.5, 0.62, 0.6), 1.0, 1.0)
-    sand = pbr('sand', 'concrete_debris', 4, (0.55, 0.62, 0.58), 1.0, 0.7)
-    xs = np.linspace(-300, 300, 260); ys = spread(8, 500, 200)
-    hf = lambda X, Y: -12 + 6 * fbm(X / 25, Y / 25, 51, 5) + 18 * fbm(X / 60, Y / 60, 52, 4, True) * np.clip((np.abs(X) - 20) / 60, 0, 1)
+    sand = pbr('sand', 'concrete_debris', 4, (0.3, 0.38, 0.36), 1.0, 0.7)
+    xs = np.linspace(-300, 300, 260); ys = spread(14, 500, 200)
+    hf = lambda X, Y: -14 + 6 * fbm(X / 25, Y / 25, 51, 5) + 18 * fbm(X / 60, Y / 60, 52, 4, True) * np.clip((np.abs(X) - 20) / 60, 0, 1)
     ob, (X, Y, Z) = terrain('seabed', xs, ys, hf, slope_mix('bed', sand, rock, 0.6, 0.85), far)
     rng = np.random.default_rng(61)
     kelp = plain('kelp', '#0c140a', 0.7, None, 0, 0.2)
@@ -843,19 +872,28 @@ def build_ocean(o):
         for (x, y, z) in P:
             h = rng.uniform(hmin, hmax); n0 = len(V); segs = 14; ph = rng.uniform(0, 6); sway = rng.uniform(0.5, 2.0)
             for i in range(segs + 1):
-                t = i / segs; cx = x + np.sin(t * 3 + ph) * sway * t; cy = y + np.cos(t * 2 + ph) * sway * 0.5 * t; wdt = 0.25 + 0.35 * np.sin(np.pi * t)
+                t = i / segs; cx = x + np.sin(t * 3 + ph) * sway * t; cy = y + np.cos(t * 2 + ph) * sway * 0.5 * t; wdt = 0.05 + 0.1 * np.sin(np.pi * t)
                 V.append((cx - wdt, cy, z + h * t)); V.append((cx + wdt, cy, z + h * t))
             for i in range(segs): F.append((n0 + 2 * i, n0 + 2 * i + 1, n0 + 2 * i + 3, n0 + 2 * i + 2))
             # leaves off the stalk
             for i in range(2, segs, 2):
                 t = i / segs; cx = x + np.sin(t * 3 + ph) * sway * t; s_ = rng.choice([-1, 1]); n1 = len(V)
-                V.extend([(cx, y, z + h * t), (cx + s_ * 1.6, y + 0.2, z + h * t + 1.2), (cx + s_ * 1.4, y - 0.2, z + h * t + 2.0)]); F.append((n1, n1 + 1, n1 + 2, n1 + 2))
+                V.extend([(cx, y, z + h * t), (cx + s_ * 0.9, y + 0.15, z + h * t + 0.7), (cx + s_ * 0.6, y - 0.15, z + h * t + 1.3)]); F.append((n1, n1 + 1, n1 + 2, n1 + 2))
         fast_mesh(name, V, F, kelp, coll, smooth=True)
-    P = scatter_on(X, Y, Z, 1400, rng, lambda x, y, z: (fbm(x / 30, y / 30, 71, 3) > 0.45) & (y > 25))
-    strands(P, far, 'kelp', 8, 24)
+    P = scatter_on(X, Y, Z, 3200, rng, lambda x, y, z: (fbm(x / 30, y / 30, 71, 3) > 0.45) & (y > 25))
+    strands(P, far, 'kelp', 10, 30)
+    # boulders: lumpy spheres in the rock texture
+    import bmesh
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0); ico = bpy.data.meshes.new('bico'); bm.to_mesh(ico); bm.free()
+    IV = np.array([v.co[:] for v in ico.vertices]); IF = np.array([p_.vertices[:] for p_ in ico.polygons])
+    BV, BF = [], []
+    for (x, y, z) in scatter_on(X, Y, Z, 420, rng, lambda x, y, z: (y > 16) & (y < 220)):
+        r = rng.uniform(1.0, 4.5); lump = 1 + 0.35 * (fbm(IV[:, 0] * 2 + x, IV[:, 1] * 2 + y, 3, 3) - 0.5)
+        k = len(BV); BV.extend((IV * lump[:, None] * r * (1.2, 1.0, 0.6) + (x, y, z)).tolist()); BF.extend((IF + k).tolist())
+    fast_mesh('boulders', BV, BF, rock, far, smooth=True)
     # near kelp, up close at the sides
-    P = np.array([(rng.uniform(-14, -5) if i % 2 else rng.uniform(5, 14), rng.uniform(9, 16), -12) for i in range(14)])
-    strands(P, near, 'nearkelp', 14, 26)
+    P = np.array([(rng.uniform(-14, -5) if i % 2 else rng.uniform(5, 14), rng.uniform(9, 16), -12) for i in range(26)])
+    strands(P, near, 'nearkelp', 16, 30)
     return near, far
 
 
@@ -876,12 +914,12 @@ def build_space(o):
     cst = math_node(nt, 'MULTIPLY', lm.outputs['Result'], math_node(nt, 'SUBTRACT', 1.0, coast.outputs['Result']))
     city_n = node(nt, 'ShaderNodeTexNoise'); city_n.inputs['Scale'].default_value = 0.02; city_n.inputs['Detail'].default_value = 8; nt.links.new(tc.outputs['Object'], city_n.inputs['Vector'])
     vor = node(nt, 'ShaderNodeTexVoronoi'); vor.inputs['Scale'].default_value = 0.035; nt.links.new(tc.outputs['Object'], vor.inputs['Vector'])
-    dots = node(nt, 'ShaderNodeMapRange'); dots.inputs['From Min'].default_value = 0.16; dots.inputs['From Max'].default_value = 0.0; nt.links.new(vor.outputs['Distance'], dots.inputs['Value'])
-    cl = node(nt, 'ShaderNodeMapRange'); cl.inputs['From Min'].default_value = 0.52; cl.inputs['From Max'].default_value = 0.66; nt.links.new(city_n.outputs['Fac'], cl.inputs['Value'])
+    dots = node(nt, 'ShaderNodeMapRange'); dots.inputs['From Min'].default_value = 0.22; dots.inputs['From Max'].default_value = 0.0; nt.links.new(vor.outputs['Distance'], dots.inputs['Value'])
+    cl = node(nt, 'ShaderNodeMapRange'); cl.inputs['From Min'].default_value = 0.55; cl.inputs['From Max'].default_value = 0.7; nt.links.new(city_n.outputs['Fac'], cl.inputs['Value'])
     lights_ = math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', lm.outputs['Result'], dots.outputs['Result']), math_node(nt, 'MAXIMUM', math_node(nt, 'MULTIPLY', cst, 0.8), cl.outputs['Result']))
     b.inputs['Emission Color'].default_value = (*hexc('#ffc27a'), 1); nt.links.new(math_node(nt, 'MULTIPLY', lights_, 14.0), b.inputs['Emission Strength'])
     mixc = node(nt, 'ShaderNodeMix'); mixc.data_type = 'RGBA'; nt.links.new(lm.outputs['Result'], mixc.inputs['Factor'])
-    mixc.inputs['A'].default_value = (*hexc('#03070f'), 1); mixc.inputs['B'].default_value = (*hexc('#0c0f0c'), 1)
+    mixc.inputs['A'].default_value = (*hexc('#04101e'), 1); mixc.inputs['B'].default_value = (*hexc('#1c2018'), 1)
     nt.links.new(mixc.outputs['Result'], b.inputs['Base Color'])
     nt.links.new(math_node(nt, 'ADD', 0.12, math_node(nt, 'MULTIPLY', lm.outputs['Result'], 0.8)), b.inputs['Roughness'])
     nt.links.new(b.outputs[0], out.inputs[0])
@@ -939,9 +977,9 @@ SCENES = {
                  fog='#4b5666', fog_k=2.6, bloom=0.4, glow_s=0.0, skyl_c='#a4b6cf', skyl_s=0.6, fill_s=0.25, fill_c='#9fb2c8', near_haze=0.3),
     'snow': dict(build='snow', eye=260, pitch=4, lens=30, mist=16000, mist0=200, clip=40000, hmax=3000, hdr_s=0.35, hdr_rot=40,
                  moon=('#b8ccff', 1.4, 24, -22), fog='#22304c', fog_k=0.8, hfog=('#33466a', 0.1, 2.2), bloom=0.5, glow_s=0.0, skyl_s=0.0, near_haze=0.08),
-    'forest': dict(build='forest', eye=280, pitch=3.5, lens=30, mist=14000, mist0=150, clip=40000, hmax=900, hdr_s=0.3, hdr_rot=120,
-                   moon=('#a8c4ff', 1.2, 24, 18), fog='#1c2b3c', fog_k=0.9, hfog=('#4a6684', 0.18, 3.0), bloom=0.6, glow_s=0.0, skyl_s=0.0, near_haze=0.05),
-    'aurora': dict(build='aurora', eye=40, pitch=7, lens=28, mist=14000, mist0=100, clip=40000, hmax=1500, hdr_s=0.25, hdr_rot=200, aurora_s=0.55,
+    'forest': dict(build='forest', eye=280, pitch=3.5, lens=30, mist=14000, mist0=150, clip=40000, hmax=900, hdr_s=0.45, hdr_rot=120,
+                   moon=('#a8c4ff', 2.6, 26, 18), fog='#22344a', fog_k=0.9, hfog=('#56739a', 0.2, 3.0), bloom=0.6, glow_s=0.0, skyl_s=0.0, near_haze=0.05),
+    'aurora': dict(build='aurora', eye=40, pitch=3, lens=28, mist=14000, mist0=100, clip=40000, hmax=1500, hdr_s=0.25, hdr_rot=20, aurora_s=0.6,
                    moon=('#9fb8ff', 0.35, 8, 70), fog='#141f38', fog_k=0.6, bloom=0.6, glow_s=0.0, skyl_s=0.0, near_haze=0.06),
     'sunset': dict(build='sunset', eye=24, pitch=2.5, lens=30, mist=15000, mist0=100, clip=40000, hmax=200,
                    sky_map='half', sky=[(0.0, '#1a1220'), (0.5, '#ffb27a'), (0.508, '#ff8a7a'), (0.53, '#c06a9a'), (0.58, '#55508f'), (0.7, '#1e2c62'), (1.0, '#0a1234')], cloud='#5a4a7a', sky_s=1.0, cloud_lo=0.5, cloud_hi=0.8,
@@ -954,10 +992,10 @@ SCENES = {
                    neons=[('teal', TEAL), ('cyan', CYAN), ('mag', MAGENTA)], neon_s=6, neon_p=0.1, street='#ffa860', street_s=0.4, near=[],
                    sky=[(0.0, '#2a2e52'), (0.5, '#2e2f56'), (0.53, '#22284c'), (0.6, '#141a36'), (0.75, '#0a0e1d'), (1.0, '#05070d')], cloud='#2e3862', sky_s=0.8,
                    fog='#28304e', fog_k=1.6, bloom=0.8, glow_s=0.03, skyl_s=0.05, fill_s=0.03, near_haze=0.05),
-    'ocean': dict(build='ocean', eye=-8, pitch=14, lens=26, mist=90, mist0=2, clip=2000, clip0=0.1, hmin=-14, hmax=40, sky_s=0.8,
-                  moon=('#bff4ff', 3.0, 70, 10), fog='#0b3d48', fog_k=2.0, bloom=0.6, rays=(0.45, -0.05, 1.2, '#9ff4ff'), glow_s=0.0, skyl_s=0.0, near_haze=0.25),
+    'ocean': dict(build='ocean', eye=-8, pitch=10, fill_s=0.6, fill_c='#5fc8d0', lens=26, mist=90, mist0=2, clip=2000, clip0=0.1, hmin=-14, hmax=40, sky_s=0.8,
+                  moon=('#bff4ff', 3.0, 70, 10), fog='#0b3d48', fog_k=2.0, bloom=0.6, rays=(0.45, -0.05, 2.2, '#9ff4ff'), glow_s=0.0, skyl_s=0.0, near_haze=0.25),
     'space': dict(build='space', eye=6771, pitch=-18.5, lens=30, mist=100000, clip=30000, clip0=1, hmax=1, hdr_s=0.07,
-                  fog='#000000', fog_k=0.0, bloom=0.5, moon=('#dfe6ff', 0.15, 30, 120), glow_s=0.0, skyl_s=0.0, near_haze=0.0,
+                  fog='#000000', fog_k=0.0, bloom=0.5, moon=('#dfe6ff', 1.6, 30, 120), glow_s=0.0, skyl_s=0.0, near_haze=0.0,
                   glowspot=(0.86, 0.47, 0.12, 0.25, '#ffb070')),
 }
 
