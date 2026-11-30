@@ -387,6 +387,8 @@ window.SuperAudio = (() => {
           o2.connect(fl).connect(am).connect(g); g.connect(out); g.connect(send); o2.start(at); lf.start(at); o2.stop(at + len + 0.05); lf.stop(at + len + 0.05); });
         const riser = (at, len, v, f0 = 300, f1 = 6000) => hiss(at, len, f0, 1.2, v, 'bandpass', len * 0.92, f1);
         const T = k => t + M[k];
+        // the hit lands on the impact beat when the script has one (the stab beat is its wind-up)
+        if (m && m.impact != null) M.stab = m.impact;
         // A. the fight's pulse until it lunges: bass eighths on D, taiko on the beat, a low drone growing
         { const e = 0.2, end = M.lunge + 0.15; let w = 0, i = 0;
           while (w < end) { voice(out, 'sawtooth', N(-12 + (i % 8 === 6 ? 3 : 0)), t + w, 0.16, 0.06 + 0.04 * w / end, 0.005, 0.08, 380); if (i % 2 === 0) taiko(t + w, i % 8 === 0 ? 0.55 : 0.32); w += e; i++; }
