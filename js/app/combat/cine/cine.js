@@ -287,6 +287,7 @@ window.Cine = (() => {
     for (const o of raw.hide || []) if (o) { S.hold(o); o.visible = false; }
     // a bot's own particles (hearts, sparks, fireworks) froze with the fight: put them away for the cutscene
     for (const u of [raw.caster, ...(raw.allies || [])]) if (u && u.group) u.group.traverse(o => { if (o.isPoints && o.visible) { S.hold(o); o.visible = false; } });
+    S.col = new THREE.Color();   // a scratch colour (a Vector3 in Color.lerp gives NaN, which blacked out Ice Age's fog)
     S.botOf = u => (u && u.bot ? (u.bot.bot || u.bot) : null);
     // the scene's own lights, tinted and dimmed or brightened (no light is added: a new light would recompile
     // every lit material mid-scene); light(col, mix, gain) each frame, put back at the end

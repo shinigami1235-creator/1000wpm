@@ -130,8 +130,8 @@
           G.uDark.value = (t > 8.6 && t < 9.6 ? 0.18 * k(t, 8.6, 9.0) : 0);
           G.uVig.value = 0.45;
         }
-        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(v1.set(0.12, 0.16, 0.2), 0.08 * cold);
-        if (ctx.scene.fog && ctx.scene.fog.color) ctx.scene.fog.color.lerp(v1.set(0.35, 0.45, 0.55), 0.1 * cold);
+        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.12, 0.16, 0.2), 0.08 * cold);
+        if (ctx.scene.fog && ctx.scene.fog.color) ctx.scene.fog.color.lerp(S.col.setRGB(0.35, 0.45, 0.55), 0.1 * cold);
         // ---------- the wind and the snow ----------
         const gust = k(t, 1.2, 2.2) * (1 - k(t, 6.0, 7.4)) + 0.25 * k(t, 9.6, 10.0) * (1 - k(t, 11, 12.4));
         kit.wind.copy(wind).multiplyScalar(22 * gust).add(v1.copy(F.side).multiplyScalar(4 * gust)); kit.wind.y = -1;

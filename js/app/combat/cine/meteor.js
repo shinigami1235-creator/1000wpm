@@ -235,7 +235,7 @@
           G.uTint.value.set('#ffa060'); G.uTintK.value = 0.3 * fire;
           G.uVig.value = 0.4 + 0.3 * dark;
         }
-        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(v1.set(0.01, 0.005, 0.004), 0.08 * dark);
+        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.01, 0.005, 0.004), 0.08 * dark);
         // ---------- the caster ----------
         if (cg) {
           if (shot === 0) { S.face(cg, camPos); cg.rotation.x = -0.35 * k(t, 0.3, 1.0); }

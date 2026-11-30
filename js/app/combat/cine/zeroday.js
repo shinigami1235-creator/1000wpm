@@ -108,7 +108,7 @@
         kit.sky.k = dark * 0.95; kit.sky.top.set('#020102'); kit.sky.horizon.set('#0c0204'); kit.sky.cloud = 0.4; kit.sky.cloudC.set('#160307');
         kit.sky.glow.set(RED).multiplyScalar(0.6 * k(t, 3.0, 4.0) * (1 - k(t, 7, 9))); kit.sky.glowDir.copy(SEAM).sub(camPos).normalize(); kit.sky.glowW = 0.12;
         S.light(RED, 0.6 * dark, 1 - 0.65 * dark + (t > 5.8 && t < 7 ? 1.2 * (1 - k(t, 5.8, 7)) : 0));
-        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(v1.set(0.005, 0, 0.002), 0.12 * dark);
+        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.005, 0, 0.002), 0.12 * dark);
 
         // ---------- the caster types it ----------
         const n = Math.min(LINE.length, Math.floor(k(t, 0.15, 1.0) * LINE.length));
