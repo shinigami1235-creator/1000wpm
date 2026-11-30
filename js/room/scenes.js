@@ -599,8 +599,11 @@
         };
       } },
 
-    // ---- a neon city at night in the rain
-    neon: { glow: '#ff3d9a', moon: '#5c7dff', fine: 0.45, fade: 0.55,
+    // ---- a neon city at night in the rain. The picture is rendered in Blender (tools/room-views-blender.py,
+    // 30 Nov 2026): the far layer neon.webp and the near towers neon-n.webp for the parallax. draw() below
+    // is the old painted version, kept for when the picture can't load. marks: the picture's aviation
+    // lights (a) and signs (s), [u, v, metres off, kind, colour], from the render, for the moving layer.
+    neon: { glow: '#7a5cff', moon: '#5c7dff', fine: 0.5, fade: 0.8, near: true, nearK: 0.4, keep: 0.5, sat: 0.92, marks: [],
       draw: (K, c, w, h) => {
         const r = rng(31);
         sky(c, w, h, [[0, '#07030f'], [0.45, '#1c0a2c'], [0.8, '#4a1440'], [1, '#5a1a44']]);
@@ -615,11 +618,54 @@
         mist(c, w, h, 34, h * 0.65, h, '#4a1440', 0.35, 0.8);
         city(c, w, h, r, { base: 1.08, h0: 0.15, h1: 0.32, col: '#07040c', edge: '#140b1e', lit: 0.2, wins, ww: 0.008, gap: 0.016, signs, glass: 'rgba(200,120,220,.05)' });
       },
-      layer: r => { const drops = Array.from({ length: 160 }, () => [r(), r(), 0.6 + r() * 0.8]);
-        return (c, w, h, t) => {
-          c.strokeStyle = 'rgba(220,200,255,.22)'; c.lineWidth = 0.6;
-          c.beginPath(); for (const [x, y, sp] of drops) { const yy = ((y + t * sp) % 1) * h, xx = x * w - yy * 0.08; c.moveTo(xx, yy); c.lineTo(xx - 1.5, yy + 9); } c.stroke();
-          if (Math.sin(t * 7) * Math.sin(t * 2.3) > 0.2) { c.save(); c.shadowColor = '#ff3d9a'; c.shadowBlur = 8; c.fillStyle = '#ff6ab4'; c.font = '700 9px monospace'; c.fillText('OPEN', w * 0.72, h * 0.62); c.restore(); }
+      layer: r => {
+        // rain in three depths (far: fine and slow, near: longer and faster), drops sliding down the
+        // glass, the aviation lights blinking, signs breathing, and air traffic crossing the city
+        const rain = Array.from({ length: 220 }, (_, i) => { const d = i % 3; return [r(), r(), 0.5 + d * 0.45 + r() * 0.3, 3 + d * 4, 0.1 + d * 0.07]; });
+        const drops = Array.from({ length: 26 }, () => [r(), r(), 0.6 + r() * 1.2, r() * 9]);
+        const cars = Array.from({ length: 5 }, (_, i) => [r(), 0.3 + r() * 0.22, (0.012 + r() * 0.02) * (i % 2 ? 1 : -1), 0.5 + r() * 0.6]);
+        const ph = Array.from({ length: 400 }, () => r() * 9);
+        const SIGN = { n_teal: '47,224,192', n_cyan: '62,230,255', n_mag: '255,63,184', n_mag2: '255,63,184', n_green: '57,255,136' };
+        return (c, w, h, t, uv) => {
+          if (uv) {
+            const marks = SCENES.neon.marks;
+            for (let i = 0; i < marks.length; i++) {
+              const [u, v, dist, kind, mat] = marks[i], [x, y] = uv(u, v);
+              if (kind === 'a') {
+                // two blinks a second and a half, the far ones smaller
+                const b = Math.max(0, Math.sin((t + ph[i % 400]) * 4.2)) ** 6, rad = Math.max(0.7, 3.2 - dist / 900);
+                if (b < 0.05) continue;
+                const g = c.createRadialGradient(x, y, 0, x, y, rad * 2.2); g.addColorStop(0, `rgba(255,90,80,${0.9 * b})`); g.addColorStop(1, 'rgba(255,40,40,0)');
+                c.fillStyle = g; c.fillRect(x - rad * 2.2, y - rad * 2.2, rad * 4.4, rad * 4.4);
+              } else if (SIGN[mat]) {
+                const b = 0.25 + 0.25 * Math.sin(t * 1.3 + ph[i % 400] * 3) + (Math.sin(t * 17 + i) > 0.97 ? 0.4 : 0), rad = Math.max(2, 9 - dist / 250);
+                const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(${SIGN[mat]},${0.35 * b})`); g.addColorStop(1, `rgba(${SIGN[mat]},0)`);
+                c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+              }
+            }
+            // air traffic: a white light ahead and a red one behind, slow, with a short trail
+            for (const [x0, v, sp, sz] of cars) {
+              const u = ((x0 + t * sp) % 1.2 + 1.2) % 1.2 - 0.1, [x, y] = uv(u, v), dir = Math.sign(sp);
+              const tr = c.createLinearGradient(x, y, x - dir * 14 * sz, y); tr.addColorStop(0, 'rgba(255,240,220,.35)'); tr.addColorStop(1, 'rgba(255,240,220,0)');
+              c.fillStyle = tr; c.fillRect(Math.min(x, x - dir * 14 * sz), y - 0.35 * sz, 14 * sz, 0.7 * sz);
+              c.fillStyle = 'rgba(255,248,235,.95)'; c.fillRect(x - 0.6 * sz, y - 0.5 * sz, 1.2 * sz, 1 * sz);
+              if (Math.sin(t * 6 + x0 * 20) > 0) { c.fillStyle = 'rgba(255,70,60,.9)'; c.fillRect(x - dir * 2.2 * sz - 0.4 * sz, y - 0.4 * sz, 0.8 * sz, 0.8 * sz); }
+            }
+          }
+          // rain, slanting a little, faint and cool so it reads against the dark sky
+          c.lineCap = 'round';
+          for (let d = 0; d < 3; d++) {
+            c.strokeStyle = `rgba(200,215,255,${0.1 + d * 0.06})`; c.lineWidth = 0.35 + d * 0.25; c.beginPath();
+            for (let i = d; i < rain.length; i += 3) { const [x, y, sp, len] = rain[i], yy = ((y + t * sp) % 1) * (h + len) - len, xx = ((x * w - yy * 0.12) % w + w) % w; c.moveTo(xx, yy); c.lineTo(xx - len * 0.12, yy + len); }
+            c.stroke();
+          }
+          // drops on the glass: sit, then slide down in a run now and then
+          for (const [x, y, sz, p] of drops) {
+            const k = (t * 0.07 + p) % 1, run = k > 0.82 ? (k - 0.82) / 0.18 : 0, yy = (y + run * run * 0.6) % 1 * h, xx = x * w;
+            c.fillStyle = 'rgba(190,205,235,.22)'; c.beginPath(); c.ellipse(xx, yy, sz * 0.7, sz, 0, 0, TAU); c.fill();
+            c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(xx - sz * 0.3, yy - sz * 0.45, 0.7, 0.7);
+            if (run) { c.strokeStyle = 'rgba(190,205,235,.12)'; c.lineWidth = sz * 0.5; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy - run * h * 0.2); c.stroke(); }
+          }
         };
       } },
   };

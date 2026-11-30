@@ -8,6 +8,10 @@
 .rv-q { left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
 .rv-q > svg { display: block; }
 .rv-glass { display: block; pointer-events: none; }
+/* the window: the view's layers move in a clipped box, under the window's bars cut from the picture */
+.rv-view { overflow: hidden; clip-path: inset(1px); pointer-events: none; }
+.rv-view > .rv-glass { position: absolute; }
+.rv-view > .frame { will-change: auto; }
 /* everything that moves gets its own layer, so a frame repaints it alone and not the whole room */
 .rv-glass, .rv-holo, .rv-holo > *, .rv-prop.walker, .rv-prop.swarm, .rv-prop.lava, .rv-prop.hover, .rv-prop.pet, .rv-prop.plasma, .rv-tint.rainbow, .rv-dark, .rv-core { will-change: transform; }
 .rv-spill, .rv-glow, .rv-halo { pointer-events: none; }

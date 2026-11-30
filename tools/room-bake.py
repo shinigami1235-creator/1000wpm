@@ -34,6 +34,24 @@ JOBS = {
   **{f'top-kb-{k}': {'dir': [0, 1, 0.0001], 'top': 640, 'key': 2.0, 'env': 0.5} for k in ['basic', 'aula-f99', 'womier-sk61he', 'loga-yaksa', 'attackshark-x68he', 'corsair-vanguard96', 'chilkey-sf60']},
 }
 
+# Turned copies for the items on a wall seen at an angle (Gid, 30 Nov 2026: "the things displayed
+# don't follow the angle of the wall"). <id>-w.webp is the same item turned to face out of a wall
+# that the camera sees about 32 degrees off its face, like the Command deck's case and shelves.
+# tier-items.js marks those walls with turn: 'w' and tier-view.js picks the -w copy there.
+import math
+WALL_TURN = math.radians(20)   # on top of the usual 12 degrees, so about 32 in all
+TROPHY_ART = ['cup-gold', 'cup-silver', 'cup-bronze', 'medal-gold', 'medal-silver', 'medal-bronze', 'crystal-violet', 'crystal-red', 'crystal-cyan', 'crystal-gold',
+  'badge-green', 'badge-cyan', 'badge-violet', 'badge-gold', 'badge-red', 'key-gold', 'key-silver', 'fig-siege', 'fig-warden', 'fig-colossus', 'fig-king', 'fig-half', 'fig-brute', 'fig-syntax']
+SHELF_PROPS = ['cactus', 'book-tower', 'book-stack', 'snake-plant', 'astronaut', 'headphone-stand', 'keycap-jar', 'lava-lamp', 'cradle', 'globe', 'lantern', 'fishbowl',
+  'plasma-ball', 'arcade', 'gift-crt', 'gift-trophy', 'ctrl-can', 'ctrl-mug', 'succulents', 'switch-tester', 'flip-clock', 'artisan-key', 'ctrl-plaque', 'studio-speaker',
+  'bonsai', 'ctrl-lightbox', 'bot-squad']
+for i in TROPHY_ART + SHELF_PROPS:
+  o = dict(JOBS[i]); d = o.get('dir', [0.22, 0.12, 1])
+  # the item's own turn kept, the wall's added on top
+  a, r = math.atan2(d[0], d[2]) + WALL_TURN, math.hypot(d[0], d[2])
+  o['dir'] = [round(math.sin(a) * r, 4), max(d[1], 0.14), round(math.cos(a) * r, 4)]; o['of'] = i
+  JOBS[i + '-w'] = o
+
 os.makedirs(OUT, exist_ok=True)
 sp = os.path.join(OUT, 'sizes.json')
 sizes = json.load(open(sp)) if os.path.exists(sp) else {}
@@ -45,7 +63,7 @@ with sync_playwright() as p:
     pg.wait_for_function('window.bakeReady === true', timeout=60000)
     for id, o in JOBS.items():
         if ONLY and id not in ONLY: continue
-        r = pg.evaluate('([id, o]) => bake(id, o)', [id, o])
+        r = pg.evaluate('([id, o]) => bake(id, o)', [o.get('of', id), o])
         im = Image.open(io.BytesIO(base64.b64decode(r['url'].split(',')[1]))).convert('RGBA')
         a = im.getchannel('A').point(lambda v: 255 if v > 8 else 0)
         bb = a.getbbox()

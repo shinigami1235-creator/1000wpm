@@ -109,9 +109,17 @@
         { q: [[542, 399], [624, 399], [624, 450], [542, 450]] }],
       lights: [{ name: 'Ceiling', zones: [[650, 55, 900, 130], [1200, 45, 420, 90]] }, { name: 'Floor lines', zones: [[600, 585, 1000, 150], [1150, 705, 520, 120]] }],
       banner: { q: [[1156, 70], [1338, 38], [1340, 300], [1156, 302]], u: [0.26, 0.2, 0.74, 0.62] },
-      shelf: [...row([943, 996], 345, 95), ...row([943, 996], 393, 95), ...row([943, 996], 445, 95)],
+      // The shelf niches and the achievement case are on walls seen at an angle: their floors slope
+      // down toward the near side and the niches grow toward it. Each spot is that niche's own floor,
+      // halfway in (measured on t5.webp, 30 Nov 2026), its ppm from the niche's own height, and
+      // turn: 'w' stands the turned cut-outs there (<id>-w.webp, tools/room-bake.py), so every item
+      // faces out of the wall instead of straight at the camera.
+      shelf: [[944, 348, 92], [1000, 346.5, 97], [944, 396, 92], [1000, 397.5, 97], [944, 444, 92], [1000, 446.5, 97]],
       desk: [[205, 482, 120], [598, 459, 105]],
-      case: [...row([1160, 1215, 1271, 1328], 383, 185), ...row([1160, 1215, 1271, 1328], 443, 185), ...row([1160, 1215, 1271, 1328], 503, 185)],
+      case: [[1165, 383.7, 175], [1217, 383.7, 180], [1273, 383.7, 186], [1334, 383.5, 195],
+        [1165, 445.5, 176], [1217, 447.5, 182], [1273, 450, 189], [1334, 451.5, 198],
+        [1165, 507, 175], [1217, 511.6, 183], [1273, 516, 192], [1334, 520, 202]],
+      turn: { shelf: 'w', case: 'w' },
       holo: { x: 740, y: 608, w: 220, h: 300 },
       pet: { sit: [212, 700, 190], hover: [880, 300, 130], roam: [600, 320, 122], desk: [480, 466, 110, 0.3] },
       sign: [[880, 150], [1000, 146], [1000, 290], [880, 292]],
