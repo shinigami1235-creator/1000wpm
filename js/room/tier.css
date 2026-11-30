@@ -96,7 +96,9 @@
 .rv-roam .rv-prop { position: absolute; left: 0; top: 0; width: max-content; animation: rv-hover 3.2s ease-in-out infinite; }
 .rv-roam .rv-prop::after { display: none; }
 .rv-roam .rv-prop img { position: relative; filter: brightness(calc(var(--dim) * 1.12)) saturate(.95) drop-shadow(0 4px 6px rgba(0,0,0,.55)) var(--mf); }
-.rv-roam .blink { position: absolute; left: 0; top: 0; opacity: 0; animation: rv-blinkf 4.3s steps(1) infinite; }
+/* the blink frame lies exactly over the bot (it needs the img in its selector: the rule above
+   would put it back in the flow, a second bot flickering below the first) */
+.rv-roam .rv-prop img.blink { position: absolute; left: 0; top: 0; opacity: 0; animation: rv-blinkf 4.3s steps(1) infinite; }
 @keyframes rv-blinkf { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } 98% { opacity: 0; } }
 /* the koi: a hologram, faces the way it swims */
 .rv-roam.fish { animation-duration: 16s; animation-timing-function: ease-in-out; }
