@@ -144,5 +144,25 @@ function eng(extra = {}) { let t = 0; const me = Combat.create({ now: () => t, r
   a.debug.setCombo(15); b.debug.setCombo(15);
   eq(a.word({ letters: 10 }).amount, 13, 'soft 0.5 at Pulse'); eq(b.word({ letters: 10 }).amount, 15, 'strict at Pulse');
 }
+// party (1 Dec 2026): each player's own rule, and word effects placed on the rules side
+{
+  const G = load([]);
+  const W = 'time year people way day man thing life child world school state family'.split(' ');
+  const words = sd => { const r = G.NetCore.rng(sd); return Array.from({ length: 300 }, () => W[Math.floor(r() * W.length)]); };
+  const players = [{ id: 'me', name: 'me', role: 'striker', rule: 'forgiving', fx: { ids: ['fog', 'mirror', 'vanish', 'scramble'], rate: 1 / 15 } }, { id: 'b', name: 'b', role: 'support' }];
+  const run = G.PartyRules.run({ seed: 'fx', run: 'relay', difficulty: 'normal', players, words: (id, f) => words(id + f), counters: () => ['firewall', 'reboot'] });
+  const bots = new Map(players.map(p => [p.id, G.NetBot.create({ wpm: 70, acc: 0.94, seed: 's' + p.id })]));
+  let t = 0, close = 0, seenPos = new Set();
+  while (!run.result() && t < 300000) {
+    t += 25; run.advance(t); const st = run.state();
+    for (const p of st.players) for (const k of bots.get(p.id).step(t, G.PartyRules.view(st, p.id, run.words(p.id)))) run.input(p.id, k.k, k.t);
+    const me = st.players.find(p => p.id === 'me');
+    for (const f of me.fx) { const k = st.fight + ':' + f.pos; if (!seenPos.has(k)) { seenPos.add(k); if (f.pos - me.idx < 3) close++; } }
+  }
+  const st = run.state(), me = st.players.find(p => p.id === 'me');
+  eq(me.rule, 'forgiving', 'party: the player keeps their rule'); eq(st.players.find(p => p.id === 'b').rule, 'strict', 'party: a bot plays strict');
+  ok(seenPos.size > 5, `party: effects placed (${seenPos.size})`); eq(close, 0, 'party: no effect lands closer than 3 words');
+  ok((run.result() || { players: [] }).players.find(p => p.id === 'me').fxWords > 0, 'party: effect words typed clean hit harder');
+}
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

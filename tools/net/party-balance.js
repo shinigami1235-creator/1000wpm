@@ -2,10 +2,12 @@
 // node tools/net/party-balance.js
 const load = require('./load');
 const G = load([]);
+if (process.env.SOFT) G.Combat.RULE_SOFT.forgiving.party = +process.env.SOFT;
 const W = 'time year people way day man thing woman life child world school state family student group country problem hand part place case week company system program question work government number night point home water room mother area money story fact month lot right study book eye job word business issue side kind head house service friend father power hour game line end member law car city community name president team minute idea kid body information back parent face others level office door health person art war history party result change morning reason research girl guy moment air teacher force education'.split(' ');
 const words = seed => { const r = G.NetCore.rng(seed); return Array.from({ length: 300 }, () => W[Math.floor(r() * W.length)]); };
 function play(runId, diff, seed, team) {
-  const players = team.map((x, i) => ({ id: 'p' + i, name: ['guest', 'flux_dex50', 'kbd_mira42', 'nova_7'][i], role: x[0], wpm: x[1] }));
+  // RULE=forgiving|strict|perfect: every player's combo rule (Combat.RULES); SOFT= tries another Forgiving softening
+  const players = team.map((x, i) => ({ id: 'p' + i, name: ['guest', 'flux_dex50', 'kbd_mira42', 'nova_7'][i], role: x[0], wpm: x[1], rule: process.env.RULE }));
   const run = G.PartyRules.run({ seed, run: runId, difficulty: diff, players, words: (id, f) => words(id + f + seed), counters: () => ['firewall', 'checksum', 'reboot', 'kernel'], foeWords: f => words('foe' + f + seed) });
   const bots = new Map(players.map(p => [p.id, G.NetBot.create({ wpm: p.wpm, acc: 0.94, seed: seed + p.id, guard: 0.82 })]));
   const ev = []; run.on(e => ev.push(e));

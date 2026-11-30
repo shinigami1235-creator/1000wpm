@@ -3,7 +3,9 @@
 // way the world boss does, and reports each finished word. Duels, party runs, bots and
 // the server's replay all use it, so a replayed key log gives the same words.
 //
-//   const ty = NetTypist.create({ stream: () => 'next', extras: () => [{ id, word, kind }] });
+//   const ty = NetTypist.create({ stream: () => 'next', extras: () => [{ id, word, kind }], rule });
+//   rule: the player's combo rule (Combat.RULES); under 'forgiving' a word sent right counts as clean even
+//   after a fixed typo. Duels leave it out (strict).
 //   ty.key(k, t)   k: one character, 'Backspace' or 'CtrlBackspace'
 //                  -> null | { key: true, good } | { submit: { kind, id, word, typed, ok, clean, letters, ms } }
 //   ty.state()     -> { typed, target: { id, word, kind } | null, clean }
@@ -13,7 +15,9 @@
 // A two-word target ("data spike") keeps its space. ok is true when the typed text equals
 // the target word. clean is false once any wrong key was pressed on this word.
 (function (root) {
-  function create({ stream, extras = () => [] }) {
+  function create({ stream, extras = () => [], rule = 'strict' }) {
+    const C = root.Combat;
+    const cleanOf = (c, ok) => (C && C.wordClean ? C.wordClean(rule, c, ok) : c && ok);
     let typed = '', target = null, clean = true, t0 = 0;
     const streamT = () => ({ id: 'stream', word: stream() || '', kind: 'stream' });
 
@@ -37,7 +41,7 @@
       else if (typed === s.word) target = s;
       else if (!target) retarget();
       const tg = target || s;
-      const out = { kind: tg.kind, id: tg.id, word: tg.word, typed, ok: typed === tg.word, clean: clean && typed === tg.word, letters: tg.word.replace(/ /g, '').length, ms: Math.max(1, t - t0) };
+      const out = { kind: tg.kind, id: tg.id, word: tg.word, typed, ok: typed === tg.word, clean: cleanOf(clean, typed === tg.word), raw: clean && typed === tg.word, letters: tg.word.replace(/ /g, '').length, ms: Math.max(1, t - t0) };
       typed = ''; target = null; clean = true;
       return { submit: out };
     }
