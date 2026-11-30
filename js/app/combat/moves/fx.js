@@ -241,7 +241,7 @@
           }
           // the edge (b, the tip) burns white-hot, the inside of the arc stays in the colour
           // a swing arc: the colour deep inside, white-hot along the tip's path, bright enough to bloom
-          const hot = R.flat ? 0.5 : 0, B = R.flat ? 1 : 1.6;
+          const hot = R.flat ? 0.5 : 0, B = R.flat ? 1 : 1.3;
           rCol[c] = (R.col.r * (1 - hot) + hot) * k * B; rCol[c + 1] = (R.col.g * (1 - hot) + hot) * k * B; rCol[c + 2] = (R.col.b * (1 - hot) + hot) * k * B; rCol[c + 3] = k * (R.flat ? 1 : 0.7);
           const e = R.flat ? 0.5 : 0.3, B2 = R.flat ? 1.4 : 2.0;
           rCol[c + 4] = (R.col.r * (1 - e) + e) * k * B2; rCol[c + 5] = (R.col.g * (1 - e) + e) * k * B2; rCol[c + 6] = (R.col.b * (1 - e) + e) * k * B2; rCol[c + 7] = Math.min(1, k);
@@ -456,8 +456,8 @@
       const n = Math.round((q ? 14 : 7) * (0.6 + power));
       for (let i = 0; i < n; i++) spark(p, i % 3 === 0 ? WHITE : col, 5 + power * 4, 0.05, 0.4 + power * 0.1, dir, kind === 'pierce' ? 0.5 : 1.1);
       if (col2) for (let i = 0; i < n; i++) spark(p, col2, 5 + power * 4, 0.05, 0.45, dir ? tmp.copy(dir).negate() : null, 1.1);
-      dot(p, WHITE, 0.7 + power * 0.5, 0.08, 0.8);
-      dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 1.4 + power * 1.0, 0.2, 0.7);
+      dot(p, WHITE, 0.5 + power * 0.35, 0.07, 0.8);
+      dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 0.9 + power * 0.6, 0.16, 0.7);
       if (camera) ring(p, tmp.subVectors(camera.position, p), col2 ? WHITE : col, 0.5 + power * 0.7, 0.16);
       if (kind === 'blunt' || power > 1.2) ring(tmp2.copy(p).setY(o.floor || 0).add(tmp.set(0, 0.06, 0)), tmp.set(0, 1, 0), col, 2.6 + power * 1.4, 0.45);
     }

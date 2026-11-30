@@ -878,7 +878,7 @@ window.BotFighter = (() => {
     function compute(dt) {
       zero(); face = '';
       // Combat.Moves' pose (js/app/combat/moves.js): its right is this group's -x
-      if (ext) { P.x -= ext.side; P.y += ext.up; P.z += ext.fwd; P.rx += ext.pitch; P.rz += ext.roll; P.ry += ext.yaw; P.spinZ += ext.spin; P.sy += ext.sq; P.sx -= ext.sq * 0.5; P.glow += ext.glow * 0.45; P.flash += ext.flash * 0.35; P.shield += ext.shield; if (ext.glow < -0.5) face = 'hurt'; }
+      if (ext) { P.x -= ext.side; P.y += ext.up; P.z += ext.fwd; P.rx += ext.pitch; P.rz += ext.roll; P.ry += ext.yaw; P.spinZ += ext.spin; P.sy += ext.sq; P.sx -= ext.sq * 0.5; P.glow += ext.glow * 0.3; P.flash += ext.flash * 0.25; P.shield += ext.shield; if (ext.glow < -0.5) face = 'hurt'; }
       // the stance: how far in and how wide it circles, from the live wpm; idle drifts back home
       const idle = t - lastKey > 2;
       stance = idle ? 0 : stanceOf(wpm);

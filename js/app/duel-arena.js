@@ -27,7 +27,7 @@ window.DuelArena = (() => {
     const hex2 = c => '#' + c.getHexString();
 
     scene.background = C('#03070a');
-    scene.fog = new THREE.FogExp2('#04090c', 0.021);
+    scene.fog = new THREE.FogExp2('#04090c', o.crisp ? 0.014 : 0.021);   // crisp (Clash): less haze between you and the fight
 
     // ---------- the stage floor: dark panels, seams, a hex field, the lit centre mark ----------
     const fcv = document.createElement('canvas'); fcv.width = fcv.height = lite ? 512 : 1024;
@@ -130,8 +130,8 @@ window.DuelArena = (() => {
       // the lit seam round the pedestal's side
       const seam = new THREE.Mesh(own(new THREE.CylinderGeometry(2.62, 2.62, 0.035, 6, 1, true)), own(new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.3), toneMapped: false })));
       seam.position.y = 0.04; seam.rotation.y = Math.PI / 6; g.add(seam);
-      const pool = decal(9, col, 0.32, 0.015); pool.position.x = p.x; pool.position.z = p.z;
-      const hot = decal(4.6, C('#ffffff'), 0.1, 0.158); hot.position.x = p.x; hot.position.z = p.z;
+      const pool = decal(9, col, o.crisp ? 0.14 : 0.32, 0.015); pool.position.x = p.x; pool.position.z = p.z;
+      const hot = decal(4.6, C('#ffffff'), o.crisp ? 0.04 : 0.1, 0.158); hot.position.x = p.x; hot.position.z = p.z;
       return { g, edge, seam, pool, hot, col, k: 0 };
     });
 
@@ -348,7 +348,7 @@ window.DuelArena = (() => {
     const dust = new THREE.Points(dGeo, own(new THREE.PointsMaterial({ map: glow, color: C('#cfe3e8', 0.9), size: 0.12, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })));
     dust.frustumCulled = false; root.add(dust);
     const haze = [];
-    const hazeGeo = own(new THREE.PlaneGeometry(18, 6)), hazeMat = own(new THREE.MeshBasicMaterial({ map: glow, color: C('#6f8f99', 0.35), transparent: true, opacity: 0.22, depthWrite: false, fog: false }));
+    const hazeGeo = own(new THREE.PlaneGeometry(18, 6)), hazeMat = own(new THREE.MeshBasicMaterial({ map: glow, color: C('#6f8f99', 0.35), transparent: true, opacity: o.crisp ? 0.08 : 0.22, depthWrite: false, fog: false }));
     for (let k = 0; k < (lite ? 3 : 5); k++) {
       const a = k / (lite ? 3 : 5) * Math.PI * 2 + rnd(0, 0.6), r = rnd(20, 22);
       const m = new THREE.Mesh(hazeGeo, hazeMat);
@@ -370,7 +370,7 @@ window.DuelArena = (() => {
         const h = Math.min(1, hypeT[i]);
         crowdHype.value.setComponent(i, h * h);
         const P = pads[i]; P.k = Math.max(0, P.k - dt * 2);
-        P.pool.material.opacity = 0.3 + P.k * 0.4 + Math.sin(t * 2 + i) * 0.03;
+        P.pool.material.opacity = (o.crisp ? 0.12 : 0.3) + P.k * 0.4 + Math.sin(t * 2 + i) * 0.03;
         P.edge.material.color.copy(P.col).multiplyScalar(1.4 + P.k * 2.2);
         spots[i].s.intensity = spots[i].base * (1 + P.k * 0.8);
         if (bannerFade[i] !== (h > 0.05 ? 1 : 0)) { bannerFade[i] = h > 0.05 ? 1 : 0; if (!bannerFade[i]) drawBanner(i, 0); }

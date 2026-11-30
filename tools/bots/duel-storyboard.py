@@ -29,8 +29,8 @@ HELP = r"""() => { window.SB = (() => {
 })(); }"""
 # Each shot: a name and an async JS body using SB. The camera's home side is camAz (pi/2: from +z, the start view).
 SHOTS = [
-  ('circle', """SB.place(0.55, 0, 0.5, 6.2); await SB.cam(Math.PI / 2 + 0.1, 30);
-     SB.kit().orbit(1.1); SB.kit().stage.om = 1.1; await SB.step(30); SB.kit().play(0, 'dash', { at: 0.3 }); await SB.step(10);"""),
+  ('circle', """SB.place(-0.7, 0, 0.5, 7.0); await SB.cam(Math.PI / 2, 10);
+     SB.kit().orbit(1.6); SB.kit().stage.om = 1.6; await SB.step(34); await SB.cam(SB.kit().stage.th + Math.PI / 2, 1);"""),
   ('combo1_slash', """SB.place(0.1, 0, 0, 6.0); await SB.cam(Math.PI / 2, 30);
      SB.strike(0, 'slash', 0.34, 0.6); await SB.until(0, 1.06);"""),
   ('combo2_backslash', """SB.place(0.1, 0, 0, 6.0); await SB.cam(Math.PI / 2, 30);

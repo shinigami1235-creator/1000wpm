@@ -132,7 +132,10 @@ window.DuelScene = (() => {
     const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 120);
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.45, 0.86);
+    // Clash with the kit is drawn crisp (Gid, 1 Dec 2026: "the glow around kinda removes the crisp clean look... I prefer
+    // crisper, more contrast colors"): a lighter bloom that only catches true light sources
+    const CRISP = !!opts.moves, BLOOM = CRISP ? 0.32 : 0.7;
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM, CRISP ? 0.3 : 0.45, CRISP ? 0.93 : 0.86);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
 
@@ -143,7 +146,7 @@ window.DuelScene = (() => {
     const sideCol = i => C(opts.sides[i].color || (i ? '#f29d30' : Theme.hex('accent')));
     let arena = null;
     if (window.DuelArena) {
-      try { arena = DuelArena.build(THREE, scene, { cols: [0, 1].map(i => '#' + sideCol(i).getHexString()), names: opts.sides.map(x => x.name || ''), pos: POS, lite: phone, farScale: FAR, pixelHeight: () => renderer.domElement.height }); }
+      try { arena = DuelArena.build(THREE, scene, { cols: [0, 1].map(i => '#' + sideCol(i).getHexString()), names: opts.sides.map(x => x.name || ''), pos: POS, lite: phone, crisp: !!opts.moves, farScale: FAR, pixelHeight: () => renderer.domElement.height }); }
       catch (e) { console.warn('Duel arena', e); arena = null; }
     }
     // the far set (arena layer 1) is drawn at FAR of the canvas size into a picture that becomes the
@@ -2394,7 +2397,7 @@ window.DuelScene = (() => {
       for (let i = 0; i < 2; i++) top = Math.max(top, fh[i].y);
       const depth = Math.abs((fp[0].x - fp[1].x) * dx + (fp[0].z - fp[1].z) * dz);
       const x0 = s0 - 2.6, x1 = s1 + 2.6, sc = (x0 + x1) / 2;
-      const lift = Math.max(0, top - 4.4), rise = Math.min(1, depth / 6) * 2.4;
+      const lift = Math.max(0, top - 4.4), rise = Math.min(1, depth / 5) * 3.2;
       const D = Math.min(30, fitD(x1 - x0, 6.4 + lift * 1.1 + rise * 0.5, GFOV) + 1.4 + depth * 0.35);
       const bx = mx + rx * sc, bz = mz + rz * sc;
       out.pos.set(bx + dx * D, 3.1 + D * 0.06 + lift * 0.35 + rise, bz + dz * D);
@@ -2735,7 +2738,7 @@ window.DuelScene = (() => {
       if (fx) fx.update(dt);
       if (sx) sx.update(dt);
       // a Showdown spell on screen: the bloom eases off a little so its colours stay crisp instead of hazing to white
-      if (sx) { const bk = sx.busy() ? 0.48 : 0.7; if (Math.abs(bloom.strength - bk) > 0.005) bloom.strength += (bk - bloom.strength) * Math.min(1, creal * 6); }
+      if (sx) { const bk = sx.busy() ? Math.min(0.48, BLOOM) : BLOOM; if (Math.abs(bloom.strength - bk) > 0.005) bloom.strength += (bk - bloom.strength) * Math.min(1, creal * 6); }
       drawFar();
       composer.render();
       // the impact frame shows for two drawn frames, then the arena's own colours come back
