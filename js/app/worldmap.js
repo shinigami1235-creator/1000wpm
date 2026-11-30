@@ -421,7 +421,7 @@ window.WorldMap = (() => {
       let extra = '';
       if (id === 'boss') {
         const b = Activity.boss(), r = regionNow();
-        extra = `<p class="hm-where">Syntax Error surfaced over ${e(r.name)}${b && !day ? `. ${Math.round(b.hp / b.max * 100)}% health left` : ''}.</p>`;
+        extra = `<p class="hm-where">Syntax Error is over ${e(r.name)}${b && !day ? `. ${Math.round(b.hp / b.max * 100)}% health left` : ''}.</p>`;
       }
       card.innerHTML = `<b>${e(m.name)}</b><p class="hm-desc">${e(m.desc)}</p>${extra}
         ${mine ? `<p class="hm-mine">${e(mine)}</p>` : ''}<a class="hm-go-link" href="${m.href}">Go</a>`;
@@ -641,7 +641,7 @@ window.WorldMap = (() => {
         const text = `Syntax Error defeated by ${UI.fmt(d.players)} players`;
         flashBanner(text); feed(text);
       }));
-      unsub.push(Activity.on('respawn', r => { if (day) return; placeMissions(); feed(`Syntax Error surfaced over ${e(r.region.name)}`); }));
+      unsub.push(Activity.on('respawn', r => { if (day) return; placeMissions(); feed(`Syntax Error appeared over ${e(r.region.name)}`); }));
       unsub.push(Activity.on('milestone', m => {
         if (day) return;
         paintLit(); feed(nodeLine(m.node));
