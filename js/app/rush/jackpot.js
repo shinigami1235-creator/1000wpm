@@ -327,7 +327,8 @@ window.RushJackpot = (() => {
     let fast = 1;
 
     // the floor point just in front of it, and the way to you
-    const front = (d, out) => { root.getWorldPosition(out); out.y = 0.05; out.z += d; return out; };
+    // a floor point d in front of it (it turns to face your bot: js/app/rush/brawl.js)
+    const front = (d, out) => { root.getWorldPosition(out); out.y = 0.05; out.x += Math.sin(root.rotation.y) * d; out.z += Math.cos(root.rotation.y) * d; return out; };
     const youFloor = out => out.set(you.x, 0.05, you.z);
     const trayWorld = out => { lip.updateWorldMatrix(true, false); return lip.localToWorld(out.set(0, 0.1, 0.5)); };
     const leverBall = out => { ball.updateWorldMatrix(true, false); return ball.getWorldPosition(out); };
@@ -588,9 +589,13 @@ window.RushJackpot = (() => {
       const reel = Math.max(s.reel || 0, s.stun ? 0.3 : 0);
       tgt.bodyRx -= 0.12 * flinch + 0.18 * reel; tgt.crouch += 0.25 * flinch;
       // locomotion: the arena sways it about; it shuffles its feet in time with how fast it goes
-      const vx = (root.position.x - (flags.lx ?? root.position.x)) / Math.max(1e-3, dt); flags.lx = root.position.x;
-      flags.walk = (flags.walk || 0) + Math.abs(vx) * dt * 2.2;
-      const stepK = clamp(Math.abs(vx) / 0.8, 0, 1);
+      // RushBrawl walks it round the arena: the speed sets the stride, the sideways part rolls the body
+      const vxw = (root.position.x - (flags.lx ?? root.position.x)) / Math.max(1e-3, dt), vzw = (root.position.z - (flags.lz ?? root.position.z)) / Math.max(1e-3, dt);
+      flags.lx = root.position.x; flags.lz = root.position.z;
+      const air = root.position.y > 0.05, spd = air ? 0 : Math.min(6, Math.hypot(vxw, vzw));
+      const vx = air ? 0 : clamp(vxw * Math.cos(root.rotation.y) - vzw * Math.sin(root.rotation.y), -6, 6);
+      flags.walk = (flags.walk || 0) + spd * dt * 2.2;
+      const stepK = clamp(spd / 0.8, 0, 1);
       tgt.bodyRz -= clamp(vx * 0.05, -0.08, 0.08);
       // springs
       for (const k in P) {
@@ -756,6 +761,8 @@ window.RushJackpot = (() => {
     const occA = { c: new V(), r: 2.8 }, occB = { c: new V(), r: 2.2 }, occL = [occA, occB];
     const T = {
       id: 'jackpot', anim, windup, strike, cancel, sig, stage, enter, die, hit,
+      // a quick jab between attacks (RushBrawl): the pop-up gesture without the pop-up
+      swipe() { if (mode === 'idle') sigT = 0; },
       mode: () => mode, attack: () => atkId,
       // the cabinet and the marquee as two spheres the camera keeps out of
       occ() { body.updateWorldMatrix(true, false); body.localToWorld(occA.c.set(0, 2.7, 0)); neck.updateWorldMatrix(true, false); neck.localToWorld(occB.c.set(0, 1.0, 0.1)); const k = root.scale.y; occA.r = 3.3 * k; occB.r = 2.6 * k; return occL; },

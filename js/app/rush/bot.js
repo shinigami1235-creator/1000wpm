@@ -30,7 +30,7 @@ window.RushBot = (() => {
     const HOV = BotKit.HOVER * SC;
     const pos = new V(), vel = new V(), post = new V(), base = new V(), tmp = new V(), tmp2 = new V(), knock = new V(), knockV = new V();
     let started = false, nextDart = 0, braced = false, runAt = -9, runK = 0, side = -1, yaw = 0, bank = 0, last = 0, ko = false, won = false;
-    let homeAt = new V(0, 1.1, 8.6), ang = -0.32, alt = 0.5, flitT = 0, pinned = null;
+    let homeAt = new V(0, 1.1, 8.6), ang = -0.32, alt = 0.5, flitT = 0, pinned = null, driven = false;
     // the post on the arc: angle a from the boss toward you (0 is straight at the camera's side), radius r, height y
     function postAt(c, a, r, y, out) {
       const bx = c.boss.x, bz = c.boss.z;
@@ -61,6 +61,8 @@ window.RushBot = (() => {
       // a blow lands: thrown back away from the boss and up, sparks are the scene's
       hit(power = 1, from) {
         if (ko) return;
+        // driven by the fight choreography (js/app/rush/brawl.js): the knockback is the kit's; only the body's flash here
+        if (driven) { tmp.copy(pos).sub(from || base).setY(0); f.hit(tmp2.set(0, 0, -1), Math.min(1.5, power)); return; }
         // thrown back from the boss, up, and off to the left (the camera sits back and to the right of it,
         // so a blow never throws the bot into the lens)
         tmp.copy(pos).sub(from || base).setY(0); if (tmp.lengthSq() < 1e-4) tmp.set(0, 0, 1); tmp.normalize();
@@ -77,12 +79,16 @@ window.RushBot = (() => {
       reset() { ko = false; won = false; braced = false; f.rise(); f.clear(); started = false; },
       muzzle: out => f.muzzle(out),
       pin(p) { pinned = p || null; },   // tests: hold a post [angle, share of the reach, height]
+      // RushBrawl places the group itself (Combat.Moves): update() then only runs the body and reports where it is
+      drive(on) { driven = !!on; },
+      get driven() { return driven; },
       aim: out => f.bot.body.getWorldPosition(out),
       update, dispose() { scene.remove(g); f.dispose(); },
     };
 
     function update(t, dt, c) {
       last = t; dt = clamp(dt || 0, 0, 0.1);
+      if (driven) { pos.copy(g.position); f.update(dt); f.bot.body.getWorldPosition(api.at); return; }
       base.copy(c.boss);
       if (!started) { started = true; pick(c); pos.copy(post); vel.set(0, 0, 0); nextDart = t + rnd(2.5, 4); }
       // a new post now and then, only when nothing is about to land on you

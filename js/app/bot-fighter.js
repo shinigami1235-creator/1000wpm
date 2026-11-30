@@ -25,6 +25,8 @@
 //                        the signature parts flared, a strain at the top); boost(0) lets it go
 //   f.pose(name, u)      a frozen frame for stills: 'ready' | 'charge' | 'attack' | 'combo' | 'dodge' | 'block' | 'typo' | 'spell' | 'ko'
 //                        | 'move:<name>' | 'hurt:<name>' (the duel's choreography, MOVES and HURTS below)
+//   f.extra(P)           a pose added on top every frame (Combat.Moves' channels: side, up, fwd, pitch, roll, yaw, spin,
+//                        sq, glow, flash, shield); extra(null) stops it
 //   f.move(name, o) / f.hurt(name, o) / f.motion()   the duel's moves and reactions; create(..., { roam: true })
 //                        leaves the stance's place in the arena to the scene (Duel moves both bots round the stage)
 //
@@ -830,7 +832,7 @@ window.BotFighter = (() => {
     const rimG = own(new THREE.TorusGeometry(Math.sin(1.05), 0.03, 6, 48)); rimG.translate(0, 0, Math.cos(1.05));
     const hexIn = new THREE.Mesh(rimG, own(add(fxc, 2.6, 0.95)));
     shield.add(hexFill, hexEdge, hexIn);
-    let face = '', strafe = 0, hurtNow = null;
+    let face = '', strafe = 0, hurtNow = null, ext = null;
     const mot = { move: '', mu: 0, reach: 0, lane: 0, hurt: '', hu: 0, push: 0, side: 1 };
 
     const start = (kind, extra = {}) => { act = { kind, at: t, len: LEN[kind] || 0.3, ...extra }; };
@@ -866,6 +868,7 @@ window.BotFighter = (() => {
       },
       hurt(name, o = {}) { const H = HURTS[name]; if (!H || koAt != null) return; hurtNow = { name, H, at: t, len: o.len || H.len, k: o.k == null ? 1 : o.k, side: o.side || 1 }; },
       motion() { return mot; },
+      extra(P2) { ext = P2 || null; },
       setWpm(w) { wpm = w || 0; },
       get stance() { return stance; },
       update, pose, muzzle: out => bot.body.localToWorld(out.set(0, 0, 1.15)),
@@ -874,6 +877,8 @@ window.BotFighter = (() => {
 
     function compute(dt) {
       zero(); face = '';
+      // Combat.Moves' pose (js/app/combat/moves.js): its right is this group's -x
+      if (ext) { P.x -= ext.side; P.y += ext.up; P.z += ext.fwd; P.rx += ext.pitch; P.rz += ext.roll; P.ry += ext.yaw; P.spinZ += ext.spin; P.sy += ext.sq; P.sx -= ext.sq * 0.5; P.glow += ext.glow * 0.3; P.flash += ext.flash * 0.25; P.shield += ext.shield; if (ext.glow < -0.5) face = 'hurt'; }
       // the stance: how far in and how wide it circles, from the live wpm; idle drifts back home
       const idle = t - lastKey > 2;
       stance = idle ? 0 : stanceOf(wpm);

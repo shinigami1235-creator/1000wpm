@@ -30,7 +30,10 @@ window.RushTitans = (() => {
     const fist = (k, out) => at('hand' + k, 0, -S.fist * 0.6, 0, out);
     const foot = (k, out) => at('foot' + k, 0, 0, 0.5, out);
     const core = out => { kit.core.updateWorldMatrix(true, false); return kit.core.getWorldPosition(out); };
-    const front = (d, out) => out.set(root.position.x, 0.05, root.position.z + d * 0.1);   // a floor point d tenths of a unit in front of it
+    // a floor point d tenths of a unit in front of it (it turns to face your bot: js/app/rush/brawl.js)
+    const front = (d, out) => out.set(root.position.x + Math.sin(root.rotation.y) * d * 0.1, 0.05, root.position.z + Math.cos(root.rotation.y) * d * 0.1);
+    // a direction in its own frame (x to its left as you face it, z toward you) turned to where it faces
+    const loc = (x, y, z, out = v3) => { const c0 = Math.cos(root.rotation.y), s0 = Math.sin(root.rotation.y); return out.set(x * c0 + z * s0, y, -x * s0 + z * c0); };
     const bladeTip = (out, k = 9.1) => { const bl = kit.blade; if (!bl) return fist('R', out); bl.updateWorldMatrix(true, false); return bl.localToWorld(out.set(0, k, 0)); };
     const tailTip = out => { const t = kit.tail; if (!t || !t.children.length) return core(out); const m = t.children[t.children.length - 1]; m.updateWorldMatrix(true, false); return m.getWorldPosition(out); };
     const youFloor = out => out.set(you.x, 0.05, you.z);
@@ -105,15 +108,15 @@ window.RushTitans = (() => {
         fists: { tele: ['ring'], lunge: 0.4, charge: k => { charge(fist('L', v1), k); charge(fist('R', v2), k); },
           hit: L => { front(26, v1); quake(v1, 1.25); later(0.06, () => { front(26, v1); tfx.ring(v1, 1, 9, 0.8, col, { k: 1.4 }); }); }, snd: ['siegeCharge', 'siegeSlam'] },
         hook: { tele: ['fan', 0.85], lunge: 0.3, trail: 'handR', charge: k => charge(fist('R', v1), k),
-          hit: L => { fist('R', v1); tfx.burst(v1, 26, { col, speed: 10, dir: v3.set(-1, 0.2, 0.6), spread: 0.6, life: 0.5 }); tfx.debris(v1.setY(1), 6, { col, speed: 8, dir: v3.set(-1, 0.4, 0.8) }); J.shake(0.6); J.stop(60); }, snd: ['siegeCharge', 'swing'] },
+          hit: L => { fist('R', v1); tfx.burst(v1, 26, { col, speed: 10, dir: loc(-1, 0.2, 0.6), spread: 0.6, life: 0.5 }); tfx.debris(v1.setY(1), 6, { col, speed: 8, dir: loc(-1, 0.4, 0.8) }); J.shake(0.6); J.stop(60); }, snd: ['siegeCharge', 'swing'] },
         stomp: { tele: ['lane', 1.1], lunge: 0.1, charge: k => charge(foot('R', v1), k),
           hit: L => { foot('R', v1); quake(v1, 0.85); const a = v1.clone(); for (let i = 1; i <= 6; i++) later(i * 0.05, () => { v2.lerpVectors(a, youFloor(v3), i / 6.5); tfx.debris(v2, 3, { col, speed: 6, up: 5, size: 0.3 }); tfx.burst(v2, 3, { kind: 'dust', col: '#8a8f96', speed: 2.5, size: 1.3, life: 1 }); tfx.burst(v2, 6, { col, speed: 6, up: 4, life: 0.4 }); }); }, snd: ['stompCharge', 'quake'] },
       },
       warden: {
         bash: { tele: ['lane', 1.3], lunge: 2.4, charge: k => { at('foreL', -2.1, -2.4, 0.15, v1); charge(v1, k, CYAN); },
-          hit: L => { at('foreL', -2.1, -2.4, 0.15, v1); tfx.ring(v1, 0.3, 3.5, 0.4, col, { tilt: Math.PI / 2, y: v1.y, k: 2.4 }); tfx.burst(v1, 30, { col, speed: 9, dir: v3.set(0, 0.2, 1), spread: 0.8, life: 0.45 }); tfx.flash(v1, col, 1); J.shake(0.7); J.stop(80); }, snd: ['shieldCharge', 'shieldBash'] },
+          hit: L => { at('foreL', -2.1, -2.4, 0.15, v1); tfx.ring(v1, 0.3, 3.5, 0.4, col, { tilt: Math.PI / 2, y: v1.y, k: 2.4 }); tfx.burst(v1, 30, { col, speed: 9, dir: loc(0, 0.2, 1), spread: 0.8, life: 0.45 }); tfx.flash(v1, col, 1); J.shake(0.7); J.stop(80); }, snd: ['shieldCharge', 'shieldBash'] },
         sweep: { tele: ['fan', 1.0], lunge: 0.6, trail: 'blade', charge: k => charge(bladeTip(v1, 7), k),
-          hit: L => { bladeTip(v1, 6); tfx.burst(v1, 30, { col, speed: 10, dir: v3.set(-1, 0, 0.4), spread: 0.4, life: 0.5 }); front(30, v2); tfx.ring(v2, 1, 7, 0.45, col, { k: 1.8 }); J.shake(0.5); J.stop(60); }, snd: ['bladeCharge', 'bladeSweep'] },
+          hit: L => { bladeTip(v1, 6); tfx.burst(v1, 30, { col, speed: 10, dir: loc(-1, 0, 0.4), spread: 0.4, life: 0.5 }); front(30, v2); tfx.ring(v2, 1, 7, 0.45, col, { k: 1.8 }); J.shake(0.5); J.stop(60); }, snd: ['bladeCharge', 'bladeSweep'] },
         cleave: { tele: ['lane', 0.7], lunge: 0.8, trail: 'blade', charge: k => { charge(bladeTip(v1, 8.5), k); charge(bladeTip(v2, 4), k * 0.7); },
           hit: L => { bladeTip(v1, 8); v1.y = 0.05; quake(v1, 0.9); const a = v1.clone(); for (let i = 1; i <= 7; i++) later(i * 0.045, () => { v2.lerpVectors(a, youFloor(v3), i / 7.5); tfx.burst(v2, 10, { col, speed: 5, up: 7, dir: v3.set(0, 1, 0), spread: 0.25, life: 0.55, size: 0.22 }); tfx.burst(v2, 2, { col: WHITE, speed: 1, size: 1.4, life: 0.2, kind: 'glow', grav: 0 }); }); }, snd: ['bladeCharge', 'cleave'] },
       },
@@ -143,9 +146,9 @@ window.RushTitans = (() => {
       },
       brute: {
         piston: { tele: ['lane', 0.9], lunge: 1.6, trail: 'handR', charge: k => { charge(fist('R', v1), k); if (Math.random() < k * 0.6) tfx.burst(at('foreR', 0, -1, -0.8, v2), 1, { kind: 'steam', col: '#a39d95', speed: 1.5, size: 1.1, life: 0.9, up: 1, alpha: 0.3 }); },
-          hit: L => { fist('R', v1); tfx.ring(v1, 0.3, 4, 0.35, col, { tilt: Math.PI / 2, y: v1.y, k: 2.6 }); tfx.burst(v1, 34, { col, speed: 11, dir: v3.set(0, 0, 1), spread: 0.6, life: 0.5 }); tfx.burst(v1, 10, { kind: 'steam', col: '#aaa49c', speed: 5, size: 1.8, life: 1.2, dir: v3, spread: 0.6, alpha: 0.32 }); tfx.flash(v1, col, 1.2); J.shake(0.75); J.stop(90); }, snd: ['pistonCharge', 'pistonPunch'] },
+          hit: L => { fist('R', v1); tfx.ring(v1, 0.3, 4, 0.35, col, { tilt: Math.PI / 2, y: v1.y, k: 2.6 }); tfx.burst(v1, 34, { col, speed: 11, dir: loc(0, 0, 1), spread: 0.6, life: 0.5 }); tfx.burst(v1, 10, { kind: 'steam', col: '#aaa49c', speed: 5, size: 1.8, life: 1.2, dir: v3, spread: 0.6, alpha: 0.32 }); tfx.flash(v1, col, 1.2); J.shake(0.75); J.stop(90); }, snd: ['pistonCharge', 'pistonPunch'] },
         vent: { tele: ['fan', 0.7], lunge: 0, charge: k => { steamK = 1 + k * 5; kit.heat(k * 0.8); },
-          hit: L => { steamK = 9; at('chest', 0, S.chestH / 2 + 1.6, -S.chestD * 0.3, v1); for (let i = 0; i < 6; i++) later(i * 0.05, () => { v2.copy(v1); tfx.burst(v2, 10, { kind: 'steam', col: '#b3ada5', speed: 12, dir: v3.set(rnd(-0.4, 0.4), 0.15, 1), spread: 0.35, size: 2.2, life: 1.4, grow: 3.6, alpha: 0.32 }); tfx.burst(v2, 10, { col, speed: 10, dir: v3, spread: 0.4, life: 0.5 }); }); J.shake(0.5); }, snd: ['steamBuild', 'steamBlast'] },
+          hit: L => { steamK = 9; at('chest', 0, S.chestH / 2 + 1.6, -S.chestD * 0.3, v1); for (let i = 0; i < 6; i++) later(i * 0.05, () => { v2.copy(v1); tfx.burst(v2, 10, { kind: 'steam', col: '#b3ada5', speed: 12, dir: loc(rnd(-0.4, 0.4), 0.15, 1), spread: 0.35, size: 2.2, life: 1.4, grow: 3.6, alpha: 0.32 }); tfx.burst(v2, 10, { col, speed: 10, dir: v3, spread: 0.4, life: 0.5 }); }); J.shake(0.5); }, snd: ['steamBuild', 'steamBlast'] },
         pound: { tele: ['ring'], lunge: 0.5, charge: k => { charge(fist('L', v1), k); charge(fist('R', v2), k); kit.heat(k); },
           hit: L => { front(24, v1); quake(v1, 1.35); later(0.12, () => tfx.ring(v1, 1, 10, 0.9, col, { k: 1.5 })); }, snd: ['siegeCharge', 'pound'] },
       },
@@ -158,7 +161,7 @@ window.RushTitans = (() => {
 
     // ---------- state ----------
     let mode = 'idle', atk = null, atkId = '', strikeT = -1, landed = false, hitDone = false, windMs = 1, windK = 0;
-    let sigT = -1, roarT = -1, enterT = -1, dieT = -1, lastTrail = null, preview = null, wobble = 0;
+    let sigT = -1, roarT = -1, enterT = -1, dieT = -1, lastTrail = null, preview = null, wobble = 0, swT = -1, swAtk = '';
     const lungeV = { z: 0 };
 
     // anything the fight does ends an entrance that is still running (on a slow device it can outlast the count)
@@ -182,6 +185,8 @@ window.RushTitans = (() => {
       }
     }
     function sig() { sigT = 0; }
+    // a quick jab between attacks (RushBrawl, when your bot hangs close): a third of an attack, no telegraph, no hit
+    function swipe() { if (mode !== 'idle' || swT >= 0) return; const k = Object.keys(ATK); if (!k.length) return; swAtk = k[Math.floor(Math.random() * k.length)]; swT = 0; }
     // the wind-up stopped without a strike (its own move took over): drop the telegraph
     function cancel() { if (mode === 'wind') { mode = 'idle'; tfx.teleOff(0); kit.charge(0); } }
     function stage() { roarT = 0; sfx('titanRoar'); }
@@ -251,7 +256,7 @@ window.RushTitans = (() => {
         mover.position.z = -26 * (1 - ease(k)) / scaleOf();
         mover.position.y = k < 1 ? Math.abs(Math.sin(e * 14)) * 0.5 : 0;
         if (k < 1) { L.push(['pistonWind', 0.5 + 0.3 * Math.sin(e * 14)]); if (Math.random() < 0.5) { foot(Math.random() < 0.5 ? 'L' : 'R', v1); tfx.burst(v1.setY(0.1), 2, { kind: 'dust', col: '#8a8178', speed: 2, size: 1.2, life: 0.9 }); } if (!flags.s1) { flags.s1 = true; sfx('charge'); } }
-        else { if (!flags.skid) { flags.skid = true; front(6, v1); tfx.debris(v1, 12, { col, speed: 7, dir: v3.set(0, 0.4, 1), up: 3 }); tfx.burst(v1, 12, { kind: 'dust', col: '#8a8178', speed: 4, size: 1.8, life: 1.2 }); J.shake(0.7); sfx('quake'); steamK = 8; } L.push(['ventStrike', Math.sin(clamp((e - run) / 1.3, 0, 1) * Math.PI)]); }
+        else { if (!flags.skid) { flags.skid = true; front(6, v1); tfx.debris(v1, 12, { col, speed: 7, dir: loc(0, 0.4, 1), up: 3 }); tfx.burst(v1, 12, { kind: 'dust', col: '#8a8178', speed: 4, size: 1.8, life: 1.2 }); J.shake(0.7); sfx('quake'); steamK = 8; } L.push(['ventStrike', Math.sin(clamp((e - run) / 1.3, 0, 1) * Math.PI)]); }
       }
       if (e > (ENTER[id] || 2.4) - 0.9 && !flags.roar && id !== 'king') { flags.roar = true; sfx('titanRoar'); }
       return L;
@@ -325,7 +330,7 @@ window.RushTitans = (() => {
     // settles instead of stopping dead; the idle breathes, looks round and shifts its weight; and its feet stay
     // where they stand while the arena sways it about, stepping (thud, dust) when they're left too far
     // behind, instead of sliding. window.__titanStiff turns it off (before/after review).
-    const LIVE = id === 'siege' && !window.__titanStiff;
+    const LIVE = /^(siege|warden|half|brute|king|colossus)$/.test(id) && !window.__titanStiff;
     // bone: [speed (rad/s), damping ratio]; lower damping overshoots more
     const SPR = { spine: [10, 0.62], chest: [11, 0.55], neck: [8.5, 0.6], head: [7.5, 0.5], armL: [14, 0.5], armR: [14, 0.5], foreL: [12, 0.45], foreR: [12, 0.45], handL: [10, 0.45], handR: [10, 0.45] };
     const spr = {};
@@ -346,8 +351,9 @@ window.RushTitans = (() => {
     const lastRoot = new V(), rootVel = new V(), body = new V();
     let stepClock = 0;
     const smoothU = x => { x = clamp(x, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
+    const sm2 = smooth;
     function plantLegs(dt, life) {
-      if (!S.legs) return;
+      if (!S.legs || id === 'king') return;
       const sc = scaleOf(), Lg = S.legs.thigh + S.legs.shin;
       // where the body stands: the root plus the titan's own lunges (mover), so a lunge steps too
       mover.updateWorldMatrix(true, false); mover.getWorldPosition(body);
@@ -502,6 +508,15 @@ window.RushTitans = (() => {
           if (g) L.push([g[0], wv * 0.65], [g[1], sv * 0.6]);
           if (sigT > 0.9) sigT = -1;
         } else if (sigT >= 0) { sigT += dt; const g = SIGP[id]; const k = Math.sin(clamp(sigT / 0.6, 0, 1) * Math.PI); if (g) L.push([g[0], k * 0.6], [g[1], k * clamp((sigT - 0.2) / 0.2, 0, 1) * 0.5]); if (sigT > 0.6) sigT = -1; }
+        if (swT >= 0) {
+          // draws back for 0.18 s, snaps through to half the strike in 0.08 s, eases home over 0.45 s
+          swT += dt; const w = ATK[swAtk];
+          const wv = sm2(swT / 0.18) * (1 - smoothU((swT - 0.2) / 0.4)), sv = ease((swT - 0.18) / 0.08) * (1 - smoothU((swT - 0.3) / 0.45));
+          if (w) L.push([w[0], wv * 0.45], [w[1], sv * 0.55]);
+          if (swT > 0.18 && swT < 0.34) { const tr = atk && atk.trail ? atk.trail : 'handR'; if (tr === 'blade') { bladeTip(v1, 9); bladeTip(v2, 3.5); } else { fist('R', v1); v2.copy(v1); v2.y += S.fist * 0.6 * scaleOf(); } tfx.trail(1, v1, v2, col, true); }
+          else if (swT >= 0.34) tfx.trail(1, v1, v2, col, false);
+          if (swT > 0.8 || mode !== 'idle') { swT = -1; tfx.trail(1, v1, v2, col, false); }
+        }
         if (roarT >= 0 && LIVE) {
           // the roar: rears back fast, holds it shaking, then sags out of it
           roarT += dt; const k = ease(roarT / 0.3) * (1 - smoothU((roarT - 1.05) / 0.6));
@@ -531,7 +546,7 @@ window.RushTitans = (() => {
     }
 
     return {
-      anim, windup, strike, cancel, sig, stage, enter, die,
+      anim, windup, strike, cancel, sig, swipe, stage, enter, die, bare,
       id, mode: () => mode, attack: () => atkId,
       preview(list) { preview = list || null; },
       dispose() { clipOff(); bareT = 0; stepBare(0); for (const l of loose) { if (l.m.parent) l.m.parent.remove(l.m); } },

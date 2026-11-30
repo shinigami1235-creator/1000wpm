@@ -56,7 +56,7 @@ window.RushScene = (() => {
     };
     for (const n of ['windup', 'windupEnd', 'slam', 'stun', 'enrage', 'gifts', 'giftGone', 'packet', 'returnShot', 'packetHit',
       'speakers', 'speakerOff', 'moveEnd', 'heat', 'cast', 'fizzle', 'aura', 'fxEvent', 'react', 'hurt', 'defeat', 'pause',
-      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment']) ctl[n] = (...a) => call(n, ...a);
+      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'brawl', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment']) ctl[n] = (...a) => call(n, ...a);
     return ctl;
   }
 
@@ -794,7 +794,9 @@ window.RushScene = (() => {
     // ---------- post: bloom in WebGL; tint, dim, vignette and glitch in a CSS layer over the canvas ----------
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), calm ? 0.5 : 0.6, 0.35, 0.3);
+    // crisp, not foggy (Gid, 1 Dec 2026: "the glow around kinda removes the crisp clean look"): the bloom only
+    // catches true light sources (threshold 0.8), tight and light
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), calm ? 0.45 : 0.55, 0.3, 0.8);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const vfx = document.createElement('div');
@@ -851,6 +853,21 @@ window.RushScene = (() => {
       base: out => out.set(fig ? fig.root.position.x : 0, 0, (fig ? fig.root.position.z : 0) + 1),
       react: (k, p, x) => react(k, p, x),
     };
+    // ---------- the fight choreography (js/app/rush/brawl.js): both fighters move round the arena ----------
+    // window.__rushNoMoves leaves it out (the fight as it was, for before/after checks)
+    const brawl = bot && window.RushBrawl && window.Combat && Combat.Moves && !window.__rushNoMoves ? (() => {
+      try {
+        const msfx = Combat.MovesSfx && window.BossAudio ? Combat.MovesSfx.create({ ctx: () => BossAudio.out().ac, out: () => BossAudio.out().bus, vol: 0.7, on: () => BossAudio.on }) : null;
+        const b2 = RushBrawl.create({ THREE, scene, camera, tfx, juice, reduce, msfx, sfx: (n, a) => opts.sfx && opts.sfx(n, a), coreWorld,
+          botColor: bot && bot.f && bot.f.colour ? '#' + new THREE.Color(bot.f.colour).getHexString() : '#8cff58',
+          pixelHeight: () => renderer.domElement.height,
+          swipe: () => { atkT = Math.max(atkT, 0.5); },
+          leanBlow: left => { atkT = Math.min(1, 0.5 + left * 1.8); } });
+        b2.attach(bot);
+        return b2.active() ? b2 : null;
+      } catch (e) { console.warn('rush brawl', e); return null; }
+    })() : null;
+    const BP = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, sq: 0, thin: 0 };
 
     // ---------- camera ----------
     const camLook = new V(0, 4.3, 0);
@@ -926,7 +943,9 @@ window.RushScene = (() => {
       gB.normalize();   // from the boss toward the bot; the camera's right is (z, -x)
       // further back for a taller boss, so its head always fits
       const k = Math.max(1, H / 7.8);
-      o.pos.copy(botS).addScaledVector(gB, GAME.back * k);
+      // far enough back to fit the whole boss when it comes close (RushBrawl walks it in on your bot)
+      const gap = Math.hypot(botS.x - gA.x, botS.z - gA.z), need = brawl ? fitD(H, 0.7, GAME.fov) - gap : 0;
+      o.pos.copy(botS).addScaledVector(gB, Math.max(GAME.back * k, need));
       o.pos.x += gB.z * GAME.side * k; o.pos.z -= gB.x * GAME.side * k;
       o.pos.y = GAME.y + 0.04 * H;
       // never let the bot (knocked about, or darting) come closer than 4.5 to the lens
@@ -962,28 +981,31 @@ window.RushScene = (() => {
     // the frame round your bot for the cutaways: g from the boss toward the bot, R the game shot's side of
     // the line between them (every cutaway stays on it, the 180-degree rule), both on the floor
     const fG = new V(), fR = new V();
-    function botFrame() { bossAt(dA); fG.copy(YOU).sub(dA).setY(0); if (fG.lengthSq() < 1) fG.set(0, 0, 1); fG.normalize(); fR.set(fG.z, 0, -fG.x); }
+    function botFrame() { bossAt(dA); fG.copy(BOTP()).sub(dA).setY(0); if (fG.lengthSq() < 1) fG.set(0, 0, 1); fG.normalize(); fR.set(fG.z, 0, -fG.x); }
+    // where the bot's cutaways stand: the bot itself, or with RushBrawl where it stands between its strike runs
+    const bpv = new V();
+    const BOTP = () => (brawl ? bpv.copy(botS).lerp(YOU, 0.25) : YOU);
     // your bot's shots: o the camera, l where it looks, u 0 to 1 through the part
     const BOT_SHOT = {
       // the block: low behind the bot's shield, the blow bouncing off it in slow motion
-      blockIn: (u, o, l) => { botFrame(); coreWorld(dB); o.copy(YOU).addScaledVector(fG, 4.2 - 0.4 * u).addScaledVector(fR, 2.6); o.y = YOU.y + 0.6; l.copy(dB).lerp(YOU, 0.35); },
+      blockIn: (u, o, l) => { botFrame(); coreWorld(dB); o.copy(BOTP()).addScaledVector(fG, 4.2 - 0.4 * u).addScaledVector(fR, 2.6); o.y = BOTP().y + 0.6; l.copy(dB).lerp(YOU, 0.35); },
       // then side on and wide: the boss reeling, the bot holding its ground
       blockOut: (u, o, l) => { botFrame(); const H = bossTop(); dB.copy(dA).lerp(YOU, 0.5); const d = fitD(H, 0.85, 42); o.copy(dB).addScaledVector(fR, d * 0.95).addScaledVector(fG, d * 0.25); o.y = H * 0.32; l.copy(dB); l.y = H * 0.42; },
       // a blow lands on the bot: side on, close, as it's thrown back across the frame
-      hurt: (u, o, l) => { botFrame(); o.copy(YOU).addScaledVector(fR, 3.4 + 0.4 * u).addScaledVector(fG, -1.2); o.y = YOU.y + 0.5; coreWorld(dB); l.copy(YOU).lerp(dB, 0.22); },
+      hurt: (u, o, l) => { botFrame(); o.copy(BOTP()).addScaledVector(fR, 3.4 + 0.4 * u).addScaledVector(fG, -1.2); o.y = BOTP().y + 0.5; coreWorld(dB); l.copy(YOU).lerp(dB, 0.22); },
       // the bot goes down: over it as it falls, the boss behind
-      down: (u, o, l) => { botFrame(); o.copy(YOU).addScaledVector(fR, 4.2).addScaledVector(fG, 3.0); o.y = YOU.y + 2.0 - 0.5 * u; l.copy(YOU); l.y -= 0.4; },
+      down: (u, o, l) => { botFrame(); o.copy(BOTP()).addScaledVector(fR, 4.2).addScaledVector(fG, 3.0); o.y = BOTP().y + 2.0 - 0.5 * u; l.copy(YOU); l.y -= 0.4; },
       // a shot at the weak point: behind the bot's shoulder as it fires
-      fire: (u, o, l) => { botFrame(); coreWorld(dB); o.copy(YOU).addScaledVector(fG, 3.0 - 0.4 * u).addScaledVector(fR, 1.5); o.y = YOU.y + 0.7; l.copy(dB).lerp(YOU, 0.15); },
+      fire: (u, o, l) => { botFrame(); coreWorld(dB); o.copy(BOTP()).addScaledVector(fG, 3.0 - 0.4 * u).addScaledVector(fR, 1.5); o.y = BOTP().y + 0.7; l.copy(dB).lerp(YOU, 0.15); },
       // then close on the boss's core as it lands
       core: (u, o, l) => { botFrame(); coreWorld(dB); const H = bossTop(), d = H * (0.62 - 0.06 * u); o.copy(dB).addScaledVector(fG, d * 0.8).addScaledVector(fR, d * 0.6); o.y = dB.y - H * 0.04; l.copy(dB); },
     };
     // your spell (Gid, 28 Nov 2026: the shot follows the cast to the landing): low behind you as it leaves,
     // then a hard cut to three-quarters on the titan from the right as it lands. Sized from the spell's hits;
     // a fizzle gets the same two beats for the block or the dodge, a self buff a short look at you.
-    const CAST_OUT = SP((u, o, l) => { coreWorld(dB); if (bot) { botFrame(); o.copy(YOU).addScaledVector(fG, 4.6 - 0.5 * u).addScaledVector(fR, 2.3); o.y = YOU.y + 1.1 + 0.2 * u; } else o.set(YOU.x + 1.5, YOU.y + 1.3 + 0.2 * u, YOU.z + 3.4 - 0.5 * u); l.copy(dB).lerp(YOU, 0.25); }, { cut: 1, fov: 46, omega: 12, frame: bot ? ['bot', -0.4, -0.22] : null });
+    const CAST_OUT = SP((u, o, l) => { coreWorld(dB); if (bot) { botFrame(); o.copy(BOTP()).addScaledVector(fG, 4.6 - 0.5 * u).addScaledVector(fR, 2.3); o.y = BOTP().y + 1.1 + 0.2 * u; } else o.set(YOU.x + 1.5, YOU.y + 1.3 + 0.2 * u, YOU.z + 3.4 - 0.5 * u); l.copy(dB).lerp(YOU, 0.25); }, { cut: 1, fov: 46, omega: 12, frame: bot ? ['bot', -0.4, -0.22] : null });
     const LANDS = SP((u, o, l) => { bossAt(dA); coreWorld(dB); const H = bossH(), d = fitD(H, 0.74, 42) * (1 - 0.05 * u); o.set(dA.x + d * 0.58, H * 0.36 + 0.4 * u, dA.z + d * 0.82); l.copy(dB); l.y -= H * 0.05; }, { cut: 1, fov: 42, omega: 10 });
-    const BUFF = SP((u, o, l) => { if (bot) { botFrame(); o.copy(YOU).addScaledVector(fG, -2.2).addScaledVector(fR, 2.0 - 0.3 * u); o.y = YOU.y + 0.5; } else o.set(YOU.x + 2.2 - 0.3 * u, YOU.y + 0.6, YOU.z - 2.4); l.copy(YOU); l.y += 0.3; }, { cut: 1, fov: 40, omega: 10 });
+    const BUFF = SP((u, o, l) => { if (bot) { botFrame(); o.copy(BOTP()).addScaledVector(fG, -2.2).addScaledVector(fR, 2.0 - 0.3 * u); o.y = BOTP().y + 0.5; } else o.set(YOU.x + 2.2 - 0.3 * u, YOU.y + 0.6, YOU.z - 2.4); l.copy(YOU); l.y += 0.3; }, { cut: 1, fov: 40, omega: 10 });
     function spellCam(id, hits, fizz) {
       if (!director || !dirShots || reduce) return;
       const sp = window.Combat && Combat.spell(id);
@@ -1082,6 +1104,8 @@ window.RushScene = (() => {
       if (bot) { bot.reset(); botLights.visible = !fig.P.lights; botLights.userData.rim.color.set(b.color); }
       shots.length = 0;
       if (fig.enter) { introT = 1; fig.root.scale.setScalar(fig.scale); enterMs = Math.round((fig.enter() || 0) * 1000); want('enter'); }
+      fig.root.rotation.order = 'YXZ';
+      if (brawl) { brawl.setBoss(fig, s); brawl.enter(fig.enter ? enterMs / 1000 : 0.9); }
       glitchK = Math.max(glitchK, 0.8); glitchUntil = nowS() + 0.6;
     }
     function disposeFig(f) {
@@ -1127,7 +1151,8 @@ window.RushScene = (() => {
         windOn = false; atkT = 0; reelAt = nowS(); jolt = 0;
         // your block (extra.block, from the page): the bot's shield takes the blow; a spell's stagger is only the reel
         const mine = !!(extra && extra.block);
-        if (bot && mine) { bot.brace(false); bot.block(); if (!fig.P.T) shieldFx(); }
+        if (bot && mine) { bot.brace(false); bot.block(); if (!fig.P.T && !brawl) shieldFx(); }
+        if (brawl && mine) brawl.block(fig.P.T ? fig.P.T.attack() : null);
         if (fig.P.T) fig.P.T.strike(false);
         if (mine) want('block');
         recoilV -= 2.4; shake = Math.max(shake, 0.6); stopUntil = Math.max(stopUntil, pnow() + 110);
@@ -1139,7 +1164,7 @@ window.RushScene = (() => {
       else if (kind === 'pull') recoilV += 0.4;
       // a fizzled spell (28 Nov 2026): it braces and takes it on a shield or swats it off, or steps out of its way
       else if (kind === 'block') { guardAt = nowS(); recoilV -= 0.5; jolt = Math.min(0.85, jolt + 0.25); flash = Math.max(flash, calm ? 0.2 : 0.3); if (opts.onGuard) opts.onGuard('block', extra && extra.how); }
-      else if (kind === 'dodge') { dodgeAt = nowS(); dodgeSide = (extra && extra.side) || 1; if (opts.onGuard) opts.onGuard('dodge'); }
+      else if (kind === 'dodge') { dodgeAt = nowS(); dodgeSide = (extra && extra.side) || 1; if (brawl) brawl.dodge(dodgeSide); if (opts.onGuard) opts.onGuard('dodge'); }
     }
     let guardAt = -9, dodgeAt = -9, dodgeSide = 1;
     // the bot takes a blow: thrown back from the boss with red sparks and a ring on the floor under it
@@ -1147,6 +1172,7 @@ window.RushScene = (() => {
       if (!bot) return;
       bossAt(v3);
       bot.hit(power, v3);
+      if (brawl) brawl.botHurt(power);
       if (tfx) {
         tfx.burst(YOU, Math.round(14 + 14 * power), { col: '#ff4d5e', speed: 7, up: 2, life: 0.5, size: 0.18 });
         tfx.burst(YOU, 10, { col: '#ffd0a0', speed: 10, life: 0.25, size: 0.12 });
@@ -1166,6 +1192,11 @@ window.RushScene = (() => {
     // so the damage number and the boss's flinch come as the shot lands
     function hit(h) {
       if (!fig || dying >= 0) { if (opts.onImpact) opts.onImpact(h, null, null); return; }
+      if (brawl) {
+        // every word is a move of the bot's (a string's next cut, a shot, a heavy): the number shows as it connects
+        brawl.word(h, at => landHit(h, at));
+        return;
+      }
       if (bot) {
         // a weak-point shot is held a beat for its cutaway (behind the bot as it fires, then close on the core)
         const weak = h.kind === 'weak' && want('weak');
@@ -1173,6 +1204,14 @@ window.RushScene = (() => {
         shots.push({ at: pnow() + ms + (weak ? 260 : 0), h }); return;
       }
       fire(h);
+    }
+    // a word's hit connects (a move of the bot's): the boss flinches and the number shows where it landed
+    function landHit(h, at) {
+      if (!fig || dying >= 0) { if (opts.onImpact) opts.onImpact(h, null, null); return; }
+      const p = at ? v3.copy(at) : coreWorld(v3);
+      react('flinch', h.amount / 10);
+      if (h.crit || h.tier >= 3) shake = Math.max(shake, 0.25 + h.tier * 0.05);
+      if (opts.onImpact) { p.project(camera); opts.onImpact(h, (p.x * 0.5 + 0.5) * host.clientWidth, (-p.y * 0.5 + 0.5) * host.clientHeight); }
     }
     function fire(h) {
       if (!fig || dying >= 0) { if (opts.onImpact) opts.onImpact(h, null, null); return; }
@@ -1216,9 +1255,12 @@ window.RushScene = (() => {
       if (bot) {
         for (let i = shots.length - 1; i >= 0; i--) if (pnow() >= shots[i].at) { const h = shots[i].h; shots.splice(i, 1); fire(h); }
         bossAt(v1); coreWorld(v2);
+        if (brawl) brawl.update(t, adt, { threat: windOn ? 0 : threatMs / 1000, stunned: t < stunUntil, moveOn });
         bot.update(t, adt, { boss: v1, core: v2, threat: windOn ? 0 : threatMs / 1000 });
         YOU.copy(bot.at);
-        if (!botSOn) { botS.copy(YOU); botSOn = true; dirCtx.subjects = { you: botS, bot: YOU }; } else botS.lerp(YOU, Math.min(1, dt * 0.9));
+        // the game shot follows where the bot stands, not its strikes (RushBrawl's anchor: its melee runs go out and back)
+        const anc = brawl ? brawl.anchor(v3) : YOU;
+        if (!botSOn) { botS.copy(anc); botSOn = true; dirCtx.subjects = { you: botS, bot: YOU }; } else botS.lerp(anc, Math.min(1, dt * (brawl ? 1.4 : 0.9)));
         youRing.position.set(bot.group.position.x, 0.03, bot.group.position.z);
       }
 
@@ -1236,6 +1278,11 @@ window.RushScene = (() => {
           const k = Math.min(1, dying / 1.3);
           fig.root.visible = Math.random() > k * 0.5;
           fig.root.scale.set(fig.scale * (1 + k * 0.25), fig.scale * Math.max(0.02, 1 - k * k), fig.scale * (1 + k * 0.25));
+        } else if (brawl) {
+          // squash for a hop or a landing, thin to a sliver for a blink
+          brawl.pose(BP);
+          const k0 = Math.max(0.01, s * (1 + 0.07 * (stageN - 1))), th = BP.thin || 0;
+          fig.root.scale.set(k0 * (1 - 0.5 * BP.sq) * (1 - th), k0 * (1 + BP.sq) * (1 + 0.3 * th), k0 * (1 - 0.5 * BP.sq) * (1 - th));
         } else fig.root.scale.setScalar(Math.max(0.01, s * (1 + 0.07 * (stageN - 1))));
         // wind-up builds over its length, the slam lunges forward
         const wk = windOn ? clamp((pnow() - windAt) / Math.max(1, windMs), 0, 1) : 0;
@@ -1247,6 +1294,12 @@ window.RushScene = (() => {
         jolt = Math.max(0, jolt - adt * 2.6);
         pose.reel = Math.max(rk < 1.1 ? Math.sin(Math.min(1, rk / 1.1) * Math.PI) * 0.9 : 0, jolt) * (reduce ? 0.4 : 1);
         recoilV += (-recoil * 40 - recoilV * 9) * adt; recoil += recoilV * adt; recoil = clamp(recoil, -1.1, 0.4);
+        if (brawl && dying < 0) {
+          // RushBrawl walks it round the arena and turns it to face your bot; the recoil pushes it back along its facing
+          brawl.pose(BP);
+          fig.root.position.set(BP.x + Math.sin(BP.yaw) * recoil, BP.y, BP.z + Math.cos(BP.yaw) * recoil);
+          fig.root.rotation.set(recoil * 0.3 - pose.reel * 0.12 + BP.pitch, BP.yaw, BP.roll + (enraged && !calm ? Math.sin(t * 31) * 0.01 : 0), 'YXZ');
+        } else if (!brawl) {
         fig.root.position.z = (slotNow && slotNow.mark > 1 ? -0.5 : 0) + recoil;
         // pushed back, it leans back with it (every boss, kit-built or not)
         fig.root.rotation.x = dying < 0 ? recoil * 0.3 - pose.reel * 0.12 : 0;
@@ -1256,6 +1309,7 @@ window.RushScene = (() => {
         const du = t - dodgeAt, dodge = du < 1.2 ? (du < 0.22 ? ease(du / 0.22) : 1 - smooth((du - 0.45) / 0.75)) * 2.6 * dodgeSide * (reduce ? 0.4 : 1) : 0;
         fig.root.position.x = drift + dodge + (enraged && !calm ? Math.sin(t * 31) * 0.04 : 0);
         if (dying < 0) fig.root.rotation.z = -dodge * 0.06;
+        }
         // the figure moves after its place for this frame is set, so a titan's feet can hold their spots on the floor
         if (dying < 0 || fig.P.T) fig.anim(at, adt, pose, dt);
         if (fig.P.set) fig.P.set.update(at, adt, fig.root.position);
@@ -1273,13 +1327,18 @@ window.RushScene = (() => {
         // shared parts
         coreWorld(v2);
         charge.visible = pose.wind > 0.02 && dying < 0 && !fig.P.T;   // a titan draws its own charge
+        // the lean bosses' blows get a floor telegraph like the titans': a lane from it to your bot that fills
+        if (brawl && tfx && !fig.P.T) {
+          if (windOn && dying < 0) { v1.set(fig.root.position.x, 0.05, fig.root.position.z).add(v3.set(Math.sin(BP.yaw) * 1.4, 0, Math.cos(BP.yaw) * 1.4)); v3.set(YOU.x, 0.05, YOU.z); tfx.tele(0, 'lane', v1, v3, pose.wind, '#ff4d5e', { width: slotNow && /announcer|syntax/.test(slotNow.boss.id) ? 1.6 : 1.1 }); }
+          else tfx.teleOff(0);
+        }
         if (charge.visible) { charge.position.copy(v2).add(v1.set(0, 0, 1)); charge.scale.setScalar(0.6 + pose.wind * 3.2 + (calm ? 0 : Math.sin(t * 40) * 0.2)); }
         halo.visible = stunned && dying < 0;
         if (halo.visible) halo.children.forEach((sp, i) => { const a = t * 2.5 + i / 8 * Math.PI * 2; sp.position.set(v2.x + Math.cos(a) * 2.4, v2.y + 2.4 + Math.sin(a * 2) * 0.2, v2.z + Math.sin(a) * 2.4); });
         dome.visible = shieldF !== null && dying < 0;
         if (dome.visible) {
           const [dx, dy, dr] = fig.dome;
-          dome.position.set(dx, dy * fig.scale, fig.root.position.z);
+          dome.position.set(fig.root.position.x + dx, dy * fig.scale, fig.root.position.z);
           dome.scale.setScalar(dr * fig.scale * (1 + Math.sin(t * 6) * 0.015)); dome.rotation.y = t * 0.3;
           domeFill.opacity = 0.25 + 0.35 * shieldF;
         }
@@ -1318,7 +1377,7 @@ window.RushScene = (() => {
         // a boss that keeps its own keep-out spheres (the Jackpot's cabinet lunges at your bot): no cutaway puts the camera inside it
         dirCtx.occluders = fig && fig.P.T && fig.P.T.occ && dying < 0 ? fig.P.T.occ() : null;
         // the titan's signature shot when the coast is clear: idle, nothing at you for the shot and the way back
-        if (fig && fig.P.T && dying < 0 && !windOn && !reviewCam && /idle|strike/.test(fig.P.T.mode()) && director.shot() === 'game'
+        if (fig && fig.P.T && dying < 0 && !windOn && !reviewCam && /idle|strike/.test(fig.P.T.mode()) && director.shot() === 'game' && (!brawl || brawl.calm())
           && t > sigShotAt && threatMs > (SIG_LEN + 1.6) * 1000) { sigShotAt = t + 2; want('signature'); }
         // its springs are stepped at 60 Hz or finer, so a slow frame can't make the camera overshoot
         const n = Math.min(8, Math.max(1, Math.ceil(dt / (1 / 60))));
@@ -1389,16 +1448,16 @@ window.RushScene = (() => {
       entrance: () => enterMs,
       cutaway: () => !!(director && director.shot() !== 'game'),
       setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
-      windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); },
-      windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },
+      windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); if (brawl) brawl.windup(atk, ms); },
+      windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); if (brawl) brawl.windupEnd(); },
       // a titan's blow reaches the bot at contact (onYou below); the others' lunge lands at once
-      slam: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) { fig.P.T.strike(true); want('hit'); } else { atkT = 1; botHit(1); want('hit'); } shake = Math.max(shake, 0.8); tintAmt = Math.max(tintAmt, calm ? 0.5 : 0.8); tintHex = '#ff4d5e'; },
-      stun: ms => { stunUntil = nowS() + ms / 1000; windOn = false; if (bot) bot.brace(false); },
+      slam: () => { windOn = false; if (bot) bot.brace(false); if (brawl) brawl.slam(); if (fig && fig.P.T) { fig.P.T.strike(true); want('hit'); } else { if (!brawl) atkT = 1; botHit(1); want('hit'); } shake = Math.max(shake, 0.8); tintAmt = Math.max(tintAmt, calm ? 0.5 : 0.8); tintHex = '#ff4d5e'; },
+      stun: ms => { stunUntil = nowS() + ms / 1000; windOn = false; if (bot) bot.brace(false); if (brawl) brawl.stun(ms); },
       // typing: each correct key charges the bot's orb (frac: share of the word typed), a wrong one glitches it
       key: (frac, wpm) => { if (bot) bot.key(frac, wpm); },
-      typo: () => { if (bot) bot.typo(); },
+      typo: () => { if (bot) bot.typo(); if (brawl) brawl.typo(); },
       guard: () => { if (bot) bot.guard(); },
-      lose: () => { if (bot) { bot.ko(); want('down'); } },
+      lose: () => { if (bot) { bot.ko(); want('down'); } if (brawl) brawl.lose(); },
       enrage: on => { enraged = !!on; if (on) { glitchK = 0.6; glitchUntil = nowS() + 0.5; } },
       setShield: f => { shieldF = f; },
       setSign: text => { if (fig && fig.P.setText) fig.P.setText(text || 'NODLES'); },
@@ -1416,8 +1475,8 @@ window.RushScene = (() => {
       speakerOff: order => { if (fig && fig.P.cones && fig.P.cones[order - 1]) fig.P.cones[order - 1].userData.on = false; },
       moveEnd: () => { moveOn = false; if (fig && fig.P.T && fig.P.T.reelsEnd) fig.P.T.reelsEnd(); pool.forEach(p => { if (p.kind === 'gift') drop(p.id); }); },
       hit,
-      cast: (id, c = {}) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.cast(id, { caster, target, hits: c.hits, effect: c.effect }); spellCam(id, c.hits, false); } },
-      fizzle: (id, how) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.fizzle(id, { caster, target, how }); spellCam(id, null, true); } },
+      cast: (id, c = {}) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); if (brawl) brawl.cast(); fx.cast(id, { caster, target, hits: c.hits, effect: c.effect }); spellCam(id, c.hits, false); } },
+      fizzle: (id, how) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); if (brawl) brawl.cast(); fx.fizzle(id, { caster, target, how }); spellCam(id, null, true); } },
       aura: (name, on) => { if (fx) fx.aura(name, on, { caster, target }); },
       fxEvent: k => { if (fx) fx.event(k, { caster }); },
       react,
@@ -1434,16 +1493,17 @@ window.RushScene = (() => {
         if (fig.P.T) { threatMs = Infinity; fig.P.T.die(); want('kill'); juice.slow(0.7); }
         else if (fx) fx.cast('neon-nova', { caster, target, hits: [], effect: {} });
         dying = 0; windOn = false; shake = Math.max(shake, 1); glitchK = 1; glitchUntil = nowS() + 0.8;
+        if (brawl) brawl.defeat();
         pool.forEach(p => { p.id = ''; p.g.visible = false; });
         sigClear();
       },
       pause: on => { paused = !!on; },
       // a titan's throw is its signature: the shot is asked for as it throws (camdir plays it only if nothing lands soon)
-      sig: (id, kind, due) => { sigAdd(id, kind, due); if (fig && fig.P.T) { fig.P.T.sig(kind); if (nowS() > sigShotAt && dying < 0) { sigShotAt = nowS() + 2; want('signature'); } } else atkT = Math.max(atkT, 0.5); },
+      sig: (id, kind, due) => { sigAdd(id, kind, due); if (fig && fig.P.T) { fig.P.T.sig(kind); if (nowS() > sigShotAt && dying < 0 && (!brawl || brawl.calm())) { sigShotAt = nowS() + 2; want('signature'); } } else atkT = Math.max(atkT, 0.5); },
       sigDone: id => sigRemove(id, 'done'),
       sigHit: id => { sigRemove(id, 'hit'); shake = Math.max(shake, 0.35); },
       sigGone: id => sigRemove(id, 'gone'),
-      stage: n => { stageN = n; if (fig && fig.P.T) { fig.P.T.stage(n); want('phase'); } shake = Math.max(shake, 0.9); glitchK = 1; glitchUntil = nowS() + 0.7; recoilV += 1.2; if (canFlash()) flash = 1; },
+      stage: n => { stageN = n; if (brawl) brawl.stage(n); if (fig && fig.P.T) { fig.P.T.stage(n); want('phase'); } shake = Math.max(shake, 0.9); glitchK = 1; glitchUntil = nowS() + 0.7; recoilV += 1.2; if (canFlash()) flash = 1; },
       lunge: () => { if (fig && fig.P.T) fig.P.T.sig('pen'); else atkT = Math.max(atkT, 0.5); },
       threat: ms => { threatMs = ms; },
       moveDone: () => { if (fig && fig.P.T) want('stunned'); },
@@ -1465,7 +1525,8 @@ window.RushScene = (() => {
       },
       gameCam: (o, pin) => { Object.assign(GAME, o || {}); if (bot && pin !== undefined) bot.pin(pin); return { ...GAME }; },
       botInfo: () => (bot ? { id: bot.id, at: bot.at.toArray().map(x => +x.toFixed(2)), shot: director ? director.shot() : 'game', threat: threatMs, log: director ? director.log().slice(-14) : [] } : null),
-      internals: () => ({ scene, fig, renderer, tfx, THREE, camera }),   // tests only
+      internals: () => ({ scene, fig, renderer, tfx, THREE, camera, brawl }),   // tests only
+      brawl: () => (brawl ? { ...brawl.info(), shot: director ? director.shot() : 'game' } : null),
       // tests only: the cost of drawing one frame, timed with the GPU finished, best of five batches
       bench: (n = 4) => { const gl = renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); let best = Infinity; for (let b = 0; b < 5; b++) { sync(); const t0 = performance.now(); for (let i = 0; i < n; i++) { composer.render(); sync(); } best = Math.min(best, (performance.now() - t0) / n); } return +best.toFixed(1); },
       review: o => { reviewCam = o || null; if (!o) { camera.fov = 44; camera.updateProjectionMatrix(); } },

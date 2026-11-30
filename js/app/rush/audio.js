@@ -224,6 +224,30 @@ window.RushAudio = (() => {
       flicker(o, t, k = 1) { for (let i = 0; i < 4; i++) { const u = t + i * 0.055 + Math.random() * 0.02; tone(o, u, 'sawtooth', 120, 118, 0.03, 0.07 * k); hiss(o, u, 0.025, 3500, 1.5, 0.08 * k); } tone(o, t + 0.04, 'sine', 3800 + Math.random() * 900, 3000, 0.08, 0.05 * k); },
       glassBreak(o, t) { for (let i = 0; i < 12; i++) tone(o, t + i * 0.015 + Math.random() * 0.02, 'sine', 2500 + Math.random() * 4000, 1800 + Math.random() * 2000, 0.12, 0.06); hiss(o, t, 0.4, 6000, 0.6, 0.4, 'highpass', 0.002); },
       titanBoom(o, t) { boom(o, t, 1, 2.2); hiss(o, t, 2.4, 1600, 0.5, 0.55, 'lowpass', 0.005, 60); metal(o, t + 0.02, 50, 0.25, 2); hiss(o, t + 0.04, 0.5, 6000, 0.6, 0.25, 'highpass'); },
+      // ---- the bosses moving round the arena (js/app/rush/brawl.js, 1 Dec 2026) ----
+      hopUp(o, t) { hiss(o, t, 0.18, 400, 1.2, 0.3, 'bandpass', 0.02, 1400); tone(o, t, 'sine', 140, 260, 0.14, 0.2); metal(o, t, 300, 0.08, 0.25); },
+      hopLand(o, t) { boom(o, t, 0.45, 0.45); metal(o, t + 0.01, 210, 0.12, 0.4); for (let i = 0; i < 6; i++) metal(o, t + 0.04 + i * 0.035, 1800 + Math.random() * 1600, 0.035, 0.2); },
+      leapUp(o, t) { boom(o, t, 0.5, 0.5); hiss(o, t + 0.05, 0.7, 300, 0.9, 0.4, 'bandpass', 0.1, 1800); },
+      quakeLand(o, t) { boom(o, t, 0.95, 1.4); metal(o, t + 0.01, 70, 0.25, 1.0); hiss(o, t + 0.04, 1.2, 260, 0.6, 0.45, 'lowpass', 0.04, 60); },
+      scuttle(o, t) { for (let i = 0; i < 4; i++) { metal(o, t + i * 0.04, 420 + Math.random() * 200, 0.07, 0.15); hiss(o, t + i * 0.04, 0.03, 2600, 2, 0.12); } },
+      shove(o, t) { metal(o, t, 150, 0.4, 0.8); boom(o, t, 0.45, 0.5); hiss(o, t, 0.3, 900, 1, 0.3, 'bandpass', 0.01, 300); },
+      orbitPing(o, t) { tone(o, t, 'sine', 880, 660, 0.35, 0.12); tone(o, t, 'triangle', 1320, 990, 0.25, 0.06); hiss(o, t, 0.3, 3000, 1.2, 0.12, 'bandpass', 0.05, 1200); },
+      glide(o, t) { hiss(o, t, 1.2, 300, 0.8, 0.32, 'bandpass', 0.3, 900); tone(o, t, 'sawtooth', 55, 70, 1.1, 0.12, 0.3); },
+      ram(o, t) { hiss(o, t, 0.5, 300, 0.8, 0.45, 'bandpass', 0.15, 1300); tone(o, t, 'sawtooth', 45, 90, 0.5, 0.2, 0.1); metal(o, t + 0.05, 95, 0.15, 0.6); },
+      skid(o, t) { hiss(o, t, 0.6, 2600, 1.4, 0.35, 'bandpass', 0.01, 900); metal(o, t, 120, 0.25, 0.6); boom(o, t, 0.4, 0.4); },
+      blink(o, t) { tone(o, t, 'sine', 1800, 120, 0.18, 0.2); tone(o, t + 0.2, 'sine', 140, 2000, 0.18, 0.18); hiss(o, t, 0.4, 5000, 0.8, 0.18, 'highpass', 0.01); },
+      glitchStep(o, t) { for (let i = 0; i < 3; i++) tone(o, t + i * 0.02, 'square', 300 + Math.random() * 2000, 120 + Math.random() * 600, 0.03, 0.12); },
+      whirl(o, t) { hiss(o, t, 0.5, 400, 1.2, 0.28, 'bandpass', 0.25, 1600); },
+      dodge(o, t) { hiss(o, t, 0.18, 700, 1.4, 0.35, 'bandpass', 0.03, 2400); },
+      swipe(o, t) { hiss(o, t, 0.22, 500, 1.2, 0.38, 'bandpass', 0.06, 2600); tone(o, t + 0.1, 'sine', 110, 50, 0.2, 0.25); },
+      guardClang(o, t) { metal(o, t, 610, 0.38, 0.8); metal(o, t + 0.012, 980, 0.18, 0.5); hiss(o, t, 0.12, 5200, 1, 0.3); },
+      bodyHit(o, t) { boom(o, t, 0.55, 0.5); metal(o, t + 0.01, 130, 0.18, 0.5); hiss(o, t + 0.02, 0.4, 700, 0.8, 0.25, 'lowpass', 0.01, 120); },
+      boardSwing(o, t) { hiss(o, t, 0.35, 250, 1, 0.42, 'bandpass', 0.15, 1200); tone(o, t, 'sine', 70, 120, 0.3, 0.2); },
+      boardSlam(o, t) { boom(o, t, 0.85, 0.9); metal(o, t + 0.01, 190, 0.25, 0.7); for (let i = 0; i < 6; i++) tone(o, t + 0.03 + i * 0.03, 'sawtooth', 120 + Math.random() * 60, 115, 0.03, 0.06); },
+      pressSlam(o, t) { boom(o, t, 0.9, 1.0); metal(o, t, 85, 0.35, 1.0); hiss(o, t + 0.03, 0.5, 4200, 0.8, 0.3, 'bandpass', 0.005, 900); },
+      rings(o, t) { for (let i = 0; i < 3; i++) { tone(o, t + i * 0.06, 'sine', 420 - i * 60, 160, 0.4, 0.18); tone(o, t + i * 0.06, 'square', 210 - i * 30, 80, 0.3, 0.05); } hiss(o, t, 0.5, 1500, 0.8, 0.2, 'bandpass', 0.05, 400); },
+      penStroke(o, t) { hiss(o, t, 0.3, 6000, 1.5, 0.4, 'bandpass', 0.02, 1800); tone(o, t, 'sawtooth', 1600, 300, 0.25, 0.12); },
+      blockVolley(o, t) { for (let i = 0; i < 5; i++) { tone(o, t + i * 0.045, 'square', 700 + i * 120, 220, 0.05, 0.1); hiss(o, t + i * 0.045, 0.06, 2400, 2, 0.12); } },
     };
   }
   // renders one titan sound offline through the same compressor settings as the effects bus, for the
@@ -253,7 +277,7 @@ window.RushAudio = (() => {
       const g = ac.createGain(); g.gain.value = (TLEVEL[name] || 0.7) * (/Charge$|Build$/.test(name) ? CHARGE_K : 1); g.connect(bus);
       const t = ac.currentTime + 0.005;
       if (/Charge$|Build$/.test(name)) { stopCharge(true); charging = tk[name](g, t, arg); return; }
-      if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep|ratchet|coins|reelStop|reelSpin|flicker)$/.test(name)) stopCharge();
+      if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep|ratchet|coins|reelStop|reelSpin|flicker|hopUp|hopLand|leapUp|scuttle|orbitPing|glide|blink|glitchStep|whirl|dodge|swipe|guardClang|bodyHit|boardSwing|ram|rings|penStroke|blockVolley|skid|shove|quakeLand)$/.test(name)) stopCharge();
       tk[name](g, t, arg);
     } catch (e) {}
   }
