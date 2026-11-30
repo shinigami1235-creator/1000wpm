@@ -1,107 +1,157 @@
 // The World Boss stages (Gid, 30 Nov 2026: "multi stages with different environments"). The raid moves
 // through three places as Syntax Error's HP drops, five looks in all, one per phase:
-//   0 Online          the server hall: racks in rows, concrete columns, trusses and work lights
-//   1 Corrupted       the same hall on emergency power: red alarm light, the racks gone red
-//   2 Memory leak     the flooded undercity under the hall: cooling tanks, broken stacks, a light shaft
-//   3 Kernel exposed  the broken roof under the night sky, the city below, debris floating
-//   4 Kernel panic    the roof falling apart, the sky gone red
-// Pieces are modelled in Blender (tools/wb/kit.py) and stored without textures; this file swaps their
-// role materials (conc, metal, glow_a, ...) for shared Poly Haven materials (assets/wb/tex/).
-// Everything sits in boss3d's env group, so it turns with the orbit. The pieces the fight uses
-// (cover, climb piles, slabs the boss tears up) are made here too.
-//   WBStages.create(ctx) -> { ready, look(i, instant), tick(t, dt), poses(L, t), dbg, dispose() }
-//   ctx: { THREE, scene, env, camera, renderer, kit, root, raidPos, you, calm, reduce, hide: [old backdrop] }
+//   0 Online          the server hall: rack rows, concrete columns, work lights
+//   1 Corrupted       the same hall on emergency power, its far half breaking up into code
+//   2 Memory leak     the flooded vaults under the hall: tanks, broken stacks, a shaft of light, water
+//   3 Kernel exposed  the broken roof under the night sky, a half-built city below, a code sky
+//   4 Kernel panic    the roof coming apart, the sky gone red
+// Gid, 1 Dec 2026: "it's a digital space but some aspects are digital, like halfway it becomes code and
+// grids." Near the fight everything is real (Poly Haven surfaces, baked light); past a boundary it
+// dissolves through a glowing edge into wireframe, grid and falling code. The boundary moves with the
+// phase: Online is mostly real, Corrupted breaks up at the edges, the vault walls drift between concrete
+// and wireframe, the roof's city is half grid under a code sky.
+// Speed (Gid: "many computers have no graphics card"): the static world is unlit (texture x the light
+// baked into its vertex colours by tools/wb/kit.py), repeats are instanced, the far half is lines, and
+// only the place in use is built. The vault's water reflects the scene from a small render target.
+// Pieces are modelled in Blender (tools/wb/kit.py) without textures; their role materials (conc, metal,
+// glow_a, ...) are swapped here for shared materials. Everything sits in boss3d's env group, so it turns
+// with the orbit (radii are measured from the arena's centre, which the orbit turns about).
+//   WBStages.create(ctx) -> { look(i), preload(i), tick(t, dt), poses(L, t), setDetail(d), moves, dbg, dispose() }
+//   ctx: { THREE, scene, env, camera, renderer, kit(), root(), you(), calm, reduce, hide: [old backdrop], codeWall, quality() }
 window.WBStages = (() => {
   const BASE = 'assets/wb/';
-  // what each phase looks like
+  // what each phase looks like. dig: [r0, r1, h0, h1] the digital boundary (radius and height where the
+  // real world starts and finishes dissolving), flick: how much the boundary drifts, edge: its glow
   const LOOKS = [
-    { env: 'hall', fog: '#04080a', near: 42, far: 150, a: '#4dff9a', b: '#3ee6ff', w: '#e6f2ff', r: '#ff3a3a', wK: 1.6, hemi: ['#a9bccb', '#0b0e10', 0.45], envK: 0.55,
-      lights: [['#cfe6ff', 0, 26, 0, 1400, 90], ['#4dff9a', 0, 3, -26, 600, 60]], bloom: 1 },
-    { env: 'hall', fog: '#0a0304', near: 34, far: 130, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, hemi: ['#c8606a', '#0b0506', 0.35], envK: 0.4,
-      lights: [['#ff2a2a', 0, 24, 0, 1500, 90], ['#ff6a3d', 0, 3, -26, 700, 60]], bloom: 1.1, alarm: 1 },
-    { env: 'vault', fog: '#06100f', near: 22, far: 115, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, hemi: ['#6f9a98', '#0a0806', 0.4], envK: 0.6,
-      lights: [['#ffb057', 0, 22, 0, 1800, 85], ['#36d6e6', 0, 4, -24, 900, 60]], bloom: 1.05 },
-    { env: 'roof', fog: '#0b0f1c', near: 60, far: 330, a: '#ff6a3d', b: '#3ee6ff', w: '#dfe8ff', r: '#ff3030', wK: 1.2, hemi: ['#7d8cc0', '#0b0a10', 0.5], envK: 0.7, sky: '#9aa8d8',
-      lights: [['#9fb2ff', -20, 40, 20, 2500, 140], ['#ff6a3d', 0, 6, -20, 900, 60]], bloom: 1 },
-    { env: 'roof', fog: '#170509', near: 45, far: 260, a: '#ff2a3a', b: '#f29d30', w: '#ffc0b0', r: '#ff2020', wK: 0.9, hemi: ['#c06a78', '#0d0507', 0.45], envK: 0.6, sky: '#d8606e',
-      lights: [['#ff4a4a', -20, 40, 20, 2400, 140], ['#ff2a3a', 0, 6, -20, 1100, 60]], bloom: 1.15, panic: 1 },
+    { env: 'hall', fog: '#04080a', near: 44, far: 150, a: '#4dff9a', b: '#3ee6ff', w: '#e6f2ff', r: '#ff3a3a', wK: 1.5, tint: '#c8d4dc', floorK: 1,
+      hemi: ['#a9bccb', '#0b0e10', 0.45], dig: [42, 60, 15, 30], flick: 0, edge: '#4dff9a', line: '#2fd6a0', lineK: 0.55, code: 0.05 },
+    { env: 'hall', fog: '#0b0304', near: 36, far: 130, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, tint: '#d8a8a0', floorK: 0.75,
+      hemi: ['#c8606a', '#0b0506', 0.35], dig: [30, 46, 8, 20], flick: 0.15, edge: '#ff3a2a', line: '#ff4a3a', lineK: 0.7, code: 0.12, alarm: 1 },
+    { env: 'vault', fog: '#05100f', near: 26, far: 115, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, tint: '#b8c8c0', floorK: 1,
+      hemi: ['#6f9a98', '#0a0806', 0.45], dig: [36, 56, 9, 24], flick: 0.6, edge: '#f2a040', line: '#36d6e6', lineK: 0.5, code: 0.08 },
+    { env: 'roof', fog: '#0b0f1c', near: 70, far: 360, a: '#ff6a3d', b: '#3ee6ff', w: '#dfe8ff', r: '#ff3030', wK: 1.2, tint: '#c0c8e4', floorK: 1,
+      hemi: ['#7d8cc0', '#0b0a10', 0.5], dig: [27, 44, 22, 40], flick: 0.2, edge: '#ff6a3d', line: '#3ee6ff', lineK: 0.55, code: 0, sky: '#9aa8d8', codeSky: 0.16 },
+    { env: 'roof', fog: '#170509', near: 55, far: 280, a: '#ff2a3a', b: '#f29d30', w: '#ffc0b0', r: '#ff2020', wK: 0.9, tint: '#d8a0a8', floorK: 0.9,
+      hemi: ['#c06a78', '#0d0507', 0.45], dig: [20, 36, 14, 30], flick: 0.45, edge: '#ff2a3a', line: '#ff4a3a', lineK: 0.8, code: 0, sky: '#d8606e', codeSky: 0.32, panic: 1 },
   ];
-  // texture sets (tools/wb/textures.py): metres per tile and how metallic the role is
-  const SETS = { floor: [6, 0.2, 0.5], conc: [4, 0, 0.42], debris: [3, 0, 0.45], metal: [3, 0.55, 0.75], plate: [1.2, 0.9, 0.6], steel: [2, 0.85, 0.6], grate: [1.6, 0.8, 0.7], rock: [7, 0, 0.55] };
-  const ROLE_SET = { floor: 'floor', conc: 'conc', debris: 'debris', metal: 'metal', plate: 'plate', steel: 'steel', grate: 'grate', rock: 'rock' };
+  // texture sets (tools/wb/textures.py): metres per tile, and how bright the set is drawn
+  const SETS = { floor: [6, 0.85], conc: [4, 0.75], debris: [3, 0.8], metal: [3, 1.1], plate: [1.2, 0.9], steel: [2, 1.0], grate: [1.6, 1.0], rock: [7, 0.9] };
+  // the files each place needs
+  const FILES = { hall: ['wb-kit', 'wb-hall'], vault: ['wb-kit', 'wb-vault'], roof: ['wb-kit', 'wb-roof'] };
 
   let loaderP = null;
   function loader() {
-    loaderP ||= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
-      .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
+    loaderP ||= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/utils/BufferGeometryUtils.js')])
+      .then(([{ GLTFLoader }, { MeshoptDecoder }, BGU]) => ({ gltf: new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), BGU }))
+      .catch(e => { loaderP = null; throw e; });
     return loaderP;
   }
 
   function create(ctx) {
     const { THREE, scene, env, camera, renderer } = ctx;
     const V = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a);
-    const own = [];                    // textures, geometries and materials this file made
+    const own = [];                     // textures, geometries and materials this file made, freed on dispose
     const keep = x => (own.push(x), x);
     const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
-    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-    const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-    const reduce = !!ctx.reduce, calm = !!ctx.calm;
+    const reduce = !!ctx.reduce;
+    const quality = () => (ctx.quality && ctx.quality()) || 'high';
+    let BGU = null, gone = false;
+    const v1 = new V(), v2 = new V(), v3 = new V();
+
+    // ---------- the digital boundary, shared by every material of a place ----------
+    // d = how far past the boundary a point is (0 inside the real world, 1 fully code), from its radius and
+    // height; a little 3D value noise breaks the front up into cells; the band just before 1 glows.
+    const DIG = { uDig: { value: new THREE.Vector4(42, 60, 15, 30) }, uEdge: { value: C('#4dff9a', 2.2) }, uFlick: { value: 0 }, uT: { value: 0 } };
+    const DIG_PARS = `
+      uniform vec4 uDig; uniform vec3 uEdge; uniform float uFlick; uniform float uT; varying vec3 vWbW;
+      float wbH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float wbN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(wbH(i), wbH(i + vec3(1,0,0)), f.x), mix(wbH(i + vec3(0,1,0)), wbH(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(wbH(i + vec3(0,0,1)), wbH(i + vec3(1,0,1)), f.x), mix(wbH(i + vec3(0,1,1)), wbH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float wbDig() {
+        float r = length(vWbW.xz);
+        float d = max((r - uDig.x) / (uDig.y - uDig.x), (vWbW.y - uDig.z) / (uDig.w - uDig.z));
+        // the boundary drifts slowly in cells (the vault walls between concrete and wireframe); never a flash
+        float cell = wbH(floor(vWbW * 0.25)), slow = 0.5 + 0.5 * sin(uT * 0.45 + cell * 6.28);
+        d += uFlick * (slow - 0.5) * 0.9;
+        return d + (wbN(vWbW * 0.55) - 0.5) * 0.35;
+      }`;
+    const VERT_W = `
+      vec4 wbP = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        wbP = instanceMatrix * wbP;
+      #endif
+      vWbW = (modelMatrix * wbP).xyz;`;
+    const inject = (sh, extra) => {
+      Object.assign(sh.uniforms, DIG, extra || {});
+      sh.vertexShader = 'varying vec3 vWbW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_W);
+    };
+    // a real surface: shown up to the boundary, glowing at its edge, gone past it
+    function digReal(m, glowOnly) {
+      m.onBeforeCompile = sh => {
+        inject(sh);
+        sh.fragmentShader = DIG_PARS + '\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
+          { float dg = wbDig(); if (dg > 1.0) discard;
+            ${glowOnly ? '' : 'float eg = smoothstep(0.84, 1.0, dg); gl_FragColor.rgb = mix(gl_FragColor.rgb, uEdge, eg * 0.85) + uEdge * eg * eg * 0.6;'} }
+          #include <fog_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'wbdig' + (glowOnly ? 'g' : 'r');
+      return m;
+    }
+    // a line twin: only shows where its surface has dissolved
+    function digLine(m) {
+      m.onBeforeCompile = sh => {
+        inject(sh);
+        sh.fragmentShader = DIG_PARS + '\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
+          { float dg = wbDig(); if (dg < 0.9) discard; gl_FragColor.rgb *= smoothstep(0.9, 1.05, dg); }
+          #include <fog_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'wbline';
+      return m;
+    }
 
     // ---------- materials ----------
     const tl = new THREE.TextureLoader();
-    const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    const texCache = {};
     function tex(name, srgb, rep) {
+      const k = name + rep;
+      if (texCache[k]) return texCache[k];
       const t = keep(tl.load(BASE + 'tex/' + name));
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       if (rep) t.repeat.set(rep, rep);
-      return t;
+      return (texCache[k] = t);
     }
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envMaps = {};
-    function envMap(name) {
-      if (envMaps[name]) return envMaps[name];
-      const holder = { tex: null, mats: [] };
-      envMaps[name] = holder;
-      tl.load(BASE + 'tex/' + name, t => {
-        t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
-        holder.tex = keep(pmrem.fromEquirectangular(t).texture); t.dispose();
-        holder.mats.forEach(m => { m.envMap = holder.tex; m.needsUpdate = true; });
-      });
-      return holder;
-    }
-    const hallEnv = envMap('hall_env.jpg');
     const glow = { a: C('#4dff9a', 2), b: C('#3ee6ff', 2), w: C('#ffffff', 1.6), r: C('#ff3a3a', 2) };
+    const tint = new THREE.Color(1, 1, 1);
     const mats = {};
     function role(name) {
       if (mats[name]) return mats[name];
       let m;
-      if (name.startsWith('glow_')) { m = new THREE.MeshBasicMaterial({ color: glow[name[5]] }); }
+      if (name.startsWith('glow_')) m = digReal(new THREE.MeshBasicMaterial({ color: glow[name[5]].clone() }), true);
       else if (name === 'void') m = new THREE.MeshBasicMaterial({ color: '#000000' });
-      else if (name === 'cable') m = new THREE.MeshStandardMaterial({ color: '#0b0c0e', roughness: 0.55, metalness: 0.2 });
+      else if (name === 'cable') m = digReal(new THREE.MeshBasicMaterial({ color: '#16181b', vertexColors: true }));
       else {
-        const s = ROLE_SET[name] || 'conc', [tile, metal, tone] = SETS[s], rep = 1 / tile;
-        m = new THREE.MeshStandardMaterial({ map: tex(s + '_d.jpg', true, rep), normalMap: tex(s + '_n.jpg', false, rep), roughnessMap: tex(s + '_rm.jpg', false, rep),
-          metalness: metal, roughness: 1, envMapIntensity: 0.55, color: new THREE.Color(tone, tone, tone) });
-        if (metal > 0) m.metalnessMap = m.roughnessMap;
-        m.normalScale.set(1, -1);   // OpenGL normals, flipped for glTF's UV direction
-        hallEnv.mats.push(m); if (hallEnv.tex) m.envMap = hallEnv.tex;
+        const s = SETS[name] ? name : 'conc', [tile, k] = SETS[s];
+        m = digReal(new THREE.MeshBasicMaterial({ map: tex(s + '_d.jpg', true, 1 / tile), vertexColors: true, color: new THREE.Color(k, k, k) }));
+        m.userData.k = k;
       }
       m.name = 'wb_' + name;
       return (mats[name] = keep(m));
     }
+    const lineMat = keep(digLine(new THREE.LineBasicMaterial({ color: C('#2fd6a0', 0.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
 
     // ---------- pieces from the GLBs ----------
-    const pieces = {};
-    const files = {};
+    const pieces = {}, files = {};
     function file(name) {
-      files[name] ||= loader().then(l => l.loadAsync(BASE + name + '.glb')).then(g => {
+      files[name] ||= loader().then(L => { BGU = L.BGU; return L.gltf.loadAsync(BASE + name + '.glb'); }).then(g => {
         g.scene.updateMatrixWorld(true);
         const inv = new THREE.Matrix4();
         for (const n of g.scene.children) {
           inv.copy(n.matrixWorld).invert();
           const parts = [];
-          n.traverse(o => { if (o.isMesh) { parts.push({ geo: keep(o.geometry), mat: role(o.material.name), rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) }); } });
+          n.traverse(o => { if (o.isMesh) parts.push({ geo: keep(o.geometry), mat: role(o.material.name), rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) }); });
           pieces[n.name] = { parts, at: n.position.clone() };
         }
         return g;
@@ -115,10 +165,10 @@ window.WBStages = (() => {
       for (const q of p.parts) { const m = new THREE.Mesh(q.geo, q.mat); m.matrixAutoUpdate = false; m.matrix.copy(q.rel); g.add(m); }
       return g;
     }
-    // many copies of a piece, one draw call per material
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s4 = new V(), e4 = new THREE.Euler();
     function place(x, y, z, ry = 0, s = 1, rx = 0, rz = 0) { e4.set(rx, ry, rz, 'YXZ'); q4.setFromEuler(e4); return new THREE.Matrix4().compose(new V(x, y, z), q4, s4.set(s, s, s)); }
-    function inst(name, list) {
+    // many copies of a piece, one draw call per material; with lines, a wireframe twin as one more draw call
+    function inst(name, list, lines = true) {
       const p = pieces[name], g = new THREE.Group(); g.name = name + '*';
       if (!p || !list.length) return g;
       for (const q of p.parts) {
@@ -126,72 +176,117 @@ window.WBStages = (() => {
         list.forEach((M, i) => im.setMatrixAt(i, m4.multiplyMatrices(M, q.rel)));
         im.computeBoundingSphere(); g.add(im);
       }
-      g.userData.list = list;
+      if (lines && BGU) g.add(twin(p, list));
       return g;
     }
+    // the edges of a piece (creases only), copied to every placement and merged into one line mesh
+    const edgeCache = {};
+    function twin(p, list, mat = lineMat) {
+      const key = p.parts.map(q => q.geo.uuid).join();
+      if (!edgeCache[key]) {
+        const gs = p.parts.filter(q => !(q.mat.name || '').startsWith('wb_glow')).map(q => { const e = new THREE.EdgesGeometry(q.geo, 35); e.deleteAttribute('normal'); e.applyMatrix4(q.rel); return e; });
+        edgeCache[key] = gs.length ? BGU.mergeGeometries(gs) : new THREE.BufferGeometry();
+        gs.forEach(x => x.dispose());
+      }
+      const src = edgeCache[key], all = list.map(M => src.clone().applyMatrix4(M));
+      const geo = BGU.mergeGeometries(all); all.forEach(x => x.dispose());
+      const ls = new THREE.LineSegments(geo, mat); ls.frustumCulled = false; ls.userData.ownGeo = true; return ls;
+    }
 
-    // ---------- the three places ----------
-    const places = {}, built = {};
-    function metresUV(geo, k = 1) { const uv = geo.attributes.uv, p = geo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * k, -p.getZ(i) * k); return geo; }
-    function strip(len, w, mat) { return new THREE.Mesh(keep(new THREE.BoxGeometry(len, 0.04, w)), mat); }
-
-    // a canvas texture made once
+    // ---------- shared bits ----------
     function canvasTex(w, h, draw, srgb = true) {
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
       const t = keep(new THREE.CanvasTexture(cv)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
     }
-    const softTex = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+    const softTex = canvasTex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+    const codeTex = canvasTex(512, 512, c => {
+      c.font = '18px monospace'; const CH = '01{}[]<>/=+*#$abcdef';
+      for (let x = 0; x < 512; x += 14) for (let y = 0; y < 512; y += 20) if (Math.random() < 0.5) { c.fillStyle = `rgba(255,255,255,${(0.15 + Math.random() * 0.8).toFixed(2)})`; c.fillText(CH[Math.floor(Math.random() * CH.length)], x, y); }
+    });
+    codeTex.wrapS = codeTex.wrapT = THREE.RepeatWrapping;
+    function metresUV(geo, k = 1) { const uv = geo.attributes.uv, p = geo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * k, -p.getZ(i) * k); return geo; }
+
+    // the floor: real concrete with steel seams near the fight, a glowing grid past the boundary
+    const FLOOR = { uLine: { value: C('#2fd6a0', 0.5) }, uPool: { value: 1 } };
+    let floorM = null;
+    function floorMat() {
+      if (floorM) return floorM;
+      const [tile, k] = SETS.floor;
+      const m = new THREE.MeshBasicMaterial({ map: tex('floor_d.jpg', true, 1 / tile), color: new THREE.Color(k, k, k) });
+      m.onBeforeCompile = sh => {
+        inject(sh, FLOOR);
+        sh.fragmentShader = DIG_PARS + '\nuniform vec3 uLine; uniform float uPool;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `
+          { float r = length(vWbW.xz);
+            // light pooled round the fight, falling off outward; steel seams every 6 m
+            vec2 sm = abs(fract(vWbW.xz / 6.0 + 0.5) - 0.5) * 6.0; float seam = 1.0 - smoothstep(0.05, 0.14, min(sm.x, sm.y));
+            gl_FragColor.rgb *= mix(0.5, 1.2, uPool * (1.0 - smoothstep(10.0, 34.0, r)));
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.06, 0.065), seam * 0.8);
+            float dg = wbDig();
+            // past the boundary the floor gives way to a dark grid: 2 m lines and brighter 10 m lines
+            vec2 g1 = abs(fract(vWbW.xz / 2.0 + 0.5) - 0.5) * 2.0, g2 = abs(fract(vWbW.xz / 10.0 + 0.5) - 0.5) * 10.0;
+            float ln = max(1.0 - smoothstep(0.0, 0.06, min(g1.x, g1.y)), 1.6 * (1.0 - smoothstep(0.0, 0.1, min(g2.x, g2.y))));
+            vec3 grid = vec3(0.004, 0.008, 0.01) + uLine * ln;
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, grid, smoothstep(0.85, 1.0, dg));
+            float eg = smoothstep(0.7, 0.92, dg) * (1.0 - smoothstep(0.92, 1.05, dg));
+            gl_FragColor.rgb += uEdge * eg * 0.9; }
+          #include <fog_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'wbfloor';
+      return (floorM = keep(m));
+    }
+
+    // ---------- the places ----------
+    const groups = {}, built = {};
+    const COVER_R = 13.5, COVER_A = [-0.45, 0.45, -1.4, 1.4, -2.45, 2.45];
+    const CLIMB = [[0.95, 19.5], [-0.95, 19.5], [Math.PI, 19]];
+    // the hole the boss smashes through the hall floor, centred at (0, 2): the vault's ceiling has it too
+    const HOLE = new V(0, 30, 2), HOLE_R = 14;
+    const water = { mesh: null, mat: null, rt: null, cam: new THREE.PerspectiveCamera(), n: 0, falls: [], Y: 0 };
+    const sky = { mat: null, code: null, debris: [], cityLines: null };
+
+    function fightPieces(G, kind) {
+      // cover: racks in the hall, heavy pillars below and on the roof, the long side to the fight
+      const coverPiece = kind === 'hall' ? 'coverrack' : 'coverpillar', y0 = kind === 'vault' ? -0.5 : 0;
+      const cover = COVER_A.map((a, i) => {
+        const g = mesh(coverPiece); g.position.set(Math.sin(a) * COVER_R, y0, Math.cos(a) * COVER_R); g.rotation.y = a;
+        G.add(g);
+        return { g, hp: 3, piece: coverPiece, a, i, home: g.position.clone() };
+      });
+      const climbs = CLIMB.map(([a, r]) => { const g = mesh('ruin'); g.position.set(Math.sin(a) * r, kind === 'vault' ? -0.6 : 0, Math.cos(a) * r); g.rotation.y = a + Math.PI / 2; G.add(g); return { g, a, r, top: 5.1 + (kind === 'vault' ? -0.6 : 0) }; });
+      return { cover, climbs };
+    }
 
     function buildHall() {
       const G = new THREE.Group(); G.name = 'wb-hall';
-      // the floor: damaged concrete, steel seams every 6 m, glowing inlays round the fight
-      const floor = new THREE.Mesh(metresUV(keep(new THREE.PlaneGeometry(190, 190).rotateX(-Math.PI / 2))), role('floor'));
-      G.add(floor);
-      // the same floor with the hole the boss smashes in it (the fall into the vaults)
+      const floor = new THREE.Mesh(metresUV(keep(new THREE.CircleGeometry(150, 64).rotateX(-Math.PI / 2))), floorMat()); G.add(floor);
+      // the floor with the hole the boss smashes (the fall into the vaults)
       const holed = new THREE.Group(); holed.visible = false; G.add(holed);
-      { const hf = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 95, 72, 3).rotateX(-Math.PI / 2))), role('floor')); hf.position.z = 2; holed.add(hf);
-        const und = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 60, 48, 2).rotateX(Math.PI / 2))), role('conc')); und.position.set(0, -1.4, 2); holed.add(und);
-        const band = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R, HOLE_R, 1.4, 72, 1, true)), role('debris')); band.position.set(0, -0.7, 2); holed.add(band);
-        band.material = band.material.clone(); band.material.side = THREE.BackSide; keep(band.material); }
-      G.userData.floor = floor; G.userData.holed = holed;
-      const seamM = role('steel'), seams = [];
-      for (let k = -15; k <= 15; k++) { seams.push(place(k * 6, 0.012, 0, 0, 1)); seams.push(place(0, 0.012, k * 6, Math.PI / 2, 1)); }
-      const seamGeo = keep(new THREE.BoxGeometry(0.22, 0.03, 190));
-      const sm = new THREE.InstancedMesh(seamGeo, seamM, seams.length); seams.forEach((M, i) => sm.setMatrixAt(i, M)); G.add(sm);
+      { const hf = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 150, 72, 3).rotateX(-Math.PI / 2))), floorMat()); hf.position.z = HOLE.z; holed.add(hf);
+        const band = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R, HOLE_R, 1.4, 72, 1, true)), keep(new THREE.MeshBasicMaterial({ map: tex('debris_d.jpg', true, 1 / 3), color: '#4a4440', side: THREE.BackSide })));
+        band.position.set(0, -0.7, HOLE.z); holed.add(band); }
+      // glowing inlays round the fight
       const ringA = new THREE.Mesh(keep(new THREE.RingGeometry(16.2, 16.45, 160).rotateX(-Math.PI / 2)), role('glow_a')); ringA.position.y = 0.03; G.add(ringA);
-      const ringB = new THREE.Mesh(keep(new THREE.RingGeometry(16.7, 16.78, 160).rotateX(-Math.PI / 2)), role('glow_b')); ringB.position.y = 0.03; G.add(ringB);
-      const plate = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(16.1, 17.4, 96, 1).rotateX(-Math.PI / 2))), role('plate')); plate.position.y = 0.02; G.add(plate);
-      // radial glow lines out to the racks
-      const rl = [];
-      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + Math.PI / 16; const r = 27; rl.push(place(Math.sin(a) * r, 0.03, Math.cos(a) * r, a, 1)); }
-      const rlm = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.12, 0.04, 19)), role('glow_b'), rl.length); rl.forEach((M, i) => rlm.setMatrixAt(i, M)); G.add(rlm);
-      G.userData.bits = [sm, ringA, ringB, plate, rlm];
-      // the data hall's rows: walls of racks three high in two rings, aisles between, facing in
-      const rw = [];
-      for (const [r, n, y] of [[41, 17, 0], [52, 22, 0]]) for (let k = 0; k < n; k++) {
-        if (k % 6 === 2) continue;                                   // aisles
-        const a = k / n * Math.PI * 2; rw.push(place(Math.sin(a) * r, y, Math.cos(a) * r, a + Math.PI));
-      }
+      const ringB = new THREE.Mesh(keep(new THREE.RingGeometry(16.75, 16.82, 160).rotateX(-Math.PI / 2)), role('glow_b')); ringB.position.y = 0.03; G.add(ringB);
+      const rl = []; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + Math.PI / 12; rl.push(place(Math.sin(a) * 27, 0.03, Math.cos(a) * 27, a)); }
+      const rlm = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.14, 0.04, 19)), role('glow_b'), rl.length); rl.forEach((M, i) => rlm.setMatrixAt(i, M)); G.add(rlm);
+      G.userData = { floor, holed, bits: [ringA, ringB, rlm] };
+      // the rows: walls of racks three high whose top rows dissolve into code, aisles between
+      const rw = []; for (let k = 0; k < 17; k++) { if (k % 6 === 2) continue; const a = k / 17 * Math.PI * 2; rw.push(place(Math.sin(a) * 41, 0, Math.cos(a) * 41, a + Math.PI)); }
       G.add(inst('rackwall', rw));
-      // columns in front of the rows holding up the trusses, walls behind, trusses, lamps, pipes
-      const cols = []; for (let k = 0; k < 12; k++) { const a = (k + 0.5) / 12 * Math.PI * 2; cols.push(place(Math.sin(a) * 36, 0, Math.cos(a) * 36, a)); }
+      const rw2 = []; for (let k = 0; k < 22; k++) { if (k % 6 === 4) continue; const a = (k + 0.5) / 22 * Math.PI * 2; rw2.push(place(Math.sin(a) * 52, 0, Math.cos(a) * 52, a + Math.PI)); }
+      G.add(twin(pieces.rackwall, rw2));          // the far row is code only
+      const cols = []; for (let k = 0; k < 12; k++) { const a = (k + 0.5) / 12 * Math.PI * 2; cols.push(place(Math.sin(a) * 35, 0, Math.cos(a) * 35, a)); }
       G.add(inst('pillar', cols));
-      const walls = []; for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2; walls.push(place(Math.sin(a) * 60, 0, Math.cos(a) * 60, a + Math.PI)); }
-      G.add(inst('wall', walls));
-      const tr = []; for (let k = 0; k < 12; k++) { const a = (k + 0.5) / 12 * Math.PI * 2; tr.push(place(Math.sin(a) * 24, 33.5, Math.cos(a) * 24, a + Math.PI / 2)); tr.push(place(Math.sin(a) * 47, 33.5, Math.cos(a) * 47, a + Math.PI / 2)); }
-      G.add(inst('truss', tr));
-      const lamps = []; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; lamps.push(place(Math.sin(a) * 27, 26, Math.cos(a) * 27, a + Math.PI / 2)); }
-      G.add(inst('lamp', lamps));
-      const pp = []; for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; pp.push(place(Math.sin(a) * 57, 28, Math.cos(a) * 57, a + Math.PI / 2)); }
-      G.add(inst('pipes', pp));
-      // the ceiling, dark metal with a lit ring over the fight
-      const ceil = new THREE.Mesh(metresUV(keep(new THREE.CircleGeometry(64, 48).rotateX(Math.PI / 2))), role('metal')); ceil.position.y = 34; G.add(ceil);
-      const cring = new THREE.Mesh(keep(new THREE.TorusGeometry(12, 0.35, 8, 96).rotateX(Math.PI / 2)), role('glow_w')); cring.position.y = 31; G.add(cring);
-      const cring2 = new THREE.Mesh(keep(new THREE.TorusGeometry(12.8, 0.6, 8, 96).rotateX(Math.PI / 2)), role('metal')); cring2.position.y = 31.4; G.add(cring2);
+      const walls = []; for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2; walls.push(place(Math.sin(a) * 62, 0, Math.cos(a) * 62, a + Math.PI)); }
+      G.add(twin(pieces.wall, walls));
+      const tr = []; for (let k = 0; k < 12; k++) { const a = (k + 0.5) / 12 * Math.PI * 2; tr.push(place(Math.sin(a) * 24, 33.5, Math.cos(a) * 24, a + Math.PI / 2)); }
+      G.add(twin(pieces.truss, tr));
+      const lamps = []; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; lamps.push(place(Math.sin(a) * 26, 24, Math.cos(a) * 26, a + Math.PI / 2)); }
+      G.add(inst('lamp', lamps, false));
       return G;
     }
 
-    // ripple normals for the water, tiling
+    // ---------- water: a planar reflection drawn small and rippled ----------
     const rippleTex = canvasTex(256, 256, (c, w, h) => {
       const img = c.createImageData(w, h);
       const H = (x, y) => Math.sin(x * 0.11 + Math.sin(y * 0.07) * 2) * 0.5 + Math.sin(y * 0.13 + x * 0.05) * 0.35 + Math.sin((x + y) * 0.21) * 0.15;
@@ -202,48 +297,123 @@ window.WBStages = (() => {
       }
       c.putImageData(img, 0, 0);
     }, false);
-    rippleTex.wrapS = rippleTex.wrapT = THREE.RepeatWrapping; rippleTex.repeat.set(14, 14);
+    rippleTex.wrapS = rippleTex.wrapT = THREE.RepeatWrapping;
+    // splash rings on the water (moves.js adds them where things land): x, z, start time, size
+    const RINGS = 8;
+    function buildWater() {
+      const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tRef: { value: null }, tRip: { value: null }, uTM: { value: new THREE.Matrix4() }, uT: { value: 0 }, uDeep: { value: C('#03090b') },
+        uTint: { value: C('#a8dce4') }, uRef: { value: 0 }, uLine: { value: C('#36d6e6', 0.4) }, uRings: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 1)) } }]);
+      u.tRip.value = rippleTex; u.uLine = FLOOR.uLine;
+      const mat = keep(new THREE.ShaderMaterial({ uniforms: u, fog: true,
+        vertexShader: `uniform mat4 uTM; varying vec4 vRef; varying vec3 vW; varying vec3 vView;
+          #include <fog_pars_vertex>
+          void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vRef = uTM * w; vView = cameraPosition - w.xyz;
+            vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+            #include <fog_vertex>
+          }`,
+        fragmentShader: `uniform sampler2D tRef; uniform sampler2D tRip; uniform float uT; uniform vec3 uDeep; uniform vec3 uTint; uniform float uRef; uniform vec3 uLine;
+          uniform vec4 uRings[${RINGS}];
+          varying vec4 vRef; varying vec3 vW; varying vec3 vView;
+          #include <fog_pars_fragment>
+          void main() {
+            vec2 a = texture2D(tRip, vW.xz * 0.045 + vec2(uT * 0.011, uT * 0.017)).xy - 0.5;
+            vec2 b = texture2D(tRip, vW.xz * 0.11 - vec2(uT * 0.02, uT * 0.006)).xy - 0.5;
+            vec2 n = a + b * 0.6;
+            // rings running out from splashes
+            float ring = 0.0;
+            for (int i = 0; i < ${RINGS}; i++) { vec4 R = uRings[i]; float age = uT - R.z; if (age < 0.0 || age > 3.0) continue;
+              vec2 d = vW.xz - R.xy; float r = length(d), front = age * 5.0 * R.w;
+              float w = exp(-pow((r - front) / (0.6 * R.w), 2.0)) * (1.0 - age / 3.0);
+              n += normalize(d + 1e-4) * w * 0.35; ring += w; }
+            vec3 V = normalize(vView);
+            float fres = 0.22 + 0.78 * pow(1.0 - max(V.y, 0.0), 3.0);
+            vec2 uv = vRef.xy / vRef.w + n * 0.05;
+            vec3 ref = uRef > 0.5 ? texture2D(tRef, uv).rgb : uTint * 0.05;
+            vec3 col = uDeep + ref * uTint * fres;
+            // far out the water is half code: a faint grid under the surface
+            float r = length(vW.xz); vec2 g = abs(fract(vW.xz / 4.0 + 0.5) - 0.5) * 4.0;
+            col += uLine * 0.6 * (1.0 - smoothstep(0.0, 0.08, min(g.x, g.y))) * smoothstep(34.0, 52.0, r);
+            // glints off the ripples, and the splash rings' white
+            col += vec3(0.6, 0.8, 0.85) * pow(max(0.0, n.x + n.y), 3.0) * 0.7 * fres + vec3(0.7, 0.85, 0.9) * ring * 0.35;
+            gl_FragColor = vec4(col, 1.0);
+            #include <fog_fragment>
+            #include <colorspace_fragment>
+          }` }));
+      water.mat = mat;
+      water.mesh = new THREE.Mesh(keep(new THREE.CircleGeometry(150, 48).rotateX(-Math.PI / 2)), mat);
+      water.mesh.userData.water = true;
+      water.ring = (x, z, t, size = 1) => { const R = mat.uniforms.uRings.value; let o = R[0]; for (const r of R) if (r.z < o.z) o = r; o.set(x, z, t, size); };
+      return water.mesh;
+    }
+    const plane = new THREE.Plane(new V(0, 1, 0), 0), clipV = new THREE.Vector4(), qV = new THREE.Vector4(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    const cc = new THREE.Color();
+    function waterRender() {
+      if (!water.mesh || !water.mesh.parent || !water.mesh.parent.visible) return;
+      const q = quality(), every = q === 'high' ? 1 : q === 'medium' ? 2 : 0;
+      water.mat.uniforms.uRef.value = every ? 1 : 0;
+      if (!every || (water.n++ % every)) return;
+      const div = q === 'high' ? 3 : 4;
+      const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(64, Math.floor(sz.x / div)), h = Math.max(64, Math.floor(sz.y / div));
+      if (!water.rt || water.rt.width !== w || water.rt.height !== h) { if (water.rt) water.rt.dispose(); water.rt = new THREE.WebGLRenderTarget(w, h); water.mat.uniforms.tRef.value = water.rt.texture; }
+      // the mirror camera, as three.js's Reflector builds it: position, target and up reflected in the water's
+      // plane (y = Y), so it stays a proper camera (no flipped winding)
+      const Y = water.mesh.getWorldPosition(v1).y, c = water.cam;
+      camera.getWorldPosition(v1); camera.getWorldDirection(v2).add(v1);
+      c.position.set(v1.x, 2 * Y - v1.y, v1.z);
+      c.up.set(0, 1, 0).applyQuaternion(camera.quaternion); c.up.y = -c.up.y;
+      c.lookAt(v2.x, 2 * Y - v2.y, v2.z);
+      c.updateMatrixWorld();
+      c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      water.mat.uniforms.uTM.value.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+      // cut everything under the water with an oblique near plane (Reflector's trick): clipping planes would
+      // make every material in the scene compile a second program
+      plane.setFromNormalAndCoplanarPoint(v1.set(0, 1, 0), v2.set(0, Y, 0)).applyMatrix4(c.matrixWorldInverse);
+      clipV.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      const pm = c.projectionMatrix.elements;
+      qV.set((Math.sign(clipV.x) + pm[8]) / pm[0], (Math.sign(clipV.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]);
+      clipV.multiplyScalar(2 / clipV.dot(qV));
+      pm[2] = clipV.x; pm[6] = clipV.y; pm[10] = clipV.z + 1 - 0.003; pm[14] = clipV.w;
+      const rtOld = renderer.getRenderTarget();
+      water.mesh.visible = false;
+      renderer.setRenderTarget(water.rt);
+      const fl = scene.background; scene.background = null; renderer.getClearColor(cc); const ca = renderer.getClearAlpha();
+      renderer.setClearColor(scene.fog.color, 1); renderer.clear(); renderer.setClearColor(cc, ca);
+      renderer.render(scene, c);
+      scene.background = fl;
+      renderer.setRenderTarget(rtOld);
+      water.mesh.visible = true;
+    }
+
     const shaftTex = canvasTex(8, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.6, 'rgba(255,255,255,0.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
     const fallTex = canvasTex(64, 256, (c, w, h) => { for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${(Math.random() * 0.5 + 0.1).toFixed(2)})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 20 + Math.random() * 60); } });
     fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping;
-    const water = { mat: null, falls: [] };
-    const HOLE_R = 14;   // the hole the boss smashes through the hall floor, centred at (0, 2)
-
     function buildVault() {
       const G = new THREE.Group(); G.name = 'wb-vault';
-      // the sunken floor, then the water over it
-      const bed = new THREE.Mesh(metresUV(keep(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2))), role('debris')); bed.position.y = -1.6; G.add(bed);
-      const wm = water.mat = keep(new THREE.MeshStandardMaterial({ color: '#03090b', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.9, normalMap: rippleTex, depthWrite: false }));
-      wm.normalScale.set(0.35, 0.35); hallEnv.mats.push(wm); if (hallEnv.tex) wm.envMap = hallEnv.tex; wm.envMapIntensity = 1.6;
-      const surf = new THREE.Mesh(keep(new THREE.PlaneGeometry(220, 220).rotateX(-Math.PI / 2)), wm); surf.renderOrder = 2; G.add(surf);
-      // cooling tanks, broken stacks standing in the water, the walls
+      G.add(buildWater());
       const tanks = []; for (let k = 0; k < 9; k++) { const a = (k + 0.3) / 9 * Math.PI * 2; tanks.push(place(Math.sin(a) * 47, -1.6, Math.cos(a) * 47, a)); }
       G.add(inst('tank', tanks));
-      const stacks = [];
-      for (let k = 0; k < 18; k++) { const a = (k + 0.5) / 18 * Math.PI * 2 + rnd(-0.06, 0.06), r = rnd(39, 43); stacks.push(place(Math.sin(a) * r, -1.2 - rnd(0, 1.5), Math.cos(a) * r, a + Math.PI + rnd(-0.4, 0.4), 1, rnd(-0.2, 0.2), rnd(-0.25, 0.25))); }
+      const stacks = []; for (let k = 0; k < 12; k++) { const a = (k + 0.5) / 12 * Math.PI * 2 + rnd(-0.06, 0.06), r = rnd(38, 42); stacks.push(place(Math.sin(a) * r, -1.2 - rnd(0, 1), Math.cos(a) * r, a + Math.PI + rnd(-0.4, 0.4), 1, rnd(-0.15, 0.15), rnd(-0.2, 0.2))); }
       G.add(inst('stack', stacks));
-      const walls = []; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; walls.push(place(Math.sin(a) * 62, -1.6, Math.cos(a) * 62, a + Math.PI)); }
+      const walls = []; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; walls.push(place(Math.sin(a) * 60, -1.6, Math.cos(a) * 60, a + Math.PI)); }
       G.add(inst('vwall', walls));
       const cw = []; for (let k = 0; k < 9; k++) { const a = (k + 0.8) / 9 * Math.PI * 2; cw.push(place(Math.sin(a) * 47, 11, Math.cos(a) * 47, a + Math.PI / 2)); }
-      G.add(inst('catwalk', cw));
-      const pp = []; for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; pp.push(place(Math.sin(a) * 55, 20, Math.cos(a) * 55, a + Math.PI / 2)); }
-      G.add(inst('pipes', pp));
+      G.add(twin(pieces.catwalk, cw));
       // the ceiling with the hole the fight came through, a shaft of light and water pouring in
-      const HOLE = new V(0, 30, 2);   // under the hall's broken floor (HOLE_R)
       const ceil = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 70, 64, 2).rotateX(Math.PI / 2))), role('conc')); ceil.position.copy(HOLE); G.add(ceil);
       const sh = mesh('shaft'); sh.position.set(HOLE.x, HOLE.y - 26, HOLE.z); sh.scale.set(HOLE_R / 9, 1, HOLE_R / 9); G.add(sh);
-      const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.09), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-      const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R - 4, HOLE_R + 1, 31, 40, 1, true)), beamMat); beam.position.set(HOLE.x, HOLE.y - 15.5, HOLE.z); G.add(beam);
-      const fallMat = keep(new THREE.MeshBasicMaterial({ map: fallTex, color: C('#cfefff', 0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.07), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R - 4, HOLE_R + 1, 31, 32, 1, true)), beamMat); beam.position.set(HOLE.x, HOLE.y - 15.5, HOLE.z); G.add(beam);
+      const fallMat = keep(new THREE.MeshBasicMaterial({ map: fallTex, color: C('#cfefff', 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      water.falls = [];
       for (const a of [0.6, 2.4, 4.3]) {
         const f = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 30)), fallMat); f.position.set(HOLE.x + Math.sin(a) * (HOLE_R + 0.2), 15, HOLE.z + Math.cos(a) * (HOLE_R + 0.2)); f.rotation.y = a; G.add(f);
-        water.falls.push(f);
+        water.falls.push({ a, f, x: f.position.x, z: f.position.z });
       }
       water.fallTex = fallTex;
+      G.userData = {};
       return G;
     }
 
-    // far city windows: a column of lit and dark windows
     const winTex = canvasTex(128, 256, (c, w, h) => {
       c.fillStyle = '#05070b'; c.fillRect(0, 0, w, h);
       for (let y = 4; y < h; y += 8) for (let x = 3; x < w; x += 7) {
@@ -252,313 +422,164 @@ window.WBStages = (() => {
       }
     });
     winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping;
-    const sky = { mat: null, debris: null, dPos: null };
     function buildRoof() {
       const G = new THREE.Group(); G.name = 'wb-roof';
-      const skyTex = tex('sky.jpg', true); skyTex.wrapS = THREE.ClampToEdgeWrapping; skyTex.wrapT = THREE.ClampToEdgeWrapping;
-      sky.mat = keep(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, color: C('#9aa8d8') }));
-      const sph = new THREE.Mesh(keep(new THREE.SphereGeometry(420, 48, 24)), sky.mat); sph.renderOrder = -1; G.add(sph);
-      G.add(mesh('deck'));
+      sky.mat = keep(new THREE.MeshBasicMaterial({ map: tex('sky.jpg', true), side: THREE.BackSide, fog: false, depthWrite: false, color: C('#9aa8d8') }));
+      const sph = new THREE.Mesh(keep(new THREE.SphereGeometry(420, 40, 20)), sky.mat); sph.renderOrder = -2; G.add(sph);
+      // the code sky: falling characters over the stars
+      const ct = keep(codeTex.clone()); ct.needsUpdate = true; ct.repeat.set(24, 6);
+      sky.code = keep(new THREE.MeshBasicMaterial({ map: ct, side: THREE.BackSide, fog: false, depthWrite: false, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, color: C('#3ee6ff') }));
+      const csp = new THREE.Mesh(keep(new THREE.SphereGeometry(400, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.55)), sky.code); csp.renderOrder = -1; G.add(csp);
+      const deck = mesh('deck'); G.add(deck);
       const hv = []; for (const [a, r] of [[0.9, 27], [2.0, 29], [3.6, 26], [4.6, 30], [5.5, 27]]) hv.push(place(Math.sin(a) * r, 0, Math.cos(a) * r, a + rnd(-0.3, 0.3)));
       G.add(inst('hvac', hv));
       const ms = []; for (const [a, r] of [[1.4, 33], [3.1, 34], [5.0, 32]]) ms.push(place(Math.sin(a) * r, 0, Math.cos(a) * r, a));
       G.add(inst('mast', ms));
       const pa = []; for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (k % 4 === 3) continue; pa.push(place(Math.sin(a) * 34.5, 0, Math.cos(a) * 34.5, a + Math.PI)); }
       G.add(inst('parapet', pa));
-      // the city far below: towers lit window by window, bases lost in the haze
-      const bm = keep(new THREE.MeshStandardMaterial({ color: '#0c1018', roughness: 0.6, metalness: 0.3, emissive: '#ffffff', emissiveMap: winTex, emissiveIntensity: 1.1 }));
-      const N = 150, bg = keep(new THREE.BoxGeometry(1, 1, 1));
-      const city = new THREE.InstancedMesh(bg, bm, N);
+      // the city far below, half grid: the near towers real and lit, the far ones lines
+      const N = 110, bg = keep(new THREE.BoxGeometry(1, 1, 1)), list = [];
       for (let i = 0; i < N; i++) {
-        const a = rnd(0, Math.PI * 2), r = rnd(95, 330), w = rnd(10, 26), top = rnd(-70, 18) * (r > 200 ? 1.4 : 1);
-        city.setMatrixAt(i, place(Math.sin(a) * r, (top - 260) / 2, Math.cos(a) * r, rnd(0, 3), 1).multiply(new THREE.Matrix4().makeScale(w, top + 260, w * rnd(0.7, 1.3))));
+        const a = rnd(0, Math.PI * 2), r = rnd(90, 300), w = rnd(10, 26), top = rnd(-70, 16);
+        list.push(place(Math.sin(a) * r, (top - 260) / 2, Math.cos(a) * r, rnd(0, 3), 1).multiply(new THREE.Matrix4().makeScale(w, top + 260, w * rnd(0.7, 1.3))));
       }
-      G.add(city);
-      // debris hanging in the air round the roof, drifting: torn slabs and rack chunks
-      sky.dPos = []; sky.debris = [];
-      for (const nm of ['slab_c0', 'slab_c1', 'slab_c2', 'slab_c3', 'rack_c1', 'rack_c4', 'column_c0', 'column_c2']) {
-        const n = 7, list = [];
-        for (let i = 0; i < n; i++) list.push({ a: rnd(0, Math.PI * 2), r: rnd(24, 85), y: rnd(5, 46), s: rnd(0.8, 2.4), w: rnd(-0.025, 0.025), sp: new V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), ph: rnd(0, 6) });
-        const g = inst(nm, list.map(() => new THREE.Matrix4()));
-        g.children.forEach(m => { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; });
-        sky.debris.push({ g, list, rel: (pieces[nm] || { parts: [] }).parts.map(q => q.rel) }); G.add(g);
+      const cityMat = keep(new THREE.MeshBasicMaterial({ map: winTex, color: C('#ffffff', 1.1) }));
+      const CITY = { uDig: { value: new THREE.Vector4(150, 230, 400, 500) } };
+      cityMat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, DIG, CITY);
+        sh.vertexShader = 'varying vec3 vWbW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_W);
+        sh.fragmentShader = DIG_PARS + '\n' + sh.fragmentShader.replace('#include <fog_fragment>', '{ if (wbDig() > 1.0) discard; }\n#include <fog_fragment>');
+      };
+      cityMat.customProgramCacheKey = () => 'wbcity';
+      const city = new THREE.InstancedMesh(bg, cityMat, N); list.forEach((M, i) => city.setMatrixAt(i, M)); G.add(city);
+      sky.cityLines = keep(new THREE.LineBasicMaterial({ color: C('#3ee6ff', 0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const far = list.filter(M => v1.setFromMatrixPosition(M).length() > 160);
+      if (BGU) G.add(twin({ parts: [{ geo: bg, rel: new THREE.Matrix4(), mat: { name: 'x' } }] }, far, sky.cityLines));
+      // a few big torn pieces hanging in the air with their neon still lit
+      sky.debris = [];
+      for (let i = 0; i < 10; i++) {
+        const g = mesh(['slab', 'slab_c0', 'coverpillar_c0', 'coverrack_c3'][i % 4]);
+        const d = { g, a: rnd(0, Math.PI * 2), r: rnd(32, 70), y: rnd(10, 40), s: rnd(1, 2), w: rnd(-0.02, 0.02), sp: new V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), ph: rnd(0, 6) };
+        g.scale.setScalar(d.s); G.add(g); sky.debris.push(d);
       }
+      G.userData = { deck };
       return G;
     }
 
-    // ---------- the pieces the fight uses ----------
-    // cover: 8 pieces round the fight at 13 m, never straight in front of the camera's home
-    const COVER_R = 13, COVER_A = [-0.45, 0.45, -1.15, 1.15, -1.95, 1.95, -2.7, 2.7];
-    const CLIMB = [[0.75, 19.5], [-0.75, 19.5], [Math.PI, 18]];
-    const fight = { cover: [], climbs: [], craters: [], slab: null };
-    function buildFight(kind) {
-      const G = new THREE.Group(); G.name = 'wb-fight-' + kind;
-      const coverPiece = kind === 'hall' ? 'rack' : 'column';
-      const cover = COVER_A.map((a, i) => {
-        const g = mesh(coverPiece); g.position.set(Math.sin(a) * COVER_R, kind === 'vault' ? -0.6 : 0, Math.cos(a) * COVER_R); g.rotation.y = a + (coverPiece === 'rack' ? Math.PI : 0);
-        G.add(g);
-        return { g, hp: 3, piece: coverPiece, a };
-      });
-      const climbs = CLIMB.map(([a, r]) => { const g = mesh('pile'); g.position.set(Math.sin(a) * r, kind === 'vault' ? -0.8 : 0, Math.cos(a) * r); g.rotation.y = a; G.add(g); return { g, a, r, top: 4.6 }; });
-      return { G, cover, climbs };
-    }
-
     // ---------- looks ----------
-    const hemi = new THREE.HemisphereLight('#a9bccb', '#0b0e10', 0.9); scene.add(hemi);
-    const pts = [0, 1].map(() => { const l = new THREE.PointLight('#ffffff', 0, 80, 2); env.add(l); return l; });
-    let cur = -1, ready = false, envOn = null;
-    const groups = {};
+    const hemi = new THREE.HemisphereLight('#a9bccb', '#0b0e10', 0.45); scene.add(hemi);
+    let cur = 0, ready = false, envOn = null, holdBoth = false;
+    const BUILD = { hall: buildHall, vault: buildVault, roof: buildRoof };
+    const pend = {};
+    // build a place, loading its files first; the place in use stays until show() swaps
+    function need(kind) {
+      if (groups[kind]) return Promise.resolve(groups[kind]);
+      pend[kind] ||= Promise.all(FILES[kind].map(file)).then(() => {
+        delete pend[kind];
+        if (groups[kind] || gone) return groups[kind];
+        const G = BUILD[kind](); built[kind] = fightPieces(G, kind);
+        G.visible = false; env.add(G); groups[kind] = G;
+        return G;
+      });
+      return pend[kind];
+    }
+    function drop(kind) {
+      const G = groups[kind]; if (!G) return;
+      env.remove(G); delete groups[kind]; delete built[kind];
+      G.traverse(o => { if (o.userData.ownGeo) o.geometry.dispose(); else if (o.isInstancedMesh) o.dispose(); });
+      if (kind === 'vault') { if (water.rt) water.rt.dispose(); water.rt = null; water.mesh = null; water.falls = []; }
+      if (kind === 'roof') { sky.debris = []; sky.cityLines = null; }
+    }
     function show(kind) {
       for (const k in groups) groups[k].visible = k === kind;
       envOn = kind;
+      // one place at a time: the others are dropped once the new one shows (a transition holds both)
+      const nx = LOOKS[cur + 1] && LOOKS[cur + 1].env;
+      if (!holdBoth) for (const k in groups) if (k !== kind && k !== nx) drop(k);
     }
     function applyLook(i) {
       const L = LOOKS[i];
       glow.a.set(L.a).multiplyScalar(2.2); glow.b.set(L.b).multiplyScalar(2); glow.w.set(L.w).multiplyScalar(L.wK); glow.r.set(L.r).multiplyScalar(2.2);
       for (const k of 'abwr') if (mats['glow_' + k]) mats['glow_' + k].color.copy(glow[k]);
-      if (water.mat) water.mat.envMapIntensity = 0.35;
+      tint.set(L.tint);
+      for (const k in mats) if (mats[k].userData.k) mats[k].color.copy(tint).multiplyScalar(mats[k].userData.k);
+      if (floorM) floorM.color.copy(tint).multiplyScalar(SETS.floor[1]);
       hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
-      L.lights.forEach((d, k) => { const l = pts[k]; l.color.set(d[0]); l.position.set(d[1], d[2], d[3]); l.intensity = d[4]; l.distance = d[5]; });
-      for (const k in mats) if (mats[k].isMeshStandardMaterial) mats[k].envMapIntensity = L.envK;
+      DIG.uDig.value.set(...L.dig); DIG.uEdge.value.set(L.edge).multiplyScalar(2.2); DIG.uFlick.value = reduce ? 0 : L.flick;
+      lineMat.color.set(L.line).multiplyScalar(L.lineK); FLOOR.uLine.value.set(L.line).multiplyScalar(L.lineK * 0.8); FLOOR.uPool.value = L.floorK;
       if (sky.mat && L.sky) sky.mat.color.set(L.sky);
-      if (L.env !== envOn) show(L.env);
+      if (sky.code) { sky.code.opacity = L.codeSky || 0; sky.code.color.set(L.b); }
+      if (sky.cityLines) sky.cityLines.color.set(L.line).multiplyScalar(0.4);
     }
-    function look(i, instant) {
+    // switch to phase i's look: builds the place if it isn't built yet
+    function look(i) {
       cur = i;
-      if (!ready) return;
-      applyLook(i);
+      const kind = LOOKS[i].env;
+      return need(kind).then(() => {
+        if (gone || cur !== i) return;
+        (ctx.hide || []).forEach(o => { if (o) o.visible = false; });
+        applyLook(i); show(kind); ready = true;
+        // the next place is built (hidden, its shaders compiled) a few seconds into the phase before it, so the
+        // cutscene doesn't stall on a slow machine; only one place is ever drawn
+        const nx = LOOKS[i + 1];
+        if (nx && nx.env !== kind) setTimeout(() => { if (!gone && cur === i) need(nx.env).then(G => { if (G && !gone && renderer.compileAsync) { G.visible = true; renderer.compileAsync(G, camera, scene).catch(() => {}).finally(() => { if (envOn !== nx.env) G.visible = false; }); G.visible = false; } }); }, 4000);
+      }).catch(e => console.warn('wb stages', e));
     }
-
-    // ---------- stills and tests ----------
-    const dbg = { V, cam: null, bot: null, boss: null, poses: [], envRot: null, extra: new THREE.Group() };
-    env.add(dbg.extra);
-
-    // build: load the kit first (the fight's pieces), then the places
-    const readyP = Promise.all(['wb-kit', 'wb-hall', 'wb-vault', 'wb-roof'].map(file)).then(() => {
-      groups.hall = buildHall(); groups.vault = buildVault(); groups.roof = buildRoof();
-      for (const k of ['hall', 'vault', 'roof']) {
-        const f = buildFight(k); groups[k].add(f.G); built[k] = f;
-        groups[k].visible = false; env.add(groups[k]);
-      }
-      (ctx.hide || []).forEach(o => { if (o) o.visible = false; });
-      ready = true;
-      look(cur < 0 ? 0 : cur, true);
-      return true;
-    }).catch(e => { console.warn('wb stages', e); return false; });
+    // the next place is fetched and built while the current one is still in use (during a transition)
+    function preload(i) { return need(LOOKS[i].env); }
 
     // ---------- every frame ----------
-    const v1 = new V(), m5 = new THREE.Matrix4();
+    const dbg = { V, cam: null, bot: null, boss: null, poses: [], envRot: null };
     function tick(t, dt) {
+      DIG.uT.value = reduce ? 0 : t;
       if (!ready) return;
       const L = LOOKS[cur];
-      scene.fog.color.set(L.fog); scene.fog.near = L.near; scene.fog.far = L.far;
-      scene.background.set(L.fog);
+      if (!moves || !moves.ownsFog()) { scene.fog.color.set(L.fog); scene.fog.near = L.near; scene.fog.far = L.far; scene.background.set(L.fog); }
+      if (ctx.codeWall) { const w = ctx.codeWall; w.visible = L.code > 0 && envOn !== 'roof'; w.scale.set(1.25, 1.1, 1.25); w.material.opacity = L.code; }
       if (envOn === 'vault' && water.mat) {
-        if (!reduce) { rippleTex.offset.x += dt * 0.004; rippleTex.offset.y += dt * 0.006; water.fallTex.offset.y += dt * 0.9; }
+        water.mat.uniforms.uT.value = t;
+        if (!reduce && water.fallTex) water.fallTex.offset.y += dt * 0.9;
       }
-      if (envOn === 'roof' && sky.debris) {
-        for (const d0 of sky.debris) d0.list.forEach((d, i) => {
-          const a = d.a + (reduce ? 0 : t * d.w), sp = reduce ? 0 : 0.15;
-          e4.set(d.ph + d.sp.x * t * sp, d.ph * 2 + d.sp.y * t * sp, d.sp.z * t * sp);
-          m4.compose(v1.set(Math.sin(a) * d.r, d.y + Math.sin(t * 0.4 + d.ph) * (reduce ? 0 : 0.6), Math.cos(a) * d.r), q4.setFromEuler(e4), s4.set(d.s, d.s, d.s));
-          d0.g.children.forEach((m, k) => { m.setMatrixAt(i, m5.multiplyMatrices(m4, d0.rel[k])); m.instanceMatrix.needsUpdate = true; });
-        });
+      if (envOn === 'roof') {
+        if (sky.code && !reduce) sky.code.map.offset.y += dt * 0.02;
+        for (const d of sky.debris) {
+          const a = d.a + (reduce ? 0 : t * d.w), sp = reduce ? 0 : 0.12;
+          d.g.position.set(Math.sin(a) * d.r, d.y + Math.sin(t * 0.4 + d.ph) * (reduce ? 0 : 0.6), Math.cos(a) * d.r);
+          d.g.rotation.set(d.ph + d.sp.x * t * sp, d.ph * 2 + d.sp.y * t * sp, d.sp.z * t * sp);
+        }
       }
-      if (L.alarm && !calm) {
-        // the emergency beacons turn slowly; no flashing
-        pts[0].position.set(Math.sin(t * 1.3) * 18, 24, Math.cos(t * 1.3) * 18);
-      }
+      if (moves) moves.tick(t, dt);
       // test overrides for stills
       if (dbg.envRot !== null) env.rotation.y = dbg.envRot;
-      if (dbg.bot && ctx.you()) { const g = ctx.you(); g.position.copy(dbg.bot.p); if (dbg.bot.ry !== undefined) g.rotation.set(dbg.bot.rx || 0, dbg.bot.ry, dbg.bot.rz || 0, 'YXZ'); }
       if (dbg.boss && ctx.root()) { const r = ctx.root(); r.position.x = dbg.boss.p.x; r.position.z = dbg.boss.p.z; if (dbg.boss.p.y) r.position.y = dbg.boss.p.y; if (dbg.boss.ry !== undefined) r.rotation.y = dbg.boss.ry; }
+      if (dbg.bot && ctx.you()) { const g = ctx.you(); g.position.copy(dbg.bot.p); if (dbg.bot.ry !== undefined) g.rotation.set(dbg.bot.rx || 0, dbg.bot.ry, dbg.bot.rz || 0, 'YXZ'); }
+      if (moves && !dbg.cam && moves.camera(t, camera)) camera.updateProjectionMatrix();
       if (dbg.cam) { camera.position.copy(dbg.cam.p); camera.lookAt(dbg.cam.l); if (dbg.cam.fov && camera.fov !== dbg.cam.fov) { camera.fov = dbg.cam.fov; camera.updateProjectionMatrix(); } }
+      camera.updateMatrixWorld();
+      waterRender();
     }
-    // ---------- set pieces for the stills (Gid sees these before any animation is built) ----------
-    // stage(name) lays out one moment in dbg.extra; reset() clears it. The same helpers become the real
-    // cover, climb, toss and transition effects in the next step.
-    const X = dbg.extra, wp = new V(), wq = new V();
-    function addMat(col, k = 1, op = 1) { return keep(new THREE.MeshBasicMaterial({ color: C(col, k), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); }
-    function beamMesh(a, b, col, r) {
-      const g = new THREE.Group(), d = new V().subVectors(b, a), len = d.length();
-      for (const [rr, k, op] of [[r * 0.35, 3, 1], [r, 1.4, 0.5], [r * 2.2, 0.8, 0.18]]) {
-        const m = new THREE.Mesh(keep(new THREE.CylinderGeometry(rr, rr, len, 12, 1, true)), addMat(col, k, op)); g.add(m);
-      }
-      g.position.copy(a).addScaledVector(d, 0.5); g.quaternion.setFromUnitVectors(new V(0, 1, 0), d.normalize());
-      X.add(g); return g;
-    }
-    function flare(p, col, size, op = 1) { const sp = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: softTex, color: C(col, 2), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false }))); sp.position.copy(p); sp.scale.setScalar(size); X.add(sp); return sp; }
-    function spray(p, dir, n, col, spread, len, size = 0.12) {
-      const pos = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const t = Math.random() ** 0.7 * len; wq.set(dir.x + rnd(-spread, spread), dir.y + rnd(-spread, spread) + 0.3 * t / len, dir.z + rnd(-spread, spread)).normalize(); pos.set([p.x + wq.x * t, p.y + wq.y * t - 0.15 * t * t / len, p.z + wq.z * t], i * 3); }
-      const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const pm = new THREE.Points(g, keep(new THREE.PointsMaterial({ color: C(col, 2), size, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
-      X.add(pm); return pm;
-    }
-    function dust(p, n, R, H, col = '#8a8478', size = 1.6, op = 0.35) {
-      const pos = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * R; pos.set([p.x + Math.sin(a) * r, p.y + Math.random() * H, p.z + Math.cos(a) * r], i * 3); }
-      const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const pm = new THREE.Points(g, keep(new THREE.PointsMaterial({ map: softTex, color: C(col), size, transparent: true, opacity: op, depthWrite: false })));
-      X.add(pm); return pm;
-    }
-    // glowing cracks running out over the floor from c: jagged lines of short bars
-    function cracks(c, n, R, col, y = 0.05, w = 0.18) {
-      const list = [];
-      for (let i = 0; i < n; i++) {
-        let a = i / n * 6.28 + rnd(-0.2, 0.2), x = c.x, z = c.z, r = 0; const end = R * rnd(0.55, 1);
-        while (r < end) {
-          const st = rnd(0.8, 1.8); a += rnd(-0.45, 0.45); const nx = x + Math.sin(a) * st, nz = z + Math.cos(a) * st;
-          list.push([x, z, nx, nz, (1 - r / end)]); x = nx; z = nz; r += st;
-          if (Math.random() < 0.18 && r < end * 0.7) { let b = a + rnd(0.5, 1.1) * (Math.random() < 0.5 ? -1 : 1), bx = x, bz = z; for (let k = 0; k < 3; k++) { const s2 = rnd(0.6, 1.4); const mx = bx + Math.sin(b) * s2, mz = bz + Math.cos(b) * s2; list.push([bx, bz, mx, mz, 0.5]); bx = mx; bz = mz; b += rnd(-0.4, 0.4); } }
-        }
-      }
-      const geo = keep(new THREE.BoxGeometry(1, 0.05, 1));
-      const im = new THREE.InstancedMesh(geo, addMat(col, 2.2, 1), list.length);
-      list.forEach(([x0, z0, x1, z1, k], i) => { const dx = x1 - x0, dz = z1 - z0, L2 = Math.hypot(dx, dz); im.setMatrixAt(i, place((x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(dx, dz), 1).multiply(new THREE.Matrix4().makeScale(w * (0.4 + k), 1, L2 + 0.1))); });
-      X.add(im); return im;
-    }
-    function trail(pts, col, r = 0.12, op = 0.8) {
-      const cv = new THREE.CatmullRomCurve3(pts.map(p => new V(...p)));
-      const m = new THREE.Mesh(keep(new THREE.TubeGeometry(cv, 48, r, 8, false)), addMat(col, 1.6, op)); X.add(m); return m;
-    }
-    function piece(name, p, rx = 0, ry = 0, rz = 0, s = 1) { const g = mesh(name); g.position.copy(p); g.rotation.set(rx, ry, rz); g.scale.setScalar(s); X.add(g); return g; }
-    const bone = (n, out) => { const k = ctx.kit(); return k && k.bones[n] ? k.bones[n].getWorldPosition(out) : out.set(0, 12, 0); };
-    const fist = (i, out) => { const k = ctx.kit(); return k && k.fists ? k.fists[i].at.getWorldPosition(out) : out.set(i ? 6 : -6, 6, 2); };
-    function reset() {
-      while (X.children.length) X.remove(X.children[0]);
-      for (const k in built) { built[k].cover.forEach(c => { c.g.visible = true; }); built[k].climbs.forEach(c => { c.g.visible = true; }); }
-      for (const k in groups) groups[k].position.set(0, 0, 0);
-      if (groups.hall) { groups.hall.userData.floor.visible = true; groups.hall.userData.holed.visible = false; groups.hall.userData.bits.forEach(b => { b.visible = true; }); }
-      dbg.stageName = null;
-    }
-    const stages = {
-      // cover: your bot tucked behind a rack as the visor beam hits the rack; the rack cracks, a chunk flies
-      cover() {
-        const f = built[envOn], c = f.cover[1];
-        const a = c.a, front = new V(Math.sin(a) * (COVER_R - 1.0), 2.6, Math.cos(a) * (COVER_R - 1.0));
-        bone('head', wp); wp.y -= 0.6;
-        beamMesh(wp, front, '#ff3a3a', 0.55);
-        flare(front, '#ff5a3a', 7); flare(front, '#ffffff', 2.4);
-        spray(front, new V(-Math.sin(a) * 0.2, 0.6, -Math.cos(a) * 0.2).add(new V(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(0.9)), 70, '#ffb27a', 0.6, 4);
-        spray(front, new V(-Math.cos(a), 0.5, Math.sin(a)), 50, '#ff7a4a', 0.6, 3.5);
-        // the rack takes it: cracks glowing on its edge and a corner torn off and flying
-        const cr = new V(Math.sin(a) * (COVER_R + 0.3), 0, Math.cos(a) * (COVER_R + 0.3));
-        const ch = piece('rack_c4', new V(cr.x + 1.6, 5.6, cr.z + 0.4), 0.6, 1.2, 0.4);
-        spray(new V(cr.x + 0.8, 4.6, cr.z), new V(0.8, 0.6, 0.2), 30, '#ff9a5a', 0.5, 2);
-        dust(new V(cr.x, 0.5, cr.z), 26, 3, 3.5, '#6a5f58', 2.2, 0.3);
-        dbg.bot = { p: new V(Math.sin(a) * (COVER_R + 2.6), -0.85, Math.cos(a) * (COVER_R + 2.6)), ry: a + Math.PI, rx: -0.25 };
-        const Rv = new V(Math.sin(a), 0, Math.cos(a)), Pv = new V(Math.cos(a), 0, -Math.sin(a));
-        dbg.cam = { p: Rv.clone().multiplyScalar(COVER_R + 8).addScaledVector(Pv, -7.5).setY(3.8), l: Rv.clone().multiplyScalar(COVER_R - 5).setY(5.6), fov: 52 };
-        dbg.poses = [['beam', 1], ['beam_body', 1]];
-        dbg.stageName = 'cover';
-      },
-      // climb: your bot up on a heap of broken slabs, ringed in gold, firing down on the core from the height
-      climb() {
-        const f = built[envOn], c = f.climbs[0];
-        const top = new V(c.g.position.x, c.g.position.y + 4.75, c.g.position.z);
-        const Rv = new V(Math.sin(c.a), 0, Math.cos(c.a)), Pv = new V(Math.cos(c.a), 0, -Math.sin(c.a));
-        dbg.cam = { p: c.g.position.clone().addScaledVector(Rv, 11).addScaledVector(Pv, 6).setY(1.6), l: c.g.position.clone().multiplyScalar(0.45).setY(8.2), fov: 56 };
-        dbg.bot = { p: top.clone().add(new V(0, 0, 0)), ry: Math.atan2(-top.x, -top.z), rx: 0.15 };
-        const ring = new THREE.Mesh(keep(new THREE.RingGeometry(1.2, 1.45, 48).rotateX(-Math.PI / 2)), addMat('#ffc46b', 2, 0.9)); ring.position.copy(top).setY(top.y + 0.08); X.add(ring);
-        const ring2 = new THREE.Mesh(keep(new THREE.RingGeometry(1.7, 1.78, 48).rotateX(-Math.PI / 2)), addMat('#ffc46b', 1.5, 0.5)); ring2.position.copy(ring.position); X.add(ring2);
-        // the jump that got it there, as a fading arc from its post
-        const home = new V(top.x * 0.55, 2.3, top.z * 0.6);
-        trail([[home.x, home.y, home.z], [(home.x + top.x) / 2, top.y + 5.5, (home.z + top.z) / 2], [top.x, top.y + 2.3, top.z]], '#ffc46b', 0.07, 0.55);
-        // the height shot: a heavy gold bolt down at the core
-        bone('chest', wp);
-        const from = top.clone().setY(top.y + 2.5);
-        beamMesh(from.clone().lerp(wp, 0.12), wp.clone().lerp(from, 0.08), '#ffc46b', 0.35);
-        flare(wp, '#ffc46b', 6); flare(from.clone().lerp(wp, 0.1), '#ffe2a8', 2.5);
-        spray(wp, new V(top.x, 2, top.z).normalize(), 60, '#ffd08a', 0.7, 4);
-        dust(new V(top.x, 0.3, top.z), 30, 4, 2, '#6a5f58', 2.4, 0.25);
-        dbg.poses = [['reel', 0.6]];
-        dbg.stageName = 'climb';
-      },
-      // the toss: it tore a slab out of the floor in front of it and throws it at the raid
-      toss() {
-        const crater = piece('crater', new V(-2.5, 0.01, 5.5));
-        cracks(new V(-2.5, 0, 5.5), 9, 6, '#ff4a2a', 0.04, 0.14);
-        const SP = new V(-1.5, 11, 11);
-        piece('slab', SP, 0.7, 0.4, 0.5, 1.2);
-        // its path from the boss's hand, and the debris it sheds
-        fist(1, wp);
-        trail([[wp.x, wp.y, wp.z], [(wp.x + SP.x) / 2, SP.y + 2.5, (wp.z + SP.z) / 2], [SP.x, SP.y, SP.z]], '#ff7a4a', 0.22, 0.3);
-        for (let i = 0; i < 9; i++) piece(['slab_c2', 'slab_c3', 'slab_c4', 'column_c5'][i % 4], SP.clone().add(new V(rnd(-2, 3), rnd(-3, 1.5), rnd(-6, -1))), rnd(0, 3), rnd(0, 3), rnd(0, 3), rnd(0.3, 0.6));
-        dust(new V(-2.5, 0.2, 5.5), 50, 4, 6, '#7a6f64', 2.8, 0.4);
-        dust(SP.clone().add(new V(0.5, -0.5, -3)), 30, 2.5, 3, '#7a6f64', 2, 0.3);
-        dbg.cam = { p: new V(-12, 2.4, 22), l: new V(0, 10.5, 3), fov: 56 };
-        // your bot breaking sideways out of its line, a streak where it was
-        const you = new V(-3.2, 0, 17.5);
-        dbg.bot = { p: you.clone(), ry: Math.PI + 0.4, rz: 0.5 };
-        trail([[1.6, 2.3, 17.4], [-0.6, 2.4, 17.6], [-3, 2.3, 17.5]], '#4dff9a', 0.35, 0.25);
-        dbg.poses = [['cast', 1], ['cast_body', 1]];
-        dbg.stageName = 'toss';
-      },
-      // the fall into the vaults, frame 1: it hammers the floor; cracks race out under the raid
-      fall1() {
-        dbg.poses = [['hunch', 1], ['hunch_body', 1]];
-        cracks(new V(0, 0, 2), 16, 22, '#ff3a2a', 0.04, 0.22);
-        dust(new V(0, 0.2, 2), 30, 6, 2, '#7a6f64', 2.4, 0.25);
-        spray(new V(0, 0.3, 2), new V(0, 1, 0), 80, '#ff8a5a', 1.2, 5);
-        dbg.cam = { p: new V(10, 2.2, 27), l: new V(0, 8.5, 0), fov: 54 };
-        dbg.stageName = 'fall1';
-      },
-      // frame 2: the floor gives way; slabs, bots and the boss drop through into the flooded dark below
-      fall2() {
-        groups.hall.userData.floor.visible = false; groups.hall.userData.holed.visible = true;
-        groups.hall.userData.bits.forEach(b => { b.visible = false; });
-        built.hall.cover.forEach(c => { c.g.visible = false; }); built.hall.climbs.forEach(c => { c.g.visible = false; });
-        groups.vault.visible = true; groups.vault.position.y = -31;
-        f2Pieces();
-        // seen from inside the vaults, looking up through the hole as everything comes down
-        dbg.cam = { p: new V(6, -24, 27), l: new V(0, -9, 0), fov: 60 };
-        dbg.bot = { p: new V(3.5, -10, 9), ry: 2.6, rx: 0.9, rz: 0.4 };
-        dbg.poses = [['pound', 1], ['pound_body', 1]];
-        dbg.stageName = 'fall2';
-      },
-      // frame 3: splashdown in the vaults, slabs crashing into the water, the shaft of light from the hole
-      fall3() {
-        const ring = (r, w, k, op) => { const m = new THREE.Mesh(keep(new THREE.RingGeometry(r, r + w, 64).rotateX(-Math.PI / 2)), addMat('#cfefff', k, op)); m.position.set(0, 0.08, -2); X.add(m); };
-        ring(7, 0.6, 1.3, 0.8); ring(10.5, 0.35, 1, 0.5); ring(14, 0.2, 0.7, 0.3);
-        built.vault.cover.forEach(c => { c.g.visible = false; });
-        dust(new V(0, 0.5, -2), 160, 4, 12, '#e8f6ff', 2.6, 0.5);
-        dust(new V(0, 0.2, -2), 120, 12, 2.5, '#e8f6ff', 3.2, 0.35);
-        const col = new THREE.Mesh(keep(new THREE.CylinderGeometry(2.5, 7, 13, 24, 1, true)), addMat('#dff4ff', 0.6, 0.25)); col.position.set(0, 6.5, -2); X.add(col);
-        spray(new V(0, 0.2, -2), new V(0, 1, 0), 400, '#dff4ff', 0.55, 14, 0.3);
-        spray(new V(0, 0.2, -2), new V(0, 0.4, 0), 300, '#dff4ff', 1.6, 9, 0.22);
-        dbg.cam = { p: new V(9, 2.2, 27), l: new V(0, 7, -2), fov: 56 };
-        dust(new V(0, 0.5, -2), 60, 9, 4, '#b8d8e0', 3, 0.22);
-        for (const [x, z, y] of [[-9, 6, 0.6], [8, 9, 1.2], [12, -4, 0.2], [-13, -6, 0.4]]) {
-          piece('slab', new V(x, y - 0.5, z), rnd(-0.5, 0.5), rnd(0, 3), rnd(-0.5, 0.5), 1.1);
-          spray(new V(x, 0.2, z), new V(0, 1, 0), 60, '#cfefff', 0.9, 4, 0.16);
-        }
-        for (let i = 0; i < 6; i++) piece(['slab_c0', 'slab_c1', 'rack_c2', 'column_c3'][i % 4], new V(rnd(-6, 6), rnd(10, 26), rnd(-10, 2)), rnd(0, 3), rnd(0, 3), rnd(0, 3), rnd(0.6, 1));
-        dbg.poses = [['kneel', 1]];
-        dbg.stageName = 'fall3';
-      },
-    };
-    function f2Pieces() {
-      // the ring of floor round the hole breaks into tilted slabs falling at different heights
-      for (let i = 0; i < 26; i++) {
-        const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * (HOLE_R - 2);
-        piece('slab', new V(Math.sin(a) * r, -rnd(1, 22), Math.cos(a) * r + 2), rnd(-0.9, 0.9), rnd(0, 6), rnd(-0.9, 0.9), rnd(1, 1.5));
-      }
-      for (let i = 0; i < 6; i++) piece('rack', new V(rnd(-10, 10), -rnd(3, 14), rnd(-8, 12)), rnd(-1.2, 1.2), rnd(0, 6), rnd(-1.2, 1.2));
-      dust(new V(0, -6, 2), 120, 14, 10, '#6f665c', 3.2, 0.3);
-      for (let i = 0; i < 40; i++) piece(['slab_c0', 'slab_c1', 'slab_c2', 'slab_c3', 'slab_c4'][i % 5], new V(rnd(-12, 12), -rnd(0, 20), rnd(-10, 14)), rnd(0, 6), rnd(0, 6), rnd(0, 6), rnd(0.5, 1.1));
-    }
-    function stage(name) { reset(); if (stages[name]) stages[name](); }
+    function poses(L, t) { for (const p of dbg.poses) L.push(p); if (moves) moves.poses(L, t); }
+    let detail = 1;
+    // adaptive quality: below 0.45 the code twins go (the far half then fades into fog)
+    function setDetail(d) { detail = d; for (const k in groups) groups[k].traverse(o => { if (o.isLineSegments && o.userData.ownGeo) o.visible = d > 0.45; }); }
 
-    // extra boss poses (cutscenes; and the stills before them)
-    function poses(L, t) { for (const p of dbg.poses) L.push(p); }
+    // the fight's moves (js/app/wb/moves.js): cover, climb, the thrown slab, the transitions, the collapse
+    const api = { THREE, ctx, groups, built, pieces, mesh, role, glow, place, keep, canvasTex, softTex, LOOKS, HOLE, HOLE_R, COVER_R, DIG, water, sky,
+      need, drop, show, look, applyLook, preload, setHold: on => { holdBoth = on; }, dbg, get cur() { return cur; }, get env() { return envOn; }, get detail() { return detail; } };
+    const moves = window.WBMoves ? WBMoves.create(api) : null;
+    api.moves = moves;
 
     function dispose() {
+      gone = true;
+      if (moves) moves.dispose();
       scene.remove(hemi);
+      for (const k in groups) drop(k);
+      Object.values(edgeCache).forEach(g => g.dispose());
       own.forEach(x => x.dispose && x.dispose());
-      pmrem.dispose();
+      if (water.rt) water.rt.dispose();
     }
-    return { ready: readyP, look, tick, poses, dispose, dbg, stage, reset, LOOKS, fight: built, groups, pieces, mesh, role, glow, get cur() { return cur; }, get env() { return envOn; } };
+    return Object.assign(api, { ready: Promise.resolve(true), tick, poses, setDetail, dispose,
+      stage: n => moves && moves.still(n), reset: () => moves && moves.reset() });
   }
   return { create, LOOKS };
 })();

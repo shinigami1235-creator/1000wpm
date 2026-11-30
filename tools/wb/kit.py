@@ -127,6 +127,42 @@ def shatter(src, n, seed, cap='debris', name=None):
 def dims(me):
     return max((max(v.co[i] for v in me.vertices) - min(v.co[i] for v in me.vertices)) for i in range(3)) if me.vertices else 0
 
+def bake(o, ground=True, rays=18, dist=3.2, seed=0):
+    """baked light in the vertex colours: ambient occlusion from the piece itself and the floor, times a soft sky
+    term (tops bright, undersides dark). Long edges are split first so big faces get enough points to shade.
+    The game draws these pieces unlit (map x vertex colour), so this is all the light they get besides neon."""
+    from mathutils.bvhtree import BVHTree
+    me = o.data; bm = bmesh.new(); bm.from_mesh(me)
+    for _ in range(4):
+        long = [e for e in bm.edges if e.calc_length() > 2.6 and any(f.calc_area() > 4.0 for f in e.link_faces)]
+        if not long: break
+        bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
+    bm.to_mesh(me); bm.free(); me.update()
+    bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); tree = BVHTree.FromBMesh(bm); bm.free()
+    rnd = random.Random(seed); dirs = []
+    for i in range(rays):   # a fixed set of cosine-weighted directions round +Z, turned onto each normal
+        u, v = (i + 0.5) / rays, rnd.random(); r = math.sqrt(u); a = v * math.tau
+        dirs.append(Vector((r * math.cos(a), r * math.sin(a), math.sqrt(max(0, 1 - u)))))
+    if 'Col' in me.color_attributes: me.color_attributes.remove(me.color_attributes['Col'])
+    col = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    mw = o.matrix_world; nm = mw.to_3x3().inverted().transposed()
+    for v in me.vertices:
+        p = mw @ v.co; n = (nm @ v.normal).normalized()
+        q = n.to_track_quat('Z', 'Y')
+        occ = 0
+        for d0 in dirs:
+            d = q @ d0; o0 = p + n * 0.03
+            hit = tree.ray_cast(o0, d, dist)
+            if hit[0] is not None: occ += 1 - hit[3] / dist
+            elif ground and d.z < -1e-3 and o0.z > -0.05:
+                t = max(0.0, -o0.z / d.z)
+                if t < dist: occ += 1 - t / dist
+        ao = max(0.0, 1 - occ / rays)
+        sky = 0.5 + 0.5 * n.z
+        val = (ao ** 1.3) * (0.42 + 0.58 * sky)
+        col.data[v.index].color = (val, val, val, 1)
+    me.color_attributes.active_color = col
+
 RAW = '/tmp/wb-raw'
 GLTFPACK = os.environ.get('GLTFPACK', '/home/claude/wbtools/bin/gltfpack')
 def export(path, objs):
@@ -136,7 +172,7 @@ def export(path, objs):
     for o in objs: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_yup=True, export_apply=False,
                               export_materials='EXPORT', export_image_format='NONE', export_normals=True, export_texcoords=True,
-                              export_tangents=False, export_extras=False, export_animations=False, export_skins=False, export_morph=False)
+                              export_tangents=False, export_extras=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False)
     import subprocess
     subprocess.run([GLTFPACK, '-i', path, '-o', final, '-cc', '-vtf', '-kv', '-kn', '-km'], check=True, capture_output=True)
     print('wrote', final, os.path.getsize(path), '->', os.path.getsize(final))
@@ -514,19 +550,95 @@ def shaft(name='shaft', R=9.0, H=26.0, seed=15):
         b.rod((math.cos(a) * r, H, math.sin(a) * r), (math.cos(a) * r + rnd.uniform(-1, 1), H - rnd.uniform(4, 9), math.sin(a) * r + rnd.uniform(-1, 1)), 0.08, 'cable', 5)
     return b.obj(name)
 
+def coverrack(name='coverrack', seed=31):
+    """cover in the hall: a short row of three racks, doors and light strips on both faces, a cable tray on
+    top and a lit kick plate, so it reads as server racks from either side"""
+    rnd = random.Random(seed); b = Build(); W, H, D, N = 2.45, 4.6, 1.9, 3
+    L = W * N
+    b.box((L + 0.3, 0.3, D + 0.3), (0, 0.15, 0), 'steel', 0.04)
+    b.box((L, H - 0.3, D), (0, 0.3 + (H - 0.3) / 2, 0), 'metal', 0.05, seg=2)
+    b.box((L + 0.1, 0.16, D + 0.1), (0, H + 0.02, 0), 'steel', 0.03)
+    for side in (1, -1):
+        fz = side * (D / 2 + 0.02)
+        for c in range(N):
+            x = -L / 2 + W / 2 + c * W
+            b.box((W - 0.45, H - 1.25, 0.06), (x, 0.55 + (H - 1.25) / 2 + 0.2, fz), 'grate', 0.02)
+            for sx in (-1, 1): b.box((0.07, H - 0.9, 0.05), (x + sx * (W / 2 - 0.12), 0.35 + (H - 0.9) / 2 + 0.1, fz + side * 0.02), 'glow_a')
+            for k in range(5): b.box((0.07, 0.05, 0.03), (x - 0.6 + k * 0.3, 0.55, fz + side * 0.04), rnd.choice(['glow_w', 'glow_b']))
+            b.box((0.08, 0.55, 0.08), (x + W / 2 - 0.35, 2.7, fz + side * 0.06), 'steel', 0.02)
+        b.box((L, 0.1, 0.05), (0, 0.32, fz + side * 0.17), 'glow_b')     # lit kick plate
+    for sx in (-1, 1):
+        b.box((0.12, H, D + 0.12), (sx * (L / 2 + 0.04), H / 2 + 0.15, 0), 'steel', 0.02)
+        b.box((0.05, H - 0.6, 0.12), (sx * (L / 2 + 0.11), H / 2 + 0.1, 0), 'glow_r')
+    b.box((L * 0.95, 0.12, 1.0), (0, H + 0.45, 0), 'grate', 0.01)
+    for k in range(6): b.rod((-L / 2 + 0.8 + k * 1.2, H + 0.1, -0.3), (-L / 2 + 0.9 + k * 1.2, H + 0.55, 0.3), 0.08, 'cable', 5)
+    return b.obj(name)
+
+def coverpillar(name='coverpillar', seed=32, H=8.5, W=3.4):
+    """cover in the vaults and on the roof: a heavy square pillar snapped off at the top, steel bands and two
+    neon rings, rebar out of the break"""
+    rnd = random.Random(seed); b = Build(); bm = b.bm
+    b.box((W + 0.8, 0.5, W + 0.8), (0, 0.25, 0), 'conc', 0.1)
+    old = set(bm.faces)
+    r = bmesh.ops.create_grid(bm, x_segments=4, y_segments=4, size=W / 2)
+    top = [f for f in bm.faces if f not in old]
+    for v in r['verts']:
+        e = max(abs(v.co.x), abs(v.co.y)) / (W / 2)
+        v.co = Vector((v.co.x, H + rnd.uniform(-0.6, 0.6) - 0.9 * e * rnd.random(), v.co.y))
+    ext = bmesh.ops.extrude_face_region(bm, geom=top)
+    for v in [e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)]: v.co.y = 0.5
+    for f in bm.faces:
+        if f not in old: f.material_index = M['conc']
+    for f in top: f.material_index = M['debris']
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for y, mat in ((1.2, 'steel'), (5.6, 'steel')):
+        b.box((W + 0.16, 0.5, W + 0.16), (0, y, 0), mat, 0.03)
+    for y in (2.4, 6.4):
+        b.box((W + 0.1, 0.16, W + 0.1), (0, y, 0), 'glow_a')
+    for sz in (-1, 1): b.box((1.1, 0.8, 0.06), (0, 3.6, sz * (W / 2 + 0.03)), 'glow_r')
+    for k in range(6):
+        x, z = rnd.uniform(-1.2, 1.2), rnd.uniform(-1.2, 1.2)
+        b.rod((x, H - 1.5, z), (x + rnd.uniform(-.4, .4), H + rnd.uniform(0.6, 1.6), z + rnd.uniform(-.4, .4)), 0.05, 'steel', 5)
+    return b.obj(name)
+
+def ruin(name='ruin', seed=33):
+    """the climb: a fallen floor slab leaning on a broken pillar stump, a flat landing on top at 4.8 m with a lit
+    rim, a toppled rack row at its foot. Few, big, clean pieces"""
+    rnd = random.Random(seed); b = Build()
+    b.box((3.0, 4.4, 3.0), (1.6, 2.2, -0.6), 'conc', 0.08)                        # the stump
+    b.box((3.2, 0.3, 3.2), (1.6, 3.0, -0.6), 'steel', 0.02); b.box((3.12, 0.12, 3.12), (1.6, 3.5, -0.6), 'glow_a')
+    b.box((5.0, 0.7, 4.6), (1.4, 4.75, -0.4), 'floor', 0.06)                     # the landing
+    for sz in (-1, 1): b.box((4.8, 0.08, 0.1), (1.4, 5.12, -0.4 + sz * 2.25), 'glow_a')
+    for sx in (-1, 1): b.box((0.1, 0.08, 4.4), (1.4 + sx * 2.45, 5.12, -0.4), 'glow_a')
+    b.box((0.5, 0.06, 0.5), (1.4, 5.13, -0.4), 'glow_w')
+    b.box((8.4, 0.75, 4.4), (-2.6, 2.3, -0.3), 'floor', 0.06, rot=(0, 0, 0.55))  # the leaning slab, a ramp up
+    b.box((8.2, 0.06, 0.12), (-2.6, 2.72, 1.6), 'glow_b', 0, rot=(0, 0, 0.55))
+    b.box((7.4, 1.9, 2.4), (-0.6, 0.95, 3.4), 'metal', 0.05)                      # the toppled rack row
+    b.box((6.8, 0.06, 1.6), (-0.6, 1.92, 3.4), 'grate')
+    b.box((6.8, 0.06, 0.06), (-0.6, 1.0, 4.62), 'glow_a')
+    for k in range(5):
+        x = rnd.uniform(-0.2, 3)
+        b.rod((x, 4.4, -2.4), (x + rnd.uniform(-.5, .5), rnd.uniform(5.4, 6.4), -2.9), 0.05, 'steel', 5)
+    return b.obj(name)
+
 # ====================================================================================================
 os.makedirs(OUT, exist_ok=True)
 # breakable pieces and the shared props
 kit = []
 r = rack(); kit += [r] + shatter(r, 5, 21, 'debris')
-c = column_broken(); kit += [c] + shatter(c, 6, 22, 'debris')
-s = slab(); kit += [s] + shatter(s, 5, 23, 'debris')
-kit += [crater(), pile()]
+cr = coverrack(); kit += [cr] + shatter(cr, 6, 24, 'debris')
+cp = coverpillar(); kit += [cp] + shatter(cp, 6, 25, 'debris')
+s = slab(S=5.4, T=0.8); kit += [s] + shatter(s, 5, 23, 'debris')
+kit += [crater(), ruin()]
+for i, o in enumerate(kit): bake(o, seed=i)
 export(os.path.join(OUT, 'wb-kit.glb'), kit)
 # the stage dressing, placed and instanced in code
-export(os.path.join(OUT, 'wb-hall.glb'), [pillar(), truss(), pipes(), wall(), lamp(), rackwall()])
-export(os.path.join(OUT, 'wb-vault.glb'), [tank(), stack(), vault_wall(), catwalk(), shaft()])
-export(os.path.join(OUT, 'wb-roof.glb'), [deck(), hvac(), mast(), parapet()])
+def baked(objs):
+    for i, o in enumerate(objs): bake(o, seed=i)
+    return objs
+export(os.path.join(OUT, 'wb-hall.glb'), baked([pillar(), truss(), pipes(), wall(), lamp(), rackwall()]))
+export(os.path.join(OUT, 'wb-vault.glb'), baked([tank(), stack(), vault_wall(), catwalk(), shaft()]))
+export(os.path.join(OUT, 'wb-roof.glb'), baked([deck(), hvac(), mast(), parapet()]))
 for o in bpy.data.objects:
     me = o.data
     print(f'{o.name:14s} tris {sum(len(p.vertices) - 2 for p in me.polygons):6d}')

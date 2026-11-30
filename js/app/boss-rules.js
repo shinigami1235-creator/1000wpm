@@ -36,19 +36,35 @@ window.WorldBossRules = (() => {
     { at: 1.00, name: 'Online',        cycle: 9000,  wind: 3600, flight: 6500, shots: 3, adds: 0, heal: 0,
       pool: { slam: 3, charge: 2 }, intro: ['slam', 'charge'], kinds: ['slam', 'quake'], phrase: false, weakMult: 2, diff: [2, 4] },
     { at: 0.75, name: 'Corrupted',     cycle: 8500,  wind: 3400, flight: 6000, shots: 3, adds: 0, heal: 0,
-      pool: { slam: 3, charge: 2, volley: 3, shield: 2 }, intro: ['volley', 'shield'], kinds: ['slam', 'sweep', 'grab'], phrase: false, weakMult: 2, diff: [3, 5] },
-    { at: 0.50, name: 'Memory leak',   cycle: 8000,  wind: 3200, flight: 5600, shots: 4, adds: 3, heal: 60, lead: 5000,
-      pool: { slam: 2, laser: 3, charge: 1, volley: 2, adds: 2 }, intro: ['laser', 'adds'], kinds: ['sweep', 'lunge', 'scan'], phrase: false, weakMult: 2, diff: [3, 6] },
-    { at: 0.25, name: 'Kernel exposed', cycle: 7000, wind: 3200, flight: 5000, shots: 5, adds: 3, heal: 80, lead: 5000,
-      pool: { slam: 2, laser: 2, charge: 2, volley: 3, shield: 2, adds: 1 }, intro: ['charge', 'volley'], kinds: ['lunge', 'beam', 'rain', 'quake'], phrase: true, weakMult: 2, diff: [4, 6] },
+      pool: { slam: 3, charge: 2, volley: 3, shield: 2 }, intro: ['volley', 'shield'], kinds: ['slam', 'sweep', 'grab', 'toss'], phrase: false, weakMult: 2, diff: [3, 5] },
+    { at: 0.50, name: 'Memory leak',   cycle: 8000,  wind: 3200, flight: 5600, shots: 4, adds: 3, heal: 60, lead: 11000,
+      pool: { slam: 2, laser: 3, charge: 1, volley: 2, adds: 2 }, intro: ['laser', 'adds'], kinds: ['sweep', 'lunge', 'scan', 'toss'], phrase: false, weakMult: 2, diff: [3, 6] },
+    { at: 0.25, name: 'Kernel exposed', cycle: 7000, wind: 3200, flight: 5000, shots: 5, adds: 3, heal: 80, lead: 11000,
+      pool: { slam: 2, laser: 2, charge: 2, volley: 3, shield: 2, adds: 1 }, intro: ['charge', 'volley'], kinds: ['lunge', 'beam', 'rain', 'quake', 'toss'], phrase: true, weakMult: 2, diff: [4, 6] },
     { at: 0.10, name: 'Kernel panic',  cycle: 4500,  wind: 2800, flight: 4400, shots: 5, adds: 4, heal: 100,
-      pool: { volley: 3, adds: 2, shield: 1 }, intro: [], kinds: ['slam', 'sweep', 'lunge', 'beam', 'quake', 'scan', 'rain', 'grab'], phrase: true, weakMult: 3, enrage: true, diff: [4, 7] },
+      pool: { volley: 3, adds: 2, shield: 1 }, intro: [], kinds: ['slam', 'sweep', 'lunge', 'beam', 'quake', 'scan', 'rain', 'grab', 'toss'], phrase: true, weakMult: 3, enrage: true, diff: [4, 7] },
   ];
   // Gid, 28 Nov 2026: four more, each animated and drawn its own way in boss3d.js
   //   quake  it rises and pounds the floor, a wall of light runs out     scan  a visor beam sweeps across the squad
   //   rain   red code rains down on targets round the squad              grab  it lunges and the claw closes on them
   const ATTACK_NAME = { slam: 'crash', sweep: 'packet flood', lunge: 'fork bomb', beam: 'overload', laser: 'kernel laser', charge: 'overflow punch',
-    quake: 'segfault', scan: 'scan line', rain: 'code rain', grab: 'memory grab' };
+    quake: 'segfault', scan: 'scan line', rain: 'code rain', grab: 'memory grab', toss: 'slab throw' };
+  // ---------- the stages (Gid, 30 Nov 2026; js/app/wb/) ----------
+  // The fight moves through three places: the server hall (Online, Corrupted), the flooded vaults (Memory leak)
+  // and the broken roof (Kernel exposed, Kernel panic). The moves between them are 6 s cutscenes at 50% and 25%:
+  // typing pauses for everyone from the phase's start (phaseAt) for TRANSITION.ms, a 3 s countdown follows, and
+  // the phase's first attack comes its lead (11 s) after the start, so no attack can land during it.
+  //   toss     a block attack: it tears a slab out of the floor and throws it; the attack's word (DODGE) sends it wide
+  //   cover    a beam at your squad (laser, scan, overload) is answered with the same word, labelled TAKE COVER
+  //            where there's cover left: the squad ducks behind a rack or pillar, which cracks and breaks after 3 hits
+  //   climb    before a charged punch or a laser, one CLIMB word (climbWord, seeded on the attack and the tier):
+  //            typed from CLIMB.before ms before the attack starts (when it comes into view) to CLIMB.after ms after, your next CLIMB.words
+  //            words deal x CLIMB.mult. A server rebuilds this from the words it receives, as with crits.
+  //   collapse Kernel panic: from COLLAPSE.after ms into the phase the roof breaks away from the edge every
+  //            COLLAPSE.every ms (collapseAt), taking its cover and climbs; the arena gets smaller, the numbers don't
+  const TRANSITION = { phases: [2, 3], ms: 6000, count: 3000 };
+  const CLIMB = { before: 20000, after: 1500, words: 6, mult: 1.2 };
+  const COLLAPSE = { after: 60000, every: 15000, steps: 6 };
   const CHARGE_WIND = 6500, CHARGE_OPEN = 700, LASER_WIND = 4400;
   const BREAK_PER_RAIDER = 28;  // break bar for each raider: a full raid breaks it in the last second or so
 
@@ -243,8 +259,9 @@ window.WorldBossRules = (() => {
     if (fcache.has(key)) return fcache.get(key);
     const F = FACEOFF, r = rng(`${s.bossId}|fo|${k}`);
     let c = at || s.startedAt + (s.training ? F.FIRST_TRAINING : F.FIRST) + (k - 1) * F.EVERY + Math.round((r() * 2 - 1) * F.JITTER);
-    // wait for a special that's running to end
+    // wait for a special that's running to end, and never during a stage transition and its countdown
     for (let i = 0; i < 6; i++) {
+      for (const p of TRANSITION.phases) { const a = s.phaseAt && s.phaseAt[p]; if (a != null && c >= a - F.DISENGAGE - F.CHARGE - F.CLASH - F.AFTER && c < a + TRANSITION.ms + TRANSITION.count + 1000) c = a + TRANSITION.ms + TRANSITION.count + 1000; }
       const p = phaseAtTime(s, c), busy = rawAt(s, p, c).filter(e => e.type !== 'adds' || c < e.start + 4000);
       if (!busy.length) break;
       c = Math.max(...busy.map(e => (e.type === 'adds' ? e.start + 4000 : e.end))) + F.CLEAR;
@@ -310,6 +327,20 @@ window.WorldBossRules = (() => {
   //   coverWord(e, raiderId)  the word that covers raiderId against attack e
   //   COVER_AFTER             ms after an attack starts before anyone can cover someone else
   const COVER_AFTER = 800;
+  const climbWord = (e, tier) => pickWords(rng(`${e.id}|climb|${tier == null ? 3 : tier}`), 1, 3, tier === 0 ? 4 : tier === 1 ? 5 : 6, new Set(), 0)[0];
+  // the climb's window for an attack, or null (only before the big ones: the charged punch and the laser)
+  function climbFor(e) {
+    if (!e || !(e.type === 'charge' || (e.type === 'slam' && e.kind === 'laser'))) return null;
+    return { opens: e.start - CLIMB.before, due: e.start + CLIMB.after };
+  }
+  // the roof's collapse in Kernel panic: steps so far and ms to the next, from the phase's start
+  function collapseAt(s, now) {
+    if (!s || (s.phase || 0) < 4 || s.defeatedAt) return null;
+    const t0 = phaseStart(s, 4) + COLLAPSE.after;
+    if (now < t0) return { n: 0, next: t0 - now };
+    const n = Math.min(COLLAPSE.steps, 1 + Math.floor((now - t0) / COLLAPSE.every));
+    return { n, next: n >= COLLAPSE.steps ? null : t0 + n * COLLAPSE.every - now };
+  }
   function coverWord(e, raiderId) { return pickWords(rng(`${e.id}|c|${raiderId}`), 1, 3, 5, new Set(), 0)[0]; }
 
   // ---------- damage ----------
@@ -340,6 +371,7 @@ window.WorldBossRules = (() => {
     phaseOf, ceiling, phaseStart, shieldMax, rng, hash, eventsAt, nextEventAt, multiplier, weakMult,
     TEAM, teamMult, teamGuard, teamRoot,
     TIERS, tierOf, blockWord, pickWords, coverWord, COVER_AFTER,
+    TRANSITION, CLIMB, COLLAPSE, climbWord, climbFor, collapseAt,
     FACEOFF, RESIST, resistPower, resistNeed, faceoffAt, faceoffsNear, nextFaceoffAt,
   };
 })();

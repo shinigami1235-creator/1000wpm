@@ -75,6 +75,10 @@ Router.register('boss', (() => {
   let cps = 3, setN = 6, setCount = 0, threatOn = false, threatId = null, threatAt = 0, boomWant = false, livesKey = '', livesHp = -1;
   let me = null, cSnd = null, words = null, spellT = [], wordT0 = 0, grace = {}, frostMs = 0, castDmg = {}, avoid = new Set(), comboShown = false;
   const STACK_DIFF = [[1, 4], [2, 4], [2, 5], [3, 5], [3, 6]];
+  // the stages (js/app/wb/): climbs taken, words left on the height bonus, the roof's collapse clock
+  let climbed = new Set(), heightLeft = 0, heightFirst = false, collapseCheck = 0, cutPh = -1;
+  const BEAMS = new Set(['laser', 'scan', 'beam']);
+  const wb = (k, ...a) => (scene && scene.wb ? scene.wb(k, ...a) : null);
   const cSfx = (n, a) => { if (cSnd) cSnd.play(n, a); };
   const tr = (...a) => { if (window._wbLog) window._wbLog.push([Math.round(now() % 1e6), ...a]); };
   const later = (ms, fn) => { const id = setTimeout(() => { spellT = spellT.filter(x => x !== id); fn(); }, ms); spellT.push(id); };
@@ -136,6 +140,7 @@ Router.register('boss', (() => {
   }
 
   function resetFight() {
+    climbed = new Set(); heightLeft = 0; heightFirst = false; collapseCheck = 0; cutPh = -1;
     coveredMe = {}; myCovers = {}; tags = []; inLine = new Set(); runs = {}; assistN = {};
     newSession();
     feed = []; hist = []; trace = []; typed = ''; target = null; combo = 0; best = 0; clean = true; lastStage = -1; lastPhase = -1;
@@ -594,7 +599,7 @@ Router.register('boss', (() => {
         const w = me.word({ letters: word.length, clean, ms: performance.now() - wordT0, useCrit: critLeft <= 0 });
         const crit = critLeft > 0 ? (critLeft--, true) : w.crit;
         const col = me.status('hyper') ? '#ffb066' : me.status('root') ? '#ffc46b' : null;
-        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil, mult: w.mult, tier: w.tier, pierce: w.pierce, color: col });
+        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil, mult: w.mult * height(), tier: w.tier, pierce: w.pierce, color: col });
         cSfx('blip');
         if (scene) scene.act('you', 'type');
       } else {
@@ -602,7 +607,8 @@ Router.register('boss', (() => {
         best = Math.max(best, combo);
         const crit = critLeft > 0;
         if (crit) critLeft--;
-        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil });
+        const hk = height();
+        WorldBossNet.sendDamage(word.length, hk > 1 ? { crit, jam: t < jamUntil, mult: hk } : { crit, jam: t < jamUntil });
       }
       TT.click(true);
       streak(t);
@@ -610,6 +616,23 @@ Router.register('boss', (() => {
       if (++setCount >= setN) { setCount = 0; if (scene) scene.setHit(clean ? 1 : 0.7); sfx('crit'); }
       milestone('combo', combo);
       if (combo && combo % 5 === 0) WPM.track('combo', { n: combo, mode: 'boss' });
+  }
+  // the height bonus from a climb (WorldBossRules.CLIMB): x1.2 on your next 6 words; the first one fires the height shot
+  function height() {
+    if (heightLeft <= 0) return 1;
+    heightLeft--;
+    if (heightFirst) { heightFirst = false; wb('heightShot'); }
+    return R.CLIMB.mult;
+  }
+  function doClimb(tag, t) {
+    if (!tag.ev || climbed.has(tag.ev.id)) return;
+    climbed.add(tag.ev.id);
+    heightLeft = R.CLIMB.words; heightFirst = true;
+    sess.climbs = (sess.climbs || 0) + 1;
+    wb('climb', Math.min(12000, Math.max(3000, (tag.ev.hit || tag.ev.start) - t + 1200)));
+    sfx('blockOk');
+    pop('HEIGHT x' + R.CLIMB.mult, 'amber');
+    pushFeed({ text: 'You took the height', cls: 'you' });
   }
   // the common end of every word: history, the flow, a fresh line
   function after(word, ok, kind) {
@@ -639,6 +662,7 @@ Router.register('boss', (() => {
     if (tag.kind === 'spell') { if (ok) hit(); else missWord(word); castSpell(tag.spell, ok && wasClean); return; }
     if (!ok) { missWord(word); return; }
     hit();
+    if (tag.kind === 'climb') { if (t <= tag.due + 200) doClimb(tag, t); return; }
     if (tag.kind === 'assist') {
       if (t < tag.ev.start + R.COVER_AFTER) { armed.set(tag.src, tag); pop('COVER READY', 'cyan'); sfx('blockOk'); return; }
       assist(tag, t); return;
@@ -675,10 +699,13 @@ Router.register('boss', (() => {
       sess.blocks++;
       WorldBossNet.sendBlock(m.id, m.word, { grace: grace[m.id] || 0, tier });
       if (scene) scene.block(m.id);
+      // the stage: a beam you answer from behind cover, a slab you dodge (js/app/wb/moves.js)
+      const how = m.ev && m.ev.kind === 'toss' ? 'dodge' : m.ev && BEAMS.has(m.ev.kind) && wb('canCover') ? 'cover' : 'block';
+      if (how === 'cover') wb('duck', m.id);
       A.uncut();
       sfx('blockOk');
-      pop('BLOCKED', 'cyan');
-      pushFeed({ text: `You blocked the ${R.ATTACK_NAME[m.ev.kind]}`, cls: 'you' });
+      pop(how === 'dodge' ? 'DODGED' : how === 'cover' ? 'IN COVER' : 'BLOCKED', 'cyan');
+      pushFeed({ text: how === 'dodge' ? `You dodged the ${R.ATTACK_NAME[m.ev.kind]}` : how === 'cover' ? `You took cover from the ${R.ATTACK_NAME[m.ev.kind]}` : `You blocked the ${R.ATTACK_NAME[m.ev.kind]}`, cls: 'you' });
       milestone('blocks', sess.blocks);
     } else if (m.kind === 'return') {
       sess.returns++;
@@ -715,7 +742,7 @@ Router.register('boss', (() => {
   // streak and your plan for the line never break.
   const NEAR = 2;
   const who = m => (m.who && m.who.handle ? ' ' + m.who.handle.toUpperCase() : '');
-  const LABEL = m => ({ block: 'BLOCK', dodge: 'DODGE', return: 'SEND BACK', add: 'BUG', assist: 'COVER', heal: 'HEAL' + who(m), revive: 'REVIVE' + who(m), cover: 'COVER' + who(m) })[m.kind] || '';
+  const LABEL = m => m.kind === 'block' && m.ev && m.ev.kind === 'toss' ? 'DODGE' : m.kind === 'block' && m.cover ? 'TAKE COVER' : m.kind === 'climb' ? 'CLIMB' : ({ block: 'BLOCK', dodge: 'DODGE', return: 'SEND BACK', add: 'BUG', assist: 'COVER', heal: 'HEAL' + who(m), revive: 'REVIVE' + who(m), cover: 'COVER' + who(m) })[m.kind] || '';
   // Gid, 28 Nov 2026: lit words came one after another and the raid got dizzying. Each special keeps
   // about GAP_S seconds of plain words (at your speed) clear on both sides; a block or a packet that
   // can't get a spot in time is spared, the same as one you can't reach.
@@ -751,13 +778,17 @@ Router.register('boss', (() => {
     soonAt = t;
     const seen = new Map();
     for (let x = t + 250; x <= t + SOON_MS; x += 500)
-      for (const e of R.eventsAt(st, x, 0)) if (!seen.has(e.id) && (e.type === 'slam' || e.type === 'volley')) seen.set(e.id, e);
+      for (const e of R.eventsAt(st, x, 0)) if (!seen.has(e.id) && (e.type === 'slam' || e.type === 'volley' || e.type === 'charge')) seen.set(e.id, e);
     const out = [];
+    const coverOk = wb('canCover');
     for (const e of seen.values()) {
       if (e.type === 'slam' && e.start > t) {
         const due = e.hit + (grace[e.id] || 0);
-        out.push({ kind: 'block', id: e.id, word: R.blockWord(e, tier), opens: e.start, due, total: due - e.start, ev: e, arrive: e.start + 0.35 * (e.hit - e.start) });
+        out.push({ kind: 'block', id: e.id, word: R.blockWord(e, tier), opens: e.start, due, total: due - e.start, ev: e, arrive: e.start + 0.35 * (e.hit - e.start), cover: BEAMS.has(e.kind) && !!coverOk });
       }
+      // before a charged punch or a laser: one CLIMB word, for the height (WorldBossRules.CLIMB)
+      const cw = R.climbFor(e);
+      if (cw && t < cw.due && !climbed.has(e.id)) out.push({ kind: 'climb', id: 'climb:' + e.id, word: R.climbWord(e, tier), opens: cw.opens, due: cw.due, total: cw.due - cw.opens, ev: e, arrive: Math.max(t + 400, e.start - 2500) });
       if (e.type === 'volley') for (const sh of e.shots) if (sh.launch > t) out.push({ kind: 'return', id: sh.id, word: sh.word, opens: sh.launch, due: sh.arrive, total: sh.arrive - sh.launch, arrive: sh.launch + 0.3 * (sh.arrive - sh.launch) });
     }
     soon = out;
@@ -1037,6 +1068,8 @@ Router.register('boss', (() => {
     if (chg && performance.now() - chg.last > CHARGE_IDLE) releaseCharge();
     const t = now();
     if (me) me.tick();
+    // Kernel panic: the roof's collapse on the shared clock (WorldBossRules.collapseAt)
+    if (scene && (st.phase || 0) >= 4 && t - collapseCheck > 500) { collapseCheck = t; wb('collapse', R.collapseAt(st, t)); }
     if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
     const isDown = !!(squad && squad.down()) || !!batOut;   // battery: once your bot is out, nothing reaches you
     const evs = R.eventsAt(st, t, 800 + Math.max(0, ...Object.values(grace)));
@@ -1360,6 +1393,7 @@ Router.register('boss', (() => {
       if (!fresh && ph > lastPhase) transition(ph);
       else { if (scene) scene.setPhase(ph, true); }
       if (!s.defeatedAt) A.phase(ph);
+      if (window.WBAudio && !s.defeatedAt && cutPh !== ph) WBAudio.bed(ph);   // a stage cutscene switches it at the landing
       if (words) words.set({ difficulty: STACK_DIFF[ph] || STACK_DIFF[0] });
       lastPhase = ph;
       sent = new Set(); done = new Set(); mine = new Set(); warned = {};
@@ -1371,6 +1405,8 @@ Router.register('boss', (() => {
   }
 
   function transition(ph) {
+    // 50% and 25%: the fight moves to the next place in a 6 s cutscene (js/app/wb/moves.js)
+    if (R.TRANSITION.phases.includes(ph) && lastPhase >= 0 && wb('transition', lastPhase, ph)) { stageCut(ph); return; }
     lockUntil = now() + LOCK_MS;
     if (target && target.kind) { typed = ''; target = null; }
     if (R.ARMOUR_PHASES.includes(ph)) armourBreak(ph);
@@ -1384,6 +1420,29 @@ Router.register('boss', (() => {
     pushFeed({ sys: true, text: `Phase ${ph + 1}: ${R.PHASES[ph].name}` });
     renderQueue();
     setTimeout(renderQueue, LOCK_MS + 30);
+  }
+
+  // The stage cutscene (WorldBossRules.TRANSITION): typing stops for everyone from the phase's start, on the shared
+  // clock, for 6 s; a 3 s countdown brings it back. The armour plates still fly as the HP crosses the line.
+  function stageCut(ph) {
+    const at = (st.phaseAt && st.phaseAt[ph]) || now(), end = at + R.TRANSITION.ms, left = Math.max(0, end - now());
+    lockUntil = end + R.TRANSITION.count;
+    readyAt = Math.max(readyAt, performance.now() + left + R.TRANSITION.count);
+    if (target && target.kind) { typed = ''; target = null; }
+    heightLeft = 0; cutPh = ph;
+    if (window.WBAudio) timers.push(setTimeout(() => { if (el) WBAudio.bed(ph); }, left * 0.72));
+    if (scene) scene.setPhase(ph, true);
+    if (window.WBAudio) WBAudio.sting(ph, left / 1000);
+    sfx('shieldBreak');
+    const b = q('banner');
+    b.hidden = false;
+    b.innerHTML = `<div class="in"><small>Phase ${ph + 1} of ${NPH()}</small><b>${esc(R.PHASES[ph].name)}</b>${BANNER[ph] ? `<span>${esc(BANNER[ph])}</span>` : ''}</div>`;
+    b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 2800);
+    pushFeed({ sys: true, text: `Phase ${ph + 1}: ${R.PHASES[ph].name}` });
+    renderQueue();
+    timers.push(setTimeout(() => { if (el) countdown(); }, left));
+    timers.push(setTimeout(() => { if (el) renderQueue(); }, left + R.TRANSITION.count + 30));
   }
 
   // 50% and 25%: the armour breaks off instead of a roar (Gid, 26 Nov 2026: "rather pieces of the
@@ -2413,6 +2472,7 @@ Router.register('boss', (() => {
     WorldBossNet.disconnect();
     WorldBossNet.use(WorldBossNet.LocalDemo);
     A.stop();
+    if (window.WBAudio) WBAudio.stop();
     if (scene) scene.dispose();
     labels.clear();
     delete window._wb;

@@ -90,6 +90,7 @@ window.BossScene = (() => {
       dbg: () => impl && impl.dbg(),
       aq: () => impl && impl.aq(),   // tests: the scene, camera, renderer and the dress
       stages: () => impl && impl.stages(),   // the stages (js/app/wb/stages.js), for tests and stills
+      wb: (k, ...a) => (impl && impl.wb[k] ? impl.wb[k](...a) : null),   // the stage's moves: transition, climb, heightShot, canCover, duck, collapse
       raidInfo: () => impl && impl.raidInfo(),
       // with no scene (WebGL off or still loading) the release lands at once
       release: (tier, power, onLand) => { if (impl && impl.live()) impl.release(tier, power, onLand); else if (onLand) onLand(null, null); },
@@ -259,8 +260,9 @@ window.BossScene = (() => {
     let pilH = 0.35, pilHT = 0.35;
     // the World Boss stages (js/app/wb/stages.js, 30 Nov 2026): the server hall, the flooded vaults and the
     // broken roof, one look per phase; they take over from the wall of code, the grid and the data pillars
-    const wbs = window.WBStages && opts.stages !== false && !window.__wbNoStages ? WBStages.create({ THREE, scene, env, camera, renderer, calm, reduce, hide: [wall, grid, pillars],
-      you: () => { const c = crew.find(x => x.id === 'you'); return c && c.op.group; }, kit: () => kit, root: () => root }) : null;
+    const wbs = window.WBStages && opts.stages !== false && !window.__wbNoStages ? WBStages.create({ THREE, scene, env, camera, renderer, calm, reduce, hide: [grid, pillars], codeWall: wall,
+      you: () => { const c = crew.find(x => x.id === 'you'); return c && c.op.group; }, kit: () => kit, root: () => root, boss: () => wbB,
+      quality: () => (aq && aq.level) || 'high' }) : null;
 
     // ---------- the body: blocks laid out on a grid in the shape of a giant ----------
     const S = 0.95;
@@ -1380,6 +1382,7 @@ window.BossScene = (() => {
       if (dress) dress.setDetail(d);
       dust.visible = d > 0.55;
       decals.visible = d > 0.45;
+      if (wbs) wbs.setDetail(d);
     }
     const aq = window.AdaptiveQuality && !window.__wbFull ? AdaptiveQuality.create({ key: 'wpm-wb', fps: 60, minScale: 0.6, minDetail: 0.4,
       onScale: s2 => { renderer.setPixelRatio(basePR * s2); fit(); }, onDetail: setDetail }) : null;
@@ -1469,7 +1472,7 @@ window.BossScene = (() => {
       if (np === phase && !instant) return;
       const up = np > phase;
       phase = np;
-      if (wbs) wbs.look(np, instant);
+      if (wbs && !(wbs.moves && wbs.moves.busy())) wbs.look(np);   // a transition swaps the place itself
       palFrom = palTo; palTo = np; palT = instant ? 1 : 0; palAt = nowS();
       if (instant) applyPal(1);
       pilHT = [0.35, 0.55, 0.75, 0.95, 1.15][np];
@@ -2775,7 +2778,8 @@ window.BossScene = (() => {
     // telegraph, the strike snaps in within about a tenth of a second, holds, then settles back.
     const KIND = { slam: ['raise', 'slam', 0.1], sweep: ['pull', 'sweep', 0.2], lunge: ['coil', 'punch', 0.12], beam: ['beam', 'beam', 0.15],
       charge: ['coil', 'punch', 0.16], laser: ['beam', 'beam', 0.15], cannon: ['cannon', 'cannonFire', 0.12],
-      quake: ['hunch', 'pound', 0.1], scan: ['scanwind', 'scan', 0.2], rain: ['summon', 'cast', 0.16], grab: ['grabwind', 'grab', 0.14] };
+      quake: ['hunch', 'pound', 0.1], scan: ['scanwind', 'scan', 0.2], rain: ['summon', 'cast', 0.16], grab: ['grabwind', 'grab', 0.14],
+      toss: ['hunch', 'cast', 0.18] };   // the thrown slab (js/app/wb/moves.js): held overhead, then thrown
     function titanPose(t) {
       const L = [];
       let busy = 0, tremble = 0, gl = 0, gr = 0, trail = 0;
@@ -2961,6 +2965,8 @@ window.BossScene = (() => {
     }
     function motion(t, at, dt) {
       const M = MOVE[phase];
+      // a stage transition holds it at the middle of the arena (js/app/wb/moves.js)
+      if (wbs && wbs.moves && wbs.moves.busy()) { mv.tx = 0; mv.tz = -1; mv.next = t + 2; }
       // pick a new spot now and then
       if (M.every && t > mv.next) {
         const s = SPOTS[Math.floor(Math.random() * M.spots)];
@@ -3206,6 +3212,7 @@ window.BossScene = (() => {
           side: sx ? { id: sx.id, k: sx.side, kind: sx.kind, h: sx.h, at: sx.at, outcome: sx.outcome } : null }, raidPos);
         youRing.position.set(raidPos[RAID].x, 0.04, raidPos[RAID].z);
       }
+      if (wbs && wbs.moves) wbs.moves.raid(t);   // cover, climbs and dodges move the squads (js/app/wb/moves.js)
       opsTick(t, adt);
       root.updateMatrixWorld(true);
       lockTick(t, adt);
@@ -3713,13 +3720,26 @@ window.BossScene = (() => {
     function pause(on) { paused = !!on; }
     function info() { return { phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
 
+    // what js/app/wb/moves.js reads and moves: the attacks, the raid's spots, the boss
+    const wbB = { get evs() { return evs; }, raidPos, homePos, RAID, get flight() { return flight; }, root, get kit() { return kit; }, aim, own, nowS,
+      shake: k => { shake = Math.max(shake, k * shakeK); }, core: out => out.copy(anchorCore),
+      fist: (i, out) => (kit && kit.fists ? kit.fists[i].at.getWorldPosition(out) : out.set(i ? 6 : -6, 6, 2)) };
+    // the stage's moves, for boss.js: a cutscene between places, your climb, the height shot, cover, the collapse
+    const wbMoves = {
+      transition: (from, to) => !!(wbs && wbs.moves && !dead && wbs.moves.transition(from, to, nowS())),
+      climb: ms => !!(wbs && wbs.moves && wbs.moves.climb(null, ms)),
+      heightShot: () => wbs && wbs.moves && wbs.moves.heightShot(),
+      canCover: () => !!(wbs && wbs.moves && wbs.moves.canCover()),
+      duck: id => { const x = evs.find(e => e.id === id && e.type === 'slam'); if (x && wbs && wbs.moves) wbs.moves.duck([RAID, 0, 1, 2], x); },
+      collapse: info => wbs && wbs.moves && wbs.moves.setCollapse(info),
+    };
     setFrac(1, true);
     applyPal(1);
     // for tests: where the raid's bots are, the target zone's centre, who is down
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
     return { eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
-      stages: () => wbs,
+      stages: () => wbs, wb: wbMoves,
       dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }
 
