@@ -68,7 +68,7 @@ def math_node(nt, op, a=None, b=None):
 EMIT = 2.6
 
 
-def facade_material(name, wall, lit, cols, win=(3.2, 3.6), glass=0.3):
+def facade_material(name, wall, lit, cols, win=(3.2, 3.6), glass=0.3, frame=None):
     """A tower: dark cladding with a grid of windows, some lit in the colours of cols.
     wall: RGB of the cladding; lit: share of windows lit; win: window cell (m) across and up."""
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -106,8 +106,15 @@ def facade_material(name, wall, lit, cols, win=(3.2, 3.6), glass=0.3):
     bright = math_node(nt, 'ADD', 0.35, math_node(nt, 'MULTIPLY', math_node(nt, 'FRACT', math_node(nt, 'MULTIPLY', wn.outputs['Value'], 13.7)), 1.0))
     strength = math_node(nt, 'MULTIPLY', lamp, math_node(nt, 'MULTIPLY', bright, EMIT))
     bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (500, 0))
-    bsdf.inputs['Base Color'].default_value = (*wall, 1)
-    bsdf.inputs['Roughness'].default_value = 0.35
+    if frame:
+        # the frame between the windows catches the city's light; the glass is dark and shiny
+        mixc = node(nt, 'ShaderNodeMix'); mixc.data_type = 'RGBA'
+        nt.links.new(inside, mixc.inputs['Factor']); mixc.inputs['A'].default_value = (*frame, 1); mixc.inputs['B'].default_value = (*wall, 1)
+        nt.links.new(mixc.outputs['Result'], bsdf.inputs['Base Color'])
+        nt.links.new(math_node(nt, 'SUBTRACT', 0.55, math_node(nt, 'MULTIPLY', inside, 0.45)), bsdf.inputs['Roughness'])
+    else:
+        bsdf.inputs['Base Color'].default_value = (*wall, 1)
+    if not frame: bsdf.inputs['Roughness'].default_value = 0.35
     bsdf.inputs['Metallic'].default_value = glass
     nt.links.new(ramp.outputs['Color'], bsdf.inputs['Emission Color'])
     nt.links.new(strength, bsdf.inputs['Emission Strength'])
@@ -204,7 +211,7 @@ def city(o):
             cx, cy = gx * BX, gy * BY
             # in the camera's frame (the grid is turned by o['yaw'])
             a = math.radians(o['yaw']); px, py = cx * math.cos(a) - cy * math.sin(a), cx * math.sin(a) + cy * math.cos(a)
-            if py < 200 or py > 3600 or abs(px) > py * 1.1 + 300: continue
+            if py < 200 or py > 3800 or abs(px) > py * 1.5 + 500: continue
             dt = math.hypot((px - o['downtown'][0]) / 700, (py - o['downtown'][1]) / 600)
             hmax = 30 + o['tall'] * math.exp(-dt * dt * 2.0) + 40 * R.random()
             # each block holds one to four buildings
@@ -228,15 +235,18 @@ def city(o):
         return math_node(nt, 'LESS_THAN', math_node(nt, 'ABSOLUTE', math_node(nt, 'SUBTRACT', math_node(nt, 'FRACT', math_node(nt, 'DIVIDE', math_node(nt, 'ADD', c, p / 2), p)), 0.5)), 0.08)
     st = math_node(nt, 'MAXIMUM', street(sep.outputs[0], BX), street(sep.outputs[1], BY))
     em = node(nt, 'ShaderNodeEmission'); em.inputs['Color'].default_value = (*hexc(o['street']), 1)
-    nt.links.new(math_node(nt, 'MULTIPLY', st, o.get('street_s', 0.7)), em.inputs['Strength'])
+    vl = node(nt, 'ShaderNodeVectorMath'); vl.operation = 'LENGTH'; nt.links.new(geo.outputs['Object'], vl.inputs[0])
+    fade = math_node(nt, 'SUBTRACT', 1.0, math_node(nt, 'MINIMUM', 1.0, math_node(nt, 'MAXIMUM', 0.0, math_node(nt, 'DIVIDE', math_node(nt, 'SUBTRACT', vl.outputs['Value'], 1800.0), 1800.0))))
+    nt.links.new(math_node(nt, 'MULTIPLY', math_node(nt, 'MULTIPLY', st, fade), o.get('street_s', 0.7)), em.inputs['Strength'])
     df = node(nt, 'ShaderNodeBsdfPrincipled'); df.inputs['Base Color'].default_value = (0.01, 0.012, 0.014, 1); df.inputs['Roughness'].default_value = 0.15
     add = node(nt, 'ShaderNodeAddShader'); nt.links.new(em.outputs[0], add.inputs[0]); nt.links.new(df.outputs[0], add.inputs[1])
     nt.links.new(add.outputs[0], out.inputs[0])
     me = bpy.data.meshes.new('ground'); me.from_pydata([(-6000, -6000, 0), (6000, -6000, 0), (6000, 6000, 0), (-6000, 6000, 0)], [], [(0, 1, 2, 3)]); me.materials.append(ground)
     g = bpy.data.objects.new('ground', me); far.objects.link(g)
     # near towers either side of the window, close enough to read their windows
+    nmats = [facade_material(f'nfac{i}', hexc(o['wall'][i]), o['lit'] * 1.2, o['win_cols'], (3.0, 3.8), 0.6, hexc(o.get('frame', '#3a4652'))) for i in range(2)]
     for i, (x, y, w, d, h) in enumerate(o['near']):
-        tower(x, y, w, d, h, mats, near, dict(o, neon_p=0.8), neon, red)
+        tower(x, y, w, d, h, nmats, near, dict(o, neon_p=0.8), neon, red)
     flush()
     for c in (far,):
         for ob in c.objects: ob.rotation_euler[2] = math.radians(o['yaw'])
@@ -268,7 +278,8 @@ def sky(o):
 
 def lights(o):
     for name, col, s_, rot in [('glow', o.get('glow_c', '#ff8a5c'), o.get('glow_s', 0.25), (math.radians(97), 0, math.radians(200))),
-                               ('skyl', o.get('skyl_c', '#6f8cff'), o.get('skyl_s', 0.08), (math.radians(30), 0, math.radians(20)))]:
+                               ('skyl', o.get('skyl_c', '#6f8cff'), o.get('skyl_s', 0.08), (math.radians(30), 0, math.radians(20))),
+                               ('fill', o.get('fill_c', '#7fa6c8'), o.get('fill_s', 0.0), (math.radians(80), 0, math.radians(185)))]:
         L = bpy.data.lights.new(name, 'SUN'); L.color = hexc(col); L.energy = s_; L.angle = math.radians(20)
         ob = bpy.data.objects.new(name, L); ob.rotation_euler = rot; bpy.context.scene.collection.objects.link(ob)
 
@@ -336,11 +347,11 @@ SCENES = {
     'neon': dict(eye=170, pitch=2.5, lens=30, mist=3200, yaw=24, downtown=(250, 1500), tall=420,
                  wall=['#1a232b', '#1d262d', '#222a31', '#161e25'], lit=0.16,
                  win_cols=[(COOL, 0.0), (WHITE, 0.3), (WARM, 0.55), (hexc('#ffb36b'), 0.8), (CYAN, 0.93), (MAGENTA, 0.97)],
-                 neons=[('teal', TEAL), ('cyan', CYAN), ('mag', MAGENTA), ('mag2', MAGENTA), ('green', GREEN)], neon_s=8, neon_p=0.2,
+                 neons=[('teal', TEAL), ('cyan', CYAN), ('mag', MAGENTA), ('mag2', MAGENTA), ('green', GREEN)], neon_s=8, neon_p=0.3, frame='#34404c',
                  street='#ffa860', street_s=0.6,
                  near=[(-260, 330, 60, 50, 300), (215, 430, 58, 52, 340)],
-                 sky=[(0.0, '#262a48'), (0.5, '#262a48'), (0.54, '#1a1d3a'), (0.7, '#0b0e1e'), (1.0, '#04060b')], cloud='#3a3462', sky_s=0.85,
-                 fog='#262a48', fog_k=1.5, bloom=0.8, glow_c='#ff8a7a', glow_s=0.1, skyl_c='#5f7cff', skyl_s=0.06),
+                 sky=[(0.0, '#33305a'), (0.5, '#33305a'), (0.53, '#22294e'), (0.6, '#121a34'), (0.75, '#080d1b'), (1.0, '#04060b')], cloud='#2a3860', sky_s=0.85,
+                 fog='#272d4e', fog_k=2.0, bloom=0.8, glow_c='#ff8a7a', glow_s=0.04, skyl_c='#5f7cff', skyl_s=0.06, fill_s=0.05),
 }
 
 
