@@ -156,7 +156,7 @@
       // ---------- shots ----------
       S.cam.shots([
         // the caster calls it: low in front, against the sky
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 5.2, 2.0, -0.4, o.pos); o.pos.y = Math.max(1.6, o.pos.y); S.at(C, 0, 0.3, 0.5 + u * 1.0, o.look); o.fov = 40; } },
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 3.9, 1.4, -0.3, o.pos); o.pos.y = Math.max(1.4, o.pos.y); S.at(C, 0, 0.25, 0.45 + u * 0.9, o.look); o.fov = 36; } },
         // out to the world: off the raid's point, pulling back until the globe sits whole in the frame
         { at: 1.5, len: 1.15, cut: 1, pose: (u, t, o) => { const d = RG + 8 + 70 * (easeIn(u) * 0.5 + ease(u) * 0.5); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - ease(u))); o.fov = 44; } },
         // the rock breaks out of it and comes on, slowly
@@ -164,7 +164,7 @@
         // back in the raid: the sky going dark, the fire far up
         { at: 4.0, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(C, 7.0, -3.0, 1.6, o.pos); o.look.copy(F.core).lerp(meteor.position, 0.45); o.fov = 50; } },
         // the squads huddle under their shields; the caster stands apart, pleased with itself
-        { at: 5.0, len: 1.4, cut: 1, pose: (u, t, o) => { S.at(C, 5.5 - u * 0.6, 2.2, 0.2, o.pos); o.look.copy(C).addScaledVector(F.side, -3.2).addScaledVector(F.dir, -2).setY(2.6 + u * 0.4); o.fov = 50; } },
+        { at: 5.0, len: 1.4, cut: 1, pose: (u, t, o) => { S.at(C, 5.2 - u * 0.5, 1.0, 0.1, o.pos); o.look.copy(C).addScaledVector(F.dir, -4).addScaledVector(F.side, -0.8).setY(C.y + 0.6 + u * 0.4); o.fov = 54; } },
         // it falls: up past the boss at the fire coming down
         { at: 6.4, len: 1.25, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.15, H * 0.55, 1.0, o.pos); o.look.copy(meteor.position).lerp(F.core, 0.3); o.fov = 48; } },
         // the last moment: the raid, the boss and the rock in one frame
@@ -174,7 +174,7 @@
         // the shields take it; the caster doesn't bother with one
         { at: 9.7, len: 1.1, cut: 1, pose: (u, t, o) => { S.at(C, 9.5, -1.5, 0.4, o.pos); o.look.copy(C).addScaledVector(F.dir, -6).setY(3.2); o.fov = 52; } },
         // the crater, and quiet
-        { at: 10.8, len: 2.4, cut: 1, pose: (u, t, o) => { S.at(C, 5.0, 1.6, 0.6 + u * 1.0, o.pos); o.look.lerpVectors(C, IMPACT, 0.4); o.look.y = C.y + 1.6 + u; o.fov = 46; } },
+        { at: 10.8, len: 2.4, cut: 1, pose: (u, t, o) => { S.at(C, 8.0, 2.4, 1.2 + u * 1.2, o.pos); o.look.lerpVectors(C, IMPACT, 0.5); o.look.y = 3 + u; o.fov = 48; } },
       ]);
 
       let landed = false, bi = 0, shieldsUp = false, called = false, halo = null;
@@ -209,7 +209,7 @@
           heat.value = 0.8 + 0.7 * u; shellU.uK.value = 0.4 + 0.9 * u;
           if (meteor.visible) { if (!halo) { halo = kit.flare(meteor.position, FIRE, 1, 1, 1); halo.hold = true; } halo.m.visible = true; halo.m.position.copy(meteor.position); halo.m.scale.setScalar(RM * (2.2 + 1.2 * u)); halo.m.material.opacity = 0.4 + 0.4 * u; }
           else if (halo) halo.m.visible = false;
-          if (dt > 0 && meteor.visible) for (let i = 0; i < 4 + 6 * u; i++) { v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(RM * 0.8)); kit.line(v4, v1.copy(fallDir).multiplyScalar(-(30 + Math.random() * 30)), Math.random() < 0.4 ? HOT : FIRE, 0.35, RM * (0.15 + Math.random() * 0.2), 0.7, { a: 0.6 }); }
+          if (dt > 0 && meteor.visible) for (let i = 0; i < 4 + 6 * u; i++) { v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(RM * 0.8)); kit.line(v4, v1.copy(fallDir).multiplyScalar(-(30 + Math.random() * 30)), Math.random() < 0.4 ? HOT : FIRE, 0.6, RM * (0.2 + Math.random() * 0.25), 0.8, { a: 0.75 }); }
           if (dt > 0 && meteor.visible) {
             const n = Math.ceil((8 + 30 * u) * (kit.quality() < 0.7 ? 0.5 : 1));
             for (let i = 0; i < n; i++) {

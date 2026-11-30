@@ -268,6 +268,8 @@ window.Cine = (() => {
         let at;
         if (off.length() < 5) { const s = near++ % 2 ? -1 : 1, r = 4.6 + 2.2 * Math.floor((near - 1) / 2); at = F.C.clone().addScaledVector(F.side, s * r).addScaledVector(F.dir, 0.8 + 0.6 * Math.floor((near - 1) / 2)).setY(o.y); }
         else at = F.C.clone().add(off).setY(o.y);
+        // nobody stands within 4.5 of the caster: it gets its close shots to itself
+        const dd = at.clone().sub(F.C).setY(0); if (dd.length() < 4.5) { if (dd.lengthSq() < 1e-4) dd.copy(F.side); at.addScaledVector(dd.normalize(), 4.5 - Math.hypot(at.x - F.C.x, at.z - F.C.z)); }
         a.place(at);
         return { ...a, pos: out => out.copy(at) };
       });
@@ -307,9 +309,11 @@ window.Cine = (() => {
     function frame(rdt) {
       if (done) return;
       if (!dbg.manual) { tick(Math.min(0.1, rdt)); return; }
-      const n = Math.round(dbg.queue * 60); dbg.queue = 0;
+      // the held clock moves by exactly what was asked, in steps of 1/60 s or less
+      const q = dbg.queue; dbg.queue = 0;
+      const n = q > 0 ? Math.max(1, Math.ceil(q * 60 - 1e-6)) : 0;
       if (!n) tick(0);
-      for (let i = 0; i < n && !done; i++) tick(1 / 60);
+      for (let i = 0; i < n && !done; i++) tick(q / n);
     }
     function tick(dt) {
       T += dt;

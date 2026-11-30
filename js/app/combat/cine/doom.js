@@ -87,13 +87,13 @@
         // the pull, wide: the raid, the boss and the hole in one frame
         { at: 5.6, len: 1.7, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.4 - u * 1.5, H * 0.75, H * 0.2, o.pos); S.at(B, -H * 0.05, 0, H * 0.82, o.look); o.fov = 54; } },
         // low in front of the caster, looking up past it: calm while the rest is torn toward the hole
-        { at: 7.3, len: 1.45, cut: 1, pose: (u, t, o) => { S.at(C, 5.2, 1.3, 0, o.pos); o.pos.y = 1.5; o.look.copy(C).lerp(HOLE, 0.16 + u * 0.02); o.fov = 58; } },
+        { at: 7.3, len: 1.45, cut: 1, pose: (u, t, o) => { S.at(C, 3.6, 1.9, 0, o.pos); o.pos.y = C.y - 0.5; o.look.copy(C).lerp(HOLE, 0.27 + u * 0.02).addScaledVector(F.side, -1.2); o.fov = 52; } },
         // the snap
         { at: 8.75, len: 0.4, cut: 1, pose: (u, t, o) => { S.at(C, 3.2, 0.7, 0.25, o.pos); S.at(C, 0, 0.05, 0.3, o.look); o.fov = 26; } },
         // the collapse, in silence
         { at: 9.15, len: 0.65, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.4, H * 0.3, H * 0.95, o.pos); o.look.copy(HOLE); o.fov = 32; } },
         // the shockwave, wide and low
-        { at: 9.8, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.2 + u * 2, H * 0.7, H * 0.28, o.pos); S.at(B, 0, 0, H * 0.9, o.look); o.fov = 54; } },
+        { at: 9.8, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.3 + u * 2, H * 0.55, H * 0.12, o.pos); S.at(B, 0, 0, H * 0.75, o.look); o.fov = 56; } },
         // calm: behind the caster, a slow crane up as the sky clears
         { at: 11.3, len: 1.3, cut: 1, pose: (u, t, o) => { S.at(C, 5.5, 1.8, 0.4 + u * 1.0, o.pos); o.look.lerpVectors(C, F.core, 0.42); o.look.y = C.y + 2.5 + u; o.fov = 46; } },
       ]);
@@ -218,7 +218,7 @@
           kit.ring(v1.copy(B).setY(0.2), F.up, RED, 1, H * 3, 1.4, 0.05);
           kit.flare(HOLE, RED, H * 1.2, 0.9, 1.2); kit.flare(HOLE, HOT, H * 0.35, 0.35, 1.2);
           for (let i = 0; i < 260; i++) { v2.randomDirection().multiplyScalar(15 + Math.random() * 30); kit.spawn('glow', HOLE, v2, Math.random() < 0.25 ? HOT : RED, 0.2 + Math.random() * 0.4, 1.5 + Math.random(), { drag: 1.2, grav: 3 }); }
-          for (let i = 0; i < 70; i++) { v2.randomDirection().multiplyScalar(10 + Math.random() * 18); v2.y = Math.abs(v2.y) * 0.4; kit.rock(v1.copy(HOLE).addScaledVector(v2, 0.05), v2, 0.25 + Math.random() * 0.9, 3 + Math.random(), Math.random(), 14); }
+          for (let i = 0; i < 45; i++) { v2.randomDirection().multiplyScalar(10 + Math.random() * 18); v2.y = Math.abs(v2.y) * 0.4; if (v2.dot(F.dir) > 0) v2.addScaledVector(F.dir, -2 * v2.dot(F.dir)); kit.rock(v1.copy(HOLE).addScaledVector(v2, 0.05), v2, 0.25 + Math.random() * 0.9, 3 + Math.random(), Math.random(), 14); }
           for (let i = 0; i < 40; i++) { v1.copy(F.core).add(v2.randomDirection().multiplyScalar(3)); kit.spawn('dust', v1, v2.multiplyScalar(4).setY(Math.random() * 4), '#2a1418', 2 + Math.random() * 2, 2.4, { drag: 1.5, grow: 1.5, a: 0.55 }); }
           if (boss && boss.react) boss.react('break', 1920);
         }

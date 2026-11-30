@@ -3730,7 +3730,7 @@ window.BossScene = (() => {
         // in flight when the fight froze (shots, sparks, lightning) is put away
         stage: true,
         quiet: () => { if (kit && kit.arcs) kit.arcs.tick(99); },
-        hide: [sparks, boltMesh, youRing, ...squadRings, ...scene.children.filter(o => o.isLine || o.isLineSegments || (o.geometry && o.geometry.type === 'RingGeometry'))],
+        hide: [sparks, boltMesh, youRing, ...squadRings, ...scene.children.filter(o => o.isLine || o.isLineSegments || (o.geometry && (o.geometry.type === 'RingGeometry' || o.geometry.type === 'CircleGeometry')))],
         audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => BossAudio.duck(k, s2) } : null,
       };
     }
