@@ -253,3 +253,25 @@ A special never changes or adds a word. It lights up words already in your line,
 - Party: `PartyRules.run({ lit: ['me'] })` lights the player's stream words on the rules side (`players[i].marks`), so a server checks them the same way. Bots still type extras by name.
 - Spells are earned into the line from the combo in every mode.
 - Checks: `INLINE=1 node tools/superboss/balance.js`; test/nochange.py counts words that changed after showing (0 in every mode, 27 Nov).
+
+## 100-combo cutscenes (`js/app/combat/cine/`)
+
+Gid, 30 Nov 2026: "The 100th is the most special." A special cast at combo 100 plays as an 8 to 14 s cutscene in the fight's own scene, with its own camera, effects and music, then the fight carries on where it stopped.
+
+| File | What it holds |
+|---|---|
+| `cine.js` | `Cine`: the registry and the player (stage, camera shots, grade pass, faces, flash gate) |
+| `kit.js` | `CineKit`: pooled effects for one cutscene (particles, streaks, flares, rings, Poly Haven rocks, ice crystals, shield domes, a sky dome), disposed when it ends |
+| `score.js` | `CineScore`: each cutscene's music and sound, made in code, through one bus with a reverb, a glue compressor and a limiter (peaks about -2.7 dBFS offline) |
+| `doom.js`, `meteor.js`, `iceage.js`, `zeroday.js`, `forkbomb.js` | the specials |
+
+```js
+Cine.register(id, { name, word, tier: 100, power, hits: [{ at, power }], len, score, run(ctx, S) })
+Cine.list()            // [{ id, name, word, power, hits, len }]
+Cine.play(id, ctx)     // Promise, resolves when it has ended and the camera, lights and HUD are back
+Cine.active(), Cine.on(fn)   // fn('start' | 'end', id)
+```
+
+`ctx` comes from the mode's scene: `BossScene` (World Boss), `SuperScene` and `RushScene` each have `cineCtx()`. While a cutscene plays the scene's own clock stops (the boss, the bots and any spell in flight hold still) and the cutscene moves the camera and draws just before each frame. In the World Boss the raid steps out of the boss's reach for it and goes back to its posts after. The caller lands the damage at `hits[i].at`, like spell hits, and holds the rules: pass `ctx.pauseGame(on)` (the page's game-guard pause in Superboss and Boss Rush). The World Boss has no pause yet: its attack timers and the battery idle clock need to hold while `Cine.active()`.
+
+Reduce flashing (the default) keeps every flash coloured and under half brightness, two a second at most; reduced motion cuts instead of gliding and keeps the shake at 15%. `tools/cine/index.html` plays them in the game; `tools/cine/stills.py doom=0.7,2.6 out/` renders stills on a held clock; `tools/cine/render_music.py doom 13 out.mp3` renders a cue.
