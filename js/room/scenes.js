@@ -636,13 +636,10 @@
               if (kind === 'a') {
                 // two blinks a second and a half, the far ones smaller
                 const b = Math.max(0, Math.sin((t + ph[i % 400]) * 4.2)) ** 6, rad = Math.max(0.7, 3.2 - dist / 900);
-                if (b < 0.05) continue;
-                const g = c.createRadialGradient(x, y, 0, x, y, rad * 2.2); g.addColorStop(0, `rgba(255,90,80,${0.9 * b})`); g.addColorStop(1, 'rgba(255,40,40,0)');
-                c.fillStyle = g; c.fillRect(x - rad * 2.2, y - rad * 2.2, rad * 4.4, rad * 4.4);
+                stamp(c, '255,80,70', x, y, rad * 2.2, 0.9 * b);
               } else if (SIGN[mat]) {
                 const b = 0.25 + 0.25 * Math.sin(t * 1.3 + ph[i % 400] * 3) + (Math.sin(t * 17 + i) > 0.97 ? 0.4 : 0), rad = Math.max(2, 9 - dist / 250);
-                const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(${SIGN[mat]},${0.35 * b})`); g.addColorStop(1, `rgba(${SIGN[mat]},0)`);
-                c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+                stamp(c, SIGN[mat], x, y, rad, 0.35 * b);
               }
             }
             // air traffic: a white light ahead and a red one behind, slow, with a short trail
@@ -680,6 +677,15 @@
   // take uv(u, v): where a point of the picture (0 to 1 across and down) lands on the layer, so lights
   // and glints sit on the picture's own things; without it (the shop card) they use the layer's box.
   const at = (uv, w, h) => uv || ((u, v) => [u * w, v * h]);
+  // a soft round light, drawn once per colour and stamped with drawImage (a gradient per light per
+  // frame cost frame time on the rain and neon views)
+  const glowCache = new Map();
+  const glowSprite = rgb => {
+    if (!glowCache.has(rgb)) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(0.35, `rgba(${rgb},.45)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 32, 32); glowCache.set(rgb, c); }
+    return glowCache.get(rgb);
+  };
+  const stamp = (c, rgb, x, y, rad, a) => { if (a < 0.03) return; c.globalAlpha = Math.min(1, a) * (c._ga || 1); c.drawImage(glowSprite(rgb), x - rad, y - rad, rad * 2, rad * 2); c.globalAlpha = c._ga || 1; };
   const rainFx = (r, n, slant, a0) => {
     const rain = Array.from({ length: n }, (_, i) => { const d = i % 3; return [r(), r(), 0.5 + d * 0.45 + r() * 0.3, 3 + d * 4]; });
     return (c, w, h, t) => {
@@ -707,8 +713,7 @@
       const [u, v, dist, kind] = marks[i]; if (kind !== 'a') continue;
       const b = Math.max(0, Math.sin((t + ph[i % ph.length]) * 4.2)) ** 6; if (b < 0.05) continue;
       const [x, y] = P(u, v), rad = Math.max(0.7, 3.2 - dist / 900);
-      const g = c.createRadialGradient(x, y, 0, x, y, rad * 2.2); g.addColorStop(0, `rgba(255,90,80,${0.9 * b})`); g.addColorStop(1, 'rgba(255,40,40,0)');
-      c.fillStyle = g; c.fillRect(x - rad * 2.2, y - rad * 2.2, rad * 4.4, rad * 4.4);
+      stamp(c, '255,80,70', x, y, rad * 2.2, 0.9 * b);
     }
   };
   const twinkleFx = (r, n, v0, v1) => {
@@ -718,7 +723,7 @@
   const RAIN_MARKS = [[0.5604,0.5936,832,'a','aviation'],[0.5735,0.5934,840,'a','aviation'],[0.5304,0.5865,842,'a','aviation'],[0.5468,0.5863,849,'a','aviation'],[0.2807,0.5903,859,'a','aviation'],[0.296,0.5902,865,'a','aviation'],[0.0551,0.5572,882,'a','aviation'],[0.2958,0.5706,885,'a','aviation'],[0.3091,0.5706,891,'a','aviation'],[0.2714,0.5855,894,'a','aviation'],[0.0785,0.5574,897,'a','aviation'],[0.3719,0.5848,898,'a','aviation'],[0.2852,0.5853,900,'a','aviation'],[0.383,0.5847,904,'a','aviation'],[0.3537,0.5061,914,'a','aviation'],[0.7136,0.5811,918,'a','aviation'],[0.3145,0.5193,924,'a','aviation'],[0.3271,0.5196,929,'a','aviation'],[0.3888,0.5119,930,'a','aviation'],[0.2901,0.5554,931,'a','aviation'],[0.3045,0.5554,936,'a','aviation'],[0.7248,0.5808,937,'a','aviation'],[0.5007,0.4558,960,'a','aviation'],[0.5638,0.4951,970,'a','aviation'],[0.5713,0.4954,974,'a','aviation'],[0.0057,0.5986,977,'a','aviation'],[0.5972,0.5219,987,'a','aviation'],[0.5685,0.5741,989,'a','aviation'],[0.2011,0.4922,993,'a','aviation'],[0.0452,0.598,996,'a','aviation'],[0.5777,0.574,998,'a','aviation'],[0.1069,0.5805,1004,'a','aviation'],[0.173,0.4829,1006,'a','aviation'],[0.4781,0.4953,1006,'a','aviation'],[0.1245,0.5804,1015,'a','aviation'],[0.3379,0.4989,1023,'a','aviation'],[0.2412,0.5996,1024,'a','aviation'],[0.2511,0.5995,1028,'a','aviation'],[0.1227,0.5823,1031,'a','aviation'],[0.4854,0.4923,1032,'a','aviation'],[0.0649,0.5105,1036,'a','aviation'],[0.605,0.4857,1037,'a','aviation'],[0.141,0.5822,1039,'a','aviation'],[0.5246,0.409,1057,'a','aviation'],[0.0286,0.5732,1059,'a','aviation'],[0.0951,0.5118,1059,'a','aviation'],[0.1981,0.5339,1059,'a','aviation'],[0.2146,0.5343,1069,'a','aviation'],[0.379,0.3619,1070,'a','aviation'],[0.0417,0.5731,1072,'a','aviation'],[0.3238,0.5658,1074,'a','aviation'],[0.5533,0.4122,1079,'a','aviation'],[0.4779,0.4302,1082,'a','aviation'],[0.6456,0.5399,1082,'a','aviation'],[0.3335,0.5659,1085,'a','aviation'],[0.7551,0.5865,1090,'a','aviation'],[0.5859,0.5759,1091,'a','aviation'],[0.1033,0.5691,1094,'a','aviation'],[0.4969,0.4319,1095,'a','aviation'],[0.7645,0.5863,1104,'a','aviation'],[0.0884,0.5689,1106,'a','aviation'],[0.2826,0.4846,1106,'a','aviation'],[0.3951,0.502,1110,'a','aviation'],[0.5993,0.5757,1113,'a','aviation'],[0.1302,0.569,1116,'a','aviation'],[0.2324,0.4273,1119,'a','aviation'],[0.1096,0.5689,1122,'a','aviation'],[0.5385,0.3947,1122,'a','aviation'],[0.2651,0.3599,1123,'a','aviation'],[0.3703,0.3871,1123,'a','aviation'],[0.6691,0.5411,1128,'a','aviation'],[0.3814,0.3879,1129,'a','aviation'],[0.3462,0.5592,1133,'a','aviation'],[0.7767,0.5679,1133,'a','aviation'],[0.5645,0.4116,1137,'a','aviation'],[0.0276,0.5205,1138,'a','aviation'],[0.243,0.5273,1138,'a','aviation'],[0.3969,0.3773,1138,'a','aviation'],[0.6789,0.5414,1140,'a','aviation'],[0.6492,0.4974,1141,'a','aviation'],[0.7885,0.5679,1141,'a','aviation'],[0.0604,0.4661,1142,'a','aviation'],[0.379,0.4624,1145,'a','aviation'],[0.5024,0.499,1145,'a','aviation'],[0.4566,0.503,1147,'a','aviation'],[0.3584,0.5594,1148,'a','aviation'],[0.4114,0.379,1149,'a','aviation'],[0.3894,0.4629,1150,'a','aviation'],[0.6546,0.498,1151,'a','aviation'],[0.4659,0.5033,1152,'a','aviation'],[0.0836,0.7936,554,'s','n_cyan'],[0.1249,0.7178,752,'s','n_teal'],[0.0234,0.6,1232,'s','n_teal'],[0.5924,0.605,1244,'s','n_cyan'],[0.3823,0.6398,1674,'s','n_cyan'],[0.2973,0.6209,2226,'s','n_cyan'],[0.6821,0.6145,2859,'s','n_cyan']];
   const R2 = {
     rain: { glow: '#8fa4bf', fine: 0.5, fade: 0.85, near: true, nearK: 0.4, keep: 0.45, sat: 0.9, marks: RAIN_MARKS,
-      layer: r => { const rain = rainFx(r, 300, 0.1, 0.12), drops = dropsFx(r, 46), ph = Array.from({ length: 300 }, () => r() * 9), blink = blinkFx(RAIN_MARKS, ph);
+      layer: r => { const rain = rainFx(r, 200, 0.1, 0.13), drops = dropsFx(r, 46), ph = Array.from({ length: 300 }, () => r() * 9), blink = blinkFx(RAIN_MARKS, ph);
         const wisps = Array.from({ length: 5 }, () => [r(), 0.12 + r() * 0.25, 0.004 + r() * 0.006, 0.25 + r() * 0.3]);
         return (c, w, h, t, uv) => { const P = at(uv, w, h);
           // low cloud drifting across the tower tops
@@ -732,8 +737,7 @@
         return (c, w, h, t, uv) => { const P = at(uv, w, h);
           for (const [u, v, p, s, dr] of ff) { const b = Math.max(0, Math.sin(t * (0.7 + s) + p)) ** 2; if (b < 0.05) continue;
             const [x, y] = P(u + Math.sin(t * 0.3 + p) * 0.01 + dr * Math.sin(t * 0.1), v + Math.cos(t * 0.4 + p) * 0.008), rad = 1.2 + s * 2;
-            const g = c.createRadialGradient(x, y, 0, x, y, rad * 2.5); g.addColorStop(0, `rgba(220,255,150,${0.9 * b})`); g.addColorStop(0.3, `rgba(160,255,120,${0.35 * b})`); g.addColorStop(1, 'rgba(120,255,100,0)');
-            c.fillStyle = g; c.fillRect(x - rad * 2.5, y - rad * 2.5, rad * 5, rad * 5); } }; } },
+            stamp(c, '200,255,140', x, y, rad * 2.5, 0.9 * b); } }; } },
     aurora: { glow: '#39ffa0', fine: 0.5, fade: 0.8, near: true, nearK: 0.35, keep: 0.5, sat: 0.95,
       layer: r => { const tw = twinkleFx(r, 70, 0.02, 0.42), bands = Array.from({ length: 7 }, () => [r(), 0.08 + r() * 0.2, 0.004 + r() * 0.006, 0.05 + r() * 0.08, r() * 9]); let shoot = null;
         return (c, w, h, t, uv) => { const P = at(uv, w, h);

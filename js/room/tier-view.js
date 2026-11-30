@@ -375,7 +375,7 @@ window.RoomView = (() => {
         const lk = Math.max(LW / OW, LH / OH) * (sc.fine || 0.55);
         // where a point of the view's picture (0 to 1 across and down) lands on this layer
         const uv = cover ? (u, v) => [(cover.x + u * cover.w) / cover.W * LW / lk, (cover.y + v * cover.h) / cover.H * LH / lk] : null;
-        lx.globalAlpha = sc.fade || 0.7;
+        lx.globalAlpha = lx._ga = sc.fade || 0.7;
         lx.save(); lx.scale(lk, lk); draw(lx, LW / lk, LH / lk, t, uv); lx.restore();
         lx.globalAlpha = 1;
       }
