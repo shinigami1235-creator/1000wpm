@@ -150,7 +150,7 @@ window.DuelArena = (() => {
     const tierMat = own(new THREE.MeshBasicMaterial({ color: '#080d10' }));
     const TIERS = lite ? 4 : 6, A0 = 0, A1 = Math.PI * 2;
     const tierGeo = own(new THREE.BoxGeometry(1, 1, 1));
-    const segs = 56, tierN = TIERS * segs;
+    const segs = 44, tierN = TIERS * segs;
     const tiers = new THREE.InstancedMesh(tierGeo, tierMat, tierN);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), pos = new V(), up = new V(0, 1, 0);
     let n = 0;
@@ -178,7 +178,7 @@ window.DuelArena = (() => {
       m.position.y = 0.4 + r * 1.1 + 0.42; root.add(m);
     }
     // the crowd: a body and a head per person, bobbing in the vertex shader, lit only by a rim
-    const PEOPLE = lite ? 320 : 640;
+    const PEOPLE = lite ? 280 : 500;
     // one shape per person (a body and a head merged), so the whole crowd is a single draw call
     const personGeo = (() => {
       const a = new THREE.CapsuleGeometry(0.27, 0.55, 2, 5).translate(0, 0.55, 0), b = new THREE.SphereGeometry(0.2, 6, 4).translate(0, 1.22, 0);

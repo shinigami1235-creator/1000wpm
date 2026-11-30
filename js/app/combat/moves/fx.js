@@ -209,7 +209,12 @@
       return R;
     }
     const _cv = new V();
+    let ribbonsLive = true;
     function drawRibbons(dt) {
+      const any = ribbons.some(R => R.on);
+      ribbonMesh.visible = any;
+      if (!any && !ribbonsLive) return;
+      ribbonsLive = any;
       for (let r = 0; r < RN; r++) {
         const R = ribbons[r], base = r * SEG * 2;
         if (R.on) {
@@ -290,7 +295,12 @@
       d.life = d.max = life; d.col.copy(col); d.size = size; d.grow = grow; d.follow = follow;
       return d;
     }
+    let sparksLive = true, dotsLive = true;
     function drawSparks(dt) {
+      const anyS = S.some(s => s.life > 0), anyD = D.some(d => d.life > 0);
+      sLines.visible = anyS; dots.visible = anyD;
+      if (anyS || sparksLive) {
+      sparksLive = anyS;
       for (let i = 0; i < SN; i++) {
         const s = S[i], v = i * 6;
         if (s.life <= 0) { sCol.fill(0, v, v + 6); continue; }
@@ -305,6 +315,9 @@
         sCol[v + 3] = s.col.r * h * 0.3; sCol[v + 4] = s.col.g * h * 0.3; sCol[v + 5] = s.col.b * h * 0.3;
       }
       sGeo.attributes.position.needsUpdate = true; sGeo.attributes.color.needsUpdate = true;
+      }
+      if (!anyD && !dotsLive) return;
+      dotsLive = anyD;
       for (let i = 0; i < DN; i++) {
         const d = D[i], v = i * 3;
         if (d.life <= 0) { dSize[i] = 0; continue; }
@@ -332,6 +345,7 @@
     function ring(p, normal, col, r = 2.5, life = 0.4) { const g = RG[gI = (gI + 1) % RGN]; g.p.copy(p); g.n.copy(normal).normalize(); g.col.copy(col); g.r = r; g.life = life; g.t = 0; }
     const _rc = new THREE.Color();
     function drawRings(dt) {
+      const any = RG.some(g => g.t < g.life); ringMesh.visible = any; if (!any) return;
       for (let i = 0; i < RGN; i++) {
         const g = RG[i];
         if (g.t >= g.life) { ringMesh.setMatrixAt(i, m4.makeScale(0, 0, 0)); continue; }
@@ -380,6 +394,7 @@
     function drawShots(dt) {
       for (const k in SHAPES) {
         const sh = SHAPES[k];
+        const any = sh.list.some(P => P.on); sh.mesh.visible = any; if (!any) continue;
         for (let i = 0; i < sh.n; i++) {
           const P = sh.list[i];
           if (!P.on) { sh.mesh.setMatrixAt(i, m4.makeScale(0, 0, 0)); continue; }
@@ -459,7 +474,7 @@
       dot(p, WHITE, 0.5 + power * 0.35, 0.07, 0.8);
       dot(p, col2 ? _rc.copy(col).lerp(col2, 0.5) : col, 0.9 + power * 0.6, 0.16, 0.7);
       if (camera) ring(p, tmp.subVectors(camera.position, p), col2 ? WHITE : col, 0.5 + power * 0.7, 0.16);
-      if (kind === 'blunt' || power > 1.2) ring(tmp2.copy(p).setY(o.floor || 0).add(tmp.set(0, 0.06, 0)), tmp.set(0, 1, 0), col, 2.6 + power * 1.4, 0.45);
+      if (kind === 'blunt' && power > 1.3) ring(tmp2.copy(p).setY(o.floor || 0).add(tmp.set(0, 0.06, 0)), tmp.set(0, 1, 0), col, 2.6 + power * 1.4, 0.45);
     }
 
     function update(dt) { drawWeapons(dt); drawRibbons(dt); drawSparks(dt); drawRings(dt); drawShots(dt); drawSigils(dt); }

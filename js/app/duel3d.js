@@ -1185,7 +1185,7 @@ window.DuelScene = (() => {
         shake = Math.max(shake, 0.1 + Math.max(0, p) * 0.07);
         punch = Math.max(punch, crit ? 1 : Math.min(0.8, tier * 0.22));
       }
-      if (how.heavy) { ringAt(to, WHITE, 6, 0.6); xs('crit', 1, to); if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + 170); shake = Math.max(shake, 0.5); punch = 1; } }
+      if (how.heavy) { ringAt(to, WHITE, 4, 0.45); xs('crit', 1, to); if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + 170); shake = Math.max(shake, 0.5); punch = 1; } }
       snd(p >= 3 ? 'heavy' : 'jab'); if (tier >= 1) csnd('shot' + Math.min(4, tier));
       if (p >= 3 || how.heavy) { snd('ooh'); if (opts.audio) opts.audio.swell(0.6); if (arena) arena.hype(1 - to, 0.8); }
     }
@@ -2396,11 +2396,11 @@ window.DuelScene = (() => {
       for (const q of [fp[0], fp[1], fh[0], fh[1]]) { const s2 = (q.x - mx) * rx + (q.z - mz) * rz; s0 = Math.min(s0, s2); s1 = Math.max(s1, s2); }
       for (let i = 0; i < 2; i++) top = Math.max(top, fh[i].y);
       const depth = Math.abs((fp[0].x - fp[1].x) * dx + (fp[0].z - fp[1].z) * dz);
-      const x0 = s0 - 2.6, x1 = s1 + 2.6, sc = (x0 + x1) / 2;
-      const lift = Math.max(0, top - 4.4), rise = Math.min(1, depth / 5) * 3.2;
-      const D = Math.min(30, fitD(x1 - x0, 6.4 + lift * 1.1 + rise * 0.5, GFOV) + 1.4 + depth * 0.35);
+      const x0 = s0 - 2.2, x1 = s1 + 2.2, sc = (x0 + x1) / 2;
+      const lift = Math.max(0, top - 4.4), rise = Math.min(1, depth / 6) * 1.5;
+      const D = Math.min(26, fitD(x1 - x0, 5.6 + lift * 1.1 + rise * 0.4, GFOV) + 1.0 + depth * 0.15);
       const bx = mx + rx * sc, bz = mz + rz * sc;
-      out.pos.set(bx + dx * D, 3.1 + D * 0.06 + lift * 0.35 + rise, bz + dz * D);
+      out.pos.set(bx + dx * D, 2.7 + D * 0.05 + lift * 0.35 + rise, bz + dz * D);
       // the stands start at 21: the camera stays inside them
       const h = Math.hypot(out.pos.x, out.pos.z); if (h > 19.5) { out.pos.x *= 19.5 / h; out.pos.z *= 19.5 / h; }
       out.look.set(bx, 2.35 + lift * 0.5 - rise * 0.15, bz);

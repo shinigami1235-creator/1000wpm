@@ -67,7 +67,7 @@
         s.str = null;
         return mine;
       }
-      if (!name && t < s.open) { name = 'tackle'; s.open = -9; power = Math.max(power, 0.8); }
+      if (!name && t < s.open && t - (s.tackleAt || -9) > 3) { name = 'tackle'; s.open = -9; s.tackleAt = t; power = Math.max(power, 0.8); }
       if (!name) name = pickStrike(side, w, r);
       mine.move = name;
       mine.onContact = w.onContact;
@@ -81,7 +81,8 @@
 
     function pickStrike(side, w, r) {
       const s = S[side], t = now();
-      const heavy = (w.long || w.crit || w.set || (w.letters || 0) >= 8) && t - s.heavyAt > 1.2;
+      // a long word, a crit, a set, or every sixth clean word in a row: the summoned heavies get their turn
+      const heavy = (w.long || w.crit || w.set || (w.letters || 0) >= 8 || (s.streak > 0 && s.streak % 6 === 0)) && t - s.heavyAt > 1.6;
       if (heavy) { s.heavyAt = t; s.str = null; s.pos = 0; return HEAVY[Math.floor(R(side, s.n, 'h') * HEAVY.length)]; }
       // very fast words: a shot keeps up where a dash-in can't (a melee move needs about 0.3 s)
       const fast = t - (s.prevAt || -9) < 0.28; s.prevAt = t;
@@ -107,12 +108,13 @@
       if (r > 0.72 && t - crossAt > 6) { crossAt = t; kit.cross(1.0); }
     }
 
-    function typo(side) {
-      const s = S[side]; s.streak = 0; s.str = null; s.pos = 0;
-      if (!kit.busy(side)) kit.play(side, 'stumble', {});
-      S[1 - side].open = now() + 1.6;
+    // a slip: a stumble (at most one a second), and every other one leaves an opening the other side punishes
+    function typo(side, wrong) {
+      const s = S[side], t = now(); s.streak = 0; s.str = null; s.pos = 0; s.slips = (s.slips || 0) + 1;
+      if (!kit.busy(side) && t - (s.stumbleAt || -9) > 1) { s.stumbleAt = t; kit.play(side, 'stumble', {}); }
+      if (wrong || s.slips % 2 === 0) S[1 - side].open = t + 1.6;
     }
-    function miss(side) { typo(side); }
+    function miss(side) { typo(side, true); }
 
     // a spell: the gesture, then fire() so the effect leaves as the gesture pushes out; at: s to its first hit
     function cast(side, c = {}) {
@@ -141,7 +143,7 @@
       else kit.hurt(side, 'flinch', { power: 0.6 + p * 0.6 });
     }
     function ko() { S.forEach(s => { s.str = null; s.pos = 0; s.streak = 0; }); }
-    function reset() { S.forEach(s => Object.assign(s, { streak: 0, lastAt: -9, str: null, pos: 0, open: -9, heavyAt: -9, strikes: [], heavyHitAt: undefined })); due.length = 0; }
+    function reset() { S.forEach(s => Object.assign(s, { slips: 0, tackleAt: -9, stumbleAt: -9, streak: 0, lastAt: -9, str: null, pos: 0, open: -9, heavyAt: -9, strikes: [], heavyHitAt: undefined })); due.length = 0; }
     function update() { const t = now(); for (let k = 0; k < due.length; k++) if (due[k].at <= t) { const d = due.splice(k--, 1)[0]; try { d.fn(); } catch (e) { console.error('moves director', e); } } }
     return { word, typo, miss, cast, block, hurt, ko, reset, update, state: () => S };
   }

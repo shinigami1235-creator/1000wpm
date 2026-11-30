@@ -86,12 +86,12 @@
     // a forehand cut: rises cocked over the right shoulder, cuts down across the front
     slash: { wind: 0.26, rec: 0.32, w: 'sword', range: 3.3, swing: [0.72, 1.35], kind: 'slash',
       path(p, T) { T.a = approach(p, 0.05, 0.92, 1.25, 0.5); T.l = 0.35 * env(p, 0.2, 0.9, 1.6); },
-      body(p, P, o) { const c = env(p, 0.2, 0.78, 1.0), s = env(p, 0.85, 1.05, 1.7); P.pitch += -0.25 * c + 0.45 * s; P.roll += o.mirror * (-0.3 * c + 0.55 * s); P.yaw += o.mirror * (0.5 * c - 0.7 * s); P.glow += 1.4 * s; P.flash += env(p, 0.95, 1.0, 1.25); P.sq += -0.08 * s; },
+      body(p, P, o) { const c = env(p, 0.2, 0.78, 1.0), s = env(p, 0.85, 1.05, 1.7); P.pitch += -0.25 * c + 0.45 * s; P.roll += o.mirror * (0.3 * c - 0.55 * s); P.yaw += o.mirror * (-0.55 * c + 0.85 * s); P.glow += 1.4 * s; P.flash += env(p, 0.95, 1.0, 1.25); P.sq += -0.08 * s; },
       keys: [[0, 25, 58, 0.2, 0, 0], [0.75, 115, 72, -0.3, 0.2, 0.5], [1, -15, -12, 0.9, -0.2, 0], [1.35, -85, -45, 0.4, -0.6, -0.3], [2, 25, 58, 0.25, 0, 0]] },
     // a backhand cut rising the other way
     backslash: { wind: 0.24, rec: 0.32, w: 'sword', range: 3.3, swing: [0.72, 1.35], kind: 'slash',
       path(p, T) { T.a = approach(p, 0.0, 0.9, 1.25, 0.5); T.l = -0.35 * env(p, 0.2, 0.9, 1.6); },
-      body(p, P, o) { const c = env(p, 0.1, 0.75, 1.0), s = env(p, 0.85, 1.05, 1.7); P.pitch += 0.15 * c + 0.25 * s; P.roll += o.mirror * (0.35 * c - 0.5 * s); P.yaw += o.mirror * (-0.6 * c + 0.8 * s); P.glow += 1.4 * s; P.flash += env(p, 0.95, 1.0, 1.25); },
+      body(p, P, o) { const c = env(p, 0.1, 0.75, 1.0), s = env(p, 0.85, 1.05, 1.7); P.pitch += 0.15 * c + 0.25 * s; P.roll += o.mirror * (-0.35 * c + 0.5 * s); P.yaw += o.mirror * (0.6 * c - 0.85 * s); P.glow += 1.4 * s; P.flash += env(p, 0.95, 1.0, 1.25); },
       keys: [[0, -15, -12, 0.6, -0.2, 0], [0.75, -95, -38, -0.1, -0.7, -0.2], [1, 10, 22, 1.0, 0.1, 0.2], [1.35, 80, 75, 0.3, 0.5, 0.6], [2, 25, 58, 0.25, 0, 0]] },
     // drops low and drives up through the target, lifting off the floor with the cut
     uppercut: { wind: 0.3, rec: 0.4, w: 'sword', range: 3.1, swing: [0.7, 1.4], kind: 'slash',
@@ -167,12 +167,12 @@
     // meets the blow and throws it off with a sweep
     parry: { wind: 0.18, rec: 0.3, w: 'sword', range: 0, swing: [0.7, 1.3], kind: null,
       path(p, T) { T.back = 0.25 * env(p, 0.95, 1.1, 1.8); },
-      body(p, P, o) { const s = env(p, 0.7, 1.0, 1.6); P.yaw += o.mirror * -0.6 * s; P.roll -= o.mirror * 0.3 * s; P.shield += 0.4 * s; P.glow += 1.2 * s; P.flash += env(p, 0.95, 1.0, 1.2); },
+      body(p, P, o) { const s = env(p, 0.7, 1.0, 1.6); P.yaw += o.mirror * 0.6 * s; P.roll -= o.mirror * 0.3 * s; P.shield += 0.4 * s; P.glow += 1.2 * s; P.flash += env(p, 0.95, 1.0, 1.2); },
       keys: [[0, 25, 58, 0.25, 0, 0], [0.7, 70, 35, 0.6, 0.2, 0.2], [1, -30, 40, 1.0, -0.2, 0.3], [1.3, -80, 55, 0.5, -0.4, 0.4], [2, 25, 58, 0.25, 0, 0]] },
     // both strike at once: the blades meet in the middle and both are thrown back
     clash: { wind: 0.24, rec: 0.42, w: 'sword', range: 3.6, swing: [0.7, 1.05], kind: 'clash',
       path(p, T) { T.a = approach(p, 0.05, 0.95, 1.0, 1.0); T.back = 0.9 * env(p, 1.0, 1.15, 2); },
-      body(p, P, o) { const c = env(p, 0.2, 0.75, 1.0), s = env(p, 0.9, 1.0, 1.4), r = env(p, 1.0, 1.15, 1.9); P.pitch += -0.2 * c + 0.4 * s - 0.4 * r; P.yaw += o.mirror * (0.5 * c - 0.4 * s); P.glow += 1.8 * s; P.flash += 1.4 * env(p, 0.97, 1.0, 1.25); },
+      body(p, P, o) { const c = env(p, 0.2, 0.75, 1.0), s = env(p, 0.9, 1.0, 1.4), r = env(p, 1.0, 1.15, 1.9); P.pitch += -0.2 * c + 0.4 * s - 0.4 * r; P.yaw += o.mirror * (-0.5 * c + 0.4 * s); P.glow += 1.8 * s; P.flash += 1.4 * env(p, 0.97, 1.0, 1.25); },
       keys: [[0, 25, 58, 0.25, 0, 0], [0.75, 100, 75, -0.2, 0.2, 0.5], [1, -5, 30, 1.0, -0.3, 0.3], [1.3, 40, 75, 0.2, 0, 0.5], [2, 25, 58, 0.25, 0, 0]] },
 
     // ----- cast: the gesture before a spell -----
@@ -414,7 +414,7 @@
         FX.impact(hitAt, cols[i], (M.heavy ? 1.4 : 0.8) + a.power * 0.6, dir, M.kind, M.kind === 'clash' ? cols[1 - i] : null);
         if (!M.shot) sfx(M.kind === 'clash' ? 'clang' : M.kind === 'blunt' ? (M.w === 'hammer' ? 'slam' : 'tackle') : M.kind === 'pierce' ? 'stab' : 'cut', 0.6 + a.power * 0.4, i);
         else sfx('shotHit', 0.6 + a.power * 0.4, i);
-        if (M.w === 'hammer' || a.name === 'tackle') FX.ring(tmp.copy(g.pos).setY(AR.floor + 0.05), UP, cols[i], 4, 0.5);
+        if ((M.w === 'hammer' || a.name === 'tackle') && a.power > 0.75) FX.ring(tmp.copy(g.pos).setY(AR.floor + 0.05), UP, cols[i], 3, 0.4);
         const info = { from: i, move: a.name, power: a.power, at: hitAt, dir, kind: M.kind, last };
         if (o.contact) o.contact(1 - i, info);
         if (last && a.onContact) a.onContact(info);
