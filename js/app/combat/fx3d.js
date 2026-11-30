@@ -544,7 +544,7 @@ Combat.FX = (() => {
       const floor = o2.floor || at.y < 3.5, rings = !o2.noRing;
       if (!floor && rings) shock(at, col, 0.6 * s, 6 * s, 0.38 + 0.1 * s, 0.18 * s);
       if (big && !floor && rings) shock(at, WHITE, 0.4 * s, Math.min(14, 7 * s), 0.5, 0.08 * s, null, 0.7);
-      light(at, col, Math.min(2.4, 0.5 + 0.6 * s), 0.3 + 0.12 * s);
+      light(at, col, Math.min(1.6, 0.4 + 0.45 * s), 0.25 + 0.1 * s);
       if (floor) {
         h4.set(at.x, 0.05, at.z);
         decal(h4, col, 6 * s, 1.1 + 0.4 * s, 0.7);
@@ -1349,11 +1349,11 @@ Combat.FX = (() => {
           if (fold) t4.lerp(e.c, ease(fold));
           const lit = flash >= 0 ? Math.max(0, 1 - Math.abs((c.x + 2.6) / 5.2 - flash) * 4) : 0;
           const k = (1 - fold) * (e.t < LOCK ? 0.7 : 1);
-          circle(t4, e.n, R * (1 - fold * 0.7), 0.055, lit > 0.2 ? hi : col, (1.4 + 1.6 * lit) * k, 6, Math.PI / 6);
-          circle(t4, e.n, R * 0.6, 0.03, hi, (0.45 + lit) * k, 6, Math.PI / 6);
+          circle(t4, e.n, R * (1 - fold * 0.7), 0.055, lit > 0.5 ? hi : col, (1.3 + 1.2 * lit) * k, 6, Math.PI / 6);
+          circle(t4, e.n, R * 0.6, 0.03, col, (0.4 + 0.6 * lit) * k, 6, Math.PI / 6);
           if (g < 1) spawn(t4, _pv.set(0, 0, 0), hi, 0.25, 0.12, G.dot);
         }
-        if (flash >= 0 && flash < 0.1 && !e.locked) { e.locked = true; flare(e.w, hi, 4, 0.18, 1.2); light(e.w, col, 1, 0.3); burst(e.w, 20, 5, col, 0.3, 0.5, G.hex, { drag: 3 }); }
+        if (flash >= 0 && flash < 0.1 && !e.locked) { e.locked = true; flare(e.w, hi, 2, 0.12, 1); light(e.w, col, 1, 0.3); burst(e.w, 20, 5, col, 0.3, 0.5, G.hex, { drag: 3 }); }
         return true;
       };
       aura('ward', true, { caster: cs });
@@ -1446,7 +1446,7 @@ Combat.FX = (() => {
         if (close > 0) {
           t2.set(t1.x, t1.y + 4.6, t1.z);
           for (let k = 0; k < 3; k++) spawn(t3.set(t2.x + rnd(-2.2, 2.2) * open, t2.y + rnd(-0.25, 0.35), t2.z + rnd(-1.2, 1.2) * open), _pv.set(rnd(-0.4, 0.4), 0.1, 0), Math.random() < 0.3 ? hi : col, rnd(0.45, 0.8), 0.35, Math.random() < 0.5 ? G.zero : G.one);
-          flare(t2, col, 3.6 * open, 0.06, 0.45 * close, 0.1);
+          flare(t2, col, 2 * open, 0.06, 0.25 * close, 0.1);
         }
         for (const c of e.cols) {
           if (on && e.t >= c.next) {
@@ -1787,7 +1787,7 @@ Combat.FX = (() => {
     };
 
     SP['electro-storm'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#7cc6ff'), core = C('#d2ecff'), dark = C('#3d5d86'), cloud = C('#323d4e');
+      const S = sizeOf(tg) / 6, col = C('#7cc6ff'), core = C('#d2ecff'), dark = C('#3d5d86'), cloud = C('#232b38');
       const last = e.hits.length ? e.hits[e.hits.length - 1].at / 1000 : 3;
       sigil(cs, col, 0.5, 1.8);
       e.bolts = [];
@@ -1814,7 +1814,7 @@ Combat.FX = (() => {
         if (!big) chain(to.clone(), i % 2 ? 2 : 1, 0.55); else { P(tg, 'pos', t5); chain(new V(t5.x, t5.y - 2 * S, t5.z + 1.5 * S), 4, 0.8); }
         burst(to, big ? 50 : 22, big ? 14 : 10, core, 0.35, 0.5, G.star, { drag: 2.5 });
         if (big) impact(to, col, 1.3 * S, { floor: true, shake: 0.6, noRing: true }); else { flare(to, core, 1.2 * S, 0.08, 0.9); flare(to, col, 3.6 * S, 0.22, 0.6); light(to, col, 0.9, 0.16); smoke(to, 2, dark, 1.6 * S, 0.8, { speed: 2, alpha: 0.3 }); juice('shake', 0.25); }
-        flare(from, dark, 4 * S, 0.15, 0.9);   // the cloud lights up where the bolt leaves it
+        flare(from, col, 2.4 * S, 0.12, 0.8);   // the cloud lights up where the bolt leaves it
         react(tg, big ? 'stagger' : 'flinch', h.power);
         if (big) juice('stop', 80);
       };
@@ -1847,14 +1847,14 @@ Combat.FX = (() => {
           for (; e.cloudAcc >= 1; e.cloudAcc--) {
             const a = rnd(0, Math.PI * 2), r = rnd(0, 8) * S * grow;
             t2.set(t1.x + Math.cos(a) * r, t1.y + 2.4 * S + rnd(-0.8, 0.8) * S, t1.z + Math.sin(a) * r * 0.5);
-            puff(t2, _pv.set(-Math.sin(a) * 2.5, rnd(-0.2, 0.2), Math.cos(a) * 1.2), Math.random() < 0.3 ? dark : cloud, rnd(5, 7.5) * S, rnd(1.3, 1.8), 0.72);
+            puff(t2, _pv.set(-Math.sin(a) * 2.5, rnd(-0.2, 0.2), Math.cos(a) * 1.2), Math.random() < 0.2 ? dark : cloud, rnd(3.6, 5.6) * S, rnd(1.3, 1.8), 0.8);
           }
           for (let k = 0; k < 2; k++) {
             const a = rnd(0, Math.PI * 2), r = rnd(0, 8) * S * grow;
             t2.set(t1.x + Math.cos(a) * r, t1.y + 2.4 * S + rnd(-0.8, 0.8) * S, t1.z + Math.sin(a) * r * 0.5);
             if (k === 0 && Math.random() < 0.6) spawn(t2, _pv.set(-Math.sin(a) * 2.5, 0, Math.cos(a) * 1.2), Math.random() < 0.3 ? col : dark, rnd(0.5, 0.9) * S, rnd(0.5, 0.9), G.dot);
           }
-          if (Math.random() < 0.3) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, dark, 6 * S, 0.14, 0.7); light(t2, col, 0.4, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
+          if (Math.random() < 0.3) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, col, 2.2 * S, 0.1, 0.6); light(t2, col, 0.4, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
         }
         for (let b = e.bolts.length - 1; b >= 0; b--) {
           const B = e.bolts[b];
@@ -1995,7 +1995,7 @@ Combat.FX = (() => {
         e.blades = Array.from({ length: 18 }, (_, k) => {
           const a = k / 18 * Math.PI * 2 + rnd(-0.1, 0.1);
           const d = new V().copy(_u).multiplyScalar(Math.cos(a)).addScaledVector(_v, Math.sin(a)).addScaledVector(t2, rnd(-0.35, 0.5)).normalize();
-          return { d, len: (k % 3 === 0 ? 17 : k % 3 === 1 ? 11 : 7) * S * rnd(0.85, 1.15), w: (k % 3 === 0 ? 0.75 : 0.5) * S, c: k % 2 ? hi : col };
+          return { d, len: (k % 3 === 0 ? 13 : k % 3 === 1 ? 9.5 : 6.5) * S * rnd(0.85, 1.15), w: (k % 3 === 0 ? 0.75 : 0.5) * S, c: k % 2 ? hi : col };
         });
         bigFlash(t1, col, 4 * S, 0.7);
         burst(t1, 70, 22 * S, col, 0.5, 0.9, G.star, { drag: 1.4 });
