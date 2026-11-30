@@ -41,7 +41,7 @@
 //   Boss models reach both through ctx.bot (sb-scene.js): ctx.bot.orbit(o), ctx.bot.goTo(p).
 //
 // The finisher (sb-scene.js runs the script): B.finisher(true) hands the bot to the script and B.finMove(spec) plays
-// one move: { move, to, end, side, len, stand, face, color, sheath } (sheath: the blade goes away with this move). Moves: dash (to a point short of to), blast (charge,
+// one move: { move, to, end, side, len, stand, face, color, sheath, swing } (sheath: the blade goes away with this move; swing on a slash: a real stroke in place, see finFrame). Moves: dash (to a point short of to), blast (charge,
 // then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light from a gauntlet on its right
 // side, held out and forward), ready (winds the blade up over its right shoulder), slash (through to and out to end,
 // the blade cutting down across its front from upper right to lower left, a trail of light behind it), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
@@ -245,7 +245,7 @@ window.SuperBots = (() => {
             // the tail dissolves into specks
             float n = n21(vec2(age * 16.0 - uT * 3.0, y * 5.0)) * 0.6 + n21(vec2(age * 44.0 + uT, y * 14.0)) * 0.4;
             float keep = smoothstep(age * 1.3 - 0.3, age * 1.3 - 0.12, n);
-            vec3 c = vec3(1.7, 1.75, 1.7) * core * (1.0 - 0.55 * age) + vec3(0.1, 0.62, 1.0) * glow * 0.9 + vec3(0.03, 0.14, 0.5) * soft * 0.5;
+            vec3 c = vec3(1.7, 1.75, 1.7) * core * (1.0 - 0.55 * age) + vec3(0.1, 0.62, 1.0) * glow * 0.8 + vec3(0.03, 0.14, 0.5) * soft * 0.28;
             gl_FragColor = vec4(c * body * fade * keep * uK, 1.0); }`,
         transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       }));
@@ -300,20 +300,30 @@ window.SuperBots = (() => {
         if (m === 'strike' && u >= 0.6 && !mv.hit) { mv.hit = true; bot && bot.attack(3); if (o.fx) o.fx.shot(4, bot ? bot.muzzle(new V()) : bodyAt(new V()), out => out.copy(mv.to), () => {}, { color: '#bff6ff', flash: 1, dur: 0.16 }); }
         face = m === 'dash' && u < 0.8 ? 'travel' : 'to';
       } else if (m === 'blast') {
+        // mv.track(out) keeps the aim on a target that moves (a head swaying); mv.beam.travel: the beam's head takes that
+        // many seconds to reach it, and the impact lands when it does (1 Dec 2026, Gid: the beam missed the head and it
+        // was over too fast to follow)
+        if (mv.track && !mv.landed) mv.track(mv.to);
         at(F.x + Math.sin(t * 30) * 0.03 * u, F.y + 0.4 * sm(u), F.z);
         if (u < 0.62 && Math.random() < 0.8) K.fx.suck(bot ? bot.muzzle(fr) : bodyAt(fr), 3.2, 3, '#bff6ff', 0.35, 0.24);
         if (u >= 0.62 && !mv.hit) {
           mv.hit = true; faceVecs(M.yaw);
           const from = bot ? bot.muzzle(new V()) : bodyAt(new V());
           // mv.beam { w, k } scales the beam's width and its impact (the Hydra's is thin and dim enough to see the head)
-          const bw = mv.beam ? mv.beam.w : 1, bk = mv.beam ? mv.beam.k : 1;
-          K.fx.beam(from, mv.to, '#bff6ff', 0.9 * bw, 0.5, { grow: 0.05 });
-          K.fx.beam(from, mv.to, '#3ee6ff', 1.8 * bw, 0.42, { grow: 0.05 });
+          const bw = mv.beam ? mv.beam.w : 1, tr = mv.beam && mv.beam.travel ? mv.beam.travel : 0;
+          const follow = tr ? (f2, t2) => { if (bot) bot.muzzle(f2); if (mv.track && !mv.landed) mv.track(t2); else t2.copy(mv.to); } : null;
+          K.fx.beam(from, mv.to, '#bff6ff', 0.9 * bw, 0.5 + tr, { grow: tr || 0.05, follow });
+          K.fx.beam(from, mv.to, '#3ee6ff', 1.8 * bw, 0.42 + tr, { grow: tr || 0.05, follow });
+          bot && bot.attack(3);
+          jink(-fwd.x * (tr ? 1.2 : 3), -fwd.z * (tr ? 1.2 : 3), 0.5);
+          mv.landAt = t + tr;
+        }
+        if (mv.landAt != null && t >= mv.landAt && !mv.landed) {
+          mv.landed = true;
+          const bk = mv.beam ? mv.beam.k : 1;
           K.fx.burst(mv.to, Math.round(55 * bk), '#bff6ff', { speed: 16, g: 6, life: 0.8, size: 0.3 });
           if (!mv.beam || mv.beam.ring !== false) K.fx.shock(mv.to, C('#3ee6ff'), 0.5, 5, 0.45, { flat: false, face: cam.p, k: bk });
           K.fx.light(mv.to, '#9feaff', 50 * bk, 8);
-          bot && bot.attack(3);
-          jink(-fwd.x * 3, -fwd.z * 3, 0.5);
         }
         face = 'to';
       } else if (m === 'tackle') {
@@ -335,6 +345,26 @@ window.SuperBots = (() => {
       } else if (m === 'blade') {
         at(F.x, F.y + 0.3 * sm(u) + Math.sin(t * 3) * 0.05, F.z);
         face = mv.to ? 'to' : 'boss';
+      } else if (m === 'slash' && mv.swing) {
+        // a sword stroke you can read (1 Dec 2026, Gid: "I did not notice any slashing motion. It looked like it flew past
+        // the neck only"): it closes in with the blade still drawn back over its right shoulder, stops where the middle of
+        // the blade will cross to, and swings in place, the body turning against the wind-up through the cut, the blade
+        // crossing to at u 0.4. It holds the follow-through low on its left, then flies off to end
+        if (!mv.S) {
+          const R = bot ? bot.bot.body.getWorldScale(v2).x * 1.05 : 1.2;
+          mv.D = new V(mv.to.x - F.x, 0, mv.to.z - F.z).normalize(); mv.yaw0 = Math.atan2(mv.D.x, mv.D.z);
+          // at the middle of the stroke the blade points straight ahead from the hand (KEYS 0.4): stand so its middle is on to
+          mv.S = mv.to.clone().addScaledVector(mv.D, -(1.15 * R + 0.62 + 0.55 * BL)).addScaledVector(v3.set(-mv.D.z, 0, mv.D.x), -0.45 * R);
+          mv.S.y = mv.to.y - 0.1 * R - bodyH; mv.out = 0;
+        }
+        const S = mv.S;
+        if (u < 0.28) { const e = sm(u / 0.28); at(F.x + (S.x - F.x) * e, F.y + (S.y - F.y) * e, F.z + (S.z - F.z) * e); swing = mv.s0 + (0.16 - mv.s0) * e; if (Math.random() < 0.6) trail(1.4); }
+        else if (u < 0.62) { const w = (u - 0.28) / 0.34; at(S.x + mv.D.x * 0.5 * w, S.y - 0.3 * Math.sin(w * Math.PI), S.z + mv.D.z * 0.5 * w); swing = 0.16 + 0.84 * sm(w); }
+        else if (u < 0.74) { at(S.x + mv.D.x * 0.5, S.y, S.z + mv.D.z * 0.5); swing = 1; }
+        else { const e = Math.pow((u - 0.74) / 0.26, 1.8); fp.set(S.x + mv.D.x * 0.5, S.y, S.z + mv.D.z * 0.5); at(fp.x + (mv.end.x - fp.x) * e, fp.y + (mv.endL - fp.y) * e, fp.z + (mv.end.z - fp.z) * e); swing = 1; if (Math.random() < 0.8) trail(1.6); }
+        // the body turns right into the wind-up and swings left through the cut (decreasing yaw turns it right)
+        mv.twist = swing < 0.4 ? -0.6 * (0.4 - swing) / 0.24 : 0.8 * Math.min(1, (swing - 0.4) / 0.6);
+        face = u < 0.74 ? 'swing' : 'travel';
       } else if (m === 'slash') {
         // a curve from where it is, through the cut, out to the far side
         // (the curve's middle control point is set so it passes right through to, halfway along)
@@ -401,7 +431,10 @@ window.SuperBots = (() => {
       // the swing between its keys: the hand on a smooth path, the blade turning on the shortest arc between key directions
       let i = 0; while (i < KEYS.length - 2 && swing > KEYS[i + 1][0]) i++;
       const A = KEYS[i], B2 = KEYS[i + 1], k = sm((swing - A[0]) / (B2[0] - A[0]));
-      keyVec(A[1], bH); keyVec(B2[1], v2); bH.lerp(v2, k).multiplyScalar(R);
+      keyVec(A[1], bH); keyVec(B2[1], v2); bH.lerp(v2, k);
+      // the hand swings round the body, never through it (between keys a straight lerp dipped into the shell)
+      if (bH.length() < 1.15) bH.setLength(1.15);
+      bH.multiplyScalar(R);
       keyVec(A[2], bD).normalize(); keyVec(B2[2], v2).normalize();
       bq.setFromUnitVectors(bU, bD); bq2.setFromUnitVectors(bU, v2); bq.slerp(bq2, k);
       blade.g.position.copy(v3).add(bH);
@@ -779,6 +812,7 @@ window.SuperBots = (() => {
       if (face === 'travel' && M.v.x * M.v.x + M.v.z * M.v.z > 4) { yawTo = Math.atan2(M.v.x, M.v.z); turnK = 14; }
       else if (face === 'to' && fin.mv && fin.mv.to) { yawTo = Math.atan2(fin.mv.to.x - M.p.x, fin.mv.to.z - M.p.z); turnK = 10; }
       else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
+      else if (face === 'swing' && fin.mv) { yawTo = fin.mv.yaw0 + (fin.mv.twist || 0); turnK = 26; }
       else if (face === 'turn') turnK = 4;
       else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z); turnK = 4; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -796,7 +830,8 @@ window.SuperBots = (() => {
       pow += (powTo - pow) * Math.min(1, dt * 3);
       const fl = Math.max(0, 1 - (t - flareAt) / 0.5);
       aura.position.copy(v2);
-      aura.material.opacity = clamp(0.1 + pow * 0.22 + fl * 0.35, 0, 0.6) * (c.lost ? 0 : 1);
+      // (kept faint: a soft glow round the bot read as haze, 1 Dec 2026)
+      aura.material.opacity = clamp(0.06 + pow * 0.13 + fl * 0.3, 0, 0.45) * (c.lost ? 0 : 1);
       aura.material.color.copy(C('#3ee6ff')).lerp(new THREE.Color(1, 1, 1), clamp(pow * 0.25 + fl * 0.3, 0, 1));
       aura.scale.setScalar(2.8 + pow * 1.5 + fl * 1.6 + Math.sin(t * 9) * 0.12 * pow);
       aura.visible = aura.material.opacity > 0.01;

@@ -126,7 +126,11 @@ window.SuperScene = (() => {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(Theme.hex('bg-0'));
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 240);
-    scene.fog = new THREE.FogExp2(Theme.hex('bg-0'), 0.011);
+    // the look (Gid, 1 Dec 2026: "the glow around kinda removes the crisp clean look, like it's being seen through fog. I prefer
+    // crisper, more contrast colors"): bloom only on what is really bright (eyes, blade cores, molten metal), a tight
+    // radius, thinner fog, faint mist and light shafts, and a grade with deeper blacks and more saturation. All three bosses
+    const LOOK = { bloomK: 0.6, bloomRadius: 0.18, bloomThreshold: 0.8, fog: 0.0075, mist: 0.12, shafts: 0.045, sat: 1.16, contrast: 0.55, black: 0.018 };
+    scene.fog = new THREE.FogExp2(Theme.hex('bg-0'), LOOK.fog);
     // light: a cool key from high front, a coloured rim from behind and a fill from the floor, so the
     // armour has a lit side, a dark side and an edge that reads against the dark
     const hemi = new THREE.HemisphereLight(0xa8b8c8, 0x06080a, 0.5); scene.add(hemi);
@@ -227,7 +231,7 @@ window.SuperScene = (() => {
 
     // ---------- atmosphere: low mist, shafts of light from above and dust in the air ----------
     const mistMat = own(new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: 0.28 }, uFog: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: LOOK.mist }, uFog: { value: 0 } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; uniform float uFog; varying vec3 vW;
         float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -244,7 +248,7 @@ window.SuperScene = (() => {
     const mistGeo = own(new THREE.PlaneGeometry(90, 70));
     const mists = [1.2].map((y, i) => { const m = new THREE.Mesh(mistGeo, mistMat); m.rotation.x = -Math.PI / 2; m.position.set(0, y, -8 + i * 3); m.renderOrder = 2; scene.add(m); return m; });
     const shaftMat = own(new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: 0.13 } },
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: LOOK.shafts } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
         void main(){ float x = abs(vUv.x - 0.5) * 2.0; float a = (1.0 - x * x) * smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.6, vUv.y);
@@ -358,13 +362,13 @@ window.SuperScene = (() => {
     // ---------- post ----------
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.42, 0.52);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6 * LOOK.bloomK, LOOK.bloomRadius, LOOK.bloomThreshold);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const post = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: C('#ff4d5e') }, uTintAmt: { value: 0 }, uGlitch: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: C('#ff4d5e') }, uTintAmt: { value: 0 }, uGlitch: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 }, uSat: { value: LOOK.sat }, uCon: { value: LOOK.contrast }, uBlack: { value: LOOK.black } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; uniform float uTintAmt; uniform float uGlitch; uniform float uDim; uniform float uFlash; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; uniform float uTintAmt; uniform float uGlitch; uniform float uDim; uniform float uFlash; uniform float uSat; uniform float uCon; uniform float uBlack; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
         void main(){
           vec2 uv = vUv; float row = floor(uv.y * 34.0);
@@ -376,11 +380,12 @@ window.SuperScene = (() => {
           c *= 1.0 - smoothstep(0.45, 0.95, length(q)) * 0.5;
           c *= 1.0 - uDim * (0.35 + 0.65 * smoothstep(0.05, 0.5, length(q)));
           c += uFlash * 0.35;
-          // grade: a touch less saturation in the mids and more contrast, so colour is kept for light
+          // grade: deeper blacks, more saturation and an S-curve for contrast (LOOK)
           c = clamp(c, 0.0, 1.0);
           float l = dot(c, vec3(0.299, 0.587, 0.114));
-          c = mix(vec3(l), c, 0.86 + 0.14 * smoothstep(0.5, 1.0, l));
-          c = c * c * (3.0 - 2.0 * c) * 0.32 + c * 0.68;
+          c = clamp(mix(vec3(l), c, uSat), 0.0, 1.0);
+          c = max(c - uBlack, 0.0) / (1.0 - uBlack);
+          c = c * c * (3.0 - 2.0 * c) * uCon + c * (1.0 - uCon);
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -1064,7 +1069,7 @@ window.SuperScene = (() => {
       floorMat.uniforms.uTime.value = t; floorMat.uniforms.uA.value.copy(pal.a); floorMat.uniforms.uB.value.copy(pal.b); floorMat.uniforms.uBg.value.copy(pal.bg);
       floorMat.uniforms.uPulse.value = Math.max(0, floorMat.uniforms.uPulse.value - dt * 2);
       blockMat.uniforms.uTime.value = t; blockMat.uniforms.uFog.value.copy(pal.bg);
-      bloom.strength = pal.bloom + (enraged ? 0.12 : 0) + flashAmt * 0.4;
+      bloom.strength = (pal.bloom + (enraged ? 0.12 : 0)) * LOOK.bloomK + flashAmt * 0.3;
       hitGlow = Math.max(0, hitGlow - rdt * 4);
       blockMat.uniforms.uHit.value = hitGlow;
       recoil = Math.max(0, recoil - dt * 3);

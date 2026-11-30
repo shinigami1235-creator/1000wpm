@@ -207,8 +207,11 @@ SuperModels.hydra = function (THREE, K, ctx) {
     m.customProgramCacheKey = () => 'sbArmorCut';
     return m;
   }
-  clipCut(neckMat.root, 1);
-  const neckHiMat = clipCut(K.armor({ color: '#2a3138', seam: HC.root, seamK: 0.5, rim: HC.root, rimK: 0.22, metal: 0.75, rough: 0.38, scale: 0.7, density: 0.1 }), -1);
+  // the cut's normal points toward the head, so the stump keeps what is below the plane (side -1) and the part that slides
+  // off what is above it (side 1). (Gid, 1 Dec: these were swapped, so after the slide a piece of neck hung in the air
+  // above the stump: the stump's copy of the vertebrae just above the cut)
+  clipCut(neckMat.root, -1);
+  const neckHiMat = clipCut(K.armor({ color: '#2a3138', seam: HC.root, seamK: 0.5, rim: HC.root, rimK: 0.22, metal: 0.75, rough: 0.38, scale: 0.7, density: 0.1 }), 1);
   neckHiMat.userData.u.uSeed.value = neckMat.root.userData.u.uSeed.value;
   const neckHi = new THREE.InstancedMesh(vert, neckHiMat, SEGS); neckHi.frustumCulled = false; neckHi.count = 0; group.add(neckHi);
   const cutPose = Array.from({ length: SEGS }, () => ({ p: new V(), q: new Q(), r: 1 }));   // each vertebra of Root's neck before the cut moves it
@@ -568,7 +571,12 @@ SuperModels.hydra = function (THREE, K, ctx) {
         out.pos.addScaledVector(D2, c.e * 0.5); } },
       // the cut, side on to the neck: the cut's plane is edge on from here, so the cut-in's slash and the glowing cut lie
       // along the same slanted line; the bot crosses the frame through it
-      hyCut: { fov: 42, omega: 5, pose: (c, out) => { ct(P2); out.look.copy(P2); out.look.y -= 0.8; out.look.z -= 1.2; out.pos.set(P2.x - side * 19, P2.y - 0.2, P2.z + 3); } },
+      // the stroke, side on from the bot's right (1 Dec): the bot on the left with the blade drawn back over its shoulder,
+      // the neck on the right, so the blade sweeps across the frame through it. Set from where the bot came in from
+      hyCut: { fov: 44, omega: 5, pose: (c, out) => {
+        ct(P2); const D = fin.slashD || D2.set(0, 0, -1); R2.set(-D.z, 0, D.x);
+        out.look.copy(P2).addScaledVector(D, -3.2); out.look.y = P2.y - 0.4;
+        out.pos.copy(out.look).addScaledVector(R2, 14 - Math.min(1.2, c.e * 0.6)).addScaledVector(D, -1.5); out.pos.y = P2.y - 1.2; } },
       // the bot lands behind the Hydra (stage 2: the old shot sat beside a broken pillar that filled half the frame). Low,
       // out past the landing spot on a bearing picked once (pickBehind) so no rack or pillar stands in the view and the bot
       // sits left of the middle, clear of the stream overlays, looking up past it at the cut neck: the bot flies in toward
@@ -596,30 +604,40 @@ SuperModels.hydra = function (THREE, K, ctx) {
     fin.land = new V(side * 2, 6.8, -24);
     // the timeline (scene seconds; slow motion, freezes and the cut-in stretch the real time to about 14 s)
     return {
-      len: 12.1, shots,
+      len: 12.95, shots,
       beats: [
-        { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), len: 1.15, beam: { w: 0.3, k: 0.3, ring: false } } },
-        // the beam lands: the head glows and jolts back, then breaks off at the top of its neck and flies, all in slow motion
-        { at: 0.72, name: 'blastHit', cam: 'hyBlast', slow: [0.32, 1.25], stop: 60, shake: 0.35, flash: 0.08, sfx: 'finBlast' },
-        { at: 0.86, name: 'blastBreak', shake: 0.45, sfx: 'sever' },
-        { at: 1.95, name: 'tackleGo', cam: 'hyTackle', bot: { move: 'tackle', to: head(near), len: 0.72 } },
-        { at: 2.46, name: 'tackleHit', stop: 110, shake: 0.7, sfx: 'finTackle' },
-        { at: 3.15, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
-        { at: 3.7, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
+        // the blast (1 Dec 2026, Gid: "the beam was way off hitting the head ... it happened so fast I had to repeat it 3x"):
+        // the far head holds still while the bot charges, the side-on shot comes in before the beam fires, the beam travels
+        // to the head in slow motion with its aim on the skull, the impact holds, then the head breaks off and flies
+        { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), track: out => (st[far].up ? out.copy(st[far].pos) : out), len: 1.6, beam: { w: 0.3, k: 0.3, ring: false, travel: 0.3 } } },
+        { at: 0.72, name: 'aim', cam: 'hyBlast' },
+        { at: 0.99, name: 'blastFire', slow: [0.45, 0.7] },
+        // the beam lands (0.62 of the move plus its travel): the head glows and jolts back, then breaks off at the top of
+        // its neck and flies, all in slow motion
+        { at: 1.29, name: 'blastHit', slow: [0.22, 1.3], stop: 90, shake: 0.35, flash: 0.05, sfx: 'finBlast' },
+        { at: 1.45, name: 'blastBreak', shake: 0.45, sfx: 'sever' },
+        { at: 2.55, name: 'tackleGo', cam: 'hyTackle', bot: { move: 'tackle', to: head(near), len: 0.72 } },
+        { at: 3.06, name: 'tackleHit', stop: 110, shake: 0.7, sfx: 'finTackle' },
+        { at: 3.75, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
+        { at: 4.3, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
         // the wind-up: Root coils to strike while the bot draws the blade back over its right shoulder and sinks into it
-        { at: 4.65, name: 'lunge', cam: 'hyLunge', slow: [0.55, 0.9], sfx: ['lunge', 'roar'], bot: { move: 'ready', to: head('root'), len: 0.85 } },
+        { at: 5.25, name: 'lunge', cam: 'hyLunge', slow: [0.55, 0.9], sfx: ['lunge', 'roar'], bot: { move: 'ready', to: head('root'), len: 0.85 } },
         // the bot flies past the neck on its own side (the neck between it and the camera), the blade sweeping through it
-        { at: 5.5, name: 'slash', cam: 'hyCut', slow: [0.5, 0.45], bot: { move: 'slash', to: out => cutAt(out).add(v1.set(side * 3.2, -0.8, 0)), end: away, side, len: 0.75 } },
+        // (1 Dec: a real stroke, Gid: "I did not notice any slashing motion"): it closes in with the blade drawn back, stops
+        // and swings in place, the middle of the blade crossing the cut at 0.4 of the move, holds the follow-through, flies off
+        { at: 6.1, name: 'slash', cam: 'hyCut', slow: [0.5, 0.75], bot: { move: 'slash', swing: true, to: out => cutAt(out), end: away, side, len: 1.3 } },
+        // the stroke itself (0.28 of the move on) in deeper slow motion, so the blade's sweep down through the neck reads
+        { at: 6.46, name: 'swing', slow: [0.3, 1.0] },
         // the blade passes the neck at 0.4 of the slash: a freeze with the cut-in, then a held beat in slow motion
-        { at: 5.8, name: 'cutHit', sfx: 'slashCut', shake: 0.35, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
+        { at: 6.62, name: 'cutHit', sfx: 'slashCut', shake: 0.35, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
         // it lands behind the Hydra, clear of the pillars, where the shot of the falling neck can still see it, putting the
         // blade away as it comes in (held out, it pointed at the landing shot's camera and covered the bot in a glare)
-        { at: 6.3, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5, sheath: true } },
-        { at: 7.0, name: 'turn', bot: { move: 'turn', len: 0.7 } },
-        { at: 7.4, name: 'slide', cam: 'hySlide' },
+        { at: 7.15, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5, sheath: true } },
+        { at: 7.85, name: 'turn', bot: { move: 'turn', len: 0.7 } },
+        { at: 8.25, name: 'slide', cam: 'hySlide' },
         // the boom waits for the upper neck to hit the water (still 0.55 s, the slide 1.35 s, the fall about 1 s)
         // the bot rises as the Hydra blows, so its flight to the celebration clears the hull
-        { at: 10.6, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5, bot: { move: 'rise', len: 1.3 } },
+        { at: 11.45, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5, bot: { move: 'rise', len: 1.3 } },
       ],
     };
   }
@@ -627,14 +645,17 @@ SuperModels.hydra = function (THREE, K, ctx) {
   function finBeat(b, t, quiet) {
     if (!fin) return;
     const F2 = st[fin.far], N = st[fin.near], R = st.root;
+    if (b === 'start') { F2.aimHold = true; F2.aimP = null; }
     if (b === 'start') { roarT = t; for (const id in st) { const h = st[id]; if (!h.up) { h.up = true; h.grow = 0.4; h.down = 0; heads[id].g.visible = true; } } }
     if (b === 'blastHit' && F2.up) {
       // the beam lands on the skull: it jolts back along the beam, flares and glows hot, sparks spray out the far side
       ctx.bot.at(v1); beamDir.copy(F2.pos).sub(v1).normalize(); fin.beamDir = beamDir.clone();
-      F2.blastT = t; F2.kbV += 3.5; F2.flash = 1;
+      F2.blastT = t; F2.kbV += 3.5; F2.flash = 0.45;   // (not a white flash: the head has to stay readable where the beam lands)
       K.fx.burst(F2.pos, 50, '#bff6ff', { speed: 13, g: 5, life: 0.6, size: 0.28, dir: beamDir, dirK: 1.1 });
       K.fx.burst(F2.pos, 24, HC[fin.far], { speed: 9, g: 6, life: 0.8, size: 0.3, dir: beamDir, dirK: 0.8 });
       K.fx.light(F2.pos, '#9feaff', 26, 5);
+      // a hard white star where the beam meets the skull, so the contact reads in the held frame
+      K.fx.spark(v2.copy(F2.pos).addScaledVector(beamDir, -1.2), v3.set(0, 0, 0), C('#ffffff', 2.2), { size: 1.6, end: 0.1, life: 0.3, drag: 0 });
     }
     if (b === 'blastBreak' || (quiet && b === 'start')) {
       if (F2.up) {
@@ -659,6 +680,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       endAct(R, null, t); ctx.bot.at(v1);
       R.act = 'bite'; R.actT = t; R.actLen = 0.75; R.strikeT = t + 0.62; R.fired = false; R.biteFix = R.pos.clone().lerp(v1, 0.5); R.lungeHit = false; R.finLunge = true;
     }
+    if (b === 'slash') { cutAt(v2); fin.slashD = v2.sub(ctx.bot.at(v3)).setY(0).normalize().clone(); }
     if (b === 'slash' || (quiet && !fin.cut)) {
       // the cut: the neck parts at its middle on a slant; the head holds where it was
       R.act = 'finHold'; R.holdP = R.pos.clone(); R.holdQ = heads.root.g.quaternion.clone(); R.flash = 1;
@@ -894,6 +916,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
         jaw = 0.5 + Math.sin(t * 2.2 + ph) * 0.25 + reel * 0.5; eyeK = Math.random() < 0.08 ? 0.15 : 0.5 + Math.sin(t * 7 + ph) * 0.2;
         if (Math.random() < dt * 4) { mouthWorld(id, v2); K.fx.spark(v2, v4.set(rnd(-1, 1), rnd(-2, 0), rnd(0, 1)), HC[id], { size: 0.25, life: 0.7, g: 8 }); }
       }
+      // the head the bot blasts holds still from the charge on, so the beam's aim stays on the skull
+      if (s.aimHold) { if (!s.aimP) { s.aimP = s.pos.clone(); s.aimL = look.clone(); } v1.copy(s.aimP); look.copy(s.aimL); }
       // the finisher: a limp head, and Root frozen in its lunge where the blade went through
       if (s.limpFin) {
         const u = t - s.limpFin.t0, e = clamp(u / 0.9, 0, 1);
@@ -1090,7 +1114,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     slam = null; wave = null; bolts.length = 0; body.userData.boom = false; dead = false; deadT = 0; roarT = -9;
     fin = null; stagT = -9; necks.root.cutP = null; cutFaces.forEach(g => { g.visible = false; });
     chunks.length = 0; debris.count = 0;
-    for (const id in st) { st[id].finLunge = false; st[id].blastT = null; st[id].limpFin = null; st[id].limpSplash = false; st[id].holdP = null; st[id].holdQ = null; st[id].wasCut = false; }
+    for (const id in st) { st[id].aimHold = false; st[id].aimP = null; st[id].finLunge = false; st[id].blastT = null; st[id].limpFin = null; st[id].limpSplash = false; st[id].holdP = null; st[id].holdQ = null; st[id].wasCut = false; }
     void soft;
   }
 

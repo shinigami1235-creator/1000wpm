@@ -21,6 +21,7 @@ p.add_argument('--at', default=''); p.add_argument('--port', type=int, default=8
 p.add_argument('--log', default=''); p.add_argument('--until', type=float, default=0)
 p.add_argument('--size', default='1280x720'); p.add_argument('--fps', type=float, default=30)
 p.add_argument('--dial', default='typemaster')
+p.add_argument('--scene', action='store_true', help='--at and --until are finisher scene seconds, not real seconds')
 p.add_argument('--side', type=int, default=0); p.add_argument('--cams', default='')
 a = p.parse_args()
 W, H = map(int, a.size.split('x'))
@@ -90,6 +91,7 @@ with sync_playwright() as pw:
     nxt = list(ats)
     while t < until + 1e-6:
         J(f'__adv({step})'); t += step / 1000
+        if a.scene: t = J('(() => { const f = _sb.arena().scene.finisher(); return f ? f.t : 0; })()') or 0
         if a.log: logs.append({'t': round(t, 4), 'v': J(a.log)})
         while nxt and t >= nxt[0] - 1e-6:
             s = nxt.pop(0); i += 1
