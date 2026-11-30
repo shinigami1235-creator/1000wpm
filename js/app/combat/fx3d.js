@@ -57,6 +57,7 @@ Combat.FX = (() => {
     let nSeg = 0;
     const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new V(), _s = new V(), _d = new V(), _c = new THREE.Color(), Z = new V(0, 0, 1), UP = new V(0, 1, 0);
     function seg(a, b, w, col, k = 1, h = w) {
+      if (k < 0.4 && w > 0.3) k *= HAZE_K;   // a wide faint glow under a line: half as much haze
       if (nSeg >= SEG || k <= 0.003) return;
       _d.subVectors(b, a);
       const len = _d.length();
@@ -191,10 +192,14 @@ Combat.FX = (() => {
       return { m, t: 0, life: 0.3, size: 1, grow: 0.6 };
     });
     let flI = 0;
+    // Crisp, not foggy (Gid, 1 Dec 2026: "the glow around kinda removes the crisp clean look, like it's being
+    // seen through fog"): every soft flare is drawn smaller and dimmer than asked, and the wide faint glow boxes
+    // laid under the lines (seg below) are thinned, so lines keep sharp edges on deep blacks
+    const FLARE_SIZE = 0.62, FLARE_K = 0.72, HAZE_K = 0.5;
     function flare(at, col, size, life = 0.25, k = 1, grow = 0.6) {
       const f = flares[flI = (flI + 1) % flares.length];
-      f.m.position.copy(at); f.m.material.color.copy(col).multiplyScalar(k);
-      f.size = size; f.life = life; f.t = 0; f.grow = grow; f.m.visible = true;
+      f.m.position.copy(at); f.m.material.color.copy(col).multiplyScalar(k * FLARE_K);
+      f.size = size * FLARE_SIZE; f.life = life; f.t = 0; f.grow = grow; f.m.visible = true;
       return f;
     }
     function bigFlash(at, col, size, k = 1) { if (canFlash()) flare(at, col, size * (calm ? 0.6 : 1), 0.3, calm ? k * 0.6 : k); else flare(at, col, size * 0.5, 0.25, 0.5); }
@@ -1463,7 +1468,7 @@ Combat.FX = (() => {
     // Echo pulse (30 Nov 2026): your last eight words come back as a volley. A bar graph of the eight rises over you,
     // one bar per word, its height that word's damage; each bar fires in turn as a bolt with two ghosts behind it.
     SP['echo-pulse'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#9ff3ff'), hi = C('#f0feff'), deep = C('#2fb8d8');
+      const S = sizeOf(tg) / 6, col = C('#6fe9ff'), hi = C('#c8f8ff'), deep = C('#1fa6cc');
       sigil(cs, col, 0.4, 1.7);
       const hits = e.hits.length ? e.hits : [{ at: 500, power: 20 }];
       const mx = Math.max(1, ...hits.map(h => h.power)), FLY = 0.3, n = hits.length;
@@ -1664,7 +1669,7 @@ Combat.FX = (() => {
         if (e.sh) {
           const u = (t - e.shAt) / 0.5;
           if (u >= 1) { freeShell(e.sh); e.sh = null; }
-          else { e.sh.m.position.copy(e.c); e.sh.m.scale.setScalar((1 + 9 * ease(u)) * S); e.sh.m.material.uniforms.uAmt.value = 0.9 * (1 - u) * (1 - u); }
+          else { e.sh.m.position.copy(e.c); e.sh.m.scale.setScalar((1 + 9 * ease(u)) * S); e.sh.m.material.uniforms.uAmt.value = 0.5 * (1 - u) * (1 - u); }
         }
         // the aftermath: a few blocks still glitching where the crack was
         if (t > GB.boom + 0.1 && t < GB.end - 0.3 && !reduce && Math.random() < 0.5) { const cp = crackPts(); const p = cp[Math.floor(rnd(0, cp.length))]; seg(p, h4.copy(p).addScaledVector(e.u, 0.4 * S), 0.4 * S, Math.random() < 0.5 ? VIO : CYA, 1.3 * (1 - (t - GB.boom) / (GB.end - GB.boom)), 0.4 * S); }
@@ -1755,7 +1760,7 @@ Combat.FX = (() => {
     };
 
     SP['electro-storm'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#9fd8ff'), core = C('#f2fbff'), dark = C('#3d5d86'), cloud = C('#323d4e');
+      const S = sizeOf(tg) / 6, col = C('#7cc6ff'), core = C('#d2ecff'), dark = C('#3d5d86'), cloud = C('#323d4e');
       const last = e.hits.length ? e.hits[e.hits.length - 1].at / 1000 : 3;
       sigil(cs, col, 0.5, 1.8);
       e.bolts = [];
@@ -1856,7 +1861,7 @@ Combat.FX = (() => {
     // Hyper thread (30 Nov 2026): a beam. Two threads, orange and white, braid out of you, run to the target and tie on
     // with a flash; the braid pulls tight and goes, and the overclock stays on you.
     SP['hyper-thread'] = (e, cs, tg) => {
-      const col = C('#ffb066'), hi = C('#fff1dc'), hot = C('#ff7a2a'), S = sizeOf(tg) / 6;
+      const col = C('#ff9a3d'), hi = C('#ffd28a'), hot = C('#ff6a1a'), S = sizeOf(tg) / 6;
       sigil(cs, col, 0.3, 2);
       P(cs, 'pos', t1); flare(t1, col, 5, 0.3); burst(t1, 30, 7, col, 0.35, 0.6, G.dot, { up: 0.6, drag: 2 }); light(t1, col, 1.4, 0.5);
       e.a = new V(); e.b = new V(); e.p1 = new V(); e.p2 = new V(); e.d = new V(); e.x = new V(); e.y = new V();
@@ -1950,7 +1955,7 @@ Combat.FX = (() => {
     // Neon nova (30 Nov 2026): a burst. Light is pulled into a point in front of the target, then neon blades shoot out
     // of it in every direction, long and short, and fly off, leaving embers. No rings.
     SP['neon-nova'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#ff4fd8'), hi = C('#ffd6f6'), deep = C('#a01e86');
+      const S = sizeOf(tg) / 6, col = C('#ff3fd2'), hi = C('#ff9be6'), deep = C('#a01e86');
       sigil(cs, col, 0.4, 1.8);
       P(cs, 'pos', t1);
       comet(t1, out => { P(tg, 'pos', out); out.z += 1 * S; return out; }, 0.28, col, 1.3, at => { flare(at, hi, 5 * S, 0.12, 1.2); burst(at, 16, 6 * S, col, 0.35, 0.4, G.star, { drag: 3 }); }, { arc: 2.2, glyph: G.star });
