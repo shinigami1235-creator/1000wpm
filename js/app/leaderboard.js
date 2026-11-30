@@ -22,6 +22,10 @@ Router.register('leaderboard', (() => {
   const diffSeg = (cur, opts = DIFFS) => `<div class="seg" style="margin-bottom:10px" role="group" aria-label="Difficulty">${opts.map(([k, n]) => `<button type="button" data-d="${k}" aria-pressed="${k === cur}">${n}</button>`).join('')}</div>`;
   // runs saved before difficulty existed count as Normal
   const diffOf = s => s.difficulty || 'normal';
+  // the World Boss ranks each combo rule on its own (js/typeopts.js); runs saved before 1 Dec 2026 are Strict
+  let ruleTab = null;
+  const ruleOfS = s => s.rule || 'strict';
+  const RULE_TABS = [['forgiving', 'Forgiving'], ['strict', 'Strict'], ['perfect', 'Perfect']];
 
   function mount(root, params) {
     el = root;
@@ -87,22 +91,25 @@ Router.register('leaderboard', (() => {
     if (T.id === 'endless') return endless(sub, el.querySelector('[data-board]'));
     if (T.id === 'rush') { const b = el.querySelector('[data-board]'); Lazy.provide('RushBoard').then(() => { if (el && window.RushBoard && b.isConnected) RushBoard.render(sub, b); }); return; }
     if (T.id === 'boss') {
-      const runs = WPM.sessions().filter(s => s.mode === 'world-boss');
+      ruleTab ||= window.TypeOpts ? TypeOpts.rule() : 'strict';
+      const runs = WPM.sessions().filter(s => s.mode === 'world-boss' && ruleOfS(s) === ruleTab);
       const total = runs.reduce((a, s) => a + (s.score || 0), 0);
       const bestD = runs.reduce((a, s) => Math.max(a, s.score || 0), 0);
-      sub.innerHTML = `<div class="lb-boss"><div><span class="label">Best damage in one session</span><b class="mid">${UI.fmt(bestD)}</b></div>
+      sub.innerHTML = `<div class="seg" style="margin-bottom:10px" role="group" aria-label="Combo rule">${RULE_TABS.map(([k, n]) => `<button type="button" data-rl="${k}" aria-pressed="${k === ruleTab}">${n}</button>`).join('')}</div>
+        <div class="lb-boss"><div><span class="label">Best damage in one session</span><b class="mid">${UI.fmt(bestD)}</b></div>
         <div><span class="label">Total damage</span><b class="mid">${UI.fmt(total)}</b></div>
         <div><span class="label">Sessions</span><b class="mid">${runs.length}</b></div></div>`;
     } else sub.innerHTML = T.id === 'breach'
       ? `<div class="seg" style="margin-bottom:10px" role="group" aria-label="Chapter">${[0, 1, 2, 3, 4, 5].map(c => `<button type="button" data-c="${c}" aria-pressed="${c === chapter}">${c ? 'Ch. ' + c : 'All chapters'}</button>`).join('')}</div>${diffSeg(diff)}`
       : '';
     sub.querySelectorAll('button[data-c]').forEach(b => b.addEventListener('click', () => { chapter = +b.dataset.c; paint(); }));
+    sub.querySelectorAll('button[data-rl]').forEach(b => b.addEventListener('click', () => { ruleTab = b.dataset.rl; paint(); }));
     sub.querySelectorAll('button[data-d]').forEach(b => b.addEventListener('click', () => { diff = b.dataset.d; paint(); }));
 
     const modes = T.id === 'breach' && chapter ? [`horde-${chapter}`] : T.modes;
     const metric = s => T.score ? (s.score || 0) : (s.wpm || 0);
     const p = WPM.profile();
-    const runs = WPM.sessions().filter(s => modes.includes(s.mode) && (T.id !== 'breach' || diff === 'all' || diffOf(s) === diff)).sort((a, b) => metric(b) - metric(a)).slice(0, 20)
+    const runs = WPM.sessions().filter(s => modes.includes(s.mode) && (T.id !== 'breach' || diff === 'all' || diffOf(s) === diff) && (T.id !== 'boss' || ruleOfS(s) === ruleTab)).sort((a, b) => metric(b) - metric(a)).slice(0, 20)
       .map(s => ({ kind: 'me', s, v: metric(s) }));
     const rows = [...runs];
     if (T.art) rows.push({ kind: 'art', v: TT.ART_WPM });

@@ -48,7 +48,7 @@ Router.register('type', (() => {
             <div class="seg" data-g="count" role="group" aria-label="Word count">${COUNTS.map(s => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div>
           </div>
           <div class="row" data-row="wset"><span class="label">Word set</span>
-            <div class="seg" data-g="wset" role="group" aria-label="Word set"><button type="button" data-v="mt">Monkeytype 200</button><button type="button" data-v="mt1k">Monkeytype 1k</button><button type="button" data-v="big">Expanded</button></div>
+            <div class="seg" data-g="wset" role="group" aria-label="Word set"><button type="button" data-v="basic">Basic 200</button><button type="button" data-v="1k">Common 1k</button><button type="button" data-v="big">Expanded</button></div>
           </div>
           <div class="row" data-row="none"><span class="label">Length</span><span class="dim" data-k="len"></span></div>
           <div class="row" data-row="caps"><span class="label">Capitals</span>

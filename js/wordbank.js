@@ -11,7 +11,7 @@
 //   WordBank.THEMES           -> theme names
 //
 // difficulty: a number (1 to 10, entries within 1 of it) or [lo, hi].
-// theme: a name below, or an array of names. With an array each pick first draws a theme,
+// theme: a name below (basic is the 200 most used words), or an array of names. With an array each pick first draws a theme,
 // so a small pack shows up as often as a big one. 'mix' is common words plus every word pack.
 // seed (string or number) or rng (a function returning 0..1) makes the pick repeatable, which
 // the world boss needs so every raider sees the same attack words. Unseeded picks avoid the
@@ -754,6 +754,9 @@ window.WordBank = (() => {
     POOLS[name] = { kind, list: out };
     out.forEach(w => seen.add(w));
   }
+  // basic: the 200 most used words, in band1's frequency order. The default pool in every fight
+  // (Art, 30 Nov 2026); the bands and packs below are the extended libraries (js/typeopts.js)
+  if (BANDS[0]) addPool('basic', BANDS[0].slice(0, 200));
   BANDS.forEach((b, i) => addPool('band' + (i + 1), b));
   addPool('long', LONG);
   addPool('hard', HARD);

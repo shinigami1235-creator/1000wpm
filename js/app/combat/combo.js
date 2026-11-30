@@ -35,6 +35,33 @@ Combat.comboFloorBelow = (n, floors = Combat.COMBO_FLOORS) => {
   for (const x of floors) if (x < n) f = x;
   return f;
 };
+// Combo rules (Gid and Art, 30 Nov 2026), picked per device in the typing options (js/typeopts.js):
+//   forgiving  a wrong letter fixed with backspace before the word is sent costs nothing; only a
+//              word sent wrong drops the combo a floor
+//   strict     any wrong key in a word drops the combo a floor when the word is sent (the rule since 28 Nov)
+//   perfect    a wrong key breaks the combo to 0 the moment it's pressed, with no floors
+// Accuracy counts every wrong key under all three. Duels always play strict (COMBAT.md).
+Combat.RULES = ['forgiving', 'strict', 'perfect'];
+Combat.ruleOf = r => (Combat.RULES.includes(r) ? r : 'strict');
+// clean: no wrong key was pressed in the word; ok: the word was sent right
+Combat.wordClean = (rule, clean, ok) => (rule === 'forgiving' ? !!ok : !!clean && (ok === undefined || !!ok));
+// Forgiving keeps fight times the same as Strict (Gid, 1 Dec 2026): its combo tiers count for less, only the part
+// over x1 (x1.5 becomes 1 + 0.5 * soft). Each mode's number came from its balance tool (COMBAT.md).
+Combat.RULE_SOFT = { forgiving: { boss: 0.55, rush: 0.8, superboss: 0.15 } };
+Combat.ruleSoft = (mode, rule) => { const r = Combat.RULE_SOFT[rule]; return r && r[mode] !== undefined ? r[mode] : 1; };
+// The run's score, coins and XP by rule (Gid, 1 Dec 2026). Strict x1, Perfect x1.15. Forgiving rises with raw
+// accuracy (every wrong key, fixed or not): x0.80 at 90% or below, easing up to x0.95 at 100%, so a flawless
+// Forgiving run lands just under Strict. 95% gives x0.875, 98% x0.93.
+Combat.RULE_SCORE = { forgiving: [0.8, 0.95], strict: 1, perfect: 1.15 };
+Combat.ruleScore = (rule, acc = 1) => {
+  const v = Combat.RULE_SCORE[Combat.ruleOf(rule)];
+  if (!Array.isArray(v)) return v;
+  const a = acc > 1 ? acc / 100 : acc;                       // 0..1 or a percentage
+  const t = Math.max(0, Math.min(1, (a - 0.9) / 0.1)), e = t * t * (3 - 2 * t);
+  return +(v[0] + (v[1] - v[0]) * e).toFixed(3);
+};
+// the player's own rule from the typing options, strict where there are none (node tools, tests)
+Combat.myRule = () => Combat.ruleOf(typeof TypeOpts !== 'undefined' && TypeOpts.rule ? TypeOpts.rule() : 'strict');
 Combat.Combo = function Combo(opts = {}) {
   const tiers = opts.tiers || Combat.TIERS;
   const floors = opts.floors || Combat.COMBO_FLOORS;

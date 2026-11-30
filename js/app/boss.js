@@ -75,6 +75,17 @@ Router.register('boss', (() => {
   let cps = 3, setN = 6, setCount = 0, threatOn = false, threatId = null, threatAt = 0, boomWant = false, livesKey = '', livesHp = -1;
   let me = null, cSnd = null, words = null, spellT = [], wordT0 = 0, grace = {}, frostMs = 0, castDmg = {}, avoid = new Set(), comboShown = false;
   const STACK_DIFF = [[1, 4], [2, 4], [2, 5], [3, 5], [3, 6]];
+  // word effects (js/app/combat/wordfx.js): which ones each phase leans to, and the attacks that bring
+  // their own (effect, words). Memory leak makes words vanish; the code rain scrambles them.
+  const FX_MOOD = [{}, { crossed: 3, flicker: 2 }, { vanish: 4, fog: 2 }, { scramble: 3, redacted: 2 }, { flicker: 3, redacted: 3, scramble: 2 }];
+  const FX_MOVE = { scan: ['fog', 3], rain: ['scramble', 3], grab: ['vanish', 2], quake: ['drift', 3], laser: ['flicker', 3], charge: ['redacted', 2] };
+  let wfx = null;
+  // a small +% over the word line when an effect word lands clean
+  function fxPop(k) {
+    const box = q('queue'); if (!box) return;
+    const b = document.createElement('b'); b.className = 'wfx-pop'; b.textContent = `+${Math.round((k - 1) * 100)}%`;
+    box.append(b); setTimeout(() => b.remove(), 900);
+  }
   const cSfx = (n, a) => { if (cSnd) cSnd.play(n, a); };
   const tr = (...a) => { if (window._wbLog) window._wbLog.push([Math.round(now() % 1e6), ...a]); };
   const later = (ms, fn) => { const id = setTimeout(() => { spellT = spellT.filter(x => x !== id); fn(); }, ms); spellT.push(id); };
@@ -220,11 +231,14 @@ Router.register('boss', (() => {
     TIPS = tipsFor(NAME);
     if (window.Combat && Combat.create) {
       // CTRL division perks count here (js/app/ops.js); duels never pass them
-      me = Combat.create({ earn: true, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
+      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('boss', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
       cSnd = Combat.Audio.create({ ctx: () => A.out().ac, out: () => A.out().bus, on: () => A.on });
       wireCombat();
     }
-    words = window.WordBank ? WordBank.stream({ theme: 'mix', difficulty: STACK_DIFF[0] }) : null;
+    // your own words come from the word lists in the typing options (Basic 200 unless you turn more on)
+    words = window.WordBank ? (window.TypeOpts ? TypeOpts.stream('boss', { difficulty: STACK_DIFF[0] }) : WordBank.stream({ theme: 'mix', difficulty: STACK_DIFF[0] })) : null;
+    wfx = window.WordFX ? WordFX.create({ busy: i => !!tags[i] }) : null;
+    if (wfx) wfx.mood(FX_MOOD[0]);
     resetFight();
     try { seenTips = new Set(training ? [] : JSON.parse(localStorage.getItem('wpm-boss-tips') || '[]')); } catch (e) { seenTips = new Set(); }
     stack = moreWords(80); tags = []; inLine = new Set(); runs = {}; assistN = {};
@@ -494,15 +508,18 @@ Router.register('boss', (() => {
     const t = now();
     syncTags();
     const word = stack.shift(), tag = tags.shift() || null;
-    const ok = typed === word, wasClean = clean;
-    if (tag) { tagged(word, tag, ok, wasClean, t); after(word, ok, tag.kind); return; }
+    // the combo rule from the typing options: under Forgiving a word sent right is clean
+    const ok = typed === word, wasClean = window.TypeOpts ? TypeOpts.clean(clean, ok) : clean;
+    // a word with an effect on it (js/app/combat/wordfx.js) typed clean hits harder
+    const fx = wfx ? wfx.shift() : null, fxK = wfx && ok ? wfx.bonus(fx, wasClean) : 1;
+    if (tag) { tagged(word, tag, ok, wasClean, t, fxK); after(word, ok, tag.kind); return; }
     if (ok && squad && squad.down()) {
       // down: clean words bring you back sooner and deal no damage
       sess.good++; sess.letters += word.length; sess.words++;
-      if (clean) squad.cleanWord();
+      if (wasClean) squad.cleanWord();
       TT.click(true);
     } else if (ok) {
-      hitWord(word, clean, t);
+      hitWord(word, wasClean, t, fxK);
     } else {
       sess.missed++;
       if (me) me.miss('wrong'); else combo = 0;
@@ -524,6 +541,7 @@ Router.register('boss', (() => {
     if (on) { foSaved = { stack: stack.slice(mid ? 1 : 0), tags: tags.slice(mid ? 1 : 0) }; foNext = 0; const w = foWords(foE, 30); stack = mid ? [mid, ...w] : w; tags = stack.map((x, i) => (mid && i === 0 ? null : foTag(i - (mid ? 1 : 0)))); }
     else { stack = mid ? [mid, ...foSaved.stack] : foSaved.stack; tags = mid ? [null, ...foSaved.tags] : foSaved.tags; foSaved = null; }
     if (!mid) { typed = ''; target = null; clean = true; }
+    if (wfx) wfx.clear();
     const box = q('queue'); if (box) box.innerHTML = '';
     flow = null; renderQueue();
   }
@@ -585,7 +603,7 @@ Router.register('boss', (() => {
     }
   }
   // a word typed right: its damage, the combo and the knock-back every set of words
-  function hitWord(word, clean, t) {
+  function hitWord(word, clean, t, fxK = 1) {
       sess.good++;
       sess.letters += word.length;
       sess.words++;
@@ -594,7 +612,8 @@ Router.register('boss', (() => {
         const w = me.word({ letters: word.length, clean, ms: performance.now() - wordT0, useCrit: critLeft <= 0 });
         const crit = critLeft > 0 ? (critLeft--, true) : w.crit;
         const col = me.status('hyper') ? '#ffb066' : me.status('root') ? '#ffc46b' : null;
-        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil, mult: w.mult, tier: w.tier, pierce: w.pierce, color: col });
+        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil, mult: w.mult * fxK, tier: w.tier, pierce: w.pierce, color: col });
+        if (fxK > 1) { wfx.addBonus(w.amount * (fxK - 1)); fxPop(fxK); }
         cSfx('blip');
         if (scene) scene.act('you', 'type');
       } else {
@@ -625,9 +644,9 @@ Router.register('boss', (() => {
   }
   // a tagged word. A spell or a block can be a few words: each one has to be right, and the last one
   // fires it (a typo anywhere fizzles the spell or breaks the block). The rest fire on their own word.
-  function tagged(word, tag, ok, wasClean, t) {
+  function tagged(word, tag, ok, wasClean, t, fxK = 1) {
     // a lit word is still one of your words: it hits like any other, then does its thing
-    const hit = () => { if (squad && squad.down()) { sess.good++; if (wasClean) squad.cleanWord(); } else hitWord(word, wasClean, t); };
+    const hit = () => { if (squad && squad.down()) { sess.good++; if (wasClean) squad.cleanWord(); } else hitWord(word, wasClean, t, fxK); };
     const m = tag.src ? mech.find(x => x.id === tag.src) : null;
     if (tag.of > 1) {
       const r = runs[tag.src] ||= { ok: true };
@@ -984,7 +1003,8 @@ Router.register('boss', (() => {
     // a word whose attack hasn't opened yet has no timer: it's coming, and you can already type it
     const tg = tags.slice(0, 51).map(g => g && { kind: g.kind, color: g.color, first: g.part === 0, last: g.part === g.of - 1, soon: !!g.soon, label: g.part === 0 ? g.label : '',
       ms: g.total && g.due && !g.soon ? g.total : 0, el: g.total && g.due && !g.soon ? Math.max(0, g.total - (g.due - t)) : 0 });
-    flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg });
+    if (wfx && !foSaved) wfx.tick(stack);
+    flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg, fx: wfx && !foSaved ? wfx.view(stack) : null });
     if (me && q('track') && (!gauge || gauge.el.parentNode !== q('track'))) paintTrack(me.state());
     q('combo').textContent = combo;
     q('box').classList.toggle('locked', now() < lockUntil);
@@ -1046,6 +1066,9 @@ Router.register('boss', (() => {
         sent.add(e.id);
         if (e.type === 'slam' && frostMs) { grace[e.id] = frostMs; frostMs = 0; if (scene) scene.freezeAttack(e.id); }
         if (scene) scene.event(e, t);
+        // some attacks bring a word effect with them, landing 3 words ahead of you
+        const mv = FX_MOVE[e.kind] || FX_MOVE[e.type];
+        if (mv && wfx && !isDown && !foSaved && e.start >= t - 400 && wfx.burst(mv[0], mv[1], stack)) renderQueue();
         if (e.type === 'charge' && !isDown) {
           sfx('charge', (e.hit - t) / 1000); tip('charge'); pop('BREAK IT', 'amber');
           const toHit = (e.hit - t) / 1000;
@@ -1361,6 +1384,7 @@ Router.register('boss', (() => {
       else { if (scene) scene.setPhase(ph, true); }
       if (!s.defeatedAt) A.phase(ph);
       if (words) words.set({ difficulty: STACK_DIFF[ph] || STACK_DIFF[0] });
+      if (wfx) wfx.mood(FX_MOOD[ph] || {});
       lastPhase = ph;
       sent = new Set(); done = new Set(); mine = new Set(); warned = {};
     }
@@ -1986,6 +2010,8 @@ Router.register('boss', (() => {
     const min = Math.max(sess.active, 1000) / 60000;
     const r = WPM.record({
       mode: training ? 'boss-training' : 'world-boss',
+      rule: me ? me.rule : 'strict', fxWords: wfx ? wfx.stats().clean : 0,
+      scoreK: Combat.ruleScore ? Combat.ruleScore(me ? me.rule : 'strict', sess.good / sess.keys) : 1,
       wpm: Math.round(((sess.letters + sess.words) / 5) / min),
       acc: Math.round(100 * sess.good / sess.keys),
       correct: sess.letters + sess.words,
@@ -2044,6 +2070,7 @@ Router.register('boss', (() => {
       ],
       xp: r ? r.xp + (r.bonusXp || 0) : 0,
       coins: r ? r.coins + (r.bonus || 0) : 0,
+      rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys) : '',
       share: shareLine(sess.dmg || sess.letters, false),
     };
   }
@@ -2377,6 +2404,11 @@ Router.register('boss', (() => {
       misses: () => misses.slice(-20),
       combat: () => me && me.state(),
       setCombo: n => me && me.debug.setCombo(n),
+      // word effects: put effect id on word i of your line (stills and tests), or read the counts
+      wfx: (i, id) => { if (wfx) { while (i > 0 && tags[i]) i++; if (id) wfx.debugPut(i, id, stack); else wfx.clear(); renderQueue(); } return wfx && wfx.items().map(x => ({ pos: x.pos, id: x.id })); },
+      fxStats: () => wfx && wfx.stats(),
+      tagAt: i => !!tags[i],
+      type: str => { for (const c of str) onChar(c); },
       slip: () => me && me.miss('typo'),     // a typo: one combo floor down
       hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
       offer: ids => me && me.debug.offer(ids),
