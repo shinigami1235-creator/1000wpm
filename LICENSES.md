@@ -37,3 +37,7 @@ The World Boss music (`audio/wb-*.mp3`) is made by `tools/boss/music.py`, the Su
 ## Free typing passages
 
 `js/learn/passages.js` holds 149 passages in the public domain, copied word for word from Project Gutenberg's plain-text editions through the GITenberg mirror on GitHub: books by Lewis Carroll, Arthur Conan Doyle, Jane Austen, Mary Shelley, Bram Stoker, Robert Louis Stevenson, H. G. Wells, L. Frank Baum, Mark Twain, Rudyard Kipling, Herman Melville, Charles Dickens, J. M. Barrie, Jack London, Charles Darwin and Michael Faraday, all published before 1929, plus the Gettysburg Address, the Declaration of Independence and the preamble of the US Constitution. Only the Project Gutenberg texts were used, not its trademark or licence header.
+
+## Cutscene textures (100-combo specials)
+
+`assets/cine/snow.jpg` and `snow_nor.jpg` (Snow 02), `rock.jpg` and `rock_nor.jpg` (Dark Rock 02) and `sky.jpg` (Qwantani Night Pure Sky, tone-mapped to an 8-bit equirectangular image) are from Poly Haven (polyhaven.com), CC0 1.0 (public domain), downscaled by us to 1K and 512 px. Credit is optional.

@@ -1,0 +1,436 @@
+// CineScore: the music and sound of the 100-combo cutscenes, made in code with Web Audio. Each cutscene has one
+// cue: a timeline of instruments (strings, brass, choir, drums, booms, risers, wind, ice) that follows its beats:
+// build, tension, impact, resolution. Everything goes through one bus: a room reverb, a glue compressor and a
+// limiter, so the cue peaks clean under the game's own sound (the fight music is ducked under it).
+//
+//   const m = CineScore.open({ ac(), on() })   a live bus on the mode's audio context (null when sound is off)
+//   m.cue(name, offsetSecs)                      schedules the whole cue from now
+//   m.close()                                    fades the bus and frees it
+//   CineScore.render(name, secs) -> Promise<AudioBuffer>   the cue rendered offline (drafts, recordings, loudness)
+//   CineScore.CUES                               the cue functions by name
+window.CineScore = (() => {
+  // ---------- notes ----------
+  const NOTE = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+  const hz = n => { if (typeof n === 'number') return n; const m = /^([A-G][b#]?)(-?\d)$/.exec(n); return 440 * Math.pow(2, (NOTE[m[1]] + (+m[2] + 1) * 12 - 69) / 12); };
+
+  // ---------- the bus ----------
+  function bus(ac, dest) {
+    const input = ac.createGain();
+    const dry = ac.createGain(); dry.gain.value = 0.85;
+    const wet = ac.createGain(); wet.gain.value = 0.32;
+    const verb = ac.createConvolver(); verb.buffer = impulse(ac, 3.2, 2.6);
+    const glue = ac.createDynamicsCompressor();
+    glue.threshold.value = -16; glue.knee.value = 8; glue.ratio.value = 3; glue.attack.value = 0.01; glue.release.value = 0.3;
+    const lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+    const out = ac.createGain(); out.gain.value = 0.82;
+    input.connect(dry).connect(glue); input.connect(verb).connect(wet).connect(glue);
+    glue.connect(lim).connect(out).connect(dest);
+    // a send that skips the reverb, for the close, dry sounds (the snap)
+    const close = ac.createGain(); close.connect(glue);
+    // hush: the music and its room drop away for a beat of silence (the snap, the breath before a hit)
+    function hush(t, len, depth = 0.02) {
+      for (const [g, v] of [[dry, 0.85], [wet, 0.32]]) { g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(v * depth, t + 0.06); g.gain.setValueAtTime(v * depth, t + len - 0.02); g.gain.linearRampToValueAtTime(v, t + len); }
+    }
+    return { input, close, out, verb, hush };
+  }
+  // a room: decaying noise, a little darker as it goes
+  function impulse(ac, secs, decay) {
+    const n = Math.floor(ac.sampleRate * secs), b = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let lp = 0;
+      for (let i = 0; i < n; i++) { const u = i / n; lp += (Math.random() * 2 - 1 - lp) * (0.9 - u * 0.75); d[i] = lp * Math.pow(1 - u, decay) * (i < 200 ? i / 200 : 1); }
+    }
+    return b;
+  }
+  const noiseBufs = new WeakMap();
+  function noise(ac) {
+    if (noiseBufs.has(ac)) return noiseBufs.get(ac);
+    const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    noiseBufs.set(ac, b); return b;
+  }
+  function shaper(ac, k) {
+    const ws = ac.createWaveShaper(), n = 1024, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); }
+    ws.curve = c; return ws;
+  }
+
+  // ---------- instruments ----------
+  // every instrument takes the start time t (context seconds) and writes into dest
+  function kit(ac, B) {
+    const D = B.input;
+    const env = (g, t, a, hold, r, peak) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + r); };
+    const osc = (type, f, t, end) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.start(t); o.stop(end); return o; };
+    const src = (t, end, rate = 1) => { const s = ac.createBufferSource(); s.buffer = noise(ac); s.loop = true; s.playbackRate.value = rate; s.start(t, Math.random() * 2); s.stop(end); return s; };
+    const pan = (x) => { const p = ac.createStereoPanner(); p.pan.value = x; return p; };
+    const I = {
+      hush: (t, len, depth) => B.hush(t, len, depth),
+      CLOSE: B.close,   // dest for a sound that must stay heard through a hush
+      // strings: three detuned saws per note through a soft low-pass, slow bow
+      strings(t, dur, notes, o = {}) {
+        const vol = o.vol ?? 0.06, a = o.attack ?? 0.8, r = o.release ?? 1.2, cut = o.cut ?? 1800;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.4;
+        if (o.cutTo) { lp.frequency.setValueAtTime(cut, t); lp.frequency.linearRampToValueAtTime(o.cutTo, t + dur); }
+        const g = ac.createGain(); env(g, t, a, Math.max(0, dur - a), r, vol);
+        lp.connect(g).connect(o.dest || D);
+        const end = t + dur + r + 0.1;
+        for (const n of notes) for (const [dt2, p] of [[-9, -0.5], [0, 0], [8, 0.5]]) {
+          const f = hz(n), v = osc('sawtooth', f, t, end); v.detune.value = dt2 + (Math.random() - 0.5) * 4;
+          const vib = osc('sine', 4.8 + Math.random(), t, end), vg = ac.createGain(); vg.gain.value = f * 0.004; vib.connect(vg).connect(v.frequency);
+          const pg = ac.createGain(); pg.gain.value = 1 / Math.sqrt(notes.length * 3);
+          v.connect(pg).connect(pan(p * (o.width ?? 0.6))).connect(lp);
+        }
+      },
+      // short bowed strokes, for an ostinato
+      ostinato(t, n, beat, notes, o = {}) {
+        for (let i = 0; i < n; i++) {
+          const tt = t + i * beat, note = notes[i % notes.length], acc = i % 4 === 0 ? 1.3 : 1;
+          I.strings(tt, beat * 0.55, [note], { vol: (o.vol ?? 0.05) * acc, attack: 0.02, release: 0.12, cut: o.cut ?? 2600, width: 0.2 });
+        }
+      },
+      // brass: the low swell that opens up and closes, with a little grit
+      brass(t, dur, notes, o = {}) {
+        const vol = o.vol ?? 0.14, end = t + dur + 1.2;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2;
+        lp.frequency.setValueAtTime(140, t); lp.frequency.exponentialRampToValueAtTime(o.open ?? 1600, t + (o.rise ?? 0.35)); lp.frequency.exponentialRampToValueAtTime(380, t + dur + 0.8);
+        const g = ac.createGain(); env(g, t, o.attack ?? 0.08, dur, 0.9, vol);
+        const sh = shaper(ac, 2.2);
+        lp.connect(sh).connect(g).connect(D);
+        for (const n of notes) for (const d of [-6, 0, 7]) {
+          const v = osc(d === 0 ? 'square' : 'sawtooth', hz(n), t, end); v.detune.value = d;
+          const pg = ac.createGain(); pg.gain.value = (d === 0 ? 0.5 : 0.7) / Math.sqrt(notes.length * 3); v.connect(pg).connect(lp);
+        }
+      },
+      // choir: buzz through three vowel formants, slow vibrato
+      choir(t, dur, notes, o = {}) {
+        const vol = o.vol ?? 0.05, a = o.attack ?? 0.9, r = o.release ?? 1.6, end = t + dur + r + 0.1;
+        const F = o.vowel === 'oo' ? [[320, 1, 8], [800, 0.4, 10], [2500, 0.08, 12]] : [[730, 1, 7], [1090, 0.55, 9], [2440, 0.18, 12]];
+        const g = ac.createGain(); env(g, t, a, Math.max(0, dur - a), r, vol); g.connect(D);
+        for (const n of notes) for (const d of [-12, 0, 11]) {
+          const f = hz(n), v = osc('sawtooth', f, t, end); v.detune.value = d;
+          const vib = osc('sine', 5.3 + Math.random() * 0.6, t, end), vg = ac.createGain(); vg.gain.value = f * 0.007; vib.connect(vg).connect(v.frequency);
+          for (const [ff, gain, q] of F) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; const fg = ac.createGain(); fg.gain.value = gain * 2.2 / Math.sqrt(notes.length * 3); v.connect(bp).connect(fg).connect(g); }
+        }
+      },
+      // a taiko or timpani: a pitched thump with a skin slap
+      drum(t, o = {}) {
+        const vol = o.vol ?? 0.5, f0 = o.f0 ?? 130, f1 = o.f1 ?? 48, dec = o.decay ?? 0.7;
+        const v = osc('sine', f0, t, t + dec + 0.1); v.frequency.setValueAtTime(f0, t); v.frequency.exponentialRampToValueAtTime(f1, t + 0.18);
+        const g = ac.createGain(); env(g, t, 0.004, 0, dec, vol); v.connect(g).connect(D);
+        const n = src(t, t + 0.2), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = o.slap ?? 900; bp.Q.value = 0.8;
+        const ng = ac.createGain(); env(ng, t, 0.002, 0, 0.09, vol * 0.5); n.connect(bp).connect(ng).connect(D);
+      },
+      // the low boom of an impact: a falling sub, a burst of dark noise and a crack on top
+      boom(t, o = {}) {
+        const vol = o.vol ?? 0.7, len = o.len ?? 2.4;
+        const v = osc('sine', o.f0 ?? 70, t, t + len); v.frequency.setValueAtTime(o.f0 ?? 70, t); v.frequency.exponentialRampToValueAtTime(o.f1 ?? 26, t + len * 0.8);
+        const g = ac.createGain(); env(g, t, 0.006, 0.08, len, vol); const sh = shaper(ac, 1.6); v.connect(sh).connect(g).connect(B.close);
+        const n = src(t, t + len, 0.6), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(o.bright ?? 2200, t); lp.frequency.exponentialRampToValueAtTime(120, t + len * 0.7);
+        const ng = ac.createGain(); env(ng, t, 0.004, 0.05, len * 0.8, vol * 0.75); n.connect(lp).connect(ng).connect(D);
+        if (o.crack !== false) { const c = src(t, t + 0.25, 1.4), hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; const cg = ac.createGain(); env(cg, t, 0.001, 0, 0.2, vol * 0.35); c.connect(hp).connect(cg).connect(D); }
+      },
+      // a riser: noise sweeping up through a band-pass, louder as it climbs, and a rising tone under it
+      riser(t, dur, o = {}) {
+        const vol = o.vol ?? 0.12, end = t + dur;
+        const n = src(t, end), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.5;
+        bp.frequency.setValueAtTime(o.from ?? 300, t); bp.frequency.exponentialRampToValueAtTime(o.to ?? 6000, end);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, end - 0.02); g.gain.linearRampToValueAtTime(0.0001, end);
+        n.connect(bp).connect(g).connect(D);
+        if (o.tone !== false) {
+          const v = osc('sawtooth', o.f0 ?? 110, t, end); v.frequency.exponentialRampToValueAtTime(o.f1 ?? 880, end);
+          const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+          const vg = ac.createGain(); vg.gain.setValueAtTime(0.0001, t); vg.gain.exponentialRampToValueAtTime(vol * 0.35, end - 0.02); vg.gain.linearRampToValueAtTime(0.0001, end);
+          v.connect(lp).connect(vg).connect(D);
+        }
+      },
+      // a reversed swell: dark noise that rises into a hit
+      swell(t, dur, o = {}) {
+        const vol = o.vol ?? 0.15, end = t + dur;
+        const n = src(t, end, 0.8), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(200, t); lp.frequency.exponentialRampToValueAtTime(o.to ?? 5000, end);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, end - 0.01); g.gain.linearRampToValueAtTime(0.0001, end + 0.01);
+        n.connect(lp).connect(g).connect(o.dest || D);
+      },
+      // wind: noise through a moving band, a whistle on top; points: [[time offset, level], ...]
+      wind(t, dur, pts, o = {}) {
+        const vol = o.vol ?? 0.2, end = t + dur;
+        const n = src(t, end, 0.9), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = o.q ?? 1.4; bp.frequency.value = o.f ?? 500;
+        const lfo = osc('sine', o.gust ?? 0.35, t, end), lg = ac.createGain(); lg.gain.value = (o.f ?? 500) * 0.6; lfo.connect(lg).connect(bp.frequency);
+        const n2 = src(t, end, 0.5), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+        for (const [dt2, lv] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, lv * vol), t + dt2);
+        g.gain.linearRampToValueAtTime(0.0001, end);
+        const pg = ac.createStereoPanner(); const pl = osc('sine', 0.13, t, end), pgg = ac.createGain(); pgg.gain.value = 0.6; pl.connect(pgg).connect(pg.pan);
+        n.connect(bp).connect(g); n2.connect(lp).connect(g); g.connect(pg).connect(D);
+        if (o.whistle) { const w = osc('sine', o.whistle, t, end), wl = osc('sine', 0.4, t, end), wlg = ac.createGain(); wlg.gain.value = o.whistle * 0.08; wl.connect(wlg).connect(w.frequency); const wg = ac.createGain(); wg.gain.value = 0.06; w.connect(wg).connect(g); }
+      },
+      // a low drone: sine and a dark saw, slowly beating
+      drone(t, dur, n, o = {}) {
+        const vol = o.vol ?? 0.15, end = t + dur + (o.release ?? 1.5), f = hz(n);
+        const g = ac.createGain(); env(g, t, o.attack ?? 2, Math.max(0, dur - (o.attack ?? 2)), o.release ?? 1.5, vol);
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.cut ?? 160;
+        const a = osc('sine', f, t, end), b = osc('sawtooth', f * 1.003, t, end), c = osc('sine', f * 2.004, t, end);
+        const bg = ac.createGain(); bg.gain.value = 0.5; const cg = ac.createGain(); cg.gain.value = 0.25;
+        a.connect(g); b.connect(bg).connect(lp).connect(g); c.connect(cg).connect(g); g.connect(D);
+      },
+      // a bell, celesta or glass ping (FM)
+      bell(t, n, o = {}) {
+        const vol = o.vol ?? 0.06, dec = o.decay ?? 2.5, f = hz(n), end = t + dec + 0.1;
+        const c = osc('sine', f, t, end), m = osc('sine', f * (o.ratio ?? 3.5), t, end), mg = ac.createGain();
+        mg.gain.setValueAtTime(f * (o.index ?? 2.2), t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + dec * 0.6);
+        m.connect(mg).connect(c.frequency);
+        const g = ac.createGain(); env(g, t, 0.003, 0, dec, vol); c.connect(g).connect(pan(o.pan ?? (Math.random() - 0.5) * 0.6)).connect(D);
+      },
+      // a dry finger snap, close to the ear
+      snap(t, o = {}) {
+        const vol = o.vol ?? 0.45;
+        const n = src(t, t + 0.12, 1.3), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2300; bp.Q.value = 1.1;
+        const g = ac.createGain(); env(g, t, 0.0008, 0.004, 0.06, vol); n.connect(bp).connect(g).connect(B.close);
+        const k = osc('sine', 1650, t, t + 0.05), kg = ac.createGain(); env(kg, t, 0.0005, 0, 0.025, vol * 0.4); k.connect(kg).connect(B.close);
+        // and the room answers it
+        const r = ac.createGain(); r.gain.value = 0.5; g.connect(r).connect(D);
+      },
+      // a heartbeat: two low thumps
+      heart(t, o = {}) { I.drum(t, { f0: 70, f1: 38, decay: 0.35, vol: o.vol ?? 0.35, slap: 200 }); I.drum(t + 0.2, { f0: 60, f1: 36, decay: 0.4, vol: (o.vol ?? 0.35) * 0.7, slap: 180 }); },
+      // a whoosh past the camera
+      whoosh(t, dur, o = {}) {
+        const vol = o.vol ?? 0.2, end = t + dur;
+        const n = src(t, end), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+        bp.frequency.setValueAtTime(o.from ?? 400, t); bp.frequency.exponentialRampToValueAtTime(o.peak ?? 2400, t + dur * 0.55); bp.frequency.exponentialRampToValueAtTime(o.to ?? 300, end);
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, end);
+        const p = ac.createStereoPanner(); p.pan.setValueAtTime(o.panFrom ?? -0.7, t); p.pan.linearRampToValueAtTime(o.panTo ?? 0.7, end);
+        n.connect(bp).connect(g).connect(p).connect(D);
+      },
+      // rumble: a long dark roar (fire, a falling rock, an earthquake)
+      rumble(t, dur, o = {}) {
+        const vol = o.vol ?? 0.2, end = t + dur;
+        const n = src(t, end, 0.35), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.cut ?? 260; lp.Q.value = 0.7;
+        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (o.attack ?? dur * 0.7)); g.gain.setValueAtTime(vol, end - (o.release ?? 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, end);
+        const sh = shaper(ac, 1.8); n.connect(lp).connect(sh).connect(g).connect(D);
+      },
+      // ice: crackles and creaks, short clicks scattered over the span
+      crackle(t, dur, o = {}) {
+        const n = Math.round(dur * (o.rate ?? 18)), vol = o.vol ?? 0.12;
+        for (let i = 0; i < n; i++) {
+          const tt = t + Math.random() * dur, s = src(tt, tt + 0.05, 1.5), hp = ac.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1500 + Math.random() * 5000; hp.Q.value = 4;
+          const g = ac.createGain(); env(g, tt, 0.0005, 0, 0.02 + Math.random() * 0.04, vol * (0.3 + Math.random() * 0.7)); s.connect(hp).connect(g).connect(pan(Math.random() * 1.6 - 0.8)).connect(D);
+        }
+      },
+      // glass and ice shattering: a crack, a spray of high pings and a hiss
+      shatter(t, o = {}) {
+        const vol = o.vol ?? 0.35;
+        I.boom(t, { vol: vol * 0.8, len: 1.6, f0: 90, f1: 35, bright: 6000 });
+        for (let i = 0; i < 26; i++) I.bell(t + Math.random() * 0.9, 1800 + Math.random() * 5200, { vol: vol * 0.09 * Math.random(), decay: 0.3 + Math.random() * 0.8, ratio: 2.76, index: 1.2 });
+        const n = src(t, t + 1.6), hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3500; const g = ac.createGain(); env(g, t, 0.002, 0.05, 1.3, vol * 0.4); n.connect(hp).connect(g).connect(D);
+      },
+      // a high soft ping, the tiny cast
+      tink(t, n, o = {}) { I.bell(t, n, { vol: o.vol ?? 0.05, decay: o.decay ?? 3.5, ratio: 2, index: 0.6, pan: o.pan ?? 0.2 }); },
+      // keys on a board, for the Zero Day upload
+      keys(t, n, gap, o = {}) {
+        for (let i = 0; i < n; i++) { const tt = t + i * gap * (0.8 + Math.random() * 0.4), s = src(tt, tt + 0.03, 2), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3000 + Math.random() * 1500; bp.Q.value = 2; const g = ac.createGain(); env(g, tt, 0.0005, 0, 0.025, o.vol ?? 0.15); s.connect(bp).connect(g).connect(B.close); }
+      },
+      // a digital glitch: square bursts that jump in pitch
+      glitch(t, dur, o = {}) {
+        const vol = o.vol ?? 0.06, n = Math.round(dur * 22);
+        for (let i = 0; i < n; i++) { const tt = t + i * dur / n; if (Math.random() < 0.45) continue; const v = osc('square', 80 + Math.random() * 1600, tt, tt + 0.04); const g = ac.createGain(); env(g, tt, 0.001, 0.02, 0.01, vol); v.connect(g).connect(pan(Math.random() - 0.5)).connect(D); }
+      },
+      // a pulsing synth bass on a grid
+      pulse(t, n, beat, notes, o = {}) {
+        for (let i = 0; i < n; i++) {
+          const tt = t + i * beat, f = hz(notes[i % notes.length]);
+          const v = osc('sawtooth', f, tt, tt + beat), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 6;
+          lp.frequency.setValueAtTime(o.open ?? 900, tt); lp.frequency.exponentialRampToValueAtTime(120, tt + beat * 0.8);
+          const g = ac.createGain(); env(g, tt, 0.004, 0, beat * 0.85, o.vol ?? 0.08); v.connect(lp).connect(g).connect(D);
+        }
+      },
+    };
+    return I;
+  }
+
+  // ---------- the cues ----------
+  // each is (I, t0) => schedules everything from t0; times are seconds into the cutscene
+  const CUES = {
+    // Doom: a tiny cast, confusion, an unstoppable pull, the snap, silence, the blast, then calm (D minor to D major)
+    doom(I, t) {
+      I.tink(t + 0.25, 'D7', { vol: 0.045 }); I.tink(t + 0.27, 'A7', { vol: 0.018 });
+      I.snap(t + 0.22, { vol: 0.18 });
+      I.drone(t + 1.0, 8.0, 'D1', { vol: 0.11, attack: 3.5, release: 0.15, cut: 140 });
+      I.strings(t + 1.2, 7.6, ['D6'], { vol: 0.012, attack: 2.5, release: 0.2, cut: 6000 });
+      I.tink(t + 2.4, 'D7', { vol: 0.03, decay: 2 });
+      I.strings(t + 2.2, 6.6, ['D2', 'Eb2', 'A2'], { vol: 0.05, attack: 3.2, release: 0.15, cut: 500, cutTo: 1400 });
+      for (const [b, v] of [[3.4, 0.22], [4.15, 0.26], [4.8, 0.3], [5.3, 0.33]]) I.heart(t + b, { vol: v });
+      I.swell(t + 3.6, 2.0, { vol: 0.12, to: 3000 });
+      // the hole opens: brass, choir, drums, wind
+      const prog = [[5.6, ['D1', 'D2', 'A2'], ['D4', 'F4', 'A4']], [6.5, ['Bb0', 'Bb1', 'F2'], ['D4', 'F4', 'Bb4']], [7.35, ['G1', 'D2', 'Bb2'], ['D4', 'G4', 'Bb4']], [8.15, ['A1', 'E2', 'C#3'], ['E4', 'A4', 'C#5']]];
+      for (const [b, br, ch] of prog) { I.brass(t + b, 0.62, br, { vol: 0.2, open: 1900 }); I.choir(t + b, 0.75, ch, { vol: 0.045, attack: 0.15, release: 0.4 }); I.drum(t + b, { vol: 0.62, f0: 110, f1: 42, decay: 1.0 }); }
+      I.strings(t + 5.6, 3.25, ['D3', 'F3', 'A3', 'D4'], { vol: 0.05, attack: 0.6, release: 0.1, cut: 2200 });
+      for (let i = 0; i < 10; i++) I.drum(t + 7.6 + i * 0.12 - i * i * 0.004, { vol: 0.16 + i * 0.03, f0: 220, f1: 90, decay: 0.2, slap: 1400 });
+      I.wind(t + 5.4, 3.5, [[0.5, 0.4], [2.0, 0.8], [3.45, 1]], { vol: 0.32, f: 420, gust: 0.5, whistle: 880 });
+      I.rumble(t + 5.5, 3.4, { vol: 0.2, cut: 160 });
+      I.riser(t + 7.9, 0.95, { vol: 0.16, from: 400, to: 7000, f0: 220, f1: 1760 });
+      // the snap, then nothing; the hole sucks in on itself
+      I.snap(t + 8.9, { vol: 0.5 });
+      I.hush(t + 8.92, 0.86, 0.01);
+      I.strings(t + 8.95, 0.75, ['A6'], { vol: 0.008, attack: 0.05, release: 0.3, cut: 8000, dest: I.CLOSE });
+      I.swell(t + 9.25, 0.55, { vol: 0.2, to: 7000, dest: I.CLOSE });
+      // the blast
+      I.boom(t + 9.8, { vol: 0.9, len: 3.0, f0: 75, f1: 24 });
+      I.brass(t + 9.8, 1.4, ['D1', 'D2', 'A2', 'D3'], { vol: 0.2, open: 2400, rise: 0.08 });
+      I.choir(t + 9.8, 1.6, ['D4', 'F4', 'A4', 'D5'], { vol: 0.05, attack: 0.05, release: 1.2 });
+      I.drum(t + 9.8, { vol: 0.8, f0: 90, f1: 34, decay: 1.6 });
+      I.rumble(t + 10.0, 2.4, { vol: 0.14, cut: 300, attack: 0.1, release: 1.4 });
+      // and calm: D major, the choir soft
+      I.strings(t + 10.6, 1.9, ['D3', 'F#3', 'A3', 'D4', 'F#4'], { vol: 0.055, attack: 0.5, release: 1.4, cut: 2400 });
+      I.choir(t + 10.7, 1.7, ['A4', 'D5', 'F#5'], { vol: 0.03, vowel: 'oo', attack: 0.6, release: 1.4 });
+      I.drum(t + 11.4, { vol: 0.35, f0: 80, f1: 40, decay: 1.4 });
+      I.tink(t + 11.6, 'F#6', { vol: 0.03 });
+    },
+    // Meteor: the look up, the world from orbit, the rock coming, the dark sky and shields, the fall, the blasts, the quiet
+    meteor(I, t) {
+      const B = 0.6;   // 100 bpm
+      I.drum(t + 0.1, { vol: 0.55, f0: 100, f1: 40, decay: 1.2 });
+      I.brass(t + 0.1, 1.1, ['C1', 'C2', 'G2'], { vol: 0.15, open: 1300, rise: 0.5 });
+      I.strings(t + 0.2, 1.5, ['C3', 'Eb3', 'G3'], { vol: 0.04, attack: 0.5, release: 0.4 });
+      // orbit: wide and high, the choir and bells over a deep drone
+      I.drone(t + 1.4, 4.5, 'C1', { vol: 0.07, attack: 1.2, release: 0.6 });
+      I.choir(t + 1.5, 2.6, ['C4', 'G4', 'Eb5'], { vol: 0.04, attack: 0.9, release: 0.8 });
+      I.strings(t + 1.5, 2.6, ['G5', 'C6'], { vol: 0.018, attack: 1.0, release: 0.6, cut: 7000 });
+      for (let i = 0; i < 6; i++) I.bell(t + 1.6 + i * 0.36, ['C6', 'G6', 'Eb6', 'D6', 'G5', 'C7'][i], { vol: 0.022, decay: 2.2 });
+      // the rock comes out of the world
+      I.brass(t + 2.7, 1.3, ['Ab0', 'Ab1', 'Eb2'], { vol: 0.17, open: 1100, rise: 0.6 });
+      I.rumble(t + 2.7, 1.5, { vol: 0.12, cut: 200 });
+      I.whoosh(t + 3.1, 1.0, { vol: 0.14, peak: 1600 });
+      // back to the raid: drums and the ostinato, the sky goes dark
+      I.ostinato(t + 4.0, 16, B / 2, ['C3', 'C3', 'Eb3', 'C3', 'G3', 'C3', 'Ab3', 'G3'], { vol: 0.045 });
+      for (let i = 0; i < 8; i++) I.drum(t + 4.0 + i * B / 2, { vol: i % 2 ? 0.25 : 0.45, f0: i % 2 ? 160 : 110, f1: 46, decay: 0.6 });
+      I.strings(t + 4.0, 4.3, ['C2', 'G2'], { vol: 0.05, attack: 0.8, release: 0.1, cut: 900, cutTo: 2200 });
+      // shields go up
+      for (const [b, n] of [[5.0, 'G5'], [5.15, 'C6'], [5.3, 'Eb6'], [5.45, 'G6']]) I.bell(t + b, n, { vol: 0.03, decay: 1.6, ratio: 1.5, index: 0.8 });
+      // the fall
+      for (const [b, ch] of [[6.4, ['Ab1', 'Eb2', 'Ab2']], [7.0, ['Bb1', 'F2', 'Bb2']], [7.6, ['C2', 'G2', 'C3']]]) { I.brass(t + b, 0.5, ch, { vol: 0.18, open: 2000 }); I.choir(t + b, 0.55, ch.map(n => n.replace(/\d/, d => +d + 3)), { vol: 0.04, attack: 0.08, release: 0.3 }); I.drum(t + b, { vol: 0.6, f0: 100, f1: 40, decay: 0.9 }); }
+      I.riser(t + 6.6, 1.75, { vol: 0.16, from: 200, to: 5000, f0: 80, f1: 640 });
+      I.rumble(t + 6.0, 2.4, { vol: 0.22, cut: 220, attack: 2.2 });
+      I.whoosh(t + 7.7, 0.7, { vol: 0.22, from: 200, peak: 3000, to: 150, panFrom: 0.3, panTo: -0.3 });
+      I.hush(t + 8.3, 0.25, 0.12);
+      // impact, then the blasts walk across the arena
+      I.boom(t + 8.55, { vol: 0.95, len: 3.2, f0: 70, f1: 22 });
+      I.brass(t + 8.55, 1.2, ['C1', 'C2', 'G2', 'C3'], { vol: 0.2, open: 2600, rise: 0.06 });
+      I.drum(t + 8.55, { vol: 0.8, f0: 85, f1: 30, decay: 1.8 });
+      for (const [b, v] of [[9.05, 0.55], [9.45, 0.5], [9.95, 0.45]]) I.boom(t + b, { vol: v, len: 1.6, f0: 90 + Math.random() * 20, f1: 34 });
+      I.rumble(t + 8.6, 3.0, { vol: 0.16, cut: 400, attack: 0.1, release: 2.0 });
+      // the quiet: Ab major to C major
+      I.strings(t + 10.2, 1.4, ['Ab2', 'C3', 'Eb3', 'Ab3'], { vol: 0.07, attack: 0.5, release: 0.4 });
+      I.choir(t + 10.3, 1.3, ['Eb4', 'Ab4', 'C5'], { vol: 0.03, vowel: 'oo', attack: 0.5, release: 0.4 });
+      I.strings(t + 11.6, 1.5, ['C3', 'E3', 'G3', 'C4', 'E4'], { vol: 0.07, attack: 0.3, release: 1.6 });
+      I.choir(t + 11.6, 1.5, ['G4', 'C5', 'E5'], { vol: 0.035, vowel: 'oo', attack: 0.4, release: 1.6 });
+      I.drum(t + 11.6, { vol: 0.4, f0: 90, f1: 40, decay: 1.4 });
+    },
+    // Ice Age: a breath, wind and frost, a frozen hush, the cracks, the shatter, a thaw (E minor to E major)
+    iceage(I, t) {
+      I.whoosh(t + 0.25, 1.3, { vol: 0.12, from: 300, peak: 1200, to: 200, panFrom: 0, panTo: 0.3 });
+      ['E6', 'G6', 'B6', 'E7', 'B6', 'G6'].forEach((n, i) => I.bell(t + 0.3 + i * 0.16, n, { vol: 0.03, decay: 2.4, ratio: 3.5, index: 0.9 }));
+      I.strings(t + 0.3, 6.0, ['E6', 'B6'], { vol: 0.012, attack: 1.2, release: 0.6, cut: 9000 });
+      I.wind(t + 1.3, 5.8, [[0.6, 0.5], [2.4, 0.9], [4.5, 1.0], [5.8, 0.1]], { vol: 0.28, f: 900, q: 2.2, gust: 0.6, whistle: 1180 });
+      I.drone(t + 1.4, 5.6, 'E1', { vol: 0.08, attack: 1.8, release: 1.0 });
+      I.strings(t + 1.6, 4.6, ['E2', 'B2', 'G3'], { vol: 0.05, attack: 1.6, release: 0.8, cut: 900, cutTo: 2000 });
+      I.crackle(t + 3.6, 3.4, { vol: 0.1, rate: 14 });
+      for (const [b, ch] of [[3.8, ['E4', 'G4', 'B4']], [5.0, ['C4', 'E4', 'G4']], [6.0, ['B3', 'D#4', 'F#4']]]) { I.choir(t + b, 1.3, ch, { vol: 0.035, vowel: 'oo', attack: 0.4, release: 0.6 }); I.drum(t + b, { vol: 0.35, f0: 90, f1: 40, decay: 1.0 }); }
+      for (const b of [4.4, 5.6, 6.8]) I.drum(t + b, { vol: 0.2, f0: 120, f1: 50, decay: 0.6, slap: 1200 });
+      // the frozen hush, the tap
+      I.strings(t + 6.6, 2.0, ['B6'], { vol: 0.008, attack: 0.5, release: 0.5, cut: 9000 });
+      I.tink(t + 7.95, 'E7', { vol: 0.05 }); I.tink(t + 7.97, 'B7', { vol: 0.02 });
+      // the cracks run, a glassy rise, a beat of nothing, the shatter
+      for (const b of [8.7, 9.1, 9.35]) I.boom(t + b, { vol: 0.28, len: 0.7, f0: 160, f1: 60, bright: 7000 });
+      I.crackle(t + 8.6, 0.95, { vol: 0.16, rate: 40 });
+      I.riser(t + 8.6, 0.95, { vol: 0.12, from: 1500, to: 9000, f0: 660, f1: 2640 });
+      I.hush(t + 9.5, 0.1, 0.05);
+      I.shatter(t + 9.6, { vol: 0.5 });
+      I.brass(t + 9.6, 1.3, ['E1', 'E2', 'B2', 'E3'], { vol: 0.18, open: 2200, rise: 0.08 });
+      I.choir(t + 9.6, 1.4, ['E4', 'G4', 'B4', 'E5'], { vol: 0.045, attack: 0.05, release: 1.0 });
+      I.drum(t + 9.6, { vol: 0.75, f0: 90, f1: 32, decay: 1.6 });
+      // the thaw: E major, the celesta coming down
+      I.strings(t + 10.6, 1.8, ['E3', 'G#3', 'B3', 'E4'], { vol: 0.06, attack: 0.5, release: 1.4 });
+      I.choir(t + 10.7, 1.6, ['B4', 'E5', 'G#5'], { vol: 0.03, vowel: 'oo', attack: 0.5, release: 1.4 });
+      ['E7', 'B6', 'G#6', 'E6'].forEach((n, i) => I.bell(t + 10.8 + i * 0.25, n, { vol: 0.03, decay: 2.2, ratio: 3.5, index: 0.8 }));
+    },
+    // Zero Day: dark keys, the upload on a pulse, the seam, the lock, silence, the lance, the cut burning out (A minor)
+    zeroday(I, t) {
+      I.drone(t + 0.0, 5.2, 'A0', { vol: 0.1, attack: 0.8, release: 0.1, cut: 120 });
+      I.keys(t + 0.15, 15, 0.058, { vol: 0.16 });
+      I.pulse(t + 1.2, 16, 60 / 140 / 2, ['A1', 'A1', 'A1', 'C2', 'A1', 'A1', 'E2', 'G1'], { vol: 0.07, open: 1100 });
+      I.glitch(t + 1.2, 1.8, { vol: 0.035 });
+      I.riser(t + 1.2, 1.8, { vol: 0.08, from: 300, to: 4000, f0: 110, f1: 880 });
+      I.brass(t + 3.0, 1.0, ['A0', 'A1', 'E2'], { vol: 0.16, open: 1500, rise: 0.3 });
+      I.choir(t + 3.0, 2.2, ['A3', 'C4', 'E4'], { vol: 0.035, attack: 0.6, release: 0.1 });
+      I.whoosh(t + 3.0, 0.9, { vol: 0.14, from: 2000, peak: 600, to: 200, panFrom: 0, panTo: 0 });
+      I.pulse(t + 3.0, 10, 60 / 140 / 2, ['A1', 'A1', 'Bb1', 'A1'], { vol: 0.08, open: 1600 });
+      for (const [b, v] of [[4.2, 0.3], [4.6, 0.33], [4.9, 0.36], [5.1, 0.38]]) I.heart(t + b, { vol: v });
+      I.riser(t + 4.2, 1.0, { vol: 0.14, from: 500, to: 7000, f0: 220, f1: 1760 });
+      I.glitch(t + 4.4, 0.8, { vol: 0.04 });
+      I.hush(t + 5.22, 0.56, 0.01);
+      I.strings(t + 5.25, 0.5, ['A6'], { vol: 0.008, attack: 0.05, release: 0.2, cut: 8000, dest: I.CLOSE });
+      I.boom(t + 5.8, { vol: 0.95, len: 3.0, f0: 80, f1: 24 });
+      I.brass(t + 5.8, 1.4, ['A0', 'A1', 'E2', 'A2'], { vol: 0.2, open: 2600, rise: 0.06 });
+      I.choir(t + 5.8, 1.4, ['A3', 'C4', 'E4', 'A4'], { vol: 0.05, attack: 0.04, release: 1.0 });
+      I.drum(t + 5.8, { vol: 0.8, f0: 90, f1: 30, decay: 1.6 });
+      I.glitch(t + 5.9, 1.4, { vol: 0.05 });
+      I.rumble(t + 6.0, 2.6, { vol: 0.12, cut: 300, attack: 0.1, release: 1.6 });
+      I.strings(t + 7.0, 1.6, ['F2', 'A2', 'C3', 'F3'], { vol: 0.05, attack: 0.5, release: 0.3 });
+      I.strings(t + 8.4, 1.8, ['A2', 'E3', 'A3', 'B3'], { vol: 0.055, attack: 0.4, release: 1.4 });
+      I.choir(t + 8.5, 1.6, ['E4', 'A4'], { vol: 0.03, vowel: 'oo', attack: 0.4, release: 1.4 });
+      I.drum(t + 8.4, { vol: 0.35, f0: 80, f1: 40, decay: 1.2 });
+    },
+    // Fork Bomb: the line typed, the forks doubling (each a burst of twice as many notes, an octave up), the ring
+    // closing, silence and the snap, the volley in waves, the copies coming home, calm (C# minor to E major)
+    forkbomb(I, t) {
+      I.keys(t + 0.15, 13, 0.065, { vol: 0.14 });
+      I.drone(t + 0.0, 4.0, 'C#1', { vol: 0.07, attack: 1.0, release: 0.5 });
+      const forks = [1.2, 1.56, 1.92, 2.28, 2.64, 3.0, 3.36], arp = ['C#4', 'E4', 'G#4', 'B4', 'C#5', 'E5', 'G#5', 'B5', 'C#6', 'E6', 'G#6', 'B6', 'C#7'];
+      forks.forEach((b, k) => { const n = Math.min(8, 1 << k); for (let j = 0; j < n; j++) I.bell(t + b + j * 0.035, arp[Math.min(arp.length - 1, k + (j % 5))], { vol: 0.03 / Math.sqrt(n) + 0.01, decay: 0.6, ratio: 2, index: 0.7 }); I.drum(t + b, { vol: 0.15 + k * 0.03, f0: 160 + k * 20, f1: 70, decay: 0.3, slap: 1500 }); });
+      I.riser(t + 1.2, 2.6, { vol: 0.09, from: 300, to: 5000, f0: 138, f1: 1108 });
+      I.pulse(t + 1.2, 20, 60 / 132 / 2, ['C#2', 'C#2', 'E2', 'C#2', 'G#1', 'C#2', 'B1', 'C#2'], { vol: 0.07, open: 1200 });
+      // the ring closes over it: the orchestra comes in
+      I.brass(t + 4.0, 1.6, ['C#1', 'C#2', 'G#2'], { vol: 0.16, open: 1500, rise: 0.4 });
+      I.choir(t + 4.0, 1.9, ['C#4', 'E4', 'G#4'], { vol: 0.04, attack: 0.5, release: 0.2 });
+      I.strings(t + 4.0, 1.95, ['C#3', 'E3', 'G#3', 'C#4'], { vol: 0.05, attack: 0.6, release: 0.1, cut: 1400, cutTo: 3000 });
+      I.ostinato(t + 4.0, 8, 60 / 132 / 2, ['C#3', 'C#4', 'G#3', 'C#4'], { vol: 0.04 });
+      I.riser(t + 5.0, 1.0, { vol: 0.13, from: 400, to: 7000, f0: 277, f1: 2217 });
+      I.hush(t + 6.02, 0.42, 0.01);
+      I.snap(t + 6.1, { vol: 0.5 });
+      // the volley, in waves
+      [6.45, 6.7, 6.95, 7.2, 7.45, 7.7, 7.95].forEach((b, i) => { I.drum(t + b, { vol: 0.5, f0: 120, f1: 45, decay: 0.5 }); I.brass(t + b, 0.18, [['C#2', 'G#2'], ['E2', 'B2'], ['F#2', 'C#3'], ['G#2', 'D#3']][i % 4], { vol: 0.12, open: 2600, rise: 0.03, attack: 0.01 }); I.whoosh(t + b - 0.05, 0.3, { vol: 0.07, from: 1200, peak: 4000, to: 800, panFrom: (i % 2) - 0.5, panTo: 0 }); });
+      I.boom(t + 8.2, { vol: 0.85, len: 2.6, f0: 75, f1: 26 });
+      I.brass(t + 8.2, 1.2, ['C#1', 'C#2', 'G#2', 'C#3'], { vol: 0.2, open: 2600, rise: 0.06 });
+      I.choir(t + 8.2, 1.2, ['C#4', 'E4', 'G#4', 'C#5'], { vol: 0.045, attack: 0.04, release: 0.8 });
+      I.drum(t + 8.2, { vol: 0.75, f0: 90, f1: 32, decay: 1.5 });
+      // they come home: a falling run of blips, then E major
+      for (let j = 0; j < 12; j++) I.bell(t + 8.7 + j * 0.075, arp[12 - j], { vol: 0.025, decay: 0.5, ratio: 2, index: 0.6 });
+      I.swell(t + 8.8, 0.8, { vol: 0.1, to: 6000 });
+      I.strings(t + 9.7, 1.8, ['E3', 'G#3', 'B3', 'E4'], { vol: 0.06, attack: 0.4, release: 1.4 });
+      I.choir(t + 9.8, 1.6, ['B4', 'E5', 'G#5'], { vol: 0.03, vowel: 'oo', attack: 0.5, release: 1.3 });
+      I.tink(t + 9.65, 'E7', { vol: 0.04 });
+    },
+  };
+
+  // ---------- live and offline ----------
+  function open(audio) {
+    if (!audio || !audio.ac) return null;
+    let ac = null;
+    try { ac = audio.ac(); } catch (e) { return null; }
+    if (!ac || (audio.on && !audio.on())) return null;
+    const B = bus(ac, ac.destination), I = kit(ac, B);
+    return {
+      ac,
+      cue(name, off = 0) { const f = CUES[name]; if (f) f(I, ac.currentTime + 0.05 - off); },
+      play(fn) { fn(I, ac.currentTime + 0.02); },
+      close() { const t = ac.currentTime; B.out.gain.setTargetAtTime(0, t + 0.5, 0.4); setTimeout(() => { try { B.out.disconnect(); } catch (e) {} }, 3000); },
+    };
+  }
+  function render(name, secs) {
+    const ac = new OfflineAudioContext(2, Math.ceil(44100 * secs), 44100);
+    const B = bus(ac, ac.destination), I = kit(ac, B);
+    CUES[name](I, 0.05);
+    return ac.startRendering();
+  }
+  return { open, render, CUES, hz };
+})();

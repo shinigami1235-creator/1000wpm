@@ -53,6 +53,7 @@ window.SuperScene = (() => {
       artBot: () => impl && impl.artBot(),
       dispose: () => { gone = true; if (impl) impl.dispose(); },
       cameraAt: () => impl && impl.cameraAt(),
+      cineCtx: () => impl && impl.cineCtx(),   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
     };
     window.__sbLast = ctl;   // test hook: the newest arena, the lobby preview included
     return ctl;
@@ -809,6 +810,7 @@ window.SuperScene = (() => {
       let dt = Math.min(0.05, rdt); lastT = nowMs;
       if (!visible || document.hidden) return;
       if (paused) dt = 0;
+      if (cine) dt *= cine.world;   // a 100-combo cutscene: the fight holds still while it plays
       dt *= slowK * (nowMs < slowUntil ? 0.3 : 1) * (dirT < dirSlowUntil ? dirSlow : 1);
       const stopped = nowMs < stopUntil;
       const adt = stopped ? 0 : dt * (finishing ? 0.55 : 1);
@@ -881,6 +883,7 @@ window.SuperScene = (() => {
       atmosphere(t, pxK, snap && snap.chaos && snap.chaos.fog ? 0.8 : 0);
       floorMat.uniforms.uCam.value.copy(camera.position);
       hemi.intensity = 0.5 + (mctx.skyFlash || 0) * 1.6;
+      if (cine) cine.frame(rdt);
       composer.render();
       if (opts.onFrame) opts.onFrame();
     }
@@ -924,8 +927,24 @@ window.SuperScene = (() => {
       bloom.dispose(); if (composer.dispose) composer.dispose();
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     }
+    // the 100-combo cutscenes (js/app/combat/cine/cine.js): the fight holds still, the cutscene moves the camera,
+    // Art's bot and the boss, and draws its effects just before each frame
+    let cine = null;
+    function cineCtx() {
+      const art = bots && bots.art;
+      const g = model && model.group;
+      return {
+        THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, reduce: motionOff, expand: false, mode: 'sb',
+        quality: () => (aq ? aq.state().scale : 1),
+        begin: h => { cine = h; }, end: () => { cine = null; },
+        boss: { group: g || null, height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
+        caster: { group: art ? art.group : null, bot: art, pos: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), place: () => {} },
+        allies: [],
+        audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,
+      };
+    }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
-    return { cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
+    return { cineCtx, cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
   }
 
   return { mount };

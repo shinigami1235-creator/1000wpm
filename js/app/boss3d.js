@@ -89,6 +89,7 @@ window.BossScene = (() => {
       director: () => impl && impl.director && impl.director(),
       dbg: () => impl && impl.dbg(),
       aq: () => impl && impl.aq(),   // tests: the scene, camera, renderer and the dress
+      cineCtx: () => impl && impl.cineCtx(),   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
       raidInfo: () => impl && impl.raidInfo(),
       // with no scene (WebGL off or still loading) the release lands at once
       release: (tier, power, onLand) => { if (impl && impl.live()) impl.release(tier, power, onLand); else if (onLand) onLand(null, null); },
@@ -3099,7 +3100,9 @@ window.BossScene = (() => {
       if (aq && !paused && visible && !document.hidden) aq.frame(performance.now());
       const t = nowS();
       let dt = Math.min(0.05, t - last); last = t;
+      const cdt = dt;   // a 100-combo cutscene runs on real time while the fight holds still
       if (paused) dt = 0;
+      if (cine) dt *= cine.world;
       if (!visible || document.hidden) return;
       // hit-stop slows everything but the shared clock for a few frames
       const pnow = performance.now();
@@ -3197,6 +3200,7 @@ window.BossScene = (() => {
         flight.update(t, adt, { boss: root.position, aim, spin: orbit.w, lag: orbit.lag, calm: calm && !orbit.sw && !fk, form: fk > 0 ? { at: foAt.copy(homePos[RAID]).setY(0), toward: root.position, k: fk } : null,
           threat: sl && !sl.cut ? { id: sl.id, kind: sl.kind, h: sl.h, blocked: !!sl.blocked } : null,
           side: sx ? { id: sx.id, k: sx.side, kind: sx.kind, h: sx.h, at: sx.at, outcome: sx.outcome } : null }, raidPos);
+        if (cine) for (const [i, v] of cineAt) raidPos[i].copy(v);
         youRing.position.set(raidPos[RAID].x, 0.04, raidPos[RAID].z);
       }
       opsTick(t, adt);
@@ -3624,6 +3628,7 @@ window.BossScene = (() => {
                 P2(raidPos[0], 'm0'), P2(raidPos[3], 'fl1'), P2(raidPos[7], 'fl2')] });
       }
       if (fx) fx.update(adt);
+      if (cine) cine.frame(cdt);
       renderer.info.reset();
       composer.render();
       lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
@@ -3701,6 +3706,34 @@ window.BossScene = (() => {
     }
     // tests only: hold every animation still so a capture shows one exact moment
     let paused = false;
+    // the 100-combo cutscenes (js/app/combat/cine/cine.js): the fight holds still, the cutscene moves the camera,
+    // the raid's bots (cineAt: slot -> where it stands) and the boss's pose, and draws its effects before each frame
+    let cine = null;
+    const cineAt = new Map();
+    function cineCtx() {
+      const you = crew.find(c => c.id === 'you');
+      const slots = [];
+      for (let i = 0; i < Math.min(ONSCREEN, SHOWN); i++) if (!(flight && flight.isDown(i))) slots.push(i);
+      const botAt = i => { const c = crew.find(x => x.slot === i); return c ? c.op : null; };
+      const unit = i => { const op = botAt(i); return { slot: i, bot: op, group: op ? op.group : null, pos: out => out.copy(raidPos[i]), place: v => { if (v) cineAt.set(i, v.clone()); else cineAt.delete(i); } }; };
+      return {
+        THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, calm, reduce, expand: true, mode: 'wb',
+        quality: () => (aq ? aq.state().scale : 1),
+        begin: h => { cine = h; cineAt.clear(); },
+        end: () => { cine = null; cineAt.clear(); },
+        boss: { group: root, height: bossH(), bones: kit ? kit.bones : null,
+          pos: out => out.copy(anchorCore), top: out => out.copy(anchorHead), base: out => out.set(root.position.x, 0, root.position.z),
+          pose: list => { if (kit) kit.mix(list); }, react },
+        caster: unit(RAID),
+        allies: slots.map(unit),
+        // the raid steps out from under the boss for the cutscene (it stands right in its reach), and what was
+        // in flight when the fight froze (shots, sparks, lightning) is put away
+        stage: true,
+        quiet: () => { if (kit && kit.arcs) kit.arcs.tick(99); },
+        hide: [sparks, boltMesh, youRing, ...squadRings, ...scene.children.filter(o => o.isLine || o.isLineSegments)],
+        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => BossAudio.duck(k, s2) } : null,
+      };
+    }
     function pause(on) { paused = !!on; }
     function info() { return { phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
 
@@ -3708,7 +3741,7 @@ window.BossScene = (() => {
     applyPal(1);
     // for tests: where the raid's bots are, the target zone's centre, who is down
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
-    return { eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
+    return { cineCtx, eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
       dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }
