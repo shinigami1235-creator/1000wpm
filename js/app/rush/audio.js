@@ -115,7 +115,10 @@ window.RushAudio = (() => {
   // levels set from offline renders (renderTitan): the loudest peak about -4 dBFS, the charges about 3 dB
   // under the strikes, the quiet magic and wire sounds lifted to sit with the rest
   const TLEVEL = { siegeSlam: 0.9, quake: 0.8, throneShock: 0.6, pound: 0.5, titanBoom: 0.58, crush: 0.7, titanRoar: 0.9, clang: 0.75, cleave: 0.55,
-    wireLash: 1.3, decreeCast: 1.3, compile: 1.2, titanFall: 1.2, overload: 1.1, rise: 1.0, bladeSweep: 1.0 };
+    wireLash: 1.3, decreeCast: 1.3, compile: 1.2, titanFall: 1.2, overload: 1.1, rise: 1.0, bladeSweep: 1.0,
+    // the bosses' movement (brawl.js): steps and whooshes about -14 to -18 dBFS, under the blows; the shots about -10
+    hopUp: 1.9, orbitPing: 2.0, dodge: 2.2, glitchStep: 2.0, whirl: 1.7, scuttle: 1.5, boardSwing: 1.6, glide: 1.2, blink: 1.2,
+    rings: 1.6, penStroke: 2.0, blockVolley: 2.2 };
   const CHARGE_K = 0.72;
   function tkit(c) {
     const nb = {};

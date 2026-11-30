@@ -1312,6 +1312,7 @@ window.RushScene = (() => {
         if (dying < 0) fig.root.rotation.z = -dodge * 0.06;
         }
         // the figure moves after its place for this frame is set, so a titan's feet can hold their spots on the floor
+        pose.guard = brawl && dying < 0 ? BP.guard || 0 : 0;
         if (dying < 0 || fig.P.T) fig.anim(at, adt, pose, dt);
         if (fig.P.set) fig.P.set.update(at, adt, fig.root.position);
         // edges: red through a wind-up, blue while frozen, brighter on a hit

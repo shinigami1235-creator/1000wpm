@@ -158,6 +158,7 @@ window.RushTitans = (() => {
     // the gesture for each signature throw
     const SIGP = { siege: ['hookWind', 'hookStrike'], warden: ['bashWind', 'bashStrike'], colossus: ['lashWind', 'lashStrike'], king: ['decreeWind', 'decreeStrike'], half: ['lashWind', 'lashStrike'], brute: ['pistonWind', 'pistonStrike'] };
     let beamT = 0, steamK = 1;
+    const GUARD = { siege: 'hookWind', warden: 'bashWind', colossus: 'beamWind', king: 'crushWind', half: 'crashWind', brute: 'pistonWind' };
 
     // ---------- state ----------
     let mode = 'idle', atk = null, atkId = '', strikeT = -1, landed = false, hitDone = false, windMs = 1, windK = 0;
@@ -526,6 +527,8 @@ window.RushTitans = (() => {
         } else if (roarT >= 0) { roarT += dt; L.push(['roar', Math.sin(clamp(roarT / 1.5, 0, 1) * Math.PI) * 0.9]); if (roarT > 1.5) roarT = -1; }
         mover.position.z = lungeV.z / scaleOf(); mover.position.y *= 0.8;
       }
+      // a guard (RushBrawl): an arm comes across to take your bot's cut
+      if (s.guard > 0.02 && (mode === 'idle' || mode === 'strike') && GUARD[id]) L.push([GUARD[id], s.guard * 0.6]);
       if (s.stun && mode !== 'die') L.push(['reel', 0.45]);
       if (s.reel > 0.01 && mode !== 'die') L.push(['reel', s.reel]);
       kit.mix(L);
