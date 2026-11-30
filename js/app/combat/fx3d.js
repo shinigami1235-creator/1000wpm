@@ -534,14 +534,14 @@ Combat.FX = (() => {
         burst(at, Math.round(8 + 12 * s), 12 * s, EMBER, 0.28, 0.9, G.ember, { drag: 1.2, grav: 9, up: 0.5 });
       }
       smoke(at, Math.round(3 + 4 * s), col, 2.2 * s, 1.1 + 0.4 * s, { speed: 2.5 * s, spread: 0.6 * s, alpha: 0.42 });
-      const floor = o2.floor || at.y < 3.5;
-      if (!floor) shock(at, col, 0.6 * s, 6 * s, 0.38 + 0.1 * s, 0.18 * s);
-      if (big && !floor) shock(at, WHITE, 0.4 * s, Math.min(14, 7 * s), 0.5, 0.08 * s, null, 0.7);
+      const floor = o2.floor || at.y < 3.5, rings = !o2.noRing;
+      if (!floor && rings) shock(at, col, 0.6 * s, 6 * s, 0.38 + 0.1 * s, 0.18 * s);
+      if (big && !floor && rings) shock(at, WHITE, 0.4 * s, Math.min(14, 7 * s), 0.5, 0.08 * s, null, 0.7);
       light(at, col, Math.min(2.4, 0.5 + 0.6 * s), 0.3 + 0.12 * s);
       if (floor) {
         h4.set(at.x, 0.05, at.z);
         decal(h4, col, 6 * s, 1.1 + 0.4 * s, 0.7);
-        shock(h4, col, 0.8 * s, Math.min(10, 5.5 * s), 0.5, 0.2 * s, UP, 1.1);
+        if (rings) shock(h4, col, 0.8 * s, Math.min(10, 5.5 * s), 0.5, 0.2 * s, UP, 1.1);
         if (!reduce) smoke(h4, Math.round(4 + 3 * s), C('#9a958c'), 2.4 * s, 1.3, { flat: true, speed: 4 * s, alpha: 0.38, tint: 0.15 });
       }
       juice('shake', (o2.shake == null ? 0.12 + 0.14 * s : o2.shake));
@@ -1308,27 +1308,47 @@ Combat.FX = (() => {
       };
     };
 
-    // safe mode: a hex dome snaps shut around you
-    SP['safe-mode'] = (e, cs) => {
-      const col = C('#7dffc4');
+    // Safe mode (30 Nov 2026): a wall of hex plates flies together in front of you, facing the target, locks with a
+    // flash that runs across it, holds a beat and folds into the ward round you. A shield, not a ring.
+    SP['safe-mode'] = (e, cs, tg) => {
+      const col = C('#7dffc4'), hi = C('#eafff6');
       sigil(cs, col, 0.3, 2.2);
       P(cs, 'pos', t1);
-      burst(t1, 40, 7, col, 0.35, 0.7, G.hex, { drag: 2 });
-      light(t1, col, 0.7, 0.45);
-      e.sh = shell(); e.sh.m.material.uniforms.uCol.value.copy(col); e.sh.m.material.uniforms.uHex.value = 1;
+      burst(t1, 24, 5, col, 0.35, 0.6, G.hex, { drag: 2 });
+      light(t1, col, 0.8, 0.45);
+      const R = 0.46, cells = [];
+      // a wide wall: three rows of seven plates
+      for (let r = -1; r <= 1; r++) for (let q = -3; q <= 3; q++) {
+        if (r && q === 3) continue;
+        cells.push({ x: Math.sqrt(3) * R * 1.05 * (q + (r ? 0.5 : 0)), y: 1.5 * R * 1.05 * r, d: 0.03 * (Math.abs(q) + Math.abs(r)) + rnd(0, 0.04),
+          from: new V(rnd(-1, 1), rnd(-0.4, 1), rnd(0.3, 1)).multiplyScalar(rnd(2.5, 4)) });
+      }
+      e.c = new V(); e.n = new V(); e.r = new V(); e.u = new V(); e.w = new V();
+      const LOCK = 0.36;
       e.update = () => {
-        P(cs, 'pos', t1);
-        const g = backOut(e.t / 0.3), k = e.t < 0.3 ? 1 : Math.max(0, 1 - (e.t - 0.3) / 0.6);
-        e.sh.m.position.copy(t1); e.sh.m.scale.setScalar(Math.max(0.01, 2.6 * g));
-        e.sh.m.material.uniforms.uAmt.value = 0.85 * k * k;
-        // a bright band sweeps up the dome as it closes
-        const y = ease(e.t / 0.45);
-        if (y < 1) { const a = Math.acos(clamp(1 - 2 * y, -1, 1)); circle(t2.copy(t1).setY(t1.y - Math.cos(a) * 2.6 * g), UP, Math.sin(a) * 2.6 * g + 0.05, 0.08, WHITE, 1.6 * (1 - y), 32); }
-        circle(t2.copy(t1).setY(0.1), UP, 2.8 * (2 - ease(e.t / 0.4)), 0.12, col, 1.5 * Math.max(0, 1 - e.t / 0.6), 32);
-        if (k <= 0) { freeShell(e.sh); e.sh = null; return false; }
+        P(cs, 'pos', e.c);
+        if (tg) { P(tg, 'pos', t2); e.n.subVectors(t2, e.c); e.n.y = 0; } else e.n.set(0, 0, -1);
+        if (e.n.lengthSq() < 1e-4) e.n.set(0, 0, -1);
+        e.n.normalize(); e.r.copy(UP).cross(e.n).normalize(); e.u.copy(e.n).cross(e.r).normalize().multiplyScalar(-1);
+        const fold = e.t > 1.05 ? (e.t - 1.05) / 0.3 : 0;
+        if (fold >= 1) return false;
+        e.w.copy(e.c).addScaledVector(e.n, 1.6).addScaledVector(UP, 0.2);   // the wall's centre
+        const flash = e.t > LOCK && e.t < LOCK + 0.25 ? (e.t - LOCK) / 0.25 : -1;
+        for (const c of cells) {
+          const g = clamp((e.t - c.d) / 0.22, 0, 1); if (g <= 0) continue;
+          const eg = ease(g), bend = c.x * c.x * 0.07;
+          t4.copy(e.w).addScaledVector(e.r, c.x).addScaledVector(UP, c.y).addScaledVector(e.n, -bend);
+          if (eg < 1) t4.addScaledVector(e.r, c.from.x * (1 - eg)).addScaledVector(UP, c.from.y * (1 - eg)).addScaledVector(e.n, c.from.z * (1 - eg));
+          if (fold) t4.lerp(e.c, ease(fold));
+          const lit = flash >= 0 ? Math.max(0, 1 - Math.abs((c.x + 2.6) / 5.2 - flash) * 4) : 0;
+          const k = (1 - fold) * (e.t < LOCK ? 0.7 : 1);
+          circle(t4, e.n, R * (1 - fold * 0.7), 0.055, lit > 0.2 ? hi : col, (1.4 + 1.6 * lit) * k, 6, Math.PI / 6);
+          circle(t4, e.n, R * 0.6, 0.03, hi, (0.45 + lit) * k, 6, Math.PI / 6);
+          if (g < 1) spawn(t4, _pv.set(0, 0, 0), hi, 0.25, 0.12, G.dot);
+        }
+        if (flash >= 0 && flash < 0.1 && !e.locked) { e.locked = true; flare(e.w, hi, 4, 0.18, 1.2); light(e.w, col, 1, 0.3); burst(e.w, 20, 5, col, 0.3, 0.5, G.hex, { drag: 3 }); }
         return true;
       };
-      e.cleanup = () => { if (e.sh) freeShell(e.sh); };
       aura('ward', true, { caster: cs });
     };
 
@@ -1415,12 +1435,11 @@ Combat.FX = (() => {
         if (e.t < end + 0.4) readout('rain', ro, t5.copy(t1), col, e.t > end ? 1 - (e.t - end) / 0.4 : Math.min(1, e.t / 0.3), 0, 1);
         const open = ease(e.t / 0.35), close = e.t > end ? 1 - (e.t - end) / 0.4 : 1;
         const on = e.t > 0.15 && e.t < end;
-        // the portal the rain falls from
+        // the cloud of code the rain falls from: a flat drift of glyphs over you, lit from inside
         if (close > 0) {
           t2.set(t1.x, t1.y + 4.6, t1.z);
-          circle(t2, UP, 2.3 * open, 0.1, col, 1.4 * close, 36, e.t);
-          circle(t2, UP, 1.9 * open, 0.05, hi, 1.1 * close, 36, -e.t * 1.5, 0.7);
-          if (Math.random() < 0.5) { const a = rnd(0, 6.28); spawn(t3.set(t2.x + Math.cos(a) * 2.2 * open, t2.y, t2.z + Math.sin(a) * 2.2 * open), _pv.set(0, 0.4, 0), col, 0.55, 0.35, Math.random() < 0.5 ? G.zero : G.one); }
+          for (let k = 0; k < 3; k++) spawn(t3.set(t2.x + rnd(-2.2, 2.2) * open, t2.y + rnd(-0.25, 0.35), t2.z + rnd(-1.2, 1.2) * open), _pv.set(rnd(-0.4, 0.4), 0.1, 0), Math.random() < 0.3 ? hi : col, rnd(0.45, 0.8), 0.35, Math.random() < 0.5 ? G.zero : G.one);
+          flare(t2, col, 3.6 * open, 0.06, 0.45 * close, 0.1);
         }
         for (const c of e.cols) {
           if (on && e.t >= c.next) {
@@ -1430,52 +1449,52 @@ Combat.FX = (() => {
           }
           if (on) seg(t3.set(t1.x + c.x, t1.y + 4.5, t1.z + c.z), t4.set(t1.x + c.x, t1.y - 1.2, t1.z + c.z), 0.05, col, 0.22 + 0.14 * Math.sin(e.t * 13 + c.x));
         }
-        if (on) for (let i = 0; i < 3; i++) {
-          const u = (e.t * 0.9 + i / 3) % 1;
-          circle(t3.set(t1.x, t1.y - 1.2 + u * 4, t1.z), UP, 1.3 * (1 - u * 0.4), 0.06, i % 2 ? hi : col, (1 - u) * 1.4, 24, e.t);
-        }
+        // green crosses rise off you as you mend
+        if (on && Math.random() < 0.5) spawn(t3.set(t1.x + rnd(-0.9, 0.9), t1.y - 1, t1.z + rnd(-0.5, 0.5)), _pv.set(0, rnd(1.5, 2.6), 0), Math.random() < 0.4 ? hi : col, rnd(0.4, 0.65), 0.9, G.plus, { drag: 0.6 });
         if (e.t > 0.6 && !e.healed) {
           e.healed = true;
           flare(t1, col, 4, 0.5, 1.3); light(t1, col, 1.3, 0.8);
           burst(t1, 22, 4, hi, 0.55, 1, G.plus, { drag: 2.2, up: 0.9 });
-          shock(t3.copy(t1).setY(0.1), col, 0.6, 4.5, 0.5, 0.12, UP);
           decal(t1, col, 5, 2, 0);
         }
         return e.t < end + 0.6;
       };
     };
-
+    // Echo pulse (30 Nov 2026): your last eight words come back as a volley. A bar graph of the eight rises over you,
+    // one bar per word, its height that word's damage; each bar fires in turn as a bolt with two ghosts behind it.
     SP['echo-pulse'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#9ff3ff'), hi = C('#f0feff');
-      P(cs, 'pos', e.src = new V());
+      const S = sizeOf(tg) / 6, col = C('#9ff3ff'), hi = C('#f0feff'), deep = C('#2fb8d8');
       sigil(cs, col, 0.4, 1.7);
-      e.rings = [];
-      (e.hits || []).forEach(h => e.rings.push({ at: h.at / 1000 - 0.35, hit: h.at / 1000 }));
+      const hits = e.hits.length ? e.hits : [{ at: 500, power: 20 }];
+      const mx = Math.max(1, ...hits.map(h => h.power)), FLY = 0.3, n = hits.length;
+      e.bars = hits.map((h, i) => ({ h: 0.45 + 1.5 * h.power / mx, go: Math.max(0.05, h.at / 1000 - FLY), i, fired: false }));
+      e.c = new V(); e.r = new V();
+      e.strike = (i, h) => { if (i === n - 1) { P(tg, 'pos', t6); t6.z += 1 * S; impact(t6, col, 0.9 * S, { noRing: true, glyph: G.dot }); } react(tg, 'flinch', h.power); };
       e.update = () => {
         strikes(e);
-        circle(t1.copy(e.src).setY(0.1), UP, 0.5 + e.t * 9, 0.1, col, Math.max(0, 1 - e.t / 0.6) * 1.5, 30);
-        P(tg, 'pos', t2);
-        t3.subVectors(t2, e.src).normalize();
-        for (const r of e.rings) {
-          const u = (e.t - r.at) / (r.hit - r.at);
-          if (u < 0) continue;
-          if (u <= 1) {
-            // a ring and two fainter echoes trailing it
-            for (let j = 0; j < 3; j++) {
-              const uj = u - j * 0.09; if (uj < 0) continue;
-              t4.lerpVectors(e.src, t2, ease(uj));
-              circle(t4, t3, 0.5 + 2 * uj * S, 0.12 - j * 0.03, j ? col : hi, 1.4 / (1 + j * 1.4), 24, uj * 3);
-            }
-          } else { const v = (e.t - r.hit) / 0.45; if (v < 1) circle(t2, t3, 2 * S + v * 6 * S, 0.14, col, 1.4 * (1 - v), 30); }
+        P(cs, 'pos', e.c);
+        t1.subVectors(camera.position, e.c).normalize(); e.r.copy(UP).cross(t1).normalize();
+        for (const b of e.bars) {
+          t2.copy(e.c).addScaledVector(e.r, (b.i - (n - 1) / 2) * 0.44).addScaledVector(UP, 1.1);
+          if (!b.fired && e.t >= b.go) {
+            b.fired = true;
+            const top = t3.copy(t2).addScaledVector(UP, b.h * 0.6).clone();
+            const side = (b.i % 2 ? 1 : -1) * (1 + 0.4 * b.i) * S, arc = (1.5 + (b.i % 3) * 0.9) * Math.max(0.4, S);
+            const aim = out => { P(tg, 'pos', out); out.z += 1 * S; out.x += Math.sin(b.i * 2.3) * 1.4 * S; out.y += Math.cos(b.i * 1.7) * 1.6 * S; return out; };
+            comet(top, aim, FLY, col, 0.9, at => { flare(at, hi, 3 * S, 0.1, 1.2); flare(at, col, 5 * S, 0.2, 0.6); if (!reduce) burst(at, 10, 7 * S, hi, 0.3, 0.4, G.dot, { drag: 3 }); }, { arc, side });
+            comet(top, aim, FLY, deep, 0.6, null, { arc, side, delay: 0.05 });
+            comet(top, aim, FLY, deep, 0.4, null, { arc, side, delay: 0.1 });
+            flare(top, hi, 1.4, 0.12, 1.2);
+          }
+          if (b.fired) continue;
+          const grow = ease((e.t - b.i * 0.025) / 0.2), k = clamp(e.t / 0.12, 0, 1);
+          t3.copy(t2).addScaledVector(UP, b.h * grow);
+          seg(t2, t3, 0.24, col, 0.7 * k, 0.24); seg(t2, t3, 0.06, hi, 0.9 * k, 0.06);
+          // the echo: a fainter twin of the bar, jittering beside it
+          t4.copy(t2).addScaledVector(e.r, 0.1); t5.copy(t3).addScaledVector(e.r, 0.1).addScaledVector(UP, 0.12 * Math.sin(e.t * 22 + b.i));
+          seg(t4, t5, 0.12, deep, 0.45 * k, 0.12);
         }
-        return e.t < (e.rings.length ? e.rings[e.rings.length - 1].hit + 0.6 : 0.7);
-      };
-      e.strike = (i, h) => {
-        P(tg, 'pos', t5); t5.z += 1 * S;
-        flare(t5, col, 4 * S, 0.2); flare(t5, WHITE, 2 * S, 0.08, 1.2);
-        burst(t5, 8, 6, hi, 0.3, 0.4, G.ring, { drag: 3 });
-        if (i === e.hits.length - 1) impact(t5, col, 0.8 * S, { glyph: G.ring }); else light(t5, col, 0.5, 0.18);
-        react(tg, 'flinch', h.power);
+        return e.t < hits[n - 1].at / 1000 + 0.6;
       };
     };
 
@@ -1661,7 +1680,9 @@ Combat.FX = (() => {
       sigil(cs, deep, 0.35, 1.8);
       P(cs, 'pos', t1);
       comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.45, col, 1.6, null, { delay: 0.12, arc: 3, glyph: G.shard });
-      e.shards = Array.from({ length: 12 }, (_, i) => ({ a: (i / 12) * Math.PI * 2, h: rnd(5.5, 9.5) * S, d: rnd(0, 0.35), spin: rnd(0, 6), dir: new V() }));
+      // the cage: ten bars of ice that shoot up round it and lean in over its head (30 Nov 2026)
+      e.shards = Array.from({ length: 10 }, (_, i) => ({ a: (i / 10) * Math.PI * 2 + 0.3, h: rnd(0.85, 0.95), d: 0.02 * i + rnd(0, 0.08), spin: rnd(0, 6), dir: new V() }));
+      e.top = new V();
       // the crust: crystals that grow out of the target's body from where the bolt struck, and a cold
       // shell of ice round it (Gid, 28 Nov 2026: "ice encasing for cryo lock")
       e.crust = Array.from({ length: 14 }, (_, i) => {
@@ -1673,8 +1694,8 @@ Combat.FX = (() => {
         P(tg, 'pos', t1); t1.z += 1.5 * S;
         e.iceAt = e.t;
         // the shell is a big transparent sphere, so a slow device (adaptive quality) keeps only the crust
-        if (slow < 0.5) { e.ice = shell(); e.ice.m.material.uniforms.uCol.value.copy(ICE); e.ice.m.material.uniforms.uHex.value = 0; } else e.ice = { m: null };
-        impact(t1, col, 1.3 * S, { glyph: G.shard, shake: 0.35 });
+        e.ice = { m: null };
+        impact(t1, col, 1.3 * S, { glyph: G.shard, shake: 0.35, noRing: true });
         burst(t1, 50, 9, col, 0.5, 1, G.star, { drag: 1.5 });
         smoke(t1, 8, mist, 3 * S, 2, { speed: 3, alpha: 0.35, tint: 0.8 });
         decal(e.base, deep, 13 * S, hold + 0.6, 0.3, 0.5);
@@ -1714,15 +1735,17 @@ Combat.FX = (() => {
           }
           return tt < end + 1.4;
         }
+        P(tg, 'top', e.top);
         for (const s of e.shards) {
           const g = backOut((tt - s.d) / 0.3);
           if (g <= 0) continue;
-          const r = 5.2 * S;
-          t1.set(e.base.x + Math.cos(s.a) * r, 0, e.base.z + Math.sin(s.a) * r * 0.7);
-          t2.set(e.base.x + Math.cos(s.a) * r * 0.35, s.h, e.base.z + Math.sin(s.a) * r * 0.25);
+          const r = 5.6 * S;
+          t1.set(e.base.x + Math.cos(s.a) * r, 0, e.base.z + Math.sin(s.a) * r * 0.75 + 0.8 * S);
+          t2.set(e.base.x + Math.cos(s.a) * r * 0.12, e.top.y + 2 * S, e.base.z + Math.sin(s.a) * r * 0.1 + 0.8 * S);
           s.dir.subVectors(t2, t1); const len = s.dir.length(); s.dir.divideScalar(len);
           const shimmer = 0.8 + 0.2 * Math.sin(e.t * 9 + s.a * 3);
-          prism(t1, s.dir, len * g, 0.75 * S * (1 - out), deep, col, shimmer * (1 - out), 4, s.spin);
+          prism(t1, s.dir, len * s.h * g, 0.9 * S * (1 - out), deep, col, shimmer * (1 - out), 4, s.spin);
+          if (g > 0.95 && !s.lit) { s.lit = true; t3.copy(t1).addScaledVector(s.dir, len * s.h); flare(t3, col, 3 * S, 0.2, 1); }
         }
         if (Math.random() < 0.6) { t1.set(e.base.x + rnd(-6, 6) * S, rnd(0, 14) * S, e.base.z + rnd(-3, 4) * S); spawn(t1, _pv.set(rnd(-0.5, 0.5), rnd(-0.6, 0.2), rnd(-0.5, 0.5)), col, 0.35 * S, 1.6, G.dot); }
         if (!reduce && Math.random() < dt * 9) { t1.set(e.base.x + rnd(-5, 5) * S, rnd(0, 2) * S, e.base.z + rnd(-3, 3) * S); puff(t1, _pv.set(rnd(-0.6, 0.6), 0.2, rnd(-0.3, 0.6)), mist, rnd(2.5, 4) * S, 1.8, 0.22); }
@@ -1830,88 +1853,121 @@ Combat.FX = (() => {
         return e.t < last + 1.4;
       };
     };
-
-    SP['hyper-thread'] = (e, cs) => {
-      const col = C('#ffb066'), hi = C('#fff1dc');
+    // Hyper thread (30 Nov 2026): a beam. Two threads, orange and white, braid out of you, run to the target and tie on
+    // with a flash; the braid pulls tight and goes, and the overclock stays on you.
+    SP['hyper-thread'] = (e, cs, tg) => {
+      const col = C('#ffb066'), hi = C('#fff1dc'), hot = C('#ff7a2a'), S = sizeOf(tg) / 6;
       sigil(cs, col, 0.3, 2);
-      P(cs, 'pos', t1);
-      flare(t1, col, 9, 0.4);
-      burst(t1, 40, 9, col, 0.4, 0.7, G.dot, { up: 0.6, drag: 2 });
-      burst(t1, 18, 5, hi, 0.3, 0.9, G.ember, { up: 1.5, drag: 1 });
-      light(t1, col, 1.4, 0.5);
+      P(cs, 'pos', t1); flare(t1, col, 5, 0.3); burst(t1, 30, 7, col, 0.35, 0.6, G.dot, { up: 0.6, drag: 2 }); light(t1, col, 1.4, 0.5);
+      e.a = new V(); e.b = new V(); e.p1 = new V(); e.p2 = new V(); e.d = new V(); e.x = new V(); e.y = new V();
+      const N = 44;
       e.update = () => {
-        P(cs, 'pos', t1);
-        const k = 1 - e.t / 0.6; if (k <= 0) return false;
-        const g = ease(e.t / 0.12);
-        t2.copy(t1).setY(0); t3.copy(t1).setY(24 * g);
-        seg(t2, t3, 1.8 * k, col, 0.45 * k);
-        seg(t2, t3, 0.35 * k, WHITE, 1.5 * k);
-        for (let i = 0; i < 4; i++) { const u = (e.t * 2.4 + i / 4) % 1; circle(t4.copy(t1).setY(u * 10), UP, 1.4 - u * 0.6, 0.08, i % 2 ? hi : col, 1.4 * k * (1 - u), 24, e.t * 4); }
-        circle(t4.copy(t1).setY(0.1), UP, 0.5 + e.t * 11, 0.14, col, 1.4 * k, 28);
+        P(cs, 'pos', e.a);
+        if (tg) { P(tg, 'pos', e.b); e.b.z += 1 * S; } else e.b.copy(e.a).add(_pv.set(0, 0, -20));
+        const reach = ease(e.t / 0.24), k = e.t < 0.6 ? 1 : 1 - (e.t - 0.6) / 0.35;
+        if (k <= 0) return false;
+        e.d.subVectors(e.b, e.a); const L = e.d.length(); e.d.divideScalar(L || 1);
+        e.x.copy(Math.abs(e.d.y) > 0.9 ? Z : UP).cross(e.d).normalize(); e.y.copy(e.d).cross(e.x).normalize();
+        const tight = e.t > 0.3 ? ease((e.t - 0.3) / 0.3) : 0, R0 = Math.max(0.5, 1.1 * S);
+        for (let st = 0; st < 2; st++) {
+          const c0 = st ? hi : col;
+          for (let i = 0; i < N * reach - 1; i++) {
+            const s = i / N, s1 = (i + 1) / N;
+            const r0 = R0 * Math.sin(Math.PI * s) * (1 - 0.8 * tight) + 0.1, r1 = R0 * Math.sin(Math.PI * s1) * (1 - 0.8 * tight) + 0.1;
+            const f0 = s * 20 - e.t * 16 + st * Math.PI, f1 = s1 * 20 - e.t * 16 + st * Math.PI;
+            e.p1.copy(e.a).addScaledVector(e.d, L * s).addScaledVector(e.x, Math.cos(f0) * r0).addScaledVector(e.y, Math.sin(f0) * r0);
+            e.p2.copy(e.a).addScaledVector(e.d, L * s1).addScaledVector(e.x, Math.cos(f1) * r1).addScaledVector(e.y, Math.sin(f1) * r1);
+            seg(e.p1, e.p2, 0.17, c0, 1.5 * k);
+          }
+        }
+        // the beam's core and its glow
+        t5.copy(e.a).addScaledVector(e.d, L * reach);
+        seg(e.a, t5, 0.9 * (0.4 + tight), hot, 0.2 * k); seg(e.a, t5, 0.12, hi, 1.2 * k * (0.4 + tight));
+        if (reach < 1) flare(t5, col, 2.5, 0.05, 1.2, 0.1);
+        else if (!e.tied) {
+          e.tied = true;
+          flare(e.b, hi, 4 * S, 0.2, 1.3); flare(e.b, col, 8 * S, 0.35, 0.8);
+          burst(e.b, 30, 10 * S, col, 0.4, 0.6, G.ember, { drag: 2 }); light(e.b, col, 1.4, 0.3);
+          react(tg, 'flash', 0); juice('shake', 0.2);
+        }
         return true;
       };
       aura('hyper', true, { caster: cs, ms: (e.effect && e.effect.ms) || 8000 });
     };
-
+    // Packet storm (30 Nov 2026): a swarm. The packets pour out of you in a stream, buzz over the target in a cloud
+    // that never settles into a circle, and dive in one at a time; the last one lands hardest.
     SP['packet-storm'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#3ee6ff'), hi = C('#e6fdff');
+      const S = sizeOf(tg) / 6, col = C('#3ee6ff'), hi = C('#e6fdff'), deep = C('#1690b8');
       P(cs, 'pos', e.src = new V());
       sigil(cs, col, 0.5, 1.8);
       const n = Math.max(1, e.hits.length);
-      e.pk = Array.from({ length: n }, (_, i) => ({ a: (i / n) * Math.PI * 2, out: i * 0.035, dive: -1, pos: new V(), prev: new V(), trail: [new V(), new V(), new V(), new V()], done: false, y: rnd(-2, 3) }));
+      e.pk = Array.from({ length: n }, (_, i) => ({ i, out: i * 0.035, dive: -1, pos: new V(), prev: new V(), from: null, done: false,
+        f: [rnd(1.6, 3.4), rnd(2.4, 4.4), rnd(1.4, 3)], p: [rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)], r: rnd(0.45, 1), trail: [new V(), new V(), new V(), new V(), new V()] }));
+      e.sc = new V();
       e.strike = i => { const p = e.pk[i]; if (!p) return; p.dive = e.t; p.from = p.pos.clone(); };
       e.update = () => {
         strikes(e);
         P(tg, 'pos', t1);
+        // the swarm's centre hangs over the target's shoulder and wanders
+        e.sc.copy(t1).add(_pv.set(Math.sin(e.t * 1.3) * 2 * S, 3.2 * S + Math.sin(e.t * 2.1) * 1.2 * S, 2.2 * S));
         let alive = 0;
         for (const p of e.pk) {
           if (p.done) continue;
           alive++;
           p.prev.copy(p.pos);
-          const R = 7.5 * S;
-          const orbit = t2.set(t1.x + Math.cos(p.a + e.t * 3.2) * R, t1.y + p.y * S + Math.sin(e.t * 4 + p.a) * S, t1.z + Math.sin(p.a + e.t * 3.2) * R * 0.55);
+          // a buzzing cloud: three sines per packet make a squashed blob, not an orbit
+          t2.set(Math.sin(e.t * p.f[0] + p.p[0]) * 6.5 * S, Math.sin(e.t * p.f[1] + p.p[1]) * 3 * S, Math.sin(e.t * p.f[2] + p.p[2]) * 2.6 * S).multiplyScalar(p.r).add(e.sc);
           if (p.dive >= 0) {
-            const u = (e.t - p.dive) / 0.09;
+            const u = (e.t - p.dive) / 0.1;
             p.pos.lerpVectors(p.from, t1, easeIn(u));
             if (u >= 1) {
               p.done = true;
               t3.copy(t1).add(_pv.set(rnd(-1, 1) * S, rnd(-1, 1) * S, 1.2 * S));
               burst(t3, 10, 8, hi, 0.35, 0.4, G.box, { drag: 3 }); flare(t3, col, 3.5 * S, 0.14); flare(t3, WHITE, 1.6 * S, 0.06, 1.2);
-              if (alive === 1) impact(t3, col, 1.1 * S, { glyph: G.box }); else if ((e.k & 3) === 0) light(t3, col, 0.5, 0.12);
-              react(tg, 'flinch', 9); continue;
+              if (alive === 1) impact(t3, col, 1.2 * S, { glyph: G.box, noRing: true }); else if ((e.k & 3) === 0) light(t3, col, 0.5, 0.12);
+              react(tg, 'flinch', 9);
+              continue;
             }
           } else {
             const u = clamp((e.t - p.out) / 0.6, 0, 1);
-            t3.lerpVectors(e.src, orbit, ease(u));
-            t3.y += Math.sin(u * Math.PI) * 4;
-            p.pos.copy(t3);
+            if (u <= 0) { p.pos.copy(e.src); continue; }
+            p.pos.lerpVectors(e.src, t2, ease(u));
+            p.pos.y += Math.sin(u * Math.PI) * 3 * S;
+            p.pos.addScaledVector(_pv.set(1, 0, 0), Math.sin(u * Math.PI) * (p.i % 2 ? 1 : -1) * 2.5 * S);
           }
-          // the packet: a lit box pointing where it's going, with a trail of its last positions
+          // the packet: a lit box pointing where it's going, with a trail of its last places
           t4.subVectors(p.pos, p.prev); const sp = t4.length();
           if (sp > 1e-4) t4.divideScalar(sp); else t4.set(0, 0, 1);
-          t5.copy(p.pos).addScaledVector(t4, -0.35 * S); t6.copy(p.pos).addScaledVector(t4, 0.35 * S);
-          seg(t5, t6, 0.5 * S, col, 0.9, 0.5 * S); seg(t5, t6, 0.22 * S, hi, 1.5, 0.22 * S);
+          t5.copy(p.pos).addScaledVector(t4, -0.32 * S); t6.copy(p.pos).addScaledVector(t4, 0.32 * S);
+          seg(t5, t6, 0.5 * S, col, 0.95, 0.5 * S); seg(t5, t6, 0.22 * S, hi, 1.5, 0.22 * S);
           const tr = p.trail; tr.unshift(tr.pop().copy(p.pos));
-          for (let j = 0; j < tr.length - 1; j++) if (tr[j + 1].lengthSq()) seg(tr[j], tr[j + 1], 0.16 * S * (1 - j / 4), col, 0.9 * (1 - j / 4));
+          for (let j = 0; j < tr.length - 1; j++) if (tr[j + 1].lengthSq()) seg(tr[j], tr[j + 1], 0.14 * S * (1 - j / 5), deep, 0.9 * (1 - j / 5));
         }
         return alive > 0 && e.t < 6;
       };
     };
-
+    // Neon nova (30 Nov 2026): a burst. Light is pulled into a point in front of the target, then neon blades shoot out
+    // of it in every direction, long and short, and fly off, leaving embers. No rings.
     SP['neon-nova'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#ff4fd8'), hi = C('#ffd6f6');
+      const S = sizeOf(tg) / 6, col = C('#ff4fd8'), hi = C('#ffd6f6'), deep = C('#a01e86');
       sigil(cs, col, 0.4, 1.8);
       P(cs, 'pos', t1);
       comet(t1, out => { P(tg, 'pos', out); out.z += 1 * S; return out; }, 0.28, col, 1.3, at => { flare(at, hi, 5 * S, 0.12, 1.2); burst(at, 16, 6 * S, col, 0.35, 0.4, G.star, { drag: 3 }); }, { arc: 2.2, glyph: G.star });
       e.strike = (i, h) => {
         P(tg, 'pos', t1); t1.z += 1 * S;
-        e.boom = e.t; e.sh = shell(); e.at = t1.clone();
-        e.sh.m.material.uniforms.uCol.value.copy(col); e.sh.m.material.uniforms.uHex.value = 0;
-        burst(t1, 80, 22 * S, col, 0.5, 0.9, G.star, { drag: 1.4 });
-        burst(t1, 40, 14 * S, hi, 0.4, 0.7, G.dot, { drag: 1.8 });
-        impact(t1, col, 1.7 * S, { shake: 0.7 });
-        smoke(t1, 10, col, 4 * S, 2, { speed: 8 * S, alpha: 0.35, spread: 2 * S });
-        P(tg, 'base', t2); decal(t2, col, 22 * S, 1.6, 0.9, 0.4);
+        e.boom = e.t; e.at = t1.clone();
+        t2.subVectors(camera.position, t1).normalize(); _u.copy(UP).cross(t2).normalize(); _v.copy(t2).cross(_u).normalize();
+        e.blades = Array.from({ length: 18 }, (_, k) => {
+          const a = k / 18 * Math.PI * 2 + rnd(-0.1, 0.1);
+          const d = new V().copy(_u).multiplyScalar(Math.cos(a)).addScaledVector(_v, Math.sin(a)).addScaledVector(t2, rnd(-0.35, 0.5)).normalize();
+          return { d, len: (k % 3 === 0 ? 17 : k % 3 === 1 ? 11 : 7) * S * rnd(0.85, 1.15), w: (k % 3 === 0 ? 0.75 : 0.5) * S, c: k % 2 ? hi : col };
+        });
+        bigFlash(t1, col, 8 * S, 0.9);
+        burst(t1, 70, 22 * S, col, 0.5, 0.9, G.star, { drag: 1.4 });
+        burst(t1, 40, 12 * S, EMBER, 0.35, 1.2, G.ember, { drag: 1, grav: 6 });
+        impact(t1, col, 1.6 * S, { shake: 0.7, noRing: true });
+        smoke(t1, 10, deep, 4 * S, 2, { speed: 8 * S, alpha: 0.35, spread: 2 * S });
+        P(tg, 'base', t3); decal(t3, col, 16 * S, 1.6, 0.9, 0.4);
         react(tg, 'stagger', h.power);
         juice('stop', 90);
       };
@@ -1919,83 +1975,74 @@ Combat.FX = (() => {
         strikes(e);
         P(tg, 'pos', t1); t1.z += 1 * S;
         if (e.boom === undefined) {
-          // the charge: streaks and sparks pulled into the core, a ring closing on it
+          // the charge: streaks and sparks pulled into the point, which swells
           const g = clamp(e.t / 0.48, 0, 1);
           for (let k = 0; k < 4; k++) {
             t2.copy(t1).add(_pv.set(rnd(-1, 1), rnd(-1, 1), rnd(-0.4, 1)).normalize().multiplyScalar(10 * S));
             spawn(t2, _pv.subVectors(t1, t2).multiplyScalar(2.2), Math.random() < 0.3 ? hi : col, 0.45 * S, 0.45, G.dot);
           }
-          if (!reduce) for (let k = 0; k < 6; k++) {
+          if (!reduce) for (let k = 0; k < 8; k++) {
             t2.set(rnd(-1, 1), rnd(-1, 1), rnd(-0.3, 1)).normalize();
-            const r0 = (12 - 9 * g) * S * rnd(0.7, 1);
-            t3.copy(t1).addScaledVector(t2, r0); t4.copy(t1).addScaledVector(t2, r0 * 0.6);
-            seg(t3, t4, 0.1 * S, k % 2 ? hi : col, 1.2 * g);
+            const r0 = (12 - 10 * g) * S * rnd(0.7, 1);
+            seg(t3.copy(t1).addScaledVector(t2, r0), t4.copy(t1).addScaledVector(t2, r0 * 0.55), 0.12 * S, k % 2 ? hi : col, 1.3 * g);
           }
-          circle(t1, t2.subVectors(camera.position, t1).normalize(), (9 - 7 * g) * S, 0.12 * S, col, 1.3 * g, 36, e.t * 3);
-          flare(t1, col, (2 + e.t * 12) * S, 0.08, 0.7);
+          flare(t1, col, (2 + e.t * 12) * S, 0.08, 0.8);
           return true;
         }
-        const u = (e.t - e.boom) / 0.8;
-        if (u >= 1) { if (e.sh) { freeShell(e.sh); e.sh = null; } return e.t - e.boom < 1.4; }
-        e.sh.m.position.copy(e.at); e.sh.m.scale.setScalar((1 + ease(u) * 13) * S);
-        e.sh.m.material.uniforms.uAmt.value = (1 - u) * (1 - u) * 1.2;
-        circle(t3.copy(e.at).setY(0.12), UP, (1 + ease(u) * 20) * S, 0.35 * S, col, 1.6 * (1 - u), 40);
-        circle(e.at, t4.subVectors(camera.position, e.at).normalize(), (1 + ease(u) * 15) * S, 0.25 * S, hi, 1.2 * (1 - u), 40, u);
-        // radial streaks thrown out in the first instant
-        if (u < 0.25) for (let i = 0; i < 16; i++) {
-          const a = i / 16 * Math.PI * 2 + 0.3;
-          _u.copy(UP).cross(t4).normalize(); _v.copy(t4).cross(_u).normalize();
-          t5.copy(e.at).addScaledVector(_u, Math.cos(a)).addScaledVector(_v, Math.sin(a));
-          t6.subVectors(t5, e.at);
-          seg(t5.copy(e.at).addScaledVector(t6, (2 + u * 40) * S), t7.copy(e.at).addScaledVector(t6, (5 + u * 60) * S), 0.2 * S, i % 2 ? hi : col, 1.6 * (1 - u * 4));
+        const u = (e.t - e.boom) / 0.75;
+        if (u >= 1) return e.t - e.boom < 1.4;
+        for (const b of e.blades) {
+          // each blade shoots out to its length, then its base lets go and it flies off
+          const tip = b.len * ease(Math.min(1, u * 3.5)) + u * 6 * S, base = b.len * Math.max(0, (u - 0.2) / 0.8) * 1.1;
+          t3.copy(e.at).addScaledVector(b.d, base + 0.4 * S); t5.copy(e.at).addScaledVector(b.d, tip);
+          t4.lerpVectors(t3, t5, 0.45);
+          const k = 1.6 * (1 - u);
+          seg(t3, t4, b.w, col, 0.6 * k); seg(t4, t5, b.w * 0.45, b.c, 0.6 * k);
+          seg(t3, t5, b.w * 0.16, hi, 0.9 * k);
         }
+        if (u < 0.3) flare(e.at, hi, (4 + 10 * u) * S, 0.05, 1.3 * (1 - u / 0.3));
         return true;
       };
-      e.cleanup = () => { if (e.sh) freeShell(e.sh); };
     };
-
+    // System purge (30 Nov 2026): a sweep. A wall of scan light runs across the whole field from left to right, a hard
+    // bright edge with a grid dragging behind it; as it crosses the target the code peels off it.
     SP['system-purge'] = (e, cs, tg) => {
       const S = sizeOf(tg) / 6, col = C('#b6ff5c'), hi = C('#f0ffd9');
-      P(tg, 'top', e.top = new V());
       sigil(cs, col, 0.4, 1.8);
-      e.strike = (i, h) => { react(tg, 'flash', h.power); P(tg, 'pos', t1); t1.z += S; impact(t1, col, 1 * S, { glyph: G.hash, shake: 0.25 }); };
+      e.c = new V(); e.n = new V(); e.r = new V(); e.top = new V(); e.base = new V();
+      const A = 0.25, B = 1.15;   // the sweep runs from A to B seconds and crosses the target halfway, on the hit (0.7)
+      e.strike = (i, h) => {
+        react(tg, 'flash', h.power); P(tg, 'pos', t1); t1.z += S;
+        impact(t1, col, 1 * S, { glyph: G.hash, shake: 0.3, noRing: true });
+        if (!reduce) for (let k = 0; k < 44; k++) {
+          t2.copy(t1).add(_pv.set(rnd(-4, 4), rnd(-6, 6), rnd(-1, 1)).multiplyScalar(S));
+          t3.copy(e.r).multiplyScalar(rnd(3, 8) * S); t3.y += rnd(-1, 3) * S;
+          spawn(t2, t3, Math.random() < 0.3 ? hi : col, 0.6 * S, rnd(0.5, 1.1), [G.hash, G.brace, G.zero, G.one][k % 4], { drag: 1 });
+        }
+      };
       e.update = () => {
         strikes(e);
-        P(tg, 'base', t1); P(cs, 'pos', t2);
-        // the run in: a bright bar across the floor with the grid trailing it, from you to the target
-        const run = e.t / 0.42;
-        if (run < 1.15) {
-          const rk = run < 1 ? 1 : (1.15 - run) / 0.15;
-          t3.subVectors(t1, t2).setY(0); const L = t3.length(); t3.divideScalar(L || 1);
-          t4.set(-t3.z, 0, t3.x);
-          const half2 = 6 * S;
-          for (let g = 0; g < 4; g++) {
-            const f = clamp(ease(Math.min(1, run)) - g * 0.06, 0, 1);
-            t5.copy(t2).addScaledVector(t3, L * f).setY(0.12 + g * 0.02);
-            t6.copy(t5).addScaledVector(t4, -half2 * (1 - g * 0.15)); t7.copy(t5).addScaledVector(t4, half2 * (1 - g * 0.15));
-            seg(t6, t7, (g ? 0.12 : 0.35) * S, g ? col : hi, (g ? 0.9 - g * 0.2 : 1.8) * rk);
-          }
-          for (let g = -3; g <= 3; g++) {
-            t5.copy(t2).addScaledVector(t4, g * 2 * S).setY(0.1);
-            t6.copy(t5).addScaledVector(t3, L * ease(Math.min(1, run)));
-            seg(t5.addScaledVector(t3, L * Math.max(0, ease(Math.min(1, run)) - 0.3)), t6, 0.06 * S, col, 0.6 * rk);
-          }
-          if (!reduce && run < 1) { t5.copy(t2).addScaledVector(t3, L * ease(run)).addScaledVector(t4, rnd(-6, 6) * S).setY(0.2); spawn(t5, _pv.set(0, rnd(2, 5), 0), Math.random() < 0.3 ? hi : col, 0.45 * S, 0.5, Math.random() < 0.5 ? G.hash : G.brace); }
-        }
-        const u = (e.t - 0.38) / 1.1, k = u < 0.85 ? 1 : (1 - u) / 0.15;
+        P(tg, 'pos', e.c); P(tg, 'top', e.top); P(tg, 'base', e.base);
+        e.n.subVectors(camera.position, e.c).setY(0).normalize(); e.r.copy(UP).cross(e.n).normalize();
+        const u = (e.t - A) / (B - A);
         if (u < 0) return true;
-        if (u >= 1) return false;
-        const y = ease(u) * (e.top.y + 4 * S), cz = (t1.z + t2.z) / 2, half = 18 * S;
-        // the scan plane: a faint lit sheet, a hard leading edge and the grid it drags behind it
-        t3.set(0, y, cz); t4.set(0, y + 100, cz);
-        panel(t3, t4, half * 2, 12 * S, col, 0.025 * k);
-        seg(t3.set(-half, y, cz - 6 * S), t4.set(half, y, cz - 6 * S), 0.35 * S, hi, 1.8 * k);
-        seg(t3.set(-half, y, cz + 6 * S), t4.set(half, y, cz + 6 * S), 0.35 * S, hi, 1.8 * k);
-        seg(t3.set(-half, y, cz - 6 * S), t4.set(-half, y, cz + 6 * S), 0.2 * S, col, 1.2 * k);
-        seg(t3.set(half, y, cz - 6 * S), t4.set(half, y, cz + 6 * S), 0.2 * S, col, 1.2 * k);
-        for (let g = -4; g <= 4; g++) seg(t3.set(g * half / 4, y, cz - 6 * S), t4.set(g * half / 4, y, cz + 6 * S), 0.08 * S, col, 0.7 * k);
-        for (let g = 1; g <= 3; g++) seg(t3.set(-half, y - g * 0.9 * S, cz), t4.set(half, y - g * 0.9 * S, cz), 0.07 * S, col, (0.6 - g * 0.15) * k);
-        for (let n = 0; n < 5; n++) { t3.set(rnd(-half, half), y, cz + rnd(-6, 6) * S); spawn(t3, _pv.set(0, rnd(1, 3), 0), Math.random() < 0.3 ? hi : col, 0.5 * S, 0.7, Math.random() < 0.5 ? G.hash : G.brace); }
+        if (u > 1.25) return false;
+        const half = 16 * S, H = e.top.y + 5 * S, x = -half + 2 * half * clamp(u, 0, 1), k = u <= 1 ? 1 : 1 - (u - 1) / 0.25;
+        t1.copy(e.base).setY(0).addScaledVector(e.n, 1.5 * S);
+        t2.copy(t1).addScaledVector(e.r, x); t3.copy(t2).setY(H);
+        // the edge, its foot on the floor, and the grid trailing behind it
+        seg(t2, t3, 0.6 * S, col, 0.45 * k); seg(t2, t3, 0.16 * S, hi, 1.9 * k);
+        seg(t4.copy(t2).addScaledVector(e.n, -7 * S).setY(0.1), t5.copy(t2).addScaledVector(e.n, 5 * S).setY(0.1), 0.22 * S, hi, 1.3 * k);
+        for (let g = 1; g <= 7; g++) { const xx = x - g * 1.5 * S; if (xx < -half) break; t4.copy(t1).addScaledVector(e.r, xx); t5.copy(t4).setY(H); seg(t4, t5, 0.07 * S, col, (0.75 - g * 0.1) * k); }
+        for (let g = 0; g <= 9; g++) {
+          const y = H * g / 9, from = Math.max(-half, x - 10.5 * S);
+          seg(t4.copy(t1).setY(y).addScaledVector(e.r, from), t5.copy(t1).setY(y).addScaledVector(e.r, x), 0.05 * S, col, 0.5 * k);
+        }
+        if (!reduce) for (let m = 0; m < 4; m++) {
+          t4.copy(t2).setY(rnd(0.2, H)); t5.copy(e.r).multiplyScalar(rnd(-3, -1) * S); t5.y += rnd(-0.5, 1.5);
+          spawn(t4, t5, Math.random() < 0.3 ? hi : col, 0.5 * S, 0.6, Math.random() < 0.5 ? G.hash : G.brace, { drag: 1 });
+        }
+        if (u < 1 && Math.random() < 0.4) flare(t4.copy(t2).setY(rnd(1, H)), hi, 2 * S, 0.06, 0.8);
         return true;
       };
     };
@@ -2277,6 +2324,7 @@ Combat.FX = (() => {
       P(cs, 'pos', e.src);
       decal(h0.set(e.src.x, 0.05, e.src.z), tc, 7 * big, 1.2, 0, 0.5);
       light(e.src, tc, 1.2 * big, 0.5);
+      juice('dim', 0.3 * big, 0.5);
       e.update = () => {
         P(cs, 'pos', e.src);
         const u = e.t / 0.55;
@@ -2290,8 +2338,8 @@ Combat.FX = (() => {
         if (first >= 0 && !e.done && e.t >= first) {
           e.done = e.t;
           P(tg, 'pos', e.hit); e.hit.addScaledVector(h1.subVectors(camera.position, e.hit).normalize(), 2 * S);
-          shock(e.hit, WHITE, 1 * S, 9 * S * big, 0.35, 0.08 * S, null, 1.2);
-          light(e.hit, col, 1.6 * big, 0.3);
+          light(e.hit, col, 1.8 * big, 0.35);
+          juice('shake', 0.3 * big); juice('stop', 45);
         }
         if (e.done) {
           const v = (e.t - e.done) / 0.32;
@@ -2494,12 +2542,14 @@ Combat.FX = (() => {
     function readout(name, a, at, col, k, slot, slots) {
       const S = viewScale(at), R = (1.45 + 0.3 * slot) * S;
       _ic.subVectors(camera.position, at).normalize();
-      // the ring, with a brighter arc running round it
-      circle(at, _ic, R, 0.05 * S, col, 0.95 * k, 40, a.t * (slot % 2 ? -0.8 : 0.8));
-      circle(at, _ic, R, 0.09 * S, WHITE, 0.7 * k, 40, a.t * (slot % 2 ? -2.2 : 2.2), 0.18);
+      // the ring, with a brighter arc running round it (a buff's timer; the heal has none)
+      if (name !== 'rain') {
+        circle(at, _ic, R, 0.05 * S, col, 0.95 * k, 40, a.t * (slot % 2 ? -0.8 : 0.8));
+        circle(at, _ic, R, 0.09 * S, WHITE, 0.7 * k, 40, a.t * (slot % 2 ? -2.2 : 2.2), 0.18);
+      }
       // the start: a ring thrown out and a flash; the end: the ring pulled in
       const st = 1 - Math.min(1, a.t / 0.45);
-      if (st > 0) { circle(at, _ic, R * (1 + 1.6 * (1 - st)), 0.12 * S * st, col, 1.8 * st, 40); if (!a.flared) { a.flared = 1; bigFlash(at, col, 3.2 * S, 0.7); } }
+      if (st > 0 && !a.flared) { a.flared = 1; bigFlash(at, col, 3.2 * S, 0.7); }
       if (a.ending) {
         const u = Math.min(1, (a.t - a.ending) / 0.4);
         circle(at, _ic, R * (1 - 0.7 * u), 0.1 * S * (1 - u), WHITE, 1.6 * (1 - u), 40);

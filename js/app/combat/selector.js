@@ -15,16 +15,22 @@ Combat.Selector = (() => {
   // a small line drawing for each special, drawn in its colour and moving a little (css/combat.css)
   const ICON = {
     'data-spike': '<path class="a1" d="M10 40 L16 14 L22 40"/><path class="a2" d="M20 40 L26 6 L32 40"/><path class="a3" d="M30 40 L36 18 L42 40"/><path d="M4 41 H44"/>',
-    'safe-mode': '<path class="a1" d="M24 5 L41 15 V33 L24 43 L7 33 V15 Z"/><path class="a2" d="M24 13 L34 19 V29 L24 35 L14 29 V19 Z"/>',
-    'binary-rain': '<text class="a1" x="9" y="16">1</text><text class="a2" x="21" y="26">0</text><text class="a3" x="33" y="14">1</text><text class="a2" x="13" y="36">0</text><text class="a1" x="29" y="42">1</text>',
-    'echo-pulse': '<circle class="a1" cx="24" cy="24" r="6"/><circle class="a2" cx="24" cy="24" r="12"/><circle class="a3" cx="24" cy="24" r="19"/>',
+    // a wall of three hex plates
+    'safe-mode': '<path class="a1" d="M6 16 L13 12 L20 16 V24 L13 28 L6 24 Z"/><path class="a2" d="M20 16 L27 12 L34 16 V24 L27 28 L20 24 Z"/><path class="a3" d="M13 28 L20 24 L27 28 V36 L20 40 L13 36 Z"/><path class="a1" d="M34 16 L41 12 V20"/>',
+    'binary-rain': '<text class="a1" x="6" y="15">1</text><text class="a2" x="19" y="24">0</text><text class="a3" x="32" y="13">1</text><text class="a2" x="10" y="36">0</text><text class="a1" x="27" y="44">1</text><text class="a3" x="37" y="32">0</text>',
+    // the bar graph of your last words, firing
+    'echo-pulse': '<path class="e1" d="M6 44 V30"/><path class="e2" d="M13 44 V18"/><path class="e3" d="M20 44 V26"/><path class="e4" d="M27 44 V10"/><path class="e5" d="M34 44 V22"/><path class="e6" d="M41 44 V32"/>',
     'cryo-lock': '<path class="a1" d="M24 4 V44 M7 14 L41 34 M7 34 L41 14"/><path class="a2" d="M20 8 L24 12 L28 8 M20 40 L24 36 L28 40 M9 20 L13 18 L11 13 M39 28 L35 30 L37 35 M9 28 L13 30 L11 35 M39 20 L35 18 L37 13"/>',
     'electro-storm': '<path class="a1" d="M10 20 Q10 10 20 11 Q24 4 32 8 Q42 8 40 18 Q44 22 38 24 H12 Q6 23 10 20 Z"/><path class="a2" d="M24 24 L19 33 L25 33 L20 44"/>',
     'glitch-blade': '<path class="a1" d="M8 40 L36 12 L42 6 L40 14 L12 42 Z"/><path class="a2" d="M6 42 L12 36"/><path class="a3" d="M22 30 L30 22 M26 34 L34 26"/>',
-    'packet-storm': '<rect class="a1" x="6" y="8" width="8" height="8"/><rect class="a2" x="34" y="10" width="8" height="8"/><rect class="a3" x="20" y="32" width="8" height="8"/><circle cx="24" cy="24" r="16" stroke-dasharray="3 5"/>',
-    'neon-nova': '<circle class="a1" cx="24" cy="24" r="7"/><path class="a2" d="M24 3 V12 M24 36 V45 M3 24 H12 M36 24 H45 M9 9 L15 15 M33 33 L39 39 M9 39 L15 33 M33 15 L39 9"/>',
-    'hyper-thread': '<path class="a1" d="M8 6 C40 14 8 34 40 42"/><path class="a2" d="M40 6 C8 14 40 34 8 42"/>',
-    'system-purge': '<rect x="6" y="6" width="36" height="36"/><path class="a1" d="M6 24 H42"/>',
+    // a swarm: small packets in a cloud, each with a speed line, heading the same way
+    'packet-storm': '<g class="sw"><rect class="p1" x="25" y="7" width="7" height="7"/><rect class="p2" x="35" y="17" width="8" height="8"/><rect class="p3" x="16" y="18" width="6" height="6"/><rect class="p1" x="27" y="27" width="7" height="7"/><rect class="p2" x="11" y="31" width="5" height="5"/><rect class="p3" x="21" y="38" width="6" height="6"/><path d="M18 10 H22 M28 21 H32 M6 21 H12 M18 31 H23 M2 33 H7 M12 41 H17"/></g>',
+    // a burst of blades, long and short
+    'neon-nova': '<path class="a2" d="M24 1 L26 20 L24 24 L22 20 Z M24 47 L22 28 L24 24 L26 28 Z M1 24 L20 22 L24 24 L20 26 Z M47 24 L28 26 L24 24 L28 22 Z"/><path class="a1" d="M24 24 L37 11 M24 24 L11 37 M24 24 L11 11 M24 24 L37 37"/>',
+    // a braided beam
+    'hyper-thread': '<path class="a1" d="M4 24 C10 12 16 12 22 24 S34 36 44 24"/><path class="a2" d="M4 24 C10 36 16 36 22 24 S34 12 44 24"/><path d="M40 18 L46 24 L40 30"/>',
+    // a sweep: the bright edge and the grid dragging behind it
+    'system-purge': '<path d="M6 8 V40 M12 8 V40 M18 8 V40 M6 16 H26 M6 24 H26 M6 32 H26"/><path class="a1" d="M28 4 V44"/><path class="a2" d="M33 14 L38 14 M33 30 L40 30"/>',
     'void-sphere': '<circle class="a1" cx="24" cy="24" r="8" fill="currentColor"/><ellipse class="a2" cx="24" cy="24" rx="20" ry="7"/>',
     'kernel-panic': '<path class="a1" d="M24 6 L44 40 H4 Z"/><path d="M24 18 V29 M24 33 V35"/>',
     'root-access': '<circle class="a1" cx="16" cy="24" r="8"/><path class="a2" d="M24 24 H44 M38 24 V31 M44 24 V29"/>',
