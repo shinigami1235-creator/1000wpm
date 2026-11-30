@@ -263,7 +263,7 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-cl .bug em { position: absolute; left: 0; bottom: 100%; font: 600 calc(var(--k) * 2.2cqh)/1 var(--f-mono); font-style: normal; color: var(--accent); background: rgba(0,0,0,.85); padding: .3cqh .5cqh; white-space: nowrap; }
 .sb-cl .bug small { position: absolute; left: 0; top: 100%; font: 400 calc(var(--k) * 1.5cqh)/1.3 var(--f-mono); color: var(--ink-2); }
 .sb-cl .fx { color: var(--accent); }
-.sb-arena.finishing .sb-code { opacity: .25; }
+.sb-arena.finishing .sb-code { opacity: 0; transition: opacity .4s; }   /* the Compiler's own screen glitches through the stagger and the phrase (sb-compiler.js) */
 .sb-cl.fixed code { color: var(--accent); opacity: .6; transition: opacity 800ms; }
 .sb-cl.compiled code { color: var(--red); text-decoration: line-through; animation: sb-shk 300ms; }
 @keyframes sb-shk { 25% { transform: translateX(-.6cqh); } 75% { transform: translateX(.6cqh); } }

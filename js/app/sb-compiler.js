@@ -162,24 +162,87 @@ SuperModels.compiler = function (THREE, K, ctx) {
     SP.dark.push(...rings);
   }
 
-  // the screen: dark glass with faint scrolling code at the top, a slow scan, flashes, a panic and a reboot
+  // the crash log the screen shows as it breaks down (30 Nov 2026): kernel panics, hex dumps and stack traces, drawn once
+  const errCv = document.createElement('canvas'); errCv.width = 512; errCv.height = 512;
+  {
+    const c = errCv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 512, 512);
+    const L = ['Segmentation fault (core dumped)', 'panic: runtime error: index out of range', 'FATAL: heap corrupted at 0x7ffd3c', '  at compile (build.js:404)', '  at main (kernel.c:0)',
+      'exit code 139', 'SIGSEGV 0xDEADBEEF', 'stack overflow in eval()', 'ERR_BUFFER_OVERRUN', 'free(): invalid pointer', 'double free or corruption', '*** stack smashing detected ***', 'killed: out of memory'];
+    for (let y = 18, i = 0; y < 512; y += 19, i++) {
+      if (K.srnd() < 0.42) {
+        // a hex dump line
+        let s = '0x' + Math.floor(K.srnd(0, 0xffffff)).toString(16).padStart(6, '0') + '  ';
+        for (let k = 0; k < 8; k++) s += Math.floor(K.srnd(0, 256)).toString(16).padStart(2, '0') + ' ';
+        c.font = '14px monospace'; c.fillStyle = `rgba(255,255,255,${K.srnd(0.35, 0.7).toFixed(2)})`; c.fillText(s, 6, y);
+      } else {
+        const s = L[Math.floor(K.srnd(0, L.length))];
+        c.font = (K.srnd() < 0.3 ? 'bold 17px' : '15px') + ' monospace'; c.fillStyle = `rgba(255,255,255,${K.srnd(0.7, 1).toFixed(2)})`; c.fillText(s, 6 + Math.floor(K.srnd(0, 3)) * 16, y);
+      }
+    }
+  }
+  const errTex = K.own(new THREE.CanvasTexture(errCv)); errTex.wrapS = errTex.wrapT = THREE.RepeatWrapping;
+  // Reduce flashing (the site's setting, on by default): the screen's flicker and dropouts stay slow and shallow
+  let calmFlash = true;
+  try { const s = JSON.parse(localStorage.getItem('wpm-breach-settings') || '{}'); calmFlash = s.reduceFlash !== false; } catch (e) {}
+  // the screen: dark glass with faint scrolling code at the top, a slow scan, flashes, a panic and a reboot.
+  // uWreck (30 Nov 2026, Gid: the screen at the finish phrase was "a flat dark orange panel"): as the machine breaks down
+  // its picture glitches: the code corrupts into a crash log, the colour channels split, bands tear sideways, scanlines
+  // roll, blocks of the picture freeze and smear (datamosh) and the picture flickers and drops out. It grows as its HP
+  // runs out, runs strong through the stagger and the finish phrase and wrecks the screen in the finisher. uCalm (Reduce
+  // flashing) keeps the flicker slow and shallow.
   const screenMat = K.own(new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uC: { value: C('#3ee6ff') }, uPulse: { value: 0 }, uRed: { value: 0 }, uBreak: { value: 0 }, uTex: { value: codeTex },
-      uPanic: { value: 0 }, uOn: { value: 1 }, uHit: { value: 0 }, uHitP: { value: new THREE.Vector2(0.5, 0.2) }, uGlitch: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uC: { value: C('#3ee6ff') }, uPulse: { value: 0 }, uRed: { value: 0 }, uBreak: { value: 0 }, uTex: { value: codeTex }, uErr: { value: errTex },
+      uPanic: { value: 0 }, uOn: { value: 1 }, uHit: { value: 0 }, uHitP: { value: new THREE.Vector2(0.5, 0.2) }, uGlitch: { value: 0 }, uWreck: { value: 0 }, uCalm: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uT; uniform vec3 uC; uniform float uPulse; uniform float uRed; uniform float uBreak; uniform sampler2D uTex;
-      uniform float uPanic; uniform float uOn; uniform float uHit; uniform vec2 uHitP; uniform float uGlitch; varying vec2 vUv;
+    fragmentShader: `uniform float uT; uniform vec3 uC; uniform float uPulse; uniform float uRed; uniform float uBreak; uniform sampler2D uTex; uniform sampler2D uErr;
+      uniform float uPanic; uniform float uOn; uniform float uHit; uniform vec2 uHitP; uniform float uGlitch; uniform float uWreck; uniform float uCalm; varying vec2 vUv;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-      void main(){ vec2 uv = vUv;
+      void main(){ vec2 uv = vUv; float W = uWreck;
         float row = floor(uv.y * 40.0);
         uv.x += (h21(vec2(row, floor(uT * 14.0))) - 0.5) * 0.06 * uGlitch * step(0.6, h21(vec2(row * 1.7, floor(uT * 9.0))));
+        // tearing: a few wide bands slide sideways, held for a moment, and thin lines snap across
+        float tk = floor(uT * mix(3.0, 11.0, W) * (1.0 - uCalm * 0.45));
+        float bnd = floor(uv.y * 9.0 + h21(vec2(tk, 3.0)) * 3.0);
+        float tear = step(1.0 - 0.42 * W, h21(vec2(bnd, tk))) * (h21(vec2(bnd * 3.1, tk)) - 0.5) * 0.3 * W;
+        float fine = floor(uv.y * 110.0);
+        tear += step(1.0 - 0.12 * W, h21(vec2(fine, floor(uT * 17.0)))) * (h21(vec2(fine, 7.0)) - 0.5) * 0.12 * W;
+        uv.x += tear;
+        // datamosh: blocks of the picture freeze on a stale copy of somewhere else, pixelated
+        vec2 bq = floor(uv * vec2(14.0, 8.0)); float bk = h21(bq + floor(uT * mix(1.5, 5.0, W)) * 1.37);
+        float mosh = step(1.0 - 0.32 * W, bk) * step(0.25, W);
+        vec2 muv = uv;
+        if (mosh > 0.5) { vec2 px = vec2(70.0, 40.0) * (0.4 + h21(bq + 9.0)); muv = floor((uv + vec2(h21(bq + 3.0) - 0.5, h21(bq + 5.0) - 0.5) * 0.3) * px) / px; }
         float scan = 0.5 + 0.5 * sin(uv.y * 420.0); float band = smoothstep(0.0, 0.08, abs(fract(uv.y - uT * 0.12) - 0.5));
         vec3 c = vec3(0.004, 0.018, 0.02) + uC * 0.03 * scan + uC * 0.05 * (1.0 - band);
         // faint code scrolling in the top half, out of the way of the lines the page lays over the bottom
         float code = texture2D(uTex, vec2(uv.x * 1.6, uv.y * 0.8 + uT * 0.03)).r;
-        c += uC * code * 0.07 * smoothstep(0.4, 0.95, uv.y);
+        c += uC * code * 0.07 * smoothstep(0.4, 0.95, uv.y) * (1.0 - W);
+        if (W > 0.001) {
+          // corrupted code: the crash log, its glyph cells scrambled, the red and blue channels split apart
+          vec2 cuv = vec2(muv.x * 1.25, muv.y * 0.9 + uT * 0.02 + floor(uT * 2.0) * 0.013 * W);
+          vec2 cell = floor(cuv * vec2(30.0, 27.0)); float cs = h21(cell + floor(uT * mix(2.0, 7.0, W)));
+          cuv += step(1.0 - 0.22 * W * W, cs) * vec2(floor(cs * 9.0) / 30.0, floor(h21(cell + 1.7) * 7.0) / 27.0);
+          float sp = (0.004 + 0.022 * W) * (0.7 + 0.3 * sin(uT * 2.3)) + abs(tear) * 0.4;
+          float er = texture2D(uErr, cuv + vec2(sp, 0.0)).r, eg = texture2D(uErr, cuv).r, eb = texture2D(uErr, cuv - vec2(sp, sp * 0.3)).r;
+          vec3 ink = mix(mix(uC, vec3(1.0, 0.3, 0.32), clamp(uRed * 1.4, 0.0, 1.0)), vec3(1.0), 0.3);
+          vec3 glyph = ink * eg * 0.8 + vec3(1.0, 0.1, 0.22) * er * 0.55 + vec3(0.05, 0.8, 1.0) * eb * 0.5;
+          // brighter rows near the top, where the word line never sits
+          glyph *= 0.55 + 0.45 * smoothstep(0.15, 0.6, uv.y);
+          c = mix(c, c * 0.2, W) + vec3(0.01, 0.003, 0.008) * W + glyph * W * 1.15;
+          // stuck blocks glow in a flat colour, the way a broken frame smears
+          float hue = h21(bq + 11.0);
+          vec3 smear = hue < 0.4 ? vec3(0.9, 0.1, 0.35) : hue < 0.7 ? vec3(0.1, 0.75, 0.9) : vec3(0.95, 0.5, 0.1);
+          c += smear * mosh * 0.07 * W * (0.6 + 0.4 * h21(bq + floor(uT * 3.0)));
+          // scanlines that roll, and a dark bar sweeping down
+          c *= 1.0 - W * (0.28 * (0.5 + 0.5 * sin(uv.y * 900.0 + uT * 40.0)) + 0.35 * smoothstep(0.06, 0.0, abs(fract(uv.y + uT * 0.35) - 0.5)));
+          // dropouts: rows go black, and the whole picture dips (slow and shallow with Reduce flashing)
+          float drop = step(1.0 - 0.18 * W, h21(vec2(floor(uv.y * 26.0), floor(uT * mix(9.0, 3.0, uCalm)))));
+          c *= 1.0 - drop * 0.85;
+          float dip = step(0.82, h21(vec2(floor(uT * mix(7.0, 2.0, uCalm)), 1.0))) * mix(0.75, 0.3, uCalm) * W;
+          c *= 1.0 - dip;
+        }
         float edge = 1.0 - smoothstep(0.0, 0.05, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-        c += uC * edge * 0.25 + uC * uPulse * 0.25 + vec3(1.0, 0.1, 0.15) * uRed * 0.35;
+        c += uC * edge * 0.25 + uC * uPulse * 0.25 + vec3(1.0, 0.1, 0.15) * uRed * 0.35 * clamp(1.0 - W * 1.6, 0.0, 1.0);
         // a fix lands: a soft flash on its line
         vec2 dq = (uv - uHitP) * vec2(2.2, 6.0); c += mix(uC, vec3(1.0), 0.5) * uHit * 0.35 * exp(-dot(dq, dq) * 3.0);
         // kernel panic: blocks of noise and a red cast, held dim so the lines stay readable
@@ -842,12 +905,16 @@ SuperModels.compiler = function (THREE, K, ctx) {
     // the eye charges while the tubes come down
     if (TB.on || eyeCharge) { screenRed = Math.max(screenRed, 0.25 + 0.15 * Math.sin(t * 9)); if (Math.random() < dt * 30) { eye.getWorldPosition(v1); K.fx.suck(v1, 3.5, 1, '#ff6b78', 0.4, 0.25); } }
   }
-  // ---------- the finisher, "exit 0" (29 Nov 2026, Gid approved the storyboard) ----------
-  // Art's bot types the last command and takes the machine apart: it cuts the left arm off at the elbow, tears the heat
-  // pipes out of the right rack, forms a cursor of light as tall as an arm, runs up the face of the screen while every
-  // line on it turns FATAL, drives the cursor through the eye, and the armour decompiles into its own code, pulls into
-  // the core and detonates. sb-scene.js runs the script (model.finisher below); each beat reaches event() as
-  // 'finisherBeat' and the kill beat as 'win', where the old death plays on from the core blowing.
+  // ---------- the finisher, "exit 0" (30 Nov 2026, reworked on Gid's notes) ----------
+  // Art's bot types "> exit 0" and its cursor becomes a sword in its right hand: its own beat, before any cut. It cuts the
+  // left forearm off at the elbow and the right arm off at the shoulder, each cut a clear pass of the blade with the part
+  // falling away, hot cut faces and sparks. It lands, and the Compiler gathers what it has left into its eye (the lens in
+  // the CPU housing on top, its control unit): power runs up the cables and the heat pipes, rings close on the lens and
+  // its blades shut to a slit. It fires a beam straight at the bot; the bot leaps into it with the sword held out in front,
+  // the beam splits in two round the blade, and the bot drives the sword into the eye (slow motion, a hit-stop, a cut-in,
+  // light bursting from the wound). It drops back and lands facing the camera in a pose while the first cracks and light
+  // leak out of the machine behind it; then a wide as the Compiler breaks apart piece by piece and explodes.
+  // sb-scene.js runs the script (finisher below); each beat reaches event() as 'finisherBeat', the kill beat as 'win'.
   // text planes: one canvas each, made the first time the finisher runs
   function textPlane(str, color, h = 2) {
     const cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = 1024; cv.height = 192;
@@ -859,180 +926,493 @@ SuperModels.compiler = function (THREE, K, ctx) {
     return m;
   }
   let FT = null;   // the finisher's props, made on first use
+  const SW_BL = 4.4, SW_TIP = 0.62 + SW_BL + 1.0;   // the blade's length and the tip's distance from the hand
   function finProps() {
     if (FT) return FT;
-    FT = { exit: textPlane('> exit 0', '#e8fbff', 1.6), fatal: textPlane('FATAL: SIGKILL', '#ff5a6a', 2.2), code0: textPlane('exit code 0', '#e8fbff', 2.4) };
-    // the cursor sword (30 Nov 2026, Gid: "sword hilt looks like its on top? also maybe side of the body right side
-    // instead of head? i also cant see it as clearly"): the text cursor turned into a blade, held like a sword in the bot's
-    // right hand. The group's origin is the hand; +y runs up the blade. Hilt: a pommel, a grip and the cursor's serif as
-    // the crossguard; then a long white-hot blade with a point, in two cyan glows (bloom makes them a halo)
+    FT = { exit: textPlane('> exit 0\u2588', '#9feaff', 0.7), code0: textPlane('exit code 0', '#e8fbff', 2.4) };
+    // the cursor sword (Gid: held like a sword, hilt in the hand, from the bot's right side): the text cursor turned into
+    // a blade. The group's origin is the hand; +y runs up the blade. Hilt: a pommel, a grip and the cursor's serif as the
+    // crossguard; then a long white-hot blade with a point, in two cyan glows (bloom makes them a halo)
     const g = new THREE.Group(); g.visible = false; group.add(g);
     const core = K.glow('#ffffff', 2.2), halo = K.glow('#7ff0ff', 1.2, { add: true, opacity: 0.4 }), edge = K.glow('#3ee6ff', 1.6);
-    // the hilt: a dark metal grip and pommel (so it reads against the blade's light) under a lit crossguard
     const hilt = new THREE.Group();
     hilt.add(new THREE.Mesh(G.merge([[bx(0.46, 0.46, 0.46), [0, -0.85, 0]], [bx(0.3, 1.05, 0.3), [0, -0.2, 0]], [bx(0.42, 0.55, 0.48), [0, 0.45, 0]]]), armMat), new THREE.Mesh(bx(2.3, 0.26, 0.34).translate(0, 0.45, 0), K.glow('#7ff0ff', 1.3)));
-    const BL = 4.4, bladeGeo = (w, d) => G.merge([[bx(w, BL, d), [0, BL / 2, 0]], [K.own(new THREE.ConeGeometry(w * 0.72, 1.0, 4).rotateY(Math.PI / 4)), [0, BL + 0.5, 0]]]);
+    const bladeGeo = (w, d) => G.merge([[bx(w, SW_BL, d), [0, SW_BL / 2, 0]], [K.own(new THREE.ConeGeometry(w * 0.72, 1.0, 4).rotateY(Math.PI / 4)), [0, SW_BL + 0.5, 0]]]);
     const blade = new THREE.Group(); blade.position.y = 0.62;
-    // a white core with cyan edges (a solid blade you can read as a shape) inside a thin glow
     blade.add(new THREE.Mesh(bladeGeo(0.46, 0.12), edge), new THREE.Mesh(bladeGeo(0.3, 0.16), core), new THREE.Mesh(bladeGeo(0.8, 0.34), halo));
+    // the cursor block it starts as: a white block that blinks in the hand before the blade runs out of it
+    const blink = new THREE.Mesh(bx(0.5, 0.95, 0.22).translate(0, 0.62 + 0.48, 0), K.glow('#ffffff', 2.4)); g.add(blink);
     g.add(hilt, blade);
-    g.userData.blade = blade;
+    g.userData = { blade, hilt, blink };
     FT.cursor = g;
+    // the sword's trail: a ribbon from the blade's middle to its tip over the last few frames, so a cut reads as an arc
+    const NTR = 16, trG = new THREE.BufferGeometry();
+    trG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NTR * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    trG.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(NTR * 2), 1).setUsage(THREE.DynamicDrawUsage));
+    const idx = []; for (let i = 0; i < NTR - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } trG.setIndex(idx);
+    const trM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+      vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(mix(vec3(0.15, 0.75, 1.0), vec3(0.85, 1.0, 1.0), vA * vA) * vA * 0.75, 1.0); }' }));
+    const trail = new THREE.Mesh(trG, trM); trail.frustumCulled = false; trail.renderOrder = 7; trail.visible = false; group.add(trail);
+    FT.trail = { m: trail, g: trG, n: NTR, s: [] };   // s: [{ a: V (blade middle), b: V (tip), t }]
+    // the hot faces of a cut: a disc at the stump and one on the falling part, white-hot, cooling to orange then dark
+    FT.hot = new THREE.InstancedMesh(K.own(new THREE.CircleGeometry(1, 24)), K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+      vertexShader: `varying vec2 vUv; varying vec3 vC; void main(){ vUv = uv; vC = vec3(1.0);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+      fragmentShader: 'varying vec2 vUv; varying vec3 vC; void main(){ float d = length(vUv - 0.5) * 2.0; float a = smoothstep(1.0, 0.8, d); gl_FragColor = vec4(vC * a * (0.7 + 0.6 * smoothstep(0.9, 0.0, d)), 1.0); }' })), 4);
+    FT.hot.frustumCulled = false; FT.hot.count = 0; FT.hot.renderOrder = 6; FT.hot.setColorAt(0, col.set(0xffffff)); group.add(FT.hot);
+    // light from the wound and from the cracks: thin cones that open away from where the light leaks, attached to the tower
+    FT.rays = new THREE.InstancedMesh(K.own(new THREE.CylinderGeometry(1, 0.06, 1, 6, 1, true).translate(0, -0.5, 0).rotateX(Math.PI)), K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+      vertexShader: `varying vec2 vUv; varying vec3 vC; varying float vF; void main(){ vUv = uv; vC = vec3(1.0);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #endif
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * vec3(position.x, 0.0, position.z));
+        vF = abs(dot(n, normalize(cameraPosition - wp.xyz)));
+        gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: 'varying vec2 vUv; varying vec3 vC; varying float vF; void main(){ float a = pow(vUv.y, 1.6) * pow(vF, 1.5); gl_FragColor = vec4(vC * a, 1.0); }' })), 30);
+    FT.rays.frustumCulled = false; FT.rays.count = 0; FT.rays.renderOrder = 6; FT.rays.setColorAt(0, col.set(0xffffff)); tower.add(FT.rays);
+    FT.rayL = [];   // { o: V (tower space), d: V, len, w, born, grow, k, c }
+    // cracks over the machine's face: a network of jagged lines that runs out from the wound in the eye and from the cut
+    // shoulders, revealed by uCrack (each segment has the distance along the crack from its start), glowing white-hot
+    FT.crack = crackMesh(); tower.add(FT.crack);
+    // armour plates and parts thrown off as it breaks apart (instanced, with their own bounce)
+    FT.shards = new THREE.InstancedMesh(G.cbox(1, 1, 1, 0.12), frameMat, 40); FT.shards.frustumCulled = false; FT.shards.count = 0; group.add(FT.shards);
+    FT.shardL = [];
     return FT;
   }
-  const FN = { heatT: -9, on: false, t0: 0, beat: '', bt: 0, exitT: -9, fatalT: -9, code0T: -9, cursorT: -9, mergeT: -9, eyeDead: false, implodeT: -9, killT: -9, pipesGone: false, orb: null, core: new V() };
+  function crackMesh() {
+    const P = [], R = [], S = [], I = [];
+    // the faces the cracks run over (tower space): the head, the screen and its bezel, the racks' fronts
+    const zAt = (x, y) => {
+      const ax = Math.abs(x);
+      if (ax < 4.6 && y > 16.9 && y < 21.6) return T.z + 1.62;
+      if (ax < 11.4 && Math.abs(y - T.y) < 6.1) return T.z + 0.9;
+      if (ax < 12.9 && y > 2.9 && y < 17.3) return T.z + 1.04;
+      if (ax > 13.4 && ax < 18 && y > 0.8 && y < 19.4) return T.z + 0.86;
+      return null;
+    };
+    let n = 0;
+    function walk(x, y, a, budget, r0, w0, depth) {
+      let r = r0, w = w0;
+      while (budget > 0) {
+        const st = 0.45 + K.srnd() * 0.55;
+        a += (K.srnd() - 0.5) * 1.1;
+        const x1 = x + Math.cos(a) * st, y1 = y + Math.sin(a) * st;
+        const z0 = zAt(x, y), z1 = zAt(x1, y1);
+        if (z0 == null || z1 == null) return;
+        const w1 = Math.max(0.045, w * 0.93), nx = -Math.sin(a), ny = Math.cos(a), z = Math.max(z0, z1) + 0.02;
+        P.push(x - nx * w / 2, y - ny * w / 2, z, x + nx * w / 2, y + ny * w / 2, z, x1 - nx * w1 / 2, y1 - ny * w1 / 2, z, x1 + nx * w1 / 2, y1 + ny * w1 / 2, z);
+        R.push(r, r, r + st, r + st); S.push(-1, 1, -1, 1);
+        I.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); n += 4;
+        if (depth < 3 && K.srnd() < 0.16) walk(x1, y1, a + (K.srnd() < 0.5 ? -1 : 1) * (0.6 + K.srnd() * 0.6), budget * 0.55, r + st, w1 * 0.8, depth + 1);
+        x = x1; y = y1; r += st; w = w1; budget -= st;
+      }
+    }
+    // from the eye (outside the lens hood), the shoulders where the arms came off, and two hits on the glass
+    const E0 = { x: T.x, y: T.y + T.h / 2 + 3.4 };
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + 0.3; walk(E0.x + Math.cos(a) * 2.75, E0.y + Math.sin(a) * 2.75, a, 14 + K.srnd() * 10, 0, 0.2, 0); }
+    for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) walk(T.x + sd * 15.7, 15.8, -Math.PI / 2 + (k - 1.5) * 0.5 + (sd < 0 ? 0.2 : -0.2), 10 + K.srnd() * 7, 4, 0.16, 0);
+    for (const [x, y] of [[-5, 13.5], [6, 7.5]]) for (let k = 0; k < 6; k++) walk(x, y, k / 6 * Math.PI * 2, 6 + K.srnd() * 5, 6, 0.14, 1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(R, 1)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(I);
+    K.own(g);
+    const m = new THREE.Mesh(g, K.own(new THREE.ShaderMaterial({ uniforms: { uR: { value: 0 }, uT: { value: 0 }, uK: { value: 1 }, uC: { value: C('#3ee6ff') } },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2,
+      vertexShader: 'attribute float aR; attribute float aS; varying float vR; varying float vS; void main(){ vR = aR; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uR, uT, uK; uniform vec3 uC; varying float vR; varying float vS;
+        void main(){ float on = smoothstep(vR, vR - 0.6, uR - 0.0) ; on = 1.0 - on; if (uR < vR) discard;
+          float core = 1.0 - abs(vS); core *= core;
+          float front = smoothstep(2.5, 0.0, uR - vR);
+          vec3 c = mix(uC, vec3(1.0), 0.45 + core * 0.55) * (0.5 + core * 1.1 + front * 1.4) * (0.85 + 0.15 * sin(uT * 23.0 + vR * 3.0));
+          gl_FragColor = vec4(c * uK, 1.0); }` })));
+    m.renderOrder = 5; m.visible = false; m.frustumCulled = false;
+    return m;
+  }
+  // state of the finisher (scene clock times; -9 is "not yet")
+  const FN = { on: false, beat: '', bt: 0, wreck: 0, exitT: -9, code0T: -9, cursorT: -9, chargeT: -9, fireT: -9, leapT: -9, stabT: -9, poseT: -9, breakT: -9, killT: -9,
+    face: 'boss', sw: 'guard', swingT: -9, eyeDead: false, orb: null, beams: null, tip: new V(), hand: new V(), dir: new V(0, 1, 0), core: new V(), crackR: 0, crackTo: 0, rayT: 0, ringT: 0, arcT: 0, bk: null };
   const finEye = out => eye.getWorldPosition(out);
-  const elbowOf = (i, out) => out.copy(arms[i].elbow);
+  const efV = new V(), finEyeFront = out => eye.getWorldPosition(out).add(efV.set(0, 0, 0.8).applyQuaternion(tower.quaternion));
   function finReset() {
-    FN.on = false; FN.heatT = -9; FN.beat = ''; FN.eyeDead = false; FN.pipesGone = false; FN.implodeT = -9; FN.killT = -9; FN.exitT = FN.fatalT = FN.code0T = FN.cursorT = FN.mergeT = -9;
+    Object.assign(FN, { on: false, beat: '', wreck: 0, formed: false, cutAt: null, glassT: -9, exitT: -9, code0T: -9, cursorT: -9, chargeT: -9, fireT: -9, leapT: -9, stabT: -9, poseT: -9, breakT: -9, killT: -9, face: 'boss', sw: 'guard', swingT: -9, eyeDead: false, crackR: 0, crackTo: 0, bk: null });
     if (FN.orb) { FN.orb.pop(); FN.orb = null; }
-    if (FT) { for (const k of ['exit', 'fatal', 'code0']) FT[k].visible = false; FT.cursor.visible = false; }
+    endBeams();
+    if (FT) {
+      for (const k of ['exit', 'code0']) FT[k].visible = false;
+      FT.cursor.visible = false; FT.trail.m.visible = false; FT.trail.s.length = 0; FT.hot.count = 0; FT.rays.count = 0; FT.rayL.length = 0;
+      FT.crack.visible = false; FT.shards.count = 0; FT.shardL.length = 0;
+    }
     for (const a of arms) { a.cut = null; a.swingT = -9; a.grabT = -9; a.limp = 0; a.rod.visible = a.pist.visible = true; }
     if (pipesMesh) pipesMesh.visible = true;
     tower.scale.setScalar(1);
   }
-  function finBeat(name, t) {
+  function endBeams() { if (FN.beams) { for (const b of FN.beams) { b.life = 0.4; b.t = Math.max(b.t, 0.3); b.follow = null; } FN.beams = null; } }
+  // a ray of light out of the machine (tower space): o the point, d the way it points
+  function ray(o, d, len, w, k, c, grow = 0.25) { if (!FT || FT.rayL.length >= 30) return; FT.rayL.push({ o: o.clone(), d: d.clone().normalize(), len, w, k, c: C(c), born: nowT, grow }); }
+  // a piece thrown off (world space): a plate of armour with its own spin and bounce
+  function shard(p, v, s, life = 2.6) { if (!FT) return; if (FT.shardL.length >= 40) FT.shardL.shift(); FT.shardL.push({ p: p.clone(), v: v.clone(), s: s.clone(), r: new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6)), w: new V(rnd(-7, 7), rnd(-7, 7), rnd(-7, 7)), t: 0, life }); }
+  // a cut: the forearm off at the elbow, or the whole arm off at the shoulder. The part falls on its own (update), and
+  // both faces of the cut glow white-hot and cool
+  function cutArm(a, at, t) {
+    const sh = a.shW.clone(), E = a.elbow.clone(), W = a.wrist.clone(), sd = a.sd;
+    if (at === 'elbow') a.cut = { mode: 'elbow', t0: t, E, W, vE: new V(sd * 3, 2, 5), vW: new V(sd * 6, 6, 7), at: E.clone() };
+    else a.cut = { mode: 'shoulder', t0: t, S: sh.clone(), E, W, vS: new V(sd * 7, 3, 4), vE: new V(sd * 5, 1, 5), vW: new V(sd * 3, -2, 6), at: sh.clone(), n0: E.clone().sub(sh).normalize() };
+    a.rod.visible = a.pist.visible = false; a.limp = 1;
+    const p = a.cut.at;
+    K.fx.burst(p, 110, '#ffe0c0', { speed: 17, g: 10, life: 0.9, size: 0.34 }); K.fx.burst(p, 40, '#3ee6ff', { speed: 11, g: 6, life: 0.6, size: 0.3 });
+    K.fx.burst(p, 26, '#ff9a4d', { speed: 4, g: 14, life: 1.4, size: 0.36, end: 0.1 });   // molten drops
+    K.fx.shock(p, C('#bff6ff'), 0.3, 3.6, 0.35, { flat: false, face: ctx.camPos, k: 0.5 }); K.fx.light(p, '#ffd0a0', 60, 5, 22);
+    flashAt(p, 3.5, '#bff6ff', 0.12);
+  }
+  // the finale music follows the beats (sb-audio.js, the Compiler's cue): tension, suspense through the charge, the
+  // release on the stab and the explosion
+  const MUS = { charge: 'charge', leap: 'leap', stab: 'stab', pose: 'pose', breakup: 'break', detonate: 'boom' };
+  function finBeat(name, t, quiet) {
     FN.on = true; FN.beat = name; FN.bt = t;
+    const sfx = quiet ? () => {} : (n, a) => ctx.sfx(n, a);
+    if (MUS[name]) sfx('cxMus', MUS[name]);
     const L = arms[0], R = arms[1];
-    if (name === 'exit0') { finProps(); FN.exitT = t; weakT = Math.min(weakT, t - 1); sfx('finFatal'); }
-    if (name === 'armL') { L.swingT = t; sfx('servo', 0.5); }
-    if (name === 'cutArm') {
-      // the forearm comes off at the elbow and drops, the stump sparks
-      L.cut = { t0: t, E: L.elbow.clone(), W: L.wrist.clone(), vE: new V(-3, 2, 5), vW: new V(-5, 5, 7), spin: 0 };
-      L.rod.visible = L.pist.visible = false;
-      K.fx.burst(L.elbow, 90, '#ffe0c0', { speed: 15, g: 10, life: 0.8, size: 0.32 }); K.fx.burst(L.elbow, 40, '#3ee6ff', { speed: 10, g: 6, life: 0.6, size: 0.3 });
-      K.fx.shock(L.elbow, WHITE, 0.4, 6, 0.4, { flat: false, face: ctx.camPos }); K.fx.light(L.elbow, '#ffd0a0', 50, 5, 20);
+    finProps();
+    if (name === 'summon') { FN.exitT = t; FN.cursorT = t + 0.45; FN.face = 'boss'; FN.sw = 'guard'; FN.wreck = 0.6; weakT = Math.min(weakT, t - 1); }
+    if (name === 'dashL') { L.swingT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.5); }
+    if (name === 'cutL') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: L, at: 'elbow', t: t + 0.09 }; }
+    if (name === 'dashR') { R.grabT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.6); }
+    if (name === 'cutR') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.09 }; }
+    if (name === 'land') { FN.face = 'boss'; FN.sw = 'guard'; }
+    if (name === 'charge') {
+      FN.chargeT = t; FN.wreck = 0.85; screenRed = 1;
+      FN.orb = K.fx.orb('#ff4d5e', out => finEyeFront(out));
     }
-    if (name === 'grab') { R.grabT = t; FN.heatT = t; sfx('servo', 0.6); }
-    if (name === 'rip') {
-      // the heat pipes on the right tear out of the rack and the head, and the right arm goes limp
-      FN.pipesGone = true; if (pipesMesh) pipesMesh.visible = false;
-      for (let k = 0; k < 10; k++) addBlock({ mode: 'fall', p: new V(T.x + rnd(3, 15), T.y + T.h / 2 + rnd(3, 6), T.z - rnd(1.5, 3)).add(tower.position), v: new V(rnd(2, 9), rnd(4, 10), rnd(2, 7)), w: new V(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), s: rnd(0.45, 0.8), c: C('#ff9a4d'), life: 2, k: 1.2 });
-      v1.set(T.x + 12, T.y + T.h / 2 + 4.6, T.z - 2.4).add(tower.position);
-      K.fx.burst(v1, 120, '#ffb070', { speed: 14, g: 9, life: 0.9, size: 0.3 }); K.fx.burst(v1, 40, '#ffffff', { speed: 6, g: -1, life: 1.4, size: 0.9, drag: 2 });
-      K.fx.light(v1, '#ff9a4d', 60, 4, 24);
-      R.limp = 1; R.grabT = -9;
+    if (name === 'fire') {
+      FN.fireT = t; FN.sw = 'thrust';
+      if (FN.orb) FN.orb.grow(1.1);
+      // the beam: eye to the blade's tip, where it splits in two and runs on past the bot to the floor
+      const main = K.fx.beam(finEyeFront(v1), FN.tip, '#ff2a3c', 0.85, 60, { grow: 0.06, follow: (from, to) => { finEyeFront(from); to.copy(FN.tip); } });
+      const side = k => (from, to) => { from.copy(FN.tip); splitEnd(k, to); };
+      FN.beams = [main, K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.5, 60, { grow: 0.08, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.5, 60, { grow: 0.08, follow: side(-1) })];
+      headKbV += 4; towerKbV -= 1.5;
+      K.fx.shock(finEyeFront(v1), RED, 0.5, 9, 0.5, { flat: false, face: ctx.camPos });
     }
-    if (name === 'blade') { finProps(); FN.cursorT = t; }
-    if (name === 'climb') { finProps(); FN.fatalT = t; FN.mergeT = t + 0.25; screenRed = 1; glitch = 1; }
+    if (name === 'leap') { FN.leapT = t; }
     if (name === 'stab') {
-      FN.eyeDead = true; deathFx.eye = true; finEye(v1);
-      // (held down: the stab's close-up was a white frame for a quarter of a second)
-      K.fx.burst(v1, 70, '#ffffff', { speed: 20, g: 6, life: 0.9, size: 0.32 }); K.fx.burst(v1, 70, '#ff6b78', { speed: 13, g: 6, life: 1.2, size: 0.4 });
-      K.fx.shock(v1, WHITE, 0.6, 11, 0.6, { flat: false, face: ctx.camPos, k: 0.45 }); K.fx.light(v1, '#ff8a8a', 35, 3, 30);
-      headKbV += 9; towerKbV += 4;
+      FN.stabT = t; FN.eyeDead = true; deathFx.eye = true; FN.wreck = 1; endBeams();
+      if (FN.orb) { FN.orb.pop(); FN.orb = null; }
+      finEyeFront(v1);
+      K.fx.burst(v1, 60, '#ffffff', { speed: 24, g: 4, life: 0.9, size: 0.3 }); K.fx.burst(v1, 50, '#bff6ff', { speed: 14, g: 5, life: 1.2, size: 0.34 });
+      K.fx.burst(v1, 50, '#ff6b78', { speed: 10, g: 8, life: 1.1, size: 0.36 });
+      K.fx.shock(v1, WHITE, 0.6, 12, 0.6, { flat: false, face: ctx.camPos, k: 0.35 }); K.fx.shock(v1, C('#3ee6ff'), 1.5, 20, 0.9, { flat: false, face: ctx.camPos, k: 0.3 });
+      K.fx.light(v1, '#e8fbff', 45, 2.5, 40);
+      flashAt(v1, 7, '#e8fbff', 0.3);
+      // light bursts out of the wound, and the first cracks run out round the lens
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + rnd(-0.2, 0.2); ray(EYE0, v2.set(Math.cos(a) * rnd(0.5, 1.1), Math.sin(a) * rnd(0.5, 1.1), rnd(0.7, 1.4)), rnd(9, 17), rnd(0.4, 0.9), rnd(0.45, 0.8), k % 3 ? '#e8fbff' : '#7ff0ff', 0.18); }
+      FN.crackTo = 7;
+      headKbV += 10; towerKbV += 4;
     }
-    if (name === 'decompile') {
-      finProps(); FN.code0T = t; FN.fatalT = -9;
-      // the armour comes apart into blocks of its own code that drift off the frame
-      for (let k = 0; k < 26; k++) {
-        const sd = k % 2 ? 1 : -1, onFace = k < 12;
-        const p = onFace ? new V(T.x + rnd(-T.w / 2, T.w / 2), T.y + rnd(-T.h / 2, T.h / 2), T.z + 1.2) : new V(T.x + sd * rnd(T.w / 2, T.w / 2 + 5), rnd(4, 22), T.z + rnd(-1, 2));
-        addBlock({ mode: 'drift', p: p.add(tower.position), v: new V(rnd(-1.5, 1.5) + sd * rnd(0.5, 2), rnd(0.5, 2.5), rnd(1, 3.5)), w: new V(rnd(-2, 2), rnd(-2, 2), rnd(-2, 2)), s: rnd(0.6, 1.3), c: ctx.pal.a.clone().lerp(WHITE, 0.4), life: 9, k: 2 });
-      }
-      bigFlash = 0.6;
+    if (name === 'drop') { FN.face = 'away'; FN.sw = 'rest'; }
+    if (name === 'pose') { FN.poseT = t; FN.crackTo = 10; FN.face = 'away'; FN.sw = 'rest'; sfx('cxCrack'); }
+    if (name === 'breakup') { FN.breakT = t; FN.crackTo = 60; FN.code0T = t + 0.2; FN.bk = { i: 0 }; }
+    if (name === 'detonate') {
+      FN.killT = t;
+      FN.core.set(T.x, T.y + T.h / 2 + 3.4, T.z + 1.6).applyMatrix4(tower.matrixWorld);
     }
-    if (name === 'implode') {
-      FN.implodeT = t;
-      FN.core.set(T.x, T.y + T.h / 2 + 3.4, T.z + 1).add(tower.position);
-      for (const b of blocks) if (b.mode === 'drift') { b.mode = 'suck'; b.t = 0; }
-      FN.orb = K.fx.orb('#ffffff', out => out.copy(FN.core));
+  }
+  // where a split half of the beam ends: on past the bot, angled out round it, down to the floor or 40 units on
+  function splitEnd(k, out) {
+    finEyeFront(v4); v5.copy(FN.tip).sub(v4).normalize();
+    // split across the camera's view, so both halves read: the axis is square to the beam and to the line of sight
+    v3.copy(FN.tip).sub(ctx.camPos).normalize(); v2.crossVectors(v5, v3).normalize();
+    const lp = FN.leapT > 0 ? smooth((nowT - FN.leapT) / 0.4) : 0, ang = 0.13 + lp * 0.13;
+    v5.multiplyScalar(Math.cos(ang)).addScaledVector(v2, k * Math.sin(ang)).normalize();
+    let len = 40; if (v5.y < -0.05) len = Math.min(len, (FN.tip.y - 0.1) / -v5.y);
+    return out.copy(FN.tip).addScaledVector(v5, len);
+  }
+  // the sword: where the hand is and which way the blade points, from the bot's body and which way it faces
+  const SWq = new THREE.Quaternion(), swUp = new V(0, 1, 0), swB = new V(), swF = new V(), swR = new V(), swD = new V(), swH = new V(), swRaise = new V(), swLow = new V();
+  function swordFrame(t, dt) {
+    const S = FT.cursor;
+    ctx.artAim(swB);
+    finEye(v1);
+    if (FN.face === 'away') swF.set(swB.x - v1.x, 0, swB.z - v1.z);
+    else if (FN.face === 'travel' && botVel.lengthSq() > 9) swF.set(botVel.x, 0, botVel.z);
+    else swF.set(v1.x - swB.x, 0, v1.z - swB.z);
+    swF.normalize(); swR.set(-swF.z, 0, swF.x);
+    const mode = FN.sw;
+    swRaise.copy(swUp).multiplyScalar(0.85).addScaledVector(swF, -0.35).addScaledVector(swR, 0.4).normalize();
+    swLow.copy(swUp).multiplyScalar(-0.55).addScaledVector(swF, 0.55).addScaledVector(swR, -0.6).normalize();
+    let snap = false;
+    if (mode === 'swing') {
+      const u = smooth((t - FN.swingT) / 0.2);
+      swH.copy(swB).addScaledVector(swR, 1.1 - 1.7 * u).addScaledVector(swF, 0.5 + 0.7 * Math.sin(u * Math.PI)).addScaledVector(swUp, 0.6 - 1.2 * u);
+      swD.copy(swRaise).lerp(swLow, u).normalize(); snap = true;
+      if (t - FN.swingT > 0.45) FN.sw = 'guard';
+    } else if (mode === 'raise') {
+      swH.copy(swB).addScaledVector(swR, 1.1).addScaledVector(swUp, 0.6); swD.copy(swRaise);
+    } else if (mode === 'thrust') {
+      swH.copy(swB).addScaledVector(swF, 1.0).addScaledVector(swR, 0.5).addScaledVector(swUp, 0.15);
+      swD.copy(finEyeFront(v2)).sub(swH).normalize();
+    } else if (mode === 'rest') {
+      swH.copy(swB).addScaledVector(swR, 1.25).addScaledVector(swUp, -0.45).addScaledVector(swF, 0.25);
+      swD.copy(swUp).multiplyScalar(-0.78).addScaledVector(swF, 0.42).addScaledVector(swR, 0.32).normalize();
+    } else {
+      // the guard: the hand out to the right of the body and a little forward, the blade forward and up at the eye
+      swH.copy(swB).addScaledVector(swR, 1.25).addScaledVector(swF, 0.35).addScaledVector(swUp, -0.35);
+      const lift = 0.62 + Math.sin(t * 2.2) * 0.03;
+      swD.copy(swF).multiplyScalar(Math.cos(lift)).addScaledVector(swR, 0.12); swD.y = Math.sin(lift); swD.normalize();
     }
+    // the stab: the blade stays in the eye while the bot hangs on it
+    if (FN.stabT > 0 && FN.beat === 'stab') { swD.copy(finEye(v2)).sub(swH).normalize(); }
+    const k = snap ? 1 : 1 - Math.exp(-dt * 16);
+    S.position.lerp(swH, k);
+    SWq.setFromUnitVectors(swUp, swD);
+    S.quaternion.slerp(SWq, k);
+    FN.hand.copy(S.position); FN.dir.set(0, 1, 0).applyQuaternion(S.quaternion);
+    FN.tip.copy(FN.hand).addScaledVector(FN.dir, 0.62 + (SW_BL + 1.0) * S.userData.blade.scale.y);
+  }
+  function trailFrame(t) {
+    const tr = FT.trail, s = tr.s;
+    const fast = FN.sw === 'swing' || (FN.leapT > 0 && FN.stabT < 0) || botVel.lengthSq() > 120;
+    if (FT.cursor.visible && fast) s.unshift({ a: FN.hand.clone().addScaledVector(FN.dir, 1.6), b: FN.tip.clone(), t });
+    while (s.length && (s.length > tr.n || t - s[s.length - 1].t > 0.14)) s.pop();
+    tr.m.visible = s.length > 1;
+    if (!tr.m.visible) return;
+    const P = tr.g.attributes.position.array, A = tr.g.attributes.aA.array;
+    for (let i = 0; i < tr.n; i++) {
+      const q = s[Math.min(i, s.length - 1)], f = i < s.length ? Math.max(0, 1 - (t - q.t) / 0.14) * (1 - i / tr.n) : 0;
+      P.set([q.a.x, q.a.y, q.a.z, q.b.x, q.b.y, q.b.z], i * 6); A[i * 2] = f * 0.35; A[i * 2 + 1] = f;
+    }
+    tr.g.attributes.position.needsUpdate = tr.g.attributes.aA.needsUpdate = true;
   }
   function finUpdate(t, dt) {
     if (!FN.on || !FT) return;
-    // "> exit 0" leaves the bot and flies up into the screen
+    // "> exit 0" typed out beside the bot's right hand; the cursor at its end becomes the sword
     const ex = t - FN.exitT;
-    FT.exit.visible = ex >= 0 && ex < 1.6;
+    FT.exit.visible = FN.exitT > 0 && ex >= 0 && ex < 0.75;
     if (FT.exit.visible) {
-      const u = ease(ex / 1.2); ctx.artAim(v1); v2.set(T.x, T.y + 1, T.z + 2).add(tower.position);
-      FT.exit.position.lerpVectors(v1.add(v3.set(0, 1.5, 0)), v2, u); FT.exit.lookAt(ctx.camPos);
-      FT.exit.scale.setScalar(0.6 + u * 1.8); FT.exit.material.opacity = Math.min(1, ex * 5) * (1 - pulse(ex, 1.2, 1.6)) * (0.85 + Math.sin(t * 30) * 0.15);
+      ctx.artAim(v1); FT.exit.position.copy(v1).add(v2.set(0, 2.2, 0)); FT.exit.lookAt(ctx.camPos);
+      FT.exit.scale.setScalar(1); FT.exit.material.opacity = 0.7 * Math.min(1, ex * 8) * (1 - pulse(ex, 0.45, 0.75));
     }
-    // FATAL over the screen, flickering, until it decompiles
-    const fa = t - FN.fatalT;
-    FT.fatal.visible = fa >= 0 && FN.fatalT > 0;
-    if (FT.fatal.visible) { FT.fatal.position.set(T.x, T.y + 0.5, T.z + 1.5).add(tower.position); FT.fatal.quaternion.copy(tower.quaternion); FT.fatal.material.opacity = Math.min(1, fa * 6) * (Math.sin(t * 23) > -0.6 ? 1 : 0.25); FT.fatal.scale.setScalar(1 + Math.max(0, 0.3 - fa) * 1.5); }
     const c0 = t - FN.code0T;
-    FT.code0.visible = c0 >= 0 && FN.code0T > 0 && t - FN.implodeT < 0.6 + (FN.implodeT < 0 ? 99 : 0);
-    if (FT.code0.visible) { FT.code0.position.set(T.x, T.y + 0.5, T.z + 1.6).add(tower.position); FT.code0.quaternion.copy(tower.quaternion); FT.code0.material.opacity = Math.min(1, c0 * 3) * (FN.implodeT > 0 ? Math.max(0, 1 - (t - FN.implodeT) * 2) : 1); }
-    // the cursor sword forms in the bot's right hand, held out and up toward the eye, then folds into the bot as it runs
-    // up the screen
-    const cu = t - FN.cursorT, mg = t - FN.mergeT;
-    FT.cursor.visible = cu >= 0 && FN.cursorT > 0 && (FN.mergeT < FN.cursorT || mg < 0.35);
-    if (FT.cursor.visible) {
-      ctx.artAim(v1); finEye(v2);
-      const fw = v3.copy(v2).sub(v1).setY(0).normalize(), rt = v4.set(-fw.z, 0, fw.x);
-      const grow = ease(cu / 0.5), shrink = FN.mergeT > FN.cursorT && mg > 0 ? 1 - ease(mg / 0.35) : 1;
-      // the hand: out to the right of the body and a little forward; the blade forward and up (a guard raised at the eye)
-      FT.cursor.position.copy(v1).addScaledVector(rt, 1.25).addScaledVector(fw, 0.35).add(v5.set(0, -0.35, 0));
-      const lift = 0.62 + Math.sin(t * 2.2) * 0.03;
-      v5.copy(fw).multiplyScalar(Math.cos(lift)).addScaledVector(rt, 0.12); v5.y = Math.sin(lift); v5.normalize();
-      FT.cursor.quaternion.setFromUnitVectors(v2.set(0, 1, 0), v5);
-      FT.cursor.scale.setScalar(Math.max(0.001, shrink));
-      FT.cursor.userData.blade.scale.set(1, Math.max(0.001, grow), 1);
-      // light gathering into the blade as it forms, then a few sparks off its edge
-      FT.cursor.getWorldPosition(v2).addScaledVector(v5, 0.62 + 2.4 * grow);
-      if (cu < 0.5 && Math.random() < dt * 70) K.fx.suck(v2, 3.2, 1, '#bff6ff', 0.35, 0.28);
-      else if (Math.random() < dt * 14) K.fx.burst(v2.addScaledVector(v5, rnd(-2, 2.2)), 2, '#bff6ff', { speed: 2, g: -1, life: 0.5, size: 0.22 });
-      K.fx.light(v2, '#bff6ff', 10, 2, 10);
+    FT.code0.visible = FN.code0T > 0 && c0 >= 0 && FN.killT < 0;
+    if (FT.code0.visible) { FT.code0.position.set(T.x, T.y + 1.5, T.z + 1.7).applyMatrix4(tower.matrixWorld); FT.code0.quaternion.copy(tower.quaternion); FT.code0.material.opacity = Math.min(1, c0 * 3) * (calmFlash ? 0.8 + 0.2 * Math.sin(t * 5) : Math.sin(t * 23) > -0.5 ? 1 : 0.3); }
+    // the sword forms: the cursor blinks twice in the hand, the guard snaps out, the blade runs out of it
+    const cu = t - FN.cursorT, S = FT.cursor;
+    S.visible = FN.exitT > 0 && t - FN.exitT > 0.25;
+    if (S.visible) {
+      const grow = FN.cursorT > 0 ? ease((cu - 0.2) / 0.4) : 0;
+      S.userData.blink.visible = cu < 0.3 && (cu < 0 ? Math.sin(t * 25) > -0.2 : true);
+      S.userData.hilt.scale.setScalar(Math.max(0.001, ease(cu / 0.15)));
+      S.userData.blade.scale.set(1, Math.max(0.001, grow), 1);
+      swordFrame(t, dt);
+      if (cu > 0 && cu < 0.65 && Math.random() < dt * 80) K.fx.suck(v2.copy(FN.hand).addScaledVector(FN.dir, 2.6), 3.4, 1, '#bff6ff', 0.35, 0.28);
+      if (cu > 0.2 && cu < 0.3 && !FN.formed) { FN.formed = true; K.fx.burst(FN.tip, 30, '#e8fbff', { speed: 6, g: 0, life: 0.4, size: 0.24 }); flashAt(FN.hand, 4, '#bff6ff', 0.12); }
+      if (Math.random() < dt * 12) K.fx.burst(v2.copy(FN.hand).addScaledVector(FN.dir, rnd(1.4, 5.5)), 2, '#bff6ff', { speed: 2, g: -1, life: 0.5, size: 0.2 });
+      K.fx.light(v2.copy(FN.hand).addScaledVector(FN.dir, 3), '#bff6ff', 10, 2, 10);
     }
-    // the implosion: the core shines, the tower is pulled in toward it, then the kill takes over
-    if (FN.implodeT > 0 && !dead) {
-      const u = clamp((t - FN.implodeT) / 1.0, 0, 1);
-      if (FN.orb) FN.orb.grow(0.4 + easeIn(u) * 3.2);
-      tower.scale.set(1 - easeIn(u) * 0.12, 1 - easeIn(u) * 0.08, 1);
-      if (Math.random() < dt * 60) K.fx.suck(FN.core, 14 - u * 6, 2, '#bff6ff', 0.5, 0.3);
-      bigFlash = Math.max(bigFlash, u * 0.6);
+    trailFrame(t);
+    // the cut itself lands a moment into the swing, as the blade passes through
+    if (FN.cutAt && t >= FN.cutAt.t) { const c = FN.cutAt; FN.cutAt = null; cutArm(c.a, c.at, t); }
+    // the hot faces of the cuts
+    let nh = 0;
+    for (const a of arms) {
+      if (!a.cut) continue;
+      const age = t - a.cut.t0, heat = Math.exp(-age * 0.9);
+      const hc = col.set('#ffffff').lerp(C('#ffb060'), smooth(age / 0.6)).lerp(C('#a02a10'), smooth((age - 0.8) / 2)).multiplyScalar(0.6 + heat * 2.4);
+      // [the point, the way the face looks out, its size, how far out from the point]
+      const faces = a.cut.mode === 'elbow' ? [[a.elbow, v1.copy(a.elbow).sub(a.shW), 0.62, 0.9], [a.cut.E, v2.copy(a.cut.E).sub(a.cut.W), 0.55, 0.05]] : [[a.shW, v1.copy(a.cut.n0), 0.8, 1.15], [a.cut.S, v2.copy(a.cut.S).sub(a.cut.E), 0.72, 0.05]];
+      for (const [p, nrm, r, off] of faces) {
+        nrm.normalize(); tmpO.position.copy(p).addScaledVector(nrm, off); tmpO.lookAt(v3.copy(tmpO.position).add(nrm)); tmpO.scale.setScalar(r); tmpO.updateMatrix();
+        FT.hot.setMatrixAt(nh, tmpO.matrix); FT.hot.setColorAt(nh, hc); nh++;
+        if (heat > 0.25 && Math.random() < dt * 18 * heat) K.fx.burst(tmpO.position, 2, '#ffb060', { speed: 3, g: 14, life: 0.9, size: 0.24 });
+      }
     }
+    FT.hot.count = nh; FT.hot.instanceMatrix.needsUpdate = true; if (FT.hot.instanceColor) FT.hot.instanceColor.needsUpdate = true;
+    // the charge: power gathers into the eye from the racks and the cables; rings close on the lens
+    if (FN.chargeT > 0 && FN.stabT < 0) {
+      const u = clamp((t - FN.chargeT) / 1.5, 0, 1);
+      finEyeFront(v1);
+      if (FN.orb && FN.fireT < 0) FN.orb.grow(0.25 + easeIn(u) * 1.6);
+      if (FN.fireT < 0) {
+        if (Math.random() < dt * (40 + u * 80)) K.fx.suck(v1, 7 + u * 4, 1, Math.random() < 0.5 ? '#ff6b78' : '#ffe0e0', 0.45, 0.3);
+        if (t - FN.ringT > 0.32 - u * 0.15) { FN.ringT = t; K.fx.shock(v1, RED, 6.5 - u * 2, 0.9, 0.38, { flat: false, face: ctx.camPos, w: 0.3, k: 0.6 + u * 0.6 }); }
+        if (t - FN.arcT > 0.1) {
+          // arcs of power from the tops of the racks into the head
+          FN.arcT = t; const sd = Math.random() < 0.5 ? -1 : 1;
+          v2.set(T.x + sd * 15.7, 20.2, T.z - 1.4).applyMatrix4(tower.matrixWorld); v3.set(T.x + sd * rnd(3, 4.6), T.y + T.h / 2 + rnd(2.5, 5), T.z - 0.6).applyMatrix4(tower.matrixWorld);
+          K.fx.beam(v2, v3, '#ff8a8a', 0.12 + u * 0.1, 0.09, { grow: 0.02 }); K.fx.burst(v3, 6, '#ffd0d0', { speed: 5, g: 4, life: 0.3, size: 0.22 });
+        }
+        K.fx.light(v1, '#ff4d5e', 20 + u * 50, 3, 26);
+      }
+    }
+    // the beam: sparks off the blade where it splits, the halves raking the floor behind the bot
+    if (FN.beams) {
+      const ph = t - FN.fireT;
+      if (Math.random() < dt * 60) { finEyeFront(v1); v2.copy(FN.tip).sub(v1).normalize(); K.fx.burst(FN.tip, 5, Math.random() < 0.5 ? '#ffffff' : '#ffb3b3', { speed: 16, g: 6, life: 0.35, size: 0.26, dir: v2, dirK: 1.1 }); }
+      if (Math.random() < dt * 20) flashAt(FN.tip, 2.2 + Math.random() * 1.2, '#ff9aa5', 0.07);
+      for (const k of [-1, 1]) { splitEnd(k, v3); if (v3.y < 0.6 && Math.random() < dt * 20) { K.fx.burst(v3.setY(0.3), 6, '#ff9a8a', { speed: 9, up: 1.5, g: 10, life: 0.5, size: 0.3, floor: 0.05 }); } }
+      K.fx.light(FN.tip, '#ff6b78', 22, 10, 16);
+      if (Math.random() < dt * 8) ctx.juice.shake(ph < 0.2 ? 0.25 : 0.1);
+    }
+    // the cracks run out, and light leaks out of them
+    if (FN.crackTo > 0) {
+      FN.crackR += (FN.crackTo - FN.crackR) * Math.min(1, dt * (FN.breakT > 0 ? 1.6 : 1.2));
+      FT.crack.visible = true; const U = FT.crack.material.uniforms;
+      U.uR.value = FN.crackR; U.uT.value = t; U.uC.value.copy(ctx.pal.a).lerp(C('#7ff0ff'), 0.5); U.uK.value = 0.9 + (FN.breakT > 0 ? 0.6 : 0) + (FN.killT > 0 ? 1 : 0);
+      if (FN.poseT > 0 && t - FN.rayT > (FN.breakT > 0 ? 0.12 : 0.35) && FT.rayL.length < 28) {
+        FN.rayT = t;
+        // a leak at a random point a crack has reached
+        const x = rnd(-12, 12), y = rnd(3, 20);
+        ray(v1.set(x, y, T.z + 1.1), v2.set(rnd(-0.6, 0.6), rnd(-0.3, 0.7), 1), rnd(5, 11), rnd(0.25, 0.6), rnd(0.6, 1.1), Math.random() < 0.6 ? '#e8fbff' : '#7ff0ff', 0.3);
+      }
+    }
+    // the break-up: pieces come off the machine one after another (FN.bk counts the steps done)
+    if (FN.breakT > 0 && FN.bk && FN.killT < 0) breakSteps(t - FN.breakT);
+    drawRays(t); drawShards(t, dt);
+  }
+  const BREAK = [
+    // [time after the beat, what comes off]
+    [0.1, 'sink'], [0.35, 'sats'], [0.55, 'rackR'], [0.85, 'glass'], [1.1, 'rackL'], [1.35, 'corners'], [1.6, 'head'],
+  ];
+  function breakSteps(e) {
+    const W2 = (x, y, z) => v1.set(x, y, z).applyMatrix4(tower.matrixWorld);
+    while (FN.bk.i < BREAK.length && e >= BREAK[FN.bk.i][0]) {
+      const what = BREAK[FN.bk.i++][1];
+      sfx('cxBreak', FN.bk.i);
+      if (what === 'sink') {
+        // the heatsink's fins and an antenna blow off the top
+        for (let i = 0; i < 9; i++) shard(W2(T.x - 3.4 + i * 0.8, T.y + T.h / 2 + 6.8, T.z - 0.6), v2.set(rnd(-6, 6), rnd(9, 16), rnd(2, 7)), v3.set(0.18, 1.7, 3.2));
+        K.fx.burst(W2(T.x, T.y + T.h / 2 + 6.5, T.z), 70, '#e8fbff', { speed: 14, g: 8, life: 0.9, size: 0.32 });
+      }
+      if (what === 'sats') for (let i = 0; i < SAT; i++) if (!satS[i].fall) satS[i].fall = { p: satS[i].p.clone(), vy: rnd(-2, 4), done: false };
+      if (what === 'rackR' || what === 'rackL') {
+        const sd = what === 'rackR' ? 1 : -1;
+        for (let i = 0; i < 8; i++) shard(W2(T.x + sd * 15.7 + rnd(-1.5, 1.5), rnd(4, 17), T.z + 0.9), v2.set(sd * rnd(5, 12), rnd(4, 11), rnd(4, 10)), v3.set(rnd(1.2, 2.4), rnd(0.6, 1.4), 0.35));
+        W2(T.x + sd * 15.7, 11, T.z + 1.2);
+        K.fx.burst(v1, 120, '#ffd9a0', { speed: 15, g: 9, life: 1.0, size: 0.34 }); K.fx.burst(v1, 40, '#ff7a50', { speed: 7, g: -1, life: 1.2, size: 0.6, drag: 1.4 });
+        K.fx.shock(v1, C('#ffd0a0'), 0.5, 9, 0.5, { flat: false, face: ctx.camPos, k: 0.6 }); K.fx.light(v1, '#ffb070', 70, 4, 30);
+        flashAt(v1, 12, '#ffc890', 0.2); ctx.juice.shake(0.35);
+      }
+      if (what === 'glass') {
+        deathFx.glass = true; FN.glassT = nowT;
+        for (let i = 0; i < 18; i++) addBlock({ mode: 'fall', p: W2(T.x + rnd(-10, 10), T.y + rnd(-5, 5), T.z + 1.4).clone(), v: new V(rnd(-4, 4), rnd(0, 5), rnd(5, 11)), w: new V(rnd(-10, 10), rnd(-10, 10), rnd(-10, 10)), s: rnd(0.5, 1.1), c: WHITE.clone(), life: 2.2, k: 0.8 });
+        K.fx.burst(W2(T.x, T.y, T.z + 1.5), 160, '#e8fbff', { speed: 13, g: 12, life: 1.1, size: 0.3, dir: v2.set(0, 0.1, 1), dirK: 0.8 });
+        ctx.juice.shake(0.4);
+      }
+      if (what === 'corners') {
+        for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const p = W2(T.x + cx * (T.w / 2 + 0.8), T.y + cy * (T.h / 2 + 0.8), T.z).clone();
+          shard(p, v2.set(cx * rnd(6, 10), rnd(5, 10), rnd(3, 8)), v3.set(2.2, 2.2, 2.6));
+          K.fx.burst(p, 40, '#ffe0c0', { speed: 12, g: 10, life: 0.8, size: 0.3 });
+        }
+      }
+      if (what === 'head') {
+        for (let i = 0; i < 6; i++) shard(W2(T.x + rnd(-4, 4), T.y + T.h / 2 + rnd(2, 5), T.z + 1), v2.set(rnd(-8, 8), rnd(6, 12), rnd(3, 9)), v3.set(rnd(1.2, 2.4), rnd(0.8, 1.6), 0.5));
+        FN.orb = K.fx.orb('#bff6ff', out => finEyeFront(out)); FN.orb.grow(0.75);
+        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ray(EYE0, v2.set(Math.cos(a), Math.sin(a), rnd(0.6, 1.2)), rnd(14, 22), rnd(0.6, 1.1), 0.8, '#e8fbff', 0.4); }
+      }
+    }
+  }
+  function drawRays(t) {
+    let n = 0;
+    for (const r of FT.rayL) {
+      const age = t - r.born, g = ease(age / r.grow), k = r.k * g * (FN.killT > 0 ? Math.max(0, 1 - (t - FN.killT) * 1.5) * 2 : 1) * (0.85 + 0.15 * Math.sin(t * 17 + n));
+      tmpO.position.copy(r.o); tmpO.quaternion.setFromUnitVectors(swUp, r.d); tmpO.scale.set(r.w * (0.4 + 0.6 * g), r.len * g, r.w * (0.4 + 0.6 * g)); tmpO.updateMatrix();
+      FT.rays.setMatrixAt(n, tmpO.matrix); FT.rays.setColorAt(n, col.copy(r.c).multiplyScalar(Math.max(0, k))); n++;
+    }
+    FT.rays.count = n; FT.rays.instanceMatrix.needsUpdate = true; if (FT.rays.instanceColor) FT.rays.instanceColor.needsUpdate = true;
+  }
+  function drawShards(t, dt) {
+    let n = 0;
+    for (let i = FT.shardL.length - 1; i >= 0; i--) {
+      const s = FT.shardL[i]; s.t += dt;
+      if (s.t > s.life) { FT.shardL.splice(i, 1); continue; }
+      s.v.y -= 24 * dt; s.p.addScaledVector(s.v, dt);
+      const lo = Math.min(s.s.x, s.s.y, s.s.z) * 0.5;
+      if (s.p.y < lo) { s.p.y = lo; if (s.v.y < -6) dustAt(v1.set(s.p.x, 0.1, s.p.z), 2, 0.5); s.v.y = Math.abs(s.v.y) * 0.3; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.6); }
+      s.r.x += s.w.x * dt; s.r.y += s.w.y * dt; s.r.z += s.w.z * dt;
+      tmpO.position.copy(s.p); tmpO.rotation.copy(s.r); tmpO.scale.copy(s.s).multiplyScalar(1 - smooth((s.t - s.life + 0.3) / 0.3) + 0.001); tmpO.updateMatrix();
+      FT.shards.setMatrixAt(n++, tmpO.matrix);
+    }
+    FT.shards.count = n; FT.shards.instanceMatrix.needsUpdate = true;
   }
   function finKill(t) {
     if (FN.orb) { FN.orb.pop(); FN.orb = null; }
-    for (const b of blocks) if (b.mode === 'suck' || b.mode === 'drift') b.t = 99;
-    tower.scale.setScalar(1);
-    K.fx.shock(FN.core, WHITE, 1, 30, 1.0, { flat: false, face: ctx.camPos, k: 0.7 }); K.fx.shock(v1.set(T.x, 0.15, T.z + 3), WHITE, 2, 46, 1.3);
-    K.fx.burst(FN.core, 160, '#ffffff', { speed: 28, g: 6, life: 1.4, size: 0.5 });
+    endBeams();
+    const p = FN.core;
+    K.fx.shock(p, C('#ffe0c0'), 1, 32, 1.0, { flat: false, face: ctx.camPos, k: 0.3 }); K.fx.shock(v1.set(T.x, 0.15, T.z + 3), C('#ffb070'), 2, 50, 1.4, { k: 0.45 });
+    K.fx.shock(p, C('#7ff0ff'), 2, 44, 1.4, { flat: false, face: ctx.camPos, k: 0.25 });
+    K.fx.burst(p, 80, '#ffffff', { speed: 30, g: 6, life: 1.0, size: 0.35 }); K.fx.burst(p, 90, '#7ff0ff', { speed: 18, g: 5, life: 1.8, size: 0.5 });
+    // the fireball: slow, heavy embers rolling out of the head and the racks, and burning plating
+    for (const q of [p, v2.set(T.x - 15.7, 12, T.z + 1), v3.set(T.x + 15.7, 12, T.z + 1)]) { K.fx.burst(q, 110, '#ff7a2e', { speed: 11, g: -1.5, life: 2.0, size: 1.6, drag: 1.5 }); K.fx.burst(q, 40, '#5a3a2a', { speed: 6, g: -2, life: 2.4, size: 2.2, drag: 1.2, k: 0.6 }); K.fx.burst(q, 40, '#ffd27a', { speed: 6, g: -1, life: 1.2, size: 1.0, drag: 2 }); }
+    flashAt(p, 8, '#fff0d8', 0.4); flashAt(v1.set(T.x, 8, T.z + 2), 11, '#ff9a4d', 0.55);
+    for (let i = 0; i < 16; i++) shard(v1.set(T.x + rnd(-10, 10), rnd(3, 20), T.z + rnd(-1, 2)), v2.set(rnd(-16, 16), rnd(6, 18), rnd(4, 16)), v3.set(rnd(0.8, 2.6), rnd(0.6, 1.8), rnd(0.3, 0.8)), 3);
+    deathFx.eye = deathFx.panels = deathFx.glass = true;
+  }
+  // camera helpers for the finisher's shots: frame two points (a and b) from a direction, far enough to hold both
+  const fr1 = new V(), fr2 = new V(), fr3 = new V();
+  // (side on: square to the line between them on the floor, on the side 'dir' leans to, tipped by dir.y)
+  function frame2(out, a, b, dir, fov, pad = 1.5, lookK = 0.5, minD = 8, sq = 0.75) {
+    fr1.copy(a).lerp(b, lookK);
+    fr2.set(b.x - a.x, 0, b.z - a.z); if (fr2.lengthSq() < 1e-4) fr2.set(1, 0, 0); fr2.normalize();
+    fr3.set(-fr2.z, 0, fr2.x); if (fr3.x * dir.x + fr3.z * dir.z < 0) fr3.negate();
+    fr3.multiplyScalar(sq).add(fr2.set(dir.x, 0, dir.z).normalize().multiplyScalar(1 - sq)).normalize(); fr3.y = dir.y;
+    const span = a.distanceTo(b) * 0.5 * pad + 2.4;
+    const d = Math.max(minD, span / Math.tan(fov * Math.PI / 360) * 0.9);
+    out.pos.copy(fr1).addScaledVector(fr3.normalize(), d); out.look.copy(fr1);
   }
   // the script sb-scene.js plays (the interface is at the top of sb-scene.js)
+  const POSE = new V(T.x + 5.5, 3, T.z + 27.5);   // where the bot lands for its pose, in front of the machine
+  const LAND = new V(T.x + 6.5, 3, T.z + 17);     // where it lands after the cuts, below the eye
   function finisher(F) {
     FN.core.set(T.x, T.y + T.h / 2 + 3.4, T.z + 1);
     const pt = fn => out => fn(out);
     return {
-      len: 10.4,
+      len: 12.8,
       beats: [
-        { at: 0.0, name: 'exit0', music: 'cue', slow: [0.45, 0.9], cam: 'cxExit', bot: { move: 'rise', len: 0.8 } },
-        { at: 0.75, name: 'armL', cam: 'cxArm', bot: { move: 'dash', to: pt(out => elbowOf(0, out).add(v4.set(2.5, -3.5, 4))), len: 0.4 } },
-        { at: 1.3, name: 'cutArm', sfx: 'finCut', stop: 130, shake: 0.6, flash: 0.5, cutin: { ms: 300, color: '#bff6ff' }, bot: { move: 'slash', to: pt(out => elbowOf(0, out)), end: pt(out => elbowOf(0, out).add(v4.set(-4, 3, 4))), len: 0.3 } },
-        { at: 2.2, name: 'grab', cam: 'cxRip', bot: { move: 'dash', to: pt(out => out.set(T.x + 12.5, T.y + T.h / 2 + 4, T.z + 2)), len: 0.45 } },
-        { at: 2.75, name: 'rip', sfx: 'finRip', shake: 0.55, stop: 90, bot: { move: 'tackle', to: pt(out => out.set(T.x + 13, T.y + T.h / 2 + 4.6, T.z - 1.5)), len: 0.4 } },
-        { at: 3.45, name: 'land', bot: { move: 'land', to: pt(out => out.set(T.x + 6, 3, T.z + 17)), len: 0.5 } },
-        { at: 3.9, name: 'blade', cam: 'cxBlade', sfx: 'finBlade', slow: [0.6, 0.7], bot: { move: 'turn', len: 0.4 } },
-        { at: 5.0, name: 'climb', sfx: 'finFatal', cam: 'cxClimb', bot: { move: 'dash', to: pt(out => out.set(T.x + 1, T.y - T.h / 2 + 1, T.z + 4.5)), len: 0.3 } },
-        { at: 5.4, name: 'climb2', bot: { move: 'dash', to: pt(out => finEye(out).add(v4.set(0.5, -1.5, 5))), len: 0.35 } },
-        { at: 5.85, name: 'stab', sfx: 'finStab', cam: 'cxEye', stop: 170, flash: 0.45, shake: 0.85, cutin: { ms: 300, color: '#bff6ff' }, slow: [0.5, 0.8], bot: { move: 'slash', to: pt(out => finEye(out)), end: pt(out => finEye(out).add(v4.set(-3, 4, 6))), len: 0.25 } },
-        { at: 7.0, name: 'decompile', sfx: 'finDecompile', cam: 'cxWide', bot: { move: 'behind', to: pt(out => out.set(T.x - 7, 3.5, T.z + 22)), len: 0.7 } },
-        { at: 7.9, name: 'turn', bot: { move: 'turn', len: 0.5 } },
-        { at: 8.3, name: 'implode', sfx: 'finImplode', slow: [0.7, 0.9] },
-        { at: 9.25, name: 'detonate', kill: true, sfx: 'finDetonate', cam: 'cxBoom', stop: 150, flash: 1, shake: 1 },
+        { at: 0.0, name: 'summon', music: 'cue', slow: [0.7, 1.0], cam: 'cxSummon', sfx: 'cxSummon', bot: { move: 'rise', len: 0.9 } },
+        { at: 1.05, name: 'dashL', cam: 'cxCut1', bot: { move: 'dash', to: pt(out => out.copy(arms[0].elbow).add(v4.set(3.2, -1.5, 3.5))), len: 0.35, stand: 1.2 } },
+        { at: 1.4, name: 'cutL', sfx: 'cxSlice', stop: 70, shake: 0.5, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => out.copy(arms[0].elbow).add(v4.set(0, 0, 1.6))), end: pt(out => out.copy(arms[0].elbow).add(v4.set(-4.5, 3, 4))), len: 0.3 } },
+        { at: 2.1, name: 'dashR', cam: 'cxCut2', bot: { move: 'dash', to: pt(out => out.copy(arms[1].shW).add(v4.set(-2.5, -3.5, 4.5))), len: 0.4, stand: 1.2 } },
+        { at: 2.5, name: 'cutR', sfx: 'cxSlice2', stop: 70, shake: 0.55, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => out.copy(arms[1].shW).add(v4.set(0.6, -0.4, 1.8))), end: pt(out => out.copy(arms[1].shW).add(v4.set(5, 3, 4))), len: 0.3 } },
+        { at: 3.1, name: 'land', cam: 'cxCharge', bot: { move: 'land', to: pt(out => out.copy(LAND)), len: 0.45 } },
+        { at: 3.35, name: 'charge', sfx: 'cxCharge', bot: { move: 'turn', len: 0.4 } },
+        { at: 4.95, name: 'fire', cam: 'cxFire', sfx: 'cxBeam', shake: 0.5, flash: 0.25 },
+        { at: 5.4, name: 'leap', cam: 'cxLeap', sfx: 'cxSplit', slow: [0.5, 1.1], bot: { move: 'dash', to: pt(out => finEyeFront(out)), len: 1.05, stand: 6.4 } },
+        { at: 6.45, name: 'stab', cam: 'cxStab', sfx: 'cxStab', stop: 200, flash: 0.5, shake: 0.9, cutin: { ms: 320, color: '#bff6ff' }, slow: [0.3, 0.75] },
+        { at: 7.2, name: 'drop', cam: 'cxPose', bot: { move: 'land', to: pt(out => out.copy(POSE)), len: 0.75 } },
+        { at: 7.95, name: 'pose' },
+        { at: 9.45, name: 'breakup', cam: 'cxBreak' },
+        { at: 11.45, name: 'detonate', kill: true, sfx: 'cxBoom', cam: 'cxBoom', stop: 150, flash: 1, shake: 1 },
       ],
       shots: {
-        // over the bot's shoulder, low, the weakened tower above it
-        cxExit: { fov: 46, pose: (c, out) => { finEye(v4); FB2.copy(c.bot).sub(v4).setY(0).normalize(); out.pos.copy(c.bot).addScaledVector(FB2, 6 - c.e * 1.2).add(v5.set(FB2.z * 2, -0.6, -FB2.x * 2)); out.look.copy(v4).lerp(c.bot, 0.3); } },
-        // side on to the left arm as it swings down and comes off
-        cxArm: { fov: 40, pose: (c, out) => { out.pos.set(T.x - 27 + c.e * 1.5, 7.5, T.z + 17); out.look.set(T.x - 13, 8.5, T.z + 4); } },
-        // three-quarters on the right rack, where the pipes come out
-        cxRip: { fov: 48, pose: (c, out) => { out.pos.set(T.x + 25 - c.e * 1.2, 15.5, T.z + 25 - c.e); out.look.set(T.x + 8.5, 18, T.z); } },
-        // the draw: over the bot's right shoulder, close and low, the sword in its right hand pointing up at the eye
-        // (from where the bot lands, so the camera holds still while it comes down)
-        cxBlade: { fov: 42, pose: (c, out) => { v4.set(T.x + 6, 3, T.z + 17); FB2.copy(c.focus).sub(v4).setY(0).normalize(); out.pos.copy(v4).addScaledVector(FB2, -1.4 + c.e * 0.4).add(v5.set(-FB2.z * 9.5, 1.0, FB2.x * 9.5)); out.look.copy(v4).addScaledVector(FB2, -0.6).add(v5.set(0, 1.9, 0)); } },
-        // wide and high on the screen as the bot runs up it and the lines turn FATAL
-        cxClimb: { fov: 46, pose: (c, out) => { out.pos.set(T.x + 7 - c.e * 2, 15, T.z + 36 - c.e * 2); out.look.set(T.x, T.y + 1, T.z); } },
-        // close under the eye for the stab
-        cxEye: { fov: 38, pose: (c, out) => { finEye(v4); out.pos.copy(v4).add(v5.set(4.6 - c.e * 1.0, -2.6, 8.2 - c.e * 0.8)); out.look.copy(v4).y -= 0.6; } },
-        // wide as it decompiles and implodes, pushing in slowly
-        cxWide: { fov: 48, pose: (c, out) => { out.pos.set(T.x - 9 + c.e * 1.4, 9 + c.e * 0.4, T.z + 44 - c.e * 2.2); out.look.set(T.x, 12, T.z); } },
-        // the detonation, wide and low
-        cxBoom: { fov: 56, pose: (c, out) => { out.pos.set(T.x + 5 - c.e * 0.5, 5 + c.e * 0.3, T.z + 50 + c.e); out.look.set(T.x, 11, T.z); } },
+        // over the bot's right shoulder, close and a little low: the cursor turning into a sword in its right hand, the
+        // glitching machine above it
+        cxSummon: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(c.bot).setY(0).normalize(); const rt = fr3.set(-FB2.z, 0, FB2.x);
+          out.pos.copy(c.bot).addScaledVector(FB2, -10.5 + c.e * 0.9).addScaledVector(rt, 6).add(v5.set(0, 2.4, 0)); out.look.copy(c.bot).addScaledVector(FB2, 6).addScaledVector(rt, -1.5).add(v5.set(0, 2.6, 0)); } },
+        // the left arm's cut: from in front and to the left, the arm and the bot both in frame as the blade passes through
+        cxCut1: { fov: 42, omega: 6, pose: (c, out) => { out.pos.set(T.x - 6 + c.e * 1.2, 9.5, T.z + 31 - c.e * 1.5); out.look.copy(c.bot).lerp(arms[0].cut ? arms[0].cut.E : arms[0].elbow, 0.5); out.look.y = Math.max(5, out.look.y - 1); } },
+        // the right arm off at the shoulder: from in front and to the right
+        cxCut2: { fov: 42, omega: 6, pose: (c, out) => { out.pos.set(T.x + 5 - c.e * 1.2, 11, T.z + 32 - c.e * 1.5); out.look.copy(c.bot).lerp(arms[1].shW, 0.5); out.look.y = Math.max(6, out.look.y - 1.5); } },
+        // the charge: low behind the bot, looking up past it at the eye as it gathers power
+        cxCharge: { fov: 46, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); const rt = fr3.set(-FB2.z, 0, FB2.x);
+          out.pos.copy(LAND).addScaledVector(FB2, -9 + c.e * 0.9).addScaledVector(rt, 2.6).setY(1.6 + c.e * 0.2); out.look.copy(v4).lerp(c.bot, 0.42); } },
+        // the beam fires: side on to it, the eye and the bot at the two ends of the frame
+        cxFire: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(c.bot).sub(v4).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate(); fr3.y += 0.1; frame2(out, v4, c.bot, fr3, 44, 1.25, 0.55); } },
+        // the leap: riding beside the bot as it pushes up the beam, the eye ahead and the split halves behind it
+        cxLeap: { fov: 46, omega: 8, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(c.bot).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate();
+          out.pos.copy(c.bot).addScaledVector(fr3, 15).addScaledVector(FB2, -4).add(v5.set(0, 1.5, 0)); out.look.copy(c.bot).lerp(v4, 0.4); } },
+        // the stab: close on the eye from below and to the side, the bot on the hilt in frame
+        cxStab: { fov: 40, pose: (c, out) => { finEye(v4); out.look.copy(v4).lerp(c.bot, 0.42); out.pos.copy(out.look).add(v5.set(10.5 - c.e * 0.8, -1.5, 11 - c.e * 0.8)); } },
+        // the pose: low in front of the bot, which faces the camera, the machine behind it starting to crack
+        cxPose: { fov: 40, pose: (c, out) => { out.pos.set(POSE.x + 3.2 - c.e * 0.25, 3.0 + c.e * 0.1, POSE.z + 18 - c.e * 0.6); out.look.set(POSE.x - 2, 7.4, POSE.z - 12); } },
+        // the break-up: a wide, clear view of the whole machine coming apart, the bot small in the foreground
+        cxBreak: { fov: 48, pose: (c, out) => { out.pos.set(T.x + 9 - c.e * 0.8, 6.5 + c.e * 0.3, T.z + 58 - c.e * 1.2); out.look.set(T.x + 1, 11.5, T.z); } },
+        // the explosion: wide and low, the bot in silhouette in front of it
+        cxBoom: { fov: 54, pose: (c, out) => { out.pos.set(T.x + 10 - c.e * 0.6, 4.2 + c.e * 0.3, T.z + 60 + c.e * 1.2); out.look.set(T.x + 1, 11, T.z); } },
       },
     };
   }
@@ -1050,8 +1430,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
   function event(n, d, t) {
     pressureEvent(n, d, t);
     if (n === 'countdown') { bootT = t; sfx('boot'); weakT = -99; }
-    if (n === 'stagger') { weakT = t; sfx('panic'); }
-    if (n === 'finisherBeat') finBeat(d.beat, t);
+    if (n === 'stagger') { weakT = t; sfx('panic'); endLaser(); endStack(true); }
+    if (n === 'finisherBeat') finBeat(d.beat, t, d.skip);
     if (n === 'finishFail' || n === 'go') weakT = -99;
     if (n === 'windup' && d.kind === 'overflow') { endStack(true); stack = { t0: t, len: d.ms / 1000, n: [0, 0], thrown: false, mark: K.fx.mark(v1.copy(art).setY(0.06), 3.4, '#ff4d5e', 1) }; stack.mark.track(out => out.copy(art)); sfx('servo', 0.5); }
     if (n === 'windup' && d.kind === 'laser') {
@@ -1096,7 +1476,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       for (const s of satS) s.kick = Math.max(s.kick, imp * (d.crit ? 1.6 : 0.6));
       if (d.crit || d.src === 'counter') bigFlash = 0.8;
     }
-    if (n === 'win') { dead = true; deadT = FN.on ? 1.05 : 0; if (FN.on) finKill(t); endStack(true); endLaser(); Object.keys(deathFx).forEach(k => { deathFx[k] = false; }); sfx('panic'); }
+    if (n === 'win') { dead = true; deadT = FN.on ? 1.2 : 0; endStack(true); endLaser(); Object.keys(deathFx).forEach(k => { deathFx[k] = false; }); if (FN.on) finKill(t); else sfx('panic'); }
   }
 
   // ---------- the stack overflow ----------
@@ -1197,8 +1577,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // The streamer's page fights on one line of words (InlineLine): its snapshot has no targets and the
   // fork bomb's processes are lit words in s.line.tags (kind, ms, el). Read them there, with an id made
   // from the kind and the total, which stays the same for as long as the word is lit.
-  let lineMode = false, lastFate = null, nowT = 0, forkIds = new Set();
+  let lineMode = false, lastFate = null, nowT = 0, forkIds = new Set(), hpFrac = 1;
   function apply(s) {
+    if (s && s.maxHp) hpFrac = clamp(s.hp / s.maxHp, 0, 1);
     // the tube slam's DODGE words in the order they came: word n belongs to tube n
     if (TB.on && TB.ids && s && s.targets) {
       for (const x of s.targets.filter(x => x.kind === 'packet' && x.attack === 'tube').sort((a, b) => parseInt(a.id.slice(1)) - parseInt(b.id.slice(1)))) {
@@ -1256,10 +1637,10 @@ SuperModels.compiler = function (THREE, K, ctx) {
     sinkMat.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(0.6 + hot * 1.4 + Math.sin(t * 3) * 0.2 * hot);
     sinkMat.userData.u.uHeat.value = Math.max(sinkMat.userData.u.uHeat.value, hot * (0.35 + Math.sin(t * 2.3) * 0.08));
     // the finisher's grab: the pipes run white-hot in the bot's hands before they tear out
-    const grabHeat = FN.heatT > 0 ? smooth((t - FN.heatT) / 0.35) : 0;
+    const grabHeat = FN.chargeT > 0 && FN.stabT < 0 ? smooth((t - FN.chargeT) / 0.8) : 0;
     pipeMat.userData.u.uSeam.value.set('#ff9a4d').multiplyScalar(0.7 + hot * 0.8 + Math.sin(t * 1.7) * 0.15 + grabHeat * 3);
     pipeMat.userData.u.uHeat.value = dead ? smooth((deadT - 0.1) / 1.1) : Math.max(hot * 0.25, grabHeat * 0.9);
-    if (grabHeat > 0 && !FN.pipesGone) { v1.set(T.x + 12, T.y + T.h / 2 + 4.4, T.z - 1.6).add(tower.position); K.fx.light(v1, '#ffb070', 45, 1.5, 26); if (Math.random() < dt * 40) K.fx.burst(v1, 3, '#ffc080', { speed: 6, g: 8, life: 0.5, size: 0.24 }); }
+    if (grabHeat > 0 && Math.random() < 0.5) { v1.set(T.x + (Math.random() < 0.5 ? -12 : 12), T.y + T.h / 2 + 4.4, T.z - 1.6).add(tower.position); K.fx.light(v1, '#ffb070', 45, 1.5, 26); if (Math.random() < dt * 40) K.fx.burst(v1, 3, '#ffc080', { speed: 6, g: 8, life: 0.5, size: 0.24 }); }
     const flick = finishing ? Math.sin(t * 23) * 0.8 : 0;
     // while an attack winds up at Art the trim and the screen's edge pulse red, faster as it closes in
     const warnU = stack ? clamp((t - stack.t0) / stack.len, 0, 1) : laser && !laser.fired ? clamp((t - laser.t0) / laser.len, 0, 1) : 0;
@@ -1269,6 +1650,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     ventMat.color.copy(ctx.pal.a).lerp(RED, hot * 0.4).multiplyScalar(1 + hot * 1.2 + Math.sin(t * 4) * 0.3 * hot + roar * 2);
     fanMat.color.copy(ctx.pal.a).multiplyScalar(0.8);
     beadMat.color.copy(ctx.pal.a).lerp(WHITE, 0.4).multiplyScalar(1.8);
+    if (FN.chargeT > 0 && FN.stabT < 0) beadMat.color.copy(RED).lerp(WHITE, 0.3).multiplyScalar(3);
     // the screen
     const U = screenMat.uniforms;
     U.uT.value = t; U.uC.value.copy(ctx.pal.a); U.uPulse.value = (screenPulse + roar) * 0.4;
@@ -1277,10 +1659,21 @@ SuperModels.compiler = function (THREE, K, ctx) {
     U.uPanic.value = Math.max(panic, dead ? 0.5 * (1 - pulse(deadT, 0.3, 0.7)) : 0);
     U.uOn.value = boot < 3 ? pulse(boot, 0.35, 1.2) : pr >= 1.0 && pr < 1.9 ? pulse(pr, 1.0, 1.75) : 1;
     U.uHit.value = screenHit; U.uGlitch.value = glitch + panic * 0.6 + (dead ? 0.6 : 0) + weak * (0.35 + (Math.sin(t * 17) > 0.6 ? 0.5 : 0));
-    if (FN.fatalT > 0 && FN.code0T < 0) { U.uPanic.value = Math.max(U.uPanic.value, 0.55); U.uRed.value = Math.max(U.uRed.value, 0.8); }
-    if (FN.code0T > 0) { U.uPanic.value = 0; U.uRed.value = 0; U.uPulse.value = 0.5 + Math.sin(t * 12) * 0.2; }
-    if (FN.eyeDead) U.uBreak.value = Math.max(U.uBreak.value, 0.32);
-    if (weak > 0) { U.uRed.value = Math.max(U.uRed.value, weak * (0.45 + Math.sin(t * 11) * 0.15)); U.uOn.value *= 1 - weak * (Math.sin(t * 29) > 0.75 ? 0.6 : 0.08); }
+    if (FN.chargeT > 0 && FN.stabT < 0) U.uRed.value = Math.max(U.uRed.value, 0.75 + 0.1 * Math.sin(t * 8));
+    if (FN.code0T > 0) { U.uPanic.value = 0; U.uRed.value = 0.2; U.uPulse.value = 0.3 + Math.sin(t * 5) * 0.1; }
+    if (FN.glassT > 0) U.uBreak.value = Math.max(U.uBreak.value, 0.5 + clamp((t - FN.glassT) * 2.5, 0, 0.5));
+    if (FN.eyeDead) U.uBreak.value = Math.max(U.uBreak.value, 0.22 + clamp((t - FN.stabT) * 0.1, 0, 0.12));
+    if (weak > 0) { U.uRed.value = Math.max(U.uRed.value, weak * (0.45 + Math.sin(t * 11) * 0.15)); U.uOn.value *= 1 - weak * (calmFlash ? 0.05 : Math.sin(t * 29) > 0.75 ? 0.6 : 0.08); }
+    // the glitch (uWreck): it creeps in under half HP, spikes on hits and phase breaks, runs strong through the stagger and
+    // the phrase, and wrecks the screen in the finisher
+    {
+      const low = clamp((0.45 - hpFrac) / 0.45, 0, 1);
+      let w = low * 0.2 + Math.min(0.3, glitch * 0.25) + panic * 0.3;
+      if (weak > 0 || finishing) w = Math.max(w, (0.5 + 0.1 * Math.sin(t * 1.7)) * Math.max(weak, finishing ? 1 : 0) + low * 0.1);
+      if (FN.on) w = Math.max(w, FN.wreck);
+      if (dead) w = 1;
+      U.uWreck.value = clamp(w, 0, 1); U.uCalm.value = calmFlash ? 1 : 0;
+    }
     tower.updateMatrixWorld();
 
     // vents on the head open from phase 2 (and blast on a phase break); phase 3 leaks steam
@@ -1299,10 +1692,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     fans.instanceMatrix.needsUpdate = true;
     // data running down the cables: faster each phase, red while an attack winds up
-    const flow = t * (0.22 + ph * 0.08);
+    // (in the finisher's charge the power runs the other way, up the cables into the machine, fast and red)
+    const upFlow = FN.chargeT > 0 && FN.stabT < 0;
+    const flow = upFlow ? t * 1.7 : t * (0.22 + ph * 0.08);
     for (let i = 0; i < BEADS; i++) {
-      const c = cables[i % cables.length], u = (flow + i * 0.137 + (i % 3) * 0.31) % 1;
-      c.getPointAt(1 - u, v1); c.getTangentAt(1 - u, v2);
+      const c = cables[i % cables.length], u = (flow + i * 0.137 + (i % 3) * 0.31) % 1, uu = upFlow ? u : 1 - u;
+      c.getPointAt(uu, v1); c.getTangentAt(uu, v2);
       tmpO.position.copy(v1); tmpO.lookAt(v3.copy(v1).add(v2)); tmpO.scale.setScalar(dead ? 0.001 : 1); tmpO.updateMatrix();
       beads.setMatrixAt(i, tmpO.matrix);
     }
@@ -1342,16 +1737,21 @@ SuperModels.compiler = function (THREE, K, ctx) {
       // the head rears back as it charges
       if (laser && !laser.fired) lookAt.lerp(L.R1, 0.15);
     }
+    // the finisher's charge: the eye locks on the bot, its lens blades shut to a slit, then open wide as it fires
+    if (FN.chargeT > 0 && !FN.eyeDead) { charge = Math.max(charge, FN.fireT > 0 ? 1 : clamp((t - FN.chargeT) / 1.5, 0, 1)); ctx.artAim(lookAt); }
     if (dead) lookAt.set(T.x + Math.sin(t * 9) * 6, 30, T.z + 10);
     tmpO.position.copy(v1); tmpO.lookAt(lookAt);
     eye.quaternion.slerp(tmpO.quaternion.premultiply(qInv.copy(tower.quaternion).invert()), Math.min(1, dt * (lookAway && t - lookAway.t0 < 0.15 ? 14 : 6)));
     const bootOpen = boot < 3 ? pulse(boot, 0.7, 1.4) : 1, panicOpen = pr < 1.6 ? 1 - hump(clamp(pr / 1.6, 0, 1)) * 0.85 : 1;
-    const shut = dead ? Math.max(0, 1 - deadT * 1.5) : (1 - charge * 0.75) * bootOpen * panicOpen * (1 - eyeBlink * 0.8);
+    let shut = dead ? Math.max(0, 1 - deadT * 1.5) : (1 - charge * 0.75) * bootOpen * panicOpen * (1 - eyeBlink * 0.8);
+    if (FN.fireT > 0 && !dead) shut = FN.eyeDead ? 1.7 : 1.25;
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t * (0.2 + charge * 3); tmpO.position.set(Math.cos(a) * (0.6 + shut * 1.1), Math.sin(a) * (0.6 + shut * 1.1), 0.16); tmpO.rotation.set(0, 0, a + Math.PI / 2); tmpO.scale.setScalar(1); tmpO.updateMatrix(); shutter.setMatrixAt(i, tmpO.matrix); }
     shutter.instanceMatrix.needsUpdate = true;
-    const eyeK = FN.eyeDead ? (Math.random() < 0.2 ? 0.4 : 0.05) : dead ? Math.max(0.1, 1 - deadT * 0.6) * (Math.random() < 0.3 ? 0.3 : 1) : (finishing || panic > 0.1) ? (Math.random() < 0.15 ? 0.3 : 1) : 1;
+    const eyeK = FN.eyeDead ? 1 : dead ? Math.max(0.1, 1 - deadT * 0.6) * (Math.random() < 0.3 ? 0.3 : 1) : (finishing || panic > 0.1) ? (Math.random() < 0.15 ? 0.3 : 1) : 1;
     irisMat.color.copy(charge > 0 ? col.set('#ff4d5e').multiplyScalar(1.6 + charge * 2) : col.copy(ctx.pal.a).multiplyScalar(1.4 + bigFlash * 2 + roar * 2)).multiplyScalar(eyeK * bootOpen);
     pupilMat.color.setScalar(3 * eyeK * bootOpen);
+    // the wound: the eye pours white light from the stab on
+    if (FN.eyeDead && !dead) { irisMat.color.set('#e8fbff').multiplyScalar(2.4 + Math.sin(t * 13) * 0.3); pupilMat.color.setScalar(4); }
     pupil.scale.setScalar(0.6 + charge * 0.8 + roar * 0.5 - (ph >= 3 ? 0.15 : 0));
     cross.visible = ph >= 3 && !dead; cross.rotation.z = t * 0.6;
     ctx.lightPool(1, v1, charge > 0 ? '#ff4d5e' : ctx.pal.a, (0.6 + charge * 1.5 + roar) * bootOpen);
@@ -1394,7 +1794,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       // hits: a flinch up and back
       a.target.y += a.flinch * 0.8; a.target.z -= a.flinch * 0.8;
       // the finish: hands hang; a win for the boss: arms raised
-      if (finishing) a.target.set(a.sh.x + sd * 1.5, 3, a.sh.z + 3);
+      if (finishing || FN.on) a.target.set(a.sh.x + sd * 1.5, 3, a.sh.z + 3);
       // the finisher: the left arm swings down at the bot; the right reaches for it, then hangs limp
       const sw = t - (a.swingT ?? -9), gr = t - (a.grabT ?? -9);
       if (sw >= 0 && sw < 1.4) { ctx.artAim(v2); a.target.lerp(v2, ease(sw / 0.3)); }
@@ -1408,13 +1808,18 @@ SuperModels.compiler = function (THREE, K, ctx) {
       a.pole.copy(shW).add(v4.set(sd * 6, 2, -8));
       solveArm({ sh: shW, elbow: a.elbow, wrist: a.wrist }, a.cur, a.pole);
       if (a.cut) {
-        // the forearm cut off at the elbow falls free and tumbles; the stump sparks
-        const c = a.cut;
-        c.vE.y -= 26 * dt; c.E.addScaledVector(c.vE, dt);
-        c.vW.y -= 26 * dt; c.W.addScaledVector(c.vW, dt);
+        // the part cut off falls free and tumbles (the forearm, or the whole arm from the shoulder); the stump sparks
+        const c = a.cut, pts = c.mode === 'elbow' ? [[c.E, c.vE], [c.W, c.vW]] : [[c.S, c.vS], [c.E, c.vE], [c.W, c.vW]];
+        for (const [p, vv] of pts) { vv.y -= 26 * dt; p.addScaledVector(vv, dt); }
+        if (c.mode === 'shoulder') { v2.copy(c.E).sub(c.S); const L0 = v2.length() || 1; c.E.copy(c.S).addScaledVector(v2, UPPER / L0); }
         v2.copy(c.W).sub(c.E); const L = v2.length() || 1; c.W.copy(c.E).addScaledVector(v2, FORE / L);
-        for (const [p, vv] of [[c.E, c.vE], [c.W, c.vW]]) if (p.y < 0.6) { p.y = 0.6; if (vv.y < -5) K.fx.burst(v3.copy(p).setY(0.3), 12, '#cfefff', { speed: 6, up: 2, g: 12, life: 0.5, size: 0.3, floor: 0.05 }); vv.y *= -0.3; vv.x *= 0.6; vv.z *= 0.6; }
-        if (Math.random() < dt * 25) K.fx.burst(a.elbow, 4, Math.random() < 0.5 ? '#ffd0a0' : '#3ee6ff', { speed: 6, g: 10, life: 0.5, size: 0.22 });
+        for (const [p, vv] of pts) if (p.y < 0.7) {
+          p.y = 0.7;
+          if (vv.y < -7 && !c.landed) { c.landed = true; sfx('cxClang', c.mode === 'elbow' ? 0 : 1); dustAt(v3.copy(p).setY(0.1), 8, 0.8); chunksAt(v3, 5, 0.8); flashAt(v3.setY(0.6), 6, '#ffd2b8', 0.12); ctx.juice.shake(0.25); }
+          if (vv.y < -5) K.fx.burst(v3.copy(p).setY(0.3), 12, '#cfefff', { speed: 6, up: 2, g: 12, life: 0.5, size: 0.3, floor: 0.05 });
+          vv.y *= -0.3; vv.x *= 0.6; vv.z *= 0.6;
+        }
+        if (Math.random() < dt * 25) K.fx.burst(c.mode === 'elbow' ? a.elbow : shW, 4, Math.random() < 0.5 ? '#ffd0a0' : '#3ee6ff', { speed: 6, g: 10, life: 0.5, size: 0.22 });
       }
       if (dead && deadT > 0.6 && !a.cut) {
         // the arms come off at the shoulder and drop, bouncing once
@@ -1429,10 +1834,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
         });
         a.wrist.copy(a.fallP); a.elbow.copy(a.fallE); shW.copy(a.fallS);
       }
-      const fE = a.cut ? a.cut.E : a.elbow, fW = a.cut ? a.cut.W : a.wrist;
-      placeSeg(a.up, shW, a.elbow); placeSeg(a.fo, fE, fW);
-      a.jS.position.copy(shW); a.jE.position.copy(a.elbow);
-      a.ring.position.copy(a.elbow); a.ring.lookAt(v3.copy(a.elbow).add(v4.copy(a.wrist).sub(shW)));
+      let uS = shW, uE = a.elbow, fE = a.elbow, fW = a.wrist;
+      if (a.cut && a.cut.mode === 'elbow') { fE = a.cut.E; fW = a.cut.W; }
+      if (a.cut && a.cut.mode === 'shoulder') { uS = a.cut.S; uE = fE = a.cut.E; fW = a.cut.W; }
+      placeSeg(a.up, uS, uE); placeSeg(a.fo, fE, fW);
+      a.jS.position.copy(shW); a.jE.position.copy(uE);
+      a.ring.position.copy(uE); a.ring.lookAt(v3.copy(uE).add(v4.copy(fW).sub(uS)));
       // the piston: from the shoulder housing, out along the upper arm, to the middle of the forearm
       v3.copy(shW).add(v4.set(0, 1.1, 0.6)); v4.copy(a.elbow).lerp(a.wrist, 0.35);
       a.pist.position.copy(v3); a.pist.lookAt(v4); const pl = v3.distanceTo(v4); a.pist.scale.set(1, 1, pl * 0.55);
@@ -1534,9 +1941,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
       }
       s.relay = relay;
       if (laser && (i === laser.sat[0] || i === laser.sat[1])) { const lk = locks[i === laser.sat[0] ? 0 : 1]; lk.visible = relay > 0.6 && !laser.fired; if (lk.visible) { lk.position.copy(v1); lk.lookAt(ctx.camPos); lk.rotateZ(t * 2.5 * (i % 2 ? 1 : -1)); lk.scale.setScalar(0.8 + (1 - relay) * 2 + Math.sin(t * 14) * 0.05); } }
-      if (dead) {
-        // they drop out of the sky one after another and shatter on the floor
-        if (!s.fall && deadT > 0.2 + i * 0.04) s.fall = { p: s.p.clone(), vy: 0, done: false };
+      if (dead || s.fall) {
+        // they drop out of the sky one after another and shatter on the floor (the finisher's break-up drops them early)
+        if (dead && !s.fall && deadT > 0.2 + i * 0.04) s.fall = { p: s.p.clone(), vy: 0, done: false };
         if (s.fall) {
           s.fall.vy -= 24 * dt; s.fall.p.y += s.fall.vy * dt;
           if (s.fall.p.y < 0.4 && !s.fall.done) { s.fall.done = true; K.fx.burst(v3.copy(s.fall.p).setY(0.4), 16, ctx.pal.a, { speed: 7, up: 2, g: 12, life: 0.6, size: 0.3, floor: 0.05 }); if (i % 4 === 0) sfx('shatter'); }
@@ -1643,7 +2050,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         K.fx.shock(v1, WHITE, 1, 24, 1.1, { flat: false, face: ctx.camPos, k: 0.6 });
         K.fx.shock(v2.set(T.x, 0.1, T.z + 2), ctx.pal.a, 2, 40, 1.4);
         K.fx.light(v1, '#ffffff', 80, 1.8, 60);
-        ctx.juice.shake(1); ctx.juice.stop(120); ctx.juice.flash(0.4); sfx('boom'); sfx('collapse');
+        ctx.juice.shake(1); ctx.juice.stop(120); ctx.juice.flash(0.4); if (!FN.on) { sfx('boom'); sfx('collapse'); }
         ctx.shed(v1, 30, C('#ffffff'), 2, 1);
       }
       if (deadT > 1.25 && deadT < 4.2 && Math.random() < dt * 16) K.fx.burst(v1.set(T.x + rnd(-14, 14), 0.4, T.z + rnd(-2, 5)), 6, '#cfefff', { speed: 6, up: 2, g: 12, life: 0.8, size: 0.4, floor: 0.05 });
@@ -1748,7 +2155,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // screen never hides it (sb-bots.js, sb-cam.js)
   const LANE = [9.5, 13];
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, packets, reset, shots, dispose() {}, height: 27, width: 50, camY: 9, focus: new V(0, 12, -6), face: 'core',
-    finisher,
+    finisher, finDebug: () => ({ FN, FT }),
     get botLane() { return laneOver || LANE; },
     // stills for review (the storyboard): pose({ tubes, wall, weak, lane }); pose(null) hands everything back
     pose(o) {

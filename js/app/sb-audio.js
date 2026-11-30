@@ -31,6 +31,7 @@ window.SuperAudio = (() => {
     stagger: 0.8, finCue: 5, finCharge: 1.0, finBlast: 0.8, finTackle: 1.0, finImpact: 0.8, bladeOn: 1.2, slashCut: 1.1, neckSlide: 1.0, cheer: 1.3, lunge: 1.0,
     windupSlam: 1.0, windupLaser: 1.2, windupBreach: 1.2, counter: 1.4, key: 8,
     boot: 1.2, hatch: 1.6, tubeDrop: 1.0, tubeSlam: 1.3, tubeLens: 1.2, wallRise: 1.4, wallHit: 1.5, wallBreak: 1.3, wallCrush: 1.3, finCut: 1.2, finRip: 1.3, finBlade: 1.3, finFatal: 1.2, finStab: 1.2, finDecompile: 1.3, finImplode: 1.4, finDetonate: 1.0, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
+    cxSummon: 1.3, cxSlice: 1.2, cxSlice2: 1.2, cxClang: 1.2, cxCharge: 1.2, cxBeam: 0.9, cxSplit: 1.0, cxStab: 1.1, cxCrack: 1.3, cxBreak: 1.0, cxBoom: 0.95, cxMus: 1,
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
   };
   const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count', 'stagger']);
@@ -78,7 +79,7 @@ window.SuperAudio = (() => {
     return loading[key];
   }
   function track(name) {
-    want = name;
+    want = name; if (score) endCue(0.3);
     if (!on) return;
     start(name);
   }
@@ -119,25 +120,30 @@ window.SuperAudio = (() => {
   function stopMusic(s = 0.5) { token++; if (cur && ac) fade(cur, s); cur = null; }
   function enrage() { track('wb-enrage'); }
   async function victory() {
+    // the Compiler's score plays its own victory under the celebration and the card, then fades
+    if (score && score.has('victory')) { want = null; stopMusic(0.6); score.to('victory', ac.currentTime + 0.01); return; }
     want = null; stopMusic(0.6); endCue(0.8); play('win');
     if (!on) return;
     try { const buf = await load('wb-win'); if (!on) return; const src = ac.createBufferSource(); src.buffer = buf; const g = ac.createGain(); g.gain.value = 1; src.connect(g).connect(duckG); src.start(ac.currentTime + 0.7); } catch (e) {}
   }
   function defeat() { want = null; stopMusic(1.2); play('lose'); }
-  // the finisher: the bed cuts hard and the cue (a voice below, on the music bus so the music slider sets it) takes over
-  let cueG = null;
-  function finisher() {
+  // the finisher: the bed cuts hard and the cue (a voice below, on the music bus so the music slider sets it) takes over;
+  // the Compiler has its own score that follows its beats (cxScore)
+  let cueG = null, score = null;
+  function finisher(bossId) {
     want = null; stopMusic(0.2);
     if (!on) return;
     try {
       ctx(); live ||= kit(ac);
       if (cueG) { try { cueG.gain.setTargetAtTime(0, ac.currentTime, 0.05); } catch (e) {} }
+      if (score) { score.stop(0.1); score = null; }
       cueG = ac.createGain(); cueG.connect(musicBus);
+      if (CUES[bossId]) { score = CUES[bossId](ac, cueG); score.to('fight', ac.currentTime + 0.02); return; }
       live.set(cueG, 'finCue');
       live.voices.finCue(ac.currentTime + 0.02);
     } catch (e) {}
   }
-  function endCue(s = 0.6) { if (cueG && ac) { try { cueG.gain.setTargetAtTime(0.0001, ac.currentTime, s / 3); } catch (e) {} cueG = null; } }
+  function endCue(s = 0.6) { if (score) { score.stop(s); score = null; } if (cueG && ac) { try { cueG.gain.setTargetAtTime(0.0001, ac.currentTime, s / 3); } catch (e) {} cueG = null; } }
 
   // ---------- ducking ----------
   let evDuck = 1, evUntil = 0, voiceDuck = 1, micTimer = 0, micNode = null;
@@ -306,6 +312,91 @@ window.SuperAudio = (() => {
       finDecompile(t) { for (let i = 0; i < 22; i++) tone(t + i * 0.06 + Math.random() * 0.03, 'square', 300 + Math.random() * 1500, 200 + Math.random() * 400, 0.05, 0.045); hiss(t, 1.4, 1500, 1, 0.15, 'bandpass', 0.6, 300); },
       finImplode(t) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(60, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.9); env(g, t, 0.85, 0.22, 0.05); o.connect(g).connect(out); o.start(t); o.stop(t + 1); hiss(t, 0.9, 200, 1, 0.25, 'bandpass', 0.85, 5000); },
       finDetonate(t) { tone(t, 'sine', 55, 20, 2.2, 0.95); hiss(t, 2, 1800, 0.4, 0.65, 'lowpass', 0.002, 60); hiss(t, 0.4, 7000, 0.6, 0.3, 'highpass', 0.001); tone(t, 'square', 140, 40, 0.3, 0.2); },
+      // the Compiler's finisher, reworked (30 Nov 2026): the cursor turning into a sword, the two cuts, a cut-off part hitting
+      // the floor, the charge in the eye, the beam, the blade splitting it, the stab, the cracks, pieces breaking off and the
+      // explosion. The finale score follows the beats through cxMus (the score is below, cxScore)
+      cxSummon(t) {
+        [0, 0.16].forEach(w => { tone(t + w, 'square', 1760, 1760, 0.045, 0.06); tone(t + w, 'sine', 3520, 3520, 0.03, 0.03); });
+        for (let i = 0; i < 8; i++) tone(t + 0.3 + i * 0.03, 'square', 600 * Math.pow(1.19, i), 640 * Math.pow(1.19, i), 0.03, 0.035);
+        tone(t + 0.3, 'sine', 300, 2400, 0.3, 0.06, 0.25); hiss(t + 0.28, 0.32, 1500, 2, 0.08, 'bandpass', 0.25, 9000);
+        // the lock: a bright ring like a drawn blade, over a low thump
+        hiss(t + 0.58, 0.12, 7000, 0.8, 0.3, 'highpass', 0.001); tone(t + 0.58, 'sine', 120, 50, 0.3, 0.4);
+        [[2217, 0.07], [3329, 0.045], [5120, 0.03], [1108, 0.05]].forEach(([f, v]) => tone(t + 0.585, 'sine', f, f * 0.995, 1.1, v, 0.002));
+      },
+      cxSlice(t, heavy = 0) {
+        const k = heavy ? 0.8 : 1;
+        hiss(t, 0.11, 700, 1.2, 0.3, 'bandpass', 0.06, 6500);   // the blade coming through the air
+        hiss(t + 0.1, 0.22, 8000 * k, 0.8, 0.55, 'highpass', 0.001, 2600); tone(t + 0.1, 'sawtooth', 3200 * k, 420, 0.18, 0.14);
+        tone(t + 0.1, 'sine', 95 * k, 34, 0.55, 0.6);
+        [[1430, 0.05], [2370, 0.035], [3810, 0.025]].forEach(([f, v]) => tone(t + 0.1, 'triangle', f * k, f * k * 0.97, 0.5, v, 0.002));
+        hiss(t + 0.14, 0.7, 4200, 0.6, 0.12, 'bandpass', 0.05, 1800);   // the hot cut sizzling
+      },
+      cxSlice2(t) { voices.cxSlice(t, 1); tone(t + 0.1, 'square', 180, 60, 0.2, 0.14); },
+      cxClang(t, big = 0) {
+        const k = big ? 0.75 : 1;
+        tone(t, 'sine', 95 * k, 36, 0.5, 0.75); hiss(t, 0.35, 1600, 0.6, 0.45, 'lowpass', 0.001, 140);
+        [[312, 0.08], [471, 0.06], [823, 0.045], [1247, 0.03], [1990, 0.02]].forEach(([f, v]) => tone(t + 0.003, 'triangle', f * k * vary(), f * k * 0.98, 0.9, v, 0.002));
+        for (let i = 0; i < 6; i++) tone(t + 0.12 + i * 0.06 + Math.random() * 0.04, 'triangle', 700 + Math.random() * 1400, 500, 0.05, 0.035);
+      },
+      cxCharge(t) {
+        const L = 1.6, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(2300, t + L);
+        lfo.frequency.setValueAtTime(5, t); lfo.frequency.exponentialRampToValueAtTime(26, t + L); lg.gain.value = 0.45; lfo.connect(lg).connect(g.gain);
+        env(g, t, L * 0.9, 0.12, 0.12); o.connect(g).connect(out); o.start(t); lfo.start(t); o.stop(t + L + 0.2); lfo.stop(t + L + 0.2);
+        // a growl under it and the power crackling in, faster as it fills
+        const s = c.createOscillator(), f = c.createBiquadFilter(), sg = c.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(46, t); s.frequency.exponentialRampToValueAtTime(92, t + L);
+        f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(150, t); f.frequency.exponentialRampToValueAtTime(1400, t + L);
+        env(sg, t, L * 0.85, 0.22, 0.15); s.connect(f).connect(sg).connect(out); s.start(t); s.stop(t + L + 0.2);
+        hiss(t, L, 400, 0.8, 0.12, 'bandpass', L * 0.9, 6000);
+        let w = 0.05; while (w < L) { hiss(t + w, 0.025, 3000 + Math.random() * 4000, 3, 0.1 + w * 0.08, 'bandpass', 0.001); w += 0.16 * Math.pow(1 - w / L, 1.4) + 0.025; }
+      },
+      cxBeam(t) {
+        tone(t, 'sine', 130, 38, 0.6, 0.9); hiss(t, 0.35, 2400, 0.6, 0.6, 'lowpass', 0.001, 200); tone(t, 'sawtooth', 1800, 240, 0.25, 0.16);
+        // the beam held: a buzzing roar with a tremolo, for about as long as it runs
+        const L = 2.1, f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+        f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(1300, t + L);
+        lfo.frequency.value = 31; lg.gain.value = 0.3; lfo.connect(lg).connect(g.gain);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.05); g.gain.setValueAtTime(0.32, t + L - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + L);
+        f.connect(g).connect(out);
+        for (const fr of [110, 111.6, 165.5]) { const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = fr; o2.connect(f); o2.start(t); o2.stop(t + L + 0.05); }
+        lfo.start(t); lfo.stop(t + L + 0.05);
+        hiss(t + 0.05, L - 0.1, 6000, 0.7, 0.12, 'highpass', 0.05);
+      },
+      cxSplit(t) {
+        // the blade in the beam: a screech that climbs as it pushes up it, sizzle and crackle
+        const L = 1.9;
+        for (const [f0, v] of [[2600, 0.06], [3910, 0.035]]) { const o = c.createOscillator(), g = c.createGain(), vib = c.createOscillator(), vg = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 1.3, t + L); vib.frequency.value = 13; vg.gain.value = f0 * 0.012; vib.connect(vg).connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.06); g.gain.setValueAtTime(v, t + L - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o.connect(g).connect(out); o.start(t); vib.start(t); o.stop(t + L + 0.05); vib.stop(t + L + 0.05); }
+        hiss(t, L, 5200, 0.9, 0.22, 'bandpass', 0.05);
+        for (let i = 0; i < 18; i++) hiss(t + Math.random() * L, 0.02, 2000 + Math.random() * 5000, 4, 0.12, 'bandpass', 0.001);
+      },
+      cxStab(t) {
+        hiss(t, 0.18, 8000, 0.7, 0.6, 'highpass', 0.001); tone(t, 'sine', 80, 22, 1.3, 0.95); tone(t, 'square', 1100, 110, 0.22, 0.14);
+        hiss(t, 0.6, 1500, 0.6, 0.45, 'lowpass', 0.002, 120);
+        for (let i = 0; i < 10; i++) tone(t + 0.02 + Math.random() * 0.25, 'sine', 2600 + Math.random() * 4200, 2200, 0.08, 0.04);   // the lens shattering
+        // the light pouring out: a bright chord swelling up
+        [740, 932, 1109, 1480].forEach((f, i) => tone(t + 0.08, 'sine', f, f, 1.4, 0.035 - i * 0.005, 0.5));
+      },
+      cxCrack(t) {
+        for (let i = 0; i < 26; i++) { const w = Math.pow(Math.random(), 0.7) * 1.8; hiss(t + w, 0.02 + Math.random() * 0.03, 900 + Math.random() * 3500, 5, 0.08 + Math.random() * 0.1, 'bandpass', 0.001); }
+        const s = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(62, t); s.frequency.linearRampToValueAtTime(47, t + 1.8);
+        f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(240, t); f.frequency.linearRampToValueAtTime(170, t + 1.8); env(g, t, 0.4, 0.3, 1.5); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 2);
+        hiss(t + 0.2, 1.4, 6500, 1.5, 0.05, 'bandpass', 0.6);
+      },
+      cxBreak(t, i = 0) {
+        const k = 1 - (i % 4) * 0.1;
+        hiss(t, 0.05, 3500 * k, 1, 0.4, 'bandpass', 0.001); tone(t, 'square', 420 * k, 90, 0.1, 0.13);
+        tone(t, 'sine', 110 * k, 38, 0.5, 0.6); hiss(t + 0.01, 0.5, 1300, 0.6, 0.35, 'lowpass', 0.002, 150);
+        for (let j = 0; j < 5; j++) tone(t + 0.08 + j * 0.05 + Math.random() * 0.05, 'triangle', 800 + Math.random() * 1800, 600, 0.05, 0.035);
+      },
+      cxBoom(t) {
+        tone(t, 'sine', 58, 17, 2.8, 1.0); hiss(t, 2.6, 2200, 0.4, 0.7, 'lowpass', 0.002, 50); hiss(t, 0.5, 7500, 0.6, 0.35, 'highpass', 0.001);
+        tone(t, 'square', 160, 38, 0.35, 0.2); hiss(t + 0.03, 1.2, 3000, 0.7, 0.3, 'bandpass', 0.01, 500);
+        // the machine shutting down: a stepped digital fall
+        for (let i = 0; i < 12; i++) tone(t + 0.1 + i * 0.07, 'square', 1400 * Math.pow(0.78, i), 1400 * Math.pow(0.78, i) * 0.9, 0.06, 0.04);
+        for (let i = 0; i < 14; i++) hiss(t + 0.3 + Math.random() * 2, 0.05, 2500 + Math.random() * 4000, 2, 0.1, 'bandpass', 0.002);
+      },
+      // the finale score's parts (sb-compiler.js asks for them by beat): see cxScore below
+      cxMus(t, part) { if (score && part) score.to(part, t); },
       // the Leviathan (sb-leviathan.js): a throat growl winding up the lunge, the strike, the bite, the
       // barrier ringing, the breach erupting, the tail sweep, its roar, its death and breaking the surface
       levCharge(t, ms = 1800) { const len = Math.min(2.6, ms / 1000); const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -373,6 +464,184 @@ window.SuperAudio = (() => {
     };
     return { set: (node, name) => { const g = c.createGain(); g.gain.value = LEVEL[name] || 1; g.connect(node); out = g; }, voices };
   }
+  // ---------- the Compiler's finale score (30 Nov 2026) ----------
+  // Gid: "better music: a cinematic finale cue ... from fight tension to suspense through the charge-up, a release on the
+  // stab and explosion, and a victory resolution under the summary card". Made in code, 132 bpm in F# minor like the
+  // Compiler's own theme, digital and glitchy (a bit-crushed arpeggio, stuttering hats, stepped blips) but big (detuned
+  // saw chords, a sub, a choir-like pad). It follows the finisher's beats (sb-compiler.js plays 'cxMus' with a part name):
+  //   fight    from the last key: the battle's drive, kick, snare, stuttering hats, bass on i bII i VI, the crushed arpeggio
+  //   charge   the drums drop out: a held low drone with its tritone, a heartbeat and a clock that speed up, a riser
+  //   leap     a snare roll into 32nds, the riser peaking over an E chord on an F# pedal
+  //   stab     a cut to silence, then a huge F# minor hit and a ringing high pad (the release)
+  //   pose     the calm: a slow pulse under the pad, a soft clock
+  //   break    toms, stutters and a riser building again
+  //   boom     the explosion: a bigger hit, then the full groove over i VI VII
+  //   victory  under the celebration and the card: D, E, then F# major with bells, and it fades out
+  // Each part plays on its own gain, scheduled a little ahead, so a change of part cuts the old one cleanly. Peaks are
+  // checked in the offline render of the whole finisher (tools/superboss/sb_audio.py).
+  function cxScore(c, dest) {
+    const BPM = 132, B = 60 / BPM, S = B / 4;
+    const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+    const nb = {};
+    function noise(len) { const k = Math.ceil(len * 10) / 10; if (!nb[k]) { const b = c.createBuffer(1, Math.ceil(c.sampleRate * k), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; nb[k] = b; } const s = c.createBufferSource(); s.buffer = nb[k]; return s; }
+    // the crusher: a stepped wave shaper (16 levels) that gives the arpeggio and the blips their digital grit
+    const crush = c.createWaveShaper(); { const n = 1024, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; cv[i] = Math.round(x * 8) / 8; } crush.curve = cv; }
+    const crushIn = c.createGain(); crushIn.gain.value = 0.9; const crushOut = c.createGain(); crushOut.gain.value = 0.55;
+    crushIn.connect(crush).connect(crushOut);
+    let cur = null, timer = 0, stopped = false;
+    const parts = {};
+    function env(g, t, a, v, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+    function osc(o, type, f0, f1, t, len, v, a = 0.004, filt) {
+      const s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(f0, t); if (f1 !== f0) s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + a + len);
+      env(g, t, a, v, len); if (filt) { s.connect(filt); filt.connect(g); } else s.connect(g); g.connect(o); s.start(t); s.stop(t + a + len + 0.05); return s;
+    }
+    function nz(o, t, len, f, q, v, type = 'bandpass', a = 0.002, f1) {
+      const n = noise(len + a + 0.05), fl = c.createBiquadFilter(), g = c.createGain(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + a + len);
+      env(g, t, a, v, len); n.connect(fl).connect(g).connect(o); n.start(t); n.stop(t + a + len + 0.05);
+    }
+    // the kit and the instruments, each into a part's gain o
+    const kick = (o, t, v = 0.5) => { osc(o, 'sine', 150, 42, t, 0.32, v); osc(o, 'square', 900, 200, t, 0.012, v * 0.12); };
+    const snare = (o, t, v = 0.28) => { nz(o, t, 0.16, 1900, 0.7, v); osc(o, 'triangle', 230, 170, t, 0.08, v * 0.5); };
+    const hat = (o, t, v = 0.06) => nz(o, t, 0.035, 9000, 0.8, v, 'highpass');
+    const tom = (o, t, f, v = 0.3) => { osc(o, 'sine', f * 1.6, f, t, 0.22, v); nz(o, t, 0.05, f * 6, 1, v * 0.3); };
+    const crash = (o, t, v = 0.12) => nz(o, t, 1.6, 6000, 0.4, v, 'highpass', 0.004);
+    function bass(o, t, m, len, v = 0.16) {
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(220, t + len);
+      osc(o, 'sawtooth', mf(m), mf(m), t, len, v, 0.004, f); osc(o, 'sine', mf(m - 12), mf(m - 12), t, len, v * 0.9);
+    }
+    // the arpeggio: a square through the crusher; now and then it glitches (a repeat, an octave jump, a pitch drop)
+    let lastArp = 0;
+    function arp(o, t, m, v = 0.07) {
+      let mm = m, r = Math.random();
+      if (r < 0.1) mm = lastArp || m; else if (r < 0.16) mm = m + 12;
+      lastArp = mm;
+      const g = c.createGain(); g.gain.value = 1; g.connect(crushIn); crushOut.connect(o);
+      osc(g, 'square', mf(mm), r > 0.94 ? mf(mm - 7) : mf(mm), t, S * 0.8, v);
+    }
+    function pad(o, t, ms, len, v = 0.03, bright = 1200) {
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1; f.frequency.setValueAtTime(bright * 0.4, t); f.frequency.exponentialRampToValueAtTime(bright, t + len * 0.5); f.connect(o);
+      for (const m of ms) for (const d of [-7, 7]) { const s = c.createOscillator(), g = c.createGain(); s.type = 'sawtooth'; s.frequency.value = mf(m); s.detune.value = d;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + Math.min(0.6, len * 0.3)); g.gain.setValueAtTime(v, t + len * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(g).connect(f); s.start(t); s.stop(t + len + 0.05); }
+    }
+    function hit(o, t, ms, v = 0.05) {
+      // a big chord hit: stacked detuned saws through a falling filter, a sub drop and a burst of noise
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(9000, t); f.frequency.exponentialRampToValueAtTime(500, t + 2); f.connect(o);
+      for (const m of ms) for (const d of [-12, 0, 12]) { const s = c.createOscillator(), g = c.createGain(); s.type = 'sawtooth'; s.frequency.value = mf(m); s.detune.value = d; env(g, t, 0.005, v, 2.2); s.connect(g).connect(f); s.start(t); s.stop(t + 2.3); }
+      osc(o, 'sine', 90, 28, t, 1.6, 0.6); nz(o, t, 0.5, 2500, 0.5, 0.25, 'lowpass', 0.002, 300);
+    }
+    function bell(o, t, m, v = 0.05, len = 1.6) {
+      // a glassy FM bell: a sine whose pitch is wobbled by another at 3.5 times its frequency
+      const car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), g = c.createGain();
+      car.type = 'sine'; mod.type = 'sine'; car.frequency.value = mf(m); mod.frequency.value = mf(m) * 3.5;
+      mg.gain.setValueAtTime(mf(m) * 2.2, t); mg.gain.exponentialRampToValueAtTime(1, t + len);
+      mod.connect(mg).connect(car.frequency); env(g, t, 0.003, v, len); car.connect(g).connect(o); car.start(t); mod.start(t); car.stop(t + len + 0.05); mod.stop(t + len + 0.05);
+    }
+    const blip = (o, t, v = 0.03) => { const g = c.createGain(); g.connect(crushIn); crushOut.connect(o); osc(g, 'square', 400 + Math.random() * 2400, 200 + Math.random() * 600, t, 0.035, v); };
+    // the chords: F#m G F#m D for the fight, F#m D E for the explosion; F# is midi 42 (F#2)
+    const FIGHT = [[42, [66, 69, 73, 78]], [43, [67, 71, 74, 79]], [42, [66, 69, 73, 78]], [38, [62, 66, 69, 74]]];
+    const BOOMC = [[42, [54, 61, 66, 69]], [38, [50, 57, 62, 66]], [40, [52, 59, 64, 68]], [42, [54, 61, 66, 69]]];
+    parts.fight = { step(o, i, t) {
+      const s = i % 16, bar = Math.floor(i / 16) % 4, [root, ch] = FIGHT[bar];
+      if (s === 0 || s === 6 || s === 8 || s === 11) kick(o, t, 0.45);
+      if (s === 4 || s === 12) snare(o, t, 0.24); else if (s === 15 && Math.random() < 0.5) snare(o, t, 0.07);
+      hat(o, t, s % 2 ? 0.055 : 0.03); if (s === 14 && bar % 2) { hat(o, t + S / 2, 0.05); hat(o, t + S * 0.75, 0.04); }
+      if (s % 2 === 0) bass(o, t, root + (s % 4 === 2 ? 12 : 0) - 12, S * 1.8, 0.13);
+      arp(o, t, ch[[0, 1, 2, 3, 2, 1][s % 6]], 0.06);
+      if (s === 0 && bar === 0) pad(o, t, [ch[0] - 12, ch[1] - 12, ch[2] - 12], B * 16, 0.012, 1600);
+    } };
+    parts.charge = { step(o, i, t) {
+      if (i === 0) {
+        // the drone (F# and C, its tritone), a dark pad opening slowly, and the riser
+        const L = 7;
+        pad(o, t, [30, 36], L, 0.03, 500); pad(o, t + 0.3, [54, 55, 61], L, 0.012, 2200);
+        osc(o, 'sine', mf(30), mf(30), t, L, 0.18, 0.4);
+        nz(o, t, L, 300, 0.9, 0.06, 'bandpass', L * 0.9, 7000);
+        osc(o, 'sawtooth', 110, 880, t, L, 0.018, L * 0.9);
+      }
+      // the heartbeat (lub-dub), every beat and then every half beat; a clock ticking in 8ths, then 16ths
+      const every = i < 16 ? 4 : 2;
+      if (i % every === 0) { osc(o, 'sine', 70, 38, t, 0.18, 0.4); osc(o, 'sine', 62, 34, t + S * 0.7, 0.16, 0.26); }
+      if (i % (i < 12 ? 2 : 1) === 0) osc(o, 'square', 2600, 2600, t, 0.012, 0.03);
+      if (Math.random() < 0.08 + i * 0.01) blip(o, t, 0.025);
+    } };
+    parts.leap = { step(o, i, t) {
+      if (i === 0) { pad(o, t, [52, 56, 59, 64], 5, 0.016, 3000); osc(o, 'sine', mf(30), mf(30), t, 5, 0.16, 0.05); osc(o, 'sawtooth', 440, 1760, t, 3.5, 0.02, 3); nz(o, t, 3.5, 1500, 0.8, 0.08, 'bandpass', 3, 9000); }
+      if (i % 4 === 0) kick(o, t, 0.42);
+      const roll = i < 8 ? 1 : 2, v = 0.06 + Math.min(0.18, i * 0.008);
+      for (let k = 0; k < roll; k++) snare(o, t + k * S / roll, v);
+    } };
+    parts.stab = { step(o, i, t) {
+      if (i === 0) { hit(o, t, [42, 49, 54, 57, 61, 66], 0.05); crash(o, t, 0.12); }
+      // the release holds: a wide F# minor chord that rings on over a sub, until the pose
+      if (i === 1) { pad(o, t, [42, 49, 54, 57, 61, 66, 69], 3.2, 0.03, 3200); osc(o, 'sine', mf(30), mf(30), t, 3, 0.2, 0.05); }
+      if (i === 3) { pad(o, t, [78, 81, 85, 90], 4.5, 0.008, 5000); bell(o, t, 78, 0.035, 2.4); bell(o, t + B, 85, 0.03, 2.4); }
+    } };
+    parts.pose = { step(o, i, t) {
+      if (i === 0) { pad(o, t, [42, 49, 54, 57], 6, 0.022, 900); osc(o, 'sine', mf(30), mf(30), t, 6, 0.14, 0.3); }
+      if (i % 8 === 0) osc(o, 'sine', 65, 36, t, 0.3, 0.32);
+      if (i % 4 === 2) osc(o, 'square', 2200, 2200, t, 0.01, 0.018);
+      if (i === 8 || i === 20) bell(o, t, i === 8 ? 73 : 78, 0.025, 2);
+    } };
+    parts.break = { step(o, i, t) {
+      if (i === 0) { nz(o, t, 3, 400, 0.8, 0.09, 'bandpass', 2.6, 8000); osc(o, 'sawtooth', 220, 1320, t, 3, 0.02, 2.6); pad(o, t, [42, 49, 54, 61], 3.5, 0.016, 2400); }
+      if (i % 4 === 0) kick(o, t, 0.4);
+      if (i % 2 === 0) tom(o, t, 90 + i * 4, 0.16 + i * 0.004);
+      if (Math.random() < 0.2 + i * 0.015) blip(o, t, 0.03);
+      if (i > 16 && i % 1 === 0) snare(o, t, 0.05 + (i - 16) * 0.01);
+    } };
+    parts.boom = { step(o, i, t) {
+      if (i === 0) { hit(o, t, [42, 49, 54, 57, 61, 66, 69], 0.055); crash(o, t, 0.16); }
+      if (i < 4) return;
+      const j = i - 4, s = j % 16, bar = Math.floor(j / 16) % 4, [root, ch] = BOOMC[bar];
+      if (s % 4 === 0) kick(o, t, 0.45);
+      if (s === 4 || s === 12) snare(o, t, 0.24);
+      hat(o, t, s % 2 ? 0.05 : 0.025);
+      if (s % 2 === 0) bass(o, t, root - 12 + (s % 8 === 6 ? 12 : 0), S * 1.8, 0.12);
+      if (s === 0) { pad(o, t, ch, B * 4, 0.022, 3000); crash(o, t, 0.06); }
+      arp(o, t, ch[[0, 2, 3, 2][s % 4]] + 12, 0.04);
+    } };
+    parts.victory = { len: 4.6 * 16 * 1.25, step(o, i, t) {
+      // D, E, then F# major (the minor theme resolved); bells over a soft beat that thins out, then a long fade
+      const VB = 20, bar = Math.floor(i / VB), s = i % VB;   // slower bars: 5 beats of 16ths
+      const prog = [[38, [62, 66, 69, 74]], [40, [64, 68, 71, 76]], [42, [66, 70, 73, 78]], [42, [66, 70, 73, 78]]];
+      if (bar > 3) return;
+      const [root, ch] = prog[bar];
+      if (s === 0) { pad(o, t, ch.map(m => m - 12), B * (bar === 3 ? 9 : 5.2), bar >= 2 ? 0.034 : 0.028, 2800); bass(o, t, root - 12, B * (bar === 3 ? 6 : 4.5), 0.13); if (bar === 2) { hit(o, t, [42, 54, 58, 61, 66, 70], 0.03); crash(o, t, 0.08); } }
+      if (bar < 3 && s % 4 === 0) kick(o, t, 0.3 - bar * 0.06);
+      if (bar < 3 && s % 2 === 1) hat(o, t, 0.025);
+      if (s % 2 === 0 && bar < 3) bell(o, t, ch[[0, 1, 2, 3, 2][(s / 2) % 5]] + 12, 0.032, 1.2);
+      if (bar === 3 && s % 4 === 0 && s < 16) bell(o, t, ch[s / 4] + 12, 0.036, 2.4);
+    } };
+    const IMPACT = { stab: 1, boom: 1 };
+    function pump() {
+      if (stopped || !cur) return;
+      const ahead = c.currentTime + 0.3;
+      while (cur.next < ahead) {
+        if (cur.p.len && cur.i >= cur.p.len) { stop(1.5); return; }
+        cur.p.step(cur.g, cur.i, cur.next);
+        cur.i++; cur.next = cur.t0 + cur.i * S;
+      }
+      timer = setTimeout(pump, 70);
+    }
+    function to(name, at) {
+      const p = parts[name]; if (!p || stopped) return;
+      const now = Math.max(c.currentTime + 0.005, at || 0);
+      // impacts land at once; other changes wait for the next 8th of the part that plays
+      let ts = now;
+      if (cur && !IMPACT[name]) ts = cur.t0 + Math.ceil((now - cur.t0) / (S * 2) - 1e-6) * S * 2;
+      if (cur) { try { cur.g.gain.setValueAtTime(1, ts); cur.g.gain.setTargetAtTime(0, ts, IMPACT[name] ? 0.015 : 0.06); } catch (e) {} const old = cur.g; setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 8000); }
+      const g = c.createGain(); g.gain.value = 1; g.connect(dest);
+      cur = { name, p, g, t0: ts, i: 0, next: ts };
+      clearTimeout(timer); pump();
+    }
+    function stop(s = 0.8) {
+      if (stopped) return; stopped = true; clearTimeout(timer);
+      if (cur) { try { cur.g.gain.setTargetAtTime(0, c.currentTime, s / 3); } catch (e) {} }
+    }
+    return { to, stop, has: n => !!parts[n], part: () => (cur ? cur.name : '') };
+  }
+  const CUES = { compiler: cxScore };
+
   const GAP = { hatch: 60, tubeDrop: 50, tubeSlam: 50, wallHit: 40, ally: 90, whoosh: 120, hit: 28, typo: 40, packetHit: 60, block: 60, stackPush: 40, stackCrash: 70, shatter: 80 };
   const lastAt = {};
   function play(name, arg) {
