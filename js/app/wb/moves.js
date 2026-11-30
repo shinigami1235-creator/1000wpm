@@ -370,7 +370,7 @@ window.WBMoves = (() => {
         // the rise: it roars, then bursts upward; the raid is pulled up in its wake
         if (u > 0.9 && !T.up) { T.up = true; if (to) { to.visible = true; to.position.y = RISE; } puff(v1.set(0, 0.5, 0), 20, 8, 3, S.env === 'vault' ? '#cfe6ee' : '#6f665c', 4, 2.5); if (b.shake) b.shake(0.8); }
         if (T.up && to) {
-          const fu = clamp((u - 0.9) / 3.4, 0, 1), y = RISE * ease(fu);
+          const fu = clamp((u - 0.9) / 3.4, 0, 1), y = RISE * smooth(fu);
           if (from) from.position.y = -y;
           to.position.y = RISE - y;
           if (fu >= 1 && !T.swapped) {
@@ -399,20 +399,34 @@ window.WBMoves = (() => {
         else if (u < 6) L.push(['roar', Math.sin(clamp((u - 4.3) / 1.6, 0, 1) * Math.PI)]);
       }
     }
-    // the cutscene's camera: three shots, each a moving camera; the raid is always in frame
+    // the cutscene's camera: three shots, each a moving camera, the raid always in frame. The wide shots sit in the
+    // gap between the cover pieces (the place's angle 0, wherever the orbit has turned it); the shot of the fall or the
+    // rise is inside the hole, so the floor's broken edge streams past the frame instead of through the camera.
     function camera(t, cam) {
       if (!trans) return false;
-      const b = B(), u = t - trans.t0, yp = b.raidPos[b.RAID];
+      const b = B(), u = t - trans.t0, g = env.rotation.y, R = b.root.position;
+      const at = (ang, r, y) => cam.position.set(Math.sin(g + ang) * r, y, Math.cos(g + ang) * r);
       if (trans.kind === 'fall') {
-        if (u < 1.25) { cam.position.set(yp.x + 10, 2.4 + u * 0.4, yp.z + 13); cam.lookAt(b.root.position.x, 8.5, b.root.position.z); }
-        else if (u < 4.45) { const k = (u - 1.25) / 3.2; cam.position.set(14 - 4 * k, 6 + 3 * k, 20 - 4 * k); cam.lookAt(0, 5 - 2 * k, 0); }
-        else { const k = (u - 4.45) / 1.6; cam.position.set(9, 2.2 + k, 27 - 2 * k); cam.lookAt(0, 6.5, -1); }
+        if (u < 1.25) { const k = smooth(u / 1.25); at(0.12, 26 - 3 * k, 2.2 + 0.3 * k); cam.lookAt(R.x, 9 - 1.5 * k, R.z); cam.fov = 46; }
+        else if (u < 4.45) { const k = (u - 1.25) / 3.2; at(0.75, 10.5, 6.5 - 1.5 * k); cam.lookAt(R.x * 0.5, 2.5 - 1.5 * k, R.z * 0.5 + 2); cam.fov = 66; }
+        else { const k = smooth((u - 4.45) / 1.55); at(0.1, 25 + 2 * k, 2.6 + 0.8 * k); cam.lookAt(0, 6.5 + k, -1); cam.fov = 50; }
       } else {
-        if (u < 0.9) { cam.position.set(yp.x - 9, 3, yp.z + 12); cam.lookAt(b.root.position.x, 10, b.root.position.z); }
-        else if (u < 4.3) { const k = (u - 0.9) / 3.4; cam.position.set(-16 + 6 * k, 2 + 2 * k, 18 - 2 * k); cam.lookAt(0, 9 + 4 * Math.sin(k * Math.PI), 0); }
-        else { const k = (u - 4.3) / 1.7; cam.position.set(-8 - 3 * k, 6 + 2 * k, 30); cam.lookAt(0, 8, 0); }
+        if (u < 0.9) { const k = smooth(u / 0.9); at(0.12, 25 - 2 * k, 3); cam.lookAt(R.x, 10 + k, R.z); cam.fov = 46; }
+        else if (u < 4.3) { const k = (u - 0.9) / 3.4; at(0.6, 9.5, 1.2 + 1.5 * k); cam.lookAt(R.x * 0.3, 15 + 3 * k, R.z * 0.3); cam.fov = 68; }
+        else { const k = smooth((u - 4.3) / 1.7); at(0.1, 27 + 2 * k, 5.5 - k); cam.lookAt(0, 9.5, 0); cam.fov = 50; }
       }
       return true;
+    }
+    // through the fall the bots drift and tumble a little against the world rushing up; in the rise they trail the boss
+    function transRaid(t) {
+      if (!trans) return;
+      const b = B(), u = t - trans.t0, k = trans.kind === 'fall' ? smooth((u - 1.25) / 0.6) * (1 - smooth((u - 4.2) / 0.4)) : smooth((u - 0.9) / 0.6) * (1 - smooth((u - 4.0) / 0.4));
+      if (k <= 0) return;
+      for (let i = 0; i < b.raidPos.length; i++) {
+        const p = b.raidPos[i]; if (!p) continue;
+        p.y += k * (trans.kind === 'fall' ? 1.4 * Math.sin(u * 2.2 + i * 1.7) - 0.8 : -1.5 + 0.8 * Math.sin(u * 2 + i));
+        p.x += k * 0.6 * Math.sin(u * 1.3 + i * 2.3); p.z += k * 0.6 * Math.cos(u * 1.1 + i * 1.9);
+      }
     }
     function busy() { return !!trans; }
 
@@ -438,6 +452,37 @@ window.WBMoves = (() => {
       if (!reduce && Math.random() < 0.02) { const a = rnd(0, 6.28), r = S.DIG.uDig.value.x + 4; chunk('slab_c' + Math.floor(rnd(0, 5)), v1.set(Math.sin(a) * r, 0, Math.cos(a) * r), v2.set(0, rnd(-1, 0), 0), new V(rnd(-2, 2), rnd(-2, 2), rnd(-2, 2)), 4, rnd(0.6, 1)); }
     }
 
+    // ---------- pieces in the way of the camera turn to code ----------
+    // A cover piece or a ruin standing between the camera and your bot or the boss's core is drawn as its glowing
+    // edges for as long as it's in the way (the stage's own real-to-code look), so it never hides the fight.
+    const ghostMat = S.keep(new THREE.LineBasicMaterial({ color: C('#3ee6ff', 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    function ghostTick() {
+      const f = S.built[S.env]; if (!f || trans) return;
+      const b = B(), cam = ctx.camera, cp = cam.position;
+      ghostMat.color.set(S.LOOKS[S.cur].b).multiplyScalar(0.7);
+      const you = b.raidPos[b.RAID], core = b.core(v4);
+      for (const c of [...f.cover, ...f.climbs]) {
+        if (!c.g.visible && !c.ghost) continue;
+        toWorld(c.g.position, v1);
+        const rad = c.piece === 'coverrack' ? 4.2 : c.piece === 'coverpillar' ? 2.6 : 5;
+        let block = false;
+        for (const tgt of [you, core]) {
+          v2.subVectors(tgt, cp); const L = v2.length(); v2.normalize();
+          v3.subVectors(v1, cp); const along = v3.dot(v2);
+          if (along < 2 || along > L - 1.5) continue;
+          v3.addScaledVector(v2, -along); v3.y = 0;
+          if (v3.length() < rad) { block = true; break; }
+        }
+        if (block && !c.ghost) {
+          c.ghost = c.ghost || null;
+          if (!c.lines) { c.lines = S.edges(c.g.name, ghostMat); c.g.add(c.lines); }
+          c.g.children.forEach(m => { if (m !== c.lines && m.isMesh) m.visible = false; }); c.lines.visible = true; c.ghost = true;
+        } else if (!block && c.ghost) {
+          c.g.children.forEach(m => { if (m.isMesh) m.visible = true; }); if (c.lines) c.lines.visible = false; c.ghost = false;
+        }
+      }
+    }
+
     // ---------- every frame ----------
     function tick(t, dt) {
       const b = B(); if (!b) return;
@@ -457,11 +502,12 @@ window.WBMoves = (() => {
       for (let i = keepFx.length - 1; i >= 0; i--) { const e = keepFx[i]; e.t += dt; const u = e.t / e.life; if (u >= 1) { fx.remove(e.o); keepFx.splice(i, 1); continue; } e.o.material.opacity = 0.8 * (1 - u); e.o.scale.multiplyScalar(1 + dt * e.grow); }
       for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; s.t += dt; if (s.t > 0.35) { fx.remove(s.g); shots.splice(i, 1); continue; } s.g.children.forEach(m => { m.material.opacity *= 0.88; }); }
       if (!trans) { flankTick(t); tossTick(t, dt); collapseTick(t); }
+      if (!S.dbg.cam) ghostTick();
       transTick(t, dt);
     }
     const T_HOLD = c => trans && trans.slabs.includes(c.g) && !trans.swapped;   // the floor's slabs fall with the raid
     // after flight.update and before the bots are drawn: cover, climbs and dodges move the squads
-    function raid(t) { if (trans) return; coverTick(t, 0); climbTick(t); dodgeTick(t); }
+    function raid(t) { if (trans) { transRaid(t); return; } coverTick(t, 0); climbTick(t); dodgeTick(t); }
 
     // ---------- stills for Gid (set pieces held still; tools/wb/stills.py) ----------
     const X = new THREE.Group(); env.add(X);

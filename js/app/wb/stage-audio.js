@@ -11,7 +11,7 @@
 //   WBAudio.stop()          stops the layer (unmount); it follows the sound button through BossAudio.on
 // Everything sits on BossAudio's 150 bpm grid where it has a pulse (a bar is 1.6 s).
 window.WBAudio = (() => {
-  const BAR = 1.6, BED_VOL = 0.55, STING_VOL = 0.9, FX_VOL = 0.8;
+  const BAR = 1.6, BED_VOL = 0.5, STING_VOL = 0.55, FX_VOL = 0.65;
   let ac = null, out = null, bus = null, bed = null, want = -1, timer = 0, noiseBuf = null;
   function ready() {
     if (!window.BossAudio || !BossAudio.on) return false;

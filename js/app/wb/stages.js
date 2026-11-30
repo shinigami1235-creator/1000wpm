@@ -195,6 +195,9 @@ window.WBStages = (() => {
       const ls = new THREE.LineSegments(geo, mat); ls.frustumCulled = false; ls.userData.ownGeo = true; return ls;
     }
 
+    // one piece's edges as a line mesh in its own frame (the ghost of a cover piece in the camera's way)
+    function edges(name, mat) { const p = pieces[name]; if (!p || !BGU) return new THREE.Group(); const ls = twin(p, [new THREE.Matrix4()], mat); ls.visible = false; return ls; }
+
     // ---------- shared bits ----------
     function canvasTex(w, h, draw, srgb = true) {
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
@@ -265,7 +268,8 @@ window.WBStages = (() => {
       const holed = new THREE.Group(); holed.visible = false; G.add(holed);
       { const hf = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 150, 72, 3).rotateX(-Math.PI / 2))), floorMat()); hf.position.z = HOLE.z; holed.add(hf);
         const band = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R, HOLE_R, 1.4, 72, 1, true)), keep(new THREE.MeshBasicMaterial({ map: tex('debris_d.jpg', true, 1 / 3), color: '#4a4440', side: THREE.BackSide })));
-        band.position.set(0, -0.7, HOLE.z); holed.add(band); }
+        band.position.set(0, -0.7, HOLE.z); holed.add(band);
+        const rim = new THREE.Mesh(keep(new THREE.RingGeometry(HOLE_R, HOLE_R + 0.3, 96).rotateX(-Math.PI / 2)), role('glow_r')); rim.position.set(0, 0.04, HOLE.z); holed.add(rim); }
       // glowing inlays round the fight
       const ringA = new THREE.Mesh(keep(new THREE.RingGeometry(16.2, 16.45, 160).rotateX(-Math.PI / 2)), role('glow_a')); ringA.position.y = 0.03; G.add(ringA);
       const ringB = new THREE.Mesh(keep(new THREE.RingGeometry(16.75, 16.82, 160).rotateX(-Math.PI / 2)), role('glow_b')); ringB.position.y = 0.03; G.add(ringB);
@@ -403,6 +407,7 @@ window.WBStages = (() => {
       // the ceiling with the hole the fight came through, a shaft of light and water pouring in
       const ceil = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 70, 64, 2).rotateX(Math.PI / 2))), role('conc')); ceil.position.copy(HOLE); G.add(ceil);
       const sh = mesh('shaft'); sh.position.set(HOLE.x, HOLE.y - 26, HOLE.z); sh.scale.set(HOLE_R / 9, 1, HOLE_R / 9); G.add(sh);
+      const rim = new THREE.Mesh(keep(new THREE.RingGeometry(HOLE_R, HOLE_R + 0.3, 96).rotateX(Math.PI / 2)), role('glow_a')); rim.position.set(HOLE.x, HOLE.y - 0.05, HOLE.z); G.add(rim);
       const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.02), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R - 4, HOLE_R + 1, 31, 32, 1, true)), beamMat); beam.position.set(HOLE.x, HOLE.y - 15.5, HOLE.z); G.add(beam);
       const fallMat = keep(new THREE.MeshBasicMaterial({ map: fallTex, color: C('#cfefff', 0.35), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -513,6 +518,8 @@ window.WBStages = (() => {
       if (sky.mat && L.sky) sky.mat.color.set(L.sky);
       if (sky.code) { sky.code.opacity = L.codeSky || 0; sky.code.color.set(L.b); }
       if (sky.cityLines) sky.cityLines.color.set(L.line).multiplyScalar(0.4);
+      // the boss's damage smoke is a dark cloud indoors; under the lit night sky it would read as a black dome
+      const d = ctx.dress && ctx.dress(); if (d && d.smoke && d.smoke.pts) d.smoke.pts.material.uniforms.uCol.value.set(L.env === 'roof' ? '#3c4868' : '#120d0e');
     }
     // switch to phase i's look: builds the place if it isn't built yet
     function look(i) {
@@ -569,7 +576,7 @@ window.WBStages = (() => {
     function setDetail(d) { detail = d; for (const k in groups) groups[k].traverse(o => { if (o.isLineSegments && o.userData.ownGeo) o.visible = d > 0.45; }); }
 
     // the fight's moves (js/app/wb/moves.js): cover, climb, the thrown slab, the transitions, the collapse
-    const api = { THREE, ctx, groups, built, pieces, mesh, role, glow, place, keep, canvasTex, softTex, LOOKS, HOLE, HOLE_R, COVER_R, DIG, water, sky,
+    const api = { THREE, ctx, groups, built, pieces, mesh, edges, role, glow, place, keep, canvasTex, softTex, LOOKS, HOLE, HOLE_R, COVER_R, DIG, water, sky,
       need, drop, show, look, applyLook, preload, setHold: on => { holdBoth = on; }, dbg, get cur() { return cur; }, get env() { return envOn; }, get detail() { return detail; } };
     const moves = window.WBMoves ? WBMoves.create(api) : null;
     api.moves = moves;

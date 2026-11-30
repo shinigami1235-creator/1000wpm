@@ -134,7 +134,7 @@ def bake(o, ground=True, rays=18, dist=3.2, seed=0):
     from mathutils.bvhtree import BVHTree
     me = o.data; bm = bmesh.new(); bm.from_mesh(me)
     for _ in range(4):
-        long = [e for e in bm.edges if e.calc_length() > 2.6 and any(f.calc_area() > 4.0 for f in e.link_faces)]
+        long = [e for e in bm.edges if e.calc_length() > 4.5 and any(f.calc_area() > 6.0 for f in e.link_faces)]
         if not long: break
         bmesh.ops.subdivide_edges(bm, edges=long, cuts=1, use_grid_fill=True)
     bm.to_mesh(me); bm.free(); me.update()
@@ -224,18 +224,17 @@ def rackwall(name='rackwall', seed=16, cols=6, rows=3):
     TW = cols * W
     for r in range(rows):
         y0 = r * (H + 0.35)
-        b.box((TW, H, D), (0, y0 + H / 2, 0), 'metal', 0.03)
+        b.box((TW, H, D), (0, y0 + H / 2, 0), 'metal')
         for c in range(cols):
             x = -TW / 2 + W / 2 + c * W
             b.box((W - 0.5, H - 1.0, 0.05), (x, y0 + H / 2 + 0.2, D / 2 + 0.02), 'grate')
             col = rnd.choice(['glow_a', 'glow_a', 'glow_b', 'glow_w'])
             for sx in (-1, 1): b.box((0.06, H - 0.9, 0.04), (x + sx * (W / 2 - 0.12), y0 + H / 2 + 0.1, D / 2 + 0.03), col)
-            for k in range(rnd.randint(2, 5)): b.box((0.07, 0.04, 0.03), (x - 0.7 + rnd.random() * 1.4, y0 + 0.45 + rnd.random() * 0.4, D / 2 + 0.05), rnd.choice(['glow_w', 'glow_b']))
+            b.box((0.9, 0.04, 0.03), (x, y0 + 0.5, D / 2 + 0.05), rnd.choice(['glow_w', 'glow_b']))
         b.box((TW + 0.2, 0.3, 0.25), (0, y0 + H + 0.17, D / 2 + 0.1), 'steel')
         if r: b.box((TW, 0.08, 1.4), (0, y0 - 0.05, D / 2 + 0.75), 'grate'); b.box((TW, 0.06, 0.06), (0, y0 + 1.1, D / 2 + 1.4), 'steel')
     for sx in (-1, 1): b.box((0.3, rows * (H + 0.35) + 1, 0.3), (sx * TW / 2, rows * (H + 0.35) / 2, D / 2 + 0.2), 'steel')
     b.box((TW, 0.5, 2.2), (0, rows * (H + 0.35) + 0.3, 0), 'grate')         # cable tray on top
-    for k in range(5): b.rod((-TW / 2 + 1 + k * 3, rows * (H + 0.35) + 0.6, 0), (-TW / 2 + 1.5 + k * 3, rows * (H + 0.35) + 6, -0.5), 0.12, 'cable', 5)
     return b.obj(name)
 
 def pillar(name='pillar', H=34.0, seed=2):
@@ -244,15 +243,11 @@ def pillar(name='pillar', H=34.0, seed=2):
     b.box((W + 0.5, 0.5, W + 0.5), (0, 0.25, 0), 'conc', 0.08)                  # footing
     b.box((W, H, W), (0, H / 2, 0), 'conc', 0.06)
     b.box((W + 0.3, 1.2, W + 0.3), (0, H - 0.6, 0), 'conc', 0.05)               # capital
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            b.box((0.5, 3.2, 0.08), (sx * (W / 2 - 0.2), 2.0, sz * (W / 2 + 0.03)), 'plate', 0.01)
-            b.box((0.08, 3.2, 0.5), (sx * (W / 2 + 0.03), 2.0, sz * (W / 2 - 0.2)), 'plate', 0.01)
+    b.box((W + 0.1, 3.2, W + 0.1), (0, 2.1, 0), 'plate')                         # steel guard round the foot
     for y, mat in ((3.9, 'glow_a'), (12.5, 'glow_b'), (H - 2.0, 'glow_a')):
         b.box((W + 0.12, 0.14, W + 0.12), (0, y, 0), mat)
         b.box((W + 0.18, 0.08, W + 0.18), (0, y + 0.2, 0), 'steel')
-    b.cyl(0.18, H - 4, (W / 2 + 0.25, H / 2 + 1.5, 0.7), 'steel', n=8)        # conduit
-    for y in range(4, int(H) - 2, 4): b.box((0.2, 0.2, 0.5), (W / 2 + 0.12, y, 0.7), 'steel', 0.02)
+    b.box((0.3, H - 4, 0.3), (W / 2 + 0.2, H / 2 + 1.5, 0.7), 'steel')            # conduit
     b.box((1.0, 0.7, 0.05), (0, 5.4, W / 2 + 0.03), 'glow_r')                   # hazard sign
     return b.obj(name)
 
@@ -432,7 +427,7 @@ def vault_wall(name='vwall', W=14.0, H=30.0, seed=11):
     """the undercity's wall: a rough rock face behind concrete buttresses, a drain mouth and pipes"""
     rnd = random.Random(seed); b = Build(); bm = b.bm
     old = set(bm.faces)
-    r = bmesh.ops.create_grid(bm, x_segments=9, y_segments=14, size=1)
+    r = bmesh.ops.create_grid(bm, x_segments=6, y_segments=9, size=1)
     for v in r['verts']: v.co = Vector((v.co.x * W / 2, (v.co.y + 1) * H / 2, rnd.uniform(-0.9, 0.5)))
     for f in bm.faces:
         if f not in old: f.material_index = M['rock']
@@ -443,7 +438,6 @@ def vault_wall(name='vwall', W=14.0, H=30.0, seed=11):
     b.box((W - 3.6, 1.6, 1.2), (0, H - 0.8, 0.8), 'conc', 0.08)                 # lintel
     b.box((4.2, 3.0, 1.4), (rnd.uniform(-2, 2), 2.2, 0.6), 'void')             # drain mouth
     b.box((4.6, 0.4, 1.5), (0, 3.9, 0.7), 'conc', 0.05)
-    for k in range(2): b.cyl(0.45, W - 3.6, (0, 13 + k * 1.2, 1.2), 'steel', rot=(0, 0, math.pi / 2), n=10)
     return b.obj(name)
 
 def catwalk(name='catwalk', L=18.0):
@@ -574,7 +568,7 @@ def coverrack(name='coverrack', seed=31):
     for k in range(6): b.rod((-L / 2 + 0.8 + k * 1.2, H + 0.1, -0.3), (-L / 2 + 0.9 + k * 1.2, H + 0.55, 0.3), 0.08, 'cable', 5)
     return b.obj(name)
 
-def coverpillar(name='coverpillar', seed=32, H=8.5, W=3.4):
+def coverpillar(name='coverpillar', seed=32, H=5.8, W=3.4):
     """cover in the vaults and on the roof: a heavy square pillar snapped off at the top, steel bands and two
     neon rings, rebar out of the break"""
     rnd = random.Random(seed); b = Build(); bm = b.bm
@@ -591,11 +585,11 @@ def coverpillar(name='coverpillar', seed=32, H=8.5, W=3.4):
         if f not in old: f.material_index = M['conc']
     for f in top: f.material_index = M['debris']
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for y, mat in ((1.2, 'steel'), (5.6, 'steel')):
+    for y, mat in ((1.2, 'steel'), (3.9, 'steel')):
         b.box((W + 0.16, 0.5, W + 0.16), (0, y, 0), mat, 0.03)
-    for y in (2.4, 6.4):
+    for y in (2.2, 4.5):
         b.box((W + 0.1, 0.16, W + 0.1), (0, y, 0), 'glow_a')
-    for sz in (-1, 1): b.box((1.1, 0.8, 0.06), (0, 3.6, sz * (W / 2 + 0.03)), 'glow_r')
+    for sz in (-1, 1): b.box((1.1, 0.6, 0.06), (0, 3.05, sz * (W / 2 + 0.03)), 'glow_r')
     for k in range(6):
         x, z = rnd.uniform(-1.2, 1.2), rnd.uniform(-1.2, 1.2)
         b.rod((x, H - 1.5, z), (x + rnd.uniform(-.4, .4), H + rnd.uniform(0.6, 1.6), z + rnd.uniform(-.4, .4)), 0.05, 'steel', 5)

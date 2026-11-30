@@ -262,7 +262,7 @@ window.BossScene = (() => {
     // broken roof, one look per phase; they take over from the wall of code, the grid and the data pillars
     const wbs = window.WBStages && opts.stages !== false && !window.__wbNoStages ? WBStages.create({ THREE, scene, env, camera, renderer, calm, reduce, hide: [grid, pillars], codeWall: wall,
       you: () => { const c = crew.find(x => x.id === 'you'); return c && c.op.group; }, kit: () => kit, root: () => root, boss: () => wbB,
-      quality: () => window.__wbQ || (aq && aq.level) || 'high', bloom: () => bloom }) : null;
+      quality: () => window.__wbQ || (aq && aq.level) || 'high', bloom: () => bloom, dress: () => dress }) : null;
 
     // ---------- the body: blocks laid out on a grid in the shape of a giant ----------
     const S = 0.95;
