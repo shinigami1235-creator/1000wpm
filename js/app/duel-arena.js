@@ -2,7 +2,9 @@
 // both fighters' colours, a hex pedestal and a spotlight for each fighter, stands of crowd with
 // light sticks in their side's colour, a jumbotron and two side screens, a lighting truss with
 // sweeping beams, haze and dust. Everything is code-made: canvas textures, instanced crowd, one
-// draw call per kind of thing.
+// draw call per kind of thing. Since 1 Dec 2026 the stands, crowd, screens, pylons and haze go all the
+// way round (Clash's fighters circle the whole stage and the camera follows them round), still one draw
+// call per kind; the two jumbotrons and the four banners share their screens' textures.
 //
 //   const A = DuelArena.build(THREE, scene, { cols: ['#39ff88', '#f29d30'], names: ['Guest', 'swift_mira'], lite })
 //   A.update(t, dt)                    each frame
@@ -146,9 +148,9 @@ window.DuelArena = (() => {
     // ---------- stands and the crowd ----------
     // tiers on the far half of a circle behind the stage, a crowd of simple figures on them
     const tierMat = own(new THREE.MeshBasicMaterial({ color: '#080d10' }));
-    const TIERS = lite ? 4 : 6, A0 = Math.PI * 1.06, A1 = Math.PI * 1.94;
+    const TIERS = lite ? 4 : 6, A0 = 0, A1 = Math.PI * 2;
     const tierGeo = own(new THREE.BoxGeometry(1, 1, 1));
-    const segs = 28, tierN = TIERS * segs;
+    const segs = 56, tierN = TIERS * segs;
     const tiers = new THREE.InstancedMesh(tierGeo, tierMat, tierN);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), pos = new V(), up = new V(0, 1, 0);
     let n = 0;
@@ -160,21 +162,23 @@ window.DuelArena = (() => {
     root.add(tiers); keep.push(tiers);
     const washes = [];
     // a soft wash of each side's colour behind the top of the stands: the crowd reads as silhouettes against it
-    for (const i of [0, 1]) {
-      const m = new THREE.Mesh(own(new THREE.PlaneGeometry(40, 14)), own(new THREE.MeshBasicMaterial({ map: glow, color: cols[i].clone().multiplyScalar(0.15), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })));
-      m.position.set((i ? 1 : -1) * 18, 7.5, -36); m.renderOrder = -1; root.add(m); washes.push(m);
+    const washGeo = own(new THREE.PlaneGeometry(40, 14));
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) / 8 * Math.PI * 2, i = Math.cos(a) < 0 ? 0 : 1;
+      const m = new THREE.Mesh(washGeo, own(new THREE.MeshBasicMaterial({ map: glow, color: cols[i].clone().multiplyScalar(0.15), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })));
+      m.position.set(Math.cos(a) * 37, 7.5, Math.sin(a) * 37); m.lookAt(0, 7.5, 0); m.renderOrder = -1; root.add(m); washes.push(m);
     }
     // a thin strip of light along the front edge of each tier, in the colour of the side it faces
     for (let r = 0; r < TIERS; r++) {
       const rad = 21 + r * 2.2 - 1.12;
-      const g = own(new THREE.CylinderGeometry(rad, rad, 0.06, 64, 1, true, Math.PI / 2 - A1 + Math.PI * 0, A1 - A0));
+      const g = own(new THREE.CylinderGeometry(rad, rad, 0.06, 96, 1, true, 0, A1 - A0));
       // three's cylinder angle runs from +z toward +x; turn it so the arc covers the stands behind the stage
       g.rotateY(0); sideColors(g, 0.55 - r * 0.05);
       const m = new THREE.Mesh(g, own(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.8, side: THREE.BackSide })));
       m.position.y = 0.4 + r * 1.1 + 0.42; root.add(m);
     }
     // the crowd: a body and a head per person, bobbing in the vertex shader, lit only by a rim
-    const PEOPLE = lite ? 220 : 400;
+    const PEOPLE = lite ? 320 : 640;
     // one shape per person (a body and a head merged), so the whole crowd is a single draw call
     const personGeo = (() => {
       const a = new THREE.CapsuleGeometry(0.27, 0.55, 2, 5).translate(0, 0.55, 0), b = new THREE.SphereGeometry(0.2, 6, 4).translate(0, 1.22, 0);
@@ -256,6 +260,9 @@ window.DuelArena = (() => {
       const fr = new THREE.Mesh(own(new THREE.BoxGeometry(4.6, 10.9, 0.4)), frameMat); fr.position.z = -0.24; b.add(fr);
       return { L, b, scr };
     });
+    // the same screens on the far side of the ring, facing in, sharing the textures
+    { const j2 = jumbo.clone(); j2.position.set(0, 8.7, 31); j2.rotation.y = Math.PI; root.add(j2); }
+    for (const b of banners) { const b2 = b.b.clone(); b2.position.z = -b.b.position.z; b2.rotation.y = Math.PI - b.b.rotation.y; root.add(b2); }
     const names = o.names || ['', ''];
     function drawBanner(i, flash = 0) {
       const L = banners[i].L, c = L.c, W = 256, H = 1024, col = cols[i];
@@ -305,8 +312,8 @@ window.DuelArena = (() => {
     const pylonGeo = own(new THREE.BoxGeometry(0.9, 18, 0.9));
     const stripGeo = own(new THREE.PlaneGeometry(0.16, 16));
     const pylons = [];
-    for (const f of [0, 0.14, 0.28, 0.72, 0.86, 1]) {
-      const a = Math.PI * (1.1 + 0.8 * f), r = 16.5, k = f * 7;
+    for (let f = 0; f < 1; f += 1 / 12) {
+      const a = Math.PI * 2 * (f + 1 / 24), r = 16.5, k = f * 7;
       const p = new THREE.Mesh(pylonGeo, frameMat); p.position.set(Math.cos(a) * r, 8.4, Math.sin(a) * r); root.add(p);
       const side = Math.cos(a) < 0 ? 0 : 1;
       const s = new THREE.Mesh(stripGeo, own(new THREE.MeshBasicMaterial({ color: cols[side].clone().multiplyScalar(1.3), toneMapped: false, transparent: true, opacity: 0.9 })));
@@ -336,14 +343,16 @@ window.DuelArena = (() => {
     // dust in the light, and low haze over the floor
     const DN = lite ? 120 : 280;
     const dpos = new Float32Array(DN * 3);
-    for (let i = 0; i < DN; i++) { dpos[i * 3] = rnd(-16, 16); dpos[i * 3 + 1] = rnd(0.3, 14); dpos[i * 3 + 2] = rnd(-12, 8); }
+    for (let i = 0; i < DN; i++) { dpos[i * 3] = rnd(-16, 16); dpos[i * 3 + 1] = rnd(0.3, 14); dpos[i * 3 + 2] = rnd(-16, 16); }
     const dGeo = own(new THREE.BufferGeometry()); dGeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
     const dust = new THREE.Points(dGeo, own(new THREE.PointsMaterial({ map: glow, color: C('#cfe3e8', 0.9), size: 0.12, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })));
     dust.frustumCulled = false; root.add(dust);
     const haze = [];
-    for (let k = 0; k < (lite ? 2 : 3); k++) {
-      const m = new THREE.Mesh(own(new THREE.PlaneGeometry(18, 6)), own(new THREE.MeshBasicMaterial({ map: glow, color: C('#6f8f99', 0.35), transparent: true, opacity: 0.22, depthWrite: false, fog: false })));
-      m.position.set(rnd(-14, 14), 1.4, rnd(-14, -4)); m.renderOrder = 0; root.add(m);
+    const hazeGeo = own(new THREE.PlaneGeometry(18, 6)), hazeMat = own(new THREE.MeshBasicMaterial({ map: glow, color: C('#6f8f99', 0.35), transparent: true, opacity: 0.22, depthWrite: false, fog: false }));
+    for (let k = 0; k < (lite ? 3 : 5); k++) {
+      const a = k / (lite ? 3 : 5) * Math.PI * 2 + rnd(0, 0.6), r = rnd(20, 22);
+      const m = new THREE.Mesh(hazeGeo, hazeMat);
+      m.position.set(Math.cos(a) * r, 1.4, Math.sin(a) * r); m.renderOrder = 0; root.add(m);
       haze.push({ m, ph: rnd(0, 9), x: m.position.x });
     }
 

@@ -283,6 +283,26 @@ window.DuelScene = (() => {
     }
     const inbound = [[], []];   // when each shot in flight at a side lands (scene time)
 
+    // ---------- Clash's choreography (js/app/combat/moves.js, 1 Dec 2026) ----------
+    // Gid: "Duels are too boring... Let them circle around like the arena is all around... Dodge, tackle, summon
+    // weapons, summon spells." In Clash the kit owns where the bots stand: they circle the whole stage, cross ends,
+    // close in for strings of melee hits and back off. Every word is a move whose hit lands on the rules' land time,
+    // so the damage numbers and HP never move; only the look does. Showdown keeps the stage below.
+    let kit = null, kdir = null, msfx = null, muted = false, camAz = Math.PI / 2, camOv = null;
+    if (BOTS && opts.moves && window.Combat && Combat.Moves && Combat.MovesFx && Combat.MovesDirector) {
+      try {
+        msfx = Combat.MovesSfx && opts.audio && opts.audio.ctx ? Combat.MovesSfx.create({ ctx: () => opts.audio.ctx(), on: () => !warming && alive }) : null;
+        kit = Combat.Moves.create(THREE, scene, {
+          camera, colors: [0, 1].map(i => '#' + sideCol(i).getHexString()), quality: phone ? 0 : 2, reduce,
+          arena: { r: 10.2, floor: arena ? arena.PAD_TOP : 0.22 }, sep: [3.0, 8.6],
+          pixelHeight: () => renderer.domElement.height,
+          fighters: F.map(f => ({ root: f.bf.group, radius: 1.25, height: 2.6, chest: out => f.bf.bot.body.getWorldPosition(out), pose: P => f.bf.extra(P) })),
+          sfx: (n, k, pan) => { if (msfx) msfx.play(n, k, pan); },
+        });
+        kdir = Combat.MovesDirector.create(kit, { seed: opts.seed || 'duel' });
+      } catch (e) { console.warn('Duel moves', e); kit = null; kdir = null; }
+    }
+
     // ---------- the stage: both bots use the whole arena (28 Nov 2026) ----------
     // Gid: "they can move around the arena as well". The two bots stand on a line through a centre.
     // Every finished word turns the line a little the attacker's way (they circle each other) and
@@ -346,6 +366,30 @@ window.DuelScene = (() => {
         const sq = m.move && m.move !== 'volley' && m.move !== 'sidestep' && m.move !== 'hop' && m.reach > 0.25;
         STG.turn[i] += ((sq ? 0.12 : TURN) - STG.turn[i]) * Math.min(1, dt * 10);
         f.bf.group.children[0].rotation.y = -f.dir * STG.turn[i];
+      });
+    }
+
+    // Clash: the kit places the bots; the helpers below still read the pair's line from STG
+    const _kc = new V();
+    const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+    function kitStage(dt, creal) {
+      kit.update(dt); kdir.update();
+      const fr = kit.frame();
+      STG.a.copy(fr.axis);
+      _kc.subVectors(camera.position, fr.mid);
+      STG.n.copy(fr.perp).multiplyScalar(_kc.x * fr.perp.x + _kc.z * fr.perp.z >= 0 ? 1 : -1);
+      STG.cx = fr.mid.x; STG.cz = fr.mid.z;
+      // the camera's side of the arena: it holds still while they circle a little, then follows slowly, so a
+      // circle reads as movement and the pair never lines up behind each other for long
+      const a1 = Math.atan2(fr.perp.z, fr.perp.x), d1 = wrapA(a1 - camAz), d2 = wrapA(a1 + Math.PI - camAz), rel = Math.abs(d1) < Math.abs(d2) ? d1 : d2;
+      const over = Math.abs(rel) - 0.55;
+      if (over > 0 && !reduce) camAz += Math.sign(rel) * Math.min(over, creal * (0.2 + over * 0.7));
+      // each bot turns its face a little toward the camera, less while it strikes
+      F.forEach((f, i) => {
+        const p = f.bf.group.position, c = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+        const want2 = clamp(wrapA(c - f.bf.group.rotation.y), -0.55, 0.55) * (kit.busy(i) ? 0.25 : 0.75);
+        const r = f.bf.group.children[0];
+        r.rotation.y += (want2 - r.rotation.y) * Math.min(1, dt * 6);
       });
     }
 
@@ -1100,9 +1144,53 @@ window.DuelScene = (() => {
       return Math.min(0.09, ms / 1000);
     }
 
+    // Clash with the kit: a word is a move (a string hit, a heavy, a shot shape, a counter); it lands on the rules' time
+    function kitShot(from, tier, onLand, o) {
+      const to = 1 - from, f = F[from], T = clamp((o.ms || 380) / 1000, 0.1, 0.9);
+      f.typeAt = t;
+      const base = new THREE.Color(o.color || (from ? '#f29d30' : Theme.hex('accent')));
+      const col = TIER_COL[tier] ? new THREE.Color(TIER_COL[tier]) : base.clone().lerp(WHITE, tier ? 0.25 : 0);
+      const how = { graze: !!o.graze, heavy: !!o.heavy, ward: !!o.ward };
+      flying[to] = flying[to].filter(x => x.at > t); flying[to].push({ at: t + T, launched: t, how, from, col, tier: tier + (o.crit ? 1 : 0), tier0: tier });
+      lastTier[to] = tier + (o.crit ? 1 : 0);
+      if (muted || f.ko || F[to].ko) { if (onLand) after(T, onLand); return T; }
+      const word = String(o.word || '');
+      kdir.word(from, { at: T, tier, crit: !!o.crit, letters: word.length, clean: !o.graze, set: !!o.set,
+        onContact: hit => { kitLand(to, tier, !!o.crit, col, how, hit); if (onLand) onLand(); } });
+      if (how.ward) kdir.block(to);
+      csnd('op-attack');
+      if ((tier >= 4 || (o.crit && tier >= 3)) && !warming && !o.noCut) want('strike', { x: from, pri: 2 });
+      return T;
+    }
+    // what the hit does on top of the kit's sparks: the rules' tier sound, hit stop, shake, the crowd
+    function kitLand(to, tier, crit, col, how, hit) {
+      const f = F[to], p = tier + (crit ? 1.6 : 0) - (how.graze ? 1.2 : 0);
+      const at = hit && hit.at ? hit.at : centre(to, new V());
+      if (how.ward) {
+        burst(at, 14, 7, C('#7dffc4'), { size: 0.24, life: 0.4, grav: 3 }); flare(at, C('#bfffe6'), 1.6, 0.12);
+        xs('clang', 1, to); if (!reduce) stopUntil = Math.max(stopUntil, clockMs() + 60);
+        if (fx && !warming) fx.event('ward', { caster: adapters[to] });
+        return;
+      }
+      kdir.hurt(to, { power: clamp(0.2 + Math.max(0, p) * 0.17, 0, 1), move: hit && hit.move });
+      if (f.bf && !f.ko) { f.bf.hit(tmp.set((Math.random() - 0.5) * 0.6, 0, -1), Math.min(0.9, 0.25 + Math.max(0, p) * 0.12)); csnd('op-hit'); }
+      flare(at, col, 0.7 + Math.max(0, p) * 0.2, 0.08 + Math.max(0, p) * 0.015);
+      flashLight(at, col, 2 + Math.max(0, p) * 2.5);
+      if (p >= 2) smoke(at, 2 + p, 1.4, { size: 1.3, life: 0.9, op: 0.3 });
+      if (!reduce) {
+        stopUntil = Math.max(stopUntil, clockMs() + (crit ? 110 : how.graze ? 20 : 25 + tier * 18));
+        shake = Math.max(shake, 0.1 + Math.max(0, p) * 0.07);
+        punch = Math.max(punch, crit ? 1 : Math.min(0.8, tier * 0.22));
+      }
+      if (how.heavy) { ringAt(to, WHITE, 6, 0.6); xs('crit', 1, to); if (!reduce) { stopUntil = Math.max(stopUntil, clockMs() + 170); shake = Math.max(shake, 0.5); punch = 1; } }
+      snd(p >= 3 ? 'heavy' : 'jab'); if (tier >= 1) csnd('shot' + Math.min(4, tier));
+      if (p >= 3 || how.heavy) { snd('ooh'); if (opts.audio) opts.audio.swell(0.6); if (arena) arena.hype(1 - to, 0.8); }
+    }
+
     function shot(from, tier, onLand, o = {}) {
       const to = 1 - from, f = F[from];
       tier = Math.max(0, Math.min(4, tier | 0));
+      if (kit && !o.plain && !o.orb && !o.land && !o.dodge && !o.noMove && !o.to && !o.start) return kitShot(from, tier, onLand, o);
       if (f.op) { f.typeAt = t; if (tier === 1 && !o.crit) f.mv.play('attack'); else f.mv.act(o.crit && tier < 4 ? (tier >= 2 ? 'smash' : 'jab') : MOVE[tier]); }
       // a bot strikes at once (the wind-up happened while the word was typed) with a move picked for its tier
       const T = Math.max(0.16, Math.min(0.9, (o.ms || 260) / 1000));
@@ -1221,6 +1309,7 @@ window.DuelScene = (() => {
     }
     // Clash: a word blocked by safe mode is batted back (duel.js calls this on the rules' block)
     function deflect(side) {
+      if (kit) return flying[side].some(y => y.at > t - 0.05 && y.how.ward);
       const x = flying[side].filter(y => y.at > t - 0.05).sort((a, b) => a.at - b.at)[0];
       if (x) { x.how.deflect = true; x.how.ward = true; return true; }
       return false;
@@ -1282,8 +1371,9 @@ window.DuelScene = (() => {
       const f = F[from], sp = window.Combat && Combat.spell ? Combat.spell(id) : null;
       const col = new THREE.Color(sp && sp.color ? sp.color : '#9ff5ff');
       if (f.op) f.mv.act('cast');
-      if (f.bf && !f.ko) { f.bf.move('cast', { strike: true, power: 1, len: 0.95 }); xs('rise', 0.8, from); }
-      const R = runes[from]; R.t = 0; R.col.copy(col); R.m.visible = true;
+      if (f.bf && !f.ko && !kit) { f.bf.move('cast', { strike: true, power: 1, len: 0.95 }); xs('rise', 0.8, from); }
+      if (!kit) { const R = runes[from]; R.t = 0; R.col.copy(col); R.m.visible = true; }
+      if (kit && muted) return;
       snd('charge', 0.55); csnd(id);
       const now = performance.now();
       const self = id === 'binary-rain' || !hits.length;
@@ -1292,7 +1382,7 @@ window.DuelScene = (() => {
       // the target raises its guard behind the hex plate just before the first hit arrives
       const tgt = F[1 - from];
       if (!self && tgt.op && hits.length && !warming) setTimeout(() => { if (alive && !tgt.ko && !tgt.mv.down()) tgt.mv.play('cover'); }, Math.max(0, hits[0].at - now - 650));
-      if (BOTS) { stageWord(from, 0.6); STG.lift[from] = 0.6; after(1.6, () => { STG.lift[from] = 0; }); }
+      if (BOTS && !kit) { stageWord(from, 0.6); STG.lift[from] = 0.6; after(1.6, () => { STG.lift[from] = 0; }); }
       if (!warming && !o.noCut) {
         if (self) want('spell', { x: from, pri: 2 });
         else {
@@ -1306,7 +1396,10 @@ window.DuelScene = (() => {
         }
       }
       setTimeout(() => { if (alive) { snd('release'); flashLight(casterOf(from).pos(new V()), col, 4); } }, reduce ? 0 : 520);
+      // the kit's summon gesture first: the spell leaves as the gesture pushes out, so its hits still land on time
+      const gest = go => { if (kit && !f.ko && !warming) kdir.cast(from, { at: hits.length ? Math.max(0.15, (hits[0].at - now) / 1000) : 0.6, spell: id, fire: go }); else go(); };
       if (o.blocked && !self) {
+        if (kit) gest(() => {});
         // stopped by safe mode: the spell flies as a bolt and is batted back off the shield
         after(0.55, () => shot(from, 2, null, { orb: true, noMove: true, plain: true, noCut: true, ms: 560, color: '#' + col.getHexString(), size: 1.5, arc: 0.6, how: { deflect: true, ward: true } }));
         return;
@@ -1314,7 +1407,7 @@ window.DuelScene = (() => {
       if (!fx) { if (!self) for (const h of hits) after(Math.max(0, h.at - now) / 1000, () => spellHit(1 - from, 'flinch', h.dmg)); return; }
       // a self spell (Binary rain's heal) centres on the caster, not in front of them
       const caster = self ? { pos: out => centre(from, out) } : casterOf(from);
-      fx.cast(id, { caster, target: adapters[1 - from], hits: hits.map(h => ({ at: Math.max(0, h.at - now), amount: h.dmg })), effect: effect || {} });
+      gest(() => { if (alive) { const n2 = performance.now(); fx.cast(id, { caster, target: adapters[1 - from], hits: hits.map(h => ({ at: Math.max(0, h.at - n2), amount: h.dmg })), effect: effect || {} }); } });
     }
     // what a spell's hit does to the bot it lands on (Combat.FX calls the target adapter's react)
     function spellHit(i, kind, power) {
@@ -2068,6 +2161,7 @@ window.DuelScene = (() => {
 
     function react(i, kind, power = 0.4, p = 0, noDome = false) {
       const f = F[i];
+      if (kit && !f.ko && !warming && !muted) { if (kind === 'typo') kdir.typo(i); if (kind === 'miss') kdir.miss(i); if (kind === 'block' && !noDome) kdir.block(i); }
       if (f.op && !f.ko) {
         if (kind === 'hit') f.mv.act(p >= 3 || power > 0.9 ? 'stagger' : 'flinch');
         if (kind === 'stun') f.mv.act('flinch');
@@ -2164,6 +2258,7 @@ window.DuelScene = (() => {
         if (reduce) slowUntil = 0;
       }
       if (f.op) { f.mv.act('knock'); f.landT = 0; if (w.op) { w.won = true; w.mv.release(); } return; }
+      if (kit) { kit.stop(i); kit.dismiss(i); kdir.ko(i); }
       if (f.bf) { f.bf.ko(); f.koLand = t + 0.8; csnd('op-down'); return; }
       if (!reduce && !warming) { slowUntil = clockMs() + 1500; slowK = 0.3; }
       if (f.broken) return;
@@ -2193,6 +2288,7 @@ window.DuelScene = (() => {
     }); }
     // a new round: knocked fighters get up, cards come back together and drop onto their pads
     function revive() {
+      if (kit) { kit.clear(); kdir.reset(); }
       F.forEach((f, i) => {
         if (f.broken) { f.card.remove(f.broken.grp); f.broken = null; f.card.children.forEach(ch => { ch.visible = true; }); }
         if (f.op) { if (f.mv.down()) { f.mv.act('getup'); snd('getup'); } }
@@ -2288,8 +2384,27 @@ window.DuelScene = (() => {
     const across = p => (p.x - CEN.x) * NX.x + (p.z - CEN.z) * NX.z;
     // where a spell is on its way (for the shot that follows it): set by cast()
     const spellCam = { from: 0, at: 0, len: 1, p: new V() };
+    // Clash's home shot with the kit: from the camera's side of the arena (camAz), framing both bots wherever they
+    // are; when one stands in front of the other the camera rises to look down past the near one
+    function kitGame(out) {
+      const dx = Math.cos(camAz), dz = Math.sin(camAz), rx = dz, rz = -dx;
+      const mx = (fp[0].x + fp[1].x) / 2, mz = (fp[0].z + fp[1].z) / 2;
+      let s0 = Infinity, s1 = -Infinity, top = 0;
+      for (const q of [fp[0], fp[1], fh[0], fh[1]]) { const s2 = (q.x - mx) * rx + (q.z - mz) * rz; s0 = Math.min(s0, s2); s1 = Math.max(s1, s2); }
+      for (let i = 0; i < 2; i++) top = Math.max(top, fh[i].y);
+      const depth = Math.abs((fp[0].x - fp[1].x) * dx + (fp[0].z - fp[1].z) * dz);
+      const x0 = s0 - 2.6, x1 = s1 + 2.6, sc = (x0 + x1) / 2;
+      const lift = Math.max(0, top - 4.4), rise = Math.min(1, depth / 6) * 2.4;
+      const D = Math.min(30, fitD(x1 - x0, 6.4 + lift * 1.1 + rise * 0.5, GFOV) + 1.4 + depth * 0.35);
+      const bx = mx + rx * sc, bz = mz + rz * sc;
+      out.pos.set(bx + dx * D, 3.1 + D * 0.06 + lift * 0.35 + rise, bz + dz * D);
+      // the stands start at 21: the camera stays inside them
+      const h = Math.hypot(out.pos.x, out.pos.z); if (h > 19.5) { out.pos.x *= 19.5 / h; out.pos.z *= 19.5 / h; }
+      out.look.set(bx, 2.35 + lift * 0.5 - rise * 0.15, bz);
+    }
     const shots = {
       game: { fov: GFOV, omega: 3.2, pose(c, out) {
+        if (kit) return kitGame(out);
         let s0 = Infinity, s1 = -Infinity, top = 0, dep = 0;
         for (const q of [fp[0], fp[1], fh[0], fh[1]]) { const s2 = along(q); s0 = Math.min(s0, s2); s1 = Math.max(s1, s2); }
         for (let i = 0; i < 2; i++) { top = Math.max(top, fh[i].y); dep += across(fp[i]) / 2; }
@@ -2497,7 +2612,7 @@ window.DuelScene = (() => {
       });
       // the bots' places in the arena, then what rides on them
       if (BOTS) {
-        stage(dt);
+        if (kit) kitStage(dt, creal); else stage(dt);
         F.forEach((f, i) => {
           // the KO landing: a thud of dust where it hits the floor
           if (f.koLand && t >= f.koLand) { f.koLand = 0; chest(i, tmp).setY(0.4); smoke(tmp, 14, 2.6, { size: 1.6, life: 1.4, op: 0.6 }); ringAt(i, SMOKE, 3.5, 0.7); snd('knock'); shake = Math.max(shake, reduce ? 0 : 0.45); }
@@ -2612,6 +2727,7 @@ window.DuelScene = (() => {
       } else {
         camera.position.set(0, 4.8, Math.max(17, 8.6 / (tanV(camera.fov) * camera.aspect) + 1.5)); camera.lookAt(0, 2.5, 0);
       }
+      if (camOv) { camera.position.copy(camOv.p); camera.lookAt(camOv.l); if (camOv.fov && camera.fov !== camOv.fov) { camera.fov = camOv.fov; camera.updateProjectionMatrix(); } }
       if (shake > 0 && !reduce) camera.position.add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
       spunch = Math.max(0, spunch - creal * 4.5);
       const zoom = 1 + punch * 0.07 + (reduce ? 0 : spunch * spunch * 0.16);
@@ -2667,6 +2783,10 @@ window.DuelScene = (() => {
         for (const id of fx.SPELLS) { const sp = window.Combat && Combat.spell(id); cast(0, id, [{ at: performance.now() + 120, dmg: 1 }], (sp && sp.effect) || {}); }
       }
       if (sx) sx.warm();
+      if (kit) {
+        for (const w of ['sword', 'hammer', 'spear', 'blades']) { kit.fx.summon(0, w); kit.fx.summon(1, w); await frames(2); }
+        kit.play(0, 'volley', { at: 0.3 }); kit.play(1, 'disc', { at: 0.3 }); await frames(4); kit.play(0, 'lance', { at: 0.3 }); kit.play(1, 'gesture', { at: 0.3 });
+      }
       await frames(40);
       F.forEach((f, i) => { react(i, i ? 'stun' : 'freeze', 1); react(i, 'cleanse'); });
       ko(0); ko(1);
@@ -2705,6 +2825,7 @@ window.DuelScene = (() => {
       ro.disconnect(); io.disconnect();
       if (fx) fx.dispose();
       if (sx) sx.dispose();
+      if (kit) kit.dispose(); if (msfx) msfx.dispose();
       F.forEach(f => { if (f.tex) f.tex.dispose(); });
       glyphTex.forEach(x => x.dispose());
       keep.forEach(x => { try { x.dispose(); } catch (e) {} });
@@ -2714,6 +2835,7 @@ window.DuelScene = (() => {
     }
 
     return { spellReady, overdrive, struggle: () => struggle, _od: () => OD, shot, key, wpm, hold, strike, exchange, deflect, ricochet, fizzle, clear, cast, react, aura, setLook, setHp, ko, revive, rise, phase, result, screen, warm, dispose, director: () => dir, debugPose,
+      kit: () => kit, kdir: () => kdir, _mute: on => { muted = !!on; }, _camAz: a => { if (a != null) camAz = a; return camAz; }, _camOv: (p, l, fov) => { camOv = p ? { p: new V(...p), l: new V(...l), fov } : null; },
       _kb: (i, kb) => { F[i].kb = kb; }, _scene: () => scene, _cam: () => camera, _hold: on => { if (on && !testHold) testClock = performance.now() / 1000; testHold = !!on; }, _step: s => { testStep += s; }, _frames: () => frameN, _stg: () => STG,   // tests: a side's keyboard, stepping time by hand
       arena: () => arena, renderer: () => renderer, bloom: () => bloom, sx: () => sx, info: () => ({ warming, quality: qLevel, fx: fx ? fx.info() : null, sx: sx ? sx.info() : null, letters: glyphs.filter(g => g.on).length, shot: dir ? dir.shot() : 'game', log: dir ? dir.log().slice(-12) : [], moves: F.map(f => (f.mv ? f.mv.name() : '')), at: F.map(f => (f.bf ? +f.bf.group.position.x.toFixed(2) : 0)), hurt: F.map(f => (f.bf ? f.bf.motion().hurt + ':' + f.bf.motion().push.toFixed(2) : '')) }) };
   }

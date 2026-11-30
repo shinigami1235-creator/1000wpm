@@ -302,7 +302,7 @@ Router.register('duel', (() => {
     phaseWas = ''; countWas = 0;
     // a keyboard you own only changes how your shots fly (Compact three bolts, Split two that cross, Arc forked lightning)
     sideCols = cols;
-    scene = DuelScene.mount(stage, { me, audio: snd, onSpellHit: i => onSpellHit(i), sides: [0, 1].map(k => ({ color: cols[k], bot: bots[k], kb: k === me ? Showdown.kbStyle() : Showdown.kbOf(P[k].id), name: P[k].name })) });
+    scene = DuelScene.mount(stage, { me, audio: snd, moves: true, seed: info.seed, onSpellHit: i => onSpellHit(i), sides: [0, 1].map(k => ({ color: cols[k], bot: bots[k], kb: k === me ? Showdown.kbStyle() : Showdown.kbOf(P[k].id), name: P[k].name })) });
     window._duel = { scene: () => scene };   // tests
     // load and play every effect once behind the cover, then tell the server this side is ready.
     // The countdown starts only when both sides are; a stuck load gives up after 12 seconds.
@@ -426,7 +426,9 @@ Router.register('duel', (() => {
         // Clash beam lock stretch the flight past the rules' 380 ms (28 Nov 2026)
         const s = lastState && lastState.sides[ev.side], k = ev.side + ':' + ev.landAt;
         pend.set(k, { landed: false, ev: null, at: performance.now() });
-        scene.shot(ev.side, ev.tier, () => landed(k), { color: sideCols[ev.side], word: ev.word, crit: ev.crit, combo: ev.combo, ms: ev.landAt - Net.match.clock(), graze: !ev.crit && !!s && s.acc != null && s.acc < 88 });
+        // ward: the target's safe mode will block it, so the choreography plays a parry (the rules still decide)
+        const tw = lastState && lastState.sides[1 - ev.side], ward = !!(tw && (tw.statuses || []).some(x => x.name === 'ward'));
+        scene.shot(ev.side, ev.tier, () => landed(k), { color: sideCols[ev.side], word: ev.word, crit: ev.crit, combo: ev.combo, ms: ev.landAt - Net.match.clock(), graze: !ev.crit && !!s && s.acc != null && s.acc < 88, ward });
         break;
       }
       case 'hit': {
