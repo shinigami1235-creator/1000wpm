@@ -2,7 +2,7 @@
 .page-commons { max-width: 1600px; padding-bottom: 18px; }
 .cm {
   display: grid; grid-template-columns: 250px minmax(0, 1fr) 250px; gap: 14px;
-  height: calc(100vh - 68px - 40px); height: calc(100dvh - 68px - 40px); min-height: 560px;
+  height: calc(100vh - var(--top-h, 68px) - 40px); height: calc(100dvh - var(--top-h, 68px) - 40px); min-height: 560px;
 }
 .cm > .panel { min-height: 0; display: flex; flex-direction: column; padding: 14px; }
 .cm .ph { margin-bottom: 10px; }
@@ -185,7 +185,7 @@ button.cm-name:hover { color: var(--accent); text-decoration: underline; }
   .cm-pbtn, .cm-px { display: inline-flex !important; }
   .cm-px { margin-left: auto; width: 32px; height: 32px; }
   .cm-people {
-    position: fixed; top: 68px; right: 0; bottom: 0; z-index: 60; width: min(320px, 88vw);
+    position: fixed; top: var(--top-h, 68px); right: 0; bottom: 0; z-index: 60; width: min(320px, 88vw);
     transform: translateX(105%); visibility: hidden; transition: transform 180ms ease, visibility 180ms;
     box-shadow: -16px 0 40px rgba(0,0,0,.6);
   }
@@ -199,7 +199,7 @@ button.cm-name:hover { color: var(--accent); text-decoration: underline; }
 /* ---------- phones: the room list is its own screen ---------- */
 @media (max-width: 760px) {
   .page-commons { padding: 12px 10px 10px; }
-  .cm, .cm.dm { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 60px - 22px); height: calc(100dvh - 60px - 22px); min-height: 460px; }
+  .cm, .cm.dm { grid-template-columns: minmax(0, 1fr); height: calc(100vh - var(--top-h, 60px) - 22px); height: calc(100dvh - var(--top-h, 60px) - 22px); min-height: 460px; }
   .cm[data-view="list"] .cm-main, .cm[data-view="room"] .cm-side { display: none; }
   .cm-people { top: 60px; }
   .cm > .panel { padding: 12px; }
