@@ -1029,7 +1029,8 @@ window.RushScene = (() => {
             SP((u, o, l) => { bossAt(dA); const H = bossH(), d = fitD(H, 0.62, 40); o.set(dA.x + d * 0.42, 1.0 + 0.6 * u, dA.z + d * (0.95 - 0.15 * u)); l.set(dA.x, H * 0.52, dA.z); }, { len: 1.5, cut: 1, fov: 40, omega: 5 }),
             SP((u, o, l) => { bossAt(dA); const H = bossH(); o.set(dA.x + 3.6 - 0.8 * u, 0.9, dA.z + 7.6 - 0.8 * u); l.set(dA.x, H * 0.8, dA.z); }, { len: 1.1, cut: 1, fov: 38, omega: 5 }),
           ] },
-          block: bot ? { pri: 3, parts: [
+          // with RushBrawl the bot dodges the blow and counters, so the block stays wide and side on: both in frame
+          block: brawl ? { pri: 3, parts: [SP(BOT_SHOT.blockOut, { len: 1.3, slow: 0.4, cut: 1, fov: 42, omega: 8, frame: ['bot', -0.5, -0.1] })] } : bot ? { pri: 3, parts: [
             SP(BOT_SHOT.blockIn, { len: 0.6, slow: 0.45, cut: 1, fov: 40, omega: 12, frame: ['bot', -0.38, -0.2] }),
             SP(BOT_SHOT.blockOut, { len: 0.9, cut: 1, fov: 42, omega: 8, frame: ['bot', -0.55, -0.1] }),
           ] } : { pri: 3, parts: [
