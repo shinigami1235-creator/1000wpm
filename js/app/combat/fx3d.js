@@ -1755,7 +1755,7 @@ Combat.FX = (() => {
     };
 
     SP['electro-storm'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#9fd8ff'), core = C('#f2fbff'), dark = C('#3d5d86'), cloud = C('#4a5a74');
+      const S = sizeOf(tg) / 6, col = C('#9fd8ff'), core = C('#f2fbff'), dark = C('#3d5d86'), cloud = C('#323d4e');
       const last = e.hits.length ? e.hits[e.hits.length - 1].at / 1000 : 3;
       sigil(cs, col, 0.5, 1.8);
       e.bolts = [];
@@ -1781,8 +1781,8 @@ Combat.FX = (() => {
         e.bolts.push({ from, to, t: 0, life: big ? 0.38 : 0.24, re: 0, pts: [], forks: [[], [], []], big });
         if (!big) chain(to.clone(), i % 2 ? 2 : 1, 0.55); else { P(tg, 'pos', t5); chain(new V(t5.x, t5.y - 2 * S, t5.z + 1.5 * S), 4, 0.8); }
         burst(to, big ? 50 : 22, big ? 14 : 10, core, 0.35, 0.5, G.star, { drag: 2.5 });
-        if (big) impact(to, col, 1.6 * S, { floor: true, shake: 0.6 }); else { flare(to, WHITE, 1.7 * S, 0.09, 1.05); flare(to, col, 3.6 * S, 0.22, 0.7); light(to, col, 0.9, 0.16); smoke(to, 2, dark, 1.6 * S, 0.8, { speed: 2, alpha: 0.3 }); juice('shake', 0.25); }
-        flare(from, col, 5 * S, 0.15, 0.7);   // the cloud lights up where the bolt leaves it
+        if (big) impact(to, col, 1.3 * S, { floor: true, shake: 0.6, noRing: true }); else { flare(to, core, 1.2 * S, 0.08, 0.9); flare(to, col, 3.6 * S, 0.22, 0.6); light(to, col, 0.9, 0.16); smoke(to, 2, dark, 1.6 * S, 0.8, { speed: 2, alpha: 0.3 }); juice('shake', 0.25); }
+        flare(from, dark, 4 * S, 0.15, 0.9);   // the cloud lights up where the bolt leaves it
         react(tg, big ? 'stagger' : 'flinch', h.power);
         if (big) juice('stop', 80);
       };
@@ -1822,7 +1822,7 @@ Combat.FX = (() => {
             t2.set(t1.x + Math.cos(a) * r, t1.y + 2.4 * S + rnd(-0.8, 0.8) * S, t1.z + Math.sin(a) * r * 0.5);
             if (k === 0 && Math.random() < 0.6) spawn(t2, _pv.set(-Math.sin(a) * 2.5, 0, Math.cos(a) * 1.2), Math.random() < 0.3 ? col : dark, rnd(0.5, 0.9) * S, rnd(0.5, 0.9), G.dot);
           }
-          if (Math.random() < 0.3) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, col, 7 * S, 0.14, 0.6); light(t2, col, 0.5, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
+          if (Math.random() < 0.3) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, dark, 6 * S, 0.14, 0.7); light(t2, col, 0.4, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
         }
         for (let b = e.bolts.length - 1; b >= 0; b--) {
           const B = e.bolts[b];
@@ -1841,12 +1841,12 @@ Combat.FX = (() => {
           }
           // thickest and brightest on the first frame, then thinner, then breaking apart
           const u = B.t / B.life, k = u < 0.15 ? 1.3 : 1 - u * 0.8, wk = u < 0.15 ? 1.35 : 1 - u * 0.5;
-          const w = (B.big ? 2.4 : B.chain ? B.w : 1.4) * S * wk;
+          const w = (B.big ? 1.7 : B.chain ? B.w : 1.0) * S * wk;
           for (let i = 0; i < B.pts.length - 1; i++) {
             if (u > 0.6 && ((i * 7 + Math.floor(B.t * 60)) % 3 === 0)) continue;
             const bend = 1 + 0.6 * Math.abs(Math.sin(i * 2.1));
-            seg(B.pts[i], B.pts[i + 1], 1.1 * w * bend, col, 0.32 * k);
-            seg(B.pts[i], B.pts[i + 1], 0.3 * w * bend, core, 2 * k);
+            seg(B.pts[i], B.pts[i + 1], 1.1 * w * bend, col, 0.26 * k);
+            seg(B.pts[i], B.pts[i + 1], 0.16 * w * bend, core, 1.2 * k);
           }
           for (const f of B.forks) { line(f, 0.7 * w, col, 0.5 * k, 0.6); line(f, 0.18 * w, core, 1.6 * k, 0.6); }
         }
@@ -2572,22 +2572,20 @@ Combat.FX = (() => {
         P(cs, 'pos', t1); readout(a.name, a, t1, AU[a.name], k, Math.max(0, mine.indexOf(a.name)), mine.length);
       }
       if (a.name === 'ward') {
-        // a hex cage round your bot, centred on it (the bots hover), with a slow bright band running over it
+        // safe mode held (30 Nov 2026): three small hex plates hang in front of your bot, facing the way it looks, and
+        // drift a little; a bright edge runs round them now and then. The wall it came from, kept small.
         P(cs, 'pos', t1);
-        const col = AU.ward, R = 2.3, cy = t1.y - 0.3;
-        for (let i = -1; i <= 1; i++) { const el = i * 0.62; circle(t2.set(t1.x, cy + Math.sin(el) * R, t1.z), UP, Math.cos(el) * R, 0.08, col, (i ? 0.8 : 1.1) * k, 6, a.t * (i % 2 ? -0.6 : 0.6)); }
-        for (let i = 0; i < 6; i++) {
-          const ang = a.t * 0.6 + i * Math.PI / 3;
-          let pv = null;
-          for (let j = 0; j <= 6; j++) {
-            const el = -Math.PI / 2 * 0.75 + (j / 6) * Math.PI * 0.75 * 1.33;
-            const p = t3.set(t1.x + Math.cos(ang) * Math.cos(el) * R, cy + Math.sin(el) * R, t1.z + Math.sin(ang) * Math.cos(el) * R);
-            if (pv) seg(pv, p, 0.06, col, 0.75 * k);
-            pv = t4.copy(p);
-          }
+        const col = AU.ward;
+        if (tg) { P(tg, 'pos', t2); t3.subVectors(t2, t1).setY(0); } else t3.set(0, 0, -1);
+        if (t3.lengthSq() < 1e-4) t3.set(0, 0, -1);
+        t3.normalize(); t4.copy(UP).cross(t3).normalize();
+        const flick = (a.t * 0.6) % 1;
+        for (let i = 0; i < 3; i++) {
+          const x = (i - 1) * 0.62, y = (i === 1 ? 0.25 : -0.12) + Math.sin(a.t * 1.6 + i) * 0.05;
+          t5.copy(t1).addScaledVector(t3, 1.05 - Math.abs(x) * 0.25).addScaledVector(t4, x).addScaledVector(UP, y);
+          circle(t5, t3, 0.36, 0.045, col, 0.9 * k, 6, Math.PI / 6);
+          circle(t5, t3, 0.36, 0.06, WHITE, 1.2 * k * Math.max(0, 1 - Math.abs(flick * 3 - i) * 2), 6, Math.PI / 6);
         }
-        const band = (a.t * 0.5) % 1, el = -1.1 + band * 2.2;
-        circle(t2.set(t1.x, cy + Math.sin(el) * R, t1.z), UP, Math.cos(el) * R + 0.05, 0.1, WHITE, 0.9 * k * Math.sin(band * Math.PI), 6, a.t * 0.6);
       } else if (a.name === 'cshield') {
         P(cs, 'pos', t1);
         const col = AU.cshield;

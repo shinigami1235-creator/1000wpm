@@ -68,7 +68,7 @@ const boss = BossKit.create(THREE, q.get('boss') || 'siege', { scale: 1.08 });
 scene.add(boss.group);
 const core = new THREE.Vector3(0, 8, 1.5), head = new THREE.Vector3(0, 14, 0);
 // you: your bot where your raid slot is (?bot=orbit|pixel|nova|kite|beep|raze), seen from behind
-const mybot = window.BotKit ? BotKit.create(THREE, q.get('bot') || 'nova', { color: '#8cff58', scale: 0.8 }) : null;
+const mybot = window.BotKit && !q.has('nobot') ? BotKit.create(THREE, q.get('bot') || 'nova', { color: '#8cff58', scale: 0.8 }) : null;
 const me = mybot ? mybot.group : new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 16), new THREE.MeshStandardMaterial({ color: '#d8dce2', roughness: 0.4 }));
 me.position.set(-2.6, 3.4, 15.5); if (mybot) me.rotation.y = Math.PI * 0.82; scene.add(me);
 
