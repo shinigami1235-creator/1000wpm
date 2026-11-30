@@ -75,7 +75,7 @@ window.RushBrawl = (() => {
       next: 0, sigNext: 0, swipeNext: 0, approach: null, recoverAt: -9, strikeAt: -9, guardAt: -9, guardK: 0, slipK: 0, home: new V(), yawHold: false, swing: 0 };
     let entering = 0, dying = false, lost = false, wind = null, lastGuard = -9, lastWord = -9;
     // ---------- your bot's place (W): a floor point, ours; the kit's moves go on top of it ----------
-    const W = { push: new V(), pos: new V(0, 0, 8), phi: -0.35, rate: 0.08, rho: 7.6, rhoT: 7.6, hold: false, alt: 1.0, altT: 1.0, side: -1 };
+    const W = { flank: 0, flankSide: -1, push: new V(), pos: new V(0, 0, 8), phi: -0.35, rate: 0.08, rho: 7.6, rhoT: 7.6, hold: false, alt: 1.0, altT: 1.0, side: -1 };
     const proxy = { bot: new THREE.Object3D(), boss: new THREE.Object3D() };
     const front = (out, d = 1) => out.set(Math.sin(B.yaw) * d, 0, Math.cos(B.yaw) * d);
     const coreW = out => (o.coreWorld ? o.coreWorld(out) : out.set(B.pos.x, 4.5, B.pos.z));
@@ -114,6 +114,8 @@ window.RushBrawl = (() => {
     function placeBot(Pz) {
       const g = bot.group, p = proxy.bot.position;
       g.position.set(p.x, W.alt + p.y, p.z);
+      // in close it strikes from the boss's flank (screen left), so it never hides the boss's face from the camera
+      if (W.flank > 0.01) { v4.copy(B.pos).sub(p).setY(0).normalize(); g.position.x -= v4.z * W.flank * W.flankSide; g.position.z += v4.x * W.flank * W.flankSide; }
       const toCam = o.camera ? Math.atan2(o.camera.position.x - p.x, o.camera.position.z - p.z) : 0;
       const busy = kit.busy(0);
       // turned a little toward the camera when it isn't striking, so you see the side of its face
@@ -574,6 +576,8 @@ window.RushBrawl = (() => {
         coreW(v2);
         W.altT = lost ? 0.2 : melee ? clamp(v2.y - 1.6, 1, 4.6) : 1.0 + 0.35 * Math.sin(t * 0.8);
         W.alt += (W.altT - W.alt) * Math.min(1, dt * (melee ? 5 : 2.2));
+        W.flank += ((melee ? 1.3 : 0) - W.flank) * Math.min(1, dt * (melee ? 5 : 2.5));
+        if (!melee && W.flank < 0.05) W.flankSide = W.phi > 0.2 ? 1 : -1;
         kit.update(dt); dir.update();
       }
     }
