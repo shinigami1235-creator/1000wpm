@@ -138,6 +138,14 @@ Combat.Selector = (() => {
       e.preventDefault(); e.stopImmediatePropagation();
       key(e.key);
     }
+    // the viewers' copy (the Superboss watch page): the same cards, read only, with no keys and no timer
+    function watch(e) {
+      close();
+      ev = e; typed = '';
+      build(e);
+      root.classList.add('watching');
+      return api;
+    }
     function open(e) {
       close();
       ev = e; typed = '';
@@ -169,14 +177,15 @@ Combat.Selector = (() => {
       window.removeEventListener('keydown', onKey, true);
       if (root) { root.remove(); root = null; }
     }
-    return {
-      open, countdown, close,
+    const api = {
+      open, countdown, close, watch,
       isOpen: () => !!done,
       showing: () => !!root,
       type: text => { for (const ch of text) key(ch); },
       key,
       dispose: close,
     };
+    return api;
   }
   // The whole pause, the same in every boss mode. The mode gives:
   //   me                  its Combat.create({ select: true }) engine
@@ -201,7 +210,9 @@ Combat.Selector = (() => {
           const sp = Combat.spell(r0.id);
           r = o.me.pick(sp.word, { shield: o.shield ? o.shield() : false });
           if (r) o.sfx && o.sfx('sting', ev.index || 1);
-          if (r && r.spell.cine && o.cine) { sel.close(); await o.cine(r); }
+          // a 100 special plays its cutscene now, with the fight still held; its hits land on GO through the
+          // same cast path as any special (r.cineDone tells the mode not to play a spell effect on top)
+          if (r && r.spell.cine && o.cine) { sel.close(); await o.cine(r); r.hits = r.hits.map(h => ({ ...h, at: 0 })); r.cineDone = true; }
         } else if (r0.reason !== 'closed') o.me.skip(r0.reason);
         if (r0.reason === 'closed') { o.pause(false, { ms: performance.now() - t0 }); return; }
         await sel.countdown({ name: r ? r.spell.word : '', color: ev.color, index: ev.index });

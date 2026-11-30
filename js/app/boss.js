@@ -896,10 +896,10 @@ Router.register('boss', (() => {
     sess.good++; sess.casts++;
     if (window.WPM && WPM.track) WPM.track('spell_cast', { spell: sp.id, mode: 'boss' });
     const e = r.effect, t = now();
-    cSfx(r.sound || sp.id);
-    if (r.tier) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
+    if (!r.cineDone) cSfx(r.sound || sp.id);
+    if (r.tier && !r.cineDone) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
     if (sp.rarity >= 3) A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4);
-    if (scene) scene.cast(sp.id, { hits: r.hits, effect: e });
+    if (scene && !r.cineDone) scene.cast(sp.id, { hits: r.hits, effect: e });
     pop(sp.word, 'spell');
     if (sp.rarity >= 3) document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' }));
     if (e.cleanse) jamUntil = 0;
@@ -956,12 +956,43 @@ Router.register('boss', (() => {
     if (y && y.lockUntil) { y.lockAt += dt; y.lockUntil += dt; }
     if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
   }
-  // a 100 special: its cutscene (js/app/combat/cine/), then the countdown
-  function playCine(r) {
+  // a 100 special: its cutscene (js/app/combat/cine/), then the countdown. The first one you cast in a phase
+  // holds the whole raid (WorldBossNet.sendCine, NET.md "cine"); a second one that phase plays for you alone
+  const COUNT_MS = 3 * 700 + 350;
+  async function playCine(r) {
+    const C = Combat.Specials.cine(), id = r.spell.id;
+    const meta = (C.list() || []).find(x => x.id === id) || {};
+    let g = { group: false };
+    try { g = await WorldBossNet.sendCine({ spell: id, ms: meta.len || 8000 }); } catch (e) {}
+    pushFeed({ text: g.group ? `You cast ${r.spell.word}. The raid holds for it` : `You cast ${r.spell.word}`, cls: 'you' });
+    const ctx = Object.assign({}, scene && scene.cineCtx ? scene.cineCtx() : {}, { mode: 'boss', spell: id, hits: r.hits, group: !!g.group,
+      fallback: x => { if (scene) scene.cast(x, { hits: r.hits, effect: r.effect }); } });
+    await Promise.resolve(C.play(id, ctx)).catch(() => null);
+    // a raid hold ends for everyone at once: wait for its countdown to start
+    if (g.group && g.until) { const wait = g.until - COUNT_MS - Date.now(); if (wait > 0) await new Promise(res => setTimeout(res, wait)); }
+  }
+  // another raider's cutscene holds the raid: your keys stop, you watch it, then 3, 2, 1 with everyone
+  let watching = null;
+  function watchCine(e) {
+    if (watching || !el) return;
+    const t0 = performance.now(), block = ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; ev.preventDefault(); ev.stopImmediatePropagation(); };
+    window.addEventListener('keydown', block, true);
+    const sp = Combat.spell(e.spell), name = sp ? sp.word : 'a special';
+    const cap = document.createElement('div'); cap.className = 'spx-watch';
+    cap.innerHTML = `<b>${esc(e.name || 'A raider')}</b> cast <em>${esc(name)}</em><span>The raid holds for it</span>`;
+    const host = q('stage'); if (host) host.appendChild(cap);
+    watching = { block, cap };
+    pushFeed({ text: `${e.name || 'A raider'} cast ${name}. The raid holds for it`, cls: 'mile' });
     const C = Combat.Specials.cine();
-    const ctx = Object.assign({}, scene && scene.cineCtx ? scene.cineCtx() : {}, { mode: 'boss', spell: r.spell.id, hits: r.hits,
-      fallback: id => { if (scene) scene.cast(id, { hits: r.hits, effect: r.effect }); } });
-    return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null);
+    if (!C.stub && scene && scene.cineCtx) Promise.resolve(C.play(e.spell, Object.assign({}, scene.cineCtx(), { mode: 'boss', spell: e.spell, spectate: true, by: e.name }))).catch(() => {});
+    const until = e.until || (Date.now() + (e.ms || 8000));
+    later(Math.max(0, until - COUNT_MS - Date.now()), () => { if (cap) cap.remove(); if (spx) spx.sel.countdown({ name: '', color: '#ffb020', index: 5 }); });
+    later(Math.max(0, until - Date.now()) + 50, () => {
+      window.removeEventListener('keydown', block, true);
+      if (cap) cap.remove();
+      if (me) me.shift(performance.now() - t0);
+      watching = null;
+    });
   }
   // cryo lock: the attack winding up now, or the next one, waits longer for you
   function freezeNext(ms) {
@@ -1088,6 +1119,7 @@ Router.register('boss', (() => {
     if (chg && performance.now() - chg.last > CHARGE_IDLE) releaseCharge();
     const t = now();
     if (selAt) { selHold(t); return; }
+    if (watching) return;
     if (me) me.tick();
     if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
     const isDown = !!(squad && squad.down()) || !!batOut;   // battery: once your bot is out, nothing reaches you
@@ -1682,6 +1714,7 @@ Router.register('boss', (() => {
       pushFeed({ text: `${e.you ? 'You' : e.by} broke the ${R.ATTACK_NAME.charge}. Kernel open for ${R.WEAK_MS / 1000}s`, cls: e.you ? 'you' : 'shield' });
       card({ who: e.you ? 'You' : e.by, what: `broke the ${R.ATTACK_NAME.charge}`, color: '#3ee6ff' });
     }
+    if (e.type === 'cine' && !e.you) { watchCine(e); return; }
     if (e.type === 'impact' && e.kind === 'charge') {
       // it lands on you once your pause is over, after the wind-up you had left
       if (selAt) { selQ.push([now() - selAt, () => onEvent(e)]); return; }

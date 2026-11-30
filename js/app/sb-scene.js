@@ -719,7 +719,7 @@ window.SuperScene = (() => {
         if (d.src === 'spell' || d.src === 'sever' || !fx) land();
         else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null }); }
       }
-      if (n === 'cast' && fx) {
+      if (n === 'cast' && fx && !d.cine) {   // a 100 special's cutscene already showed it (selector.js)
         const tg = { ...target };
         if (bossId === 'leviathan' && !model) { tg.pos = out => out.copy(segPos[frontI]); tg.top = out => out.copy(segPos[frontI]).setY(segPos[frontI].y + 4); tg.base = out => out.set(segPos[frontI].x, 0, segPos[frontI].z); }
         fx.cast(d.spell, { caster, target: tg, hits: d.hits, effect: d.effect || {} });

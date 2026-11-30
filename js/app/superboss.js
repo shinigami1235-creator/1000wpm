@@ -84,6 +84,23 @@
       s = snap; rx = performance.now();
       scene.apply(snap);
       paint();
+      if (mode !== 'stream') watchSelect(snap);
+    }
+    // the specials selector as the viewers see it: Art's cards, read only, then the countdown back into the fight
+    let wsel = null, wselOn = 0;
+    function watchSelect(snap) {
+      const S2 = window.Combat && Combat.Specials, sel = snap.art && snap.art.select;
+      if (!S2 || !Combat.Selector) return;
+      if (sel && wselOn !== sel.combo) {
+        const tier = S2.tierFor(sel.combo);
+        wsel ||= Combat.Selector.create(root, { note: () => 'Art is picking a special.' });
+        wsel.watch({ combo: sel.combo, tier: tier.at, index: S2.tierIndex(tier), name: tier.name, color: tier.color, cards: sel.spells.map(id => S2.card(Combat.spell(id))) });
+        wselOn = sel.combo;
+      } else if (!sel && wselOn) {
+        const p = snap.art && snap.art.picked, sp = p && p.spell && Combat.spell(p.spell), tier = S2.tierFor(wselOn);
+        wselOn = 0;
+        wsel.countdown({ name: sp ? sp.word : '', color: tier.color, index: S2.tierIndex(tier) });
+      }
     }
     // the parts that change with a snapshot
     function paint() {
@@ -430,7 +447,7 @@
           else if (d.crit) A.play('crit');
           else { A.play('hit', d.tier || 0); if (d.tier >= 1) c('shot' + Math.min(4, d.tier)); }
           break;
-        case 'cast': c(d.sound || d.spell); if (d.tier) c('tierCast', Combat.Specials.tierIndex(d.tier)); if (d.rarity >= 3) A.duck(0.5, d.rarity >= 4 ? 3.2 : 2.4); break;
+        case 'cast': if (!d.cine) c(d.sound || d.spell); if (d.tier) c('tierCast', Combat.Specials.tierIndex(d.tier)); if (d.rarity >= 3) A.duck(0.5, d.rarity >= 4 ? 3.2 : 2.4); break;
         case 'fizzle': c('fizzle'); break;
         case 'tier': c('tierUp', d.tier); break;
         case 'comboDrop': if (d.from >= 10) c('break'); break;

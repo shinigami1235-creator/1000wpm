@@ -1272,6 +1272,8 @@ window.DuelScene = (() => {
         light: k => { hitLightK = Math.max(hitLightK, Math.min(6, k)); },
       },
       sfx: (name, k, side) => xs(name, k, side),
+      // the specials' new looks (combat/fx3d.js), drawn at the bots' size; their reactions land the damage
+      fx: (id, from, hits) => { if (fx && !F[from].ko) fx.cast(id, { caster: casterOf(from), target: adapters[1 - from], hits: hits.map(at => ({ at, power: 30 })), effect: {} }); },
     }) : null;
     // A spell (Gid, 28 Nov 2026: "proper effects and animation when landing a hit on the enemy, not just
     // a close-up of the caster"): the caster rises and casts, the spell (Combat.FX) flies and lands,
@@ -1518,7 +1520,9 @@ window.DuelScene = (() => {
       const f = F[a2.from], col = C(sx.COL[a2.spell]);
       if (f.bf && !f.ko) { f.bf.move('cast', { strike: true, power: 1, len: spec.wind + 0.5 }); xs('rise', 0.8, a2.from); }
       const R = runes[a2.from]; R.t = 0; R.col.copy(col); R.m.visible = true;
-      csnd(a2.spell);
+      // a spell with its new look sounds like its special: its own cast sound as it leaves the wind-up
+      const nsp = window.Combat && Combat.spell ? Combat.spell(a2.spell) : null;
+      if (sx.NEW_LOOK && sx.NEW_LOOK.has(a2.spell) && nsp && nsp.sel && nsp.sel.cast) after(spec.wind, () => csnd(nsp.sel.cast)); else csnd(a2.spell);
       if (BOTS) { stageWord(a2.from, 0.6); STG.lift[a2.from] = 0.5; after(spec.wind + 0.6, () => { STG.lift[a2.from] = 0; }); }
       sx.cast(a2.spell, a2.from, { od });
       after(spec.len + 0.1, () => sdFlush(a2.to, a2));

@@ -366,10 +366,10 @@ window.RushPage = (() => {
     function runCast(sp, r) {
       const out = f.cast(r, now());
       WPM.track('spell_cast', { spell: sp.id, mode: 'rush' });
-      cSfx(r.sound || sp.id);
-      if (r.tier) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
+      if (!r.cineDone) cSfx(r.sound || sp.id);
+      if (r.tier && !r.cineDone) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
       if (sp.rarity >= 3) { A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4); document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' })); }
-      scene.cast(sp.id, { hits: r.hits, effect: r.effect });
+      if (!r.cineDone) scene.cast(sp.id, { hits: r.hits, effect: r.effect });
       if (r.effect && r.effect.debuff === 'stun') scene.react('stun', r.effect.ms);
       if (r.effect && r.effect.debuff === 'freeze') scene.react('freeze', r.effect.ms);
       if (r.strike && out) out.hits.forEach(h => wait(h.at, () => cSfx(r.strike, 20)));

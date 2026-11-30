@@ -2010,7 +2010,8 @@ Combat.FX = (() => {
       const S = sizeOf(tg) / 6, col = C('#b6ff5c'), hi = C('#f0ffd9');
       sigil(cs, col, 0.4, 1.8);
       e.c = new V(); e.n = new V(); e.r = new V(); e.top = new V(); e.base = new V();
-      const A = 0.25, B = 1.15;   // the sweep runs from A to B seconds and crosses the target halfway, on the hit (0.7)
+      // the sweep runs from A to B seconds and crosses the target halfway, on the hit (0.7 in the boss modes)
+      const hitAt = e.hits.length ? e.hits[0].at / 1000 : 0.7, A = Math.max(0.05, hitAt - 0.45), B = hitAt + 0.45;
       e.strike = (i, h) => {
         react(tg, 'flash', h.power); P(tg, 'pos', t1); t1.z += S;
         impact(t1, col, 1 * S, { glyph: G.hash, shake: 0.3, noRing: true });

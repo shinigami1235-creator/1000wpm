@@ -1,12 +1,15 @@
 // Boss Rush director tests. Runs whole rushes in node with simulated players typing
 // through the real fight rules, combat engine and word bank and prints the
 // director's decisions.
+// The players meet the specials selector the way the page runs it (Gid, 30 Nov 2026): at combo 10, 25,
+// 50, 75 and 100 they pick a card at random and no fight time passes while they choose. OFFERS=1 runs
+// the spell offers the page had before.
 //   node tools/rush/sim.js            all three players
 //   node tools/rush/sim.js strong     one of strong, weak, near
 // Exits 1 if a check fails.
 globalThis.window = globalThis;
 const root = require('path').resolve(__dirname, '../..');
-for (const f of ['js/app/combat/bus.js', 'js/app/combat/spells.js', 'js/app/combat/combo.js', 'js/app/combat/damage.js', 'js/app/combat/engine.js',
+for (const f of ['js/app/combat/bus.js', 'js/app/combat/spells.js', 'js/app/combat/combo.js', 'js/app/combat/damage.js', 'js/app/combat/engine.js', 'js/app/combat/specials.js',
   'js/wordbank-common.js', 'js/wordbank.js', 'js/app/rush/data.js', 'js/app/rush/director.js', 'js/app/rush/fight.js']) require(root + '/' + f);
 
 const D = RushData;
@@ -18,7 +21,8 @@ function rngOf(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B
 // know: chance they know the right spelling on The Correction's question.
 function fight(plan, bot, rng) {
   let t = 0;
-  const me = Combat.create({ now: () => t, rng });
+  const SELECT = !process.env.OFFERS;
+  const me = Combat.create({ now: () => t, rng, select: SELECT });
   const f = RushFight.create({ plan, me, now: () => t, rng, pick: o => WordBank.pick({ ...o, rng }) });
   f.start(0);
   const msChar = 12000 / bot.wpm;
@@ -30,6 +34,9 @@ function fight(plan, bot, rng) {
     const st = f.state(t);
     const key = st.action ? st.action.type + st.action.start : '';
     if (key !== seen) { seen = key; turnAt = t + bot.react; }
+    // the selector: the fight holds, a card is picked and goes off on GO
+    const sel = SELECT && me.selection();
+    if (sel) { const r = me.pick(Combat.spell(sel.spells[Math.floor(rng() * sel.spells.length)]).word); if (r) f.cast(r, t); }
     if (t < busy) continue;
     if (cur) {
       if (cur.spell) {

@@ -16,7 +16,9 @@ Combat.Audio = (() => {
     'hyper-thread': 0.77, 'packet-storm': 4.4, 'neon-nova': 1.79, 'system-purge': 2.01, 'void-sphere': 0.24, 'kernel-panic': 3.52, 'root-access': 1.02,
     'quantum-split': 1.4, 'zero-day': 1.09, 'combo-shield': 0.9, frenzy: 0.45,
     // the specials selector and its stings (30 Nov 2026), set from renders like the rest
-    selOpen: 1.0, selKey: 1.2, selTypo: 1.3, selTick: 1.1, selSkip: 1.2, count: 1.1, go: 0.9, sting: 0.8, tierCast: 0.9, rift: 1.0,
+    // (1 Dec 2026, rendered through the boss bus's compressor: a spell cast is about -19 dB over its loudest
+    // 100 ms; the stings climb from -20 at Pulse to -13 at Meltdown, the cast layer sits under the cast)
+    selOpen: 0.7, selKey: 7, selTypo: 3.2, selTick: 2.4, selSkip: 2.4, count: 0.9, go: 0.78, sting: 0.56, tierCast: 0.4, rift: 0.33,
     'op-attack': 1.6, 'op-cover': 1.0, 'op-heal': 2.2, 'op-revive': 1.8, 'op-dodge': 4.0, 'op-hit': 1.0, 'op-down': 0.7, 'op-victory': 2.0,
   };
   const GAP = { tick: 40, blip: 35, pulse: 60, shot1: 25, shot2: 25 };
@@ -88,6 +90,9 @@ Combat.Audio = (() => {
     }
     // noise swept from f0 to f1 that swells into its end: the "something is coming" sound
     function riser(t, len, f0, f1, vol, dest) {
+      // one that would start before now (a lead-in under a hit) starts now, shorter
+      if (t < c.currentTime) { len -= c.currentTime - t; t = c.currentTime; f0 = f0 * Math.pow(f1 / f0, 0); }
+      if (len < 0.03) return;
       const n = noise(len + 0.1), f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
       f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
       const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.06);
@@ -320,8 +325,8 @@ Combat.Audio = (() => {
         const v = wet(0.6, 1.6 + tier * 0.5);
         const key = [0, 261.6, 293.7, 329.6, 349.2, 392][Math.min(5, tier)];
         if (tier <= 1) {
-          [0, 4, 7, 12].forEach((n, i) => tone(t + i * 0.05, 'triangle', key * 2 * semis(n), key * 2 * semis(n), 0.35, 0.1, 0.003, v));
-          tone(t, 'sine', 110, 55, 0.25, 0.4, 0.002);
+          [0, 4, 7, 12].forEach((n, i) => tone(t + i * 0.05, 'triangle', key * 2 * semis(n), key * 2 * semis(n), 0.35, 0.26, 0.003, v));
+          tone(t, 'sine', 110, 55, 0.25, 0.9, 0.002);
           return;
         }
         // a brass stab: detuned saws through a filter that opens and closes
@@ -340,7 +345,7 @@ Combat.Audio = (() => {
       },
       // laid under a special's own cast sound by its tier: from a clean click to a heavy launch
       tierCast(t, tier = 1) {
-        if (tier <= 1) { hiss(t, 0.05, 5000, 1, 0.18, 'highpass', 0.001); return; }
+        if (tier <= 1) { hiss(t, 0.05, 5000, 1, 0.7, 'highpass', 0.001); tone(t, 'sine', 130, 60, 0.15, 0.5, 0.002); return; }
         const v = wet(0.4, 1.5);
         riser(t - 0.05, 0.3, 300, 5000, 0.1 + tier * 0.03);
         tone(t + 0.25, 'sine', 110, 36, 0.5 + tier * 0.1, 0.5 + tier * 0.08, 0.003);

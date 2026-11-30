@@ -356,7 +356,7 @@ window.SuperFight = (() => {
     }
     function runCast(sp, hits, e, crowd, x = null) {
       stats.casts++; stats.spells.push(sp.id);
-      emit('cast', { spell: sp.id, word: sp.word, rarity: sp.rarity, hits: hits.map(h => ({ at: h.at, amount: h.amount, power: h.power })), effect: e, crowd, ...(x ? { sound: x.sound, strike: x.strike, tier: x.tier } : {}) });
+      emit('cast', { spell: sp.id, word: sp.word, rarity: sp.rarity, hits: hits.map(h => ({ at: h.at, amount: h.amount, power: h.power })), effect: e, crowd, ...(x ? { sound: x.sound, strike: x.strike, tier: x.tier, cine: !!x.cineDone } : {}) });
       const over = t() < sup.overUntil ? 1.5 : 1;
       hits.forEach((h, i) => later(h.at, () => deal(h.amount * over, { src: 'spell', spell: sp.id, i, last: i === hits.length - 1, at: mod.spellAt ? mod.spellAt() : 'body', crit: sp.rarity >= 3 && i === hits.length - 1, ...(x ? { strike: x.strike } : {}) })));
       if (e.debuff === 'freeze') for (const x of targets) if (x.kind === 'block' || x.kind === 'packet') { x.due += e.ms; x.total += e.ms; }
@@ -379,7 +379,8 @@ window.SuperFight = (() => {
     me.on('spellOffer', o2 => { if (stackOn) fixStack(); emit('offer', { spells: o2.spells.map(s => s.id), until: o2.until }); });
     me.on('offerEnd', e => emit('offerEnd', { reason: e.reason }));
     me.on('select', e => emit('select', { combo: e.combo, tier: e.tier, spells: e.spells.map(s => s.id) }));
-    me.on('selectEnd', e => emit('selectEnd', { reason: e.reason, tier: e.tier, spell: e.spell ? e.spell.id : null }));
+    let lastSel = null;   // the last pick, for the viewers' cards (state().art.picked)
+    me.on('selectEnd', e => { lastSel = { reason: e.reason, spell: e.spell ? e.spell.id : null, at: t() }; emit('selectEnd', { reason: e.reason, tier: e.tier, spell: lastSel.spell }); });
     me.on('ward', () => emit('ward', {}));
     me.on('guard', () => emit('guard', {}));
     me.on('status', e => emit('status', { name: e.name, on: e.on }));
@@ -530,6 +531,9 @@ window.SuperFight = (() => {
           acc: +(stats.keys ? stats.good / stats.keys : 1).toFixed(3), wpm: wpmNow(),
           shield: sup.shield, over: Math.max(0, Math.round(sup.overUntil - at)), slow: Math.max(0, Math.round(sup.slowUntil - at)),
           buffs: c.statuses.map(s => ({ name: s.name, left: s.until ? Math.max(0, Math.round(s.until - at)) : null, charges: s.charges || 0 })),
+          // the specials selector while Art chooses, and what he chose (viewers draw the cards read only)
+          select: c.select ? { combo: c.select.combo, tier: c.select.tier, spells: c.select.spells.slice() } : null,
+          picked: lastSel && at - lastSel.at < 4000 ? { spell: lastSel.spell, reason: lastSel.reason } : null,
         },
         typed, cur, stack: stackOn ? stack.slice(0, 6) : [], targets: tg, line: lineSnap(),
         finish: finish ? { phrase: finish.phrase, left: Math.max(0, Math.round(finish.due - at)), total: finish.total } : null,
