@@ -141,6 +141,7 @@ window.GameGuard = (() => {
       ${s.sub ? `<p class="gg-sub">${esc(s.sub)}</p>` : ''}
       <dl class="gg-stats">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${typeof v === 'number' ? fmt(v) : v}</dd></div>`).join('')}</dl>
       ${s.xp || s.coins ? `<p class="gg-gain">${window.UI && UI.coin ? UI.coin() : ''}<span><b>+${fmt(s.coins || 0)}</b> coins and <b>+${fmt(s.xp || 0)}</b> XP</span></p>` : ''}
+      ${s.rule ? `<p class="gg-rule">${esc(s.rule)}</p>` : ''}
       ${s.share ? shareHtml(s.share) : ''}
       <div class="gg-row"><button class="btn" type="button" data-gg="done">Done <kbd>Esc</kbd></button></div>`, '[data-gg="done"]');
     if (s.share) wire(dlg, s.share);

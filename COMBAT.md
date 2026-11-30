@@ -31,6 +31,35 @@ Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `specials`, `bank`, `s
 - Sentinel's Unbreakable and the spells that keep the combo (quantum split, combo shield, safe mode) work as before. A Ghost's tiers come sooner but the floors stay where they are. A mode can pass its own list as `Combat.create({ floors })`; none does yet.
 - `node tools/net/combo-test.js` checks these.
 
+### Combo rules (Gid and Art, 30 Nov 2026)
+
+Each player picks one in the typing options (`#/settings`, `js/typeopts.js`), saved per device. `Combat.RULES` and `Combat.wordClean(rule, clean, ok)` are in combo.js; a mode passes `rule` to `Combat.create` for the player's own fighter and runs each sent word through `TypeOpts.clean(clean, ok)`.
+
+| Rule | A wrong key fixed before sending | A word sent wrong | Score, coins and XP |
+|---|---|---|---|
+| Forgiving (default) | costs nothing | one floor down | x0.80 to x0.95 by raw accuracy |
+| Strict | one floor down when sent | one floor down | x1.00 |
+| Perfect | the combo breaks to 0 on the key | 0 | x1.15 |
+
+Forgiving is the default for every player (Gid, 1 Dec 2026); Strict and Perfect are one click away in Typing options. Accuracy counts every wrong key under all three, fixed or not, so the accuracy part of the damage and the run's accuracy stay the same. Hits you don't block drop two floors under every rule.
+
+**Same fight length.** Forgiving's combo tiers count for less, only the part over x1: a tier's multiplier becomes `1 + (mult - 1) * soft`, with `soft` per mode in `Combat.RULE_SOFT` (combo.js), passed to `Combat.create({ soft })`. Each number was matched on its mode's tool:
+- World Boss 0.55 (`node tools/net/combo-walk.js`): a raider with 95% clean words who fixes 80% of their typos holds x2.63 against Strict's x2.70 over 300 words. A sloppier typist still gains (x2.42 against x1.79 at 90%) and a cleaner one gives a little back (x2.72 against x3.26 at 97%).
+- Superboss 0.15 (`INLINE=1 RULE=forgiving node tools/superboss/balance.js`; `SOFT=` tries another value): the bot fixes every typo, so Forgiving takes all of its drops away. Fast-bot win times averaged over Hydra Normal, Compiler Typemaster, Leviathan Normal, Hydra Brutal and Hydra Typemaster: Strict 123 s, Forgiving 122 s.
+- Boss Rush 0.8 (`RULE=forgiving node tools/rush/sim.js`): the director adapts on its own; the strong and weak players' rushes took 8,733 s against Strict's 8,758 s in all.
+
+**Score.** `Combat.ruleScore(rule, acc)` scales the run's score, coins and XP (`scoreK` in `WPM.record`, the run score in Boss Rush). Forgiving's share rises with raw accuracy, every wrong key counted even when fixed: x0.80 at 90% or below, easing up (smoothstep) to x0.95 at 100%, so a flawless Forgiving run lands just under Strict.
+
+| Raw accuracy | 90% or less | 93% | 95% | 97% | 98% | 100% |
+|---|---|---|---|---|---|---|
+| Forgiving | x0.80 | x0.83 | x0.875 | x0.92 | x0.93 | x0.95 |
+
+Worked examples: a Boss Rush run worth 10,000 scores 8,750 on Forgiving at 95%, 9,500 on Forgiving at 100%, 10,000 on Strict and 11,500 on Perfect. A World Boss session that would pay 120 coins pays 96 on Forgiving at 88%. The results card says it in one line, for example "Forgiving at 95% accuracy: score, coins and XP x0.88".
+
+**Ranking.** Each rule ranks on its own: the World Boss and Boss Rush boards have a Forgiving, Strict and Perfect switch and open on your own rule, and every saved run keeps `rule` (runs saved before 1 Dec 2026 count as Strict). The server boards will split the same way.
+
+Duels always play Strict, whatever either player picked: both sides type the same words for each other's HP and the rating moves with the result, so one rule for both is the only fair way. `duel-rules.js` never passes a rule. Party passes none yet either, so party runs are Strict too.
+
 Art's combo levels (25 Nov 2026). Each has its own colour, which runs through the shot, the combo box, the word block and the charge gauge; reaching one shows "<NAME> PROTOCOL ACTIVATED".
 
 | Tier | From combo | Name | Colour | Shot | Damage |
@@ -174,6 +203,8 @@ const me = Combat.create({
   offerSize,    // n => 2 | 3
   spells,       // optional list of spell ids this mode allows
   now,          // optional clock, default performance.now
+  rule,         // 'forgiving' | 'strict' | 'perfect', strict if left out (Combat.myRule() for the player's own fighter)
+  soft,         // how much of a combo tier's multiplier over x1 counts, Combat.ruleSoft(mode, rule), default 1
 });
 
 me.key(ok)                                   // every key press, for accuracy
@@ -294,9 +325,33 @@ WordBank.list(theme), WordBank.counts(), WordBank.THEMES
 - `seed` or `rng` makes the pick repeatable. The world boss seeds attack words from the fight so every raider sees the same ones. Unseeded picks avoid the last 400 entries handed out.
 - The score weighs length, rare letters (q, z, x, j, k, v), same-finger and top-to-bottom row reaches on QWERTY, long one-hand runs, Shift, symbols and digits.
 
-Counts: 8000 common words in five bands (1000, 1500, 2000, 2000, 1500), 900 more long words, 294 hard spelling words, 11 themed packs of 173 to 240 words, 201 phrases, 91 punctuation drills, 81 number drills and 95 sentences written for this site.
+`basic` is the 200 most used words in `band1`'s frequency order, the default pool for every fight stack (Art, 30 Nov 2026). Each fight mode draws its own line through `TypeOpts.pick(mode, opts)`, which uses the lists the player turned on in the typing options and splits phrases and drills into their words. Attack words, counter words, spells and boss phrases keep their own themes, so a seeded attack word stays the same for every raider.
+
+Counts: 200 basic words, 8000 common words in five bands (1000, 1500, 2000, 2000, 1500), 900 more long words, 294 hard spelling words, 11 themed packs of 173 to 240 words, 201 phrases, 91 punctuation drills, 81 number drills and 95 sentences written for this site.
 
 `tools/wordbank/build_common.py` regenerates the bands from wordfreq. It keeps lower-case dictionary words only and drops names, places, brands, slurs, swear words and sexual, violent and drug terms. `tools/wordbank/check_bank.py` counts every theme and fails if a blocked word appears anywhere in the bank.
+
+## Word effects (Gid, 30 Nov 2026)
+
+`WordFX` (`js/app/combat/wordfx.js`) puts an effect on a word ahead in your own line. The word itself never changes. An effect lands when its word is 3 or 4 words ahead and holds still until you've sent it; Vanishing is the one that moves, fading the letters you haven't typed once you start the word. Typed clean (under your combo rule), an effect word deals bonus damage. `WordFlow.render({ fx })` draws them and `css/typeopts.css` styles them.
+
+| Effect | Look | Bonus |
+|---|---|---|
+| Crossed out | a red line through it | +20% |
+| Drift | it sways off the line | +20% |
+| Fog | blurred behind haze | +30% |
+| Flicker | fades in and out, under 2 dips a second, never below 40% | +30% |
+| Scrambled | lands as glyphs that turn into the letters, done before it's 2 words away | +30% |
+| Redacted | a black bar until it's the next word | +40% |
+| Mirrored | reads backwards | +50% |
+| Upside down | flipped top to bottom | +50% |
+| Vanishing | a dotted line under it ahead, then it fades as you type it | +60% |
+
+- How often: 1 word in 25 by default (Typing options: 1 in 40, 25 or 15), never two within 5 words, never on the word you're on or the next two, never on a lit word. A word lit for a special after its effect landed loses the effect.
+- Boss moves bring bursts of 2 or 3 words, at least 12 s apart. World Boss: the scan line fogs, the code rain scrambles, the memory grab makes words vanish, the segfault makes them drift, the kernel laser flickers them and the overflow punch redacts them; each phase leans the random ones (Corrupted: crossed out and flicker, Memory leak: vanishing and fog, Kernel exposed: scrambled and redacted, Kernel panic: flicker, redacted and scrambled). Superboss: the Hydra's breath fogs, the Compiler's overflow scrambles, its laser flickers and its bomb crosses out, the Leviathan's breach fogs and its sweep makes words drift. Boss Rush: each boss's wind-up brings its own (the Jackpot and the Announcer flicker, Siege and the Brute drift, the Warden fogs, the Colossus, Half-Compiled and Syntax Error scramble, the Kernel King redacts, the Press crosses out).
+- Each landing plays a short quiet sound (`TypeOpts.fxSound`): a hiss for fog, a pen scratch for crossed out, chirps for the glitch ones, a rising tone for the flips and drift, a shimmer for vanishing. A burst plays one.
+- Reduce flashing turns Flicker into a slow fade, and reduced motion holds Drift still at a tilt and drops the landing ring.
+- Duels and party runs have none.
 
 ## World boss wiring
 

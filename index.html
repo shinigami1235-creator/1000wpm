@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-xUuE6BraF9UeR9b/b0GXYf2bdqaZW8F3Q9I6T/p2bBU=' 'sha256-a+1hC6/dDCD3iXbSz8Dec200virnHMeN/8ZTPaLIv0U=' 'sha256-duZqA7lag1v+p2OSnFdu47i/fSVMdDWS8z49uoHatP0=' 'sha256-RwBFSLAeXLcqN3Mu4TVBxmRltlkPQ1mhcJ+meFLbFiU=' 'sha256-uIiiecySUcleeDDNgNML0NJP38FYWoNtrGzQNWrC80c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-xUuE6BraF9UeR9b/b0GXYf2bdqaZW8F3Q9I6T/p2bBU=' 'sha256-a+1hC6/dDCD3iXbSz8Dec200virnHMeN/8ZTPaLIv0U=' 'sha256-duZqA7lag1v+p2OSnFdu47i/fSVMdDWS8z49uoHatP0=' 'sha256-RalDONMd0M5duvkseFRpON6h1C26pJDbgN2chjeVUpY=' 'sha256-uIiiecySUcleeDDNgNML0NJP38FYWoNtrGzQNWrC80c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stormtyper by 10000wpm</title>
@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="css/avatar.css">
 <link rel="stylesheet" href="css/progress.css">
 <link rel="stylesheet" href="css/typing-extras.css">
+<link rel="stylesheet" href="css/typeopts.css">
 <script>/* the way in (js/app/entry.js): the full CTRL window on a device's first visit to #/home, the short "node reconnected" once a session after that. Decided here before the first paint so the page stays covered. */(function(){var d=document.documentElement;try{if(/^(#\/?(home)?)?$/.test(location.hash)&&!localStorage.getItem('wpm-skip-intro')){var full=!localStorage.getItem('wpm-entry')&&!localStorage.getItem('wpm-player-v1');if(full||!sessionStorage.getItem('wpm-entry-s')){window.__entry=full?'full':'short';d.classList.add('intro','intro-cover');window.__introFS=setTimeout(function(){d.classList.remove('intro','intro-cover')},2500)}}}catch(e){}})()</script>
 <script>/* the site address shown in reel mode (js/app/reel.js). The domain isn't bought yet, so change it here when it is. */window.SITE_URL='10000wpm.com';</script>
 <script src="js/app/entry.js" async></script>
@@ -78,6 +79,7 @@
       <ellipse cx="12" cy="9" rx="8" ry="3.2" fill="#f2c230"/>
       <ellipse cx="12" cy="9" rx="4.6" ry="1.6" fill="none" stroke="#a77d10" stroke-width="1"/>
     </symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>
     </symbol>
@@ -103,35 +105,61 @@
     <div class="top-in">
       <a class="logo" href="#/home" aria-label="Stormtyper home">
         <svg class="logo-mark" viewBox="0 0 2001 2428" aria-hidden="true"><use href="#i-ctrl"/></svg>
-        <span><b>Stormtyper<i class="logo-cur" aria-hidden="true">_</i></b><small>by 10000wpm <svg class="logo-word" viewBox="0 0 2074 456" role="img" aria-label="CTRL"><use href="#i-ctrl-word"/></svg></small></span>
+        <span class="logo-txt"><b>Stormtyper<i class="logo-cur" aria-hidden="true">_</i></b><small>by 10000wpm</small></span>
       </a>
-      <nav class="nav" id="nav" aria-label="Pages">
-        <a href="#/home" data-route="home">[ home ]</a>
-        <a href="#/type" data-route="type">[ type ]</a>
-        <a href="#/play" data-route="play">[ play ]</a>
-        <a href="#/boss" data-route="boss">[ world boss ]</a>
-        <a href="#/commons" data-route="commons">[ open port ]</a>
-        <a href="#/leaderboard" data-route="leaderboard">[ leaderboard ]</a>
-        <a href="#/room" data-route="room">[ my room ]</a>
-        <a href="#/lab" data-route="lab">[ operator ]</a>
-        <a href="#/hangar" data-route="hangar">[ hangar ]</a>
-        <a href="#/shop" data-route="shop">[ shop ]</a>
-        <a href="#/profile" data-route="profile">[ profile ]</a>
+      <span class="top-where" id="top-where"></span>
+      <nav class="quick" id="quick" aria-label="Main">
+        <a href="#/play" data-route="play">Play</a>
+        <a href="#/boss" data-route="boss">World Boss</a>
+        <a href="#/type" data-route="type">Type</a>
+        <a href="#/commons" data-route="commons">Open Port</a>
       </nav>
       <div class="top-right">
         <a class="coins" id="nav-coins" href="#/shop" aria-label="Coins">
           <svg aria-hidden="true"><use href="#i-coin"/></svg><span>0</span>
         </a>
-        <button class="icon-btn" id="sound" type="button" aria-pressed="true" aria-label="Sound">
+        <button class="icon-btn sound-btn top-sound" id="sound" type="button" aria-pressed="true" aria-label="Sound">
           <svg aria-hidden="true"><use href="#i-sound"/></svg>
         </button>
-        <a class="me" id="nav-me" href="#/profile" aria-label="Profile"><img alt="" width="34" height="34"><span>Guest</span></a>
-        <button class="icon-btn menu-btn" id="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu">
-          <svg aria-hidden="true"><use href="#i-menu"/></svg>
+        <button class="menu-btn" id="menu" type="button" popovertarget="nav" aria-label="Menu">
+          <img class="menu-me" alt="" width="28" height="28"><svg aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span>
         </button>
       </div>
     </div>
   </header>
+  <nav class="top-menu panel hot" id="nav" popover aria-label="All pages">
+    <a class="mn-me" id="nav-me" href="#/profile"><img alt="" width="40" height="40"><span><b>Guest</b><small>Profile</small></span></a>
+    <div class="mn-groups">
+      <div class="mn-g" role="group" aria-label="Fight"><p class="mn-h" aria-hidden="true">Fight</p>
+        <a href="#/boss" data-route="boss">World Boss</a>
+        <a href="#/play/rush" data-route="play">Boss Rush</a>
+        <a href="#/superboss" data-route="superboss">Superboss</a>
+        <a href="#/duel" data-route="duel">Duel</a>
+        <a href="#/party" data-route="party">Party</a>
+      </div>
+      <div class="mn-g" role="group" aria-label="Play"><p class="mn-h" aria-hidden="true">Play</p>
+        <a href="#/type" data-route="type">Type</a>
+        <a href="#/play/breach" data-route="play">Breach</a>
+        <a href="#/play/race" data-route="play">Race</a>
+        <a href="#/play" data-route="play">All games</a>
+      </div>
+      <div class="mn-g" role="group" aria-label="CTRL"><p class="mn-h" aria-hidden="true">CTRL</p>
+        <a href="#/home" data-route="home">Home</a>
+        <a href="#/commons" data-route="commons">Open Port</a>
+        <a href="#/leaderboard" data-route="leaderboard">Leaderboard</a>
+      </div>
+      <div class="mn-g" role="group" aria-label="You"><p class="mn-h" aria-hidden="true">You</p>
+        <a href="#/lab" data-route="lab">Operator</a>
+        <a href="#/hangar" data-route="hangar">Hangar</a>
+        <a href="#/room" data-route="room">My Room</a>
+        <a href="#/shop" data-route="shop">Shop</a>
+      </div>
+    </div>
+    <div class="mn-foot">
+      <button class="mn-sound sound-btn" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg>Sound <b class="on">on</b><b class="off">off</b></button>
+      <a class="mn-settings" href="#/settings" data-route="settings" hidden>Typing options</a>
+    </div>
+  </nav>
 
   <main id="view" tabindex="-1"><div class="loading-state brand-load" role="status"><svg viewBox="0 0 2001 2428" aria-hidden="true"><use href="#i-ctrl"/></svg><span class="bl-bar" aria-hidden="true"></span><span class="sr-only">Loading</span></div></main>
 
@@ -148,6 +176,7 @@
 
 <script src="js/words.js"></script>
 <script src="js/core.js"></script>
+<script src="js/typeopts.js"></script>
 <script src="js/state.js"></script>
 <script src="js/app/ui.js"></script>
 <script src="js/app/avatar.js"></script>
@@ -167,7 +196,7 @@
 <script src="js/app/progress-fx.js"></script>
 <script src="js/app/buddy-art.js"></script>
 <script src="js/app/buddy.js"></script>
-<script>['home','type','play','boss','superboss','duel','party','u','commons','leaderboard','shop','room','profile','lab','hangar'].forEach(n => Router.lazy(n));</script>
+<script>['home','type','play','boss','superboss','duel','party','u','commons','leaderboard','shop','room','profile','lab','hangar','settings'].forEach(n => Router.lazy(n));</script>
 <script>Router.start(document.getElementById('view'));</script>
 </body>
 </html>

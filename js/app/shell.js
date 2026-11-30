@@ -1,26 +1,35 @@
-// The parts of the page that stay put between routes: nav coins and avatar, the
-// sound toggle, the mobile menu, toasts and the falling-code background.
+// The parts of the page that stay put between routes: the top bar and its Menu panel, the
+// sound toggle, toasts and the falling-code background.
 (() => {
   // ---------- nav ----------
+  // The bar keeps the logo, four pages, the streak, coins and the Menu button. Every page is in the
+  // Menu panel (#nav, a popover). On a fight page the bar drops to a slim strip (html.top-fight) with
+  // the page's name, coins, sound and Menu, and elsewhere it slides away while you scroll down.
   const coinsEl = document.getElementById('nav-coins');
   const coinsNum = coinsEl.querySelector('span');
   const me = document.getElementById('nav-me');
+  const menuMe = document.querySelector('#menu .menu-me');
   function paintMe() {
     const p = WPM.profile();
-    const im = me.querySelector('img');
-    if (window.Avatar) { Avatar.apply(im, Avatar.mine(), 68); drawMeSoon(im); } else im.src = UI.avatar(p.avatar, 68);
-    me.querySelector('span').textContent = p.name;
+    for (const im of [me.querySelector('img'), menuMe]) {
+      if (!im) continue;
+      if (window.Avatar) { Avatar.apply(im, Avatar.mine(), 68); drawMeSoon(im); } else im.src = UI.avatar(p.avatar, 68);
+    }
+    me.querySelector('b').textContent = p.name;
+    const lv = WPM.levelInfo ? WPM.levelInfo().level : 1;
+    const cl = window.Ops && Ops.clearance ? Ops.clearance() : null;
+    me.querySelector('small').textContent = `Level ${lv}${cl ? ` · ${cl.cl} ${cl.name}` : ''}`;
   }
   // the nav picture is the player's operator; on a page that doesn't load 3D it's drawn once,
   // when the browser is idle and nobody is mid-fight, then kept in localStorage
-  let meTimer = 0;
+  const meTimer = new Map();
   function drawMeSoon(im) {
-    clearTimeout(meTimer);
+    clearTimeout(meTimer.get(im));
     if (Avatar.src(Avatar.mine(), 68, 34)) return;
-    meTimer = setTimeout(function go() {
-      if (UI.playing && UI.playing()) { meTimer = setTimeout(go, 5000); return; }
+    meTimer.set(im, setTimeout(function go() {
+      if (UI.playing && UI.playing()) { meTimer.set(im, setTimeout(go, 5000)); return; }
       (window.requestIdleCallback || (f => setTimeout(f, 0)))(() => Avatar.thumb(Avatar.mine(), 68, 34).then(u => { if (u) im.src = u; }));
-    }, 2500);
+    }, 2500));
   }
   function paintCoins(bump) {
     coinsNum.textContent = UI.fmt(WPM.coins());
@@ -42,25 +51,97 @@
   paintMe(); paintCoins(); paintBoost();
   WPM.on('boost', paintBoost);
   WPM.on('profile', paintMe);
+  WPM.on('level', paintMe);
   WPM.on('coins', () => paintCoins(true));
   WPM.on('reset', () => { paintMe(); paintCoins(); Router.reload(); });
 
-  // ---------- sound ----------
-  const sb = document.getElementById('sound');
-  sb.setAttribute('aria-pressed', TT.soundOn());
-  sb.addEventListener('click', () => {
+  // ---------- sound: the button in the fight strip and the one in the menu ----------
+  const sounds = [...document.querySelectorAll('.sound-btn')];
+  const paintSound = v => sounds.forEach(b => b.setAttribute('aria-pressed', v));
+  paintSound(TT.soundOn());
+  sounds.forEach(b => b.addEventListener('click', () => {
     const v = !TT.soundOn();
     TT.setSound(v);
-    sb.setAttribute('aria-pressed', v);
+    paintSound(v);
     dispatchEvent(new CustomEvent('wpm-sound', { detail: { on: v } }));
-  });
+  }));
 
-  // ---------- mobile menu ----------
+  // ---------- menu panel ----------
+  const top = document.querySelector('header.top');
   const mb = document.getElementById('menu'), nav = document.getElementById('nav');
-  const closeMenu = () => { nav.classList.remove('open'); mb.setAttribute('aria-expanded', false); };
-  mb.addEventListener('click', () => { const o = nav.classList.toggle('open'); mb.setAttribute('aria-expanded', o); });
+  const html = document.documentElement;
+  const isOpen = () => nav.matches(':popover-open');
+  const closeMenu = () => { if (isOpen()) nav.hidePopover(); };
+  nav.addEventListener('toggle', ev => {
+    const open = ev.newState === 'open';
+    nav.classList.toggle('open', open);   // js/app/buddy.js stows Tilde on a phone while it's open
+    mb.setAttribute('aria-expanded', open);
+    if (open) {
+      showTop();
+      const set = nav.querySelector('.mn-settings');
+      if (set) set.hidden = !(window.Router && Router.get('settings'));
+    }
+  });
   nav.addEventListener('click', e => { if (e.target.closest('a')) closeMenu(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { closeMenu(); mb.focus(); } });
+  // opened from the keyboard, focus goes to the page you're on (or the first link)
+  mb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') mb.dataset.kb = '1'; });
+  nav.addEventListener('toggle', ev => {
+    if (ev.newState !== 'open' || !mb.dataset.kb) return;
+    delete mb.dataset.kb;
+    (nav.querySelector('.mn-groups a[aria-current="page"]') || nav.querySelector('a')).focus();
+  });
+  // Esc closes the menu and stops there, so a fight page doesn't also pause or leave
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && isOpen()) { e.stopImmediatePropagation(); e.preventDefault(); closeMenu(); mb.focus(); }
+  }, true);
+
+  // ---------- where you are ----------
+  // The router marks links by page name; Boss Rush, Breach, Race and All games share the play page,
+  // so the menu marks the exact address and the bar marks the page.
+  const FIGHT = ['boss', 'superboss', 'duel', 'party'];
+  const where = document.getElementById('top-where');
+  function mark() {
+    const path = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    const name = window.Router && Router.current ? Router.current() || path[0] || 'home' : path[0] || 'home';
+    const full = '#/' + [name, ...(name === 'play' && path[1] ? [path[1]] : [])].join('/');
+    const links = [...nav.querySelectorAll('.mn-groups a')];
+    const exact = links.find(a => a.getAttribute('href') === full);
+    for (const a of links) {
+      const on = exact ? a === exact : a.dataset.route === name;
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    }
+    for (const a of document.querySelectorAll('#quick a')) {
+      if (a.dataset.route === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    }
+    const fight = FIGHT.includes(name) || (name === 'play' && ['breach', 'race', 'rush'].includes(path[1]));
+    html.classList.toggle('top-fight', fight);
+    where.textContent = fight && exact ? exact.textContent : '';
+  }
+  addEventListener('wpm-route', mark);
+  addEventListener('hashchange', () => { closeMenu(); showTop(true); setTimeout(mark); });
+
+  // ---------- out of the way while scrolling down (Gid: on every site of his) ----------
+  // Never on a fight page, and never while the menu or the daily panel is open.
+  let lastY = scrollY, ticking = false;
+  function showTop(now) {
+    if (!html.classList.contains('top-away')) return;
+    if (now) { top.classList.add('no-anim'); html.classList.remove('top-away'); void top.offsetHeight; top.classList.remove('no-anim'); }
+    else html.classList.remove('top-away');
+  }
+  addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = scrollY, dy = y - lastY;
+      if (Math.abs(dy) < 6) return;
+      lastY = y;
+      const keep = html.classList.contains('top-fight') || isOpen() || !!document.querySelector('.today-pop:popover-open') || top.contains(document.activeElement);
+      if (dy > 0 && y > top.offsetHeight * 2 && !keep) html.classList.add('top-away');
+      else if (dy < 0 || y <= top.offsetHeight) showTop();
+    });
+  }, { passive: true });
+  top.addEventListener('focusin', () => showTop());
 
   // ---------- toasts ----------
   const box = document.getElementById('toasts');
@@ -71,6 +152,8 @@
   function toast(kind, html, ms = 3200) { queue.push({ kind, html, ms }); pump(); }
   function pump() {
     if (!queue.length || next) return;
+    // nothing covers the word line: toasts wait while a fight is on (js/app/game-guard.js) and show after it
+    if (window.GameGuard && GameGuard.active()) { next = setTimeout(() => { next = 0; pump(); }, 1000); return; }
     const max = matchMedia('(max-width: 700px)').matches ? 1 : 2;
     if (box.querySelectorAll('.toast:not(.out)').length >= max) { next = setTimeout(() => { next = 0; pump(); }, 250); return; }
     const { kind, html, ms } = queue.shift();

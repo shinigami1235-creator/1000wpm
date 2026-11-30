@@ -57,6 +57,11 @@
     const labels = new Map(), chips = new Map(), lineEls = new Map();
     // the one line (Gid, 27 Nov 2026): Art's words as a block of lines with every special in them
     let flow = null, lineWas = null, missed = false;
+    // word effects on Art's line (js/app/combat/wordfx.js), only on the streamer's own screen. Lit words and the
+    // Hydra's head words keep their own look; the boss moves in FX_MOVE bring their effect with them.
+    let lineBase = [], lineTags = null;
+    const wfx = mode === 'stream' && window.WordFX ? WordFX.create({ busy: i => { const g = lineTags && lineTags[i]; return !!(g && g.kind !== 'head'); } }) : null;
+    const FX_MOVE = { breath: ['fog', 3], overflow: ['scramble', 3], laser: ['flicker', 2], bomb: ['crossed', 2], breach: ['fog', 3], sweep: ['drift', 3] };
     // the Hydra's heads in their colours in the arena (sb-scene.js)
     const OWN = { fork: Theme.hex('accent'), root: '#3ee6ff', patch: '#f2c230' };
     let dpsWin = [], gauge = null;
@@ -160,7 +165,9 @@
         if (lineWas && lineWas.key !== key && lineWas.cur) { flow.push(lineWas.cur, lineWas.typed || lineWas.cur, !missed, lineWas.kind || false); missed = false; }
         lineWas = { key, cur: s.line.cur, typed: typed || (lineWas && lineWas.key === key ? lineWas.typed : ''), kind: s.line.head ? s.line.head.kind : null };
         const tags = s.line.tags.map(g => g && (g.kind === 'head' ? { ...g, color: OWN[g.own] } : g));
-        flow.render({ cur: s.line.cur, typed, mine: true, next: s.line.next, tags });
+        lineBase = [s.line.cur, ...s.line.next]; lineTags = s.line.tags;
+        if (wfx) wfx.tick(lineBase);
+        flow.render({ cur: s.line.cur, typed, mine: true, next: s.line.next, tags, fx: wfx ? wfx.view(lineBase) : null });
         if (a('next').innerHTML) { a('next').innerHTML = ''; a('next').dataset.h = ''; }
       }
       // attack row: blocks, packets, spells and the crowd spell
@@ -280,6 +287,7 @@
 
     // ---------- events: ticker, popups, alerts, banners ----------
     function event(n, d) {
+      if (wfx && n === 'windup' && FX_MOVE[d.kind]) wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
       scene.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
@@ -389,6 +397,7 @@
             <div><dt>Spells cast</dt><dd>${spells}</dd></div>
             <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} coins</small></dd></div>
           </dl>
+          ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc))}</p>` : ''}
           <div class="sb-top3"><h3>Top supporters</h3><ol>${top}</ol></div>
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>
           ${buttons || ''}
@@ -396,7 +405,9 @@
       box.hidden = false;
     }
     function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
-    return { root, state, event, ready, result, dispose, scene, banner, setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    // the fight moved Art's line on one word: the bonus for the effect it had, if typed clean
+    const fxShift = clean => (wfx ? wfx.bonus(wfx.shift(), clean) : 1);
+    return { root, state, event, ready, result, dispose, scene, banner, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -617,7 +628,8 @@
       if (host) host.close();
       offs.forEach(f => f()); offs.length = 0;
       holdAt = 0; selHeld = false;
-      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, inline: { flow: () => arena.flow }, select: true });
+      arena.fxClear();
+      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', inline: { flow: () => arena.flow }, onShift: arena.fxShift, select: true });
       // the specials selector: the whole fight holds while Art chooses (js/app/combat/selector.js)
       if (spx) spx.off();
       spx = Combat.Selector ? Combat.Selector.flow({ me: fight.me, host: () => q('arena').querySelector('.sb-arena'), sfx: (n, x) => sound.play(n, x),
@@ -646,7 +658,7 @@
       recorded = true;
       const words = r.correct / 5, accF = Math.max(0, (r.acc - 50) / 50);
       const bonus = r.won ? ((SuperData.R().win || {})[T.id] || 0) : 0;
-      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, coins: Math.round(words / 2 * accF) + bonus });
+      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', scoreK: Combat.ruleScore ? Combat.ruleScore(Combat.myRule(), r.acc) : 1, coins: Math.round(words / 2 * accF) + bonus });
       if (r.won) WPM.track('superboss_win', { boss: B.id, dial: T.id, ms: r.ms, wpm: r.wpm, combo: r.bestCombo });
       if (r.bestCombo) WPM.track('combo', { n: r.bestCombo, mode: 'superboss' });
       return res;
