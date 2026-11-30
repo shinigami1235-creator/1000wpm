@@ -24,7 +24,7 @@ window.WordFX = (() => {
     const rng = o.rng || Math.random, now = o.now || (() => performance.now());
     const busy = o.busy || (() => false);
     let items = [], front = LAND[1], last = -99, lastId = '', lastBurst = -1e9, weights = {};
-    let stats = { seen: 0, clean: 0, bonusDmg: 0 };
+    let stats = { seen: 0, clean: 0, bonusDmg: 0 }, quiet = false;
     const enabled = () => (window.TypeOpts ? TypeOpts.fx() : []);
     const rate = () => (window.TypeOpts ? TypeOpts.fxRate() : 1 / 25);
     const at = i => items.find(x => x.pos === i);
@@ -44,10 +44,13 @@ window.WordFX = (() => {
       for (let k = 0; k < word.length; k++) g += GLYPHS[Math.floor(rng() * GLYPHS.length)];
       items.push({ pos: i, id, at: now(), word, glyphs: g, openAt: 0, goAt: 0 });
       last = i; lastId = id;
+      if (window.TypeOpts && TypeOpts.fxSound && !quiet) TypeOpts.fxSound(id);
     }
     // roll each word once as it reaches 4 ahead (or 3, if two went at once)
     function tick(base = []) {
       const on = enabled();
+      // a word that gets lit for a special later takes the special's look instead (never the word you're on)
+      items = items.filter(x => x.pos <= 0 || !busy(x.pos));
       while (front <= LAND[1]) {
         const i = front++;
         if (i < LAND[0] || i >= base.length || !on.length) continue;
@@ -60,8 +63,9 @@ window.WordFX = (() => {
       let got = 0;
       for (let i = LAND[0]; got < n && i < Math.min(base.length, LAND[0] + n + 4); i++) {
         if (at(i) || busy(i)) continue;
-        put(i, id, base); got++;
+        quiet = got > 0; put(i, id, base); got++;   // one sound for the whole burst
       }
+      quiet = false;
       if (got) { lastBurst = now(); front = Math.max(front, last + 1); }
       return got;
     }

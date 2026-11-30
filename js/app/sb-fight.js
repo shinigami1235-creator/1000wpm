@@ -39,7 +39,7 @@ window.SuperFight = (() => {
     const IL = o.inline && window.InlineLine ? InlineLine.create({ flow: o.inline.flow, cps: () => Math.max(T.wpm * 0.8, wpmNow()) * 5 / 60 }) : null;
     // o.rule: the streamer's combo rule from the typing options (Combat.RULES), strict if none
     const RULE = Combat.ruleOf ? Combat.ruleOf(o.rule) : 'strict';
-    const me = Combat.create({ now, rng, rule: RULE, earn: !!IL, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
+    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
     const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
     const ART_MAX = 100;
 
@@ -95,7 +95,8 @@ window.SuperFight = (() => {
         stackOwn.push(own);
       }
     }
-    function shiftStack() { stack.shift(); stackOwn.shift(); if (IL) IL.shift(); refill(); fixStack(); }
+    // o.onShift(clean): the page's word effects move on with the line and return the bonus for the word sent
+    function shiftStack(clean = false) { const fk = o.onShift ? o.onShift(clean) : 1; stack.shift(); stackOwn.shift(); if (IL) IL.shift(); refill(); fixStack(); return fk; }
     // a stack word may not share a first letter with a live target, so the first key picks one
     // (with the one line only the front word can be typed, so nothing to fix)
     function fixStack() {
@@ -259,12 +260,12 @@ window.SuperFight = (() => {
     }
     function hitStack(text, wasClean) {
       const own = stackOwn[0];
-      shiftStack();
+      const fk = shiftStack(wasClean);
       // the Hydra's line: a word that belongs to a head hits that head
       if (own && mod.typed) { const h = targets.find(x => x.kind === 'head' && x.owner === own); if (h) return mod.typed(h, text, wasClean); }
       const x = wordHit(text.length, wasClean);
       const k = mod.stackK ? mod.stackK() : 1;
-      deal(x.amount * k * (x.crit ? 2 : 1), { src: 'word', word: text, tier: x.tier, crit: x.crit || k > 1, at: mod.stackAt ? mod.stackAt() : 'body' });
+      deal(x.amount * k * fk * (x.crit ? 2 : 1), { src: 'word', word: text, tier: x.tier, crit: x.crit || k > 1, at: mod.stackAt ? mod.stackAt() : 'body' });
     }
 
     // ---------- damage ----------

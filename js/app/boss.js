@@ -231,7 +231,7 @@ Router.register('boss', (() => {
     TIPS = tipsFor(NAME);
     if (window.Combat && Combat.create) {
       // CTRL division perks count here (js/app/ops.js); duels never pass them
-      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
+      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('boss', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
       cSnd = Combat.Audio.create({ ctx: () => A.out().ac, out: () => A.out().bus, on: () => A.on });
       wireCombat();
     }
@@ -2011,6 +2011,7 @@ Router.register('boss', (() => {
     const r = WPM.record({
       mode: training ? 'boss-training' : 'world-boss',
       rule: me ? me.rule : 'strict', fxWords: wfx ? wfx.stats().clean : 0,
+      scoreK: Combat.ruleScore ? Combat.ruleScore(me ? me.rule : 'strict', sess.good / sess.keys) : 1,
       wpm: Math.round(((sess.letters + sess.words) / 5) / min),
       acc: Math.round(100 * sess.good / sess.keys),
       correct: sess.letters + sess.words,
@@ -2069,6 +2070,7 @@ Router.register('boss', (() => {
       ],
       xp: r ? r.xp + (r.bonusXp || 0) : 0,
       coins: r ? r.coins + (r.bonus || 0) : 0,
+      rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys) : '',
       share: shareLine(sess.dmg || sess.letters, false),
     };
   }

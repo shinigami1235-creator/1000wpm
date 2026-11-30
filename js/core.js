@@ -31,17 +31,20 @@ window.TT = (() => {
     }
     return out;
   }
-  // The typing test, races and reel mode draw from the player's word set:
-  //   'mt'    Monkeytype's default English 200 (js/words-mt.js), the default
-  //   'mt1k'  Monkeytype's English 1k
-  //   'big'   the site's own expanded list (randomWords above)
-  // Monkeytype picks each word at random from its list, never the same word twice in a row.
-  const WORDSETS = { mt: 'english', mt1k: 'english_1k' };
-  const wordset = () => { const v = store.get('wpm-wordset', 'mt'); return v in WORDSETS || v === 'big' ? v : 'mt'; };
+  // The typing test and races draw from the player's word set, out of the word bank (js/wordbank.js):
+  //   'basic'  the 200 most used English words, the default
+  //   '1k'     the 1,000 most used words (the bank's first band)
+  //   'big'    the site's own expanded list (randomWords above)
+  // Each word is picked at random from the list, never the same word twice in a row.
+  // The old Monkeytype sets ('mt', 'mt1k', saved before 1 Dec 2026) map to the first two.
+  const WORDSETS = { basic: 'basic', '1k': 'band1' };
+  const OLD_SETS = { mt: 'basic', mt1k: '1k' };
+  const wordset = () => { let v = store.get('wpm-wordset', 'basic'); v = OLD_SETS[v] || v; return v in WORDSETS || v === 'big' ? v : 'basic'; };
   const setWordset = v => store.set('wpm-wordset', v);
   function testWords(n, set = wordset()) {
-    const list = WORDSETS[set] && window.MONKEYTYPE && MONKEYTYPE[WORDSETS[set]];
-    if (!list) return randomWords(n);
+    set = OLD_SETS[set] || set;
+    const list = WORDSETS[set] && window.WordBank && WordBank.list(WORDSETS[set]);
+    if (!list || !list.length) return randomWords(n);
     const out = [];
     while (out.length < n) {
       const w = list[Math.floor(Math.random() * list.length)];

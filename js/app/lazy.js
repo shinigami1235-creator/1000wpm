@@ -10,13 +10,12 @@
 window.Lazy = (() => {
   const G = {
     words: { js: ['js/wordbank-common.js', 'js/wordbank.js'] },
-    mt: { js: ['js/words-mt.js'] },
     combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx'].map(f => `js/app/combat/${f}.js`)] },
     map: { css: ['css/map.css'], js: ['js/app/community.js', 'js/app/missions.js', 'js/app/worldmap.js', 'js/app/activity.js'] },
     kb: { js: ['js/keyboards.js', 'js/kb3d.js'] },
-    race: { need: ['mt'], css: ['css/modes.css'], js: ['js/race-audio.js', 'js/race.js', 'js/games.js'] },
+    race: { need: ['words'], css: ['css/modes.css'], js: ['js/race-audio.js', 'js/race.js', 'js/games.js'] },
     passages: { js: ['js/learn/passages.js'] },
-    learn: { need: ['words', 'mt'], css: ['css/learn.css'],
+    learn: { need: ['words'], css: ['css/learn.css'],
       js: ['js/learn/coins.js', 'js/learn/passages.js', 'js/learn/wordsource.js', 'js/learn/keyboard.js', 'js/learn/lessons.js', 'js/learn/typer.js', 'js/app/learn.js', 'js/app/free.js', 'js/app/reel.js'] },
     net: { need: ['words', 'combat'], css: ['css/multi.css'],
       js: ['core', 'filter', 'chat-rules', 'chat-rooms', 'chat-lines', 'chat-sim', 'friends-sim', 'rating', 'typist', 'bot', 'duel-rules', 'party-rules', 'sim', 'ws', 'net']
@@ -34,7 +33,7 @@ window.Lazy = (() => {
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it
     // once the browser is idle, for the player names and links on the map
     'page:home': { need: ['map', 'kb'], js: ['js/hero.js', 'js/app/home.js'] },
-    'page:type': { need: ['mt'], css: ['css/modes.css'], js: ['js/app/type.js', 'js/app/type-tabs.js'] },
+    'page:type': { need: ['words'], css: ['css/modes.css'], js: ['js/app/type.js', 'js/app/type-tabs.js'] },
     'page:play': { need: ['race'], js: ['js/app/missions.js', 'js/app/play-picker.js', 'js/app/play.js'] },
     'page:boss': { need: ['boss'], js: ['js/app/boss.js'], pre: ['three', 'gltf'] },   // the raid is bots now, so the operator models (about 520 KB) aren't preloaded
     'page:superboss': { need: ['words', 'combat'], css: ['css/superboss.css'],

@@ -12,6 +12,8 @@ for (const f of ['js/wordbank-common.js', 'js/wordbank.js', 'js/app/combat/bus.j
   'js/app/combat/damage.js', 'js/app/combat/engine.js', 'js/app/combat/inline.js', 'js/app/rewards-config.js', 'js/app/sb-data.js', 'js/app/sb-fight.js', 'js/app/sb-bot.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 }
+// SOFT=0.5: try another Forgiving tier softening than Combat.RULE_SOFT.forgiving.superboss
+if (process.env.SOFT) ctx.Combat.RULE_SOFT.forgiving.superboss = +process.env.SOFT;
 function rngOf(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function fight(boss, dial, wpm, seed, acc = 0.985) {
   clock = 0;

@@ -108,3 +108,10 @@
   animation: wfx-pop 900ms ease-out forwards; }
 @keyframes wfx-pop { from { opacity: 1; transform: translateY(6px); } to { opacity: 0; transform: translateY(-14px); } }
 @media (prefers-reduced-motion: reduce) { .wfx-pop { animation: wfx-pop-calm 900ms linear forwards; } @keyframes wfx-pop-calm { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
+
+/* the combo rule's line on a results card (Combat.ruleScore) */
+.gg-rule, .sb-rule, .re-rule { margin: 6px 0 0; font: 400 13px/1.35 var(--f-label); letter-spacing: .03em; color: var(--ink-2); }
+.rb-rules { margin: 8px 0 12px; }
+/* a flipped word keeps its special's label readable */
+.fw.wfx-mirror .fw-lbl { transform: scaleX(-1); transform-origin: 50% 50%; }
+.fw.wfx-upside .fw-lbl { transform: scaleY(-1); }

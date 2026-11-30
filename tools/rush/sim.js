@@ -19,7 +19,7 @@ function rngOf(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B
 function fight(plan, bot, rng) {
   let t = 0;
   // RULE=forgiving|strict|perfect: the combo rule (Combat.RULES); a fixed typo counts clean under forgiving
-  const me = Combat.create({ now: () => t, rng, rule: process.env.RULE });
+  const me = Combat.create({ now: () => t, rng, rule: process.env.RULE, soft: process.env.SOFT ? +process.env.SOFT : Combat.ruleSoft('rush', process.env.RULE) });
   const f = RushFight.create({ plan, me, now: () => t, rng, pick: o => WordBank.pick({ ...o, rng }) });
   f.start(0);
   const msChar = 12000 / bot.wpm;

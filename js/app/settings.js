@@ -11,6 +11,8 @@ Router.register('settings', (() => {
     strict: [['Fixed typo', '42', '25'], ['Wrong word', '42', '25']],
     perfect: [['Wrong key', '42', '0'], ['Wrong word', '42', '0']],
   };
+  // the score each rule pays (Combat.ruleScore): Forgiving rises with raw accuracy
+  const RULE_SCORE = { forgiving: 'Score x0.80 to x0.95 by accuracy', strict: 'Score x1.00', perfect: 'Score x1.15' };
   // a sample word for each effect's card
   const FX_WORD = { crossed: 'signal', fog: 'people', flicker: 'kernel', drift: 'before', scramble: 'thread', redacted: 'should', mirror: 'little', upside: 'number', vanish: 'around' };
 
@@ -34,6 +36,7 @@ Router.register('settings', (() => {
           data-search="${e((label + ' combo rule ' + o.lines[v]).toLowerCase())}">
           <b>${e(label)}</b><p>${e(o.lines[v])}</p>
           <span class="to-ex">${RULE_EX[v].map(([what, a, b]) => `<span><i>${what}</i><em>${a}</em><span class="to-arr" aria-hidden="true">&rarr;</span><em class="${b === a ? 'same' : b === '0' ? 'zero' : 'drop'}">${b}</em></span>`).join('')}</span>
+          <span class="to-sc">${RULE_SCORE[v]}</span>
         </button>`).join('')}
       </div>
       <p class="to-note">${e(o.line)} Your accuracy counts every wrong key under all three.</p>

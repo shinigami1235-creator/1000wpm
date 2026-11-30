@@ -490,7 +490,8 @@ window.RushFight = (() => {
         track(w);
         stats.good++; stats.keys++;
         stats.letters += text.length + 1; stats.words++;
-        const amount = Math.round(w.amount * D.UNIT * stunK(t) * (w.crit ? 2 : 1) * (fake ? 1.5 : 1));
+        // fxK: a word effect's bonus from the page (js/app/combat/wordfx.js)
+        const amount = Math.round(w.amount * D.UNIT * stunK(t) * (w.crit ? 2 : 1) * (fake ? 1.5 : 1) * (o2.fxK > 1 ? o2.fxK : 1));
         if (fake) { stats.sigsDone++; emit('penBeat', { word: text, amount }); }
         hitBoss(amount, t, { kind: 'word', pierce: w.pierce, crit: w.crit, tier: w.tier });
         return { kind: 'word', ok: true, amount, tier: w.tier, crit: w.crit, pierce: w.pierce, combo: w.combo, pen: !!fake };

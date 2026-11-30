@@ -9,7 +9,7 @@ const load = require('./load');
 const { Combat } = load();
 const T = Combat.TIERS;
 const rng = s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-function session(p, rule, N, runs = 3000) {
+function session(p, rule, N, runs = 3000, m = x => x) {
   let sum = 0;
   for (let k = 0; k < runs; k++) {
     const r = rng(k * 977 + 3), c = Combat.Combo();
@@ -18,7 +18,7 @@ function session(p, rule, N, runs = 3000) {
     for (let i = 0; i < N; i++) {
       if (r() < p) c.add(); else typo();
       if (i % 30 === 29 && r() < 0.15) hurt();
-      sum += T[c.state().tier].mult;
+      sum += m(T[c.state().tier].mult);
     }
   }
   return sum / runs / N;
@@ -30,12 +30,14 @@ for (const N of [150, 300, 600]) {
     console.log(`  ${Math.round(p * 100)}% clean words: tier rule x${a.toFixed(2)}, floors x${b.toFixed(2)}, ratio ${(b / a).toFixed(2)}`);
   }
 }
-// strict against forgiving, both on the floors, for a typist who fixes 80% (or 60%) of their typos
+// strict against forgiving, both on the floors, for a typist who fixes 80% (or 60%) of their typos. Forgiving's
+// tiers count for less (Combat.RULE_SOFT.forgiving.boss), so the 95% typist deals the same either way.
+const soft = Combat.ruleSoft('boss', 'forgiving'), sm = x => 1 + (x - 1) * soft;
 for (const N of [300, 600]) {
-  console.log(`session of ${N} words: strict against forgiving`);
+  console.log(`session of ${N} words: strict against forgiving (tiers x${soft} over x1)`);
   for (const p of [0.85, 0.9, 0.93, 0.95, 0.97]) {
     const a = session(p, 'floors', N);
-    const f8 = session(1 - (1 - p) * 0.2, 'floors', N), f6 = session(1 - (1 - p) * 0.4, 'floors', N);
+    const f8 = session(1 - (1 - p) * 0.2, 'floors', N, 3000, sm), f6 = session(1 - (1 - p) * 0.4, 'floors', N, 3000, sm);
     console.log(`  ${Math.round(p * 100)}% clean words: strict x${a.toFixed(2)}, forgiving x${f8.toFixed(2)} (80% fixed, ${(f8 / a).toFixed(2)}x) x${f6.toFixed(2)} (60% fixed, ${(f6 / a).toFixed(2)}x)`);
   }
 }

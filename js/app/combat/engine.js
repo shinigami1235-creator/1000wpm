@@ -46,6 +46,8 @@ Combat.create = function create(opts = {}) {
   // the combo rule (Combat.RULES in combo.js): opts.rule, strict if none. Pages pass Combat.myRule()
   // for the player's own fighter; duels and bots leave it out.
   const rule = Combat.ruleOf(opts.rule);
+  // soft: how much of the combo tier's multiplier over x1 counts (Combat.ruleSoft, 1 = all of it)
+  const soft = opts.soft > 0 ? opts.soft : 1;
 
   let keys = [], recent = [], statuses = {}, offer = null, lastWordAt = 0, earned = [], broke = false;
 
@@ -184,7 +186,7 @@ Combat.create = function create(opts = {}) {
       if (on && !hunting) bus.emit('perk', { id: 'hunter', name: 'Execution' });
       hunting = on;
     }
-    const d = D.word({ letters, tierMult: st.mult, acc: acc(), wpm, statusMult: statusMult(), perkMult });
+    const d = D.word({ letters, tierMult: 1 + (st.mult - 1) * soft, acc: acc(), wpm, statusMult: statusMult(), perkMult });
     if (letters) {
       recent.push(d.amount); if (recent.length > RECENT) recent.shift();
       bus.emit('hit', { kind: 'word', letters, amount: d.amount, mult: d.mult, tier: st.tier, combo: st.combo });

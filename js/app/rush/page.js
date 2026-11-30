@@ -57,6 +57,10 @@ window.RushPage = (() => {
     let flow = null;
     // the one line (js/app/combat/inline.js): every special goes into your own words past the middle line
     let line = null, earned = [], liveCps = 0, lastWordAt = 0;
+    // word effects (js/app/combat/wordfx.js): lit words and red-pen words keep their own look; each boss's
+    // wind-up brings the effect in FX_MOVE
+    let wfx = null, fxBase = [];
+    const FX_MOVE = { jackpot: 'flicker', announcer: 'flicker', siege: 'drift', brute: 'drift', warden: 'fog', colossus: 'scramble', half: 'scramble', syntax: 'scramble', king: 'redacted', press: 'crossed' };
     try { seen = new Set(JSON.parse(localStorage.getItem('wpm-rush-tips') || '[]')); } catch (e) {}
     const q = k => host.querySelector(`[data-k="${k}"]`);
     const A = window.RushAudio;
@@ -68,7 +72,7 @@ window.RushPage = (() => {
       teardownFight();
       view = 'menu';
       pageEl.classList.remove('rush-live');
-      const b = RushBoard.load();
+      const b = RushBoard.load(window.TypeOpts ? TypeOpts.rule() : null);
       const best = b.best.bosses !== undefined ? `Best run: ${b.best.bosses} ${b.best.bosses === 1 ? 'boss' : 'bosses'} beaten. Best score: ${fmt(b.best.score)}.` : '';
       host.innerHTML = `
         <div class="rush page-boss" data-view="menu">
@@ -169,7 +173,7 @@ window.RushPage = (() => {
       run = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), n: 1, score: 0, retryUsed: false, fights: [], coins: 0, xp: 0, done: false };
       dir = RushDirector.create({ model: RushBoard.director(), prior: priorWpm(), say: e => { if (debugLog()) console.debug('[rush director]', e); } });
       dir.startRun();
-      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
+      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('rush', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
       wireCombat();
       comboShown = false;
       fightView();
@@ -201,6 +205,8 @@ window.RushPage = (() => {
       if (me) me.closeOffer('next');
       if (!line) line = InlineLine.create({ cps: speed });
       line.clear(); earned = [];
+      if (!wfx && window.WordFX) wfx = WordFX.create({ busy: i => !!((line && line.view(fxBase).tags || [])[i]) || !!(f && f.marks().some(m => m.i === i)) });
+      if (wfx) wfx.clear();
       f = RushFight.create({ plan, me, now, emit: onFight, lead: () => (line ? line.reach(f ? f.stack() : []) : 0) });
       scene.setBoss(plan.slot);
       // a titan's entrance plays out before the count, with only its name card over the arena
@@ -305,6 +311,8 @@ window.RushPage = (() => {
       if (!typed || !f || f.phase !== 'fight') return;
       // the combo rule from the typing options: under Forgiving a word sent right is clean
       const t = now(), h = head(), sent = typed, word = top(), wasClean = window.TypeOpts ? TypeOpts.clean(clean, sent === word) : clean;
+      // an effect word typed right and clean hits harder (fight.js takes fxK on a stack word)
+      const fx0 = wfx && wfx.items().find(x => x.pos === 0), fxK = fx0 && sent === word ? wfx.bonus(fx0, wasClean) : 1;
       heard(sent);
       typed = ''; target = null; clean = true;
       if (line) line.release();
@@ -317,19 +325,19 @@ window.RushPage = (() => {
           line.done(it.id);
           if (it.kind === 'spell') {
             earned = earned.filter(x => x.key !== it.id);
-            r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t });
+            r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t, fxK });
             castSpell(it.x.spell, it.ok);
           } else if (it.ok) {
-            r = f.fire(it.id, sent, { clean: wasClean, ms: t - wordT0, t });
+            r = f.fire(it.id, sent, { clean: wasClean, ms: t - wordT0, t, fxK });
             if (r && r.kind === 'sig' && r.ok) { scene.hit({ amount: r.amount, tier: r.tier, crit: r.crit, kind: 'word' }); if (r.tier >= 1) cSfx('shot' + Math.min(4, r.tier)); }
             else if (r && r.kind === 'weak') { scene.hit({ amount: r.amount, tier: Math.max(1, r.tier), crit: true, kind: 'weak' }); A.play('weak'); }
             if (r && r.kind === 'gift') scene.giftGone(it.id);
-            if (r && r.kind !== 'word' && r.kind !== 'miss' && r.kind !== 'pen') { line.shift(); if (flow) flow.push(word, sent, true, it.kind); TT.click(true); renderQueue(); paintChips(true); paintStrip(); return; }
-          } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t });
-        } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t });
-      } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t });
+            if (r && r.kind !== 'word' && r.kind !== 'miss' && r.kind !== 'pen') { line.shift(); if (wfx) wfx.shift(); if (flow) flow.push(word, sent, true, it.kind); TT.click(true); renderQueue(); paintChips(true); paintStrip(); return; }
+          } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t, fxK });
+        } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t, fxK });
+      } else r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t, fxK });
       if (r && (r.kind === 'word' || r.kind === 'miss' || r.kind === 'pen')) {
-        line.shift();
+        line.shift(); if (wfx) wfx.shift();
         if (flow) flow.push(word, sent, r.kind === 'word', h ? h.item.kind : false);
       }
       if (r && r.kind === 'word') {
@@ -367,6 +375,7 @@ window.RushPage = (() => {
         case 'intro': { const go = () => { const st = q('stage'); if (st && f && f.phase === 'intro') TT.countdown(st, null, { step: p.ms / 3 }); }; if (p.delay) wait(p.delay, go); else go(); break; }
         case 'fight': renderQueue(); paintChips(true); if (plan.slot.n > 1) tip('weak'); break;
         case 'windup':
+          if (wfx && plan && FX_MOVE[plan.boss.id] && wfx.burst(FX_MOVE[plan.boss.id], 2, fxBase)) renderQueue();
           scene.windup(p.ms, p.atk);
           if (!p.atk) A.play('windup', Math.min(2.5, p.ms / 1000));
           tip('block');
@@ -540,15 +549,17 @@ window.RushPage = (() => {
       if (!run || run.done) return null;
       run.done = true;
       const T = runTotals();
+      // the combo rule's share of the score (Combat.ruleScore); runs rank against their own rule
+      const rule = me ? me.rule : 'strict', scoreK = Combat.ruleScore ? Combat.ruleScore(rule, T.acc) : 1;
       const out = {
-        id: run.id, at: run.at, name: WPM.profile().name,
-        bosses: T.beaten, reached: run.n, score: run.score, ms: Math.round(T.secs * 1000),
+        id: run.id, at: run.at, name: WPM.profile().name, rule, scoreK,
+        bosses: T.beaten, reached: run.n, score: Math.round(run.score * scoreK), ms: Math.round(T.secs * 1000),
         wpm: T.peak, avgWpm: T.avgWpm, acc: T.acc, bestCombo: T.combo, spells: T.spells, dmg: T.dmg, words: T.words, blocks: T.blocks,
         fastest: T.fastest, retry: run.retryUsed, fights: run.fights.map(({ keys, good, letters, words, blocks, ...x }) => x),
       };
       if (!T.keys) return { out, res: null, rec: null, coins: 0, xp: 0 };
       const res = RushBoard.add(out);
-      const rec = WPM.record({ mode: 'rush', rule: me ? me.rule : 'strict', wpm: T.avgWpm, acc: Math.round(T.acc), correct: T.letters, keys: T.keys, ms: out.ms, score: out.score });
+      const rec = WPM.record({ mode: 'rush', rule, scoreK, wpm: T.avgWpm, acc: Math.round(T.acc), correct: T.letters, keys: T.keys, ms: out.ms, score: out.score });
       WPM.track('rush_run', { bosses: out.bosses, score: out.score, wpm: T.avgWpm, acc: T.acc, combo: T.combo, spells: T.spells });
       const R = (window.REWARDS && REWARDS.rush) || { run: { coins: 10, xp: 20, minBosses: 3 }, newBest: { coins: 25 }, maxPerRun: 250 };
       let coins = run.coins, xp = run.xp;
@@ -611,6 +622,7 @@ window.RushPage = (() => {
               ['Spells cast', o.spells], ['Damage dealt', fmt(o.dmg)], ['Time', UI.time(o.ms)], ['Words typed right', o.words || 0], ['Blocks', o.blocks || 0],
               ['Fastest kill', o.fastest ? `${secs(o.fastest.ms)} <small>${esc(o.fastest.title)}</small>` : '-'],
             ]) : ''}
+            ${o && o.rule && window.TypeOpts ? `<p class="re-rule">${esc(TypeOpts.scoreLine(o.rule, o.acc))}</p>` : ''}
             ${r && (r.coins || r.xp) ? `<p class="re-coins">${UI.coin()}<span><b>+${fmt(r.coins)}</b> coins and <b>+${fmt(r.xp)}</b> XP</span></p>` : ''}
             <div class="re-act"><button class="btn" type="button" data-k="again">New run <kbd>Enter</kbd></button><a class="btn out" href="#/leaderboard" data-lb>Scoreboard</a></div>
             ${o && (o.bosses || o.dmg) ? `<div class="re-share">${GameGuard.shareHtml(runShare(o))}</div>` : ''}
@@ -749,7 +761,9 @@ window.RushPage = (() => {
       const v = line ? line.view(st, now()) : { cur: st[0] || '', next: st.slice(1, 50), tags: null };
       const pens = {};
       if (f) for (const m of f.marks()) if (m.i >= 0 && m.i < 50) pens[m.i] = m.fake;
-      flow.render({ cur: v.cur, typed, mine: true, next: v.next, pens, tags: v.tags });
+      fxBase = st;
+      if (wfx && f && f.phase === 'fight') wfx.tick(st);
+      flow.render({ cur: v.cur, typed, mine: true, next: v.next, pens, tags: v.tags, fx: wfx ? wfx.view(st) : null });
       layLabels(box);
       paintTags();
     }
@@ -1032,6 +1046,8 @@ window.RushPage = (() => {
       boost: () => { if (!f) return false; f.plan.boost = { word: 'overclock', at: 0, dmg: Math.round(f.state(now()).max * 0.1) }; return true; },
       log: () => (dir ? dir.log() : []),
       board: () => RushBoard.load(),
+      wfx: (i, id) => { if (wfx && f) { wfx.debugPut(i, id, f.stack()); renderQueue(); } return wfx && wfx.items().map(x => ({ pos: x.pos, id: x.id })); },
+      fxStats: () => wfx && wfx.stats(),
       scene: () => scene && scene.info(),
       sceneCtl: () => scene,
       freeze: on => { frozen = !!on; },

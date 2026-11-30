@@ -5,7 +5,8 @@
 //   TypeOpts.get(id), TypeOpts.set(id, value), TypeOpts.all()
 //   TypeOpts.rule()                  'forgiving' | 'strict' | 'perfect' (Combat.RULES)
 //   TypeOpts.clean(clean, ok)        whether a sent word counts as clean under the player's rule
-//   TypeOpts.lists(mode)             the word lists turned on for a fight mode ('boss', 'rush', 'superboss', 'party')
+//   TypeOpts.lists(mode)             the word lists turned on for a fight mode ('boss', 'rush', 'superboss'); party and
+//                                    duel words come from the server's seed, the same for everyone
 //   TypeOpts.setList(mode, id, on)
 //   TypeOpts.themes(mode)            WordBank themes for that mode's own word stack
 //   TypeOpts.pick(mode, opts)        WordBank.pick with those themes, multi-word entries split into words
@@ -30,14 +31,14 @@ window.TypeOpts = (() => {
     { id: 'sound', name: 'Sound and flashing' },
   ];
   const OPTS = [
-    { id: 'rule', group: 'rule', name: 'Combo rule', def: 'strict',
+    { id: 'rule', group: 'rule', name: 'Combo rule', def: 'forgiving',
       values: [['forgiving', 'Forgiving'], ['strict', 'Strict'], ['perfect', 'Perfect']],
       lines: {
         forgiving: 'A wrong letter you fix with backspace costs nothing. Only a word sent wrong drops your combo a floor.',
         strict: 'Any wrong key in a word drops your combo a floor when you send it, even if you fixed it.',
         perfect: 'The first wrong key breaks your combo to 0 straight away, with no floors to catch it.',
       },
-      line: 'Duels always play Strict.' },
+      line: 'Every rule ranks on its own board. Duels always play Strict.' },
     { id: 'fx', group: 'fx', name: 'Word effects', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'Now and then a word ahead gets fogged, flipped or glitched. Typed clean, it deals bonus damage.' },
     { id: 'fxRate', group: 'fx', name: 'How often', def: 'normal', values: [['rare', '1 in 40'], ['normal', '1 in 25'], ['often', '1 in 15']],
@@ -88,7 +89,6 @@ window.TypeOpts = (() => {
     { id: 'rush', name: 'Boss Rush', def: ['basic'] },
     // Art's reels use the 1,000 most common words, so his stream fight starts with them on
     { id: 'superboss', name: 'Superboss', def: ['basic', 'band1'], drills: false },
-    { id: 'party', name: 'Party', def: ['basic'] },
   ];
 
   // ---------- word effects ----------
@@ -182,6 +182,15 @@ window.TypeOpts = (() => {
     return { next: (n = 1) => pick(m, { ...o, count: n }), set(x) { o = { ...o, ...x }; }, opts: () => ({ ...o }) };
   }
 
+  // the line on a results card: the rule, the accuracy behind Forgiving's share and the multiplier
+  const RULE_NAME = { forgiving: 'Forgiving', strict: 'Strict', perfect: 'Perfect' };
+  function scoreLine(r, acc) {
+    r = window.Combat && Combat.ruleOf ? Combat.ruleOf(r) : r;
+    const k = window.Combat && Combat.ruleScore ? Combat.ruleScore(r, acc) : 1;
+    const a = acc > 1 ? Math.round(acc) : Math.round(acc * 100);
+    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}: score, coins and XP x${k.toFixed(2)}`;
+  }
+
   // ---------- effects ----------
   function fxOn(id) { return !(S.fxOff && S.fxOff.includes(id)); }
   function setFx(id, on) {
@@ -226,6 +235,46 @@ window.TypeOpts = (() => {
     } catch (e) { /* no audio */ }
   }
 
+  // a word effect landing ahead in the line: short and quiet, one voice per family, on the site's sound switch
+  //   fog: a low hiss swelling in    crossed: a pen scratch    scramble, flicker, redacted: digital chirps
+  //   drift, mirror, upside: a soft rising tone    vanish: a high shimmer
+  const FX_VOICE = { fog: 'hiss', crossed: 'scratch', scramble: 'chirp', flicker: 'chirp', redacted: 'chirp', drift: 'whoop', mirror: 'whoop', upside: 'whoop', vanish: 'shimmer' };
+  let noiseBuf = null;
+  function fxSound(id) {
+    if (!(window.TT && TT.soundOn && TT.soundOn())) return;
+    try {
+      ac ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime, v = FX_VOICE[id] || 'chirp', out = ac.createGain();
+      out.gain.value = 0.55; out.connect(ac.destination);
+      const env = (g, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+      const noise = () => {
+        if (!noiseBuf || noiseBuf.sampleRate !== ac.sampleRate) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+        const s = ac.createBufferSource(); s.buffer = noiseBuf; return s;
+      };
+      if (v === 'hiss' || v === 'scratch') {
+        const s = noise(), f = ac.createBiquadFilter(), g = ac.createGain();
+        f.type = v === 'hiss' ? 'lowpass' : 'bandpass';
+        f.frequency.setValueAtTime(v === 'hiss' ? 500 : 2600, t); f.frequency.exponentialRampToValueAtTime(v === 'hiss' ? 1400 : 4200, t + 0.25); f.Q.value = v === 'hiss' ? 0.7 : 3;
+        env(g, v === 'hiss' ? 0.14 : 0.01, v === 'hiss' ? 0.09 : 0.12, v === 'hiss' ? 0.32 : 0.14);
+        s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 0.5);
+      } else if (v === 'chirp') {
+        for (let i = 0; i < 4; i++) {
+          const o = ac.createOscillator(), g = ac.createGain(), at = t + i * 0.035;
+          o.type = 'square'; o.frequency.setValueAtTime(900 + Math.random() * 2200, at);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.035, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.03);
+          o.connect(g).connect(out); o.start(at); o.stop(at + 0.04);
+        }
+      } else {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine';
+        if (v === 'whoop') { o.frequency.setValueAtTime(280, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.22); env(g, 0.03, 0.08, 0.24); }
+        else { o.frequency.setValueAtTime(1760, t); o.frequency.exponentialRampToValueAtTime(2640, t + 0.3); env(g, 0.02, 0.05, 0.36); }
+        o.connect(g).connect(out); o.start(t); o.stop(t + 0.45);
+      }
+    } catch (e) { /* no audio */ }
+  }
+
   apply();
   if (window.matchMedia) { try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', apply); } catch (e) {} }
   addEventListener('storage', e => { if (e.key === KEY) { try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) {} apply(); } });
@@ -233,9 +282,9 @@ window.TypeOpts = (() => {
   return {
     GROUPS, OPTS, LISTS, MODES, FX, RATES,
     get, set, all: () => Object.fromEntries(OPTS.map(o => [o.id, get(o.id)])),
-    rule, clean, lists, setList, themes, pick, stream,
+    rule, clean, scoreLine, lists, setList, themes, pick, stream,
     fx, fxOn, setFx, fxRate, fxInfo: id => FX.find(f => f.id === id),
-    calm, typo, apply,
+    calm, typo, apply, fxSound,
     noBack: () => get('backspace') === 'off',
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
     reset() { S = {}; save(); set('calm', 'on'); apply(); emit('reset'); },
