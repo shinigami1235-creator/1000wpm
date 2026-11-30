@@ -35,22 +35,26 @@ JOBS = {
 }
 
 # Turned copies for the items on a wall seen at an angle (Gid, 30 Nov 2026: "the things displayed
-# don't follow the angle of the wall"). <id>-w.webp is the same item turned to face out of a wall
-# that the camera sees about 32 degrees off its face, like the Command deck's case and shelves.
-# tier-items.js marks those walls with turn: 'w' and tier-view.js picks the -w copy there.
+# don't follow the angle of the wall"). <id>-w.webp and <id>-v.webp are the same item turned to face
+# out of such a wall. tier-items.js marks those walls with turn: { shelf: 'w' } and the like, and
+# tier-view.js picks that copy there.
 import math
-WALL_TURN = math.radians(20)   # on top of the usual 12 degrees, so about 32 in all
+# w: a wall that turns away to the left (the Command deck's case and shelves): 20 degrees on top of
+# the usual 12, about 32 in all. v: a wall that turns away to the right (the loft's left shelves):
+# turned the other way, to about 20 degrees.
+TURNS = {'w': math.radians(20), 'v': math.radians(-32)}
 TROPHY_ART = ['cup-gold', 'cup-silver', 'cup-bronze', 'medal-gold', 'medal-silver', 'medal-bronze', 'crystal-violet', 'crystal-red', 'crystal-cyan', 'crystal-gold',
   'badge-green', 'badge-cyan', 'badge-violet', 'badge-gold', 'badge-red', 'key-gold', 'key-silver', 'fig-siege', 'fig-warden', 'fig-colossus', 'fig-king', 'fig-half', 'fig-brute', 'fig-syntax']
 SHELF_PROPS = ['cactus', 'book-tower', 'book-stack', 'snake-plant', 'astronaut', 'headphone-stand', 'keycap-jar', 'lava-lamp', 'cradle', 'globe', 'lantern', 'fishbowl',
   'plasma-ball', 'arcade', 'gift-crt', 'gift-trophy', 'ctrl-can', 'ctrl-mug', 'succulents', 'switch-tester', 'flip-clock', 'artisan-key', 'ctrl-plaque', 'studio-speaker',
   'bonsai', 'ctrl-lightbox', 'bot-squad']
-for i in TROPHY_ART + SHELF_PROPS:
-  o = dict(JOBS[i]); d = o.get('dir', [0.22, 0.12, 1])
-  # the item's own turn kept, the wall's added on top
-  a, r = math.atan2(d[0], d[2]) + WALL_TURN, math.hypot(d[0], d[2])
-  o['dir'] = [round(math.sin(a) * r, 4), max(d[1], 0.14), round(math.cos(a) * r, 4)]; o['of'] = i
-  JOBS[i + '-w'] = o
+for turn, ids in (('w', TROPHY_ART + SHELF_PROPS), ('v', SHELF_PROPS)):
+  for i in ids:
+    o = dict(JOBS[i]); d = o.get('dir', [0.22, 0.12, 1])
+    # the item's own turn kept, the wall's added on top
+    a, r = math.atan2(d[0], d[2]) + TURNS[turn], math.hypot(d[0], d[2])
+    o['dir'] = [round(math.sin(a) * r, 4), max(d[1], 0.14), round(math.cos(a) * r, 4)]; o['of'] = i
+    JOBS[f'{i}-{turn}'] = o
 
 os.makedirs(OUT, exist_ok=True)
 sp = os.path.join(OUT, 'sizes.json')
