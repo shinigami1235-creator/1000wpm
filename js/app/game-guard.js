@@ -103,7 +103,7 @@ window.GameGuard = (() => {
     hold();
     show('ask', `
       <h2 id="gg-h">End the ${esc(g.name || 'fight')}?</h2>
-      <p>Your damage, XP and coins so far are saved and you get your result.</p>
+      <p>You keep the damage, XP and coins you have so far and see your result.</p>
       ${keepsGoing()}
       <div class="gg-row"><button class="btn out" type="button" data-gg="stay">Keep fighting</button><button class="btn" type="button" data-gg="end">End ${esc(g.name || 'fight')}</button></div>`);
     dlg.dataset.want = want || '';
