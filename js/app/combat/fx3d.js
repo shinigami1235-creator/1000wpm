@@ -491,7 +491,7 @@ Combat.FX = (() => {
       if (!lamp) return;
       lampS.t += dt;
       const u = lampS.t / lampS.life;
-      lamp.intensity = u >= 1 ? 0 : 260 * lampS.peak * (u < 0.06 ? u / 0.06 : Math.pow(1 - (u - 0.06) / 0.94, 2));
+      lamp.intensity = u >= 1 ? 0 : 140 * lampS.peak * (u < 0.06 ? u / 0.06 : Math.pow(1 - (u - 0.06) / 0.94, 2));
     }
 
     // ---------- running effects ----------
@@ -531,9 +531,11 @@ Combat.FX = (() => {
     // pulse and, when it's near the floor, a burn. s scales it (1 is a solid spell hit at size 6)
     function impact(at, col, s = 1, o2 = {}) {
       const big = s >= 1.4;
-      flare(at, WHITE, 3 * s, 0.1, 1.2, 0.3);
-      bigFlash(at, col, 7 * s, 0.85);
-      flare(at, col, 4 * s, 0.45, 0.6, 0.9);
+      if (!o2.noFlare) {
+        flare(at, WHITE, 3 * s, 0.1, 1.2, 0.3);
+        bigFlash(at, col, 7 * s, 0.85);
+      }
+      flare(at, col, (o2.noFlare ? 2 : 4) * s, 0.45, 0.6, 0.9);
       if (!reduce) {
         burst(at, Math.round(18 + 22 * s), 9 * s, col, 0.35 * Math.sqrt(s), 0.6, o2.glyph == null ? G.star : o2.glyph, { drag: 2.2 });
         burst(at, Math.round(8 + 12 * s), 12 * s, EMBER, 0.28, 0.9, G.ember, { drag: 1.2, grav: 9, up: 0.5 });
@@ -1656,15 +1658,40 @@ Combat.FX = (() => {
           const h = e.hits[1] || e.hits[e.hits.length - 1];
           react(tg, 'stagger', (h && h.power) || 170);
           juice('stop', 110); juice('glitch', 1, 0.6); juice('tint', '#b44dff', 0.4);
-          impact(e.c, VIO, 1.8 * S, { glyph: G.box, shake: 0.8 });
-          bigFlash(e.c, PINK, 9 * S, 0.8);
-          e.sh = shell(); e.sh.m.material.uniforms.uCol.value.copy(VIO); e.sh.m.material.uniforms.uHex.value = 0; e.shAt = t;
-          shock(e.c, HOT, 1 * S, 16 * S, 0.45, 0.2 * S, null, 1.6);
-          shock(e.c, PINK, 0.5 * S, 11 * S, 0.6, 0.35 * S, null, 1.1);
+          impact(e.c, VIO, 1.3 * S, { glyph: G.box, shake: 0.8, noRing: true });
+          bigFlash(e.c, PINK, 6 * S, 0.7);
+          e.shAt = t;
           const cp = crackPts();
+          // the split (1 Dec 2026, no ring endings): every other crack point throws a stepped shard of
+          // glitch out from the centre, in the crack's own plane, so the blast is the crack tearing open
+          e.rays = [];
+          for (let i = 0; i < cp.length; i += 2) {
+            const d = new V().subVectors(cp[i], e.c); d.addScaledVector(e.n, -d.dot(e.n));
+            if (d.lengthSq() < 1e-4) d.copy(e.u);
+            d.normalize().addScaledVector(e.u, rnd(-0.3, 0.3)).addScaledVector(e.v, rnd(-0.3, 0.3)).normalize();
+            e.rays.push({ p: cp[i].clone(), d, s: new V().crossVectors(d, e.n).normalize(), len: rnd(5, 10) * S, j: rnd(0.5, 1) * (i & 2 ? 1 : -1), c: [VIO, PINK, CYA, HOT][(i >> 1) % 4] });
+          }
+          for (let i = 0; i < 6; i++) {
+            const a = i / 6 * Math.PI * 2 + rnd(-0.3, 0.3), d = new V().copy(e.u).multiplyScalar(Math.cos(a)).addScaledVector(e.v, Math.sin(a));
+            e.rays.push({ p: e.c.clone(), d, s: new V().crossVectors(d, e.n).normalize(), len: rnd(8, 13) * S, j: rnd(0.5, 1) * (i & 1 ? 1 : -1), c: i & 1 ? PINK : CYA });
+          }
           if (!reduce) for (let i = 0; i < cp.length; i += 2) burst(cp[i], 9, 14 * S, [VIO, PINK, CYA, HOT][i % 4], rnd(0.5, 0.9) * S, rnd(0.6, 1.1), G.box, { drag: 1.6 });
           smoke(e.c, 10, DEEP, 4 * S, 1.8, { speed: 5 * S, spread: 3 * S, alpha: 0.45, tint: 0.7 });
-          light(e.c, VIO, 2.4, 0.7);
+          light(e.c, VIO, 1.6, 0.5);
+        }
+        if (e.rays) {
+          const v = (t - e.shAt) / 0.45;
+          if (v >= 1) e.rays = null;
+          else for (const r of e.rays) {
+            const tip = r.len * ease(Math.min(1, v * 3.5)), base = r.len * Math.max(0, (v - 0.25) / 0.75), k = 1.6 * (1 - v);
+            for (let q = 0; q < 3; q++) {
+              const off = (q === 1 ? r.j : q === 2 ? -0.5 * r.j : 0) * 0.5 * S;
+              t3.copy(r.p).addScaledVector(r.d, base + (tip - base) * q / 3).addScaledVector(r.s, off);
+              t4.copy(r.p).addScaledVector(r.d, base + (tip - base) * (q + 1) / 3).addScaledVector(r.s, off);
+              seg(t3, t4, 0.42 * S * (1 - 0.5 * v), r.c, 0.7 * k, 0.42 * S);
+              seg(t3, t4, 0.1 * S, WHITE, 1.1 * k);
+            }
+          }
         }
         if (e.sh) {
           const u = (t - e.shAt) / 0.5;
@@ -1970,7 +1997,7 @@ Combat.FX = (() => {
           const d = new V().copy(_u).multiplyScalar(Math.cos(a)).addScaledVector(_v, Math.sin(a)).addScaledVector(t2, rnd(-0.35, 0.5)).normalize();
           return { d, len: (k % 3 === 0 ? 17 : k % 3 === 1 ? 11 : 7) * S * rnd(0.85, 1.15), w: (k % 3 === 0 ? 0.75 : 0.5) * S, c: k % 2 ? hi : col };
         });
-        bigFlash(t1, col, 5 * S, 0.8);
+        bigFlash(t1, col, 4 * S, 0.7);
         burst(t1, 70, 22 * S, col, 0.5, 0.9, G.star, { drag: 1.4 });
         burst(t1, 40, 12 * S, EMBER, 0.35, 1.2, G.ember, { drag: 1, grav: 6 });
         impact(t1, col, 1.1 * S, { shake: 0.7, noRing: true });
@@ -1994,7 +2021,7 @@ Combat.FX = (() => {
             const r0 = (12 - 10 * g) * S * rnd(0.7, 1);
             seg(t3.copy(t1).addScaledVector(t2, r0), t4.copy(t1).addScaledVector(t2, r0 * 0.55), 0.12 * S, k % 2 ? hi : col, 1.3 * g);
           }
-          flare(t1, col, (2 + e.t * 12) * S, 0.08, 0.8);
+          flare(t1, col, (1.5 + e.t * 4) * S, 0.08, 0.8); flare(t1, hi, 0.8 * S, 0.05, 1.2);
           return true;
         }
         const u = (e.t - e.boom) / 0.75;
@@ -2008,7 +2035,7 @@ Combat.FX = (() => {
           seg(t3, t4, b.w, col, 0.6 * k); seg(t4, t5, b.w * 0.45, b.c, 0.6 * k);
           seg(t3, t5, b.w * 0.16, hi, 0.9 * k);
         }
-        if (u < 0.3) flare(e.at, hi, (4 + 10 * u) * S, 0.05, 1.3 * (1 - u / 0.3));
+        if (u < 0.2) flare(e.at, hi, (3 + 5 * u) * S, 0.05, 1.1 * (1 - u / 0.2));
         return true;
       };
     };
@@ -2022,7 +2049,7 @@ Combat.FX = (() => {
       const hitAt = e.hits.length ? e.hits[0].at / 1000 : 0.7, A = Math.max(0.05, hitAt - 0.45), B = hitAt + 0.45;
       e.strike = (i, h) => {
         react(tg, 'flash', h.power); P(tg, 'pos', t1); t1.z += S;
-        impact(t1, col, 0.6 * S, { glyph: G.hash, shake: 0.3, noRing: true });
+        impact(t1, col, 0.8 * S, { glyph: G.hash, shake: 0.3, noRing: true, noFlare: true });
         if (!reduce) for (let k = 0; k < 44; k++) {
           t2.copy(t1).add(_pv.set(rnd(-4, 4), rnd(-6, 6), rnd(-1, 1)).multiplyScalar(S));
           t3.copy(e.r).multiplyScalar(rnd(3, 8) * S); t3.y += rnd(-1, 3) * S;
@@ -2353,7 +2380,7 @@ Combat.FX = (() => {
           const v = (e.t - e.done) / 0.32;
           if (v < 1) {
             h1.subVectors(camera.position, e.hit).normalize(); h2.copy(UP).cross(h1).normalize();
-            const k = (1 - v) * (1 - v), len = (14 + 10 * v) * S * big;
+            const k = (1 - v) * (1 - v), len = (7 + 6 * v) * S * big;
             seg(h3.copy(e.hit).addScaledVector(h2, -len), h4.copy(e.hit).addScaledVector(h2, len), 0.5 * S * k, col, 0.35 * k, 0.12 * S * k);
             seg(h3.copy(e.hit).addScaledVector(h2, -len * 0.7), h4.copy(e.hit).addScaledVector(h2, len * 0.7), 0.14 * S * k, WHITE, 1.4 * k, 0.04 * S * k);
           } else return false;
