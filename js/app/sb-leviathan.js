@@ -567,9 +567,12 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const TR = { p: [], c: [] };   // track points and the arc length at each
   let burW = 0, burS = 0, burV = 0;   // after the strike: the track body blending back into the swim
   const segL = new Float32Array(SEG);
+  // from: the index of the control point the samples start at (a curve added onto the end starts at the track's last point,
+  // not before it, or the track would double back on itself)
   function trackAdd(curvePts, from) {
     const cv = new THREE.CatmullRomCurve3(curvePts, false, 'centripetal'), n = Math.max(8, Math.ceil(cv.getLength() / 0.6));
-    for (let k = from; k <= n; k++) { const p = cv.getPoint(k / n); const l = TR.p.length; TR.c.push(l ? TR.c[l - 1] + p.distanceTo(TR.p[l - 1]) : 0); TR.p.push(p); }
+    const u0 = from / (curvePts.length - 1);
+    for (let k = from ? 1 : 0; k <= n; k++) { const p = cv.getPoint(u0 + (1 - u0) * k / n); const l = TR.p.length; TR.c.push(l ? TR.c[l - 1] + p.distanceTo(TR.p[l - 1]) : 0); TR.p.push(p); }
   }
   function trackAt(s, out) {
     const P2 = TR.p, Cc = TR.c, n = P2.length;
@@ -600,7 +603,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // where it goes in: out in front of the boss, left of centre or near it (the right of the stream is under the chat and
     // the camera slot); where it comes out: in front of Art's bot, far enough out that the game shot sees the jaws over it
     a.Ein = new V(clamp(art.x + (side > 0 ? 3 : -8), -14, 9), 0, art.z - 18);
-    a.Eout = new V(art.x, 0, art.z - 7.5);
+    // (front right of it, so the bite comes diagonally across and carries on the same way, with no turn back)
+    a.Eout = new V(art.x + 4.5, 0, art.z - 6.5);
     const dIn = v1.copy(a.Eout).sub(a.Ein).setY(0).normalize().clone();
     TR.p.length = 0; TR.c.length = 0;
     const body = []; for (let i = SEG - 1; i >= 0; i--) body.push(q[i].clone());
@@ -609,6 +613,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // with its handles along both ends' directions, so the body behind never has a corner to fold at)
     const hF = new V(0, 0, 1).applyQuaternion(head.quaternion); hF.y = Math.max(-0.3, Math.min(0.3, hF.y)); hF.normalize();
     const A2 = a.Ein.clone().addScaledVector(dIn, -3.5).setY(4.6), tA = a.Ein.clone().sub(A2).normalize();
+    // facing away from the hole, it turns toward it on the way rather than looping round
+    { const toA = A2.clone().sub(H0).normalize(); const dd = hF.dot(toA); if (dd < 0.3) hF.addScaledVector(toA, 1.3 - dd).normalize(); }
     const kk = Math.max(4, H0.distanceTo(A2) * 0.45);
     const c1 = H0.clone().addScaledVector(hF, kk), c2 = A2.clone().addScaledVector(tA, -kk);
     const appr = []; for (let k = 1; k <= 6; k++) { const u = k / 6; appr.push(bez4(H0, c1, c2, A2, u, new V())); }
@@ -634,13 +640,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     a.R = R;
     // after the bite it carries on the way it struck, past the bot on its left and down into the sea, then away under it
     // (no turn back over itself, so the neck never folds)
-    const sx = -1;
+    const sx = -1, dH = new V(bDir.x, 0, bDir.z).normalize(), lf = new V(dH.z, 0, -dH.x);
     // up out of the floor and over onto the bot in one arc (a cubic from straight up into the bite's direction)
     const S0 = E.clone().setY(1.0), kk = Math.max(2.5, a.Bh.distanceTo(S0) * 0.55);
     const arc = []; for (let k = 1; k <= 5; k++) arc.push(bez4(S0, S0.clone().add(new V(0, kk, 0)), a.Bh.clone().addScaledVector(bDir, -kk), a.Bh, k / 6, new V()));
     a.R = arc[2].clone();
     trackAdd([TR.p[n - 2], TR.p[n - 1], E.clone().setY(-2.5), S0, ...arc, a.Bh,
-      C2.clone().add(new V(sx * 5.5, -1.8, 0.5)), C2.clone().add(new V(sx * 9, -5.5, 0.5)), C2.clone().add(new V(sx * 11.5, -9, -5)), C2.clone().add(new V(sx * 12, -9.5, -16)), C2.clone().add(new V(sx * 12, -9.5, -30))], 1);
+      C2.clone().addScaledVector(dH, 5).add(new V(0, -1.8, 0)), C2.clone().addScaledVector(dH, 8.5).add(new V(0, -5.5, 0)), C2.clone().addScaledVector(dH, 10.5).addScaledVector(lf, -3).add(new V(0, -9, 0)), C2.clone().addScaledVector(dH, 8).addScaledVector(lf, -12).add(new V(0, -9.5, -6)), C2.clone().add(new V(sx * 14, -9.5, -22))], 1);
     // where along it the bite lands (the head's middle at Bh)
     let kb = n, bd = 1e9; for (let k = n; k < TR.p.length; k++) { const d = TR.p[k].distanceTo(a.Bh); if (d < bd) { bd = d; kb = k; } }
     let kr = n; bd = 1e9; for (let k = n; k < kb; k++) { const d = TR.p[k].distanceTo(R); if (d < bd) { bd = d; kr = k; } }
@@ -811,15 +817,16 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const hit = a.how === 'blockFail', at = a.contact;
     if (a.orb) { a.orb.pop(); a.orb = null; }
     if (hit) {
-      K.fx.burst(at, 90, '#ffb0b0', { speed: 13, g: 8, life: 0.7, size: 0.38 });
-      K.fx.burst(at, 30, '#ffffff', { speed: 18, g: 4, life: 0.35, size: 0.25 });
-      K.fx.light(at, '#ff4d5e', 60, 4);
+      // (Gid, crisp: saturated colour, not a white wash)
+      K.fx.burst(at, 60, '#ff6a7a', { speed: 13, g: 8, life: 0.6, size: 0.32 });
+      K.fx.burst(at, 18, '#ffd0d0', { speed: 18, g: 4, life: 0.3, size: 0.22 });
+      K.fx.light(at, '#ff4d5e', 38, 4);
       K.fx.shock(at, C('#ff4d5e'), 0.5, 4.2, 0.4, { flat: false, face: ctx.camPos, w: 0.25 });
       sfx(a.kind === 'sweep' ? 'levClang' : 'levCrunch');
       ctx.juice.stop(70);
     } else {
-      K.fx.burst(at, 80, '#cfefff', { speed: 14, g: 6, life: 0.6, size: 0.34, dir: v1.copy(at).sub(headPos).setY(0).normalize().negate(), dirK: 0.5 });
-      K.fx.light(at, '#3ee6ff', 55, 4);
+      K.fx.burst(at, 55, '#7fe8ff', { speed: 14, g: 6, life: 0.55, size: 0.3, dir: v1.copy(at).sub(headPos).setY(0).normalize().negate(), dirK: 0.5 });
+      K.fx.light(at, '#3ee6ff', 35, 4);
       K.fx.shock(at, C('#3ee6ff'), 0.5, 4.8, 0.4, { flat: false, face: ctx.camPos, w: 0.25 });
       K.fx.shock(v1.copy(at).setY(0.1), C('#3ee6ff'), 1, 8, 0.5);
       sfx('levClang'); kbHV += a.kind === 'sweep' ? 0 : 5; headFlash = 1;
@@ -1653,6 +1660,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
+    track: () => TR.p.map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]),
     body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind }),
     info: () => ({ bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
