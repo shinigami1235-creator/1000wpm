@@ -1953,7 +1953,7 @@ Router.register('boss', (() => {
     const res = q('result'), btn = q('over');
     if (!res || !btn) return;
     const head = document.querySelector('header.top');
-    const hb = head ? head.getBoundingClientRect().bottom : 0;
+    const hb = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;   // the fight strip scrolls away
     const top = res.getBoundingClientRect().top, bottom = btn.getBoundingClientRect().bottom;
     if (top >= hb && bottom <= innerHeight) return;
     const hp = Math.min(q('hpbox').getBoundingClientRect().top, q('stage').getBoundingClientRect().top);

@@ -250,8 +250,9 @@ html.top-away .top { transform: translateY(-100%); }
 .menu-btn img { width: 28px; height: 28px; border: 1px solid var(--line); background: var(--bg); }
 .menu-btn svg { width: 18px; height: 18px; color: var(--accent); }
 
-/* fight pages: the slim strip */
-html.top-fight .top { background: rgba(var(--bg-0-rgb),.96); }
+/* fight pages: the slim strip. It scrolls away with the page instead of sticking, so it can never
+   sit over the word line, the HP bars or a timer, and the Breach and race view take the full height. */
+html.top-fight .top { position: relative; background: rgba(var(--bg-0-rgb),.96); }
 html.top-fight .top-in { gap: 14px; }
 html.top-fight .logo .logo-mark { height: 26px; }
 html.top-fight .logo-txt, html.top-fight .quick, html.top-fight #nav-streak, html.top-fight .menu-btn img { display: none; }
@@ -1071,7 +1072,7 @@ body:has(.page-boss) #rain { opacity: 0; }
 
 /* the scoreboard drawer */
 .page-boss .wb-drawer {
-  position: fixed; top: 68px; right: 0; bottom: 0; z-index: 48; width: min(400px, 100vw);
+  position: fixed; top: var(--top-h, 68px); right: 0; bottom: 0; z-index: 48; width: min(400px, 100vw);
   display: grid; gap: 26px; align-content: start; padding: 18px 20px 28px; overflow-y: auto; overscroll-behavior: contain;
   background: #060d09; box-shadow: -30px 0 60px rgba(0,0,0,.55);
   transform: translateX(100%); visibility: hidden; transition: transform 240ms var(--ease-drawer), visibility 0s linear 240ms;
@@ -1617,7 +1618,7 @@ dialog.gg .gg-note { color: var(--gold); font-size: 14px; }
 /* How to play, in the empty space left of the World Boss column. Open by default on wide screens;
    under that width it opens over the page from the "How to play" button */
 .wb-guide {
-  position: fixed; z-index: 30; left: 16px; top: 88px; bottom: 84px;
+  position: fixed; z-index: 30; left: 16px; top: calc(var(--top-h, 68px) + 20px); bottom: 84px;
   width: clamp(250px, calc((100vw - var(--wb-w)) / 2 - 40px), 340px);
   overflow: auto; overscroll-behavior: contain; padding: 16px 16px 20px;
   background: rgba(var(--bg-2-rgb),.92); border: 1px solid var(--line-2); border-radius: var(--r);
