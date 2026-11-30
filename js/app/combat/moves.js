@@ -87,22 +87,22 @@ const approach = (p, a0 = 0.05, a1 = 0.95, hold = 1.2, back = 0.55) => (p < 1 ? 
   const MOVES = {
     // ----- melee -----
     // a forehand cut: rises cocked over the right shoulder, cuts down across the front
-    slash: { wind: 0.26, rec: 0.32, w: 'sword', range: 3.3, swing: [0.72, 1.35], kind: 'slash',
+    slash: { wind: 0.26, rec: 0.32, w: 'sword', range: 3.65, swing: [0.72, 1.35], kind: 'slash',
       path(p, T) { T.a = approach(p, 0.05, 0.92, 1.25, 0.5); T.l = 0.35 * env(p, 0.2, 0.9, 1.6); },
       body(p, P, o) { const c = env(p, 0.2, 0.78, 1.0), s = env(p, 0.85, 1.05, 1.7); P.pitch += -0.25 * c + 0.45 * s; P.roll += o.mirror * (0.3 * c - 0.55 * s); P.yaw += o.mirror * (-0.55 * c + 0.85 * s); P.glow += 1.4 * s; P.flash += env(p, 0.95, 1.0, 1.25); P.sq += -0.08 * s; },
       keys: [[0, 25, 58, 0.2, 0, 0], [0.75, 115, 72, -0.3, 0.2, 0.5], [1, -15, -12, 0.9, -0.2, 0], [1.35, -85, -45, 0.4, -0.6, -0.3], [2, 25, 58, 0.25, 0, 0]] },
     // a backhand cut rising the other way
-    backslash: { wind: 0.24, rec: 0.32, w: 'sword', range: 3.3, swing: [0.72, 1.35], kind: 'slash',
+    backslash: { wind: 0.24, rec: 0.32, w: 'sword', range: 3.65, swing: [0.72, 1.35], kind: 'slash',
       path(p, T) { T.a = approach(p, 0.0, 0.9, 1.25, 0.5); T.l = -0.35 * env(p, 0.2, 0.9, 1.6); },
       body(p, P, o) { const c = env(p, 0.1, 0.75, 1.0), s = env(p, 0.85, 1.05, 1.7); P.pitch += 0.15 * c + 0.25 * s; P.roll += o.mirror * (-0.35 * c + 0.5 * s); P.yaw += o.mirror * (0.6 * c - 0.85 * s); P.glow += 1.4 * s; P.flash += env(p, 0.95, 1.0, 1.25); },
       keys: [[0, -15, -12, 0.6, -0.2, 0], [0.75, -95, -38, -0.1, -0.7, -0.2], [1, 10, 22, 1.0, 0.1, 0.2], [1.35, 80, 75, 0.3, 0.5, 0.6], [2, 25, 58, 0.25, 0, 0]] },
     // drops low and drives up through the target, lifting off the floor with the cut
-    uppercut: { wind: 0.3, rec: 0.4, w: 'sword', range: 3.1, swing: [0.7, 1.4], kind: 'slash',
+    uppercut: { wind: 0.3, rec: 0.4, w: 'sword', range: 3.4, swing: [0.7, 1.4], kind: 'slash',
       path(p, T) { T.a = approach(p, 0.05, 0.9, 1.3, 0.55); T.y = -0.45 * env(p, 0.1, 0.75, 1.0) + 1.3 * env(p, 0.9, 1.2, 2); },
       body(p, P) { const d = env(p, 0.1, 0.75, 1.0), u = env(p, 0.9, 1.1, 1.8); P.pitch += 0.35 * d - 0.55 * u; P.sq += -0.15 * d + 0.18 * u; P.glow += 0.6 * d + 1.8 * u; P.flash += env(p, 0.95, 1.0, 1.3); },
       keys: [[0, 25, 58, 0.25, 0, 0], [0.75, 35, -70, 0.2, 0.2, -0.6], [1, 5, 55, 1.0, 0, 0.3], [1.4, -5, 105, 0.3, 0, 1.0], [2, 25, 58, 0.25, 0, 0]] },
     // a full turn with the blade out flat
-    spin: { wind: 0.3, rec: 0.36, w: 'sword', range: 3.4, swing: [0.45, 1.5], kind: 'slash',
+    spin: { wind: 0.3, rec: 0.36, w: 'sword', range: 3.75, swing: [0.45, 1.5], kind: 'slash',
       path(p, T) { T.a = approach(p, 0.05, 0.95, 1.3, 0.55); T.y = 0.25 * env(p, 0.3, 1.0, 1.6); },
       body(p, P, o) { P.yaw += o.mirror * TAU * sm(ramp(p, 0.35, 1.45)); P.sq -= 0.1 * env(p, 0.4, 1.0, 1.6); P.glow += 1.6 * env(p, 0.5, 1.0, 1.6); P.flash += env(p, 0.95, 1.0, 1.25); },
       keys: [[0, 25, 58, 0.25, 0, 0], [0.4, 110, 8, -0.2, 0.3, 0], [1, 95, 0, 0.1, 0.5, 0], [1.5, 95, 5, 0, 0.4, 0], [2, 25, 58, 0.25, 0, 0]] },
@@ -117,7 +117,7 @@ const approach = (p, a0 = 0.05, a1 = 0.95, hold = 1.2, back = 0.55) => (p < 1 ? 
       body(p, P) { const c = env(p, 0.1, 0.75, 1.0), s = env(p, 0.9, 1.05, 1.8); P.pitch += -0.5 * c + 0.75 * s; P.sq += 0.12 * c - 0.22 * env(p, 1.0, 1.05, 1.35); P.glow += 0.8 * c + 2 * s; P.flash += 1.3 * env(p, 0.97, 1.0, 1.3); },
       keys: [[0, 25, 58, 0.2, 0, 0], [0.75, 10, 150, -0.4, -0.3, 0.9], [1, 0, -40, 1.0, -0.4, 0.2], [1.4, 0, -55, 0.9, -0.4, 0], [2, 25, 58, 0.25, 0, 0]] },
     // twin blades: three cuts in one, crossing left and right
-    flurry: { wind: 0.22, rec: 0.42, w: 'blades', range: 3.0, swing: [0.6, 1.8], kind: 'slash', hits: [0.9, 1.0, 1.15],
+    flurry: { wind: 0.22, rec: 0.42, w: 'blades', range: 3.25, swing: [0.6, 1.8], kind: 'slash', hits: [0.9, 1.0, 1.15],
       path(p, T) { T.a = approach(p, 0.0, 0.8, 1.55, 0.55); T.l = 0.3 * Math.sin(p * 9) * env(p, 0.6, 1.1, 1.8); },
       body(p, P, o) { const s = env(p, 0.7, 1.05, 1.8); P.yaw += o.mirror * 0.5 * Math.sin(p * 18) * s; P.roll += 0.3 * Math.sin(p * 18 + 1) * s; P.pitch += 0.3 * s; P.glow += 1.8 * s; P.flash += env(p, 0.95, 1.0, 1.3); },
       keys: [[0, 30, 40, 0.2, 0, 0], [0.7, 90, 50, -0.2, 0.2, 0.3], [0.9, -40, -10, 0.8, 0, 0], [1.0, 70, 40, 0.8, 0, 0.2], [1.15, -60, -30, 0.9, 0, 0], [1.5, 40, 30, 0.4, 0, 0], [2, 30, 40, 0.2, 0, 0]] },
@@ -173,7 +173,7 @@ const approach = (p, a0 = 0.05, a1 = 0.95, hold = 1.2, back = 0.55) => (p < 1 ? 
       body(p, P, o) { const s = env(p, 0.7, 1.0, 1.6); P.yaw += o.mirror * 0.6 * s; P.roll -= o.mirror * 0.3 * s; P.shield += 0.4 * s; P.glow += 1.2 * s; P.flash += env(p, 0.95, 1.0, 1.2); },
       keys: [[0, 25, 58, 0.25, 0, 0], [0.7, 70, 35, 0.6, 0.2, 0.2], [1, -30, 40, 1.0, -0.2, 0.3], [1.3, -80, 55, 0.5, -0.4, 0.4], [2, 25, 58, 0.25, 0, 0]] },
     // both strike at once: the blades meet in the middle and both are thrown back
-    clash: { wind: 0.24, rec: 0.42, w: 'sword', range: 3.6, swing: [0.7, 1.05], kind: 'clash',
+    clash: { wind: 0.24, rec: 0.42, w: 'sword', range: 4.0, swing: [0.7, 1.05], kind: 'clash',
       path(p, T) { T.a = approach(p, 0.05, 0.95, 1.0, 1.0); T.back = 0.9 * env(p, 1.0, 1.15, 2); },
       body(p, P, o) { const c = env(p, 0.2, 0.75, 1.0), s = env(p, 0.9, 1.0, 1.4), r = env(p, 1.0, 1.15, 1.9); P.pitch += -0.2 * c + 0.4 * s - 0.4 * r; P.yaw += o.mirror * (-0.5 * c + 0.4 * s); P.glow += 1.8 * s; P.flash += 1.4 * env(p, 0.97, 1.0, 1.25); },
       keys: [[0, 25, 58, 0.25, 0, 0], [0.75, 100, 75, -0.2, 0.2, 0.5], [1, -5, 30, 1.0, -0.3, 0.3], [1.3, 40, 75, 0.2, 0, 0.5], [2, 25, 58, 0.25, 0, 0]] },
@@ -330,7 +330,7 @@ const approach = (p, a0 = 0.05, a1 = 0.95, hold = 1.2, back = 0.55) => (p < 1 ? 
       // positions, spacing and the floor's edge
       for (let i = 0; i < F.length; i++) F[i].pos.copy(F[i].base).add(F[i].off);
       if (F.length === 2) {
-        const p0 = F[0].pos, p1 = F[1].pos, minD = rad(0) + rad(1) + 0.15;
+        const p0 = F[0].pos, p1 = F[1].pos, minD = rad(0) + rad(1) + 0.35;
         tmp.subVectors(p1, p0).setY(0); const d = tmp.length();
         if (d < minD) {
           // the one that is striking holds its ground; the other gives way (a tackle shoves it)
