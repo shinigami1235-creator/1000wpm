@@ -465,12 +465,12 @@ window.WBMoves = (() => {
 
     // ---------- stills for Gid (set pieces held still; tools/wb/stills.py) ----------
     const X = new THREE.Group(); env.add(X);
-    function reset() {
+    function reset() { clear(); S.dbg.cam = null; S.dbg.bot = null; S.dbg.poses = []; S.dbg.boss = null; }
+    function clear() {
       while (X.children.length) X.remove(X.children[0]);
       for (const k in S.built) { S.built[k].cover.forEach(c => { c.g.visible = true; c.g.scale.set(1, 1, 1); }); S.built[k].climbs.forEach(c => { c.g.visible = true; }); }
       for (const k in S.groups) S.groups[k].position.set(0, 0, 0);
       const h = S.groups.hall; if (h && h.userData.floor) { h.userData.floor.visible = true; h.userData.holed.visible = false; (h.userData.bits || []).forEach(x => { x.visible = true; }); }
-      S.dbg.cam = null; S.dbg.bot = null; S.dbg.poses = []; S.dbg.boss = null;
     }
     function beamMesh(a, b, col, r) {
       const g = new THREE.Group(), d = new V().subVectors(b, a), len = d.length();
@@ -479,7 +479,7 @@ window.WBMoves = (() => {
       X.add(g); return g;
     }
     const still = name => {
-      reset();
+      clear();
       const b = B(), f = S.built[S.env];
       const stills = {
         cover() {

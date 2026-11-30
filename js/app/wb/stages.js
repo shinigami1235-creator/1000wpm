@@ -24,7 +24,7 @@ window.WBStages = (() => {
   // real world starts and finishes dissolving), flick: how much the boundary drifts, edge: its glow
   const LOOKS = [
     { env: 'hall', fog: '#04080a', near: 44, far: 150, a: '#4dff9a', b: '#3ee6ff', w: '#e6f2ff', r: '#ff3a3a', wK: 1.5, tint: '#c8d4dc', floorK: 1,
-      hemi: ['#a9bccb', '#0b0e10', 0.45], dig: [42, 60, 15, 30], flick: 0, edge: '#4dff9a', line: '#2fd6a0', lineK: 0.55, code: 0.05 },
+      hemi: ['#a9bccb', '#0b0e10', 0.45], dig: [44, 62, 19, 34], flick: 0, edge: '#4dff9a', line: '#2fd6a0', lineK: 0.32, code: 0.05 },
     { env: 'hall', fog: '#0b0304', near: 36, far: 130, a: '#ff2a3a', b: '#f29d30', w: '#ffb0a0', r: '#ff2020', wK: 0.35, tint: '#d8a8a0', floorK: 0.75,
       hemi: ['#c8606a', '#0b0506', 0.35], dig: [30, 46, 8, 20], flick: 0.15, edge: '#ff3a2a', line: '#ff4a3a', lineK: 0.7, code: 0.12, alarm: 1 },
     { env: 'vault', fog: '#05100f', near: 26, far: 115, a: '#f29d30', b: '#3ee6ff', w: '#ffd49a', r: '#ff4d2e', wK: 1.2, tint: '#b8c8c0', floorK: 1,
@@ -35,7 +35,7 @@ window.WBStages = (() => {
       hemi: ['#c06a78', '#0d0507', 0.45], dig: [20, 36, 14, 30], flick: 0.45, edge: '#ff2a3a', line: '#ff4a3a', lineK: 0.8, code: 0, sky: '#d8606e', codeSky: 0.32, panic: 1 },
   ];
   // texture sets (tools/wb/textures.py): metres per tile, and how bright the set is drawn
-  const SETS = { floor: [6, 0.85], conc: [4, 0.75], debris: [3, 0.8], metal: [3, 1.1], plate: [1.2, 0.9], steel: [2, 1.0], grate: [1.6, 1.0], rock: [7, 0.9] };
+  const SETS = { floor: [6, 0.85], conc: [4, 0.75], debris: [3, 0.8], metal: [3, 1.1], plate: [1.2, 0.9], steel: [2, 1.0], grate: [1.6, 0.7], rock: [7, 0.9] };
   // the files each place needs
   const FILES = { hall: ['wb-kit', 'wb-hall'], vault: ['wb-kit', 'wb-vault'], roof: ['wb-kit', 'wb-roof'] };
 
@@ -71,6 +71,8 @@ window.WBStages = (() => {
       float wbDig() {
         float r = length(vWbW.xz);
         float d = max((r - uDig.x) / (uDig.y - uDig.x), (vWbW.y - uDig.z) / (uDig.w - uDig.z));
+        // well inside the real world: no noise to work out (most of the screen, so it stays cheap)
+        if (d < 0.45 - uFlick * 0.45) return d;
         // the boundary drifts slowly in cells (the vault walls between concrete and wireframe); never a flash
         float cell = wbH(floor(vWbW * 0.25)), slow = 0.5 + 0.5 * sin(uT * 0.45 + cell * 6.28);
         d += uFlick * (slow - 0.5) * 0.9;
@@ -246,9 +248,9 @@ window.WBStages = (() => {
 
     function fightPieces(G, kind) {
       // cover: racks in the hall, heavy pillars below and on the roof, the long side to the fight
-      const coverPiece = kind === 'hall' ? 'coverrack' : 'coverpillar', y0 = kind === 'vault' ? -0.5 : 0;
+      const coverPiece = kind === 'hall' ? 'coverrack' : 'coverpillar', y0 = kind === 'vault' ? -0.5 : 0, cr = kind === 'roof' ? 15.5 : COVER_R;
       const cover = COVER_A.map((a, i) => {
-        const g = mesh(coverPiece); g.position.set(Math.sin(a) * COVER_R, y0, Math.cos(a) * COVER_R); g.rotation.y = a;
+        const g = mesh(coverPiece); g.position.set(Math.sin(a) * cr, y0, Math.cos(a) * cr); g.rotation.y = a;
         G.add(g);
         return { g, hp: 3, piece: coverPiece, a, i, home: g.position.clone() };
       });
@@ -401,7 +403,7 @@ window.WBStages = (() => {
       // the ceiling with the hole the fight came through, a shaft of light and water pouring in
       const ceil = new THREE.Mesh(metresUV(keep(new THREE.RingGeometry(HOLE_R, 70, 64, 2).rotateX(Math.PI / 2))), role('conc')); ceil.position.copy(HOLE); G.add(ceil);
       const sh = mesh('shaft'); sh.position.set(HOLE.x, HOLE.y - 26, HOLE.z); sh.scale.set(HOLE_R / 9, 1, HOLE_R / 9); G.add(sh);
-      const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.07), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const beamMat = keep(new THREE.MeshBasicMaterial({ map: shaftTex, color: C('#bfe8ff', 0.035), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       const beam = new THREE.Mesh(keep(new THREE.CylinderGeometry(HOLE_R - 4, HOLE_R + 1, 31, 32, 1, true)), beamMat); beam.position.set(HOLE.x, HOLE.y - 15.5, HOLE.z); G.add(beam);
       const fallMat = keep(new THREE.MeshBasicMaterial({ map: fallTex, color: C('#cfefff', 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       water.falls = [];
@@ -424,12 +426,13 @@ window.WBStages = (() => {
     winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping;
     function buildRoof() {
       const G = new THREE.Group(); G.name = 'wb-roof';
-      sky.mat = keep(new THREE.MeshBasicMaterial({ map: tex('sky.jpg', true), side: THREE.BackSide, fog: false, depthWrite: false, color: C('#9aa8d8') }));
-      const sph = new THREE.Mesh(keep(new THREE.SphereGeometry(420, 40, 20)), sky.mat); sph.renderOrder = -2; G.add(sph);
+      // the sky sits inside the camera's far plane (220) and is drawn first, behind everything
+      sky.mat = keep(new THREE.MeshBasicMaterial({ map: tex('sky.jpg', true), side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false, color: C('#9aa8d8') }));
+      const sph = new THREE.Mesh(keep(new THREE.SphereGeometry(205, 40, 20)), sky.mat); sph.renderOrder = -2; sph.frustumCulled = false; G.add(sph);
       // the code sky: falling characters over the stars
       const ct = keep(codeTex.clone()); ct.needsUpdate = true; ct.repeat.set(24, 6);
-      sky.code = keep(new THREE.MeshBasicMaterial({ map: ct, side: THREE.BackSide, fog: false, depthWrite: false, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, color: C('#3ee6ff') }));
-      const csp = new THREE.Mesh(keep(new THREE.SphereGeometry(400, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.55)), sky.code); csp.renderOrder = -1; G.add(csp);
+      sky.code = keep(new THREE.MeshBasicMaterial({ map: ct, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, color: C('#3ee6ff') }));
+      const csp = new THREE.Mesh(keep(new THREE.SphereGeometry(200, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.55)), sky.code); csp.renderOrder = -1; csp.frustumCulled = false; G.add(csp);
       const deck = mesh('deck'); G.add(deck);
       const hv = []; for (const [a, r] of [[0.9, 27], [2.0, 29], [3.6, 26], [4.6, 30], [5.5, 27]]) hv.push(place(Math.sin(a) * r, 0, Math.cos(a) * r, a + rnd(-0.3, 0.3)));
       G.add(inst('hvac', hv));
@@ -440,11 +443,11 @@ window.WBStages = (() => {
       // the city far below, half grid: the near towers real and lit, the far ones lines
       const N = 110, bg = keep(new THREE.BoxGeometry(1, 1, 1)), list = [];
       for (let i = 0; i < N; i++) {
-        const a = rnd(0, Math.PI * 2), r = rnd(90, 300), w = rnd(10, 26), top = rnd(-70, 16);
+        const a = rnd(0, Math.PI * 2), r = rnd(80, 205), w = rnd(9, 22), top = rnd(-60, 12);
         list.push(place(Math.sin(a) * r, (top - 260) / 2, Math.cos(a) * r, rnd(0, 3), 1).multiply(new THREE.Matrix4().makeScale(w, top + 260, w * rnd(0.7, 1.3))));
       }
       const cityMat = keep(new THREE.MeshBasicMaterial({ map: winTex, color: C('#ffffff', 1.1) }));
-      const CITY = { uDig: { value: new THREE.Vector4(150, 230, 400, 500) } };
+      const CITY = { uDig: { value: new THREE.Vector4(120, 175, 400, 500) } };
       cityMat.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, DIG, CITY);
         sh.vertexShader = 'varying vec3 vWbW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_W);
@@ -453,7 +456,7 @@ window.WBStages = (() => {
       cityMat.customProgramCacheKey = () => 'wbcity';
       const city = new THREE.InstancedMesh(bg, cityMat, N); list.forEach((M, i) => city.setMatrixAt(i, M)); G.add(city);
       sky.cityLines = keep(new THREE.LineBasicMaterial({ color: C('#3ee6ff', 0.3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      const far = list.filter(M => v1.setFromMatrixPosition(M).length() > 160);
+      const far = list.filter(M => v1.setFromMatrixPosition(M).length() > 125);
       if (BGU) G.add(twin({ parts: [{ geo: bg, rel: new THREE.Matrix4(), mat: { name: 'x' } }] }, far, sky.cityLines));
       // a few big torn pieces hanging in the air with their neon still lit
       sky.debris = [];

@@ -458,7 +458,7 @@ def catwalk(name='catwalk', L=18.0):
     return b.obj(name)
 
 # ---------- the roof ----------
-def deck(name='deck', R=40.0, seed=12, hole=(0, -16, 9)):
+def deck(name='deck', R=40.0, seed=12, hole=(0, 2, 12)):
     """the broken roof: an uneven island of slab, a jagged edge with rebar, a hole where the fight came up"""
     rnd = random.Random(seed); b = Build(); bm = b.bm
     N = 72; T = 1.4
@@ -473,7 +473,7 @@ def deck(name='deck', R=40.0, seed=12, hole=(0, -16, 9)):
     # subdivide so there are verts to jitter
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
     bm.faces.ensure_lookup_table()
-    dead = [f for f in bm.faces if ((f.calc_center_median().x - hx) ** 2 + ((f.calc_center_median().z - hz) / 0.8) ** 2) < hr ** 2]
+    dead = [f for f in bm.faces if ((f.calc_center_median().x - hx) ** 2 + (f.calc_center_median().z - hz) ** 2) < hr ** 2]
     bmesh.ops.delete(bm, geom=dead, context='FACES')
     top = list(bm.faces)
     for f in top: f.material_index = M['conc']
@@ -490,12 +490,12 @@ def deck(name='deck', R=40.0, seed=12, hole=(0, -16, 9)):
         b.rod((math.cos(a) * r, -0.5, math.sin(a) * r), (math.cos(a) * (r + rnd.uniform(.6, 2)), rnd.uniform(-1.4, .6), math.sin(a) * (r + rnd.uniform(.6, 2))), 0.05, 'steel', 5)
     for i in range(14):
         a = i / 14 * math.tau; r = hr
-        b.rod((hx + math.cos(a) * (r + .3), -0.5, hz + math.sin(a) * (r + .3) * 0.8), (hx + math.cos(a) * (r - rnd.uniform(.6, 1.6)), rnd.uniform(-2, .3), hz + math.sin(a) * (r - rnd.uniform(.6, 1.6)) * 0.8), 0.05, 'steel', 5)
+        b.rod((hx + math.cos(a) * (r + .3), -0.5, hz + math.sin(a) * (r + .3)), (hx + math.cos(a) * (r - rnd.uniform(.6, 1.6)), rnd.uniform(-2, .3), hz + math.sin(a) * (r - rnd.uniform(.6, 1.6))), 0.05, 'steel', 5)
     # roof finish: steel walkway plates and glowing marker lines
     for k in range(6):
         a = k / 6 * math.tau + 0.3
         b.box((10, 0.1, 1.6), (math.cos(a) * 24, 0.06, math.sin(a) * 24), 'plate', 0.01, rot=(0, -a + math.pi / 2, 0))
-    for r in (15.5,):
+    for r in (17.5,):
         for k in range(36):
             a = k / 36 * math.tau
             if rnd.random() < 0.8: b.box((1.6, 0.04, 0.16), (math.cos(a) * r, 0.05, math.sin(a) * r), 'glow_a', 0, rot=(0, -a + math.pi / 2, 0))

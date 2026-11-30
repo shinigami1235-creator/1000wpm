@@ -2448,6 +2448,25 @@ Router.register('boss', (() => {
       pause: on => scene && scene.pause(on),
       // the beam face-off: start one in ms, and what it's doing
       faceoff: (ms, focus) => { const d = WorldBossNet.demo(); return d && d.faceoffIn ? d.faceoffIn(ms || 0, focus) : null; },
+      // the stages (js/app/wb/): play a move now for reviews and stills: 'cover' (a laser you take cover from),
+      // 'toss' (a slab you dodge), 'climb' (up a ruin, then the height shot), 'collapse' (n roof steps)
+      // a typing bot for recordings: types the line at wpm on the page's clock (0 stops it)
+      bot: wpm => { clearTimeout(window.__wbBotT); if (!wpm) return;
+        const step = () => { const w = stack[0]; if (w && st && !counting() && now() >= lockUntil) onChar(typed.length < w.length ? w[typed.length] : ' ');
+          window.__wbBotT = setTimeout(step, 12000 / wpm * (0.7 + Math.random() * 0.6)); };
+        step(); },
+      stageTest: (kind, n) => {
+        const t = now(), id = 'wbt' + Math.round(t);
+        if (kind === 'cover' || kind === 'toss' || kind === 'hit') {
+          const k = kind === 'cover' ? 'laser' : kind === 'toss' ? 'toss' : (n || 'slam'), e = { id, type: 'slam', kind: k, word: 'test', start: t, hit: t + 3400, end: t + 4800 };
+          scene.event(e, t); sfx('windup', 3.2); A.cut(2.5, 0.9);
+          if (kind !== 'hit') later(2300, () => { if (!scene) return; scene.block(id); if (kind === 'cover') wb('duck', id); A.uncut(); sfx('blockOk'); pop(kind === 'cover' ? 'IN COVER' : 'DODGED', 'cyan'); });
+          return id;
+        }
+        if (kind === 'climb') { if (wb('climb', 7000)) { sfx('blockOk'); pop('HEIGHT x' + R.CLIMB.mult, 'amber'); later(1600, () => wb('heightShot')); } return true; }
+        if (kind === 'collapse') return wb('collapse', { n: n || 1, next: 15000 });
+        return null;
+      },
       fo: () => ({ e: foE && { id: foE.id, start: foE.start - now(), charge: foE.charge - now(), clash: foE.clash - now(), resolve: foE.resolve - now(), end: foE.end - now(), words: foE.words },
         power: foPow, mine: { ...foMine }, swapped: !!foSaved, live: st && st.fo, scene: scene && scene.foInfo && scene.foInfo(), line: stack.slice(0, 6) }),
     };
