@@ -616,6 +616,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
     fin.land = new V(side * 2, 6.8, -24);
     // the timeline (scene seconds; slow motion, freezes and the cut-in stretch the real time to about 14 s)
     return {
+      // the bot lands facing the camera and holds, no flip (1 Dec, Gid: it had its back to the camera under the card)
+      victory: { still: true },
       len: 12.95, shots,
       beats: [
         // the blast (1 Dec 2026, Gid: "the beam was way off hitting the head ... it happened so fast I had to repeat it 3x"):

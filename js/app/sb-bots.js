@@ -428,7 +428,7 @@ window.SuperBots = (() => {
       } else if (m === 'victory') {
         const e = sm(Math.min(1, u / 0.6));
         at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
-        if (u >= 0.6 && !mv.hit) { mv.hit = true; bot && bot.victory(); allies.forEach(a => a.f.victory()); }
+        if (u >= 0.6 && !mv.hit) { mv.hit = true; if (!mv.still) { bot && bot.victory(); allies.forEach(a => a.f.victory()); } }
         face = 'cam';
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
