@@ -1079,7 +1079,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       if (e > FT.chain && !finGone[i] && i > F.chainI - 4) return orC.set('#ff8a3d').multiplyScalar(1.6 + Math.sin(t * 30 + i));
       return null;
     };
-    return { head: L.head, look: L.look, spine: L.spine, gap: L.gap, jaw, eye: Math.min(eye, 2.2), lure: Math.min(lure, 1.6), throat: Math.min(throat, 1.4), roll, heat: e > FT.chain ? 0.7 : e > FT.impact ? 0.45 : 0.3, segC };
+    return { head: L.head, look: L.look, spine: L.spine, gap: L.gap, jaw, eye: Math.min(eye, 2.2), lure: Math.min(lure, 1.6), throat: Math.min(throat, 1.4), roll, heat: e > FT.chain ? 0.7 : e > FT.impact ? 0.12 : 0.3, segC };
   }
   // what happens on each beat; and the moments of contact the bot reports (botHit)
   function finBeat(d, t) {
