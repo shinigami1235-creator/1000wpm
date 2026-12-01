@@ -2891,7 +2891,9 @@ window.BossScene = (() => {
       kit.fists[0].g.scale.setScalar(2 + gl * 2.2);
       // a charged punch: the fist's glow swells to the size of the boss's chest and pulses faster
       kit.fists[1].g.scale.setScalar(2 + gr * 2.2 + chargeK * (9 + Math.sin(t * (8 + 22 * chargeK)) * 1.5));
-      if (chargeK > 0.05 && Math.random() < chargeK * 0.6) { kit.fists[1].at.getWorldPosition(vF); burst(vF, 3, 4 + 6 * chargeK, Math.random() < 0.5 ? WHITE : RED, 0.4, 0); }
+      // a 100-combo cutscene poses the boss itself: the fist glows hold still and low (the fight's attack pose kept them pumping)
+      if (cine) for (const f of kit.fists) { f.g.material.opacity = calm ? 0.15 : 0.22; f.g.scale.setScalar(2.4); }
+      if (chargeK > 0.05 && !cine && Math.random() < chargeK * 0.6) { kit.fists[1].at.getWorldPosition(vF); burst(vF, 3, 4 + 6 * chargeK, Math.random() < 0.5 ? WHITE : RED, 0.4, 0); }
       kitBusy = busy;
       const calmK = 1 - busy * 0.7;
       Bn.chest.rotation.y += Math.sin(at * 0.3) * 0.1 * still * calmK + recoil * recoilSide * 0.4;
