@@ -60,9 +60,9 @@
             float dots = smoothstep(0.32, 0.18, length(dcell)) * (1.0 - ocean) * step(0.06, dc.g);
             vec3 digc = vec3(0.004, 0.02, 0.045) + vec3(0.15, 0.75, 1.0) * (grid * 0.55 + dots * 0.5) + lights * 0.6;
             digc += vec3(0.2, 0.9, 1.0) * smoothstep(0.985, 1.0, sin(lat * 40.0 - uT * 3.0)) * 0.12;
-            float sel = dot(vP, normalize(uDig)), dig = smoothstep(0.12, 0.22, sel);
+            float sel = dot(vP, normalize(uDig)) + 0.035 * sin(lon * 5.0 + uT * 0.8) + 0.02 * sin(lat * 9.0 - uT), dig = smoothstep(0.1, 0.26, sel);
             c = mix(c, digc, dig);
-            c += vec3(0.3, 0.95, 1.0) * exp(-pow((sel - 0.12) * 60.0, 2.0)) * 0.9;
+            c += vec3(0.3, 0.95, 1.0) * (exp(-pow((sel - 0.1) * 140.0, 2.0)) * 0.45 + exp(-pow((sel - 0.16) * 18.0, 2.0)) * 0.06);
             float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
             c += vec3(0.2, 0.55, 1.0) * pow(fr, 1.3) * (0.45 + 0.55 * smoothstep(-0.3, 0.4, ndl)) * 1.1;
             // the raid's point: a soft pulse, and a red reticle that tightens as it locks

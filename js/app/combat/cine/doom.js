@@ -249,7 +249,7 @@
           else kit.line(v1, v2.multiplyScalar(-3.2), '#ff5a64', 0.06, 0.02, 0.3, { a: 0.8 });
         }
         // a thin red trail behind it as it rises
-        if (t > 2.5 && t < 5.9 && dt > 0) for (let i = 0; i < 3; i++) kit.spawn('glow', v1.copy(HOLE).add(v2.randomDirection().multiplyScalar(r)), v2.set(0, -1.5, 0), RED, Math.max(0.06, r * 0.4), 0.6, { a: 0.7 });
+        if (t > 2.5 && t < 5.9 && dt > 0 && Math.random() < 0.6) kit.line(v1.copy(HOLE).add(v2.randomDirection().multiplyScalar(r * 0.8)), v2.set(0, -6, 0), RED, 0.12, Math.max(0.02, r * 0.12), 0.35, { a: 0.6 });
 
         // the sky and the grade go red as it opens (crisp: a small glow, a light tint)
         const red = k(t, 6.0, 8.6) * (1 - k(t, 17.2, 19.0));
