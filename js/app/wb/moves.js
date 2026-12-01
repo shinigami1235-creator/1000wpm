@@ -328,7 +328,7 @@ window.WBMoves = (() => {
       const b = B(), T = trans, u = t - T.t0, G = S.groups;
       const from = G[T.fe], to = G[T.te];
       // the old place shows until the swap; the new one is placed below (fall) or above (rise) and rushes in
-      const DROP = 31, RISE = 40;
+      const DROP = 31, RISE = 26;
       if (T.kind === 'fall') {
         if (u < 1.25) {
           // it rises up and hammers the floor: red cracks race out from under it
@@ -368,7 +368,10 @@ window.WBMoves = (() => {
         }
       } else {
         // the rise: it roars, then bursts upward; the raid is pulled up in its wake
-        if (u > 0.9 && !T.up) { T.up = true; if (to) { to.visible = true; to.position.y = RISE; } puff(v1.set(0, 0.5, 0), 20, 8, 3, S.env === 'vault' ? '#cfe6ee' : '#6f665c', 4, 2.5); if (b.shake) b.shake(0.8); }
+        if (u > 0.9 && !T.up) {
+          // the shaft's broken floor and rubble streams down past the raid as it's carried up
+          for (let i = 0; i < 22; i++) { const a = rnd(0, 6.28), r = rnd(4, S.HOLE_R + 2); chunk(i % 3 ? 'slab_c' + (i % 5) : 'slab', v1.set(Math.sin(a) * r, rnd(8, 30), Math.cos(a) * r), v2.set(0, -rnd(18, 30), 0), new V(rnd(-2, 2), rnd(-2, 2), rnd(-2, 2)), 3.2, rnd(0.8, 1.4)); }
+          T.up = true; if (to) { to.visible = true; to.position.y = RISE; } puff(v1.set(0, 0.5, 0), 20, 8, 3, S.env === 'vault' ? '#cfe6ee' : '#6f665c', 4, 2.5); if (b.shake) b.shake(0.8); }
         if (T.up && to) {
           const fu = clamp((u - 0.9) / 3.4, 0, 1), y = RISE * smooth(fu);
           if (from) from.position.y = -y;
