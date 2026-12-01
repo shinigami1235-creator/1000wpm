@@ -28,7 +28,7 @@
       const D = Math.max(15, H * 0.92);
       const P = (x, y, z) => new V(x, y, z);
       const C = P(0, cy, 0), BM = P(0, 0, -D), CORE = P(0, F.core.y, -D);
-      const AM = [P(-3.4, cy, 0.7), P(3.4, cy, 0.7), P(-6.6, cy, -0.6)];
+      const AM = [P(-3.2, cy, 0.6), P(3.2, cy, 0.6), P(-5.6, cy, -1.2)];
       const AL = [P(-3.8, cy, -3.6), P(3.9, cy, -3.0), P(-7.2, cy, -4.6)];
       const HOLE = P(H * 0.7, H * 1.15, -D - H * 0.5);
       const R = H * 0.2;
@@ -131,7 +131,7 @@
         // it turns to us, content; the boss looms behind it and the black dot hangs in the sky
         { at: 1.0, len: 1.3, cut: 1, pose: (u, t, o) => { o.pos.set(1.3, cy - 0.7, 4.0); o.look.lerpVectors(C, HOLE, 0.18); o.fov = 44; } },
         // the bystanders look at each other, then straight at us, worried; the caster between them, pleased
-        { at: 2.3, len: 2.7, cut: 1, pose: (u, t, o) => { o.pos.set(-1.4, cy + 0.5, 9.2 - u * 0.6); o.look.set(-1.7, cy + 0.6, 0); o.fov = 50; } },
+        { at: 2.3, len: 2.7, cut: 1, pose: (u, t, o) => { o.pos.set(-1.1, cy + 0.35, 6.6 - u * 0.5); o.look.set(-1.1, cy + 0.15, 0); o.fov = 50; } },
         // the boss sees the dot grow: low and off to its side, its head and the dot in one frame
         { at: 5.0, len: 2.3, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.75, H * 0.1, -D + H * 0.55); o.look.lerpVectors(CORE, HOLE, 0.42 + 0.05 * u); o.fov = 56; } },
         // wide: the hole opens over the set and the pull starts
@@ -242,7 +242,7 @@
           if (t < 1.0) S.face(cg, BM, 1);
           else if (shot === 4 || shot === 8 || shot === 9 || shot === 10) S.face(cg, HOLE, 1);
           else S.face(cg, v1.set(camPos.x, cy, camPos.z), t < 1.4 ? ease(k(t, 1.0, 1.4)) : 1);
-          if (t < 1.4) { v1.set(0, 0, -0.5).applyEuler(cg.rotation).add(C); if (!glowF) { glowF = kit.flare(v1, RED, 0.2, 1, 1); glowF.hold = true; } glowF.m.position.copy(v1); glowF.m.scale.setScalar(0.15 + 0.55 * ease(k(t, 0, 0.9))); glowF.m.material.opacity = 1 - k(t, 1.0, 1.4); }
+          if (t < 1.4) { v1.set(camPos.x, C.y, camPos.z).sub(C).setY(0).normalize().multiplyScalar(0.9).add(C); v1.y -= 0.45; if (!glowF) { glowF = kit.flare(v1, RED, 0.2, 1, 1); glowF.hold = true; } glowF.m.position.copy(v1); glowF.m.scale.setScalar(0.15 + 0.55 * ease(k(t, 0, 0.9))); glowF.m.material.opacity = 1 - k(t, 1.0, 1.4); }
           else if (glowF) { glowF.m.visible = false; glowF.hold = false; }
           cg.rotation.z = t > 2.3 && t < 5 ? Math.sin((t - 2.3) * 4) * 0.06 : 0;
           if (cbot) S.faceOf(cbot, t < 1.0 ? 'smug' : 'content');

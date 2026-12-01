@@ -159,9 +159,15 @@ window.Cine = (() => {
     if (bot && bot.group) bot.group.traverse(m => { const map = m.material && m.material.map; if (!found && map && map.image && map.image.width === 32 && map.image.height === 20) found = map; });
     return found;
   }
+  // while a cutscene runs, a bot's screen shows a canvas of ours: the bot's own update redraws its canvas (a blink,
+  // its resting face) and would wipe the face we drew; its own canvas goes back when the cutscene ends
+  const faceSwaps = [];
+  function faceUnswap() { for (const x of faceSwaps.splice(0)) { x.tex.image = x.img; delete x.tex._cineCv; x.tex.needsUpdate = true; } }
   function faceOf(bot, kind) {
     const tex = screenOf(bot); if (!tex) return false;
-    const g = tex.image.getContext('2d'), col = bot._cineFaceCol || (bot._cineFaceCol = pickCol(g));
+    const col = bot._cineFaceCol || (bot._cineFaceCol = pickCol(tex.image.getContext('2d')));
+    if (!tex._cineCv) { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 20; tex._cineCv = cv; faceSwaps.push({ tex, img: tex.image }); tex.image = cv; }
+    const g = tex._cineCv.getContext('2d');
     g.fillStyle = '#000'; g.fillRect(0, 0, 32, 20);
     (FACES[kind] || FACES.smug)(g, col);
     tex.needsUpdate = true;
@@ -377,6 +383,7 @@ window.Cine = (() => {
       (raw.allies || []).forEach(a => { if (a.bot) { const b = a.bot.bot || a.bot; if (b.face) b.face('blink'); } });
       raw.end();
       cam.restore();
+      faceUnswap();
       st.expand(false);
       st.hud(true);
       if (raw.pauseGame) try { raw.pauseGame(false); } catch (e) {}
