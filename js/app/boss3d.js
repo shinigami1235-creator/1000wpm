@@ -3297,9 +3297,15 @@ window.BossScene = (() => {
         if (deadT > 1.6 && palTo !== 5) { palFrom = palTo; palTo = 5; palT = 0; palAt = t; }
       } else {
         deadBoom = false;
-        core.scale.setScalar(1 + (0.05 * Math.sin(at * 3) * pulseK) + critPulse + charge * 0.35);
-        glowMat.opacity = 0.3 + hitGlow * 0.2 + charge * 0.35 + weakK * 0.15;
-        glow.scale.setScalar((6.5 + charge * 5 + weakK * 1.5) * (kit ? 0.45 : 1));
+        if (cine) {
+          // a 100-combo cutscene: the core glow holds steady (the fight's hit and charge state kept changing under it
+          // and this big additive sprite pumped over the middle of the frame every render; Gid: "the flickering")
+          core.scale.setScalar(1); glowMat.opacity = 0.32; glow.scale.setScalar(6.5 * (kit ? 0.45 : 1));
+        } else {
+          core.scale.setScalar(1 + (0.05 * Math.sin(at * 3) * pulseK) + critPulse + charge * 0.35);
+          glowMat.opacity = 0.3 + hitGlow * 0.2 + charge * 0.35 + weakK * 0.15;
+          glow.scale.setScalar((6.5 + charge * 5 + weakK * 1.5) * (kit ? 0.45 : 1));
+        }
       }
       const coreBase = stage >= 3 ? coreRed : stage >= 2 ? coreAmber : coreGreen;
       coreMat.color.copy(coreBase).lerp(coreWeak, Math.max(weakK, charge * 0.7));
