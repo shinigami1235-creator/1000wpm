@@ -86,3 +86,12 @@ Open:
 - Satellite r4 board against Art's target: /mnt/user-data/outputs/cine100/satellite_r4/satellite_r4_vs_art.jpg. Not recorded yet; waiting for the go.
 - r4 gaps against Art's board: the fire core should be bigger and brighter, the hot rings bloom slightly pink, the Earth is darker than his. Also on low quality, dropping sprites removes the nearest ones; drop every other one instead.
 - Performance: draw calls 95-220 and triangles 33k-62k across the cutscene, against 256 calls and 75k triangles for the plain fight. The GPU fill cost of the 212 smoke and fire sprites can't be measured on the software renderer here; check frame rate on Gid's laptop. Sprite counts drop to 55% when the game's quality scale is under 0.7.
+
+## Status 13:40 (46c921a): Satellite r5 board against Art's: /mnt/user-data/outputs/cine100/satellite_r5/satellite_r5_vs_art.jpg
+Done from the coordinator's r5 list:
+- Earth: a brighter day side and oceans, stronger city lights, a blue rim band, readout panels by the globe at 2.2 s.
+- Space: a three-layer star field and a soft planet-side rim light on the satellite.
+- Rings: pure cyan, then dark, then red-orange as the heat front passes (no pink blend), with brighter gold bands.
+- Ground: a dark city with lit windows round the set, the grid running out to it, a spark fountain and drifting smoke.
+- Cloud: a bigger, hotter core, warm light further up, grey tops.
+Left: at 2.2 s the globe shows its day side (the city lights show from 3.4 s); Art's fire is still bigger and brighter. Not recorded.
