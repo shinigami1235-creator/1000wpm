@@ -3,6 +3,7 @@ headless Chrome, types the phrase, then steps the paused scene to given times in
 
 python3 tools/superboss/fin_stills.py <boss> <out_dir> [--port 8793] [--size 1280x720] [--at 0.6,1.5,...] [--names a,b,...]
     [--phrase-shot name]   also save the finish phrase on screen (after the stagger), before the phrase is typed
+    [--stagger-shot name]  also save a frame half a second into the stagger
     [--fps 20]             the step rate (the scene caps a step at 50 ms)
     [--support slowmo,shield,overclock]   viewers' items bought during the finish phrase, so their effects are live when
                            the finisher starts (they must stay out of it)
@@ -15,7 +16,7 @@ p = argparse.ArgumentParser(); p.add_argument('boss'); p.add_argument('out')
 p.add_argument('--port', type=int, default=8793); p.add_argument('--size', default='1280x720')
 p.add_argument('--at', default=''); p.add_argument('--names', default=''); p.add_argument('--phrase-shot', default='')
 p.add_argument('--fps', type=int, default=20); p.add_argument('--dial', default='typemaster')
-p.add_argument('--support', default=''); p.add_argument('--full-flash', action='store_true')
+p.add_argument('--support', default=''); p.add_argument('--stagger-shot', default=''); p.add_argument('--full-flash', action='store_true')
 a = p.parse_args()
 W, H = map(int, a.size.split('x'))
 os.makedirs(a.out, exist_ok=True)
@@ -41,6 +42,12 @@ with sync_playwright() as pw:
     page.evaluate('_sb.start()'); time.sleep(4.5)
     page.evaluate('_sb.bot(150)'); time.sleep(3); page.evaluate('_sb.bot(0)')
     page.evaluate('_sb.finish(120000)')
+    if a.stagger_shot:
+        # the stagger's own shot: half a second in (on the scene clock), the bot must be in it
+        while page.evaluate('_sb.state().status') not in ('stagger', 'finish'): time.sleep(0.1)
+        page.evaluate('_sb.pause(true)'); page.evaluate('_sb.arena().scene.step(0.5, 20)')
+        page.screenshot(path=os.path.join(a.out, a.stagger_shot + '.png')); print(a.stagger_shot, page.evaluate(WHERE))
+        page.evaluate('_sb.pause(false)')
     while page.evaluate('_sb.state().status') != 'finish': time.sleep(0.3)
     time.sleep(1.5)
     if a.phrase_shot:

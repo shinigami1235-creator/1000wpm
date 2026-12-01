@@ -1009,15 +1009,15 @@ SuperModels.compiler = function (THREE, K, ctx) {
         P.push(x - nx * w / 2, y - ny * w / 2, z, x + nx * w / 2, y + ny * w / 2, z, x1 - nx * w1 / 2, y1 - ny * w1 / 2, z, x1 + nx * w1 / 2, y1 + ny * w1 / 2, z);
         R.push(r, r, r + st, r + st); S.push(-1, 1, -1, 1);
         I.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); n += 4;
-        if (depth < 3 && K.srnd() < 0.16) walk(x1, y1, a + (K.srnd() < 0.5 ? -1 : 1) * (0.6 + K.srnd() * 0.6), budget * 0.55, r + st, w1 * 0.8, depth + 1);
+        if (depth < 3 && K.srnd() < 0.1) walk(x1, y1, a + (K.srnd() < 0.5 ? -1 : 1) * (0.6 + K.srnd() * 0.6), budget * 0.55, r + st, w1 * 0.8, depth + 1);
         x = x1; y = y1; r += st; w = w1; budget -= st;
       }
     }
     // from the eye (outside the lens hood), the shoulders where the arms came off, and two hits on the glass
     const E0 = { x: T.x, y: T.y + T.h / 2 + 3.4 };
-    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + 0.3; walk(E0.x + Math.cos(a) * 2.75, E0.y + Math.sin(a) * 2.75, a, 14 + K.srnd() * 10, 0, 0.2, 0); }
-    for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) walk(T.x + sd * 15.7, 15.8, -Math.PI / 2 + (k - 1.5) * 0.5 + (sd < 0 ? 0.2 : -0.2), 10 + K.srnd() * 7, 4, 0.16, 0);
-    for (const [x, y] of [[-5, 13.5], [6, 7.5]]) for (let k = 0; k < 6; k++) walk(x, y, k / 6 * Math.PI * 2, 6 + K.srnd() * 5, 6, 0.14, 1);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + 0.3; walk(E0.x + Math.cos(a) * 2.75, E0.y + Math.sin(a) * 2.75, a, 12 + K.srnd() * 8, 0, 0.11, 0); }
+    for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) walk(T.x + sd * 15.7, 15.8, -Math.PI / 2 + (k - 0.5) * 0.7 + (sd < 0 ? 0.2 : -0.2), 9 + K.srnd() * 6, 4, 0.09, 0);
+    for (const [x, y] of [[-5, 13.5], [6, 7.5]]) for (let k = 0; k < 3; k++) walk(x, y, k / 3 * Math.PI * 2 + 0.4, 5 + K.srnd() * 4, 6, 0.08, 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(R, 1)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(I);
     K.own(g);
@@ -1028,7 +1028,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         void main(){ float on = smoothstep(vR, vR - 0.6, uR - 0.0) ; on = 1.0 - on; if (uR < vR) discard;
           float core = 1.0 - abs(vS); core *= core;
           float front = smoothstep(2.5, 0.0, uR - vR);
-          vec3 c = mix(uC, vec3(1.0), 0.2 + core * 0.45) * (0.5 + core * 1.0 + front * 1.2) * (0.85 + 0.15 * sin(uT * 23.0 + vR * 3.0));
+          vec3 c = mix(uC, vec3(1.0), 0.2 + core * 0.45) * (0.3 + core * 0.55 + front * 0.6) * (0.85 + 0.15 * sin(uT * 23.0 + vR * 3.0));
           gl_FragColor = vec4(c * uK, 1.0); }` })));
     m.renderOrder = 5; m.visible = false; m.frustumCulled = false;
     return m;
@@ -1039,7 +1039,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   const finEye = out => eye.getWorldPosition(out);
   const efV = new V(), finEyeFront = out => eye.getWorldPosition(out).add(efV.set(0, 0, 0.8).applyQuaternion(tower.quaternion));
   function finReset() {
-    Object.assign(FN, { on: false, beat: '', wreck: 0, formed: false, cutAt: null, glassT: -9, exitT: -9, code0T: -9, cursorT: -9, chargeT: -9, fireT: -9, leapT: -9, stabT: -9, poseT: -9, breakT: -9, killT: -9, face: 'boss', sw: 'guard', swingT: -9, eyeDead: false, crackR: 0, crackTo: 0, bk: null });
+    Object.assign(FN, { on: false, beat: '', wreck: 0, split: false, camAt: null, formed: false, cutAt: null, glassT: -9, exitT: -9, code0T: -9, cursorT: -9, chargeT: -9, fireT: -9, leapT: -9, stabT: -9, poseT: -9, breakT: -9, killT: -9, face: 'boss', sw: 'guard', swingT: -9, eyeDead: false, crackR: 0, crackTo: 0, bk: null });
     if (FN.orb) { FN.orb.pop(); FN.orb = null; }
     endBeams();
     if (FT) {
@@ -1051,6 +1051,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     if (pipesMesh) pipesMesh.visible = true;
     tower.scale.setScalar(1);
   }
+  const BEAM_RUN = 0.42;
   function endBeams() { if (FN.beams) { for (const b of FN.beams) { b.life = 0.4; b.t = Math.max(b.t, 0.3); b.follow = null; } FN.beams = null; } }
   // a ray of light out of the machine (tower space): o the point, d the way it points
   function ray(o, d, len, w, k, c, grow = 0.25) { if (!FT || FT.rayL.length >= 30) return; FT.rayL.push({ o: o.clone(), d: d.clone().normalize(), len, w, k, c: C(c), born: nowT, grow }); }
@@ -1090,11 +1091,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     if (name === 'fire') {
       FN.fireT = t; FN.sw = 'thrust';
-      if (FN.orb) FN.orb.grow(1.1);
+      if (FN.orb) FN.orb.grow(0.7);
       // the beam: eye to the blade's tip, where it splits in two and runs on past the bot to the floor
-      const main = K.fx.beam(finEyeFront(v1), FN.tip, '#ff2a3c', 0.55, 60, { grow: 0.06, follow: (from, to) => { finEyeFront(from); to.copy(FN.tip); } });
-      const side = k => (from, to) => { from.copy(FN.tip); splitEnd(k, to); };
-      FN.beams = [main, K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.32, 60, { grow: 0.08, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.32, 60, { grow: 0.08, follow: side(-1) })];
+      // Gid, 1 Dec 2026: the beam is seen travelling from the eye to the bot (BEAM_RUN on the scene clock, in slow motion),
+      // the sword meets it dead centre, and only then does it split (finUpdate)
+      const main = K.fx.beam(finEyeFront(v1), FN.tip, '#ff2a3c', 0.36, 60, { grow: BEAM_RUN, follow: (from, to) => { finEyeFront(from); to.copy(FN.tip); } });
+      FN.beams = [main]; FN.split = false;
       headKbV += 4; towerKbV -= 1.5;
       K.fx.shock(finEyeFront(v1), RED, 0.5, 9, 0.5, { flat: false, face: ctx.camPos });
     }
@@ -1115,7 +1117,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       FN.crackTo = 7;
       headKbV += 10; towerKbV += 4;
     }
-    if (name === 'drop') { FN.face = 'cam'; FN.sw = 'guard'; }
+    if (name === 'drop') { FN.face = 'cam'; FN.sw = 'guard'; FN.camAt = null; }
     if (name === 'pose') { FN.poseT = t; FN.crackTo = 10; FN.face = 'cam'; FN.sw = 'flourish'; FN.swingT = t; sfx('cxCrack'); sfx('whoosh', 1.2); }
     if (name === 'breakup') { FN.breakT = t; FN.crackTo = 60; FN.code0T = t + 0.2; FN.bk = { i: 0 }; }
     if (name === 'detonate') {
@@ -1140,7 +1142,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const S = FT.cursor;
     ctx.artAim(swB);
     finEye(v1);
-    if (FN.face === 'cam') swF.set(ctx.camPos.x - swB.x, 0, ctx.camPos.z - swB.z).applyAxisAngle(swUp, -0.4);
+    if (FN.face === 'cam' && !FN.camAt && t - FN.bt > 0.1) FN.camAt = ctx.camPos.clone();
+    if (FN.face === 'cam') { const cp = FN.camAt || ctx.camPos; swF.set(cp.x - swB.x, 0, cp.z - swB.z).applyAxisAngle(swUp, -0.4); }
     else if (FN.face === 'away') swF.set(swB.x - v1.x, 0, swB.z - v1.z);
     else if (FN.face === 'travel' && botVel.lengthSq() > 9) swF.set(botVel.x, 0, botVel.z);
     else swF.set(v1.x - swB.x, 0, v1.z - swB.z);
@@ -1154,7 +1157,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
       // from high on one side, through the arm, to low on the other, the blade turning through about 150 degrees
       const u = smooth((t - FN.swingT) / 0.34), sd = FN.swingSide || 1;
       swF2.set(swB.x - ctx.camPos.x, 0, swB.z - ctx.camPos.z).normalize(); swR2.set(-swF2.z, 0, swF2.x).multiplyScalar(sd);
-      const a = 1.3 - u * 3.5;   // the blade's angle from the camera's right, in the image plane: up-right to down-left
+      // Gid, 1 Dec 2026: on a clock face round the bot as seen on screen, cut 1 sweeps up from 3 o'clock to 12, cut 2 from
+      // 9 to 12 (swR2 points to the screen's left for cut 2). a: the blade's angle from swR2, in the image plane
+      const a = -0.35 + u * 1.95;
       swH.copy(swB).addScaledVector(swR2, 1.2 * Math.cos(a)).addScaledVector(swUp, 0.2 + 0.9 * Math.sin(a)).addScaledVector(swF2, -0.6);
       swD.copy(swR2).multiplyScalar(Math.cos(a)).addScaledVector(swUp, Math.sin(a)).addScaledVector(swF2, 0.25).normalize(); snap = true;
       if (t - FN.swingT > 0.7) FN.sw = 'guard';
@@ -1262,20 +1267,27 @@ SuperModels.compiler = function (THREE, K, ctx) {
       }
     }
     // the beam: sparks off the blade where it splits, the halves raking the floor behind the bot
-    if (FN.beams) {
+    if (FN.beams && !FN.split && t - FN.fireT >= BEAM_RUN) {
+      // contact: the beam reaches the blade and splits round it
+      FN.split = true;
+      const side = k => (from, to) => { from.copy(FN.tip); splitEnd(k, to); };
+      FN.beams.push(K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.2, 60, { grow: 0.1, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.2, 60, { grow: 0.1, follow: side(-1) }));
+      K.fx.burst(FN.tip, 26, '#ff4d5e', { speed: 18, g: 4, life: 0.4, size: 0.22 }); flashAt(FN.tip, 1.6, '#ff4d5e', 0.1); ctx.juice.shake(0.35);
+    }
+    if (FN.beams && FN.split) {
       const ph = t - FN.fireT;
-      if (Math.random() < dt * 60) { finEyeFront(v1); v2.copy(FN.tip).sub(v1).normalize(); K.fx.burst(FN.tip, 5, Math.random() < 0.5 ? '#ffffff' : '#ffb3b3', { speed: 16, g: 6, life: 0.35, size: 0.26, dir: v2, dirK: 1.1 }); }
-      if (Math.random() < dt * 20) flashAt(FN.tip, 2.2 + Math.random() * 1.2, '#ff9aa5', 0.07);
+      if (Math.random() < dt * 60) { finEyeFront(v1); v2.copy(FN.tip).sub(v1).normalize(); K.fx.burst(FN.tip, 3, Math.random() < 0.3 ? '#ffd0d0' : '#ff4d5e', { speed: 16, g: 6, life: 0.3, size: 0.2, dir: v2, dirK: 1.1 }); }
+      if (Math.random() < dt * 8) flashAt(FN.tip, 1.0 + Math.random() * 0.5, '#ff4d5e', 0.06);
       for (const k of [-1, 1]) { splitEnd(k, v3); if (v3.y < 0.6 && Math.random() < dt * 20) { K.fx.burst(v3.setY(0.3), 6, '#ff9a8a', { speed: 9, up: 1.5, g: 10, life: 0.5, size: 0.3, floor: 0.05 }); } }
-      K.fx.light(FN.tip, '#ff6b78', 22, 10, 16);
+      K.fx.light(FN.tip, '#ff2a3c', 8, 10, 10);
       if (Math.random() < dt * 8) ctx.juice.shake(ph < 0.2 ? 0.25 : 0.1);
     }
     // the cracks run out, and light leaks out of them
     if (FN.crackTo > 0) {
       FN.crackR += (FN.crackTo - FN.crackR) * Math.min(1, dt * (FN.breakT > 0 ? 1.6 : 1.2));
       FT.crack.visible = true; const U = FT.crack.material.uniforms;
-      U.uR.value = FN.crackR; U.uT.value = t; U.uC.value.copy(ctx.pal.a).lerp(C('#7ff0ff'), 0.5); U.uK.value = 0.9 + (FN.breakT > 0 ? 0.5 : 0) + (FN.killT > 0 ? 0.4 : 0);
-      if (FN.poseT > 0 && t - FN.rayT > (FN.breakT > 0 ? 0.12 : 0.35) && FT.rayL.length < 28) {
+      U.uR.value = FN.crackR; U.uT.value = t; U.uC.value.copy(ctx.pal.a).lerp(C('#7ff0ff'), 0.5); U.uK.value = (0.8 + (FN.breakT > 0 ? 0.25 : 0)) * (FN.killT > 0 ? Math.max(0, 1 - (t - FN.killT) * 0.7) : 1);
+      if (FN.poseT > 0 && t - FN.rayT > (FN.breakT > 0 ? 0.3 : 0.5) && FT.rayL.length < 28) {
         FN.rayT = t;
         // a leak at a random point a crack has reached
         const x = rnd(-12, 12), y = rnd(3, 20);
@@ -1389,6 +1401,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
       len: 12.8,
       // the frame flashes at most this much, tinted, and not at all with Reduce flashing (sb-scene.js)
       flash: { cap: 0.3, calm: 0, color: '#ffb070' },
+      // the victory shot follows the bot as it flies to its spot (the stock one waits at the spot and lost it, 1 Dec 2026)
+      party: 'cxParty',
       beats: [
         { at: 0.0, name: 'summon', music: 'cue', slow: [0.7, 1.0], cam: 'cxSummon', sfx: 'cxSummon', bot: { move: 'rise', len: 0.9 } },
         { at: 1.05, name: 'dashL', cam: 'cxCut1', bot: { move: 'dash', to: pt(out => out.copy(arms[0].elbow).add(v4.set(3.2, -1.5, 3.5))), len: 0.35, stand: 1.2 } },
@@ -1397,12 +1411,14 @@ SuperModels.compiler = function (THREE, K, ctx) {
         { at: 2.5, name: 'cutR', sfx: 'cxSlice2', stop: 70, shake: 0.55, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => out.copy(arms[1].shW).add(v4.set(0.6, -0.4, 1.8))), end: pt(out => out.copy(arms[1].shW).add(v4.set(5, 3, 4))), len: 0.3 } },
         { at: 3.1, name: 'land', cam: 'cxCharge', bot: { move: 'land', to: pt(out => out.copy(LAND)), len: 0.45 } },
         { at: 3.35, name: 'charge', sfx: 'cxCharge', bot: { move: 'turn', len: 0.4 } },
-        { at: 4.95, name: 'fire', cam: 'cxFire', sfx: 'cxBeam', shake: 0.5, flash: 0.25, flashC: '#ff4d5e' },
-        { at: 5.4, name: 'leap', cam: 'cxLeap', sfx: 'cxSplit', slow: [0.5, 1.1], bot: { move: 'dash', to: pt(out => finEyeFront(out)), len: 1.05, stand: 6.4 } },
-        { at: 6.45, name: 'stab', cam: 'cxStab', sfx: 'cxStab', stop: 200, flash: 0.35, flashC: '#3ee6ff', shake: 0.9, cutin: { ms: 320, color: '#5fd8ff', soft: true }, slow: [0.3, 0.75] },
+        { at: 4.95, name: 'fire', cam: 'cxFire', sfx: 'cxBeam', shake: 0.3, flash: 0.2, flashC: '#ff4d5e', slow: [0.35, 1.25] },
+        { at: 5.4, name: 'leap', cam: 'cxLeap', sfx: 'cxSplit', slow: [0.55, 0.7], bot: { move: 'dash', to: pt(out => finEyeFront(out).lerp(ctx.artAim(v4), 0.5)), len: 0.75, stand: 0.5 } },
+        // the lunge (Gid: the stab was too slow): a fast thrust, a hit-stop of three frames, then it eases out
+        { at: 6.22, name: 'lunge', bot: { move: 'dash', to: pt(out => finEyeFront(out)), len: 0.2, stand: 6.4 } },
+        { at: 6.45, name: 'stab', cam: 'cxStab', sfx: 'cxStab', stop: 100, flash: 0.35, flashC: '#3ee6ff', shake: 0.9, cutin: { ms: 100, color: '#5fd8ff', soft: true }, slow: [0.55, 0.5] },
         { at: 7.2, name: 'drop', cam: 'cxPose', bot: { move: 'land', to: pt(out => out.copy(POSE)), len: 0.75, face: 'cam', yawOff: -0.4 } },
         { at: 7.95, name: 'pose' },
-        { at: 9.45, name: 'breakup', cam: 'cxBreak' },
+        { at: 9.45, name: 'breakup', cam: 'cxBreak', bloom: 0.35 },
         { at: 11.45, name: 'detonate', kill: true, sfx: 'cxBoom', cam: 'cxBoom', stop: 150, flash: 0.4, flashC: '#ff8a3d', shake: 1 },
       ],
       shots: {
@@ -1427,10 +1443,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
           out.look.copy(v4).lerp(c.bot, 0.5); out.pos.copy(out.look).addScaledVector(fr3, 13 - c.e * 0.8).addScaledVector(FB2, -2).add(v5.set(0, -1.2, 0)); } },
         // the pose (Gid, 30 Nov 2026: the bot sat low in the corner, cut off): a low hero shot, the whole bot in the left
         // third facing the camera, the cracking machine behind it from the floor to the eye, clear of the chat on the right
-        cxPose: { fov: 46, pose: (c, out) => { out.pos.set(POSE.x + 4.5 - c.e * 0.2, 2.0 + c.e * 0.05, POSE.z + 14 - c.e * 0.5); out.look.set(POSE.x + 1.0, 5.6, POSE.z - 6); } },
+        // Gid, 1 Dec 2026: in front of the bot as it lands, then round to a side-oblique view as the blade flicks, so the arc reads
+        cxPose: { fov: 46, pose: (c, out) => { const a = 0.31 - 0.95 * smooth((c.e - 0.6) / 0.7), r = 14.6 - c.e * 0.3;
+          out.pos.set(POSE.x + Math.sin(a) * r, 2.0 + c.e * 0.05, POSE.z + Math.cos(a) * r); out.look.set(POSE.x + 1.0 - (0.31 - a) * 2.5, 5.6, POSE.z - 6); } },
         // the break-up: a wide, clear view of the whole machine coming apart, the bot small in the foreground
         cxBreak: { fov: 48, pose: (c, out) => { out.pos.set(T.x + 9 - c.e * 0.8, 6.5 + c.e * 0.3, T.z + 58 - c.e * 1.2); out.look.set(T.x + 1, 11.5, T.z); } },
         // the explosion: wide and low, the bot in silhouette in front of it
+        cxParty: { fov: 46, pose: (c, out) => { const p = c.x || c.bot; out.look.copy(c.bot).lerp(p, 0.5); out.look.y -= 1.2; out.pos.copy(out.look).add(v5.set(2, 0.6, 13.5 - Math.min(1.2, c.e * 0.5))); } },
         cxBoom: { fov: 54, pose: (c, out) => { out.pos.set(T.x + 10 - c.e * 0.6, 4.2 + c.e * 0.3, T.z + 60 + c.e * 1.2); out.look.set(T.x + 1, 11, T.z); } },
       },
     };
@@ -2124,6 +2143,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     chF.set(f.x, 3, f.z);
     out.look.copy(chB).lerp(chF, 0.25); out.look.y = 3;
   }
+  const SB1 = new V(), SB2 = new V(), SB3 = new V();
   const shots = {
     // the tube slam (30 Nov 2026, Gid: "the tubes and the bot are small and dark at that distance, the slams barely
     // register"): low on the floor looking up at the tower as its eye charges and the first hatches open, then a hard cut to a chase that rides with Art's
@@ -2137,6 +2157,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
     // the wall trap: low behind and left of the cage, so the cage sits right of the screen (the code panel never covers
     // it) and the tower's top stays under the HP bars
     trap: { pri: 3, duringThreat: true, anySide: true, len: 5, fov: 52, pose: (c, out) => { const x = WL.x || art.x, z = WL.z || art.z; out.pos.set(x - 9 + c.u * 1.2, 7, z + 18 - c.u * 2); out.look.set(x - 1.5, 6, z - 8); } },
+    // the stagger (1 Dec 2026: the stock close-up on the boss lost Art's bot for about a second): low behind and right of
+    // the bot, looking up past it at the tower as it buckles, in slow motion; then the wide with both in it
+    stagger: { pri: 4, free: true, parts: [
+      { len: 0.9, cut: 1, slow: 0.45, fov: 48, pose: (c, out) => { ctx.bot.at(SB1); SB2.set(SB1.x - T.x, 0, SB1.z - T.z).normalize();
+        out.pos.copy(SB1).addScaledVector(SB2, 9 - c.u * 1.2).add(SB3.set(-SB2.z * 3, 0, SB2.x * 3)); out.pos.y = Math.max(1.4, SB1.y - 0.6); out.look.copy(SB1).lerp(SB3.set(T.x, 12, T.z), 0.6); } },
+      { len: 0.9, cut: 1, fov: 50, pose: (c, out) => { out.look.set(T.x + 2, 10, T.z + 4); out.pos.set(T.x + 9 - c.u * 2, 11, T.z + 44 - c.u * 1.5); } },
+    ] },
     // boot: a low close-up as the screen and the eye come on, then a crane down the tower to the game shot
     intro: { pri: 4, free: true, parts: [
       { len: 1.5, cut: 1, fov: 30, pose: (c, out) => { const e = E(); out.look.set(e.x, e.y - 2.5 - c.u * 1.5, e.z); out.pos.set(e.x - 6 + c.u * 3, e.y - 6.5, e.z + 15 - c.u * 2); } },

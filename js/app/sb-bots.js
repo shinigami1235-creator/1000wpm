@@ -629,7 +629,7 @@ window.SuperBots = (() => {
       else if (face === 'to' && fin.mv && fin.mv.to) { yawTo = Math.atan2(fin.mv.to.x - M.p.x, fin.mv.to.z - M.p.z); turnK = 10; }
       else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
       else if (face === 'turn') turnK = 4;
-      else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z) + ((fin && fin.mv && fin.mv.yawOff) || 0); turnK = fin && fin.mv && fin.mv.face ? 7 : 4; }
+      else if (face === 'cam' && o.camPos) { const mv = fin && fin.mv; if (mv && mv.face && !mv.camAt && t - mv.t0 > 0.1) mv.camAt = o.camPos().clone(); const cp = (mv && mv.face && mv.camAt) || o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z) + ((fin && fin.mv && fin.mv.yawOff) || 0); turnK = fin && fin.mv && fin.mv.face ? 7 : 4; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);
       if (bot) { bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw; bot.update(dt); }

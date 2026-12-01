@@ -47,7 +47,7 @@
 //     site's Reduce flashing on (calm, default 0); a boss that leaves it out flashes as before. The flash is tinted
 //     (script.flash.color) instead of white. Viewers' items are off the stage for the whole finisher (sb-support.js
 //     hide, sb-bots.js finisher): their effects, bots, drops and the crowd.
-//     A beat's flashC tints the flash from that beat on.
+//     A beat's flashC tints the flash from that beat on; its bloom (0 to 1) scales the bloom from that beat on.
 //     The last beat is followed by the celebration: Art's bot's victory pose, a burst of light and confetti, the boss's
 //     name stamped DEFEATED. sc.finisher() -> { on, t, len, done } (done: a promise the page waits on before the
 //     summary); sc.skip() jumps to the celebration (the page allows it once the streamer has seen this boss's finisher).
@@ -862,7 +862,7 @@ window.SuperScene = (() => {
     }
 
     // ---------- the finisher (29 Nov 2026), the interface is at the top of this file ----------
-    let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {};
+    let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {}, finBloomK = 1;
     const CEL = 2.3;   // the celebration, before the page shows the summary
     const finCtx = { bot: new V(), focus: new V(), at: (k, out) => worldOf(k, out), sub: k => (model && model.subj ? model.subj()[k] : null) };
     const cutEl = document.createElement('div'); cutEl.className = 'sb-cutin'; cutEl.hidden = true; cutEl.setAttribute('aria-hidden', 'true');
@@ -923,6 +923,7 @@ window.SuperScene = (() => {
       if (model) model.event('finisherBeat', { beat: b.name, i, at: b.at, len: fin.len, skip: !!quiet }, t);
       if (b.bot && bots && !quiet) bots.finMove({ ...b.bot, to: pt(b.bot.to), end: pt(b.bot.end) });
       if (b.flashC && !quiet) post.uniforms.uFlashC.value.set(b.flashC);
+      if (b.bloom != null) finBloomK = b.bloom;   // a beat may turn the bloom down (the Compiler's crisp ending)
       if (b.kill) finKill(t);
       if (quiet) return;
       if (b.cam && cam.cut(b.cam, b.camX)) fin.camOn = true;
@@ -940,7 +941,7 @@ window.SuperScene = (() => {
       const f = model && model.focus ? model.focus : anchors.core;
       const spot = new V(f.x * 0.3 + (model && model.botLane ? (model.botLane[0] + model.botLane[1]) / 2 : 0), 3.6, Math.max(f.z + 17, 11));
       if (bots) bots.finMove({ move: 'victory', to: spot, len: 1.1 });
-      if (cam.cut('finParty', spot)) fin.camOn = true;
+      if (cam.cut(fin.sc.party || 'finParty', spot)) fin.camOn = true;   // script.party: a boss's own victory shot
       finSlowK = 1;
       if (!fin.end) music('victory');
       mctx.sfx('cheer');
@@ -973,7 +974,7 @@ window.SuperScene = (() => {
       return true;
     }
     function finClear() {
-      fin = null; finSlowK = 1;
+      fin = null; finSlowK = 1; finBloomK = 1;
       sup.hide(false); post.uniforms.uFlashC.value.set('#ffffff');
       if (bots) bots.finisher(false);
       host.classList.remove('fin-on');
@@ -1038,7 +1039,7 @@ window.SuperScene = (() => {
       floorMat.uniforms.uTime.value = t; floorMat.uniforms.uA.value.copy(pal.a); floorMat.uniforms.uB.value.copy(pal.b); floorMat.uniforms.uBg.value.copy(pal.bg);
       floorMat.uniforms.uPulse.value = Math.max(0, floorMat.uniforms.uPulse.value - dt * 2);
       blockMat.uniforms.uTime.value = t; blockMat.uniforms.uFog.value.copy(pal.bg);
-      bloom.strength = pal.bloom + (enraged ? 0.12 : 0) + flashAmt * (fin && fin.cap < 1 ? 0.25 : 0.4);
+      bloom.strength = (pal.bloom + (enraged ? 0.12 : 0) + flashAmt * (fin && fin.cap < 1 ? 0.25 : 0.4)) * (fin ? finBloomK : 1);
       hitGlow = Math.max(0, hitGlow - rdt * 4);
       blockMat.uniforms.uHit.value = hitGlow;
       recoil = Math.max(0, recoil - dt * 3);
