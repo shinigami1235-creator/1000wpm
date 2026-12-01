@@ -199,7 +199,11 @@ window.TermScene = (() => {
       trimLog();
     }
     // only whole lines: the oldest go once the panel is full, so no line is ever cut in half
-    function trimLog() { while (n.log.children.length > 1 && n.log.scrollHeight > n.log.clientHeight + 1) n.log.firstElementChild.remove(); }
+    function trimLog() {
+      const li = n.log.lastElementChild; if (!li) return;
+      const fit = Math.max(1, Math.floor(n.log.clientHeight / Math.max(1, li.offsetHeight)));
+      while (n.log.children.length > fit) n.log.firstElementChild.remove();
+    }
     const TAG = { alert: ['WARN', 'warn'], you: ['OK', 'ok'], mile: ['COMBO', 'combo'], shield: ['OK', 'ok'], add: ['OK', ''], '': ['INFO', ''] };
     // boss.js's raid feed, newest first: anything new goes into the log
     function pullFeed(p) {
@@ -309,8 +313,7 @@ window.TermScene = (() => {
       if (key !== idKey) { idKey = key; n.name.textContent = snake(p.name); n.meta.innerHTML = meta; }
       n.hpp.textContent = (f > 0 && f < 0.01 ? (100 * f).toFixed(2) : (100 * f).toFixed(1)) + '%';
       n.hpbar.style.width = (100 * f).toFixed(2) + '%';
-      const sh = st.shield ? ` <span class="cy">FIREWALL ${fmt(st.shield.hp)}/${fmt(st.shield.max)}</span>` : '';
-      const hpn = `${fmt(Math.ceil(st.hp))} / ${fmt(st.maxHp)} HP${sh}`;
+      const hpn = `${fmt(Math.ceil(st.hp))} / ${fmt(st.maxHp)} HP`;
       if (n.hpn._h !== hpn) { n.hpn._h = hpn; n.hpn.innerHTML = hpn; }
       const T = p.team || { fw: 0 }, fw = Math.max(0, Math.min(100, T.fw || 0));
       n.fwp.textContent = Math.round(fw) + '%';
@@ -359,7 +362,7 @@ window.TermScene = (() => {
       const you = p.squad && p.squad.find(m => m.you);
       const rows = [
         ['WPM', `${p.wpm}`, Math.min(1, p.wpm / 200)],
-        ['ACC', `${p.acc}%`, p.acc / 100],
+        ['ACC', `${Math.min(100, p.acc)}%`, Math.min(100, p.acc) / 100],
         ['INTEG', you ? `${you.hp}` : '-', you ? you.hp / you.max : 0],
         ['BATT', p.bat == null ? 'n/a' : `${p.bat}%`, p.bat == null ? 0 : p.bat / 100],
       ];
@@ -388,6 +391,7 @@ window.TermScene = (() => {
         for (const [id, e] of evs) if (p.now > (e.end || e.hit || 0) + 4000) evs.delete(id);
       }
       paintNet();
+      trimLog();
       if (!paused) paintArt(t);
       if (opts.onFrame) try { opts.onFrame(); } catch (e) {}
     }
