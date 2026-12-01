@@ -440,6 +440,8 @@ window.CineScore = (() => {
       I.brass(t + 10.5, 1.4, ['C1', 'C2', 'G2', 'C3'], { vol: 0.2, open: 2600, rise: 0.06 });
       I.drum(t + 10.5, { vol: 0.8, f0: 85, f1: 30, decay: 1.8 });
       I.rumble(t + 10.6, 3.9, { vol: 0.22, cut: 240, attack: 0.3, release: 2.0 });
+      // the energy dome swelling through everything: a rising hum and an electric crackle
+      I.swell(t + 10.5, 0.9, { vol: 0.14, to: 5000 }); I.grit(t + 10.5, 1.4, 'E1', { vol: 0.06, attack: 0.5, release: 0.6, cut: 500, cutTo: 1400, drive: 4 }); I.glitch(t + 10.6, 0.7, { vol: 0.04 });
       I.sub(t + 10.5, 3.6, { f0: 34, f1: 28, vol: 0.4, attack: 0.15, release: 2.2, pulse: 2.2, depth: 0.3 });
       I.boom(t + 10.5, { vol: 0.45, len: 1.0, f0: 200, f1: 60, bright: 5000 });
       I.crackle(t + 10.55, 1.6, { rate: 30, vol: 0.1 });
