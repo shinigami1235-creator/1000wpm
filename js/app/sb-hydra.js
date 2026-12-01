@@ -551,13 +551,22 @@ SuperModels.hydra = function (THREE, K, ctx) {
       // the blast, side on to the beam from the front of the arena: the bot at one edge of the frame, the far head at the
       // other, the beam a line across between them (seen along its length it was a white-out). It drifts in on the head
       hyBlast: { fov: 40, omega: 3, pose: (c, out) => {
-        H2.copy(DEF[far].rest);
-        D2.copy(H2).sub(c.bot).setY(0).normalize(); R2.set(-D2.z, 0, D2.x); if (R2.x * side > 0) R2.negate();
-        const k = Math.min(1, c.e * 0.5);
-        out.pos.copy(c.bot).addScaledVector(D2, -15 + k * 3).addScaledVector(R2, -4); out.pos.y = c.bot.y + 1.0;
-        // the look follows the head as it flies off
+        // truly side on (v4 review: from behind the bot the beam was hidden behind it and the head sat on the beam's line):
+        // the camera faces the middle of the beam from the front of the arena, far enough back to hold the bot on the left
+        // and the head right of centre, clear of the chat, so the beam crosses the frame and its head can be followed in.
+        // The pick is made once, so the shot can't flip sides
         P2.copy(st[far].up ? st[far].pos : st[far].fallP);
-        out.look.copy(c.bot).lerp(P2, 0.72); out.look.addScaledVector(R2, -1.6); out.look.y = P2.y + 0.6; } },
+        if (!fin.blastCam) {
+          H2.copy(st[far].pos); const L = Math.max(8, H2.distanceTo(c.bot));
+          D2.copy(H2).sub(c.bot).setY(0).normalize(); R2.set(-D2.z, 0, D2.x); if (R2.z < 0) R2.negate();
+          // the head must be on the screen's right: looking along -R2, the right is (R2.z, 0, -R2.x)
+          const head = (H2.x - c.bot.x) * R2.z - (H2.z - c.bot.z) * R2.x;
+          if (head < 0) R2.negate();
+          fin.blastCam = { R: R2.clone(), L, mid: c.bot.clone().lerp(H2, 0.55) };
+        }
+        const B = fin.blastCam, k = Math.min(1, c.e * 0.25);
+        out.look.copy(B.mid); out.look.y = (c.bot.y + P2.y) * 0.5 + 0.4;
+        out.pos.copy(B.mid).addScaledVector(B.R, B.L * (1.75 - k * 0.2)); out.pos.y = out.look.y - 0.6; } },
       // the tackle: low from the near side, the bot driving into the head
       hyTackle: { fov: 46, omega: 4, pose: (c, out) => { P2.copy(DEF[near].rest); out.pos.set(P2.x + side * 9, P2.y - 3, P2.z + 17); out.look.copy(c.bot).lerp(st[near].pos, 0.5); } },
       // the blade: close on the bot's right side, so the blade grows out of its fist toward Root
