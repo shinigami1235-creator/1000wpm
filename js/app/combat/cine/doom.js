@@ -292,21 +292,21 @@
         // ---------- the pull ----------
         const pull = k(t, 8.0, 9.0) * (1 - k(t, 14.2, 14.4));
         kit.attract.on = t > 7.8 && t < IN0; kit.attract.at.copy(HOLE);
-        kit.attract.k = 50 * pull; kit.attract.swirl = 5 * pull; kit.attract.kill = r * 1.1 + 0.4;
+        kit.attract.k = 28 * pull; kit.attract.swirl = 3 * pull; kit.attract.kill = r * 1.1 + 0.4;
         if (pull > 0.02 && dt > 0) {
-          const n = Math.ceil(22 * pull * (kit.quality() < 0.7 ? 0.5 : 1));
+          const n = Math.ceil(7 * pull * (kit.quality() < 0.7 ? 0.5 : 1));
           for (let i = 0; i < n; i++) {
             const a = Math.random() * Math.PI * 2, rr = 6 + Math.random() * 26;
             v1.set(Math.cos(a) * rr, 0.3 + Math.random() * 3, -D * 0.5 + Math.sin(a) * rr);
-            if (i % 3 === 0) kit.spawn('dust', v1, v2.set(0, 2, 0), Math.random() < 0.5 ? '#1c1418' : '#3a2025', 0.25 + Math.random() * 0.4, 3, { pull: 1, a: 0.85 });
-            else if (i % 3 === 1) kit.line(v1, v2.set(0, 4, 0), Math.random() < 0.3 ? HOT : '#ff6f78', 0.06, 0.04 + Math.random() * 0.05, 2.5, { pull: 1, a: 0.6 });
-            else kit.spawn('glow', v1, v2.set(0, 3, 0), RED, 0.12 + Math.random() * 0.15, 2.5, { pull: 1, a: 0.8 });
+            if (i % 3 === 0) kit.spawn('dust', v1, v2.set(0, 1.5, 0), Math.random() < 0.5 ? '#1c1418' : '#3a2025', 0.5 + Math.random() * 0.5, 3, { pull: 1, a: 0.7, fadeIn: 0.3 });
+            else if (i % 3 === 1) kit.line(v1, v2.set(0, 3, 0), Math.random() < 0.3 ? HOT : '#ff6f78', 0.12, 0.08, 2.5, { pull: 1, a: 0.45 });
+            else kit.spawn('glow', v1, v2.set(0, 2, 0), RED, 0.3 + Math.random() * 0.25, 2.5, { pull: 1, a: 0.55, fadeIn: 0.3 });
           }
-          if (Math.random() < pull * 0.35) { const a = Math.random() * 6.28, rr = 4 + Math.random() * 12; const d = kit.rock(v1.set(Math.cos(a) * rr, 0.5, -D * 0.6 + Math.sin(a) * rr), v2.set(0, 6, 0), 0.25 + Math.random() * 0.5, 4, 0.2); d.pullTo = HOLE; d.pullK = 140; }
+          if (Math.random() < pull * 0.15) { const a = Math.random() * 6.28, rr = 4 + Math.random() * 12; const d = kit.rock(v1.set(Math.cos(a) * rr, 0.5, -D * 0.6 + Math.sin(a) * rr), v2.set(0, 6, 0), 0.25 + Math.random() * 0.5, 4, 0.2); d.pullTo = HOLE; d.pullK = 140; }
         }
         // inside: red streaks wheeling round past the camera
-        if (inside && dt > 0) for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, rr = 12 + Math.random() * 22; v1.copy(INSIDE).add(v2.set(Math.cos(a) * rr, Math.sin(a) * rr, (Math.random() - 0.5) * 30)); kit.line(v1, v2.set(-Math.sin(a), Math.cos(a), -0.6).multiplyScalar(18 + Math.random() * 10), Math.random() < 0.3 ? HOT : RED, 0.12, 0.06, 0.5, { a: 0.7 }); }
-        S.shake(pull * 0.35 + (t > 11.6 && t < IN0 ? 0.2 : 0) + (inside ? 0.15 : 0));
+        if (inside && dt > 0) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, rr = 12 + Math.random() * 22; v1.copy(INSIDE).add(v2.set(Math.cos(a) * rr, Math.sin(a) * rr, (Math.random() - 0.5) * 30)); kit.line(v1, v2.set(-Math.sin(a), Math.cos(a), -0.6).multiplyScalar(9 + Math.random() * 5), Math.random() < 0.3 ? HOT : RED, 0.25, 0.1, 1.0, { a: 0.5 }); }
+        S.shake(pull * 0.2 + (t > 11.6 && t < IN0 ? 0.12 : 0) + (inside ? 0.08 : 0));
 
         // ---------- the caster: content, unbothered ----------
         if (cg) {
@@ -391,7 +391,7 @@
           }
         }
         // the drain: streams of red from the boss into the hole
-        if (t > 11.6 && t < 14.3 && dt > 0 && bg) for (let i = 0; i < 5; i++) { v1.copy(bg.position).add(v2.set((Math.random() - 0.5) * 6, F.core.y * 0.5 * bg.scale.y / Math.max(0.01, bossS.y) + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4)); kit.line(v1, v2.subVectors(HOLE_F, v1).multiplyScalar(1.6), Math.random() < 0.3 ? HOT : RED, 0.2, 0.08, 0.5, { a: 0.8 }); }
+        if (t > 11.6 && t < 14.3 && dt > 0 && bg) for (let i = 0; i < 2; i++) { v1.copy(bg.position).add(v2.set((Math.random() - 0.5) * 6, F.core.y * 0.5 * bg.scale.y / Math.max(0.01, bossS.y) + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4)); kit.line(v1, v2.subVectors(HOLE_F, v1).multiplyScalar(1.1), Math.random() < 0.3 ? HOT : RED, 0.3, 0.14, 0.8, { a: 0.6 }); }
 
         // ---------- the collapse, the twinkle, the explosion ----------
         if (t > IN1 && t < PT && dt > 0) for (let i = 0; i < 6; i++) { v1.copy(HOLE_F).add(v2.randomDirection().multiplyScalar(R * 2.5)); kit.line(v1, v3.subVectors(HOLE_F, v1).multiplyScalar(4), HOT, 0.1, 0.05, 0.25, { a: 0.8 }); }
