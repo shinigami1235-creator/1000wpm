@@ -1103,14 +1103,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         K.fx.burst(q[i], 22 + Math.round(18 * k), i % 2 ? '#ff8a3d' : '#ffd84a', { speed: 9 + 5 * k, g: 4, life: 0.8, size: 0.4 + 0.2 * k });
         K.fx.burst(q[i], 12, '#3ee6ff', { speed: 12, g: 4, life: 0.6, size: 0.26 });
         debris(q[i], 6, { speed: 7 });
-        if (i % 3 === 0) { K.fx.shock(q[i], C('#ff8a3d', 0.7), 0.5, 5 + 3 * k, 0.5, { flat: false, face: ctx.camPos, w: 0.15 }); K.fx.light(q[i], '#ff8a3d', 30 + 20 * k, 4); sfx('levBlast', k); ctx.juice.shake(0.15 + 0.2 * k); }
+        if (i % 3 === 0) { K.fx.shock(q[i], C('#ff8a3d', 0.6), 0.5, 5 + 3 * k, 0.5, { flat: false, face: ctx.camPos, w: 0.12 }); K.fx.light(q[i], '#ff8a3d', 18 + 12 * k, 4); sfx('levBlast', k); ctx.juice.shake(0.15 + 0.2 * k); }
         if (q[i].y < 2) ripple(q[i], 4, 1);
       }
     }
     if (e >= FT.kill && !fin.headGone) {
       fin.headGone = true; v1.copy(headPos);
-      K.fx.burst(v1, 90, '#3ee6ff', { speed: 16, g: 3, life: 1.0, size: 0.45 }); K.fx.burst(v1, 60, '#ffd84a', { speed: 12, g: 4, life: 1.1, size: 0.4 }); K.fx.burst(v1, 36, '#ff4da6', { speed: 14, g: 4, life: 0.8, size: 0.32 });
-      K.fx.shock(v1, C('#3ee6ff', 0.8), 0.8, 14, 0.8, { flat: false, face: ctx.camPos, w: 0.18 }); K.fx.light(v1, '#3ee6ff', 70, 2); debris(v1, 70, { speed: 13 });
+      K.fx.burst(v1, 55, '#3ee6ff', { speed: 16, g: 3, life: 0.9, size: 0.38 }); K.fx.burst(v1, 36, '#ffd84a', { speed: 12, g: 4, life: 1.0, size: 0.34 }); K.fx.burst(v1, 22, '#ff4da6', { speed: 14, g: 4, life: 0.7, size: 0.28 });
+      K.fx.shock(v1, C('#3ee6ff', 0.7), 0.8, 14, 0.8, { flat: false, face: ctx.camPos, w: 0.14 }); K.fx.light(v1, '#3ee6ff', 40, 2); debris(v1, 45, { speed: 13 });
       for (let i = 1; i < SEG; i++) finGone[i] = 1;
       if (headPos.y < 3) burstWater(v1.clone().setY(0), true, t);
     }
