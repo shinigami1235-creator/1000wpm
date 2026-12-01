@@ -8,6 +8,9 @@
 .rv-q { left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
 .rv-q > svg { display: block; }
 .rv-glass { display: block; pointer-events: none; }
+/* the window: the view's layers move in a clipped box, under the window's bars cut from the picture */
+.rv-view { overflow: hidden; clip-path: inset(1px); pointer-events: none; will-change: transform; }   /* its own layer: without it the moving layers repaint the room every frame */
+.rv-view > .rv-glass { position: absolute; }
 /* everything that moves gets its own layer, so a frame repaints it alone and not the whole room */
 .rv-glass, .rv-holo, .rv-holo > *, .rv-prop.walker, .rv-prop.swarm, .rv-prop.lava, .rv-prop.hover, .rv-prop.pet, .rv-prop.plasma, .rv-tint.rainbow, .rv-dark, .rv-core { will-change: transform; }
 .rv-spill, .rv-glow, .rv-halo { pointer-events: none; }
@@ -92,7 +95,9 @@
 .rv-roam .rv-prop { position: absolute; left: 0; top: 0; width: max-content; animation: rv-hover 3.2s ease-in-out infinite; }
 .rv-roam .rv-prop::after { display: none; }
 .rv-roam .rv-prop img { position: relative; filter: brightness(calc(var(--dim) * 1.12)) saturate(.95) drop-shadow(0 4px 6px rgba(0,0,0,.55)) var(--mf); }
-.rv-roam .blink { position: absolute; left: 0; top: 0; opacity: 0; animation: rv-blinkf 4.3s steps(1) infinite; }
+/* the blink frame lies exactly over the bot (it needs the img in its selector: the rule above
+   would put it back in the flow, a second bot flickering below the first) */
+.rv-roam .rv-prop img.blink { position: absolute; left: 0; top: 0; opacity: 0; animation: rv-blinkf 4.3s steps(1) infinite; }
 @keyframes rv-blinkf { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } 98% { opacity: 0; } }
 /* the koi: a hologram, faces the way it swims */
 .rv-roam.fish { animation-duration: 16s; animation-timing-function: ease-in-out; }

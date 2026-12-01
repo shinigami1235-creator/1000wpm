@@ -231,6 +231,8 @@
   }
 
   // ---------------------------------------------------------------- the scenes
+  // the neon view's aviation lights and signs, from tools/room-views-blender.py (written by tools/room-views-marks.py)
+  const NEON_MARKS = [[0.8935,0.1008,424,'a','aviation'],[0.9254,0.1267,450,'a','aviation'],[0.7894,0.5984,976,'a','aviation'],[0.6863,0.5869,998,'a','aviation'],[0.7843,0.597,1003,'a','aviation'],[0.6836,0.5862,1018,'a','aviation'],[0.6548,0.5308,1058,'a','aviation'],[0.6535,0.5311,1079,'a','aviation'],[0.8557,0.5446,1123,'a','aviation'],[0.5369,0.5135,1129,'a','aviation'],[0.5058,0.5922,1130,'a','aviation'],[0.7598,0.5194,1130,'a','aviation'],[0.8715,0.5329,1136,'a','aviation'],[0.5121,0.5916,1146,'a','aviation'],[0.7564,0.5198,1146,'a','aviation'],[0.781,0.5029,1155,'a','aviation'],[0.568,0.4782,1165,'a','aviation'],[0.932,0.553,1170,'a','aviation'],[0.4942,0.5164,1188,'a','aviation'],[0.9261,0.5529,1190,'a','aviation'],[0.5129,0.4689,1202,'a','aviation'],[0.6442,0.4489,1202,'a','aviation'],[0.9811,0.593,1207,'a','aviation'],[0.7657,0.5269,1212,'a','aviation'],[0.8555,0.4896,1213,'a','aviation'],[0.8708,0.5203,1223,'a','aviation'],[0.9741,0.5922,1229,'a','aviation'],[0.534,0.4906,1230,'a','aviation'],[0.8975,0.465,1230,'a','aviation'],[0.5802,0.5619,1233,'a','aviation'],[0.6426,0.4515,1234,'a','aviation'],[0.5504,0.5176,1235,'a','aviation'],[0.7656,0.5273,1237,'a','aviation'],[0.5987,0.5693,1241,'a','aviation'],[0.5531,0.5179,1246,'a','aviation'],[0.5802,0.5617,1252,'a','aviation'],[0.9316,0.5131,1256,'a','aviation'],[0.3161,0.5663,1265,'a','aviation'],[0.5386,0.5866,1265,'a','aviation'],[0.5959,0.5689,1267,'a','aviation'],[0.9172,0.5598,1274,'a','aviation'],[0.3353,0.5716,1277,'a','aviation'],[0.4189,0.4904,1277,'a','aviation'],[0.4349,0.5154,1277,'a','aviation'],[0.5426,0.5862,1277,'a','aviation'],[0.6284,0.5384,1278,'a','aviation'],[0.7138,0.468,1279,'a','aviation'],[0.9168,0.5597,1283,'a','aviation'],[0.3202,0.5661,1285,'a','aviation'],[0.7163,0.4689,1294,'a','aviation'],[0.7295,0.4016,1295,'a','aviation'],[0.339,0.5713,1296,'a','aviation'],[0.665,0.558,1296,'a','aviation'],[0.874,0.5705,1298,'a','aviation'],[0.439,0.516,1300,'a','aviation'],[0.5596,0.4253,1308,'a','aviation'],[0.73,0.4031,1309,'a','aviation'],[0.7718,0.4925,1313,'a','aviation'],[0.9909,0.5627,1313,'a','aviation'],[0.668,0.5578,1315,'a','aviation'],[0.3814,0.5288,1317,'a','aviation'],[0.868,0.5701,1318,'a','aviation'],[0.4228,0.5838,1334,'a','aviation'],[0.5022,0.4965,1334,'a','aviation'],[0.7355,0.5726,1334,'a','aviation'],[0.9832,0.5625,1334,'a','aviation'],[0.6944,0.4251,1335,'a','aviation'],[0.4062,0.4937,1336,'a','aviation'],[0.7098,0.4905,1343,'a','aviation'],[0.4239,0.5833,1352,'a','aviation'],[0.737,0.5723,1353,'a','aviation'],[0.7501,0.5067,1359,'a','aviation'],[0.3531,0.5329,1364,'a','aviation'],[0.6544,0.3336,1370,'a','aviation'],[0.8382,0.4884,1370,'a','aviation'],[0.8635,0.5272,1373,'a','aviation'],[0.485,0.464,1379,'a','aviation'],[0.8509,0.5622,1387,'a','aviation'],[0.6858,0.5071,1394,'a','aviation'],[0.4345,0.5693,1398,'a','aviation'],[0.8512,0.5621,1403,'a','aviation'],[0.617,0.3761,1405,'a','aviation'],[0.6857,0.5075,1408,'a','aviation'],[0.4881,0.4658,1410,'a','aviation'],[0.8006,0.385,1410,'a','aviation'],[0.863,0.4907,1411,'a','aviation'],[0.4387,0.5691,1415,'a','aviation'],[0.5276,0.359,1417,'a','aviation'],[0.6323,0.3797,1422,'a','aviation'],[0.6198,0.3783,1423,'a','aviation'],[0.9619,0.6221,441,'s','n_mag'],[0.2851,0.817,474,'s','n_cyan'],[0.2837,0.7555,723,'s','n_teal'],[0.9076,0.722,815,'s','n_cyan'],[0.6103,0.728,816,'s','n_mag'],[0.4766,0.69,866,'s','n_mag'],[0.8277,0.688,932,'s','n_cyan'],[0.3487,0.7086,942,'s','n_mag'],[0.6228,0.671,1028,'s','n_mag'],[0.7075,0.6321,1031,'s','n_teal'],[0.2312,0.6789,1079,'s','n_mag2'],[0.1735,0.6839,1105,'s','n_mag2'],[0.9703,0.6563,1131,'s','n_teal'],[0.7446,0.6437,1175,'s','n_mag2'],[0.5204,0.5836,1180,'s','n_green'],[0.2758,0.6426,1185,'s','n_cyan'],[0.308,0.6806,1187,'s','n_green'],[0.7574,0.66,1213,'s','n_teal'],[0.8561,0.556,1223,'s','n_teal'],[0.8006,0.655,1228,'s','n_cyan'],[0.4585,0.6603,1234,'s','n_mag2'],[0.6643,0.6573,1235,'s','n_green'],[0.7324,0.6342,1265,'s','n_green'],[0.3657,0.6753,1275,'s','n_teal'],[0.0784,0.6647,1287,'s','n_cyan'],[0.2281,0.6568,1379,'s','n_green'],[0.8383,0.61,1381,'s','n_mag'],[0.6753,0.6505,1392,'s','n_mag'],[0.9134,0.6536,1399,'s','n_mag'],[0.4438,0.621,1404,'s','n_mag'],[0.6372,0.4749,1412,'s','n_mag2'],[0.5512,0.5636,1420,'s','n_teal'],[0.786,0.5417,1457,'s','n_mag2'],[0.925,0.5905,1473,'s','n_mag'],[0.9053,0.6436,1482,'s','n_mag2'],[0.6852,0.5945,1537,'s','n_teal'],[0.3318,0.6337,1556,'s','n_mag'],[0.219,0.6382,1560,'s','n_green'],[0.3223,0.5959,1571,'s','n_cyan'],[0.954,0.6347,1572,'s','n_green']];
   const SCENES = {
     city: { glow: '#8a6bff', moon: '#7f9cff', draw: (K, c, w, h) => K.drawCity(c, w, h, 14),
       layer: r => { const lights = Array.from({ length: 40 }, () => [r(), 0.45 + r() * 0.5, r() * 9, r() < 0.5 ? '#ffd27a' : '#3ee6ff']);
@@ -599,8 +601,11 @@
         };
       } },
 
-    // ---- a neon city at night in the rain
-    neon: { glow: '#ff3d9a', moon: '#5c7dff', fine: 0.45, fade: 0.55,
+    // ---- a neon city at night in the rain. The picture is rendered in Blender (tools/room-views-blender.py,
+    // 30 Nov 2026): the far layer neon.webp and the near towers neon-n.webp for the parallax. draw() below
+    // is the old painted version, kept for when the picture can't load. marks: the picture's aviation
+    // lights (a) and signs (s), [u, v, metres off, kind, colour], from the render, for the moving layer.
+    neon: { glow: '#5c6cff', moon: '#5c7dff', fine: 0.5, fade: 0.8, near: true, nearK: 0.4, keep: 0.4, sat: 0.86, marks: NEON_MARKS,
       draw: (K, c, w, h) => {
         const r = rng(31);
         sky(c, w, h, [[0, '#07030f'], [0.45, '#1c0a2c'], [0.8, '#4a1440'], [1, '#5a1a44']]);
@@ -615,14 +620,178 @@
         mist(c, w, h, 34, h * 0.65, h, '#4a1440', 0.35, 0.8);
         city(c, w, h, r, { base: 1.08, h0: 0.15, h1: 0.32, col: '#07040c', edge: '#140b1e', lit: 0.2, wins, ww: 0.008, gap: 0.016, signs, glass: 'rgba(200,120,220,.05)' });
       },
-      layer: r => { const drops = Array.from({ length: 160 }, () => [r(), r(), 0.6 + r() * 0.8]);
-        return (c, w, h, t) => {
-          c.strokeStyle = 'rgba(220,200,255,.22)'; c.lineWidth = 0.6;
-          c.beginPath(); for (const [x, y, sp] of drops) { const yy = ((y + t * sp) % 1) * h, xx = x * w - yy * 0.08; c.moveTo(xx, yy); c.lineTo(xx - 1.5, yy + 9); } c.stroke();
-          if (Math.sin(t * 7) * Math.sin(t * 2.3) > 0.2) { c.save(); c.shadowColor = '#ff3d9a'; c.shadowBlur = 8; c.fillStyle = '#ff6ab4'; c.font = '700 9px monospace'; c.fillText('OPEN', w * 0.72, h * 0.62); c.restore(); }
+      layer: r => {
+        // rain in three depths (far: fine and slow, near: longer and faster), drops sliding down the
+        // glass, the aviation lights blinking, signs breathing, and air traffic crossing the city
+        const rain = Array.from({ length: 220 }, (_, i) => { const d = i % 3; return [r(), r(), 0.5 + d * 0.45 + r() * 0.3, 3 + d * 4, 0.1 + d * 0.07]; });
+        const drops = Array.from({ length: 26 }, () => [r(), r(), 0.6 + r() * 1.2, r() * 9]);
+        const cars = Array.from({ length: 5 }, (_, i) => [r(), 0.3 + r() * 0.22, (0.012 + r() * 0.02) * (i % 2 ? 1 : -1), 0.5 + r() * 0.6]);
+        const ph = Array.from({ length: 400 }, () => r() * 9);
+        const SIGN = { n_teal: '47,224,192', n_cyan: '62,230,255', n_mag: '255,63,184', n_mag2: '255,63,184', n_green: '57,255,136' };
+        return (c, w, h, t, uv) => {
+          if (uv) {
+            const marks = SCENES.neon.marks;
+            for (let i = 0; i < marks.length; i++) {
+              const [u, v, dist, kind, mat] = marks[i], [x, y] = uv(u, v);
+              if (kind === 'a') {
+                // two blinks a second and a half, the far ones smaller
+                const b = Math.max(0, Math.sin((t + ph[i % 400]) * 4.2)) ** 6, rad = Math.max(0.7, 3.2 - dist / 900);
+                stamp(c, '255,80,70', x, y, rad * 2.2, 0.9 * b);
+              } else if (SIGN[mat]) {
+                const b = 0.25 + 0.25 * Math.sin(t * 1.3 + ph[i % 400] * 3) + (Math.sin(t * 17 + i) > 0.97 ? 0.4 : 0), rad = Math.max(2, 9 - dist / 250);
+                stamp(c, SIGN[mat], x, y, rad, 0.35 * b);
+              }
+            }
+            // air traffic: a white light ahead and a red one behind, slow, with a short trail
+            for (const [x0, v, sp, sz] of cars) {
+              const u = ((x0 + t * sp) % 1.2 + 1.2) % 1.2 - 0.1, [x, y] = uv(u, v), dir = Math.sign(sp);
+              const tr = c.createLinearGradient(x, y, x - dir * 14 * sz, y); tr.addColorStop(0, 'rgba(255,240,220,.35)'); tr.addColorStop(1, 'rgba(255,240,220,0)');
+              c.fillStyle = tr; c.fillRect(Math.min(x, x - dir * 14 * sz), y - 0.35 * sz, 14 * sz, 0.7 * sz);
+              c.fillStyle = 'rgba(255,248,235,.95)'; c.fillRect(x - 0.6 * sz, y - 0.5 * sz, 1.2 * sz, 1 * sz);
+              if (Math.sin(t * 6 + x0 * 20) > 0) { c.fillStyle = 'rgba(255,70,60,.9)'; c.fillRect(x - dir * 2.2 * sz - 0.4 * sz, y - 0.4 * sz, 0.8 * sz, 0.8 * sz); }
+            }
+          }
+          // rain, slanting a little, faint and cool so it reads against the dark sky
+          c.lineCap = 'round';
+          for (let d = 0; d < 3; d++) {
+            c.strokeStyle = `rgba(200,215,255,${0.1 + d * 0.06})`; c.lineWidth = 0.35 + d * 0.25; c.beginPath();
+            for (let i = d; i < rain.length; i += 3) { const [x, y, sp, len] = rain[i], yy = ((y + t * sp) % 1) * (h + len) - len, xx = ((x * w - yy * 0.12) % w + w) % w; c.moveTo(xx, yy); c.lineTo(xx - len * 0.12, yy + len); }
+            c.stroke();
+          }
+          // drops on the glass: sit, then slide down in a run now and then
+          for (const [x, y, sz, p] of drops) {
+            const k = (t * 0.07 + p) % 1, run = k > 0.82 ? (k - 0.82) / 0.18 : 0, yy = (y + run * run * 0.6) % 1 * h, xx = x * w;
+            c.fillStyle = 'rgba(190,205,235,.22)'; c.beginPath(); c.ellipse(xx, yy, sz * 0.7, sz, 0, 0, TAU); c.fill();
+            c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(xx - sz * 0.3, yy - sz * 0.45, 0.7, 0.7);
+            if (run) { c.strokeStyle = 'rgba(190,205,235,.12)'; c.lineWidth = sz * 0.5; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy - run * h * 0.2); c.stroke(); }
+          }
         };
       } },
   };
+
+
+  // ---------------------------------------------------------------- the rendered views (30 Nov 2026)
+  // Every view is now a Blender render (tools/room-views-blender.py) seen from the same high window in
+  // the rooms' night light: <scene>.webp far, <scene>-n.webp near (parallax), <scene>-s.webp for the
+  // shop card. draw() above stays as the fallback when the picture can't load. The moving layers below
+  // take uv(u, v): where a point of the picture (0 to 1 across and down) lands on the layer, so lights
+  // and glints sit on the picture's own things; without it (the shop card) they use the layer's box.
+  const at = (uv, w, h) => uv || ((u, v) => [u * w, v * h]);
+  // a soft round light, drawn once per colour and stamped with drawImage (a gradient per light per
+  // frame cost frame time on the rain and neon views)
+  const glowCache = new Map();
+  const glowSprite = rgb => {
+    if (!glowCache.has(rgb)) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(0.35, `rgba(${rgb},.45)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 32, 32); glowCache.set(rgb, c); }
+    return glowCache.get(rgb);
+  };
+  const stamp = (c, rgb, x, y, rad, a) => { if (a < 0.03) return; c.globalAlpha = Math.min(1, a) * (c._ga || 1); c.drawImage(glowSprite(rgb), x - rad, y - rad, rad * 2, rad * 2); c.globalAlpha = c._ga || 1; };
+  const rainFx = (r, n, slant, a0) => {
+    const rain = Array.from({ length: n }, (_, i) => { const d = i % 3; return [r(), r(), 0.5 + d * 0.45 + r() * 0.3, 3 + d * 4]; });
+    return (c, w, h, t) => {
+      c.lineCap = 'round';
+      for (let d = 0; d < 3; d++) {
+        c.strokeStyle = `rgba(205,218,240,${a0 + d * 0.06})`; c.lineWidth = 0.35 + d * 0.25; c.beginPath();
+        for (let i = d; i < rain.length; i += 3) { const [x, y, sp, len] = rain[i], yy = ((y + t * sp) % 1) * (h + len) - len, xx = ((x * w - yy * slant) % w + w) % w; c.moveTo(xx, yy); c.lineTo(xx - len * slant, yy + len); }
+        c.stroke();
+      }
+    };
+  };
+  const dropsFx = (r, n) => {
+    const drops = Array.from({ length: n }, () => [r(), r(), 0.6 + r() * 1.3, r() * 9]);
+    return (c, w, h, t) => {
+      for (const [x, y, sz, p] of drops) {
+        const k = (t * 0.07 + p) % 1, run = k > 0.8 ? (k - 0.8) / 0.2 : 0, yy = (y + run * run * 0.6) % 1 * h, xx = x * w;
+        c.fillStyle = 'rgba(190,205,235,.22)'; c.beginPath(); c.ellipse(xx, yy, sz * 0.7, sz, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(xx - sz * 0.3, yy - sz * 0.45, 0.7, 0.7);
+        if (run) { c.strokeStyle = 'rgba(190,205,235,.12)'; c.lineWidth = sz * 0.5; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy - run * h * 0.2); c.stroke(); }
+      }
+    };
+  };
+  const blinkFx = (marks, ph) => (c, t, P) => {
+    for (let i = 0; i < marks.length; i++) {
+      const [u, v, dist, kind] = marks[i]; if (kind !== 'a') continue;
+      const b = Math.max(0, Math.sin((t + ph[i % ph.length]) * 4.2)) ** 6; if (b < 0.05) continue;
+      const [x, y] = P(u, v), rad = Math.max(0.7, 3.2 - dist / 900);
+      stamp(c, '255,80,70', x, y, rad * 2.2, 0.9 * b);
+    }
+  };
+  const twinkleFx = (r, n, v0, v1) => {
+    const st = Array.from({ length: n }, () => [r(), v0 + r() * (v1 - v0), r() * 9, 0.4 + r() * 0.9]);
+    return (c, t, P) => { for (const [u, v, p, s] of st) { const b = 0.5 + 0.5 * Math.sin(t * (1.3 + s) + p * 7); if (b < 0.6) continue; const [x, y] = P(u, v); c.fillStyle = `rgba(230,240,255,${(b - 0.6) * 1.6})`; c.fillRect(x - s * 0.5, y - s * 0.5, s, s); } };
+  };
+  const RAIN_MARKS = [[0.5604,0.5936,832,'a','aviation'],[0.5735,0.5934,840,'a','aviation'],[0.5304,0.5865,842,'a','aviation'],[0.5468,0.5863,849,'a','aviation'],[0.2807,0.5903,859,'a','aviation'],[0.296,0.5902,865,'a','aviation'],[0.0551,0.5572,882,'a','aviation'],[0.2958,0.5706,885,'a','aviation'],[0.3091,0.5706,891,'a','aviation'],[0.2714,0.5855,894,'a','aviation'],[0.0785,0.5574,897,'a','aviation'],[0.3719,0.5848,898,'a','aviation'],[0.2852,0.5853,900,'a','aviation'],[0.383,0.5847,904,'a','aviation'],[0.3537,0.5061,914,'a','aviation'],[0.7136,0.5811,918,'a','aviation'],[0.3145,0.5193,924,'a','aviation'],[0.3271,0.5196,929,'a','aviation'],[0.3888,0.5119,930,'a','aviation'],[0.2901,0.5554,931,'a','aviation'],[0.3045,0.5554,936,'a','aviation'],[0.7248,0.5808,937,'a','aviation'],[0.5007,0.4558,960,'a','aviation'],[0.5638,0.4951,970,'a','aviation'],[0.5713,0.4954,974,'a','aviation'],[0.0057,0.5986,977,'a','aviation'],[0.5972,0.5219,987,'a','aviation'],[0.5685,0.5741,989,'a','aviation'],[0.2011,0.4922,993,'a','aviation'],[0.0452,0.598,996,'a','aviation'],[0.5777,0.574,998,'a','aviation'],[0.1069,0.5805,1004,'a','aviation'],[0.173,0.4829,1006,'a','aviation'],[0.4781,0.4953,1006,'a','aviation'],[0.1245,0.5804,1015,'a','aviation'],[0.3379,0.4989,1023,'a','aviation'],[0.2412,0.5996,1024,'a','aviation'],[0.2511,0.5995,1028,'a','aviation'],[0.1227,0.5823,1031,'a','aviation'],[0.4854,0.4923,1032,'a','aviation'],[0.0649,0.5105,1036,'a','aviation'],[0.605,0.4857,1037,'a','aviation'],[0.141,0.5822,1039,'a','aviation'],[0.5246,0.409,1057,'a','aviation'],[0.0286,0.5732,1059,'a','aviation'],[0.0951,0.5118,1059,'a','aviation'],[0.1981,0.5339,1059,'a','aviation'],[0.2146,0.5343,1069,'a','aviation'],[0.379,0.3619,1070,'a','aviation'],[0.0417,0.5731,1072,'a','aviation'],[0.3238,0.5658,1074,'a','aviation'],[0.5533,0.4122,1079,'a','aviation'],[0.4779,0.4302,1082,'a','aviation'],[0.6456,0.5399,1082,'a','aviation'],[0.3335,0.5659,1085,'a','aviation'],[0.7551,0.5865,1090,'a','aviation'],[0.5859,0.5759,1091,'a','aviation'],[0.1033,0.5691,1094,'a','aviation'],[0.4969,0.4319,1095,'a','aviation'],[0.7645,0.5863,1104,'a','aviation'],[0.0884,0.5689,1106,'a','aviation'],[0.2826,0.4846,1106,'a','aviation'],[0.3951,0.502,1110,'a','aviation'],[0.5993,0.5757,1113,'a','aviation'],[0.1302,0.569,1116,'a','aviation'],[0.2324,0.4273,1119,'a','aviation'],[0.1096,0.5689,1122,'a','aviation'],[0.5385,0.3947,1122,'a','aviation'],[0.2651,0.3599,1123,'a','aviation'],[0.3703,0.3871,1123,'a','aviation'],[0.6691,0.5411,1128,'a','aviation'],[0.3814,0.3879,1129,'a','aviation'],[0.3462,0.5592,1133,'a','aviation'],[0.7767,0.5679,1133,'a','aviation'],[0.5645,0.4116,1137,'a','aviation'],[0.0276,0.5205,1138,'a','aviation'],[0.243,0.5273,1138,'a','aviation'],[0.3969,0.3773,1138,'a','aviation'],[0.6789,0.5414,1140,'a','aviation'],[0.6492,0.4974,1141,'a','aviation'],[0.7885,0.5679,1141,'a','aviation'],[0.0604,0.4661,1142,'a','aviation'],[0.379,0.4624,1145,'a','aviation'],[0.5024,0.499,1145,'a','aviation'],[0.4566,0.503,1147,'a','aviation'],[0.3584,0.5594,1148,'a','aviation'],[0.4114,0.379,1149,'a','aviation'],[0.3894,0.4629,1150,'a','aviation'],[0.6546,0.498,1151,'a','aviation'],[0.4659,0.5033,1152,'a','aviation'],[0.0836,0.7936,554,'s','n_cyan'],[0.1249,0.7178,752,'s','n_teal'],[0.0234,0.6,1232,'s','n_teal'],[0.5924,0.605,1244,'s','n_cyan'],[0.3823,0.6398,1674,'s','n_cyan'],[0.2973,0.6209,2226,'s','n_cyan'],[0.6821,0.6145,2859,'s','n_cyan']];
+  const R2 = {
+    rain: { glow: '#8fa4bf', fine: 0.5, fade: 0.85, near: true, nearK: 0.4, keep: 0.45, sat: 0.9, marks: RAIN_MARKS,
+      layer: r => { const rain = rainFx(r, 200, 0.1, 0.13), drops = dropsFx(r, 46), ph = Array.from({ length: 300 }, () => r() * 9), blink = blinkFx(RAIN_MARKS, ph);
+        const wisps = Array.from({ length: 5 }, () => [r(), 0.12 + r() * 0.25, 0.004 + r() * 0.006, 0.25 + r() * 0.3]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // low cloud drifting across the tower tops
+          for (const [x0, v, sp, sz] of wisps) { const [x, y] = P(((x0 + t * sp) % 1.4) - 0.2, v); const rad = sz * w * 0.5; const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(150,165,185,.16)'); g.addColorStop(1, 'rgba(150,165,185,0)'); c.save(); c.translate(x, y); c.scale(2.4, 0.5); c.translate(-x, -y); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); c.restore(); }
+          if (uv) blink(c, t, P); rain(c, w, h, t); drops(c, w, h, t); }; } },
+    snow: { glow: '#9fc0ff', fine: 0.5, fade: 0.85, near: true, nearK: 0.35, keep: 0.45, sat: 0.9,
+      layer: r => { const f = Array.from({ length: 300 }, (_, i) => [r(), r(), 0.02 + (i % 3) * 0.025 + r() * 0.02, 0.4 + (i % 3) * 0.55 + r() * 0.3, r() * 9]);
+        return (c, w, h, t) => { for (const [x, y, sp, s, p] of f) { const yy = ((y + t * sp) % 1) * h, xx = (((x + Math.sin(t * 0.6 + p) * 0.012 + t * 0.004) % 1) + 1) % 1 * w; c.fillStyle = `rgba(235,242,255,${0.35 + s * 0.25})`; c.beginPath(); c.arc(xx, yy, s * 0.7, 0, TAU); c.fill(); } }; } },
+    forest: { glow: '#6fd4a8', fine: 0.5, fade: 0.9, near: true, nearK: 0.4, keep: 0.45, sat: 0.9,
+      layer: r => { const ff = Array.from({ length: 46 }, () => [r(), 0.6 + r() * 0.34, r() * 9, 0.3 + r() * 0.5, r() * 0.02 - 0.01]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          for (const [u, v, p, s, dr] of ff) { const b = Math.max(0, Math.sin(t * (0.7 + s) + p)) ** 2; if (b < 0.05) continue;
+            const [x, y] = P(u + Math.sin(t * 0.3 + p) * 0.01 + dr * Math.sin(t * 0.1), v + Math.cos(t * 0.4 + p) * 0.008), rad = 1.2 + s * 2;
+            stamp(c, '200,255,140', x, y, rad * 2.5, 0.9 * b); } }; } },
+    aurora: { glow: '#39ffa0', fine: 0.5, fade: 0.8, near: true, nearK: 0.35, keep: 0.5, sat: 0.95,
+      layer: r => { const tw = twinkleFx(r, 70, 0.02, 0.42), bands = Array.from({ length: 7 }, () => [r(), 0.08 + r() * 0.2, 0.004 + r() * 0.006, 0.05 + r() * 0.08, r() * 9]); let shoot = null;
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // the curtains ripple: soft bright rays sliding along them, added on
+          c.globalCompositeOperation = 'lighter';
+          for (const [x0, v, sp, wd, p] of bands) { const u = ((x0 + t * sp) % 1.2) - 0.1, [x, y] = P(u, v), [, y2] = P(u, v + 0.22), b = 0.5 + 0.5 * Math.sin(t * 0.8 + p);
+            const g = c.createLinearGradient(x, y, x, y2); g.addColorStop(0, 'rgba(122,92,255,0)'); g.addColorStop(0.6, `rgba(47,224,192,${0.12 * b})`); g.addColorStop(1, `rgba(57,255,136,${0.2 * b})`);
+            c.fillStyle = g; c.fillRect(x - wd * w * 0.5, y, wd * w, y2 - y); }
+          c.globalCompositeOperation = 'source-over';
+          tw(c, t, P);
+          if (!shoot && Math.sin(t * 0.37) > 0.995) shoot = [t, 0.1 + (t * 7 % 1) * 0.6, 0.05 + (t * 3 % 1) * 0.2];
+          if (shoot) { const k = (t - shoot[0]) / 0.9; if (k > 1) shoot = null; else { const [x, y] = P(shoot[1] + k * 0.18, shoot[2] + k * 0.08), [x2, y2] = P(shoot[1] + k * 0.18 - 0.04, shoot[2] + k * 0.08 - 0.018); const g = c.createLinearGradient(x, y, x2, y2); g.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.strokeStyle = g; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); } }
+        }; } },
+    sunset: { glow: '#ff9a7a', fine: 0.5, fade: 0.85, near: true, nearK: 0.45, keep: 0.5, sat: 0.92,
+      layer: r => { const gl = Array.from({ length: 90 }, () => [0.5 + (r() - 0.5) * 0.14, 0.52 + Math.pow(r(), 1.5) * 0.42, r() * 9, 0.6 + r()]), tw = twinkleFx(r, 30, 0.02, 0.25);
+        const birds = Array.from({ length: 5 }, () => [r(), 0.18 + r() * 0.15, 0.006 + r() * 0.006, r() * 9]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // glints on the water under the sun, wider farther down
+          for (const [u, v, p, s] of gl) { const b = Math.max(0, Math.sin(t * (2 + s) + p * 5)) ** 8; if (b < 0.1) continue; const sp = (v - 0.5) * 1.6; const [x, y] = P(0.5 + (u - 0.5) * (0.4 + sp * 4), v); c.fillStyle = `rgba(255,215,170,${b})`; c.fillRect(x - s * 1.4, y - 0.3, s * 2.8, 0.6 + s * 0.3); }
+          tw(c, t, P);
+          for (const [x0, v, sp, p] of birds) { const [x, y] = P(((x0 + t * sp) % 1.3) - 0.15, v + Math.sin(t * 0.5 + p) * 0.01), f = Math.sin(t * 7 + p) * 1.6; c.strokeStyle = 'rgba(20,16,30,.75)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x - 2.4, y - f); c.quadraticCurveTo(x - 1, y - 0.6, x, y); c.quadraticCurveTo(x + 1, y - 0.6, x + 2.4, y - f); c.stroke(); }
+        }; } },
+    sakura: { glow: '#ffa6c8', fine: 0.5, fade: 0.9, near: true, nearK: 0.5, keep: 0.45, sat: 0.92,
+      layer: r => { const pt = Array.from({ length: 70 }, () => [r(), r(), 0.025 + r() * 0.035, r() * 9, 0.6 + r() * 0.9]), gl = Array.from({ length: 50 }, () => [r(), 0.62 + r() * 0.2, r() * 9]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // lantern light shimmering on the canal
+          for (const [u, v, p] of gl) { const b = Math.max(0, Math.sin(t * 1.7 + p * 4)) ** 4; if (b < 0.1) continue; const [x, y] = P(u, v); c.fillStyle = `rgba(255,190,140,${0.5 * b})`; c.fillRect(x - 1.6, y, 3.2, 0.5); }
+          // petals falling, turning as they go
+          for (const [x0, y0, sp, p, s] of pt) { const k = (y0 + t * sp) % 1, x = ((x0 + Math.sin(t * 0.7 + p) * 0.03 + t * 0.01) % 1 + 1) % 1 * w, y = k * h, rot = t * 1.5 + p;
+            c.save(); c.translate(x, y); c.rotate(rot); c.scale(1, Math.abs(Math.cos(rot * 0.7)) * 0.8 + 0.2); c.fillStyle = `rgba(255,${190 + (p * 9 % 30) | 0},214,.85)`; c.beginPath(); c.ellipse(0, 0, s * 1.4, s * 0.8, 0, 0, TAU); c.fill(); c.restore(); }
+        }; } },
+    ocean: { glow: '#3ec8d8', fine: 0.5, fade: 0.9, near: true, nearK: 0.5, keep: 0.5, sat: 0.95,
+      layer: r => { const fish = Array.from({ length: 22 }, () => [r(), 0.25 + r() * 0.45, (0.008 + r() * 0.015) * (r() < 0.5 ? 1 : -1), r() * 9, 0.6 + r() * 1.2]), bub = Array.from({ length: 34 }, () => [r(), r(), 0.04 + r() * 0.07, r() * 9]);
+        const rays = Array.from({ length: 6 }, () => [r(), 0.03 + r() * 0.05, r() * 9]);
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          // light from the surface, its shafts swaying
+          c.globalCompositeOperation = 'lighter';
+          for (const [u, wd, p] of rays) { const sw = Math.sin(t * 0.3 + p) * 0.04, [x, y] = P(u + sw, 0), [x2, y2] = P(u + sw - 0.12, 0.9), b = 0.5 + 0.5 * Math.sin(t * 0.5 + p * 2); const g = c.createLinearGradient(x, y, x2, y2); g.addColorStop(0, `rgba(150,240,255,${0.1 * b})`); g.addColorStop(1, 'rgba(150,240,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x - wd * w, y); c.lineTo(x + wd * w, y); c.lineTo(x2 + wd * w * 2, y2); c.lineTo(x2 - wd * w * 2, y2); c.fill(); }
+          c.globalCompositeOperation = 'source-over';
+          for (const [x0, v, sp, p, s] of fish) { const [x, y] = P(((x0 + t * sp) % 1.3 + 1.3) % 1.3 - 0.15, v + Math.sin(t * 0.8 + p) * 0.02), dir = Math.sign(sp), wig = Math.sin(t * 9 + p) * 0.6;
+            c.fillStyle = 'rgba(160,215,220,.55)'; c.beginPath(); c.ellipse(x, y, 2.4 * s, 0.8 * s, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(x - dir * 2.2 * s, y); c.lineTo(x - dir * 3.6 * s, y - (0.9 + wig) * s); c.lineTo(x - dir * 3.6 * s, y + (0.9 - wig) * s); c.fill(); }
+          for (const [x, y, sp, p] of bub) { const yy = (1 - ((y + t * sp) % 1)) * h, xx = (x + Math.sin(t * 2 + p) * 0.006) * w; c.strokeStyle = 'rgba(210,250,255,.45)'; c.lineWidth = 0.4; c.beginPath(); c.arc(xx, yy, 0.6 + (p % 1), 0, TAU); c.stroke(); }
+        }; } },
+    space: { glow: '#5c9cff', fine: 0.5, fade: 0.9, near: false, keep: 0.6, sat: 0.95,
+      layer: r => { const tw = twinkleFx(r, 90, 0.02, 0.4), fl = Array.from({ length: 10 }, () => [0.15 + r() * 0.7, 0.62 + r() * 0.3, r() * 40, 0.5 + r()]), sat = [r(), 0.2 + r() * 0.15];
+        return (c, w, h, t, uv) => { const P = at(uv, w, h);
+          tw(c, t, P);
+          // lightning in the clouds on the night side, a flash now and then
+          for (const [u, v, p, s] of fl) { const k = (t * 0.25 + p) % 10; if (k > 0.35) continue; const b = (Math.sin(k * 60) > 0 ? 1 : 0.3) * (1 - k / 0.35); const [x, y] = P(u, v), rad = 4 + s * 4; const g = c.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, `rgba(210,225,255,${0.55 * b})`); g.addColorStop(1, 'rgba(210,225,255,0)'); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+          // a satellite crossing, catching the sun
+          const [x, y] = P(((sat[0] + t * 0.006) % 1.2) - 0.1, sat[1] + (t * 0.002 % 0.1)); c.fillStyle = 'rgba(255,250,235,.9)'; c.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+        }; } },
+  };
+  for (const k in R2) Object.assign(SCENES[k], R2[k]);
 
   window.RoomScenes = { SCENES, K: K2, fbm, noise, fbm3 };
 })();

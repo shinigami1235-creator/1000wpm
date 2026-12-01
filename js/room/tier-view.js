@@ -157,7 +157,11 @@ window.RoomView = (() => {
   // photo's light across the glass (darker corners, brighter where the room lights it), haze, the
   // room's reflections from the original glass laid back on top, and the photo's grain.
   //   sc.keep: how much of the view's own brightness stays (0 takes the photo's, 1 keeps the scene's)
-  function behindGlass(c, W, H, P, mk, [bx, by, bw, bh], tw, sc) {
+  //   box: the picture's area the canvas covers (the glass and a margin round it for the parallax);
+  //   mb: where the glass mask sits inside the canvas, [x, y, w, h] in canvas pixels
+  //   G: the grade worked out for the far layer, passed again for the near one so both match;
+  //   pixels with no alpha (the near layer's sky) are left alone
+  function behindGlass(c, W, H, P, mk, [bx, by, bw, bh], tw, sc, mb = [0, 0, W, H], G = null) {
     const f = (P.naturalWidth || P.width) / tw;
     const grab = (w, h, blur = 0) => { const t = document.createElement('canvas'); t.width = w; t.height = h; const g = t.getContext('2d', { willReadFrequently: true }); if (blur) g.filter = `blur(${blur}px)`; g.drawImage(P, bx * f, by * f, bw * f, bh * f, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
     const O = grab(W, H), Ob = grab(W, H, Math.max(2, W / 70));
@@ -168,30 +172,34 @@ window.RoomView = (() => {
     const big = document.createElement('canvas'); big.width = W; big.height = H;
     const bgc = big.getContext('2d', { willReadFrequently: true }); bgc.imageSmoothingQuality = 'high'; bgc.drawImage(tiny, 0, 0, W, H);
     const Lo = bgc.getImageData(0, 0, W, H).data;
-    const mt = document.createElement('canvas'); mt.width = W; mt.height = H;
-    const mg = mt.getContext('2d', { willReadFrequently: true }); mg.drawImage(mk, 0, 0, W, H);
-    const M = mg.getImageData(0, 0, W, H).data;
     const img = c.getImageData(0, 0, W, H), D = img.data;
     const lum = (a, i) => a[i] * 0.2126 + a[i + 1] * 0.7152 + a[i + 2] * 0.0722;
-    // averages over the glass only
-    let n = 0, sS = 0, sS2 = 0, sO = 0, sO2 = 0, oR = 0, oG = 0, oB = 0;
-    for (let i = 0; i < D.length; i += 16) {
-      if (M[i + 3] < 128) continue;
-      const a = lum(D, i), b = lum(O, i);
-      n++; sS += a; sS2 += a * a; sO += b; sO2 += b * b; oR += O[i]; oG += O[i + 1]; oB += O[i + 2];
+    if (!G) {
+      const mt = document.createElement('canvas'); mt.width = W; mt.height = H;
+      const mg = mt.getContext('2d', { willReadFrequently: true }); mg.drawImage(mk, mb[0], mb[1], mb[2], mb[3]);
+      const M = mg.getImageData(0, 0, W, H).data;
+      // averages over the glass only
+      let n = 0, sS = 0, sS2 = 0, sO = 0, sO2 = 0, oR = 0, oG = 0, oB = 0;
+      for (let i = 0; i < D.length; i += 16) {
+        if (M[i + 3] < 128) continue;
+        const a = lum(D, i), b = lum(O, i);
+        n++; sS += a; sS2 += a * a; sO += b; sO2 += b * b; oR += O[i]; oG += O[i + 1]; oB += O[i + 2];
+      }
+      if (!n) return null;
+      const mS = sS / n, dS = Math.sqrt(Math.max(1, sS2 / n - mS * mS)), mO = sO / n, dO = Math.sqrt(Math.max(1, sO2 / n - mO * mO));
+      oR /= n; oG /= n; oB /= n;
+      const keep = sc.keep == null ? 0.35 : sc.keep;
+      // brightness: mostly the photo's; contrast: never more than the scene had, pulled toward the photo's
+      const mT = mS > mO ? mO + (mS - mO) * keep : mS, dT = Math.min(dS, dO + (dS - dO) * (keep + 0.15)) * 0.92;
+      // the glass's colour: the photo's average there, as a tint around grey
+      const oL = Math.max(1, oR * 0.2126 + oG * 0.7152 + oB * 0.0722);
+      G = { mS, mO, mT, g: dT / dS, tR: oR / oL, tG: oG / oL, tB: oB / oL };
     }
-    if (!n) return;
-    const mS = sS / n, dS = Math.sqrt(Math.max(1, sS2 / n - mS * mS)), mO = sO / n, dO = Math.sqrt(Math.max(1, sO2 / n - mO * mO));
-    oR /= n; oG /= n; oB /= n;
-    const keep = sc.keep == null ? 0.35 : sc.keep;
-    // brightness: mostly the photo's; contrast: never more than the scene had, pulled toward the photo's
-    const mT = mS > mO ? mO + (mS - mO) * keep : mS, dT = Math.min(dS, dO + (dS - dO) * (keep + 0.15)) * 0.92, g = dT / dS;
-    // the glass's colour: the photo's average there, as a tint around grey
-    const oL = Math.max(1, oR * 0.2126 + oG * 0.7152 + oB * 0.0722), tR = oR / oL, tG = oG / oL, tB = oB / oL, tint = 0.28;
-    const sat = 0.8, haze = 0.1, hR = tR * mT * 1.05, hG = tG * mT * 1.05, hB = tB * mT * 1.05;
+    const { mS, mO, mT, g, tR, tG, tB } = G;
+    const tint = 0.28, sat = sc.sat || 0.8, haze = 0.1, hR = tR * mT * 1.05, hG = tG * mT * 1.05, hB = tB * mT * 1.05;
     let seed = 1;
     for (let i = 0, p = 0; i < D.length; i += 4, p++) {
-      if (M[i + 3] === 0) continue;
+      if (D[i + 3] === 0) continue;
       const y = (p / W | 0) / H;
       let r = D[i], gg = D[i + 1], b = D[i + 2];
       // tone toward the photo
@@ -216,6 +224,7 @@ window.RoomView = (() => {
       D[i] = r + gr; D[i + 1] = gg + gr; D[i + 2] = b + gr;
     }
     c.putImageData(img, 0, 0);
+    return G;
   }
 
   const masks = new Map();
@@ -260,7 +269,7 @@ window.RoomView = (() => {
     const pixels = () => (lookKey ? (graded ||= raw().then(P => (P ? gradeCached(P, opt.tier, lookKey, lookOf(equipOf())) : null))) : raw());
 
     function build() {
-      room.innerHTML = ''; ticks = []; glassCv = null; pix = null; graded = null;
+      room.innerHTML = ''; ticks = []; glassCv = null; viewPar = null; pix = null; graded = null;
       T = RT.TIERS[opt.tier];
       room.style.width = T.w + 'px'; room.style.height = T.h + 'px';
       room.style.setProperty('--dim', T.dim);
@@ -290,7 +299,7 @@ window.RoomView = (() => {
         if ((sl.kind === 'screen' || sl.kind === 'wall') && it) screen(sl, it, d);
         if (sl.kind === 'poster' && it) poster(sl.at, it);
         if (sl.kind === 'light' && it) light(sl.at, it);
-        if ((sl.kind === 'shelf' || sl.kind === 'desk') && it) prop(sl.at, it);
+        if ((sl.kind === 'shelf' || sl.kind === 'desk') && it) prop(sl.at, it, sl.kind);
         if (sl.kind === 'banner' && it) banner(sl.at, it);
         if (sl.kind === 'holo' && it) holo(sl.at, it);
         if (sl.kind === 'pet' && it) pet(sl.at, it);
@@ -305,50 +314,90 @@ window.RoomView = (() => {
     }
 
     // -------- the window
-    // Two canvases behind the glass mask: the painted scene, drawn once per size, and the moving
-    // layer (rain, snow, petals, fish), small and redrawn about 20 times a second.
+    // Behind the glass mask (on a wrapper, so the layers can move under it): the far layer (sky and
+    // city), the near layer for scenes that have one (the closest towers), and the moving layer
+    // (rain, blinking lights, traffic), small and redrawn about 20 times a second. With the mouse
+    // the room shifts a little (place()); the far layer stays put on the screen as if it were
+    // miles off and the near one moves part of the way, so the view has depth behind the glass.
+    const PM = 14;   // margin round the glass, in picture pixels, that the parallax can show
+    let viewPar = null;
     function windowView(it) {
       const [bx, by, bw, bh] = T.glass;
-      const cv = document.createElement('canvas'), lv = document.createElement('canvas');
-      cv.className = lv.className = 'rv-glass';
-      cv.style.cssText = lv.style.cssText = `left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px`;
-      room.append(cv, lv);
       const sc = RoomScenes.SCENES[it.scene];
+      // no CSS mask (it made every frame slower): the layers move in a plain clipped box and the
+      // window's bars and frame, cut from the room picture where the glass mask is clear, lie on top
+      const wrap = el('rv-view', '', `left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px`);
+      const mk = cls => { const c = document.createElement('canvas'); c.className = 'rv-glass ' + cls; c.style.cssText = `left:${-PM}px;top:${-PM}px;width:${bw + 2 * PM}px;height:${bh + 2 * PM}px`; wrap.append(c); return c; };
+      // the near towers aren't a layer of their own (one more moving layer cost frame time): they're
+      // drawn into the effects layer with their parallax offset each time it redraws. That layer holds
+      // still, since rain and drops are on the glass; the far picture moves under it.
+      const cv = mk('far'), nv = sc.near ? document.createElement('canvas') : null, lv = mk('fx');
+      let off = [0, 0];
+      // the window's bars and frame go into the same still layer, over everything behind the glass
+      const fr = document.createElement('canvas');
       const draw = sc.layer ? sc.layer(RoomScenes.K.rng(it.scene.length * 13)) : null;
-      let m = null, P = null, base = null;
-      Promise.all([mask(opt.tier), pixels(), sceneArt(it.scene)]).then(([i, p, b]) => { m = i; P = p; base = b; paint(); layer(2); }, () => {});
+      let m = null, P = null, base = null, near = null, cover = null;
+      Promise.all([mask(opt.tier), pixels(), sceneArt(it.scene), sc.near ? sceneArt(it.scene + '-n').catch(() => null) : null])
+        .then(([i, p, b, n]) => { m = i; P = p; base = b; near = n; paint(); last = -1; layer(2); }, () => {});
       const ctx = cv.getContext('2d', { willReadFrequently: true }), lx = lv.getContext('2d');
       function paint() {
         if (!m) return;
         const k = Math.min(2, s * (devicePixelRatio || 1));
-        const W = Math.max(1, Math.round(bw * k)), H = Math.max(1, Math.round(bh * k));
+        const W = Math.max(1, Math.round((bw + 2 * PM) * k)), H = Math.max(1, Math.round((bh + 2 * PM) * k));
         if (cv.width === W && cv.height === H && cv._done) return;
         cv.width = W; cv.height = H; cv._done = true;
         const SW = base.naturalWidth || base.width, SH = base.naturalHeight || base.height;
-        const sk = Math.max(W / SW, H / SH) * 1.06, sw = SW * sk, sh = SH * sk;
+        const sk = Math.max(W / SW, H / SH) * (sc.near ? 1 : 1.06), sw = SW * sk, sh = SH * sk;
+        cover = { x: (W - sw) / 2, y: (H - sh) / 2, w: sw, h: sh, W, H };
+        const box = [bx - PM, by - PM, bw + 2 * PM, bh + 2 * PM], mb = [PM * k, PM * k, bw * k, bh * k];
         // soft, as if it were far behind the glass and out of the lens's focus
-        ctx.filter = `blur(${(Math.max(1, W / 520) * (sc.soft || 1)).toFixed(2)}px)`; ctx.drawImage(base, (W - sw) / 2, (H - sh) / 2, sw, sh); ctx.filter = 'none';
-        if (P) behindGlass(ctx, W, H, P, m, [bx, by, bw, bh], T.w, sc);
-        ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(m, 0, 0, W, H);
-        ctx.globalCompositeOperation = 'source-over';
+        ctx.filter = `blur(${(Math.max(1, W / 520) * (sc.soft || 1)).toFixed(2)}px)`; ctx.drawImage(base, cover.x, cover.y, sw, sh); ctx.filter = 'none';
+        const G = P ? behindGlass(ctx, W, H, P, m, box, T.w, sc, mb) : null;
+        if (nv && near) {
+          nv.width = W; nv.height = H;
+          const nx = nv.getContext('2d', { willReadFrequently: true });
+          nx.filter = `blur(${(Math.max(0.6, W / 900) * (sc.soft || 1)).toFixed(2)}px)`; nx.drawImage(near, cover.x, cover.y, sw, sh); nx.filter = 'none';
+          if (P && G) behindGlass(nx, W, H, P, m, box, T.w, sc, mb, G);
+        }
+        // the frame: the room picture wherever the mask isn't glass
+        if (P) {
+          const f = (P.naturalWidth || P.width) / T.w, FW = Math.round(bw * k), FH = Math.round(bh * k);   // drawn into the still layer by layer()
+          fr.width = FW; fr.height = FH;
+          const fx = fr.getContext('2d');
+          fx.drawImage(P, bx * f, by * f, bw * f, bh * f, 0, 0, FW, FH);
+          fx.globalCompositeOperation = 'destination-out'; fx.drawImage(m, 0, 0, FW, FH); fx.globalCompositeOperation = 'source-over';
+        }
+        last = -1; layer(lastT || 2);
       }
-      const LW = Math.min(640, Math.round(bw * 1.5)), LH = Math.round(LW * bh / bw);
+      const LW = Math.min(640, Math.round(bw + 2 * PM)), LH = Math.round(LW * (bh + 2 * PM) / (bw + 2 * PM));
       lv.width = LW; lv.height = LH;
       let last = -1;
       function layer(t) {
-        if (!draw || !m || t - last < 0.05) return;
+        if (!m || t - last < 0.05) return;   // about 20 times a second
         last = t;
-        lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, LW, LH);
+        lx.clearRect(0, 0, LW, LH);
+        const pk = LW / (bw + 2 * PM);
+        if (nv && nv.width) lx.drawImage(nv, off[0] * (sc.nearK || 0.45) * pk, off[1] * (sc.nearK || 0.45) * pk, LW, LH);
+        if (draw) {
         // the layers were painted for a 384 x 288 window: drawn over a larger area here, so a
         // snowflake or raindrop stays a pixel or two across on a big window; faint, behind the glass
         const lk = Math.max(LW / OW, LH / OH) * (sc.fine || 0.55);
-        lx.globalAlpha = sc.fade || 0.7;
-        lx.save(); lx.scale(lk, lk); draw(lx, LW / lk, LH / lk, t); lx.restore();
+        // where a point of the view's picture (0 to 1 across and down) lands on this layer
+        const uv = cover ? (u, v) => [((cover.x + u * cover.w) / cover.W * LW + off[0] * pk) / lk, ((cover.y + v * cover.h) / cover.H * LH + off[1] * pk) / lk] : null;
+        lx.globalAlpha = lx._ga = sc.fade || 0.7;
+        lx.save(); lx.scale(lk, lk); draw(lx, LW / lk, LH / lk, t, uv); lx.restore();
         lx.globalAlpha = 1;
-        lx.globalCompositeOperation = 'destination-in'; lx.drawImage(m, 0, 0, LW, LH);
+        }
+        if (fr.width) lx.drawImage(fr, PM * pk, PM * pk, bw * pk, bh * pk);
       }
       glassCv = { paint };
       ticks.push(layer);
+      // the parallax: x, y in picture pixels that the room has moved on the screen
+      viewPar = (dx, dy) => {
+        const cx = Math.max(-PM, Math.min(PM, dx)), cy = Math.max(-PM, Math.min(PM, dy));
+        cv.style.transform = `translate3d(${cx.toFixed(2)}px,${cy.toFixed(2)}px,0)`;
+        off = [cx, cy];
+      };
       // the view's light in the room, faint, around the window
       const [gx, gy, gw, gh] = [bx + bw / 2, by + bh * 0.6, bw * 2.2, bh * 1.3];
       el('rv-spill', '', `left:${gx - gw / 2}px;top:${gy - gh / 2}px;width:${gw}px;height:${gh}px;background:radial-gradient(closest-side,${sc.glow}26,transparent)`);
@@ -438,8 +487,10 @@ window.RoomView = (() => {
       const w = el('rv-prop ' + cls, `<img src="${src}" alt="" decoding="async" draggable="false">`, `left:${x}px;top:${y}px;height:${hpx.toFixed(1)}px${glow ? `;--gl:${glow}` : ''}`);
       return w;
     }
-    function prop([x, y, ppm], it) {
-      const w = cut(x, y, it.hm * ppm, it.art, (it.glow ? 'lit' : '') + (it.id === 'lava-lamp' ? ' lava' : '') + (it.id === 'plasma-ball' ? ' plasma' : ''), it.glow);
+    // a wall seen at an angle (T.turn) takes the cut-outs turned to face out of it
+    const turned = (src, kind) => (T.turn && T.turn[kind] ? src.replace(/\.webp$/, `-${T.turn[kind]}.webp`) : src);
+    function prop([x, y, ppm], it, kind) {
+      const w = cut(x, y, it.hm * ppm, turned(it.art, kind), (it.glow ? 'lit' : '') + (it.id === 'lava-lamp' ? ' lava' : '') + (it.id === 'plasma-ball' ? ' plasma' : ''), it.glow);
       if (it.id === 'lava-lamp') w.insertAdjacentHTML('beforeend', '<i></i><i></i><i></i>');
       if (it.glow) el('rv-halo', '', `left:${x - it.hm * ppm * 0.7}px;top:${y - it.hm * ppm * 1.05}px;width:${it.hm * ppm * 1.4}px;height:${it.hm * ppm * 1.1}px;background:radial-gradient(closest-side,${it.glow}30,transparent)`);
     }
@@ -530,7 +581,7 @@ window.RoomView = (() => {
     function caseItems() {
       const list = opt.earned.map(id => RT.TROPHIES.find(t => t.id === id)).filter(Boolean);
       if (T.pins) T.pins.forEach(([x, y], i) => { const t = list[i]; if (t) el('rv-pin', pin(t.art), `left:${x - 16}px;top:${y}px`); });
-      (T.case || []).forEach(([x, y, ppm], i) => { const t = list[i]; if (t) cut(x, y, (t.art.startsWith('fig') ? 0.24 : 0.2) * ppm, `assets/room/items/${t.art}.webp`, 'trophy'); });
+      (T.case || []).forEach(([x, y, ppm], i) => { const t = list[i]; if (t) cut(x, y, (t.art.startsWith('fig') ? 0.24 : 0.2) * ppm, turned(`assets/room/items/${t.art}.webp`, 'case'), 'trophy'); });
     }
 
     // -------- the hologram on the Command deck pedestal
@@ -604,6 +655,8 @@ window.RoomView = (() => {
       // zoomed a touch around the middle, so the parallax never shows an edge
       const zx = (cw / 2 - ox) * (1 - k), zy = (ch / 2 - oy) * (1 - k);
       room.style.transform = `translate(${(ox + zx + dx).toFixed(2)}px,${(oy + zy + dy).toFixed(2)}px) scale(${(s * k).toFixed(5)})`;
+      // the view behind the glass holds still on the screen while the room moves
+      if (viewPar) viewPar(-dx / (s * k), -dy / (s * k));
     }
     const onMove = ev => { const r = box.getBoundingClientRect(); par.tx = ((ev.clientX - r.left) / r.width - 0.5) * 2; par.ty = ((ev.clientY - r.top) / r.height - 0.5) * 2; };
     box.addEventListener('pointermove', onMove);
