@@ -383,7 +383,8 @@ window.SuperScene = (() => {
       pos: out => out.copy(anchors.core),
       top: out => out.copy(anchors.core).setY(anchors.core.y + 4),
       base: out => out.set(anchors.core.x, 0, anchors.core.z),
-      react: (k, p, x) => { if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.6); if (k === 'stagger' || k === 'break') { hitGlow = 1; recoil = 1; } spellReact(k, p, x); },
+      // a spell's hit lights the boss briefly and keeps its colours (1 Dec 2026: a full glow washed the whole boss pale)
+      react: (k, p, x) => { if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.35); if (k === 'stagger' || k === 'break') { hitGlow = Math.max(hitGlow, 0.6); recoil = 1; } spellReact(k, p, x); },
     };
     let recoil = 0;
 
@@ -719,7 +720,7 @@ window.SuperScene = (() => {
         if (d.src === 'spell' || d.src === 'sever' || !fx) land();
         else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null }); }
       }
-      if (n === 'cast' && fx) {
+      if (n === 'cast' && fx && !d.cine) {   // a 100 special's cutscene already showed it (selector.js)
         const tg = { ...target };
         if (bossId === 'leviathan' && !model) { tg.pos = out => out.copy(segPos[frontI]); tg.top = out => out.copy(segPos[frontI]).setY(segPos[frontI].y + 4); tg.base = out => out.set(segPos[frontI].x, 0, segPos[frontI].z); }
         fx.cast(d.spell, { caster, target: tg, hits: d.hits, effect: d.effect || {} });

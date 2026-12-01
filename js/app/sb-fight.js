@@ -39,7 +39,9 @@ window.SuperFight = (() => {
     const IL = o.inline && window.InlineLine ? InlineLine.create({ flow: o.inline.flow, cps: () => Math.max(T.wpm * 0.8, wpmNow()) * 5 / 60 }) : null;
     // o.rule: the streamer's combo rule from the typing options (Combat.RULES), strict if none
     const RULE = Combat.ruleOf ? Combat.ruleOf(o.rule) : 'strict';
-    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
+    // opts.select: combo tiers open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials"). The page
+    // holds the fight's clock while Art chooses and hands the pick back with f.pickCast(result)
+    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL && !o.select, select: !!o.select, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
     const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
     const ART_MAX = 100;
 
@@ -149,6 +151,7 @@ window.SuperFight = (() => {
     // ---------- typing ----------
     function char(ch) {
       if (status !== 'fight' && status !== 'finish') return;
+      if (me.selection()) return;
       const at = t();
       if (status === 'finish') {
         if (typed.length >= finish.phrase.length) return;
@@ -354,11 +357,11 @@ window.SuperFight = (() => {
       if (r.fizzled) { stats.missed++; emit('fizzle', { spell: tg.spell }); return; }
       runCast(r.spell, r.hits, r.effect, false);
     }
-    function runCast(sp, hits, e, crowd) {
+    function runCast(sp, hits, e, crowd, x = null) {
       stats.casts++; stats.spells.push(sp.id);
-      emit('cast', { spell: sp.id, word: sp.word, rarity: sp.rarity, hits: hits.map(h => ({ at: h.at, amount: h.amount, power: h.power })), effect: e, crowd });
+      emit('cast', { spell: sp.id, word: sp.word, rarity: sp.rarity, hits: hits.map(h => ({ at: h.at, amount: h.amount, power: h.power })), effect: e, crowd, ...(x ? { sound: x.sound, strike: x.strike, tier: x.tier, cine: !!x.cineDone } : {}) });
       const over = t() < sup.overUntil ? 1.5 : 1;
-      hits.forEach((h, i) => later(h.at, () => deal(h.amount * over, { src: 'spell', spell: sp.id, i, last: i === hits.length - 1, at: mod.spellAt ? mod.spellAt() : 'body', crit: sp.rarity >= 3 && i === hits.length - 1 })));
+      hits.forEach((h, i) => later(h.at, () => deal(h.amount * over, { src: 'spell', spell: sp.id, i, last: i === hits.length - 1, at: mod.spellAt ? mod.spellAt() : 'body', crit: sp.rarity >= 3 && i === hits.length - 1, ...(x ? { strike: x.strike } : {}) })));
       if (e.debuff === 'freeze') for (const x of targets) if (x.kind === 'block' || x.kind === 'packet') { x.due += e.ms; x.total += e.ms; }
       if (e.cleanse) { chaos.fogUntil = 0; chaos.speedUntil = 0; emit('cleanse', {}); }
       if (e.clearAdds && mod.clearAdds) mod.clearAdds();
@@ -378,6 +381,9 @@ window.SuperFight = (() => {
     me.on('spellEarned', e => { if (IL) earned.push({ id: 'spell:' + e.spell.id + ':' + (++idN), kind: 'spell', word: e.spell.word, spell: e.spell.id, due: Infinity, total: null }); });
     me.on('spellOffer', o2 => { if (stackOn) fixStack(); emit('offer', { spells: o2.spells.map(s => s.id), until: o2.until }); });
     me.on('offerEnd', e => emit('offerEnd', { reason: e.reason }));
+    me.on('select', e => emit('select', { combo: e.combo, tier: e.tier, spells: e.spells.map(s => s.id) }));
+    let lastSel = null;   // the last pick, for the viewers' cards (state().art.picked)
+    me.on('selectEnd', e => { lastSel = { reason: e.reason, spell: e.spell ? e.spell.id : null, at: t() }; emit('selectEnd', { reason: e.reason, tier: e.tier, spell: lastSel.spell }); });
     me.on('ward', () => emit('ward', {}));
     me.on('guard', () => emit('guard', {}));
     me.on('status', e => emit('status', { name: e.name, on: e.on }));
@@ -528,6 +534,9 @@ window.SuperFight = (() => {
           acc: +(stats.keys ? stats.good / stats.keys : 1).toFixed(3), wpm: wpmNow(),
           shield: sup.shield, over: Math.max(0, Math.round(sup.overUntil - at)), slow: Math.max(0, Math.round(sup.slowUntil - at)),
           buffs: c.statuses.map(s => ({ name: s.name, left: s.until ? Math.max(0, Math.round(s.until - at)) : null, charges: s.charges || 0 })),
+          // the specials selector while Art chooses, and what he chose (viewers draw the cards read only)
+          select: c.select ? { combo: c.select.combo, tier: c.select.tier, spells: c.select.spells.slice() } : null,
+          picked: lastSel && at - lastSel.at < 4000 ? { spell: lastSel.spell, reason: lastSel.reason } : null,
         },
         typed, cur, stack: stackOn ? stack.slice(0, 6) : [], targets: tg, line: lineSnap(),
         finish: finish ? { phrase: finish.phrase, left: Math.max(0, Math.round(finish.due - at)), total: finish.total } : null,
@@ -555,6 +564,7 @@ window.SuperFight = (() => {
 
     return {
       start, tick, char, back, support, state, result, on: bus.on, off: bus.off,
+      pickCast: r => { if (r && (status === 'fight' || status === 'finish')) runCast(r.spell, r.hits, r.effect, false, r); },
       get status() { return status; }, boss: B, tune: T, me,
       debug: {
         phase: n => { if (status !== 'fight') return; const f = n === 2 ? 0.66 : n === 3 ? 0.33 : 1; hp = Math.floor(maxHp * f) - 1; checkPhase(); },

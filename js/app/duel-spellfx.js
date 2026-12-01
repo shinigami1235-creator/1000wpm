@@ -28,8 +28,10 @@ window.DuelSpellFx = (() => {
   // the black hole and the target), and the hit's power for the juice (0..1)
   const SPEC = {
     'data-spike': { wind: 0.45, hits: [0.74, 0.88, 1.04], share: [0.25, 0.3, 0.45], power: [0.35, 0.45, 0.8], len: 1.75, cam: 'low' },
-    'glitch-blade': { wind: 0.45, hits: [0.64, 0.98], share: [0.4, 0.6], power: [0.6, 0.95], len: 1.7, cam: 'low' },
-    'cryo-lock': { wind: 0.5, hits: [0.78, 1.58], share: [0.45, 0.55], power: [0.55, 0.9], len: 2.2, cam: 'low' },
+    // Glitch Blade and Cryo lock run on the specials' timing since 1 Dec 2026 (the slash, then the crack's blast;
+    // the bolt landing, then the cage): the damage shares are the same
+    'glitch-blade': { wind: 0.45, hits: [1.07, 2.4], share: [0.4, 0.6], power: [0.6, 0.95], len: 3.3, cam: 'low' },
+    'cryo-lock': { wind: 0.45, hits: [1.05, 1.85], share: [0.45, 0.55], power: [0.55, 0.9], len: 2.5, cam: 'low' },
     'electro-storm': { wind: 0.42, hits: [0.78, 1.0, 1.2, 1.38, 1.55, 1.72, 2.02], share: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.4], power: [0.3, 0.3, 0.3, 0.35, 0.35, 0.4, 1], len: 2.65, cam: 'sky' },
     'packet-storm': { wind: 0.45, hits: Array.from({ length: 16 }, (_, i) => 0.98 + i * 0.055), share: null, power: null, len: 2.35, cam: 'low' },
     'neon-nova': { wind: 0.5, hits: [1.02], share: [1], power: [1], len: 1.85, cam: 'low' },
@@ -842,9 +844,31 @@ window.DuelSpellFx = (() => {
     };
 
     // ---------- the cast ----------
+    // Gid, 1 Dec 2026: duels get the specials' new looks. The spells rebuilt for the boss modes are drawn by
+    // Combat.FX (combat/fx3d.js) at the bots' size through api.fx(id, from, hits ms); Showdown keeps its own wind-up,
+    // its timing, its camera and the juice of each hit. The target's reactions land the damage shares (duel3d.js
+    // spellHit). Void sphere, kernel panic and root access are still drawn here until their tier is rebuilt.
+    const NEW_LOOK = new Set(['data-spike', 'glitch-blade', 'cryo-lock', 'electro-storm', 'packet-storm', 'neon-nova', 'system-purge']);
+    function castNew(id, from, spec, o) {
+      const E = { id, spec: { wind: spec.wind, hits: [], len: spec.len }, sp: { start() {}, hit() {}, draw() {} }, from, to: 1 - from, dir: api.side(from), col: C(COL[id]), od: !!o.od, t: 0, k: 0, due: [], released: false,
+        seed: Array.from({ length: 12 }, () => ({ d: new V(rnd(-1, 1), rnd(-1, 1), rnd(-0.6, 1)).normalize(), o: Math.random() })) };
+      E.due.push({ at: spec.wind, fn: () => api.fx(id, from, spec.hits.map(h => Math.max(0, Math.round((h - spec.wind) * 1000)))) });
+      spec.hits.forEach((h, k) => E.due.push({ at: h + 0.01, fn: () => {
+        if (reduce) return;
+        const p = spec.power ? spec.power[k] : 0.15;
+        if (p >= 0.25) api.juice.stop(40 + 80 * p);
+        api.juice.shake(0.1 + 0.45 * p); api.juice.punch(0.15 + 0.6 * p); api.juice.light(1.5 + 3 * p);
+        if (p >= 0.9) api.juice.frame(k % 2 ? 'invert' : 'white');
+      } }));
+      live.push(E);
+      api.sfx('sdWind', 0.9, from);
+      if (E.od) api.sfx('odTier', 1, from);
+      return { hits: spec.hits.slice(), wind: spec.wind, len: spec.len, cam: spec.cam, share: spec.share };
+    }
     function cast(id, from, o = {}) {
       const spec = SPEC[id], sp = SP[id];
       if (!spec || !sp) return null;
+      if (NEW_LOOK.has(id) && api.fx) return castNew(id, from, spec, o);
       const E = { id, spec, sp, from, to: 1 - from, dir: api.side(from), col: C(COL[id]), od: !!o.od, t: 0, k: 0, due: [], released: false,
         seed: Array.from({ length: 12 }, () => ({ d: new V(rnd(-1, 1), rnd(-1, 1), rnd(-0.6, 1)).normalize(), o: Math.random() })) };
       sp.start(E);
@@ -994,7 +1018,7 @@ window.DuelSpellFx = (() => {
       for (const k of ['aPos', 'aCol', 'aSz', 'aRot', 'aCell']) qGeo.attributes[k].needsUpdate = true;
     }
     function info() { return { live: live.map(E => E.id + ':' + E.t.toFixed(2)), strips: nS, quads: nQ, crystals: nC, panels: nP, boxes: boxes.count }; }
-    return { cast, charge, crack, dodge, parry, update, clear, dispose, warm, info, SPEC, COL, busy: () => live.length > 0 };
+    return { cast, charge, crack, dodge, parry, update, clear, dispose, warm, info, SPEC, COL, NEW_LOOK, busy: () => live.length > 0 };
   }
   return { create, SPEC, COL };
 })();

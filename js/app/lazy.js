@@ -10,7 +10,7 @@
 window.Lazy = (() => {
   const G = {
     words: { js: ['js/wordbank-common.js', 'js/wordbank.js'] },
-    combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx'].map(f => `js/app/combat/${f}.js`)] },
+    combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector'].map(f => `js/app/combat/${f}.js`)] },
     map: { css: ['css/map.css'], js: ['js/app/community.js', 'js/app/missions.js', 'js/app/worldmap.js', 'js/app/activity.js'] },
     kb: { js: ['js/keyboards.js', 'js/kb3d.js'] },
     race: { need: ['words'], css: ['css/modes.css'], js: ['js/race-audio.js', 'js/race.js', 'js/games.js'] },

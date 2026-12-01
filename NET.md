@@ -274,6 +274,22 @@ The client is never trusted with damage, HP or a result. It sends only keys (`ma
 - Other players' wpm isn't shown on the duel page or the player card, only their MMR. Their wpm is on their profile.
 - Art's duels are a ghost on his 204 wpm race pace (the same shape `TT.paceTimes` gives his race ghost), labelled Ghost, with a fixed rating of 2400. No recorded run of Art exists in the site yet. `NetBot.ART_TAPE = [ms between keys]` replaces the pace with a real key log once one is recorded.
 
+## World Boss: the raid hold for a 100 special (`cine`)
+
+Gid, 30 Nov 2026: reaching combo 10, 25, 50 or 75 pauses only that raider (their line and their attack timers; COMBAT.md, "Specials"). A 100 special's cutscene is the one thing that holds the whole raid, and only the first one each raider casts in a phase; their later 100 specials that phase play for them alone while the raid fights on.
+
+| Direction | Message | Data |
+|---|---|---|
+| Client to server | `boss.cine` | `{ spell, ms }`: the cutscene the raider just cast and its length (`Cine.list()` `len`, at most 20000) |
+| Answer | | `{ group, ms, until }`: `group` true when this holds the raid; `ms` is the cutscene plus the 3-2-1 (2450 ms); `until` the server time it ends |
+| Server to raid | event `cine` | `{ by, name, spell, ms, until }` to every raider, the caster included |
+| Server to raid | event `cineEnd` | `{ by }` when the hold ends |
+
+- While a hold lasts the server stops the fight clock: every shared schedule (attacks, phases, face-offs, adds, the team firewall's drain) moves on by the hold's length afterwards, and words and damage sent during it are refused. Raiders start their 3-2-1 at `until - 2450` so everyone comes back on the same beat.
+- The server decides `group` from its own record of who cast what in which phase, never from the client. A cutscene's damage arrives after the hold as ordinary spell hits (`sendDamage` with `kind: 'spell'`), checked like any other cast.
+- `WorldBossNet.sendCine({ spell, ms })` is the call. The demo (`LocalDemo` in js/app/boss-net.js) does all of this in the browser: its clock (`now()`) holds and adds the time to `st.held`, which is saved with the fight; the simulated raiders and the squads stop with it; another tab on the same device running the same raid hears the hold through a `BroadcastChannel('wpm-boss-raid')` and holds too.
+- A watching raider's keys stop, they see who cast what (`.spx-watch`), the cutscene plays on their screen when js/app/combat/cine/ has loaded (`ctx.spectate`), and they count down with everyone.
+
 ## World Boss battery (js/app/battery.js)
 
 Each bot has a battery for the World Boss (Art and Gid, 28-29 Nov 2026). It's a session limit, not a power: it changes how long a bot can raid, never damage, HP, spells or words.

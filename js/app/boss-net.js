@@ -23,6 +23,11 @@
 //                                                (no keys for 55 s, so the boss shot it out). Each client decides this for
 //                                                its own player (js/app/battery.js) and sends it like any player event;
 //                                                the server stops counting the player and tells the raid with a 'leave' event
+//   WorldBossNet.sendCine({ spell, ms })    -> Promise<{ group, ms, until }> a 100 special's cutscene (Gid, 30 Nov 2026).
+//                                                The first one a raider casts in a phase holds the whole raid: the fight
+//                                                clock stops for ms plus the 3-2-1 (group: true) and everyone gets a
+//                                                'cine' event, then 'cineEnd'. A raider's later ones that phase play for
+//                                                them alone (group: false) and the raid fights on. NET.md, "cine"
 //   WorldBossNet.onState(fn)              -> unsubscribe      fn(state), a few times a second
 //   WorldBossNet.onHit(fn)                -> unsubscribe      fn(hit) for every hit on the boss
 //   WorldBossNet.onEvent(fn)              -> unsubscribe      fn(event) for raid events
@@ -38,6 +43,7 @@
 // event: { type: 'phase' | 'shieldUp' | 'shieldBreak' | 'chargeUp' | 'broken' | 'adds' | 'addDown' | 'impact' | 'team' | 'defeat'
 //          | 'faceoffStart' | 'faceoff' | 'leave', ... }
 //   leave: { id, name, reason: 'battery' | 'idle' } a raider's bot left the raid (sendLeave)
+//   cine: { by, name, spell, ms, until, you } the raid is held for a raider's cutscene; cineEnd: { by } it runs again
 //   faceoff: { id, win, power, need, margin, dmg, you } once, when a beam face-off resolves (state.fo carries the live power)
 //   team: { tier: 'hardened' | 'overclock' | 'root', up, by } when the team firewall crosses 50, 75 or 100
 //
@@ -63,6 +69,12 @@ window.WorldBossNet = (() => {
     const phaseOf = f => Math.min(cfg.maxPhase == null ? 9 : cfg.maxPhase, R.phaseOf(f));
     let st = null, me = null, timer = 0, saveT = 0, last = 0, lastTick = 0, simScale = 1, healAcc = 0;
     let sims = [], plans = {};
+    // a raid hold for a cutscene: { at, until, by } in real ms. The fight clock stops while it lasts and the time
+    // goes into st.held, so every shared schedule (attacks, phases, face-offs) moves on by the same amount
+    let hold = null;
+    const COUNT_MS = 3 * 700 + 350;   // the 3-2-1 and GO after it (Combat.Specials.RULES)
+    // other tabs on this device running the same demo raid hear the hold and keep to it
+    const chan = !cfg.fresh && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('wpm-boss-raid') : null;
     const stateSubs = new Set(), hitSubs = new Set(), eventSubs = new Set();
 
     const rnd = (a, b) => a + Math.random() * (b - a);
@@ -72,7 +84,7 @@ window.WorldBossNet = (() => {
       'kilo', 'nyx', 'onyx', 'pike', 'dash', 'fern', 'glyph', 'hex', 'ion', 'jolt', 'koi', 'lark', 'moss', 'nim', 'opal', 'plume', 'quark', 'reef', 'silk', 'tron'];
     const NB = ['tem', 'sol', 'dex', 'arc', 'vin', 'mo', 'ka', 'ri'];
     const name = i => `${NA[i % NA.length]}_${NB[(i * 7) % NB.length]}${10 + (i * 37) % 90}`;
-    const now = () => Date.now();
+    const now = () => (hold ? hold.at : Date.now()) - ((st && st.held) || 0);
     const nameOf = r => (r.id === 'you' && me ? me.name : r.name);
 
     function fresh() {
@@ -362,7 +374,24 @@ window.WorldBossNet = (() => {
     }
     const simTier = c => { const T = window.Combat && Combat.TIERS; if (!T) return 0; let i = 0; T.forEach((x, k) => { if (c >= x.at) i = k; }); return i; };
     function wordLen() { const x = Math.random(); return x < 0.18 ? Math.round(rnd(8, 12)) : Math.round(rnd(2, 7)); }
+    function startHold(h) {
+      hold = h;
+      emitEvent({ type: 'cine', by: h.by, name: h.name, spell: h.spell, ms: h.until - h.at, until: h.until, you: h.by === 'you' && !h.remote, at: now() });
+    }
+    function endHold() {
+      const h = hold; hold = null;
+      st.held = (st.held || 0) + (h.until - h.at);
+      for (const s of sims) s.next += h.until - h.at;
+      save();
+      emitEvent({ type: 'cineEnd', by: h.by, at: now() });
+    }
+    if (chan) chan.onmessage = m => {
+      const d = m.data || {};
+      if (d.type !== 'cine' || !st || hold) return;
+      startHold({ at: d.at, until: d.until, by: d.by + '@tab', name: d.name, spell: d.spell, remote: true });
+    };
     function tick() {
+      if (hold) { if (Date.now() >= hold.until) endHold(); else return; }
       const pn = performance.now(), t = now();
       const dt = lastTick ? Math.min(0.5, (t - lastTick) / 1000) : 0.05;
       lastTick = t;
@@ -437,6 +466,19 @@ window.WorldBossNet = (() => {
         const ok = word === want;
         if (ok) b.ok++; else b.bad++;
         return { ok, power: foPower(), need: st.fo.need, mine: R.resistPower(b.ok, b.bad) };
+      },
+      // a 100 special's cutscene: the first one each raider casts in a phase holds the raid
+      sendCine(o = {}) {
+        if (!st || st.defeatedAt) return Promise.resolve({ group: false });
+        st.cineUsed ||= {};
+        if (hold || st.cineUsed.you === st.phase) return Promise.resolve({ group: false });
+        st.cineUsed.you = st.phase;
+        const at = Date.now(), ms = Math.max(1000, Math.min(20000, o.ms || 8000)) + COUNT_MS;
+        const r = st.raiders.find(x => x.id === 'you'), nm = r ? nameOf(r) : 'You';
+        startHold({ at, until: at + ms, by: 'you', name: nm, spell: o.spell });
+        if (chan) try { chan.postMessage({ type: 'cine', at, until: at + ms, by: 'you', name: nm, spell: o.spell }); } catch (e) {}
+        save();
+        return Promise.resolve({ group: true, ms, until: at + ms });
       },
       // battery (imp/battery): your bot is out; the demo marks you out of the raid and tells everyone
       sendLeave(opt) {
@@ -517,6 +559,7 @@ window.WorldBossNet = (() => {
     sendAddKill: (id, word) => impl.sendAddKill(id, word),
     sendResist: (id, word) => (impl.sendResist ? impl.sendResist(id, word) : Promise.resolve({ ok: false })),
     sendLeave: opt => { if (impl.sendLeave) impl.sendLeave(opt); },
+    sendCine: o => (impl.sendCine ? impl.sendCine(o) : Promise.resolve({ group: false })),
     onState: fn => impl.onState(fn),
     onHit: fn => impl.onHit(fn),
     onEvent: fn => impl.onEvent(fn),

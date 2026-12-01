@@ -33,7 +33,7 @@ The page also loads `js/app/camdir.js` and `js/room/aq.js` (adaptive quality) un
 ## The fight
 
 - Every typed word is a target with a deadline. The first letter picks the target, so live targets start with different letters. Space or Enter sends the word.
-- Damage comes from the combat layer (COMBAT.md): letters times the combo tier, accuracy, word speed and spell buffs. Spells are offered at combo 10, 25, 50 and every 25 after.
+- Damage comes from the combat layer (COMBAT.md): letters times the combo tier, accuracy, word speed and spell buffs. Combo 10, 25, 50, 75 and 100 open the specials selector (COMBAT.md, "Specials").
 - Art has 100 HP. An attack that lands breaks the combo. Packets, Fork's bites and fixing a line out of order take HP and keep the combo.
 - Phase 2 starts at 66% and phase 3 at 33%. A phase change calls off the attacks winding up and gives the banner 2.5 seconds.
 - Enrage: when the timer runs out the boss attacks about 1.7 times as often and every hit on Art does 50% more. Reaction windows keep their length.
@@ -141,6 +141,7 @@ Viewers spend coins on items that land in the fight with their name on screen. A
 | Shuffle | Chaos | 15 | Swaps Art's next word, or a head's word, for a longer one | Chaos rules below |
 | Speed up | Chaos | 45 | Wind-ups take 15% less time for 8 seconds | Chaos rules below |
 
+- The specials selector (COMBAT.md, "Specials"): reaching combo 10, 25, 50, 75 or 100 holds the whole fight while Art picks a card, then 3, 2, 1. Viewers see the same cards, read only, with "Art is picking a special.", then the countdown with his pick (`state().art.select` and `art.picked`). The simulated stream picks too, after 1.5 s.
 - Every support item adds its price to the crowd meter (300 to fill). A full meter gives Art a free crowd spell, a rare or epic spell word in gold that lasts 15 seconds.
 - Chaos rules: one chaos item at a time, 12 seconds between them, 2 per phase, none in the first 8 seconds, none while Art is under 30% HP and none during the finish. System purge clears running chaos.
 - The site's own viewer pays with WPM coins. The coins come off when the button is pressed and go back if the streamer's page turns the item down. A landed item sends `support_sent`.

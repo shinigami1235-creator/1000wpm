@@ -50,7 +50,7 @@ window.RushPage = (() => {
     let view = '', scene = null, keys = null, me = null, f = null, dir = null, run = null, plan = null;
     let typed = '', target = null, clean = true, wordT0 = 0, hist = [], over = null;
     let gauge = null;   // the combo charge gauge
-    let timers = [], offs = [], later = [], hiddenAt = 0, pausedAt = 0, comboShown = false, popT = 0, tintT = 0, chipKey = '';
+    let timers = [], offs = [], later = [], spx = null, hiddenAt = 0, pausedAt = 0, comboShown = false, popT = 0, tintT = 0, chipKey = '';
     let tipQ = [], tipUntil = 0, seen = new Set(), lastBlocks = 0, tagRaf = 0, tagKey = '';
     const tags = new Map();   // signature id -> its word tag or pop-up window
     const ghostAt = new Map();
@@ -173,8 +173,13 @@ window.RushPage = (() => {
       run = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), n: 1, score: 0, retryUsed: false, fights: [], coins: 0, xp: 0, done: false };
       dir = RushDirector.create({ model: RushBoard.director(), prior: priorWpm(), say: e => { if (debugLog()) console.debug('[rush director]', e); } });
       dir.startRun();
-      me = Combat.create({ earn: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('rush', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
+      // combo 10, 25, 50, 75 and 100 open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials")
+      me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('rush', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
       wireCombat();
+      if (spx) spx.off();
+      // the whole fight stops while you choose, then 3, 2, 1 and the special goes off
+      spx = Combat.Selector ? Combat.Selector.flow({ me, host: () => q('stage'), sfx: cSfx, shield: () => !!(f && f.state(now()).shield),
+        pause: on => holdRun(on), cast: r => { if (f && view === 'fight') runCast(r.spell, r); }, cine: r => playCine(r) }) : null;
       comboShown = false;
       fightView();
       nextFight(false);
@@ -182,16 +187,25 @@ window.RushPage = (() => {
       GameGuard.start({
         name: 'run',
         live: () => !!(run && !run.done && view === 'fight' && (run.fights.length || (f && f.summary().keys))),
-        pause: on => {
-          if (on) { pausedAt = now(); if (scene) scene.pause(true); A.titanStop(); return; }
-          if (!pausedAt) return;
-          const ms = now() - pausedAt; pausedAt = 0;
-          if (f && (f.phase === 'fight' || f.phase === 'intro')) f.shift(ms);
-          if (me && me.shift) me.shift(ms);
-          if (scene) scene.pause(false);
-        },
+        pause: on => holdRun(on),
         end: leaving => { pausedAt = 0; const x = endRun('quit'); return leaving ? runSummary(x) : null; },
       });
+    }
+    function holdRun(on) {
+      if (on) { if (!pausedAt) pausedAt = now(); if (scene) scene.pause(true); A.titanStop(); return; }
+      if (!pausedAt) return;
+      const ms = now() - pausedAt; pausedAt = 0;
+      if (f && (f.phase === 'fight' || f.phase === 'intro')) f.shift(ms);
+      if (me && me.shift) me.shift(ms);
+      if (scene) scene.pause(false);
+    }
+    // a 100 special: its cutscene (js/app/combat/cine/) plays with the fight still held
+    function playCine(r) {
+      if (scene) scene.pause(false);
+      const C = Combat.Specials.cine();
+      const ctx = Object.assign({}, scene && scene.cineCtx ? scene.cineCtx() : {}, { mode: 'rush', spell: r.spell.id, hits: r.hits,
+        fallback: id => { if (scene) scene.cast(id, { hits: r.hits, effect: r.effect }); } });
+      return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (scene && pausedAt) scene.pause(true); return x; });
     }
     // the first guess at the player's speed: their recent typing on this device
     function priorWpm() { try { const s = WPM.stats(); return s.avgWpm ? Math.max(15, s.avgWpm) : 35; } catch (e) { return 35; } }
@@ -355,14 +369,19 @@ window.RushPage = (() => {
       const r = me.cast(sp.word, { clean: ok, shield: !!(f && f.state().shield) });
       if (!r) { renderQueue(); paintChips(true); return; }
       if (r.fizzled) { cSfx('fizzle'); pop('FIZZLED', 'red'); if (scene) scene.fizzle(sp.id); renderQueue(); paintChips(true); return; }
+      runCast(sp, r);
+    }
+    // a spell goes off: from a spell word, or picked in the specials selector
+    function runCast(sp, r) {
       const out = f.cast(r, now());
       WPM.track('spell_cast', { spell: sp.id, mode: 'rush' });
-      cSfx(sp.id);
+      if (!r.cineDone) cSfx(r.sound || sp.id);
+      if (r.tier && !r.cineDone) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
       if (sp.rarity >= 3) { A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4); document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' })); }
-      scene.cast(sp.id, { hits: r.hits, effect: r.effect });
+      if (!r.cineDone) scene.cast(sp.id, { hits: r.hits, effect: r.effect });
       if (r.effect && r.effect.debuff === 'stun') scene.react('stun', r.effect.ms);
       if (r.effect && r.effect.debuff === 'freeze') scene.react('freeze', r.effect.ms);
-      if (sp.strike && out) out.hits.forEach(h => wait(h.at, () => cSfx(sp.strike, 20)));
+      if (r.strike && out) out.hits.forEach(h => wait(h.at, () => cSfx(r.strike, 20)));
       pop(sp.word, 'spell');
       renderQueue(); paintChips(true); paintStrip();
     }
@@ -996,6 +1015,7 @@ window.RushPage = (() => {
       timers.forEach(clearInterval); timers = [];
       offs.forEach(fn => fn()); offs = [];
       if (scene) { scene.dispose(); scene = null; }
+      if (spx) { spx.off(); spx = null; }
       if (me) { me.bus.clear(); }
       A.stop();
       f = null; keys = null; over = null;
@@ -1041,6 +1061,10 @@ window.RushPage = (() => {
       type: w => { for (const ch of w) onChar(ch); onChar(' '); },
       top: () => (f ? top() : ''),
       setCombo: n => me && me.debug.setCombo(n),
+      // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
+      select: (n, ids) => me && me.debug.select(n, ids),
+      special: id => { const r = me && me.debug.special(id); if (r && f) runCast(r.spell, r); return !!r; },
+      spx: () => spx && spx.sel,
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },
       fizzle: (id, how) => { if (!scene || !Combat.spell(id)) return false; cSfx('fizzle'); scene.fizzle(id, how); return true; },
       boost: () => { if (!f) return false; f.plan.boost = { word: 'overclock', at: 0, dmg: Math.round(f.state(now()).max * 0.1) }; return true; },
