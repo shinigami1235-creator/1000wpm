@@ -232,7 +232,7 @@ window.SuperBots = (() => {
         // to a point short of the target, on the side it comes from, with a hop in the middle
         fq.copy(mv.to).sub(fr.set(F.x, mv.toL + bodyH, F.z)); const L = fq.length() || 1;
         const stand = mv.stand != null ? mv.stand : 3.6, k = Math.max(0, L - stand) / L;
-        const e = m === 'strike' ? sm(Math.min(1, u / 0.6)) : sm(u);
+        const e = m === 'strike' ? sm(Math.min(1, u / 0.6)) : mv.snap ? 1 - Math.pow(1 - u, 3) : sm(u);   // snap: an explosive launch
         at(F.x + fq.x * k * e, F.y + (mv.toL - F.y) * e + Math.sin(e * Math.PI) * 1.2, F.z + fq.z * k * e);
         if (u < 0.95 && Math.random() < 0.7) trail(1);
         if (m === 'strike' && u >= 0.6 && !mv.hit) { mv.hit = true; bot && bot.attack(3); if (o.fx) o.fx.shot(4, bot ? bot.muzzle(new V()) : bodyAt(new V()), out => out.copy(mv.to), () => {}, { color: '#bff6ff', flash: 1, dur: 0.16 }); }
@@ -298,8 +298,9 @@ window.SuperBots = (() => {
         // the wind-up before a jump: down and held there, a squash of anticipation
         at(F.x, F.y - 0.55 * sm(Math.min(1, u / 0.3)), F.z);
       } else if (m === 'push') {
-        // a slow, even push to a point, no hop (the Compiler's push up the beam)
-        const e = sm(u); lerp3(fr.set(F.x, F.y, F.z), fq.set(mv.to.x, mv.toL, mv.to.z), e, fp); at(fp.x, fp.y, fp.z);
+        // a push to a point, no hop (the Compiler's push up the beam)
+        const e = mv.accel ? 0.3 * u + 0.7 * u * u * u : sm(u);   // accel: steady at first, faster and faster to the end
+        lerp3(fr.set(F.x, F.y, F.z), fq.set(mv.to.x, mv.toL, mv.to.z), e, fp); at(fp.x, fp.y, fp.z);
         face = 'to';
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
