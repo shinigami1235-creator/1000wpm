@@ -410,7 +410,7 @@ window.CineScore = (() => {
       I.strings(t + 21.2, 1.8, ['D3', 'F#3', 'A3', 'D4'], { vol: 0.045, attack: 0.3, release: 0.8, cut: 2400 });
       I.choir(t + 21.3, 1.7, ['A4', 'D5', 'F#5'], { vol: 0.025, vowel: 'oo', attack: 0.4, release: 0.8 });
     },
-    // Satellite Strike (id meteor, 21.1 s; round 10 added the dome's slow growth at 11.8-13.6; round 9 added the squad's worried beat at 7.6, the blast throwing them back at 13 and the end): the call, orbit and the satellite swinging in (servos and a deep pad), the
+    // Satellite Strike (id meteor, 22.1 s; round 10 added the dome's growth at 11.8-14.6; round 9 added the squad's worried beat at 7.6, the blast throwing them back at 13 and the end): the call, orbit and the satellite swinging in (servos and a deep pad), the
     // charge (a chime for each ring, a whine climbing to the shot), the shot, the beam burning, the cut and the
     // detonation, the cloud rising over a long low roar, then C major
     meteor(I, t) {
@@ -451,49 +451,49 @@ window.CineScore = (() => {
       // it lands: the beam burning, the shields
       I.boom(t + 10.15, { vol: 0.8, len: 1.6, f0: 90, f1: 34 });
       I.brass(t + 10.15, 1.9, ['C1', 'C2', 'G2'], { vol: 0.18, open: 2200, rise: 0.05 });
-      I.choir(t + 10.15, 3.4, ['C4', 'Eb4', 'G4'], { vol: 0.04, attack: 0.1, release: 0.2 });
-      I.rumble(t + 10.15, 3.45, { vol: 0.2, cut: 500, attack: 0.05, release: 0.1 });
+      I.choir(t + 10.15, 4.4, ['C4', 'Eb4', 'G4'], { vol: 0.04, attack: 0.1, release: 0.2 });
+      I.rumble(t + 10.15, 4.45, { vol: 0.2, cut: 500, attack: 0.05, release: 0.1 });
       I.sizzle(t + 10.15, 2.0, { vol: 0.13 });
       I.sizzle(t + 9.48, 0.5, { vol: 0.06 });
       for (const [b, n] of [[10.2, 'G5'], [10.3, 'C6'], [10.4, 'Eb6']]) I.bell(t + b, n, { vol: 0.03, decay: 1.4, ratio: 1.5, index: 0.8 });
       for (let i = 0; i < 6; i++) I.drum(t + 10.3 + i * 0.3, { vol: 0.35 + i * 0.04, f0: 140, f1: 55, decay: 0.4 });
       // the beam cuts and it goes up
-      // 11.8-13.6 (round 10) the dome of red light grows from the beam's foot: a slow swell, a low hum climbing under it
-      I.swell(t + 11.8, 1.75, { vol: 0.12, to: 2600 });
-      I.drone(t + 11.8, 1.8, 'C2', { vol: 0.08, attack: 1.2, release: 0.05, cut: 600 });
-      I.riser(t + 11.9, 1.6, { vol: 0.08, from: 200, to: 2400, f0: 65, f1: 260 });
-      I.grit(t + 12.2, 1.35, 'C1', { vol: 0.04, attack: 0.9, release: 0.05, cut: 300, cutTo: 900, drive: 3 });
-      I.hush(t + 13.52, 0.08, 0.1);
-      I.boom(t + 13.6, { vol: 0.95, len: 3.4, f0: 68, f1: 22 });
-      I.brass(t + 13.6, 1.4, ['C1', 'C2', 'G2', 'C3'], { vol: 0.2, open: 2600, rise: 0.06 });
-      I.drum(t + 13.6, { vol: 0.8, f0: 85, f1: 30, decay: 1.8 });
-      I.rumble(t + 13.7, 3.9, { vol: 0.22, cut: 240, attack: 0.3, release: 2.0 });
+      // 11.8-14.6 (round 10) the dome of red light grows from the beam's foot, slow then faster: a swell and a hum climbing with it
+      I.swell(t + 12.4, 2.15, { vol: 0.13, to: 3000 });
+      I.drone(t + 11.8, 2.8, 'C2', { vol: 0.08, attack: 2.2, release: 0.05, cut: 600 });
+      I.riser(t + 11.9, 2.6, { vol: 0.09, from: 150, to: 2800, f0: 55, f1: 300 });
+      I.grit(t + 13.0, 1.55, 'C1', { vol: 0.045, attack: 1.2, release: 0.05, cut: 300, cutTo: 1100, drive: 3 });
+      I.hush(t + 14.52, 0.08, 0.1);
+      I.boom(t + 14.6, { vol: 0.95, len: 3.4, f0: 68, f1: 22 });
+      I.brass(t + 14.6, 1.4, ['C1', 'C2', 'G2', 'C3'], { vol: 0.2, open: 2600, rise: 0.06 });
+      I.drum(t + 14.6, { vol: 0.8, f0: 85, f1: 30, decay: 1.8 });
+      I.rumble(t + 14.7, 3.9, { vol: 0.22, cut: 240, attack: 0.3, release: 2.0 });
       // the energy dome swelling through everything: a rising hum and an electric crackle
-      I.swell(t + 13.6, 0.9, { vol: 0.14, to: 5000 }); I.grit(t + 13.6, 1.4, 'E1', { vol: 0.06, attack: 0.5, release: 0.6, cut: 500, cutTo: 1400, drive: 4 }); I.glitch(t + 13.7, 0.7, { vol: 0.04 });
-      I.sub(t + 13.6, 3.6, { f0: 34, f1: 28, vol: 0.4, attack: 0.15, release: 2.2, pulse: 2.2, depth: 0.3 });
-      I.boom(t + 13.6, { vol: 0.45, len: 1.0, f0: 200, f1: 60, bright: 5000 });
-      I.crackle(t + 13.65, 1.6, { rate: 30, vol: 0.1 });
+      I.swell(t + 14.6, 0.9, { vol: 0.14, to: 5000 }); I.grit(t + 14.6, 1.4, 'E1', { vol: 0.06, attack: 0.5, release: 0.6, cut: 500, cutTo: 1400, drive: 4 }); I.glitch(t + 14.7, 0.7, { vol: 0.04 });
+      I.sub(t + 14.6, 3.6, { f0: 34, f1: 28, vol: 0.4, attack: 0.15, release: 2.2, pulse: 2.2, depth: 0.3 });
+      I.boom(t + 14.6, { vol: 0.45, len: 1.0, f0: 200, f1: 60, bright: 5000 });
+      I.crackle(t + 14.65, 1.6, { rate: 30, vol: 0.1 });
       // the quiet: Ab major to C major under the cloud
-      I.strings(t + 14.7, 1.6, ['Ab2', 'C3', 'Eb3', 'Ab3'], { vol: 0.06, attack: 0.5, release: 0.4 });
-      I.choir(t + 14.8, 1.5, ['Eb4', 'Ab4', 'C5'], { vol: 0.03, vowel: 'oo', attack: 0.5, release: 0.4 });
-      I.strings(t + 16.3, 1.7, ['C3', 'E3', 'G3', 'C4', 'E4'], { vol: 0.065, attack: 0.3, release: 1.2 });
-      I.choir(t + 16.3, 1.6, ['G4', 'C5', 'E5'], { vol: 0.032, vowel: 'oo', attack: 0.4, release: 1.2 });
-      I.drum(t + 16.4, { vol: 0.38, f0: 90, f1: 40, decay: 1.4 });
+      I.strings(t + 15.7, 1.6, ['Ab2', 'C3', 'Eb3', 'Ab3'], { vol: 0.06, attack: 0.5, release: 0.4 });
+      I.choir(t + 15.8, 1.5, ['Eb4', 'Ab4', 'C5'], { vol: 0.03, vowel: 'oo', attack: 0.5, release: 0.4 });
+      I.strings(t + 17.3, 1.7, ['C3', 'E3', 'G3', 'C4', 'E4'], { vol: 0.065, attack: 0.3, release: 1.2 });
+      I.choir(t + 17.3, 1.6, ['G4', 'C5', 'E5'], { vol: 0.032, vowel: 'oo', attack: 0.4, release: 1.2 });
+      I.drum(t + 17.4, { vol: 0.38, f0: 90, f1: 40, decay: 1.4 });
       // 12.95-14.3 (round 9) the blast front hits the shields, holds a beat and throws the squad back: a whoosh, a thud on the
       // shields, the shields breaking, a tumble and a boing for each landing
-      I.whoosh(t + 14.45, 0.6, { vol: 0.18, from: 200, peak: 1400, to: 300, panFrom: 0.5, panTo: -0.3 });
-      I.boom(t + 14.8, { vol: 0.5, len: 0.8, f0: 120, f1: 45, bright: 3000 });
-      for (const [b, n] of [[15.1, 'E6'], [15.2, 'G6']]) { I.snap(t + b, { vol: 0.08 }); I.bell(t + b, n, { vol: 0.03, decay: 0.5, ratio: 2, index: 0.4 }); }
-      I.whoosh(t + 15.0, 0.7, { vol: 0.14, from: 900, peak: 2400, to: 300, panFrom: -0.2, panTo: 0.5 });
-      for (const [b, f] of [[15.8, 330], [15.85, 300], [15.9, 370]]) { I.drum(t + b, { vol: 0.16, f0: f, f1: f * 0.55, decay: 0.18, slap: 900 }); I.drum(t + b + 0.12, { vol: 0.08, f0: f * 1.1, f1: f * 0.6, decay: 0.12 }); }
+      I.whoosh(t + 15.45, 0.6, { vol: 0.18, from: 200, peak: 1400, to: 300, panFrom: 0.5, panTo: -0.3 });
+      I.boom(t + 15.8, { vol: 0.5, len: 0.8, f0: 120, f1: 45, bright: 3000 });
+      for (const [b, n] of [[16.1, 'E6'], [16.2, 'G6']]) { I.snap(t + b, { vol: 0.08 }); I.bell(t + b, n, { vol: 0.03, decay: 0.5, ratio: 2, index: 0.4 }); }
+      I.whoosh(t + 16.0, 0.7, { vol: 0.14, from: 900, peak: 2400, to: 300, panFrom: -0.2, panTo: 0.5 });
+      for (const [b, f] of [[16.8, 330], [16.85, 300], [16.9, 370]]) { I.drum(t + b, { vol: 0.16, f0: f, f1: f * 0.55, decay: 0.18, slap: 900 }); I.drum(t + b + 0.12, { vol: 0.08, f0: f * 1.1, f1: f * 0.6, decay: 0.12 }); }
       // 16.0 the caster, pleased: its little hum; 17.4 the bots get up dizzy and dust off; C major to the end
-      I.strings(t + 17.5, 3.6, ['C3', 'E3', 'G3', 'C4'], { vol: 0.05, attack: 0.6, release: 1.2 });
-      I.choir(t + 17.6, 3.4, ['G4', 'C5', 'E5'], { vol: 0.025, vowel: 'oo', attack: 0.6, release: 1.2 });
-      I.blip(t + 17.8, [[0, 'C5', 'C5', 0.09], [0.13, 'E5', 'E5', 0.09], [0.27, 'G5', 'C6', 0.25]], { vol: 0.055, mouth: 1700, pan: 0.1 });
-      I.blip(t + 19.4, [[0, 'A5', 'E5', 0.35], [0.4, 'G5', 'D5', 0.35]], { vol: 0.035, wave: 'triangle', mouth: 1300, pan: -0.3 });
-      I.blip(t + 19.8, [[0, 'G5', 'D5', 0.35], [0.4, 'F5', 'C5', 0.35]], { vol: 0.03, wave: 'triangle', mouth: 1200, pan: 0.3 });
-      for (const b of [20.1, 20.25, 20.4, 20.6]) I.snap(t + b, { vol: 0.05 });
-      I.drum(t + 20.5, { vol: 0.25, f0: 90, f1: 40, decay: 1.0 });
+      I.strings(t + 18.5, 3.6, ['C3', 'E3', 'G3', 'C4'], { vol: 0.05, attack: 0.6, release: 1.2 });
+      I.choir(t + 18.6, 3.4, ['G4', 'C5', 'E5'], { vol: 0.025, vowel: 'oo', attack: 0.6, release: 1.2 });
+      I.blip(t + 18.8, [[0, 'C5', 'C5', 0.09], [0.13, 'E5', 'E5', 0.09], [0.27, 'G5', 'C6', 0.25]], { vol: 0.055, mouth: 1700, pan: 0.1 });
+      I.blip(t + 20.4, [[0, 'A5', 'E5', 0.35], [0.4, 'G5', 'D5', 0.35]], { vol: 0.035, wave: 'triangle', mouth: 1300, pan: -0.3 });
+      I.blip(t + 20.8, [[0, 'G5', 'D5', 0.35], [0.4, 'F5', 'C5', 0.35]], { vol: 0.03, wave: 'triangle', mouth: 1200, pan: 0.3 });
+      for (const b of [21.1, 21.25, 21.4, 21.6]) I.snap(t + b, { vol: 0.05 });
+      I.drum(t + 21.5, { vol: 0.25, f0: 90, f1: 40, decay: 1.0 });
     },
     // Ice Age: a breath, wind and frost, a frozen hush, the cracks, the shatter, a thaw (E minor to E major)
     iceage(I, t) {

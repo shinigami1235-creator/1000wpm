@@ -18,8 +18,8 @@
   const HOLD0 = 7.6, HOLD = 1.6, story = R => R < HOLD0 ? R : R < HOLD0 + HOLD ? HOLD0 - 0.001 : R - HOLD, real = s2 => s2 < HOLD0 ? s2 : s2 + HOLD;
   // round 10 (Gid on satellite_v3): the beam goes through the boss to the ground, then a dome of red laser light grows
   // slowly from the impact (1.8 s) before the blast. The story's last 0.3 s before the blast (10.2-10.5) is stretched to
-  // 1.8 s for it (old(), the clock the original beats run on); everything after plays SH = 1.5 s later on screen.
-  const DOME0 = 10.2, DOME1 = 12.0, SH = DOME1 - DOME0 - (DET - DOME0);
+  // 2.8 s for it (old(), the clock the original beats run on); everything after plays SH = 2.5 s later on screen.
+  const DOME0 = 10.2, DOME1 = 13.0, SH = DOME1 - DOME0 - (DET - DOME0);
   const old = s2 => s2 < DOME0 ? s2 : s2 < DOME1 ? DOME0 + (s2 - DOME0) * (DET - DOME0) / (DOME1 - DOME0) : s2 - SH;
   const FRONT = 13.3 + SH, BLOW = [13.5, 13.6, 13.55].map(x => x + SH), GETUP = [17.75, 18.05, 18.35].map(x => x + SH), END = 19.6 + SH;
   Cine.register('meteor', {
@@ -528,7 +528,7 @@
         // 9 the boss pinned under it, close and low
         { at: 11.4, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.8, H * 0.12, -D + H * 0.9); o.look.set(0, H * 0.5, -D); o.fov = 48; } },
         // 9b (round 10) wide: the beam through the boss, and the dome of red light growing slowly from its foot
-        { at: 12.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 1.75, H * 0.32, -D + H * 1.55 + 0.6 * u); o.look.set(0, H * 0.55, -D); o.fov = 54; } },
+        { at: 12.0, len: 2.6, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 1.75, H * 0.32, -D + H * 1.55 + 0.8 * u); o.look.set(0, H * 0.55, -D); o.fov = 54; } },
         // 10 the beam cuts and it goes up on the boss: the energy dome swells from it, swallows the boss and the camera
         { at: 12.1 + SH, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.16, -D + H * 0.75 - u * 0.4); o.look.set(0, H * 0.42, -D); o.fov = 54; } },
         // 11 (new) the blast reaches the squad: they plant themselves behind their shields, hold, and are thrown back
@@ -788,8 +788,9 @@
         floorU.uGlow.value.set(t < DET ? '#ff2a20' : '#ff6a18').multiplyScalar(0.45 * burn + (t >= DET ? 0.55 * (1 - k(t, DET, 14)) : 0));
         // the energy dome
         // (round 10, Gid: "the dome of red laser light then slowly grows from a small dome to a big dome then the explosion"):
-        // it rises from the beam's foot as the beam burns, grows eased over 1.8 s, and swells and fades as it goes up
-        { const dg = smooth(k(S2, DOME0, DOME1)), on2 = smooth(k(S2, DOME0, DOME0 + 0.4)) * (1 - smooth(k(S2, DOME1 + 0.05, DOME1 + 0.45)));
+        // it rises from the beam's foot as the beam goes out, stays small, then picks up speed over 2.8 s (Gid: "small first
+        // picking up speed growing in size"), fastest as it reaches full size, and swells and fades as it goes up
+        { const dg = Math.pow(k(S2, DOME0, DOME1), 2.2), on2 = smooth(k(S2, DOME0, DOME0 + 0.4)) * (1 - smooth(k(S2, DOME1 + 0.05, DOME1 + 0.45)));
           dome.visible = on2 > 0.01; dome.position.copy(IMPACT); dome.scale.setScalar(H * (0.22 + 1.08 * dg + 0.35 * ease(k(S2, DOME1, DOME1 + 0.45))));
           domeU.uK.value = on2 * 0.9; domeU.uT.value = S2; }
       }
