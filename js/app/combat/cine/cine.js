@@ -417,7 +417,9 @@ window.Cine = (() => {
       listeners.forEach(f => { try { f('end', id); } catch (e) {} });
       resolveP(true);
     }
-    raw.begin({ world: 0, frame, raid: positions => { if (special && special.raid) special.raid(positions, T); } });
+    // now(): the cutscene's clock; the scene runs its own animations on it while the cutscene plays (in a recording the
+    // clock is stepped, and a scene animating on real time would be sampled at random phases: flicker)
+    raw.begin({ world: 0, frame, now: () => T, raid: positions => { if (special && special.raid) special.raid(positions, T); } });
     S.stop = finish;
     current = { finish, def, S };
     return promise;

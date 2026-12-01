@@ -3098,8 +3098,10 @@ window.BossScene = (() => {
     if (aq) { aq.watch(renderer.domElement); aq.apply(); }
     renderer.setAnimationLoop(() => {
       if (aq && !paused && visible && !document.hidden) aq.frame(performance.now());
-      const t = nowS();
-      let dt = Math.min(0.05, t - last); last = t;
+      // while a 100-combo cutscene plays the scene runs on the cutscene's clock (the same pace live; stepped exactly in a
+      // recording, where real time between frames is irregular and every pulse here flickered)
+      const t = cine && cine.now ? cineT0 + cine.now() : nowS();
+      let dt = Math.min(0.05, Math.max(0, t - last)); last = t;
       const cdt = dt;   // a 100-combo cutscene runs on real time while the fight holds still
       if (paused) dt = 0;
       if (cine) dt *= cine.world;
@@ -3715,7 +3717,7 @@ window.BossScene = (() => {
     let paused = false;
     // the 100-combo cutscenes (js/app/combat/cine/cine.js): the fight holds still, the cutscene moves the camera,
     // the raid's bots (cineAt: slot -> where it stands) and the boss's pose, and draws its effects before each frame
-    let cine = null;
+    let cine = null, cineT0 = 0;
     const cineAt = new Map();
     function cineCtx() {
       const you = crew.find(c => c.id === 'you');
@@ -3726,8 +3728,8 @@ window.BossScene = (() => {
       return {
         THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, calm, reduce, expand: true, mode: 'wb',
         quality: () => (aq ? aq.state().scale : 1),
-        begin: h => { cine = h; cineAt.clear(); },
-        end: () => { cine = null; cineAt.clear(); },
+        begin: h => { cine = h; cineT0 = last; cineAt.clear(); },
+        end: () => { cine = null; last = nowS(); cineAt.clear(); },
         boss: { group: root, height: bossH(), bones: kit ? kit.bones : null,
           pos: out => out.copy(anchorCore), top: out => out.copy(anchorHead), base: out => out.set(root.position.x, 0, root.position.z),
           pose: list => { if (kit) kit.mix(list); }, react },
