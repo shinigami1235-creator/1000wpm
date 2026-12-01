@@ -46,7 +46,7 @@
 // end, the blade swinging), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
 // boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise.
 // to and end are world points (the scene resolves anchor keys). face: 'cam' (with yawOff, radians) turns the bot to the
-// camera for a pose. B.finisher(false) gives the bot back.
+// camera for a pose; face: 'boss' keeps it on the boss; yawNow: true faces that way at once instead of turning. B.finisher(false) gives the bot back.
 window.SuperBots = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -203,7 +203,7 @@ window.SuperBots = (() => {
     }
     function finMove(sp) {
       if (!fin) finStart();
-      const mv = { ...sp, t0: t, len: sp.len || 0.6, from: new V(M.p.x, M.lift, M.p.z), done: false, hit: false };
+      const mv = { ...sp, t0: t, len: sp.len || 0.6, from: new V(M.p.x, M.lift, M.p.z), done: false, hit: false, frames: 0 };
       const to = sp.to ? sp.to.clone() : null;
       if (to) { mv.to = to; mv.toL = to.y - bodyH; }
       if (sp.end) { mv.end = sp.end.clone(); mv.endL = sp.end.y - bodyH; }
@@ -638,12 +638,15 @@ window.SuperBots = (() => {
       }
       art.set(M.p.x, 0.9, M.p.z);
       // it faces the boss, turning smoothly (the finisher may point it along its flight, at its target or away)
-      let yawTo = Math.atan2(v1.x - M.p.x, v1.z - M.p.z), turnK = 6;
+      let yawTo = Math.atan2(foc.x - M.p.x, foc.z - M.p.z), turnK = fin ? 14 : 6;   // in the finisher it stays locked on the boss   // foc: v1 may be reused by the calls above
       if (face === 'travel' && M.v.x * M.v.x + M.v.z * M.v.z > 4) { yawTo = Math.atan2(M.v.x, M.v.z); turnK = 14; }
       else if (face === 'to' && fin.mv && fin.mv.to) { yawTo = Math.atan2(fin.mv.to.x - M.p.x, fin.mv.to.z - M.p.z); turnK = 10; }
-      else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
+      else if (face === 'away') { yawTo = Math.atan2(M.p.x - foc.x, M.p.z - foc.z); turnK = 8; }
       else if (face === 'turn') turnK = 4;
       else if (face === 'cam' && o.camPos) { const mv = fin && fin.mv; if (mv && mv.face && !mv.camAt && t - mv.t0 > 0.1) mv.camAt = o.camPos().clone(); const cp = (mv && mv.face && mv.camAt) || o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z) + ((fin && fin.mv && fin.mv.yawOff) || 0); turnK = fin && fin.mv && fin.mv.face ? 7 : 4; }
+      // a finisher move with yawNow faces its way at once, on the frame after the camera cut it comes with, so the bot is never
+      // seen turning (Gid, 1 Dec 2026: it spun round on camera)
+      if (fin && fin.mv && fin.mv.yawNow && !fin.mv.snapped && ++fin.mv.frames >= 2) { fin.mv.snapped = true; M.yaw = yawTo; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);
       if (bot) { bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw; bot.update(dt); }

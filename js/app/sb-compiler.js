@@ -1105,7 +1105,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     finProps();
     if (name === 'summon') { FN.exitT = t; FN.cursorT = t + 0.45; FN.face = 'boss'; FN.sw = 'guard'; FN.wreck = 0.6; weakT = Math.min(weakT, t - 1); }
     // the cuts (Gid's notes on v5): a, b and d each pass through their part; the bot squares up in front of the head between b and d
-    if (name === 'dashA' || name === 'dashB' || name === 'dashD') { FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.5); }
+    if (name === 'dashA' || name === 'dashB' || name === 'dashD') { FN.face = name === 'dashD' ? 'cam' : 'boss'; FN.sw = 'raise'; sfx('servo', 0.5); }
     if (name === 'square') { FN.face = 'boss'; FN.sw = 'guard'; }
     for (const [bn, i] of [['cutA', 0], ['cutB', 1], ['cutD', 2]]) if (name === bn) { FN.cut = cutOf(i); FN.sw = 'swing'; FN.swingT = t - 0.02; FN.cutAt = { i, t: t + 0.075 }; }
     if (name === 'land') { FN.face = 'boss'; FN.sw = 'guard'; }
@@ -1464,30 +1464,29 @@ SuperModels.compiler = function (THREE, K, ctx) {
       // the frame flashes at most this much, tinted, and not at all with Reduce flashing (sb-scene.js)
       flash: { cap: 0.3, calm: 0, color: '#ffb070' },
       // the victory shot follows the bot as it flies to its spot (the stock one waits at the spot and lost it, 1 Dec 2026)
-      party: 'cxParty', victory: { still: true },   // the bot lands facing the camera and holds, no flip
+      party: 'cxParty', victory: { still: true, yawNow: true },   // the bot lands facing the camera and holds, no flip
       beats: [
         { at: 0.0, name: 'summon', music: 'cue', slow: [0.7, 1.0], cam: 'cxSummon', sfx: 'cxSummon', bot: { move: 'rise', len: 0.9 } },
-        { at: 1.05, name: 'dashA', cam: 'cxCutA', bot: { move: 'dash', to: pt(out => slashSpot(0, out)), len: 0.35, stand: 0 } },
-        { at: 1.4, name: 'cutA', sfx: 'cxSlice', bot: { move: 'slash', to: pt(out => slashSpot(0, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(0, out).add(v5.set(0, 0.45, 0))), len: 0.22 } },
-        { at: 2.0, name: 'dashB', cam: 'cxCutB', bot: { move: 'dash', to: pt(out => slashSpot(1, out)), len: 0.35, stand: 0 } },
-        { at: 2.35, name: 'cutB', sfx: 'cxSlice2', bot: { move: 'slash', to: pt(out => slashSpot(1, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(1, out).add(v5.set(0, 0.45, 0))), len: 0.22 } },
+        { at: 1.05, name: 'dashA', cam: 'cxCutA', bot: { move: 'dash', face: 'boss', yawNow: true,  to: pt(out => slashSpot(0, out)), len: 0.35, stand: 0 } },
+        { at: 1.4, name: 'cutA', sfx: 'cxSlice', bot: { move: 'slash', face: 'boss', to: pt(out => slashSpot(0, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(0, out).add(v5.set(0, 0.45, 0))), len: 0.22 } },
+        { at: 2.0, name: 'dashB', cam: 'cxCutB', bot: { move: 'dash', face: 'boss', yawNow: true,  to: pt(out => slashSpot(1, out)), len: 0.35, stand: 0 } },
+        { at: 2.35, name: 'cutB', sfx: 'cxSlice2', bot: { move: 'slash', face: 'boss', to: pt(out => slashSpot(1, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(1, out).add(v5.set(0, 0.45, 0))), len: 0.22 } },
         // the pause: it flies up in front of the head and squares up, a beat of stillness before the top cut
-        { at: 2.95, name: 'dashD', cam: 'cxCutD', bot: { move: 'dash', to: pt(out => slashSpot(2, out)), len: 0.4, stand: 0 } },
+        { at: 2.95, name: 'dashD', cam: 'cxCutD', bot: { move: 'dash', face: 'cam', yawOff: 0.75, yawNow: true, to: pt(out => slashSpot(2, out)), len: 0.4, stand: 0 } },
         // the pause (Gid, 1 Dec 2026): the bot turns three-quarters to the camera as it squares up, so its face reads
         { at: 3.35, name: 'square', bot: { move: 'turn', len: 0.6, face: 'cam', yawOff: 0.75 } },
-        { at: 3.95, name: 'cutD', sfx: 'cxSlice', bot: { move: 'slash', to: pt(out => slashSpot(2, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(2, out).add(v5.set(0, 0.45, 0))), len: 0.22 } },
-        { at: 4.6, name: 'land', cam: 'cxCharge', bot: { move: 'land', to: pt(out => out.copy(LAND)), len: 0.45 } },
-        { at: 4.85, name: 'charge', sfx: 'cxCharge', bot: { move: 'turn', len: 0.4 } },
+        { at: 3.95, name: 'cutD', sfx: 'cxSlice', bot: { move: 'slash', face: 'cam', yawOff: 0.75, to: pt(out => slashSpot(2, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(2, out).add(v5.set(0, 0.45, 0))), len: 0.22 } },
+        { at: 4.6, name: 'land', cam: 'cxCharge', bot: { move: 'land', face: 'boss', yawNow: true,  to: pt(out => out.copy(LAND)), len: 0.45 } },
+        { at: 4.85, name: 'charge', sfx: 'cxCharge', bot: { move: 'turn', len: 0.4, face: 'boss' } },
         // Gid's notes on v7: a quick compress and an explosive launch, the beam at full speed, so they meet at the top of the
         // jump (the beam takes BEAM_RUN); the lock holds (about 0.55 s, sparks), then the bot drives straight up the beam,
         // splitting it, faster and faster into the stab, with no flick or hop on the way
-        { at: 6.15, name: 'crouch', cam: 'cxCrouch', bot: { move: 'crouch', len: 0.16 } },
-        { at: 6.31, name: 'jump', bot: { move: 'dash', snap: true, to: pt(out => ctx.artAim(out).lerp(finEyeFront(v4), 0.15).add(v5.set(0, 2.2, 0))), len: 0.24, stand: 0 } },
+        { at: 6.15, name: 'crouch', cam: 'cxJump', bot: { move: 'crouch', len: 0.16, face: 'boss' } },
+        { at: 6.31, name: 'jump', bot: { move: 'dash', snap: true, face: 'boss', to: pt(out => ctx.artAim(out).lerp(finEyeFront(v4), 0.15).add(v5.set(0, 2.2, 0))), len: 0.24, stand: 0 } },
         { at: 6.35, name: 'fire', sfx: 'cxBeam', shake: 0.3, flash: 0.2, flashC: '#ff4d5e', bloom: 0.4 },
-        { at: 6.43, name: 'rising', cam: 'cxFire' },
         { at: 7.1, name: 'leap', cam: 'cxLeap', sfx: 'cxSplit', bot: { move: 'push', accel: true, to: pt(out => { finEyeFront(out); ctx.artAim(v4).sub(out).normalize(); return out.addScaledVector(v4, 6.4); }), len: 1.1 } },
         { at: 8.2, name: 'stab', cam: 'cxStab', sfx: 'cxStab', stop: 100, flash: 0.35, flashC: '#3ee6ff', shake: 0.9, cutin: { ms: 100, color: '#5fd8ff', soft: true }, slow: [0.55, 0.5] },
-        { at: 8.95, name: 'drop', cam: 'cxPose', bot: { move: 'land', to: pt(out => out.copy(POSE)), len: 0.75, face: 'cam', yawOff: -0.4 } },
+        { at: 8.95, name: 'drop', cam: 'cxPose', bot: { move: 'land', yawNow: true, to: pt(out => out.copy(POSE)), len: 0.75, face: 'cam', yawOff: -0.4 } },
         { at: 9.7, name: 'pose' },
         { at: 11.2, name: 'breakup', cam: 'cxBreak', bloom: 0.35 },
         { at: 13.2, name: 'detonate', kill: true, sfx: 'cxBoom', cam: 'cxBoom', stop: 150, flash: 0.4, flashC: '#ff8a3d', shake: 1 },
@@ -1505,6 +1504,11 @@ SuperModels.compiler = function (THREE, K, ctx) {
         // the crouch and the jump: side on and close, so the squash and the spring read, the eye charging above
         cxCrouch: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); fr3.set(-FB2.z, 0, FB2.x); if (fr3.z < 0) fr3.negate();
           out.pos.copy(LAND).addScaledVector(fr3, 14 - c.e * 0.3).addScaledVector(FB2, -3).setY(2.6); out.look.copy(LAND).lerp(v4, 0.1); out.look.y = Math.max(4.4, c.bot.y + 1.2); } },
+        // the crouch, the launch, the jump and the meet (Gid on v8: one continuous shot, no cuts): side on to the line from
+        // the bot's landing spot to the eye, holding the bot and the first stretch of the beam; it only tilts up with the jump
+        cxJump: { fov: 48, omega: 5, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); fr3.set(-FB2.z, 0, FB2.x); if (fr3.z < 0) fr3.negate();
+          v6.copy(LAND).lerp(v4, 0.3); v6.y = LAND.y + 2.5;
+          out.pos.copy(v6).addScaledVector(fr3, 21).add(v5.set(0, 0.5, 0)); out.look.copy(v6); out.look.y = Math.max(LAND.y + 2.5, c.bot.y * 0.6 + v6.y * 0.4); } },
         // the beam fires: side on to it, the eye and the bot at the two ends of the frame
         cxFire: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(c.bot).sub(v4).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate(); fr3.y += 0.1; frame2(out, v4, c.bot, fr3, 44, 1.25, 0.55); } },
         // the leap: riding beside the bot as it pushes up the beam, the eye ahead and the split halves behind it
