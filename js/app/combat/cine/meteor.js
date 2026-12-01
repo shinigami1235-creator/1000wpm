@@ -41,6 +41,9 @@
       const globe = new THREE.Mesh(mk(new THREE.SphereGeometry(RG, 128, 64)), mk(new THREE.ShaderMaterial({ uniforms: globeU,
         vertexShader: 'varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw; void main(){ vUv = uv; vP = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vNw = normalize(mat3(modelMatrix) * normal); vVw = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `uniform float uT, uCrack, uLock, uHitT; uniform vec3 uHot, uCrackDir, uSun, uDig; uniform sampler2D uDay, uNight; varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw;
+          float hg(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+          float n3g(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(mix(hg(i), hg(i + vec3(1,0,0)), f.x), mix(hg(i + vec3(0,1,0)), hg(i + vec3(1,1,0)), f.x), f.y), mix(mix(hg(i + vec3(0,0,1)), hg(i + vec3(1,0,1)), f.x), mix(hg(i + vec3(0,1,1)), hg(i + vec3(1,1,1)), f.x), f.y), f.z); }
           void main(){
             vec3 n = normalize(vNw), v = normalize(vVw);
             float ndl = dot(n, uSun), day = smoothstep(-0.1, 0.22, ndl);
@@ -60,9 +63,16 @@
             float dots = smoothstep(0.32, 0.18, length(dcell)) * (1.0 - ocean) * step(0.06, dc.g);
             vec3 digc = vec3(0.004, 0.02, 0.045) + vec3(0.15, 0.75, 1.0) * (grid * 0.55 + dots * 0.5) + lights * 0.6;
             digc += vec3(0.2, 0.9, 1.0) * smoothstep(0.985, 1.0, sin(lat * 40.0 - uT * 3.0)) * 0.12;
-            float sel = dot(vP, normalize(uDig)) + 0.035 * sin(lon * 5.0 + uT * 0.8) + 0.02 * sin(lat * 9.0 - uT), dig = smoothstep(0.1, 0.26, sel);
+            // patchy, not a seam: irregular blotches of the world have turned digital and slowly spread; their edges
+            // are soft and break up into blocks, as if the conversion is still running
+            float bl = n3g(vP * 2.1 + vec3(0.0, 0.0, uT * 0.03)) * 0.65 + n3g(vP * 5.3 + 7.0) * 0.35;
+            float thr = 0.56 - 0.05 * uT / 15.0;
+            vec2 blk = floor(vec2(lon, lat) * vec2(60.0, 30.0) / 3.1416);
+            float jit = (fract(sin(dot(blk, vec2(12.9898, 78.233)) + floor(uT * 6.0)) * 43758.5453) - 0.5) * 0.05;
+            float dig = smoothstep(thr, thr + 0.035, bl + jit);
             c = mix(c, digc, dig);
-            c += vec3(0.3, 0.95, 1.0) * (exp(-pow((sel - 0.1) * 140.0, 2.0)) * 0.45 + exp(-pow((sel - 0.16) * 18.0, 2.0)) * 0.06);
+            float edgeB = smoothstep(0.03, 0.0, abs(bl + jit - thr - 0.012));
+            c += vec3(0.3, 0.95, 1.0) * edgeB * 0.35;
             float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
             c += vec3(0.2, 0.55, 1.0) * pow(fr, 1.3) * (0.45 + 0.55 * smoothstep(-0.3, 0.4, ndl)) * 1.1;
             // the raid's point: a soft pulse, and a red reticle that tightens as it locks
@@ -287,6 +297,13 @@
         fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.32, 0.05) * pow(f, 1.0) + vec3(1.0, 0.8, 0.45) * pow(f, 3.0) * 1.1 + vec3(1.0, 0.95, 0.8) * pow(f, 9.0) * 0.6) * uK, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       fcore.renderOrder = 9; cloud.add(fcore);
+      // the fire spreading into the cap's underside
+      const capU = { uK: { value: 0 } };
+      const capGlow = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 24, 12)), mk(new THREE.ShaderMaterial({ uniforms: capU,
+        vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.3, 0.04) * pow(f, 1.4) + vec3(1.0, 0.72, 0.35) * pow(f, 4.0) * 0.7) * uK, 1.0); }',
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+      capGlow.renderOrder = 9; cloud.add(capGlow);
       // smoke and fire billboards over the puffs (Art's board): a smoke sprite drawn once on a canvas (soft noise, shading
       // baked in from the upper left), lit warm from below by the fireball; fire sprites added on top in the core and stem
       const smokeTex = (() => {
@@ -335,11 +352,11 @@
       const sl = [], _o = new V();
       function setSprites(t, e, e2, capY, capR, heat) {
         sl.length = 0;
-        const stemTop = Math.max(0, capY - capR * 0.45), stemR = H * (0.14 + 0.05 * e);
+        const stemTop = Math.max(0, capY - capR * 0.45), stemR = H * (0.09 + 0.03 * e);
         let n = 0; const push = (x, y, z, r, h) => { const q = spr[n++]; sl.push({ x, y, z, r, h, rot: q.r + t * q.w }); };
-        for (let i = 0; i < 28; i++) { const q = spr[n], f = (i + 0.5) / 28; push(Math.cos(q.a) * stemR * 0.6 * q.b + Math.sin(t * 0.8 + i) * stemR * 0.2, f * stemTop, Math.sin(q.a) * stemR * 0.6 * q.b, stemR * (1.5 - 0.5 * f) * q.s * (stemTop > 1 ? 1 : 0.01), 1 - 0.6 * f); }
+        for (let i = 0; i < 28; i++) { const q = spr[n], f = (i + 0.5) / 28; push(Math.cos(q.a) * stemR * 0.45 * q.b + Math.sin(t * 0.8 + i) * stemR * 0.12, f * stemTop, Math.sin(q.a) * stemR * 0.45 * q.b, stemR * (1.35 - 0.3 * f) * q.s * (stemTop > 1 ? 1 : 0.01), 0.9 - 0.2 * f); }
         for (let i = 0; i < 70; i++) { const q = spr[n], th = q.a + t * 0.1, ph = Math.acos(1 - q.b * 1.15), rr = capR * (0.75 + 0.25 * q.c);
-          push(Math.cos(th) * Math.sin(ph) * rr, capY + Math.cos(ph) * capR * 0.55, Math.sin(th) * Math.sin(ph) * rr, capR * (0.42 + 0.22 * q.c) * q.s, 0.2 + 0.8 * Math.max(0, -Math.cos(ph) + 0.3)); }
+          push(Math.cos(th) * Math.sin(ph) * rr * 1.08, capY + Math.cos(ph) * capR * 0.72, Math.sin(th) * Math.sin(ph) * rr * 1.08, capR * (0.4 + 0.2 * q.c) * q.s, 0.1 + 0.9 * Math.max(0, -Math.cos(ph) + 0.25)); }
         for (let i = 0; i < 30; i++) { const q = spr[n], th = i / 30 * Math.PI * 2 + t * 0.22, roll = t * 2 + i;
           push(Math.cos(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capY - capR * 0.42 + Math.sin(roll) * capR * 0.1, Math.sin(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capR * 0.36 * q.s, 0.85); }
         const dr = H * (0.25 + 0.6 * e2);
@@ -356,18 +373,19 @@
         smokeU.uHeat.value = heat;
         // fire: in the core and up the stem, fading as it rises and cools
         const frot = fireBB.geometry.attributes.aRot, fht = fireBB.geometry.attributes.aHeat;
-        for (let i = 0; i < NF; i++) { const q = spr[NS + i], f = q.b, up = (f + t * 0.35) % 1, inCap = i % 3 === 0;
-          if (inCap) _o.set(Math.cos(q.a) * capR * 0.5 * q.c, capY - capR * 0.25 + q.c * capR * 0.2, Math.sin(q.a) * capR * 0.5 * q.c);
-          else _o.set(Math.cos(q.a) * stemR * 0.5 * q.c, up * stemTop * 0.9, Math.sin(q.a) * stemR * 0.5 * q.c);
-          _s.setScalar((inCap ? capR * 0.7 : stemR * 2.4) * q.s * (stemTop > 1 || !inCap ? 1 : 0.01)); _m.compose(_o, _q, _s); fireBB.setMatrixAt(i, _m);
-          frot.array[i] = q.r + t * 0.6; fht.array[i] = inCap ? 0.6 : 1 - 0.7 * up; }
+        for (let i = 0; i < NF; i++) { const q = spr[NS + i], f = q.b, up = (f + t * 0.55) % 1, inCap = i % 3 === 0;
+          // up the stem (looping, fastest near the middle), spreading into a ring of fire in the cap's underside
+          if (inCap) { const ra = capR * (0.35 + 0.35 * q.c), th = q.a + t * 0.5; _o.set(Math.cos(th) * ra, capY - capR * 0.32 + q.c * capR * 0.12, Math.sin(th) * ra); }
+          else _o.set(Math.cos(q.a + up * 4) * stemR * 0.35 * q.c, (0.08 + 0.92 * up) * stemTop, Math.sin(q.a + up * 4) * stemR * 0.35 * q.c);
+          _s.setScalar((inCap ? capR * 0.5 : stemR * (1.7 + 0.6 * up)) * q.s * (stemTop > 1 ? 1 : 0.01)); _m.compose(_o, _q, _s); fireBB.setMatrixAt(i, _m);
+          frot.array[i] = q.r + t * 0.6; fht.array[i] = inCap ? 0.85 : 0.95 - 0.15 * up; }
         fireBB.instanceMatrix.needsUpdate = true; frot.needsUpdate = true; fht.needsUpdate = true;
         fireU.uK.value = Math.max(0, heat - 0.15) * 0.9;
       }
       function setPuffs(t, e, e2, capY, capR) {
         let n = 0;
         const put = (x, y, z, r) => { _p.set(x, y, z); _s.setScalar(Math.max(0.001, r)); _m.compose(_p, _q, _s); puffs.setMatrixAt(n++, _m); };
-        const stemTop = Math.max(0, capY - capR * 0.45), stemR = H * (0.13 + 0.05 * e);
+        const stemTop = Math.max(0, capY - capR * 0.45), stemR = H * (0.08 + 0.03 * e);
         for (let i = 0; i < PUFF.stem; i++) { const q = pr[n], f = (i + 0.5) / PUFF.stem, sw = Math.sin(t * 0.9 + i * 1.7) * stemR * 0.25;
           put(Math.cos(q.a) * stemR * 0.45 * q.b + sw, f * stemTop, Math.sin(q.a) * stemR * 0.45 * q.b, stemR * (1.15 - 0.4 * f) * q.s * (stemTop > 1 ? 1 : 0.01)); }
         for (let i = 0; i < PUFF.cap; i++) { const q = pr[n], th = q.a + t * 0.12, ph = Math.acos(1 - q.b * 1.1);
@@ -380,21 +398,20 @@
         puffs.instanceMatrix.needsUpdate = true;
       }
 
-      // the energy dome (Gid, 1 Dec 2026): saturated red-orange energy with a hex lattice and scanlines, darker toward
-      // its edges, drawn over everything so that once it passes the camera it fills the screen; never a white-out
+      // the energy dome (Gid, 1 Dec 2026): the beam's red, smooth and see-through, drawn over everything so that once it
+      // passes the camera it fills the screen with a deep red tint; never a white-out
       const domeU = { uK: { value: 0 }, uT: { value: 0 } };
       const dome = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 64, 32)), mk(new THREE.ShaderMaterial({ uniforms: domeU,
         vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vWy = w.y; vN = normalize(normalMatrix * normal); vec4 mv = viewMatrix * w; vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+        // the beam's own red (its edge 1.0, 0.08, 0.1; its hot core toward white), a smooth surface: a deep red body, a
+        // bright rim where it curves away, a soft ripple running up it; seen from inside it is a deep red tint, not a wash
         fragmentShader: `uniform float uK, uT; varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy;
-          float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
-          void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 1.5);
-            vec2 hp = vec2(atan(vP.z, vP.x) * 7.0, vP.y * 8.0 - uT * 0.6); float hx = hex(hp); float hw = fwidth(hx) * 1.5;
-            float line = smoothstep(0.08 + hw, 0.04, hx);
-            float scan = 0.5 + 0.5 * sin(vWy * 2.2 - uT * 9.0);
-            float cell = smoothstep(0.5, 0.0, hx);
-            vec3 c = vec3(0.42, 0.06, 0.015) * (0.55 + 0.45 * cell) + vec3(1.0, 0.36, 0.07) * line * 0.75 + vec3(0.9, 0.18, 0.04) * scan * 0.12;
-            float edge = gl_FrontFacing ? 1.0 - 0.6 * fr : 0.9;
-            gl_FragColor = vec4(c * edge * uK, 1.0); }`,
+          void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 2.0);
+            float rip = 0.5 + 0.5 * sin(vWy * 1.4 - uT * 7.0);
+            vec3 c;
+            if (gl_FrontFacing) c = vec3(0.3, 0.02, 0.03) * (0.6 + 0.4 * rip) + vec3(1.0, 0.08, 0.1) * fr * 0.9 + vec3(1.0, 0.75, 0.72) * pow(fr, 6.0) * 0.5;
+            else c = vec3(0.22, 0.015, 0.02) * (0.75 + 0.25 * rip) + vec3(1.0, 0.08, 0.1) * fr * 0.25;
+            gl_FragColor = vec4(c * uK, 1.0); }`,
         extensions: { derivatives: true }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
       dome.renderOrder = 12; dome.visible = false; root.add(dome);
       // ---------- who's who: the caster and the two or three bots of its squad nearest it ----------
@@ -601,7 +618,8 @@
           const capY = H * (0.3 + 1.45 * e), capR = H * (0.3 + 0.22 * ease(k(t, DET, DET + 0.5)) + 0.3 * e);
           setPuffs(t, e, e2, capY, capR * 0.78);
           setSprites(t, e, e2, capY, capR, cloudU.uHeat.value);
-          fcore.position.set(0, H * (0.16 + 0.1 * e), 0); fcore.scale.set(H * (0.42 - 0.1 * e), H * (0.55 - 0.1 * e), H * (0.42 - 0.1 * e)); coreU.uK.value = 1.2 - 0.6 * e;
+          { const sT = Math.max(0.1, capY - capR * 0.45), sR = H * (0.09 + 0.03 * e); fcore.position.set(0, sT * 0.5, 0); fcore.scale.set(sR * 0.75, sT * 0.52, sR * 0.75); coreU.uK.value = 0.95 - 0.35 * e;
+            capGlow.position.set(0, capY - capR * 0.32, 0); capGlow.scale.set(capR * 0.8, capR * 0.32, capR * 0.8); capU.uK.value = 0.85 - 0.3 * e; }
           cloudTop.copy(CLOUD).setY(capY);
           if (dt > 0 && Math.random() < 0.9) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * capR * 1.6, capY - capR * 0.5, (Math.random() - 0.5) * capR * 1.6)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? EMBER : FIRE, 0.1, 1.6, { a: 0.85 }); }
           if (dt > 0 && Math.random() < 0.7) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * H * 0.4, H * 0.1, (Math.random() - 0.5) * H * 0.4)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 8, 3 + Math.random() * 6, (Math.random() - 0.5) * 8), Math.random() < 0.4 ? HOT : EMBER, 0.12, 1.2, { a: 0.9, grav: 4 }); }
