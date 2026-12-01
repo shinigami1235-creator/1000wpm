@@ -366,6 +366,11 @@ window.SuperScene = (() => {
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.42, 0.52);
+    // a NaN or an overflowed (Inf) pixel in the half-float scene would spread through the bloom's blur and black out the
+    // whole frame (seen as single black frames in the Compiler's break-up, 1 Dec 2026): the bloom reads finite light only
+    { const m = bloom.materialHighPassFilter;
+      m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if ( !( texel.r + texel.g + texel.b < 3000.0 ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 64.0 ) );');
+      m.needsUpdate = true; }
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const post = new ShaderPass({
