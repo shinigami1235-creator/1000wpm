@@ -10,7 +10,7 @@
   height: calc(100svh - var(--top-h) - 22px); min-height: 600px;
   display: grid; gap: 8px;
   grid-template-columns: 228px minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
   grid-template-areas: "side stage" "side type" "side tiers" "side strip";
   font: 400 var(--tf)/1.35 var(--f-mono); color: var(--tw);
 }
@@ -41,10 +41,11 @@ body.term-on #rain { display: none; }
 .wbt .wbt-squad b { grid-area: n; font-weight: 400; color: var(--tw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbt .wbt-squad .wbt-hpt { grid-area: b; color: var(--tg); letter-spacing: -.02em; }
 .wbt .wbt-squad em { grid-area: s; font-style: normal; color: var(--td); text-align: right; }
-.wbt .wbt-squad kbd { grid-area: k; font: inherit; color: var(--tg-2); }
+.page-boss .wbt .wbt-squad kbd { grid-area: k; font: inherit; color: var(--tg-2); background: none; border: 0; padding: 0; box-shadow: none; }
 .wbt .wbt-squad li.you b { color: var(--tg); }
 .wbt .wbt-squad li.low .wbt-hpt, .wbt .wbt-squad li.down .wbt-hpt { color: var(--tr); }
-.wbt .wbt-squad li.down em, .wbt .wbt-squad li.lock em { color: var(--tr); }
+.wbt .wbt-squad li.down em, .wbt .wbt-squad li.lock em, .wbt .wbt-squad li.bad em { color: var(--tr); }
+.wbt .wbt-squad li.good em { color: var(--tg); }
 .wbt .wbt-sys dl { margin: 0; display: grid; gap: 3px; }
 .wbt .wbt-sys dl > div { display: grid; grid-template-columns: 44px 44px 1fr; align-items: baseline; }
 .wbt .wbt-sys dt { color: var(--td); }
@@ -57,7 +58,7 @@ body.term-on #rain { display: none; }
 /* ---------- the stage: the top panels and the alert row ---------- */
 .page-boss .wbt .boss-stage.wbt-stage { grid-area: stage; height: auto; min-height: 0; overflow: visible; background: none; }
 .wbt .wbt-top { display: grid; gap: 8px; height: 100%; min-height: 0;
-  grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr) minmax(230px, 300px);
+  grid-template-columns: 230px minmax(0, 1fr) minmax(0, 1fr) minmax(230px, 300px);
   grid-template-rows: minmax(112px, 1fr) minmax(130px, 1.25fr) 38px;
   grid-template-areas: "art id id int" "log log net ops" "alert alert alert alert"; }
 .wbt .wbt-art { grid-area: art; display: grid; place-items: center; padding: 4px; }
@@ -66,7 +67,7 @@ body.term-on #rain { display: none; }
 .wbt .wbt-pre b.r { color: var(--tr); }
 .wbt .wbt-pre b.w { color: var(--ta); }
 .wbt .wbt-pre b.x { color: var(--tw); }
-.wbt .wbt-exec { position: absolute; left: 6px; bottom: 4px; padding: 1px 5px; background: var(--tbg); border: 1px solid var(--tg-3); color: var(--tg); font-size: 11px; opacity: 0; transition: opacity 160ms linear; }
+.wbt .wbt-exec { position: absolute; right: 4px; top: 4px; padding: 1px 5px; background: var(--tbg); border: 1px solid var(--tg-3); color: var(--tg); font-size: 11px; opacity: 0; transition: opacity 160ms linear; }
 .wbt .wbt-exec.on { opacity: 1; }
 .wbt .wbt-exec.big { color: var(--tw); border-color: var(--tg-2); }
 .wbt .wbt-exec.exec { color: var(--tw); }
@@ -102,7 +103,7 @@ body.term-on #rain { display: none; }
 .wbt .wbt-lines li.ok b { color: var(--tg); }
 .wbt .wbt-lines li.you b { color: var(--tg); }
 .wbt .wbt-lines li.you span { color: #c9f7d8; }
-.wbt .wbt-lines li.dmg b { color: var(--tw); }
+.wbt .wbt-lines li.hit b { color: var(--tw); }
 .wbt .wbt-lines li.sys b { color: var(--tc2); }
 .wbt .wbt-lines li.warn b, .wbt .wbt-lines li.warn span { color: var(--tr); }
 .wbt .wbt-lines li.combo b { color: var(--ta); }
@@ -178,14 +179,15 @@ body.term-on #rain { display: none; }
 
 /* ---------- boss.js's overlays: what Terminal mode doesn't use, and the rest in console dress ---------- */
 .page-boss .wbt .boss-stage > :is(canvas, .kb-loading, .wb-tint, .wb-smear, .wb-lbox, .wb-labels, .wb-ntags, .wb-cards, .dmg-layer, .wb-mini, .wb-combo, .wb-lives, .wb-hbat, .wb-shieldbar, .wb-break, .wb-fo, .wb-idle-aim) { display: none !important; }
-.page-boss .wbt .wbt-art .wb-pop { position: absolute; left: auto; right: 6px; top: 6px; bottom: auto; transform: none; margin: 0; padding: 1px 6px; background: var(--tbg); border: 1px solid var(--tg-3);
-  font: 600 12px/1.3 var(--f-mono); letter-spacing: .04em; color: var(--tg); text-shadow: none; opacity: 0; animation: none; }
-.page-boss .wbt .wbt-art .wb-pop.go { animation: wbt-pop 900ms steps(1) 1; }
-.page-boss .wbt .wbt-art .wb-pop.long.go { animation-duration: 1800ms; }
-.page-boss .wbt .wbt-art .wb-pop.red { color: var(--tr); border-color: rgba(255,77,94,.6); }
-.page-boss .wbt .wbt-art .wb-pop.amber { color: var(--ta); border-color: rgba(255,176,32,.6); }
-.page-boss .wbt .wbt-art .wb-pop.cyan { color: var(--tc2); }
-.page-boss .wbt .wbt-art .wb-pop.white, .page-boss .wbt .wbt-art .wb-pop.spell { color: var(--tw); }
+.wbt .wbt-popslot { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.page-boss .wbt .wbt-popslot .wb-pop { position: static; inset: auto; transform: none; margin: 0; padding: 0 8px; background: none; border: 0;
+  font: 600 12px/1.2 var(--f-mono); letter-spacing: .06em; color: var(--tg); text-shadow: none; opacity: 0; animation: none; }
+.page-boss .wbt .wbt-popslot .wb-pop.go { animation: wbt-pop 900ms steps(1) 1; }
+.page-boss .wbt .wbt-popslot .wb-pop.long.go { animation-duration: 1800ms; }
+.page-boss .wbt .wbt-popslot .wb-pop.red { color: var(--tr); }
+.page-boss .wbt .wbt-popslot .wb-pop.amber { color: var(--ta); }
+.page-boss .wbt .wbt-popslot .wb-pop:is(.cyan, .white, .spell, .green) { color: var(--tw); }
+.page-boss .wbt .wbt-popslot .wb-pop::before { content: "> "; color: var(--td); }
 @keyframes wbt-pop { 0% { opacity: 1; } 100% { opacity: 0; } }
 /* banners: a bordered console box over the log, held still and taken away by boss.js's own timers */
 .page-boss .wbt :is(.wb-level, .wb-banner, .wb-youdown, .spx-watch) { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); z-index: 30; animation: none !important;
@@ -266,3 +268,22 @@ body.term-on #rain { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .wbt .wbt-alert.hurt { animation: none; }
 }
+/* lit words keep their colours, without the glow */
+.wbt .fw.t-spell { text-shadow: none; }
+.wbt .fw-lbl { text-shadow: none; }
+/* site.css stretches every canvas in the stage over the arena; the traffic graph is a plain block */
+.page-boss .wbt .boss-stage .wbt-net canvas { position: static; inset: auto; }
+
+/* lit words in console colours: red for what's aimed at you, green for helping, amber for bugs, white for spells */
+.wbt .fw.t-block, .wbt .fw.t-dodge { --kc: #ff5d6c; }
+.wbt .fw:is(.t-assist, .t-return, .t-packet, .t-heal, .t-revive, .t-cover, .t-boost) { --kc: #5cf28a; }
+.wbt .fw:is(.t-add, .t-crowd, .t-fix, .t-weak) { --kc: #ffb020; }
+.wbt .fw.t-spell { --kc: #e9fff1; font-weight: 600; }
+.wbt .fw.done.was-block i.ok, .wbt .fw.done.was-assist i.ok, .wbt .fw.done.was-spell i.ok { color: var(--tg); }
+/* the selector in green: the tier colours stay on the 3D view */
+.page-boss .wbt .spx { --tc: #5cf28a !important; }
+.page-boss .wbt .spx-card { --sc: #5cf28a !important; }
+.page-boss .wbt .spx-ico { color: var(--tg); }
+.page-boss .wbt .spx-note { font-family: var(--f-mono); font-size: 12px; color: var(--td); }
+.page-boss .wbt .spx-combo b { color: var(--tg); }
+.page-boss .wbt .spx-card::before, .page-boss .wbt .spx-card::after { display: none; }

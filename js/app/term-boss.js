@@ -88,7 +88,7 @@ window.TermScene = (() => {
     if (typeSec) typeSec.after(tiers); else wb.append(tiers);
     const head = document.createElement('div');
     head.className = 'wbt-typehead';
-    head.innerHTML = `<span>// TYPING INPUT</span><span class="wbt-payload" data-t="payload"></span>`;
+    head.innerHTML = `<span>// TYPING INPUT</span><span class="wbt-popslot"></span><span class="wbt-payload" data-t="payload"></span>`;
     if (typeSec) typeSec.prepend(head);
 
     const $ = k => (top.querySelector(`[data-t="${k}"]`) || side.querySelector(`[data-t="${k}"]`) || head.querySelector(`[data-t="${k}"]`));
@@ -104,7 +104,7 @@ window.TermScene = (() => {
       into[where](x);
     }
     adopt('.wb-status', n.flags);
-    adopt('.wb-pop', top.querySelector('.wbt-art'));
+    adopt('.wb-pop', head.querySelector('.wbt-popslot'));
     adopt('.wb-tip', top.querySelector('.wbt-log'));
 
     // ---------- the portrait ----------
@@ -196,7 +196,10 @@ window.TermScene = (() => {
       li.innerHTML = `<time>${esc(time || clock(new Date()))}</time><b>[${esc(tag)}]</b><span>${esc(text)}</span>`;
       n.log.append(li);
       while (n.log.children.length > LOG_MAX) n.log.firstElementChild.remove();
+      trimLog();
     }
+    // only whole lines: the oldest go once the panel is full, so no line is ever cut in half
+    function trimLog() { while (n.log.children.length > 1 && n.log.scrollHeight > n.log.clientHeight + 1) n.log.firstElementChild.remove(); }
     const TAG = { alert: ['WARN', 'warn'], you: ['OK', 'ok'], mile: ['COMBO', 'combo'], shield: ['OK', 'ok'], add: ['OK', ''], '': ['INFO', ''] };
     // boss.js's raid feed, newest first: anything new goes into the log
     function pullFeed(p) {
@@ -211,7 +214,7 @@ window.TermScene = (() => {
         if (h.you) continue;
         if (t - lastOther < 2000) continue;
         lastOther = t;
-        line('DMG', `${h.name} hit ${h.shield ? 'the firewall ' : ''}for ${fmt(h.dmg)}${h.crit ? ' crit' : ''}`, 'dmg', h.time);
+        line('DMG', `${h.name} hit ${h.shield ? 'the firewall ' : ''}for ${fmt(h.dmg)}${h.crit ? ' crit' : ''}`, 'hit', h.time);
       }
     }
 
@@ -246,7 +249,6 @@ window.TermScene = (() => {
 
     // ---------- threats on the shared clock ----------
     const evs = new Map(), blocked = new Set(), frozen = new Set();
-    const locks = new Map();      // who -> until (performance.now)
     let fo = null, hurtAt = 0, alertKey = '';
     function threat(p) {
       const t = p.now, st = p.st, NAMEA = p.attackName || {};
@@ -260,7 +262,7 @@ window.TermScene = (() => {
           const m = mine.get(e.id), due = m ? m.due : e.hit;
           const L = (st.locked && st.locked[e.id]) || {}, nL = Object.keys(L).length, of = (st.raiders || []).length;
           const name = String(NAMEA[e.kind] || 'attack').toUpperCase();
-          if (blocked.has(e.id) || !m) return { s: 'ok', k: 'b' + e.id, title: `${name} ${blocked.has(e.id) ? 'BLOCKED' : 'INCOMING'}`, left: due - t, total: e.hit - e.start, note: `SHIELD ${nL}/${of} LOCKED`, act: blocked.has(e.id) ? 'HOLD' : 'NONE' };
+          if (blocked.has(e.id) || !m) return { s: 'ok', k: 'b' + e.id, title: `${name} ${blocked.has(e.id) ? 'BLOCKED' : 'INCOMING'}`, left: due - t, total: e.hit - e.start, note: `SHIELD ${nL}/${of} LOCKED` };
           return { s: 'red', k: 's' + e.id, title: `${name} INCOMING`, left: due - t, total: m.total || (e.hit - e.start), note: `SHIELD ${nL}/${of} LOCKED${frozen.has(e.id) ? '  CRYO +' + Math.round(((m.due - e.hit) || 0) / 1000) + 's' : ''}`, act: 'BLOCK', word: m.word };
         }
       }
@@ -327,15 +329,16 @@ window.TermScene = (() => {
       if (html !== opsKey) { opsKey = html; n.ops.innerHTML = html; }
     }
     const actAt = new Map();   // squad member -> [what, until]
+    const BAD = new Set(['HIT', 'DOWN']);
     function paintSquad(p) {
       const sq = p.squad; if (!sq) return;
       const t = p.now, pn = performance.now();
       const html = sq.map(m => {
         const id = m.you ? 'you' : m.demoId || m.id;
         const a = actAt.get(id), flash = a && a[1] > pn ? a[0] : '';
-        const lk = locks.get(id), locked = m.lockUntil && m.lockUntil > t;
+        const locked = m.lockUntil && m.lockUntil > t;
         const st = m.down ? `DOWN ${Math.max(0, Math.ceil((m.downUntil - t) / 1000))}s` : locked ? `LOCK ${Math.max(0, (m.lockUntil - t) / 1000).toFixed(1)}s` : flash || `${m.hp}/${m.max}`;
-        const cls = (m.you ? 'you ' : '') + (m.down ? 'down ' : '') + (locked || lk ? 'lock ' : '') + (m.hp / m.max < 0.35 ? 'low' : '');
+        const cls = (m.you ? 'you ' : '') + (m.down ? 'down ' : '') + (locked ? 'lock ' : '') + (m.hp / m.max < 0.35 ? 'low ' : '') + (flash && !m.down && !locked ? (BAD.has(flash) ? 'bad' : 'good') : '');
         return `<li class="${cls}"><b>${esc(m.you ? 'you' : m.name)}</b><span class="wbt-hpt">${tbar(m.hp / m.max, 8)}</span><em>${esc(st)}</em>${m.you ? '' : `<kbd>${esc(m.handle)}</kbd>`}</li>`;
       }).join('');
       if (html !== squadKey) { squadKey = html; n.squad.innerHTML = html; }
@@ -396,7 +399,7 @@ window.TermScene = (() => {
       ready: Promise.resolve(true),
       setPhase(p, instant) { art.phase = p; if (!instant) artFx('scan', 900); },
       setFrac(f, instant) {
-        if (!instant) for (const s of [0.75, 0.5, 0.25, 0.1]) if (lastStageF > s && f <= s) line('DMG', `Shell breached: ${Math.round(s * 100)}% integrity left`, 'dmg');
+        if (!instant) for (const s of [0.75, 0.5, 0.25, 0.1]) if (lastStageF > s && f <= s) line('DMG', `Shell breached: ${Math.round(s * 100)}% integrity left`, 'hit');
         lastStageF = f; art.frac = f;
       },
       setShield() {},
@@ -412,7 +415,7 @@ window.TermScene = (() => {
       },
       hit(h) {
         addDmg(h.dmg || 0, !!h.you);
-        if (h.you && h.kind === 'spell') exec(`-${fmt(h.dmg)}`, 'dmg');
+        if (h.you && h.kind === 'spell') exec(`-${fmt(h.dmg)}`, 'big');
         if (opts.onImpact) opts.onImpact(h, null, null);
       },
       // boss.js passes the payload (your words since the last shot, summed) as the fourth argument
@@ -450,7 +453,7 @@ window.TermScene = (() => {
       aura() {},
       wave() { artFx('ring', 1200); },
       fxEvent(k) { if (k === 'ward') line('SYS', 'Safe mode took the hit', 'sys'); },
-      react(k) { if (k === 'break') { line('DMG', 'Armour plates torn off', 'dmg'); artFx('slash', 900); art.jolt = performance.now() + 400; } },
+      react(k) { if (k === 'break') { line('DMG', 'Armour plates torn off', 'hit'); artFx('slash', 900); art.jolt = performance.now() + 400; } },
       freezeAttack(id) { frozen.add(id); },
       pause(on) { paused = !!on; },
       charge(level) { paintPayload(level); },
@@ -460,9 +463,8 @@ window.TermScene = (() => {
         if (kind === 'type') return;
         const word = { dodge: 'DODGED', covered: 'COVERED', hit: 'HIT', down: 'DOWN', up: 'BACK UP', revive: 'REVIVED', heal: 'HEALED' }[kind];
         if (word) actAt.set(who, [word, performance.now() + 1500]);
-        if (kind === 'dodge' || kind === 'covered' || kind === 'up') locks.delete(who);
       },
-      lock(who, ms) { locks.set(who, performance.now() + ms); if (who !== 'you') { const p = peek(), m = p && p.squad && p.squad.find(x => (x.demoId || x.id) === who); line('WARN', `Lock-on: ${m ? m.name : who}. ${(ms / 1000).toFixed(1)}s`, 'warn'); } },
+      lock(who, ms) { if (who !== 'you') { const p = peek(), m = p && p.squad && p.squad.find(x => (x.demoId || x.id) === who); line('WARN', `Lock-on: ${m ? m.name : who}. ${(ms / 1000).toFixed(1)}s`, 'warn'); } },
       eject(kind) { line('WARN', kind === 'knock' ? 'Bot knocked out of the raid' : 'Battery empty. Bot left the raid', 'warn'); },
       faceoffPower(k) { if (fo) fo.power = k; },
       faceoffResult(win) { if (fo) fo.end = Math.min(fo.end, (peek() || {}).now || 0); artFx(win ? 'ring' : 'scan', 1000); },

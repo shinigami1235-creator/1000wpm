@@ -33,23 +33,29 @@ with sync_playwright() as p:
     pg.evaluate(TYPER, 420)
     time.sleep(3.5)
     shot(pg, '1_start')
-    # mid-fight: into phase 2, then wait for an attack aimed at you with its words still to type
-    pg.evaluate("_wb.setFrac(0.684)")
-    t0 = time.time(); got = False
-    while time.time() - t0 < 40:
+    # mid-fight: into phase 2; the typer stops just before an attack opens, so its words wait in the line
+    pg.evaluate("_wb.setFrac(0.684)"); time.sleep(1.0)
+    t0 = time.time(); got = False; stopped = False
+    while time.time() - t0 < 60:
+        nx = pg.evaluate("_wb.next()")
+        if not stopped and nx is not None and 0 < nx < 2600: pg.evaluate("clearInterval(window.__ty)"); stopped = True
         m = pg.evaluate("_wb.mech().filter(x => x.kind === 'block' || x.kind === 'dodge').map(x => x.due)")
-        if m and 1200 < m[0] < 3200: got = True; break
-        time.sleep(0.15)
+        if m and 1000 < m[0] < 3400: got = True; break
+        if stopped and (nx is None or nx > 6000) and not m: pg.evaluate(TYPER, 420); stopped = False
+        time.sleep(0.12)
     pg.evaluate("clearInterval(window.__ty)")
     shot(pg, '2_attack')
-    if not got: print('no attack caught in 40 s', flush=True)
+    if not got: print('no attack caught in 60 s', flush=True)
     # a tier: combo 24, then one clean word reaches Surge and opens the selector
-    pg.evaluate(TYPER, 420); time.sleep(2.5); pg.evaluate("clearInterval(window.__ty)"); time.sleep(0.5)
+    pg.evaluate(TYPER, 420); time.sleep(3.0); pg.evaluate("clearInterval(window.__ty)"); time.sleep(0.5)
     pg.evaluate("_wb.setCombo(24)"); time.sleep(0.3)
     pg.evaluate("_wb.type(_wb.stack() + ' ')")
     time.sleep(1.1)
     shot(pg, '3_select')
-    pg.keyboard.press('Escape'); time.sleep(3.2)
+    # pick one: its effect plays in the portrait after the 3-2-1
+    pg.evaluate("(() => { const s = _wb.spx(); const n = document.querySelector('.spx-card .spx-name'); if (s && n) s.type(n.dataset.name); })()")
+    time.sleep(3.0)
+    shot(pg, '3b_cast')
     # the end: the boss at 0.05%, then words until it falls; the result opens 5 s later
     pg.evaluate("_wb.setFrac(0.0004)"); time.sleep(0.5)
     pg.evaluate(TYPER, 300)

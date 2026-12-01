@@ -12,7 +12,7 @@ rgba = np.asarray(im).astype(np.float32) / 255
 a = rgba[:, :, :3]
 bg = rgba[:, :, 3] < 0.5          # the image is cut out: transparent round the boss
 H, W = bg.shape
-crop = (0, 0, W, int(H * 0.62))   # head, shoulders and chest
+crop = (int(W * 0.08), 0, int(W * 0.92), int(H * 0.5))   # head, shoulders and chest
 x0, y0, x1, y1 = crop
 a = a[y0:y1, x0:x1]; bg = bg[y0:y1, x0:x1]
 h, w = bg.shape
