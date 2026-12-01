@@ -43,3 +43,23 @@ Art's idea, approved by Gid: the operators command a satellite, move it into pos
 - Impact: a mini mushroom cloud. Keep it dark-edged and readable, never a white-out.
 - The bots put up their shields as it lands.
 - Same timing approach as Doom: give the satellite and the charge room to breathe; only the impact cuts fast.
+
+## Doom r2 board: Gid's notes (10:09). These come before the r3 list below.
+1. Staging (the big one): "0.6 can't appreciate the effects, it's inside the boss." Stop shooting Doom live in the arena, where the camera lands inside the boss or behind allies. Make it a fixed mini-film: its own staged set with fixed marks for the caster, two or three bystander bots and the boss, and the same choreography and camera every time. Only the looks swap in: the boss's current phase model and each bot's custom look (the caster's own bot; the squad's bots for the others). Real arena positions and the squad layout don't matter during it. Cut back to the live arena afterwards, with the boss scorched and staggered where it was. Check every shot so nothing sits inside a model, the 0.6 and 6.2 s shots most of all.
+2. Worried looks: Gid can't see them. The bystander bots look at each other, then turn and look straight at the camera, worried, facing it. Hold long enough to read (about 2.7 s in all, per the timing).
+3. Shields: the bots put up their shields AND get sucked into the hole with the boss, still inside their shields; that's why they aren't hurt. Then they are spat out with the boss: the bots unhurt in their bubbles, the boss scorched and staggered. Play it for comedy.
+Stills first, on a new board with the same labelling. It replaces r3. Satellite Strike can use the same fixed-set approach if it helps.
+
+## Doom r3 list (agent critique of r2, plus the coordinator's 7 and 8); the staged set above makes 2-6 moot
+1. Red sky glow too big and soft at 6-16 s: halve the glow and tint (done in f91795c).
+2. Tighter worried three-shot. 3. Reframe 6.2 (an ally blocks the camera). 4. Pull back at 10.8 and 11.5. 5. Caster large at 19.2. 6. Caster bigger at 0.6.
+7. Heads turned to each other, worried faces readable at 720p (worried face added in f91795c).
+8. Spit-out readable: the boss large, shooting out of a shrinking hole that snaps shut (f91795c).
+
+## Satellite Strike r1 board (agent critique, 10:10)
+- 0.8: the caster is out of frame; reframe like Doom's close-up. A cyan line crosses many raid shots (the game's own beam effect, not hidden in the cutscene): find it and hide it.
+- 5.6-6.3: the rings read as pale flat hoops; lit and unlit look alike. Make unlit rings dark and lit ones bright, and frame all six. The charge particles are too big and spread over the whole frame.
+- 7.95-8.25: the muzzle flare is a soft orange blob hiding the beam; shoot the shot side-on and use a smaller red flare.
+- 10.1: an ally blocks the camera. 10.8+: the orange sky glow is too soft; arena pillars in the foreground.
+- The cloud reads as a mushroom but looks like beige clay: darker smoke, glow only underneath and in the folds, dark edges, a smaller skirt.
+- 14.2: the caster is lost; the camera ends up near the cloud.
