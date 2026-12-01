@@ -772,8 +772,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const stagCam = new V();
   const shots = {
     // (Gid: "the camera shifts are too many") the stagger: one steady glide in from the game shot on the weakened serpent
-    stagger: { pri: 4, free: true, parts: [{ len: 1.6, fov: 42, omega: 2.5, pose: (c, out) => {
-      out.pos.copy(art).add(stagCam.set(1.5 - 0.5 * c.u, 4.6, 18.5 - 2.5 * c.u));
+    // it starts where the game shot is, eases a little toward the serpent and back, so neither end is a jump
+    stagger: { pri: 4, free: true, parts: [{ len: 1.6, fov: 40, omega: 3, pose: (c, out) => {
+      const k = Math.sin(Math.PI * clamp(c.u, 0, 1)) * 0.22;
+      out.pos.copy(stagCam).lerp(headPos, k);
       out.look.copy(headPos).lerp(art, 0.35).setY(2.6);
     } }] },
     levCoil: { pri: 3, duringThreat: true, parts: [{ len: 4, fov: 37, omega: 4.5, pose: (c, out) => {
@@ -871,7 +873,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       if (d.crit || d.src === 'weak') bigFlash = 0.8;
     }
     if (n === 'win') { dead = true; deadT = 0; clearAtk(); if (fin) fin.killT = t; else { want('levKill'); sfx('levDie'); } }
-    if (n === 'stagger') { clearAtk(); for (const [, r] of pk) r.m.visible = false; pk.clear(); weakT = t; }
+    if (n === 'stagger') { stagCam.copy(ctx.camPos); clearAtk(); for (const [, r] of pk) r.m.visible = false; pk.clear(); weakT = t; }
     if (n === 'finisherBeat') finBeat(d, t);
     if (n === 'botHit') finHit(d.k);
   }
