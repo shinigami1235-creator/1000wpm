@@ -46,12 +46,12 @@
             float ndl = dot(n, uSun), day = smoothstep(-0.1, 0.22, ndl);
             vec3 dc = texture2D(uDay, vUv).rgb, nc = texture2D(uNight, vUv).rgb;
             float ocean = smoothstep(0.05, 0.2, dc.b - max(dc.r, dc.g));
-            vec3 lit = dc * (0.04 + 1.05 * max(ndl, 0.0));
+            vec3 lit = dc * (0.1 + 1.45 * max(ndl, 0.0)) + vec3(0.02, 0.07, 0.16) * ocean * (0.5 + 0.5 * day);
             float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 40.0) * ocean * day;
-            vec3 lights = max(nc - vec3(0.09, 0.09, 0.14), 0.0) * vec3(1.5, 1.25, 0.8) * 2.6 + nc * vec3(0.05, 0.08, 0.16);
+            vec3 lights = max(nc - vec3(0.08, 0.08, 0.13), 0.0) * vec3(1.6, 1.3, 0.8) * 4.2 + nc * vec3(0.08, 0.13, 0.26) + vec3(0.01, 0.03, 0.08) * ocean;
             vec3 c = mix(lights, lit, day) + vec3(0.9, 0.95, 1.0) * spec * 0.7;
             float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
-            c += vec3(0.18, 0.5, 1.0) * pow(fr, 1.6) * (0.25 + 0.75 * smoothstep(-0.3, 0.4, ndl)) * 0.45;
+            c += vec3(0.2, 0.55, 1.0) * pow(fr, 1.3) * (0.45 + 0.55 * smoothstep(-0.3, 0.4, ndl)) * 1.1;
             // the raid's point: a soft pulse, and a red reticle that tightens as it locks
             float hot = max(0.0, dot(vP, normalize(uHot)));
             c += vec3(1.0, 0.25, 0.2) * smoothstep(0.9993, 0.9999, hot) * 2.0;
@@ -77,15 +77,16 @@
       }
       const atmo = new THREE.Mesh(mk(new THREE.SphereGeometry(RG * 1.035, 64, 32)), mk(new THREE.ShaderMaterial({
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.18, d) * pow(1.0 - d, 9.0) * 1.6; gl_FragColor = vec4(vec3(0.2, 0.55, 1.0) * f, 1.0); }',
+        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.22, d) * pow(1.0 - d, 7.0) * 3.2; gl_FragColor = vec4(vec3(0.18, 0.55, 1.0) * f, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, fog: false })));
       world.add(atmo);
-      // stars round it
-      const SN = 1500, sp = new Float32Array(SN * 3);
-      for (let i = 0; i < SN; i++) { v1.randomDirection().multiplyScalar(150 + Math.random() * 50); sp.set([v1.x, v1.y, v1.z], i * 3); }
-      const sg = mk(new THREE.BufferGeometry()); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-      const stars = new THREE.Points(sg, mk(new THREE.PointsMaterial({ color: '#cfe6ff', size: 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 })));
-      world.add(stars);
+      // stars round it: three layers at different distances and sizes, a few tinted, so the dark has depth
+      for (const [N2, r0, r1, sz, op] of [[1800, 160, 220, 1.3, 0.75], [700, 240, 320, 2.0, 0.85], [160, 330, 380, 3.0, 0.95]]) {
+        const sp3 = new Float32Array(N2 * 3), sc3 = new Float32Array(N2 * 3);
+        for (let i = 0; i < N2; i++) { v1.randomDirection().multiplyScalar(r0 + Math.random() * (r1 - r0)); sp3.set([v1.x, v1.y, v1.z], i * 3); const b = 0.35 + Math.random() * 0.65, w = Math.random(); sc3.set(w < 0.15 ? [b, b * 0.85, b * 0.7] : w < 0.3 ? [b * 0.75, b * 0.85, b] : [b, b, b], i * 3); }
+        const sg = mk(new THREE.BufferGeometry()); sg.setAttribute('position', new THREE.BufferAttribute(sp3, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc3, 3));
+        world.add(new THREE.Points(sg, mk(new THREE.PointsMaterial({ vertexColors: true, size: sz, sizeAttenuation: false, fog: false, transparent: true, opacity: op, depthWrite: false }))));
+      }
       // the raid's point on the globe faces the first camera; the beam lands on it
       const HOT_DIR = new V(0.25, 0.55, 1).normalize(), CRACK_DIR = new V(0.95, 0.3, 0.2).normalize();
       globeU.uHot.value.copy(HOT_DIR); globeU.uCrackDir.value.copy(HOT_DIR);
@@ -121,10 +122,17 @@
       const dark = mk(new THREE.MeshStandardMaterial({ map: kit.tex('blue'), normalMap: kit.tex('blueN'), color: '#4a5260', metalness: 0.6, roughness: 0.5, emissive: '#05070a' }));
       const trim = mk(new THREE.MeshStandardMaterial({ color: '#a9aeb6', normalMap: metalN, metalness: 0.85, roughness: 0.3, emissive: '#0a0c0f' }));
       const red = mk(new THREE.MeshStandardMaterial({ color: '#b3242c', metalness: 0.3, roughness: 0.45, emissive: '#2a0406' }));
-      const gold = mk(new THREE.MeshStandardMaterial({ color: '#c98a3a', normalMap: metalN, metalness: 0.95, roughness: 0.28, emissive: '#1c0c02' }));
+      const gold = mk(new THREE.MeshStandardMaterial({ color: '#e7a54c', normalMap: metalN, metalness: 0.9, roughness: 0.24, emissive: '#3a1a04' }));
       const muzzleMat = mk(new THREE.MeshStandardMaterial({ color: '#9a6a3a', metalness: 0.9, roughness: 0.3, emissive: '#000000' }));
       const stripes = mk(new THREE.MeshStandardMaterial({ map: stripeTex, metalness: 0.3, roughness: 0.5, emissive: '#100c02' }));
       const panelMat = mk(new THREE.MeshStandardMaterial({ map: cellTex, emissiveMap: cellTex, emissive: '#5f8fd8', emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.25 }));
+      // the planet's glow on the satellite's edges: a blue rim on the side that faces the Earth (no new light: a rim term in
+      // each of its materials)
+      const rimU = { uPlanetV: { value: new V(0, -1, 0) }, uRimK: { value: 1.2 } };
+      const addRim = (m, i) => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+        sh.uniforms.uPlanetV = rimU.uPlanetV; sh.uniforms.uRimK = rimU.uRimK;
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPlanetV; uniform float uRimK;')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vViewPosition); float rf = pow(1.0 - max(dot(normal, vd), 0.0), 2.5); totalEmissiveRadiance += vec3(0.18, 0.5, 1.0) * rf * max(dot(normal, uPlanetV), 0.0) * uRimK; }'); }; m.customProgramCacheKey = () => 'satrim' + i; };
       // the barrel heats from the back forward as it charges
       const heatU = { uFront: { value: -6 }, uK: { value: 0 } };
       const barrelMat = mk(new THREE.MeshStandardMaterial({ map: kit.tex('blue'), normalMap: kit.tex('blueN'), color: '#3a414c', metalness: 0.65, roughness: 0.45, emissive: '#05070a' }));
@@ -169,7 +177,7 @@
         const z = 3.0 + i * 1.45;
         const m = add(new THREE.TorusGeometry(1.45, 0.1, 10, 48), mk(new THREE.MeshBasicMaterial({ color: '#06121a', fog: false })), 0, 0, z);
         add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), dark, 0, 0, z - 0.14);
-        add(new THREE.CylinderGeometry(0.72, 0.72, 0.34, 16).rotateX(Math.PI / 2), gold, 0, 0, z + 0.5);
+        add(new THREE.CylinderGeometry(0.74, 0.74, 0.5, 16).rotateX(Math.PI / 2), gold, 0, 0, z + 0.55);
         for (let j = 0; j < 4; j++) { const ang = j * Math.PI / 2; const st = add(new THREE.BoxGeometry(0.1, 0.9, 0.1), gold, Math.cos(ang) * 1.0, Math.sin(ang) * 1.0, z - 0.14); st.rotation.z = ang - Math.PI / 2; }
         rings.push(m);
       }
@@ -187,10 +195,11 @@
         fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.22, 0.06) * pow(f, 0.8) + vec3(1.0, 0.85, 0.6) * pow(f, 5.0)) * uK, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       orb.visible = false; orb.renderOrder = 8; root.add(orb);
+      [armour, dark, trim, gold, red, stripes, panelMat, barrelMat, muzzleMat].forEach(addRim);
       // the satellite sits high above the raid's point, a little to one side so the beam comes down at a slant
       const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
       const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);
-      globeU.uSun.value.copy(SIDE_S).multiplyScalar(1.0).addScaledVector(HOT_DIR, -0.3).addScaledVector(UP, 0.25).normalize();
+      globeU.uSun.value.copy(SIDE_S).multiplyScalar(1.0).addScaledVector(HOT_DIR, 0.15).addScaledVector(UP, 0.3).normalize();
       const SAT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG + 26).addScaledVector(SIDE_S, 8);
       const SAT0 = new V().copy(SAT).addScaledVector(SIDE_S, -34).addScaledVector(HOT_DIR, 5).addScaledVector(TZ, 8);
       const AX = new V().subVectors(P_HOT, SAT).normalize(), PERP = new V().crossVectors(AX, TZ).normalize();
@@ -258,7 +267,7 @@
       const coreU = { uK: { value: 0 } };
       const fcore = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 24, 16)), mk(new THREE.ShaderMaterial({ uniforms: coreU,
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.3, 0.05) * pow(f, 1.2) + vec3(1.0, 0.85, 0.5) * pow(f, 5.0) * 0.8) * uK, 1.0); }',
+        fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.32, 0.05) * pow(f, 1.0) + vec3(1.0, 0.8, 0.45) * pow(f, 3.0) * 1.1 + vec3(1.0, 0.95, 0.8) * pow(f, 9.0) * 0.6) * uK, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       fcore.renderOrder = 9; cloud.add(fcore);
       // smoke and fire billboards over the puffs (Art's board): a smoke sprite drawn once on a canvas (soft noise, shading
@@ -288,8 +297,9 @@
       const smokeMat = mk(new THREE.ShaderMaterial({ uniforms: smokeU, vertexShader: bbVS,
         fragmentShader: `uniform sampler2D uTex; uniform float uHeat, uH, uA; varying vec2 vUv; varying float vWy; varying float vHeat;
           void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * uA; if (a < 0.01) discard;
-            float sh = tx.r, under = 1.0 - vUv.y, low = 1.0 - smoothstep(0.0, uH * 1.7, vWy);
+            float sh = tx.r, under = 1.0 - vUv.y, low = 1.0 - smoothstep(0.0, uH * 2.6, vWy);
             vec3 base = mix(vec3(0.05, 0.045, 0.045), vec3(0.26, 0.23, 0.21), sh * sh);
+            base = mix(base, mix(vec3(0.1, 0.1, 0.105), vec3(0.46, 0.45, 0.45), sh * sh), smoothstep(uH * 1.1, uH * 1.9, vWy));
             float warm = uHeat * vHeat * (0.2 + 0.8 * under) * (0.25 + 0.75 * low);
             vec3 col = base + vec3(1.0, 0.3, 0.05) * warm * (0.45 + 0.55 * sh) * 1.0 + vec3(1.0, 0.62, 0.22) * warm * warm * 0.35;
             gl_FragColor = vec4(pow(col, vec3(2.2)), a); }`,
@@ -298,7 +308,7 @@
       const fireMat = mk(new THREE.ShaderMaterial({ uniforms: fireU, vertexShader: bbVS,
         fragmentShader: `uniform sampler2D uTex; uniform float uK; varying vec2 vUv; varying float vWy; varying float vHeat;
           void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * tx.a * uK * vHeat;
-            vec3 c = pow(mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.72, 0.3), tx.r), vec3(2.2)) * a * 2.4; gl_FragColor = vec4(c, 1.0); }`,
+            vec3 c = pow(mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.82, 0.45), tx.r), vec3(2.2)) * a * 3.2; gl_FragColor = vec4(c, 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       const NS = 164, NF = 48, quad = mk(new THREE.PlaneGeometry(1, 1));
       const mkBB = (mat, n, ord) => { const m = new THREE.InstancedMesh(quad, mat, n); m.frustumCulled = false; m.renderOrder = ord;
@@ -322,16 +332,17 @@
         for (const o of sl) o.d = (o.x + CLOUD.x - cp.x) ** 2 + (o.y - cp.y) ** 2 + (o.z + CLOUD.z - cp.z) ** 2;
         sl.sort((p1, p2) => p2.d - p1.d);
         const rot = smokeBB.geometry.attributes.aRot, ht = smokeBB.geometry.attributes.aHeat;
-        sl.forEach((o, i) => { _o.set(o.x, o.y, o.z); _s.setScalar(Math.max(0.001, o.r * 2.3)); _m.compose(_o, _q, _s); smokeBB.setMatrixAt(i, _m); rot.array[i] = o.rot; ht.array[i] = o.h; });
+        const use = kit.quality() < 0.7 ? sl.filter((o, i) => i % 2 === 0) : sl;
+        use.forEach((o, i) => { _o.set(o.x, o.y, o.z); _s.setScalar(Math.max(0.001, o.r * 2.3)); _m.compose(_o, _q, _s); smokeBB.setMatrixAt(i, _m); rot.array[i] = o.rot; ht.array[i] = o.h; });
         smokeBB.instanceMatrix.needsUpdate = true; rot.needsUpdate = true; ht.needsUpdate = true;
-        const qn = kit.quality() < 0.7 ? 0.55 : 1; smokeBB.count = Math.round(NS * qn); fireBB.count = Math.round(NF * qn);
+        const qn = kit.quality() < 0.7 ? 0.55 : 1; smokeBB.count = use.length; fireBB.count = Math.round(NF * qn);
         smokeU.uHeat.value = heat;
         // fire: in the core and up the stem, fading as it rises and cools
         const frot = fireBB.geometry.attributes.aRot, fht = fireBB.geometry.attributes.aHeat;
         for (let i = 0; i < NF; i++) { const q = spr[NS + i], f = q.b, up = (f + t * 0.35) % 1, inCap = i % 3 === 0;
           if (inCap) _o.set(Math.cos(q.a) * capR * 0.5 * q.c, capY - capR * 0.25 + q.c * capR * 0.2, Math.sin(q.a) * capR * 0.5 * q.c);
           else _o.set(Math.cos(q.a) * stemR * 0.5 * q.c, up * stemTop * 0.9, Math.sin(q.a) * stemR * 0.5 * q.c);
-          _s.setScalar((inCap ? capR * 0.55 : stemR * 1.7) * q.s * (stemTop > 1 || !inCap ? 1 : 0.01)); _m.compose(_o, _q, _s); fireBB.setMatrixAt(i, _m);
+          _s.setScalar((inCap ? capR * 0.7 : stemR * 2.4) * q.s * (stemTop > 1 || !inCap ? 1 : 0.01)); _m.compose(_o, _q, _s); fireBB.setMatrixAt(i, _m);
           frot.array[i] = q.r + t * 0.6; fht.array[i] = inCap ? 0.6 : 1 - 0.7 * up; }
         fireBB.instanceMatrix.needsUpdate = true; frot.needsUpdate = true; fht.needsUpdate = true;
         fireU.uK.value = Math.max(0, heat - 0.15) * 0.9;
@@ -365,13 +376,24 @@
       const liftC = S.lift(cg), liftA = allies.map(a => S.lift(a.group));
       S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
       if (ctx.scene.fog && ctx.scene.fog.isFog) { ctx.scene.fog.near = 80; ctx.scene.fog.far = 220; }
+      // a dark digital city round the far edge of the set: blocks with small lit windows, the grid running out to them
+      { const wc = document.createElement('canvas'); wc.width = 64; wc.height = 128; const g = wc.getContext('2d'); g.fillStyle = '#05070b'; g.fillRect(0, 0, 64, 128);
+        let sd2 = 9; const r2 = () => ((sd2 = (sd2 * 16807) % 2147483647) / 2147483647);
+        for (let y = 4; y < 124; y += 6) for (let x = 3; x < 61; x += 6) { const q = r2(); if (q < 0.22) { g.fillStyle = q < 0.08 ? '#5fd8ff' : q < 0.15 ? '#ff5a4a' : '#ffb766'; g.fillRect(x, y, 3, 2); } }
+        g.fillStyle = 'rgba(255, 64, 84, .9)'; g.fillRect(0, 0, 64, 1);
+        const wt = mk(new THREE.CanvasTexture(wc)); wt.colorSpace = THREE.SRGBColorSpace;
+        const NB = 64, bm = new THREE.InstancedMesh(mk(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), mk(new THREE.MeshBasicMaterial({ map: wt, fog: false })), NB);
+        const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p4 = new V(), s4 = new V();
+        for (let i = 0; i < NB; i++) { const ang = -Math.PI / 2 + (r2() - 0.5) * Math.PI * 1.5, rr = 92 + r2() * 60, h = 6 + r2() * r2() * 34, w = 6 + r2() * 9;
+          p4.set(Math.cos(ang) * rr, 0, -8 + Math.sin(ang) * rr); q4.setFromAxisAngle(UP, -ang); s4.set(w, h, w * (0.6 + r2() * 0.6)); m4.compose(p4, q4, s4); bm.setMatrixAt(i, m4); }
+        bm.frustumCulled = false; root.add(bm); }
       // the set's floor: the arena's grid, crisp, fading out into the dark, with a ring of wire pillars far off
       const floorU = { uC: { value: new THREE.Color('#1f8a4c') } };
       const floor = new THREE.Mesh(mk(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2)), mk(new THREE.ShaderMaterial({ uniforms: floorU, extensions: { derivatives: true },
         vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `uniform vec3 uC; varying vec3 vW;
           void main(){ vec2 q = vW.xz / 2.5; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q); float l = 1.0 - min(min(g.x, g.y), 1.0);
-            float r = length(vW.xz - vec2(0.0, -8.0)); float fade = smoothstep(95.0, 18.0, r);
+            float r = length(vW.xz - vec2(0.0, -8.0)); float fade = smoothstep(150.0, 18.0, r);
             gl_FragColor = vec4(vec3(0.004, 0.007, 0.006) + uC * l * 0.55 * fade, 1.0); }`, fog: false })));
       floor.renderOrder = -2; root.add(floor);
       { const pts = [], e = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), a = e.attributes.position;
@@ -444,6 +466,7 @@
         v1.copy(SAT0).addScaledVector(SIDE_S, 40).lerp(P_HOT, ease(k(t, 3.2, 4.8)));
         sat.lookAt(v1);
         sat.updateMatrixWorld(); muzzle.copy(MUZZLE).applyMatrix4(sat.matrixWorld);
+        rimU.uPlanetV.value.subVectors(GLOBE, sat.position).normalize().transformDirection(ctx.camera.matrixWorldInverse);
         // the rings light one after another, then pulse down the barrel to the shot
         const fire = t >= 7.85;
         rings.forEach((r, i) => {
@@ -453,7 +476,7 @@
           const lv = fire ? 1.3 - 0.8 * k(t, 7.9, 8.4) : on * (0.6 + 0.45 * k(t, L, 7.6) + pop + 0.25 * pulse * k(t, 7.0, 7.6));
           // the heat front runs up the barrel from 6.0: a ring it has passed turns from cyan to hot red
           const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * k(t, 6.0, 6.3);
-          r.material.color.setRGB((0.015 + 0.4 * lv) * (1 - hr) + (0.04 + 1.05 * lv) * hr, (0.03 + 1.35 * lv) * (1 - hr) + (0.005 + 0.04 * lv) * hr, (0.045 + 1.9 * lv) * (1 - hr) + (0.005 + 0.035 * lv) * hr);
+          r.material.color.setRGB((0.005 + 0.0 * lv) * (1 - hr) + (0.04 + 1.5 * lv) * hr, (0.03 + 1.25 * lv) * (1 - hr) + (0.01 + 0.36 * lv) * hr, (0.045 + 1.75 * lv) * (1 - hr) + (0.0 + 0.03 * lv) * hr);
         });
         heatU.uK.value = k(t, 5.0, 5.4) * (1 - k(t, 8.3, 9.0)); heatU.uFront.value = -5 + 10 * k(t, 5.2, 7.6);
         { const m = k(t, 5.4, 7.6) * (1 - k(t, 8.0, 8.6)); muzzleMat.emissive.setRGB(1.0 * m, 0.42 * m * m, 0.12 * m * m * m); muzzleMat.emissiveIntensity = 1.6 * m; }
@@ -509,7 +532,9 @@
         // the landing: a shock ring runs out along the floor every 0.3 s, sparks spray low, smoke starts to rise round the base
         if (burn > 0.1 && Math.floor(t / 0.3) !== lastRing) { lastRing = Math.floor(t / 0.3); kit.ring(v1.copy(IMPACT).setY(0.15), F.up, RED, 0.8, H * (1.3 + 0.3 * Math.random()), 0.5, 0.05); }
         if (burn > 0.1 && dt > 0) {
+          for (let i = 0; i < 10; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.4 + 0.5; kit.line(v1.copy(IMPACT).setY(0.4), v2.multiplyScalar(14 + Math.random() * 22), Math.random() < 0.5 ? HOT : '#ffb070', 0.06, 0.05, 0.6, { a: 0.95, grav: 22 }); }
           for (let i = 0; i < 8; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.35 + 0.05; kit.line(v1.copy(IMPACT).setY(0.3), v2.multiplyScalar(18 + Math.random() * 18), Math.random() < 0.5 ? HOT : '#ff7a4a', 0.07, 0.05, 0.4, { a: 0.95, grav: 10 }); }
+          for (let i = 0; i < 2; i++) { const a2 = Math.random() * 6.28, rr = H * (0.3 + Math.random() * 0.6); v1.set(IMPACT.x + Math.cos(a2) * rr, 0.6, IMPACT.z + Math.sin(a2) * rr); kit.spawn('dust', v1, v2.set(2.5 + Math.random() * 2, 0.8 + Math.random(), 0.8), '#241a1c', 2.5 + Math.random() * 2.5, 3.4, { drag: 0.2, grow: 2.4, a: 0.42 }); }
           for (let i = 0; i < 2; i++) { const a2 = Math.random() * 6.28, rr = H * (0.25 + Math.random() * 0.35); v1.set(IMPACT.x + Math.cos(a2) * rr, 0.4, IMPACT.z + Math.sin(a2) * rr); kit.spawn('dust', v1, v2.set((Math.random() - 0.5) * 1.5, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 1.5), Math.random() < 0.5 ? '#1e1416' : '#2c1c1c', 1.6 + Math.random() * 1.6, 2.6, { drag: 0.4, grow: 2.2, a: 0.5 }); }
           for (let i = 0; i < 6; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.3 + 0.3; kit.line(v1.copy(IMPACT).setY(0.5), v2.multiplyScalar(14 + Math.random() * 16), Math.random() < 0.4 ? HOT : RED, 0.08, 0.06, 0.45, { a: 0.9, grav: 14 }); }
           if (Math.random() < 0.5) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.3; kit.spawn('dust', v1.copy(IMPACT).setY(0.6), v2.multiplyScalar(7), '#2a1416', 1.5 + Math.random() * 1.5, 1.6, { drag: 1.2, grow: 2, a: 0.5 }); }
@@ -535,7 +560,7 @@
           const capY = H * (0.3 + 1.45 * e), capR = H * (0.3 + 0.22 * ease(k(t, DET, DET + 0.5)) + 0.3 * e);
           setPuffs(t, e, e2, capY, capR * 0.78);
           setSprites(t, e, e2, capY, capR, cloudU.uHeat.value);
-          fcore.position.set(0, H * (0.12 + 0.05 * e), 0); fcore.scale.setScalar(H * (0.32 - 0.12 * e)); coreU.uK.value = 1.1 - 0.75 * e;
+          fcore.position.set(0, H * (0.16 + 0.1 * e), 0); fcore.scale.set(H * (0.42 - 0.1 * e), H * (0.55 - 0.1 * e), H * (0.42 - 0.1 * e)); coreU.uK.value = 1.2 - 0.6 * e;
           cloudTop.copy(CLOUD).setY(capY);
           if (dt > 0 && Math.random() < 0.9) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * capR * 1.6, capY - capR * 0.5, (Math.random() - 0.5) * capR * 1.6)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? EMBER : FIRE, 0.1, 1.6, { a: 0.85 }); }
           if (dt > 0 && Math.random() < 0.7) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * H * 0.4, H * 0.1, (Math.random() - 0.5) * H * 0.4)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 8, 3 + Math.random() * 6, (Math.random() - 0.5) * 8), Math.random() < 0.4 ? HOT : EMBER, 0.12, 1.2, { a: 0.9, grav: 4 }); }
@@ -609,13 +634,16 @@
           .cine-hud .ret { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border: 1.5px solid rgba(255, 64, 84, .9); border-radius: 50%; opacity: 0; box-shadow: 0 0 0 26px rgba(255, 64, 84, .05) inset; }
           .cine-hud .ret::before { content: ''; position: absolute; left: -22px; right: -22px; top: 50%; height: 1px; background: linear-gradient(90deg, #ff4054 0 18px, transparent 18px calc(100% - 18px), #ff4054 calc(100% - 18px)); }
           .cine-hud .ret::after { content: ''; position: absolute; top: -22px; bottom: -22px; left: 50%; width: 1px; background: linear-gradient(180deg, #ff4054 0 18px, transparent 18px calc(100% - 18px), #ff4054 calc(100% - 18px)); }
+          .cine-hud .p.d { padding: 8px 14px 10px; } .cine-hud .p.d b { font-size: 18px; letter-spacing: .2em; } .cine-hud .p.d small { font-size: 12.5px; margin-top: 4px; color: #ffb3bb; }
           .cine-hud .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #ff4054 0 6px, transparent 6px 9px); }
         </style>
         <div class="ret" data-k="ret"></div>
         <div class="p" data-k="lock"><b>TARGET LOCK</b><small>${where} · SAT-07 ORBITAL STRIKE</small></div>
         <div class="p" data-k="fire"><b>FIRING</b><div class="bar"><i></i></div></div>
         <div class="p" data-k="impact"><b>IMPACT</b><small>GROUND ZERO CONFIRMED</small></div>
-        <div class="p" data-k="sync"><b>SQUAD SYNC</b><small>SHIELDS ONLINE</small></div>`;
+        <div class="p" data-k="sync"><b>SQUAD SYNC</b><small>SHIELDS ONLINE</small></div>
+        <div class="p d" data-k="dataL"><b>ORBITAL GRID</b><small>SAT-07 · ALT 412 KM</small><small>INCL 51.6° · 7.66 KM/S</small><small>UPLINK <span data-v="up">0</span>%</small></div>
+        <div class="p d" data-k="dataR"><b>TARGET</b><small>${where}</small><small>LAT 28.1 N · LON 76.4 W</small><small>LOCK <span data-v="lk">0</span>%</small></div>`;
         ctx.host.appendChild(hudEl);
         hudEl.querySelectorAll('[data-k]').forEach(e => { panels[e.dataset.k] = e; });
       }
@@ -632,6 +660,10 @@
         place('fire', fade(7.7, 8.15), W / 2 - 170, bar); if (panels.fire) panels.fire.querySelector('i').style.width = (100 * k(t, 7.72, 7.88)).toFixed(1) + '%';
         screenOfPt(hotNow, sp2); place('impact', fade(8.12, 8.42), Math.min(W - 460, sp2.x + 50), Math.max(bar, sp2.y - 130));
         place('sync', fade(9.25, 9.8), W * 0.06, bar + 10);
+        // readouts either side of the globe while it turns
+        { const a = fade(1.65, 2.98); screenOfPt(GLOBE, sp2); const cx = sp2.x, cy2 = sp2.y; screenOfPt(v1.copy(GLOBE).addScaledVector(SIDE_S, RG), sp2); const rs = Math.abs(sp2.x - cx) || 200;
+          place('dataL', a, Math.max(16, cx - rs * 1.25 - 250), cy2 - 120); place('dataR', a, Math.min(W - 280, cx + rs * 1.25), cy2 + 10);
+          if (hudEl && a > 0) { const u2 = hudEl.querySelector('[data-v=up]'), l2 = hudEl.querySelector('[data-v=lk]'); if (u2) u2.textContent = Math.round(60 + 38 * k(t, 1.65, 2.6)); if (l2) l2.textContent = Math.round(100 * k(t, 1.8, 2.9)); } }
       }
       return { update: (t, dt) => { update(t, dt); hudUpdate(t); }, dispose() { if (hudEl) hudEl.remove(); ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
     },
