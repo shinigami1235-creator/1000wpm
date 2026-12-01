@@ -126,3 +126,11 @@ Open: item 7 could go further (hull colour gradients, boss rim light from the be
 ## Status (82c16a2)
 - doom_v2.mp4 recorded with dizzy faces after the explosion: -16.4 LUFS, -5.0 dBTP, no near-white frames, at most one big luma jump a second.
 - Satellite r7 board: /mnt/user-data/outputs/cine100/satellite_r7/sat_board.jpg. Patchy digital Earth (about half digital at 2.2 s; raise the threshold in the globe shader, now 0.56, for less), the dome in the beam's red, the cloud with a stem, a rounder cap and fire up the stem. Not recorded.
+
+## Doom r7 (fa87192): flicker fixed (Gid on doom_v2), boards and check clips in /mnt/user-data/outputs/cine100/doom_r7
+Causes, measured with a per-frame flicker heatmap (tools in /tmp/cine/flk/flick.py, probes /tmp/cine/probe_*.py):
+1. The World Boss scene animated on real time while a recording stepped the cutscene's clock, so every pulse in it (the Syntax Error dress's tip glow, the bots' exhaust) was sampled at random phases. The scene now runs on the cutscene's clock while one plays (raw.begin now(); boss3d cineT0).
+2. The fight under the cutscene kept the boss's core and fist glows pumping; they hold steady in a cutscene.
+3. Also fixed: grain off, camera shake at 2-3 Hz, the scene's glitch, aberration and block jitter off in a cutscene, a soft bloom knee, sub-pixel points and streaks widened, fade-ins on every particle, line and flare, the bots' exhaust held steady, a calmer pull.
+Measured: 0-5 s 2.43 -> 1.17; 9-14 s 4.78 -> 2.37. What remains is real motion (fast camera moves, bubbles sweeping past the lens) plus encoder noise.
+The Superboss (sb-scene.js) and Boss Rush scenes likely animate on real time too; they need the same now() hook before any recording there.
