@@ -199,7 +199,7 @@ Combat.FX = (() => {
     function flare(at, col, size, life = 0.25, k = 1, grow = 0.6) {
       const f = flares[flI = (flI + 1) % flares.length];
       f.m.position.copy(at); f.m.material.color.copy(col).multiplyScalar(k * FLARE_K);
-      f.size = size * FLARE_SIZE; f.life = life; f.t = 0; f.grow = grow; f.m.visible = true;
+      f.size = Math.min(size * FLARE_SIZE, 0.2 * at.distanceTo(camera.position)); f.life = life; f.t = 0; f.grow = grow; f.m.visible = true;
       return f;
     }
     function bigFlash(at, col, size, k = 1) { if (canFlash()) flare(at, col, size * (calm ? 0.6 : 1), 0.3, calm ? k * 0.6 : k); else flare(at, col, size * 0.5, 0.25, 0.5); }
@@ -357,7 +357,7 @@ Combat.FX = (() => {
     // ---------- light pulses: one point light that the biggest current hit borrows ----------
     // It lights the boss, the floor and the raid in the spell's colour for a moment. One light only,
     // always in the scene so no material recompiles when it fires; o.lights false leaves it out.
-    const lamp = o.lights === false || window.__noFxLight ? null : new THREE.PointLight('#ffffff', 0, 70, 1.6);
+    const lamp = o.lights === false || window.__noFxLight ? null : new THREE.PointLight('#ffffff', 0, 22, 1.6);
     if (lamp) root.add(lamp);
     const lampS = { t: 1, life: 1, peak: 0 };
     function light(at, col, k = 1, life = 0.35) {
@@ -557,22 +557,19 @@ Combat.FX = (() => {
     function sigil(cs, col, dur = 0.35, r = 1.7) {
       const e = add({});
       P(cs, 'pos', h0);
-      decal(h0, col, r * 2.6, dur + 0.5, 0, 0.6);
-      flare(h0, col, 3, dur * 0.8, 0.8, 0.2);
+      decal(h0, col, r * 1.4, dur + 0.5, 0, 0.6);
+      flare(h0, col, 1.6, dur * 0.8, 0.7, 0.2);
       e.update = () => {
         P(cs, 'pos', h0);
         const u = e.t / dur; if (u >= 1.5) return false;
         const g = ease(u), k = u < 1 ? 1 : 1 - (u - 1) / 0.5;
         h1.set(h0.x, 0.07, h0.z);
-        circle(h1, UP, r, 0.07, col, 1.5 * k, 44, e.t * 1.6, g);
-        circle(h1, UP, r * 0.84, 0.035, WHITE, 1.1 * k, 44, -e.t * 2.4, g);
-        circle(h1, UP, r * 0.5 * (0.4 + 0.6 * g), 0.05, col, 1.3 * k, 6, -e.t * 3);
-        circle(h1, UP, r * 0.5 * (0.4 + 0.6 * g), 0.05, col, 1.0 * k, 3, e.t * 2.2);
-        for (let i = 0; i < 12; i++) {
-          const a = i / 12 * Math.PI * 2 + e.t * 1.6;
-          h2.set(h1.x + Math.cos(a) * r * 0.86, 0.07, h1.z + Math.sin(a) * r * 0.86);
-          h3.set(h1.x + Math.cos(a) * r * (i % 3 ? 0.94 : 1.1), 0.07, h1.z + Math.sin(a) * r * (i % 3 ? 0.94 : 1.1));
-          seg(h2, h3, 0.05, i % 3 ? col : WHITE, 1.3 * k * g);
+        circle(h1, UP, r * 0.55 * (0.4 + 0.6 * g), 0.06, col, 1.4 * k, 4, e.t * 1.2);
+        circle(h1, UP, r * 0.32 * (0.4 + 0.6 * g), 0.045, WHITE, 1.1 * k, 3, -e.t * 2.2);
+        for (let i = 0; i < 4; i++) {
+          const a = i / 4 * Math.PI * 2 + e.t * 1.2, up = ((e.t * 2.2 + i * 0.25) % 1);
+          h2.set(h1.x + Math.cos(a) * r * 0.55, 0.1 + up * 1.6, h1.z + Math.sin(a) * r * 0.55);
+          seg(h2, h3.copy(h2).setY(h2.y + 0.45), 0.05, i % 2 ? col : WHITE, 1.2 * k * (1 - up));
         }
         if (u < 1 && !reduce) {
           const a = Math.random() * 6.28;
@@ -1434,7 +1431,7 @@ Combat.FX = (() => {
     SP['binary-rain'] = (e, cs) => {
       const col = C('#5dff9e'), hi = C('#d9ffe9'), end = 2.4;
       sigil(cs, col, 0.4, 1.8);
-      e.cols = Array.from({ length: 12 }, () => ({ x: rnd(-1.6, 1.6), z: rnd(-1, 1), next: 0 }));
+      e.cols = Array.from({ length: 12 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(1.05, 1.9), z: rnd(-0.6, 0.6), next: 0 }));
       const ro = { t: 0, ending: 0 };
       e.update = () => {
         P(cs, 'pos', t1);
@@ -1460,7 +1457,7 @@ Combat.FX = (() => {
         if (on && Math.random() < 0.5) spawn(t3.set(t1.x + rnd(-0.9, 0.9), t1.y - 1, t1.z + rnd(-0.5, 0.5)), _pv.set(0, rnd(1.5, 2.6), 0), Math.random() < 0.4 ? hi : col, rnd(0.4, 0.65), 0.9, G.plus, { drag: 0.6 });
         if (e.t > 0.6 && !e.healed) {
           e.healed = true;
-          flare(t1, col, 4, 0.5, 1.3); light(t1, col, 1.3, 0.8);
+          flare(t1, col, 2, 0.4, 1); light(t1, col, 1, 0.6);
           burst(t1, 22, 4, hi, 0.55, 1, G.plus, { drag: 2.2, up: 0.9 });
           decal(t1, col, 5, 2, 0);
         }
@@ -1592,7 +1589,7 @@ Combat.FX = (() => {
           e.cutDone = true;
           const cp = crackPts();
           react(tg, 'stagger', (e.hits[0] && e.hits[0].power) || 50);
-          juice('stop', 75); juice('glitch', 1, 0.4); juice('shake', 0.4); juice('tint', '#b44dff', 0.25);
+          juice('stop', 75); juice('glitch', 1, 0.4); juice('shake', 0.4);
           for (let i = 2; i < cp.length - 1; i += 4) { flare(cp[i], HOT, 2.4 * S, 0.1, 0.9); if (!reduce) burst(cp[i], 10, 9 * S, i % 8 ? PINK : CYA, 0.45 * S, 0.5, G.box, { drag: 3 }); }
           // side cracks: short jagged branches off the tear, like glass that took a hit
           e.forks = [3, 6, 9, 12, 15].map((i, k) => ({ i, side: k % 2 ? 1 : -1, len: rnd(1.6, 3.4) * S, lean: rnd(-0.6, 0.6), pts: [] }));
@@ -1657,7 +1654,7 @@ Combat.FX = (() => {
           e.boomDone = true;
           const h = e.hits[1] || e.hits[e.hits.length - 1];
           react(tg, 'stagger', (h && h.power) || 170);
-          juice('stop', 110); juice('glitch', 1, 0.6); juice('tint', '#b44dff', 0.4);
+          juice('stop', 110); juice('glitch', 1, 0.6);
           impact(e.c, VIO, 1.3 * S, { glyph: G.box, shake: 0.8, noRing: true });
           bigFlash(e.c, PINK, 6 * S, 0.7);
           e.shAt = t;
@@ -1721,7 +1718,6 @@ Combat.FX = (() => {
         const a = (i / 14) * Math.PI * 2 + rnd(-0.2, 0.2), el = rnd(-0.75, 0.9);
         return { off: new V(Math.cos(a) * Math.cos(el) * 3.6, Math.sin(el) * 4.4, Math.sin(a) * Math.cos(el) * 2.6 + 0.8), dir: new V(Math.cos(a) * 0.9, Math.sin(el) + 0.35, Math.sin(a) * 0.6 + 0.5).normalize(), len: rnd(1.6, 3.2), r: rnd(0.35, 0.6), d: 0.05 + Math.abs(el) * 0.25 + rnd(0, 0.12), spin: rnd(0, 6) };
       });
-      juice('tint', '#9fdfff', 0.25);
       e.strike = (i, h) => {
         P(tg, 'pos', t1); t1.z += 1.5 * S;
         e.iceAt = e.t;
@@ -1767,12 +1763,12 @@ Combat.FX = (() => {
           }
           return tt < end + 1.4;
         }
-        P(tg, 'top', e.top);
+        P(tg, 'top', e.top); P(tg, 'pos', t6); e.fy = Math.max(0, t6.y - 6 * S);
         for (const s of e.shards) {
           const g = backOut((tt - s.d) / 0.3);
           if (g <= 0) continue;
           const r = 5.6 * S;
-          t1.set(e.base.x + Math.cos(s.a) * r, 0, e.base.z + Math.sin(s.a) * r * 0.75 + 0.8 * S);
+          t1.set(e.base.x + Math.cos(s.a) * r, e.fy, e.base.z + Math.sin(s.a) * r * 0.75 + 0.8 * S);
           t2.set(e.base.x + Math.cos(s.a) * r * 0.12, e.top.y + 2 * S, e.base.z + Math.sin(s.a) * r * 0.1 + 0.8 * S);
           s.dir.subVectors(t2, t1); const len = s.dir.length(); s.dir.divideScalar(len);
           const shimmer = 0.8 + 0.2 * Math.sin(e.t * 9 + s.a * 3);
@@ -1812,7 +1808,7 @@ Combat.FX = (() => {
         const to = big ? (P(tg, 'base', t3), t3.clone().setY(0.2)) : new V(t2.x + rnd(-2.5, 2.5) * S, t2.y + rnd(-3, 4) * S, t2.z + 1.5 * S);
         e.bolts.push({ from, to, t: 0, life: big ? 0.38 : 0.24, re: 0, pts: [], forks: [[], [], []], big });
         if (!big) chain(to.clone(), i % 2 ? 2 : 1, 0.55); else { P(tg, 'pos', t5); chain(new V(t5.x, t5.y - 2 * S, t5.z + 1.5 * S), 4, 0.8); }
-        burst(to, big ? 50 : 22, big ? 14 : 10, core, 0.35, 0.5, G.star, { drag: 2.5 });
+        burst(to, big ? 36 : 18, big ? 14 : 10, col, 0.35, 0.5, G.star, { drag: 2.5 });
         if (big) impact(to, col, 1.3 * S, { floor: true, shake: 0.6, noRing: true }); else { flare(to, core, 1.2 * S, 0.08, 0.9); flare(to, col, 3.6 * S, 0.22, 0.6); light(to, col, 0.9, 0.16); smoke(to, 2, dark, 1.6 * S, 0.8, { speed: 2, alpha: 0.3 }); juice('shake', 0.25); }
         flare(from, col, 2.4 * S, 0.12, 0.8);   // the cloud lights up where the bolt leaves it
         react(tg, big ? 'stagger' : 'flinch', h.power);
@@ -1861,7 +1857,7 @@ Combat.FX = (() => {
           B.t += dt; B.re -= dt;
           if (B.t > B.life) { e.bolts.splice(b, 1); continue; }
           if (B.t < 0) continue;
-          if (B.chain && !B.lit) { B.lit = true; flare(B.to, WHITE, 1.1 * S, 0.08, 1); flare(B.to, col, 2.2 * S, 0.16, 0.6); if (!reduce) burst(B.to, 10, 7, core, 0.28, 0.35, G.star, { drag: 3 }); }
+          if (B.chain && !B.lit) { B.lit = true; flare(B.to, core, 0.9 * S, 0.08, 0.8); flare(B.to, col, 1.8 * S, 0.14, 0.5); if (!reduce) burst(B.to, 10, 7, core, 0.28, 0.35, G.star, { drag: 3 }); }
           if (B.re <= 0) {
             B.re = 0.045;
             jag(B.from, B.to, B.chain ? 7 : 14, B.chain ? 0.22 : 0.15, B.pts);
@@ -1877,8 +1873,8 @@ Combat.FX = (() => {
           for (let i = 0; i < B.pts.length - 1; i++) {
             if (u > 0.6 && ((i * 7 + Math.floor(B.t * 60)) % 3 === 0)) continue;
             const bend = 1 + 0.6 * Math.abs(Math.sin(i * 2.1));
-            seg(B.pts[i], B.pts[i + 1], 1.1 * w * bend, col, 0.26 * k);
-            seg(B.pts[i], B.pts[i + 1], 0.16 * w * bend, core, 1.2 * k);
+            seg(B.pts[i], B.pts[i + 1], 1.0 * w * bend, col, 0.2 * k);
+            seg(B.pts[i], B.pts[i + 1], 0.16 * w * bend, core, 1.0 * k);
           }
           for (const f of B.forks) { line(f, 0.7 * w, col, 0.5 * k, 0.6); line(f, 0.18 * w, core, 1.6 * k, 0.6); }
         }
@@ -1890,7 +1886,7 @@ Combat.FX = (() => {
     SP['hyper-thread'] = (e, cs, tg) => {
       const col = C('#ff9a3d'), hi = C('#ffd28a'), hot = C('#ff6a1a'), S = sizeOf(tg) / 6;
       sigil(cs, col, 0.3, 2);
-      P(cs, 'pos', t1); flare(t1, col, 5, 0.3); burst(t1, 30, 7, col, 0.35, 0.6, G.dot, { up: 0.6, drag: 2 }); light(t1, col, 1.4, 0.5);
+      P(cs, 'pos', t1); flare(t1, col, 2.4, 0.25, 0.8); burst(t1, 18, 5, col, 0.3, 0.5, G.dot, { up: 0.6, drag: 2 }); light(t1, col, 0.8, 0.4);
       e.a = new V(); e.b = new V(); e.p1 = new V(); e.p2 = new V(); e.d = new V(); e.x = new V(); e.y = new V();
       const N = 44;
       e.update = () => {
@@ -1965,16 +1961,17 @@ Combat.FX = (() => {
             }
           } else {
             const u = clamp((e.t - p.out) / 0.6, 0, 1);
-            if (u <= 0) { p.pos.copy(e.src); continue; }
-            p.pos.lerpVectors(e.src, t2, ease(u));
-            p.pos.y += Math.sin(u * Math.PI) * 3 * S;
-            p.pos.addScaledVector(_pv.set(1, 0, 0), Math.sin(u * Math.PI) * (p.i % 2 ? 1 : -1) * 2.5 * S);
+            P(cs, 'pos', t3); t3.lerp(t1, 0.18);
+            if (u <= 0) { p.pos.copy(t3); continue; }
+            p.pos.lerpVectors(t3, t2, ease(u));
+            p.pos.y += Math.sin(u * Math.PI) * 2.2 * S;
+            p.pos.addScaledVector(_pv.set(1, 0, 0), Math.sin(u * Math.PI) * (p.i % 2 ? 1 : -1) * 1.4 * S);
           }
           // the packet: a lit box pointing where it's going, with a trail of its last places
           t4.subVectors(p.pos, p.prev); const sp = t4.length();
           if (sp > 1e-4) t4.divideScalar(sp); else t4.set(0, 0, 1);
           t5.copy(p.pos).addScaledVector(t4, -0.32 * S); t6.copy(p.pos).addScaledVector(t4, 0.32 * S);
-          seg(t5, t6, 0.5 * S, col, 0.95, 0.5 * S); seg(t5, t6, 0.22 * S, hi, 1.5, 0.22 * S);
+          seg(t5, t6, 0.42 * S, col, 0.7, 0.42 * S); seg(t5, t6, 0.2 * S, hi, 1.3, 0.2 * S);
           const tr = p.trail; tr.unshift(tr.pop().copy(p.pos));
           for (let j = 0; j < tr.length - 1; j++) if (tr[j + 1].lengthSq()) seg(tr[j], tr[j + 1], 0.14 * S * (1 - j / 5), deep, 0.9 * (1 - j / 5));
         }
@@ -2002,7 +1999,6 @@ Combat.FX = (() => {
         burst(t1, 40, 12 * S, EMBER, 0.35, 1.2, G.ember, { drag: 1, grav: 6 });
         impact(t1, col, 1.1 * S, { shake: 0.7, noRing: true });
         smoke(t1, 10, deep, 4 * S, 2, { speed: 8 * S, alpha: 0.35, spread: 2 * S });
-        P(tg, 'base', t3); decal(t3, col, 16 * S, 1.6, 0.9, 0.4);
         react(tg, 'stagger', h.power);
         juice('stop', 90);
       };
@@ -2575,25 +2571,21 @@ Combat.FX = (() => {
     }
     // slot: which ring this buff takes (stacked buffs go out a ring each); called after the buff's own drawing
     function readout(name, a, at, col, k, slot, slots) {
-      const S = viewScale(at), R = (1.45 + 0.3 * slot) * S;
-      _ic.subVectors(camera.position, at).normalize();
-      // the ring, with a brighter arc running round it (a buff's timer; the heal has none)
-      if (name !== 'rain') {
-        circle(at, _ic, R, 0.05 * S, col, 0.95 * k, 40, a.t * (slot % 2 ? -0.8 : 0.8));
-        circle(at, _ic, R, 0.09 * S, WHITE, 0.7 * k, 40, a.t * (slot % 2 ? -2.2 : 2.2), 0.18);
-      }
-      // the start: a ring thrown out and a flash; the end: the ring pulled in
-      const st = 1 - Math.min(1, a.t / 0.45);
-      if (st > 0 && !a.flared) { a.flared = 1; bigFlash(at, col, 3.2 * S, 0.7); }
-      if (a.ending) {
-        const u = Math.min(1, (a.t - a.ending) / 0.4);
-        circle(at, _ic, R * (1 - 0.7 * u), 0.1 * S * (1 - u), WHITE, 1.6 * (1 - u), 40);
-        if (!a.dimmed) { a.dimmed = 1; burst(at, 18, 5 * S, col, 0.3 * S, 0.5, G.dot, { drag: 2 }); }
-      }
+      const S = viewScale(at);
       // the icon over the bot, side by side when there are several
-      camR.setFromMatrixColumn(camera.matrixWorld, 0);
+      camR.setFromMatrixColumn(camera.matrixWorld, 0); camU.setFromMatrixColumn(camera.matrixWorld, 1);
       _ib.copy(at).addScaledVector(camR, (slot - (slots - 1) / 2) * 1.05 * S); _ib.y += 1.85 * S + Math.sin(a.t * 3) * 0.05 * S;
+      const st = 1 - Math.min(1, a.t / 0.45);
+      if (st > 0 && !a.flared) { a.flared = 1; flare(_ib, col, 1.6 * S, 0.3, 0.8); }
       icon(name, _ib, 0.5 * S, col, (1.3 + 0.25 * Math.sin(a.t * 5)) * k + st * 1.2);
+      // its timer (1 Dec 2026, no rings round the bot): a short bar under the icon that runs down; the heal has none
+      if (name !== 'rain') {
+        const left = a.ending ? 0 : a.until ? clamp(1 - a.t / a.until, 0, 1) : 1, L = 0.42 * S;
+        _ia.copy(_ib).addScaledVector(camU, -0.48 * S).addScaledVector(camR, -L);
+        seg(_ia, _ic.copy(_ia).addScaledVector(camR, 2 * L), 0.07 * S, col, 0.3 * k);
+        if (left > 0) seg(_ia, _ic.copy(_ia).addScaledVector(camR, 2 * L * left), 0.07 * S, col, 1.4 * k);
+      }
+      if (a.ending && !a.dimmed) { a.dimmed = 1; burst(_ib, 12, 3 * S, col, 0.25 * S, 0.45, G.dot, { drag: 2 }); }
     }
     function drawAura(a, dt) {
       a.t += dt;
@@ -2627,9 +2619,18 @@ Combat.FX = (() => {
           const ang = a.t * 1.2 + i * Math.PI / 2;
           circle(t2.set(t1.x + Math.cos(ang) * 1.9, t1.y, t1.z + Math.sin(ang) * 1.9), t3.set(Math.cos(ang), 0, Math.sin(ang)), 0.55, 0.06, col, 1.1 * k, 6, a.t);
         }
-      } else if (a.name === 'hyper' || a.name === 'frenzy') {
+      } else if (a.name === 'hyper') {
         P(cs, 'pos', t1);
-        const fz = a.name === 'frenzy', col = fz ? AU.frenzy : AU.hyper;
+        const col = AU.hyper;
+        camR.setFromMatrixColumn(camera.matrixWorld, 0);
+        for (let i = 0; i < 6; i++) {
+          const side = i < 3 ? -1 : 1, ph = (a.t * 1.8 + i * 0.37) % 1;
+          t2.copy(t1).addScaledVector(camR, side * (0.95 + 0.18 * (i % 3))); t2.y += -1.1 + ph * 2.4;
+          seg(t2, t3.copy(t2).setY(t2.y + 0.6), 0.06, i % 2 ? WHITE : col, 1.3 * k * Math.sin(Math.PI * ph));
+        }
+      } else if (a.name === 'frenzy') {
+        P(cs, 'pos', t1);
+        const fz = true, col = AU.frenzy;
         for (const s of [0, Math.PI]) {
           let pv = null;
           for (let j = 0; j <= 16; j++) {

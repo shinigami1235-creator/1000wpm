@@ -383,7 +383,8 @@ window.SuperScene = (() => {
       pos: out => out.copy(anchors.core),
       top: out => out.copy(anchors.core).setY(anchors.core.y + 4),
       base: out => out.set(anchors.core.x, 0, anchors.core.z),
-      react: (k, p, x) => { if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.6); if (k === 'stagger' || k === 'break') { hitGlow = 1; recoil = 1; } spellReact(k, p, x); },
+      // a spell's hit lights the boss briefly and keeps its colours (1 Dec 2026: a full glow washed the whole boss pale)
+      react: (k, p, x) => { if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.35); if (k === 'stagger' || k === 'break') { hitGlow = Math.max(hitGlow, 0.6); recoil = 1; } spellReact(k, p, x); },
     };
     let recoil = 0;
 

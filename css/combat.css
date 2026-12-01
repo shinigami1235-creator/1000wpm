@@ -466,9 +466,13 @@
 }
 /* the Superboss: its HUD (boss bar, Art's box, the word box, the camera and chat) stays above the cards */
 .sb-arena .spx { z-index: 2; }
-.sb-arena .spx-name { font-size: clamp(14px, 3.1cqh, 23px); white-space: normal; }
-.sb-arena .spx-card { padding: 12px 11px 11px; }
-.sb-arena .spx-panel { position: absolute; top: 27cqh; left: calc(var(--edge, 4cqh) * 1.5); right: calc(var(--edge, 4cqh) * 2.5 + var(--cam-w, 40cqh)); width: auto; }
+/* the stream view is small on a 720p capture: bigger, brighter names and lines, a smaller icon to make room */
+.sb-arena .spx-name { font-size: clamp(16px, 3.9cqh, 28px); white-space: normal; color: #fff; }
+.sb-arena .spx-line { font-size: clamp(12px, 2.5cqh, 17px); line-height: 1.22; color: var(--ink-hi); min-height: 0; }
+.sb-arena .spx-dmg { font-size: clamp(11px, 2.1cqh, 15px); }
+.sb-arena .spx-card { padding: 12px 11px 11px; grid-template-rows: auto auto auto 1fr; gap: 6px; }
+.sb-arena .spx-ico { height: clamp(30px, 6.5cqh, 50px); }
+.sb-arena .spx-panel { position: absolute; top: 19cqh; left: calc(var(--edge, 4cqh) * 1.5); right: calc(var(--edge, 4cqh) * 2.5 + var(--cam-w, 40cqh)); width: auto; }
 html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 /* the viewers' read-only copy of Art's cards */
 .spx.watching .spx-hint, .spx.watching .spx-time { display: none; }
