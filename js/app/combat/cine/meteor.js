@@ -420,7 +420,7 @@
             float rip = 0.5 + 0.5 * sin(vWy * 1.4 - uT * 7.0);
             vec3 c;
             if (gl_FrontFacing) c = vec3(0.22, 0.015, 0.02) * (0.6 + 0.4 * rip) + vec3(1.0, 0.08, 0.1) * fr * 0.7 + vec3(1.0, 0.75, 0.72) * pow(fr, 6.0) * 0.4;
-            else c = vec3(0.22, 0.015, 0.02) * (0.75 + 0.25 * rip) + vec3(1.0, 0.08, 0.1) * fr * 0.25;
+            else c = vec3(0.18, 0.012, 0.016) * (0.75 + 0.25 * rip) + vec3(1.0, 0.08, 0.1) * fr * 0.22;
             gl_FragColor = vec4(c * uK, 1.0); }`,
         extensions: { derivatives: true }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
       dome.renderOrder = 12; dome.visible = false; root.add(dome);
@@ -514,7 +514,7 @@
         // 10 the beam cuts and it goes up on the boss: the energy dome swells from it, swallows the boss and the camera
         { at: 12.1, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.16, -D + H * 0.75 - u * 0.4); o.look.set(0, H * 0.42, -D); o.fov = 54; } },
         // 11 (new) the blast reaches the squad: they plant themselves behind their shields, hold, and are thrown back
-        { at: 12.95, len: 1.35, cut: 1, pose: (u, t, o) => { o.pos.set(-5.0, cy + 3.6, 16.5 + 0.8 * u); o.look.set(-1.2, cy + 0.6, 1.0 + 3.0 * smooth(k(u, 0.4, 1))); o.fov = 56; } },
+        { at: 12.95, len: 1.35, cut: 1, pose: (u, t, o) => { o.pos.set(-6.0, cy + 4.6, 21.0 + 0.6 * u); o.look.set(-0.8, cy + 0.6, 1.5 + 3.5 * smooth(k(u, 0.4, 1))); o.fov = 50; } },
         // 12 the cloud over the boss: the zoom out as it comes up
         { at: 14.3, len: 1.7, cut: 1, pose: (u, t, o) => { const e = smooth(u); o.pos.set(-H * (1.6 + 0.65 * e), H * (0.2 + 0.18 * e), -D + H * (1.1 + 0.55 * e)); o.look.set(0, H * (0.75 + 0.35 * e), -D * 0.95); o.fov = 56 + 2 * u; } },
         // 13 the caster in front, pleased; the cloud behind it
@@ -524,7 +524,7 @@
       ]);
 
       const arcs = Array.from({ length: 4 }, () => ({ t: -9, a: new V(), b: new V(), c: new V() })); let arcAt = -9, arcI = 0;
-      const sqP = [new V(), new V(), new V()], brokeAt = [0, 0]; let frontAt = 0;
+      const sqP = [new V(), new V(), new V()], brokeAt = [0, 0], LANDS = [new V(0.2, 0, 8.5), new V(4.0, 0, 9.7), new V(-3.5, 0, 10.0)]; let frontAt = 0;
       let lastRing = -1, landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
       function update(t, dt, R) {
         const shot = S.cam.index();
@@ -697,9 +697,10 @@
           let land = 0;
           if (R >= bl) {
             // thrown: up and back away from the blast in an arc, flipping over once, then down on its side
-            awayOf(i, v2); const u = k(R, bl, bl + 0.8), dist = 6.5 + 1.6 * i;
-            v3.addScaledVector(v2, 0.5 + dist * ease(u)); v3.y = lerp(v3.y, 0.95, smooth(u)) + Math.sin(u * Math.PI) * 2.6;
-            rx = -u * Math.PI * 1.9; face = 'scared'; if (i === 2) v3.x -= 2.5 * ease(u);   // apart from bot 0, so both read in the last shot
+            // to fixed spots, so that in the last shot they stand apart and clear of the caster
+            const u = k(R, bl, bl + 0.8), eu = ease(u);
+            v3.x = lerp(v3.x, LANDS[i].x, eu); v3.z = lerp(v3.z, LANDS[i].z, eu); v3.y = lerp(v3.y, 0.95, smooth(u)) + Math.sin(u * Math.PI) * 2.6;
+            rx = -u * Math.PI * 1.9; face = 'scared';
             if (R >= bl + 0.8) { const L = R - bl - 0.8; land = 1; rx = 0; rz = (i % 2 ? 1 : -1) * 1.35; v3.y += Math.abs(Math.sin(L * 7)) * 0.45 * Math.exp(-L * 4); face = ['dizzyX', 'dizzySpiral', 'dizzyMix'][i]; }
             if (R >= gu) {
               // up again: righted over 0.6 s, a wobble, then a shake to dust itself off
