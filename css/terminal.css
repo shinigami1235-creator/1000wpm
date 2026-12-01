@@ -322,3 +322,5 @@ body.term-on #rain { display: none; }
 body.term-on .page-boss .wb-out-card { background: #030605; border: 1px solid #ff4d5e; box-shadow: none; font-family: var(--f-mono); }
 body.term-on .page-boss .wb-out-card :is(h2, p, small, span, b) { font-family: var(--f-mono); text-shadow: none; }
 body.term-on .page-boss .wb-out-card .btn { background: none; border: 1px solid #5cf28a; color: #5cf28a; box-shadow: none; clip-path: none; font-family: var(--f-mono); }
+/* phones: the site puts the words first in the typing panel; the panel's header stays on top */
+.page-boss .wbt .boss-type > .wbt-typehead { order: -1; }
