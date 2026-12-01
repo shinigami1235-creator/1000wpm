@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rush_audio
 
 p = argparse.ArgumentParser()
-p.add_argument('out'); p.add_argument('--bosses', default='2,4,7,11')
+p.add_argument('out'); p.add_argument('--bosses', default='1,2,5,11')
 p.add_argument('--port', type=int, default=8802); p.add_argument('--slow', type=float, default=0.15)
 p.add_argument('--size', default='1280x720'); p.add_argument('--no-audio', action='store_true')
 a = p.parse_args()
@@ -51,6 +51,7 @@ with sync_playwright() as pw:
     wait(1.0)
     J('_rush.start()'); wait(1)
     marks = {}
+    segs = []   # (start, end) game ms of each fight; the breathers between are cut out
     def words(secs, gap=0.55):
         end = now() + secs * 1000
         while now() < end:
@@ -58,7 +59,8 @@ with sync_playwright() as pw:
     for i, n in enumerate([int(x) for x in a.bosses.split(',')]):
         J(f'_rush.jump({n})')
         until("(_rush.state() || {}).phase === 'intro'", 20)
-        if i == 0: marks['start'] = now()
+        seg0 = now()
+        if i == 0: marks['start'] = seg0
         until("(_rush.state() || {}).phase === 'fight'", 40)
         J("_rush.heal(); document.querySelectorAll('.modal, .drop-modal, .ach-modal').forEach(m => m.remove())")
         words(2.2)
@@ -72,7 +74,8 @@ with sync_playwright() as pw:
         until('(() => { const a = _rush.state().action; return !a || a.due - _rush.state().t < 0; })()')
         wait(1.4); words(2.0, 0.4)
         J('_rush.setHp(0.04)'); words(0.8, 0.4)
-        J('_rush.win()'); wait(3.6)
+        J('_rush.win()'); wait(2.8)
+        segs.append((seg0, now()))
         J('_rush.heal()')
     marks['end'] = now()
     alog = rush_audio.log(page)
@@ -90,4 +93,15 @@ if not a.no_audio:
     t0, peak = rush_audio.render(alog, wav, a.port)
     rush_audio.mux(silent, wav, a.out, (t_a - t0) / 1000)
     os.remove(silent)
+# cut the breathers out, and hold the peaks under -1 dBFS (the game's own mix can pass 0 dBFS when a hit, a crit and
+# the music land together; that's the World Boss's sound, not the moves')
+full = a.out + '.full.mp4'; os.replace(a.out, full)
+f = ''
+for i, (s0, s1) in enumerate(segs):
+    x0, x1 = (s0 - t_a) / 1000, (s1 - t_a) / 1000
+    f += f'[0:v]trim={x0:.3f}:{x1:.3f},setpts=PTS-STARTPTS[v{i}];' + ('' if a.no_audio else f'[0:a]atrim={x0:.3f}:{x1:.3f},asetpts=PTS-STARTPTS[a{i}];')
+n = len(segs)
+f += ''.join(f'[v{i}]' + ('' if a.no_audio else f'[a{i}]') for i in range(n)) + f'concat=n={n}:v=1:a={0 if a.no_audio else 1}[v]' + ('' if a.no_audio else '[a0];[a0]alimiter=limit=0.84:level=disabled[a]')
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', full, '-filter_complex', f, '-map', '[v]', *([] if a.no_audio else ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k']), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', a.out], check=True)
+print('fights (s):', [round((s1 - s0) / 1000, 1) for s0, s1 in segs])
 print(a.out, subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', a.out], capture_output=True, text=True).stdout.strip(), 's')
