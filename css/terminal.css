@@ -280,7 +280,7 @@ body.term-on #rain { display: none; }
 .wbt .fw:is(.t-assist, .t-return, .t-packet, .t-heal, .t-revive, .t-cover, .t-boost) { --kc: #5cf28a; }
 .wbt .fw:is(.t-add, .t-crowd, .t-fix, .t-weak) { --kc: #ffb020; }
 .wbt .fw.t-spell { --kc: #e9fff1; font-weight: 600; }
-.wbt .fw.done.was-block i.ok, .wbt .fw.done.was-assist i.ok, .wbt .fw.done.was-spell i.ok { color: var(--tg); }
+.wbt .fw.done[class*="was-"] i.ok { color: var(--tg); }
 /* the selector in green: the tier colours stay on the 3D view */
 .page-boss .wbt .spx { --tc: #5cf28a !important; }
 .page-boss .wbt .spx-card { --sc: #5cf28a !important; }
@@ -303,7 +303,8 @@ body.term-on #rain { display: none; }
 .wbt .fw.wfx-vanish { text-decoration-color: rgba(92,242,138,.7); }
 .wbt .fw.wfx-flicker:not(.cur) { color: color-mix(in srgb, var(--ink-3) 60%, #8fe8a8); }
 /* room for the labels over the first line; the next line's labels stay hidden */
-.wbt .fw-lines { padding-top: .5em; height: calc(var(--fw-lines, 3) * 1.6em + .5em); }
+.wbt .fw-lines { padding-top: .45em; height: calc(var(--fw-lines, 3) * 1.6em + .09em); }
+.wbt .fw-lbl { top: -.36em; }
 /* buttons as console outlines, not solid green blocks */
 .page-boss .wbt :is(.boss-down, .wb-over) .btn { background: none; border: 1px solid var(--tg); color: var(--tg); box-shadow: none; font-family: var(--f-mono); clip-path: none; text-shadow: none; }
 .page-boss .wbt :is(.boss-down, .wb-over) .btn:hover { background: rgba(92,242,138,.12); }
