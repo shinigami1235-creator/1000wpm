@@ -56,6 +56,9 @@ window.TypeOpts = (() => {
     { id: 'caret', group: 'look', name: 'Caret', def: 'line', values: [['line', 'Line'], ['block', 'Block'], ['under', 'Underline'], ['off', 'Off']] },
     { id: 'size', group: 'look', name: 'Word size', def: 'm', values: [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']] },
     { id: 'font', group: 'look', name: 'Font', def: 'mono', values: [['mono', 'JetBrains Mono'], ['term', 'Share Tech Mono'], ['sans', 'Chakra Petch']] },
+    // Art, 1 Dec 2026: the World Boss as an ops console. Same fight, same rewards; only the look changes
+    { id: 'display', group: 'look', name: 'Display mode', def: 'combat', values: [['combat', 'Combat'], ['terminal', 'Terminal']],
+      line: 'Terminal shows the World Boss as text panels, bars and a live log, with no 3D, camera moves or explosions. It runs on any laptop.' },
     { id: 'clicks', group: 'sound', name: 'Key sounds', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'The click of your keyboard on every key.' },
     { id: 'errSound', group: 'sound', name: 'Sound on a wrong key', def: 'off', values: [['on', 'On'], ['off', 'Off']] },

@@ -361,12 +361,7 @@ Router.register('boss', (() => {
 
     renderQueue();
     tip('start');
-    scene = BossScene.mount(q('stage'), { onImpact, onFrame: placeLabels, onBoom: boom, bossId: 'syntax',
-      onMenace: k => { if (k === 'stomp') sfx('stomp'); else if (k !== 'lean' && k !== 'taunt') sfx('swipe'); },
-      onSfx: (n, a) => sfx(n, a),
-      onGuard: kind => cSfx(kind === 'dodge' ? 'whiff' : 'parry') });
-    scene.ready.then(ok => { const l = q('loading'); if (ok && l) l.remove(); })
-      .catch(() => { const l = q('loading'); if (l) l.textContent = "The boss can't load without an internet connection."; });
+    mountView();
 
     offs.push(WorldBossNet.onState(onState));
     offs.push(WorldBossNet.onHit(onHit));
@@ -383,7 +378,7 @@ Router.register('boss', (() => {
     el.insertAdjacentHTML('beforeend', guideHtml());
     q('howbtn').addEventListener('click', () => guide());
     q('guidex').addEventListener('click', () => guide(false));
-    guide(innerWidth >= 1600 && TT.store.get('wpm-wb-guide') !== 'closed', true);
+    guide(innerWidth >= 1600 && !termOn() && TT.store.get('wpm-wb-guide') !== 'closed', true);   // Terminal mode fills the width
     // leaving mid-fight asks first, Esc opens the menu, and ending shows the result (js/app/game-guard.js)
     GameGuard.start({
       name: training ? 'training' : 'raid',
@@ -435,6 +430,34 @@ Router.register('boss', (() => {
     timers.push(setInterval(tick, 100));
     debugHook();
     batBegin(); batHook();   // battery
+  }
+
+  // ---------- the view: the 3D arena (boss3d.js) or Terminal mode (term-boss.js) ----------
+  // Display mode in the typing options (Art, 1 Dec 2026). Both take the same calls; the fight never
+  // knows which one is drawing it. A view whose files haven't loaded yet loads them first.
+  const termOn = () => !!(window.TypeOpts && TypeOpts.get('display') === 'terminal');
+  function mountView() {
+    const term = termOn(), S = term ? window.TermScene : window.BossScene;
+    if (!S) { Lazy.need(term ? 'term' : 'boss').then(() => { if (el && started && !scene) mountView(); }).catch(() => {}); return; }
+    scene = S.mount(q('stage'), { onImpact, onFrame: placeLabels, onBoom: boom, bossId: 'syntax', peek: termPeek,
+      onMenace: k => { if (k === 'stomp') sfx('stomp'); else if (k !== 'lean' && k !== 'taunt') sfx('swipe'); },
+      onSfx: (n, a) => sfx(n, a),
+      onGuard: kind => cSfx(kind === 'dodge' ? 'whiff' : 'parry') });
+    scene.ready.then(ok => { const l = q('loading'); if (ok && l) l.remove(); })
+      .catch(() => { const l = q('loading'); if (l) l.textContent = "The boss can't load without an internet connection."; });
+  }
+  // what Terminal mode reads to fill its panels (read only, 4 times a second)
+  function termPeek() {
+    if (!el) return null;
+    const min = sess ? sess.active / 60000 : 0;
+    return {
+      st, feed, mech, now: now(), name: NAME, nph: NPH(), phases: R.PHASES, attackName: R.ATTACK_NAME, team: st && st.team,
+      squad: squad ? squad.members() : null, combat: me ? me.state() : null,
+      next: st && !st.defeatedAt && !mech.length && !st.brk ? R.nextEventAt(st, now()) - now() : null,
+      wpm: min > 0.05 ? Math.round(((sess.letters + sess.words) / 5) / min) : 0,
+      acc: sess && sess.keys ? Math.round(100 * sess.good / sess.keys) : 100,
+      bat: batId && BAT() ? BAT().pct(BAT().info(batId)) : null,
+    };
   }
 
   // ---------- the 3-second countdown after Join ----------
@@ -1700,7 +1723,7 @@ Router.register('boss', (() => {
     const h = { you: true, kind: 'word', dmg: c.dmg, letters: c.letters, tier: c.tier, crit: c.crit, weak: c.weak, shield: c.shield, color: c.color, words: c.n };
     cSfx('shot' + Math.max(1, Math.min(4, c.tier + (power >= 1 ? 1 : 0))));
     if (power >= 1 && c.tier >= 3) cSfx('boom');
-    if (scene) scene.release(c.tier, power, (x, y) => onImpact(h, x, y)); else onImpact(h, null, null);
+    if (scene) scene.release(c.tier, power, (x, y) => onImpact(h, x, y), h); else onImpact(h, null, null);
   }
 
   // a bolt landed: the number and the sound go where and when it hits
