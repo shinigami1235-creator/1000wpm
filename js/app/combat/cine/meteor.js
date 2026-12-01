@@ -33,42 +33,49 @@
       // ---------- the digital world: a globe of light high above the arena, out of sight of it ----------
       const RG = 28, GLOBE = new V(B.x, 520, B.z - 40);
       const world = new THREE.Group(); world.position.copy(GLOBE); root.add(world);
-      const globeU = { uT: { value: 0 }, uHot: { value: new V(0, 0, 1) }, uCrack: { value: 0 }, uCrackDir: { value: new V(1, 0, 0) } };
-      const globe = new THREE.Mesh(mk(new THREE.SphereGeometry(RG, 96, 64)), mk(new THREE.ShaderMaterial({ uniforms: globeU,
-        vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec3 vV; void main(){ vP = normalize(position); vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: `uniform float uT, uCrack; uniform vec3 uHot, uCrackDir; varying vec3 vN; varying vec3 vP; varying vec3 vV;
-          float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-          float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      // the Earth (Art's board, 1 Dec 2026): NASA's Blue Marble and city lights (assets/cine/earth_*.jpg, public domain), lit by
+      // a sun off to the side so the raid's point sits on the night side near the terminator; oceans catch a glint, an
+      // atmosphere rim glows round the limb, a red reticle closes on the raid's point and the beam's burn lands on it
+      const globeU = { uT: { value: 0 }, uHot: { value: new V(0, 0, 1) }, uCrack: { value: 0 }, uCrackDir: { value: new V(1, 0, 0) },
+        uDay: { value: kit.tex('earthDay') }, uNight: { value: kit.tex('earthLights') }, uSun: { value: new V(1, 0, 0) }, uLock: { value: 0 } };
+      const globe = new THREE.Mesh(mk(new THREE.SphereGeometry(RG, 128, 64)), mk(new THREE.ShaderMaterial({ uniforms: globeU,
+        vertexShader: 'varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw; void main(){ vUv = uv; vP = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vNw = normalize(mat3(modelMatrix) * normal); vVw = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform float uT, uCrack, uLock; uniform vec3 uHot, uCrackDir, uSun; uniform sampler2D uDay, uNight; varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw;
           void main(){
-            float lat = asin(vP.y), lon = atan(vP.z, vP.x);
-            // land: noise over the sphere, drawn as a field of dots like a data map
-            float land = n3(vP * 2.2) * 0.65 + n3(vP * 5.0) * 0.35;
-            float isLand = smoothstep(0.5, 0.53, land);
-            vec2 g = vec2(lon * 44.0, lat * 44.0); vec2 cell = fract(g) - 0.5;
-            float dotM = smoothstep(0.2, 0.1, length(cell)) * isLand;
-            float day = 0.2 + 0.8 * smoothstep(-0.25, 0.7, dot(vP, normalize(vec3(-0.3, 0.5, 0.8))));
-            float grid = max(smoothstep(0.47, 0.5, abs(fract(lon * 18.0 / 6.2832) - 0.5)), smoothstep(0.47, 0.5, abs(fract(lat * 9.0 / 3.1416) - 0.5)));
-            float fr = pow(1.0 - max(0.0, dot(vN, vV)), 2.5);
-            vec2 cg = vec2(lon * 240.0, lat * 240.0); float cityC = step(0.93, h(vec3(floor(cg), 2.0))) * smoothstep(0.35, 0.1, length(fract(cg) - 0.5)) * isLand * step(0.62, land);
-            float coast = smoothstep(0.03, 0.0, abs(land - 0.515));
-            float coast2 = smoothstep(0.012, 0.0, abs(land - 0.515));
-            vec3 c = (vec3(0.002, 0.006, 0.014) + vec3(0.05, 0.5, 0.6) * dotM * 0.8 + vec3(0.1, 0.6, 0.75) * coast2 * 0.3 + vec3(0.05, 0.3, 0.4) * grid * 0.25) * day + vec3(1.0, 0.75, 0.35) * cityC * (1.6 - day);
-            c += vec3(0.1, 0.55, 1.0) * pow(fr, 3.0) * 0.5;
-            // the scan line that runs round it
-            c += vec3(0.2, 0.9, 1.0) * smoothstep(0.485, 0.5, abs(fract(lat * 1.5 - uT * 0.2) - 0.5)) * 0.35;
-            // the arena: a pulse of light where the raid is
-            float hot = max(0.0, dot(vP, normalize(uHot))); c += vec3(0.4, 1.0, 0.6) * (smoothstep(0.9993, 0.9999, hot) * 3.0 + smoothstep(0.995, 1.0, hot) * (0.5 + 0.5 * sin(uT * 8.0)));
-            // the spot the beam lands on: a burning ring
+            vec3 n = normalize(vNw), v = normalize(vVw);
+            float ndl = dot(n, uSun), day = smoothstep(-0.1, 0.22, ndl);
+            vec3 dc = texture2D(uDay, vUv).rgb, nc = texture2D(uNight, vUv).rgb;
+            float ocean = smoothstep(0.05, 0.2, dc.b - max(dc.r, dc.g));
+            vec3 lit = dc * (0.04 + 1.05 * max(ndl, 0.0));
+            float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 40.0) * ocean * day;
+            vec3 lights = max(nc - vec3(0.09, 0.09, 0.14), 0.0) * vec3(1.5, 1.25, 0.8) * 2.6 + nc * vec3(0.05, 0.08, 0.16);
+            vec3 c = mix(lights, lit, day) + vec3(0.9, 0.95, 1.0) * spec * 0.7;
+            float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+            c += vec3(0.18, 0.5, 1.0) * fr * (0.35 + 0.65 * smoothstep(-0.3, 0.4, ndl)) * 0.9;
+            // the raid's point: a soft pulse, and a red reticle that tightens as it locks
+            float hot = max(0.0, dot(vP, normalize(uHot)));
+            c += vec3(1.0, 0.25, 0.2) * smoothstep(0.9993, 0.9999, hot) * 2.0;
+            float ang = acos(clamp(hot, -1.0, 1.0));
+            float rr = mix(0.16, 0.05, uLock);
+            float ring = smoothstep(0.004, 0.0, abs(ang - rr)) + smoothstep(0.003, 0.0, abs(ang - rr * 0.55)) * 0.7 + smoothstep(0.002, 0.0, abs(ang - rr * 1.6)) * 0.4;
+            c += vec3(1.0, 0.15, 0.18) * ring * uLock * 1.4;
+            // the burn where the beam lands
             float cr = max(0.0, dot(vP, normalize(uCrackDir)));
-            float crack = smoothstep(0.985, 1.0, cr) * (0.6 + 0.4 * n3(vP * 40.0 + uT));
-            c += vec3(1.0, 0.12, 0.1) * crack * uCrack * 1.6;
+            c += vec3(1.0, 0.12, 0.1) * smoothstep(0.996, 1.0, cr) * uCrack * 2.0 + vec3(1.0, 0.5, 0.3) * smoothstep(0.9993, 1.0, cr) * uCrack * 2.0;
             gl_FragColor = vec4(c, 1.0);
           }`, fog: false })));
       world.add(globe);
+      // thin HUD rings round the world, tilted, turning slowly, with tick marks
+      const hudRings = [];
+      for (const [r, tx, tz, op] of [[1.16, 0.35, 0.1, 0.5], [1.3, -0.2, 0.45, 0.35], [1.46, 0.6, -0.3, 0.25]]) {
+        const pts = []; for (let i = 0; i <= 256; i++) { const a2 = i / 256 * Math.PI * 2; if (i % 64 < 50) pts.push(new V(Math.cos(a2) * RG * r, 0, Math.sin(a2) * RG * r)); else pts.push(new V(Math.cos(a2) * RG * r * 1.015, 0, Math.sin(a2) * RG * r * 1.015)); }
+        const g = mk(new THREE.BufferGeometry().setFromPoints(pts));
+        const L = new THREE.Line(g, mk(new THREE.LineBasicMaterial({ color: '#56dcff', transparent: true, opacity: op, fog: false, depthWrite: false })));
+        L.rotation.set(tx, 0, tz); world.add(L); hudRings.push(L);
+      }
       const atmo = new THREE.Mesh(mk(new THREE.SphereGeometry(RG * 1.12, 64, 32)), mk(new THREE.ShaderMaterial({
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.25, d) * pow(1.0 - d, 7.0) * 2.4; gl_FragColor = vec4(vec3(0.25, 0.75, 1.0) * f, 1.0); }',
+        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.3, d) * pow(1.0 - d, 6.0) * 2.8; gl_FragColor = vec4(vec3(0.2, 0.55, 1.0) * f, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, fog: false })));
       world.add(atmo);
       // stars round it
@@ -112,6 +119,8 @@
       const dark = mk(new THREE.MeshStandardMaterial({ map: kit.tex('blue'), normalMap: kit.tex('blueN'), color: '#4a5260', metalness: 0.6, roughness: 0.5, emissive: '#05070a' }));
       const trim = mk(new THREE.MeshStandardMaterial({ color: '#a9aeb6', normalMap: metalN, metalness: 0.85, roughness: 0.3, emissive: '#0a0c0f' }));
       const red = mk(new THREE.MeshStandardMaterial({ color: '#b3242c', metalness: 0.3, roughness: 0.45, emissive: '#2a0406' }));
+      const gold = mk(new THREE.MeshStandardMaterial({ color: '#c98a3a', normalMap: metalN, metalness: 0.95, roughness: 0.28, emissive: '#1c0c02' }));
+      const muzzleMat = mk(new THREE.MeshStandardMaterial({ color: '#9a6a3a', metalness: 0.9, roughness: 0.3, emissive: '#000000' }));
       const stripes = mk(new THREE.MeshStandardMaterial({ map: stripeTex, metalness: 0.3, roughness: 0.5, emissive: '#100c02' }));
       const panelMat = mk(new THREE.MeshStandardMaterial({ map: cellTex, emissiveMap: cellTex, emissive: '#5f8fd8', emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.25 }));
       // the barrel heats from the back forward as it charges
@@ -151,20 +160,21 @@
       }
       // the barrel: segmented, with a heavy collar every ring
       add(new THREE.CylinderGeometry(0.5, 0.62, 9.6, 16).rotateX(Math.PI / 2), barrelMat, 0, 0, 6.6);
-      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.22, 0.22, 9.2), trim, Math.cos(i * Math.PI / 2 + Math.PI / 4) * 0.55, Math.sin(i * Math.PI / 2 + Math.PI / 4) * 0.55, 6.6);
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.22, 0.22, 9.2), gold, Math.cos(i * Math.PI / 2 + Math.PI / 4) * 0.55, Math.sin(i * Math.PI / 2 + Math.PI / 4) * 0.55, 6.6);
       // the rings: separate hoops spaced down the barrel, each on four short struts
       const RINGS = 6, rings = [];
       for (let i = 0; i < RINGS; i++) {
         const z = 3.0 + i * 1.45;
         const m = add(new THREE.TorusGeometry(1.45, 0.1, 10, 48), mk(new THREE.MeshBasicMaterial({ color: '#06121a', fog: false })), 0, 0, z);
-        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), dark, 0, 0, z - 0.14);
-        for (let j = 0; j < 4; j++) { const ang = j * Math.PI / 2; const st = add(new THREE.BoxGeometry(0.1, 0.9, 0.1), trim, Math.cos(ang) * 1.0, Math.sin(ang) * 1.0, z - 0.14); st.rotation.z = ang - Math.PI / 2; }
+        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), gold, 0, 0, z - 0.14);
+        add(new THREE.CylinderGeometry(0.72, 0.72, 0.34, 16).rotateX(Math.PI / 2), gold, 0, 0, z + 0.5);
+        for (let j = 0; j < 4; j++) { const ang = j * Math.PI / 2; const st = add(new THREE.BoxGeometry(0.1, 0.9, 0.1), gold, Math.cos(ang) * 1.0, Math.sin(ang) * 1.0, z - 0.14); st.rotation.z = ang - Math.PI / 2; }
         rings.push(m);
       }
       // the muzzle: a flared crown of six spikes
       add(new THREE.CylinderGeometry(0.85, 0.6, 0.7, 16).rotateX(Math.PI / 2), stripes, 0, 0, 11.5);
       for (let i = 0; i < 6; i++) {
-        const ang = i / 6 * Math.PI * 2, m = add(new THREE.ConeGeometry(0.16, 2.4, 6).rotateX(Math.PI / 2), armour, Math.cos(ang) * 0.75, Math.sin(ang) * 0.75, 12.6);
+        const ang = i / 6 * Math.PI * 2, m = add(new THREE.ConeGeometry(0.16, 2.4, 6).rotateX(Math.PI / 2), muzzleMat, Math.cos(ang) * 0.75, Math.sin(ang) * 0.75, 12.6);
         m.lookAt(Math.cos(ang) * 1.6, Math.sin(ang) * 1.6, 14.5);
       }
       const MUZZLE = new V(0, 0, 12.4);
@@ -172,12 +182,13 @@
       const orbU = { uK: { value: 0 } };
       const orb = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 24, 16)), mk(new THREE.ShaderMaterial({ uniforms: orbU,
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.1, 0.12) * pow(f, 0.8) + vec3(1.0, 0.92, 0.9) * pow(f, 6.0)) * uK, 1.0); }',
+        fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.22, 0.06) * pow(f, 0.8) + vec3(1.0, 0.85, 0.6) * pow(f, 5.0)) * uK, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       orb.visible = false; orb.renderOrder = 8; root.add(orb);
       // the satellite sits high above the raid's point, a little to one side so the beam comes down at a slant
       const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
       const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);
+      globeU.uSun.value.copy(SIDE_S).multiplyScalar(1.0).addScaledVector(HOT_DIR, -0.3).addScaledVector(UP, 0.25).normalize();
       const SAT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG + 26).addScaledVector(SIDE_S, 8);
       const SAT0 = new V().copy(SAT).addScaledVector(SIDE_S, -34).addScaledVector(HOT_DIR, 5).addScaledVector(TZ, 8);
       const AX = new V().subVectors(P_HOT, SAT).normalize(), PERP = new V().crossVectors(AX, TZ).normalize();
@@ -248,6 +259,80 @@
         fragmentShader: 'uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = abs(dot(vN, vV)); gl_FragColor = vec4((vec3(1.0, 0.3, 0.05) * pow(f, 1.2) + vec3(1.0, 0.85, 0.5) * pow(f, 5.0) * 0.8) * uK, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       fcore.renderOrder = 9; cloud.add(fcore);
+      // smoke and fire billboards over the puffs (Art's board): a smoke sprite drawn once on a canvas (soft noise, shading
+      // baked in from the upper left), lit warm from below by the fireball; fire sprites added on top in the core and stem
+      const smokeTex = (() => {
+        const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N);
+        let sd = 5; const rn = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+        const G = 16, grid = Array.from({ length: (G + 1) * (G + 1) }, rn);
+        const vn = (x, y) => { const xi = Math.floor(x) % G, yi = Math.floor(y) % G, xf = x - Math.floor(x), yf = y - Math.floor(y), sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf), q = (i, j) => grid[((j % G) * (G + 1)) + (i % G)];
+          return (q(xi, yi) * (1 - sx) + q(xi + 1, yi) * sx) * (1 - sy) + (q(xi, yi + 1) * (1 - sx) + q(xi + 1, yi + 1) * sx) * sy; };
+        const fb = (x, y) => vn(x, y) * 0.5 + vn(x * 2, y * 2) * 0.27 + vn(x * 4, y * 4) * 0.15 + vn(x * 8, y * 8) * 0.08;
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const u = x / N * 2 - 1, w = y / N * 2 - 1, r = Math.hypot(u, w), f = fb(x / N * 4 + 3, y / N * 4 + 7);
+          const a = Math.max(0, Math.min(1, (1 - r * r) * 1.35 * (0.45 + f) - 0.25));
+          const sh = Math.max(0, Math.min(1, 0.55 + (fb(x / N * 4 + 3.05, y / N * 4 + 7.05) - f) * -9 - u * 0.25 - w * 0.25));
+          const i = (y * N + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = Math.round(sh * 255); im.data[i + 3] = Math.round(a * 255);
+        }
+        g.putImageData(im, 0, 0); const t2 = mk(new THREE.CanvasTexture(c)); return t2;
+      })();
+      const bbVS = `attribute float aRot; attribute float aHeat; varying vec2 vUv; varying float vWy; varying float vHeat;
+        void main(){ vUv = uv; vHeat = aHeat;
+          vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float sz = length(instanceMatrix[0].xyz);
+          vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          float cs = cos(aRot), sn = sin(aRot); vec2 p = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+          vec3 w = c.xyz + (right * p.x + up * p.y) * sz; vWy = w.y; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
+      const smokeU = { uTex: { value: smokeTex }, uHeat: { value: 0 }, uH: { value: H }, uA: { value: 1 } };
+      const smokeMat = mk(new THREE.ShaderMaterial({ uniforms: smokeU, vertexShader: bbVS,
+        fragmentShader: `uniform sampler2D uTex; uniform float uHeat, uH, uA; varying vec2 vUv; varying float vWy; varying float vHeat;
+          void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * uA; if (a < 0.01) discard;
+            float sh = tx.r, under = 1.0 - vUv.y, low = 1.0 - smoothstep(0.0, uH * 1.7, vWy);
+            vec3 base = mix(vec3(0.03, 0.026, 0.025), vec3(0.13, 0.11, 0.095), sh);
+            float warm = uHeat * vHeat * (0.2 + 0.8 * under) * (0.25 + 0.75 * low);
+            vec3 col = base + vec3(1.0, 0.28, 0.05) * warm * (0.45 + 0.55 * sh) * 0.95 + vec3(1.0, 0.62, 0.22) * warm * warm * 0.35;
+            gl_FragColor = vec4(col, a); }`,
+        transparent: true, depthWrite: false, fog: false }));
+      const fireU = { uTex: { value: smokeTex }, uK: { value: 0 } };
+      const fireMat = mk(new THREE.ShaderMaterial({ uniforms: fireU, vertexShader: bbVS,
+        fragmentShader: `uniform sampler2D uTex; uniform float uK; varying vec2 vUv; varying float vWy; varying float vHeat;
+          void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * tx.a * uK * vHeat;
+            vec3 c = mix(vec3(0.9, 0.12, 0.02), vec3(1.0, 0.62, 0.18), tx.r) * a * 1.25; gl_FragColor = vec4(c, 1.0); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      const NS = 164, NF = 48, quad = mk(new THREE.PlaneGeometry(1, 1));
+      const mkBB = (mat, n, ord) => { const m = new THREE.InstancedMesh(quad, mat, n); m.frustumCulled = false; m.renderOrder = ord;
+        m.geometry = quad.clone(); own.push(m.geometry); m.geometry.setAttribute('aRot', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); m.geometry.setAttribute('aHeat', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); cloud.add(m); return m; };
+      const smokeBB = mkBB(smokeMat, NS, 8), fireBB = mkBB(fireMat, NF, 9);
+      const spr = Array.from({ length: NS + NF }, () => ({ a: rc() * Math.PI * 2, b: rc(), c: rc(), s: 0.8 + rc() * 0.4, r: rc() * 6.28, w: (rc() - 0.5) * 0.6 }));
+      const sl = [], _o = new V();
+      function setSprites(t, e, e2, capY, capR, heat) {
+        sl.length = 0;
+        const stemTop = Math.max(0, capY - capR * 0.45), stemR = H * (0.14 + 0.05 * e);
+        let n = 0; const push = (x, y, z, r, h) => { const q = spr[n++]; sl.push({ x, y, z, r, h, rot: q.r + t * q.w }); };
+        for (let i = 0; i < 28; i++) { const q = spr[n], f = (i + 0.5) / 28; push(Math.cos(q.a) * stemR * 0.6 * q.b + Math.sin(t * 0.8 + i) * stemR * 0.2, f * stemTop, Math.sin(q.a) * stemR * 0.6 * q.b, stemR * (1.5 - 0.5 * f) * q.s * (stemTop > 1 ? 1 : 0.01), 1 - 0.6 * f); }
+        for (let i = 0; i < 70; i++) { const q = spr[n], th = q.a + t * 0.1, ph = Math.acos(1 - q.b * 1.15), rr = capR * (0.75 + 0.25 * q.c);
+          push(Math.cos(th) * Math.sin(ph) * rr, capY + Math.cos(ph) * capR * 0.55, Math.sin(th) * Math.sin(ph) * rr, capR * (0.42 + 0.22 * q.c) * q.s, 0.2 + 0.8 * Math.max(0, -Math.cos(ph) + 0.3)); }
+        for (let i = 0; i < 30; i++) { const q = spr[n], th = i / 30 * Math.PI * 2 + t * 0.22, roll = t * 2 + i;
+          push(Math.cos(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capY - capR * 0.42 + Math.sin(roll) * capR * 0.1, Math.sin(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capR * 0.36 * q.s, 0.85); }
+        const dr = H * (0.3 + 1.25 * e2);
+        for (let i = 0; i < 36; i++) { const q = spr[n]; push(Math.cos(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.04 + 0.06 * q.c), Math.sin(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.16 + 0.08 * q.c) * (1 + 0.8 * e2), 0.5 * (1 - e2 * 0.6)); }
+        // back to front
+        const cp = camPos;
+        for (const o of sl) o.d = (o.x + CLOUD.x - cp.x) ** 2 + (o.y - cp.y) ** 2 + (o.z + CLOUD.z - cp.z) ** 2;
+        sl.sort((p1, p2) => p2.d - p1.d);
+        const rot = smokeBB.geometry.attributes.aRot, ht = smokeBB.geometry.attributes.aHeat;
+        sl.forEach((o, i) => { _o.set(o.x, o.y, o.z); _s.setScalar(Math.max(0.001, o.r * 2.3)); _m.compose(_o, _q, _s); smokeBB.setMatrixAt(i, _m); rot.array[i] = o.rot; ht.array[i] = o.h; });
+        smokeBB.instanceMatrix.needsUpdate = true; rot.needsUpdate = true; ht.needsUpdate = true;
+        smokeU.uHeat.value = heat;
+        // fire: in the core and up the stem, fading as it rises and cools
+        const frot = fireBB.geometry.attributes.aRot, fht = fireBB.geometry.attributes.aHeat;
+        for (let i = 0; i < NF; i++) { const q = spr[NS + i], f = q.b, up = (f + t * 0.35) % 1, inCap = i % 3 === 0;
+          if (inCap) _o.set(Math.cos(q.a) * capR * 0.5 * q.c, capY - capR * 0.25 + q.c * capR * 0.2, Math.sin(q.a) * capR * 0.5 * q.c);
+          else _o.set(Math.cos(q.a) * stemR * 0.5 * q.c, up * stemTop * 0.9, Math.sin(q.a) * stemR * 0.5 * q.c);
+          _s.setScalar((inCap ? capR * 0.55 : stemR * 1.7) * q.s * (stemTop > 1 || !inCap ? 1 : 0.01)); _m.compose(_o, _q, _s); fireBB.setMatrixAt(i, _m);
+          frot.array[i] = q.r + t * 0.6; fht.array[i] = inCap ? 0.6 : 1 - 0.7 * up; }
+        fireBB.instanceMatrix.needsUpdate = true; frot.needsUpdate = true; fht.needsUpdate = true;
+        fireU.uK.value = Math.max(0, heat - 0.15) * 0.9;
+      }
       function setPuffs(t, e, e2, capY, capR) {
         let n = 0;
         const put = (x, y, z, r) => { _p.set(x, y, z); _s.setScalar(Math.max(0.001, r)); _m.compose(_p, _q, _s); puffs.setMatrixAt(n++, _m); };
@@ -336,7 +421,7 @@
         { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, 1.6, 2.6 + 0.25 * u); o.look.set(0.5, 6.5, -6); o.fov = 60; } },
       ]);
 
-      let landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
+      let lastRing = -1, landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
       function update(t, dt) {
         const shot = S.cam.index();
         globeU.uT.value = t; craterU.uT.value = t; cloudU.uT.value = t;
@@ -347,6 +432,8 @@
         globe.rotation.y = -0.5 * (1 - ease(k(t, 1.5, 4.6)));
         hotNow.copy(HOT_DIR).applyAxisAngle(UP, globe.rotation.y).multiplyScalar(RG).add(GLOBE);
         globeU.uCrack.value = k(t, 7.9, 8.05);
+        globeU.uLock.value = ease(k(t, 4.8, 7.0));
+        hudRings.forEach((L, i) => { L.rotation.y = t * 0.06 * (i % 2 ? -1 : 1) * (1 + i * 0.4); });
         // the satellite swings in from the side and turns its barrel down
         const sw = ease(k(t, 2.6, 4.6));
         sat.position.lerpVectors(SAT0, SAT, sw);
@@ -361,9 +448,12 @@
           const L = 5.2 + i * 0.3, on = t >= L ? 1 : 0, pop = on * Math.exp(-(t - L) * 7) * 0.9;
           const pulse = 0.5 + 0.5 * Math.sin(t * 18 - i * 1.3);
           const lv = fire ? 1.3 - 0.8 * k(t, 7.9, 8.4) : on * (0.6 + 0.45 * k(t, L, 7.6) + pop + 0.25 * pulse * k(t, 7.0, 7.6));
-          r.material.color.setRGB(0.015 + 0.4 * lv, 0.03 + 1.35 * lv, 0.045 + 1.9 * lv);
+          // the heat front runs up the barrel from 6.0: a ring it has passed turns from cyan to hot red
+          const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * k(t, 6.0, 6.3);
+          r.material.color.setRGB((0.015 + 0.4 * lv) * (1 - hr) + (0.05 + 2.4 * lv) * hr, (0.03 + 1.35 * lv) * (1 - hr) + (0.02 + 0.32 * lv) * hr, (0.045 + 1.9 * lv) * (1 - hr) + (0.02 + 0.22 * lv) * hr);
         });
         heatU.uK.value = k(t, 5.0, 5.4) * (1 - k(t, 8.3, 9.0)); heatU.uFront.value = -5 + 10 * k(t, 5.2, 7.6);
+        { const m = k(t, 5.4, 7.6) * (1 - k(t, 8.0, 8.6)); muzzleMat.emissive.setRGB(1.0 * m, 0.42 * m * m, 0.12 * m * m * m); muzzleMat.emissiveIntensity = 1.6 * m; }
         orb.visible = sat.visible && t > 5.0 && t < 7.9;
         if (orb.visible) { const c2 = ease(k(t, 5.0, 7.6)); orb.position.copy(muzzle); orb.scale.setScalar(0.12 + 0.6 * c2 + 0.06 * Math.sin(t * (20 + 25 * c2)) * c2); orbU.uK.value = 0.6 + 0.6 * c2; }
         // energy gathers into the muzzle
@@ -390,7 +480,7 @@
         kit.sky.glow.set(t < DET ? RED : FIRE).multiplyScalar(0.1 + 0.3 * burn + (t > DET ? 0.2 * (1 - k(t, DET, 14)) : 0)); kit.sky.glowW = 0.1;
         kit.sky.glowDir.set(0, 1, 0);
         if (t > DET) kit.sky.glowDir.copy(cloudTop).sub(camPos).normalize();
-        S.light(t < DET ? RED : FIRE, 0.7 * burn + 0.5 * (t > DET ? 1 - k(t, DET, 13.5) : 0), 1 - 0.45 * dark + 0.5 * burn + (t > DET && t < DET + 0.8 ? 0.5 * (1 - k(t, DET, DET + 0.8)) : 0));
+        S.light(t < DET ? RED : FIRE, 0.88 * burn + 0.5 * (t > DET ? 1 - k(t, DET, 13.5) : 0), 1 - 0.45 * dark + 0.9 * burn + (t > DET && t < DET + 0.8 ? 0.5 * (1 - k(t, DET, DET + 0.8)) : 0));
         if (S.grade) {
           const G = S.grade;
           G.uDark.value = 0.3 * dark;
@@ -413,7 +503,11 @@
         }
         if (groundF) { groundF.m.visible = burn > 0.02; groundF.m.scale.setScalar(H * (0.45 + 0.08 * Math.sin(t * 25))); groundF.m.material.opacity = 0.7 * burn; }
         craterU.uK.value = k(t, LAND, LAND + 0.4) * (1 - 0.6 * k(t, 12, 15));
+        // the landing: a shock ring runs out along the floor every 0.3 s, sparks spray low, smoke starts to rise round the base
+        if (burn > 0.1 && Math.floor(t / 0.3) !== lastRing) { lastRing = Math.floor(t / 0.3); kit.ring(v1.copy(IMPACT).setY(0.15), F.up, RED, 0.8, H * (1.3 + 0.3 * Math.random()), 0.5, 0.05); }
         if (burn > 0.1 && dt > 0) {
+          for (let i = 0; i < 8; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.35 + 0.05; kit.line(v1.copy(IMPACT).setY(0.3), v2.multiplyScalar(18 + Math.random() * 18), Math.random() < 0.5 ? HOT : '#ff7a4a', 0.07, 0.05, 0.4, { a: 0.95, grav: 10 }); }
+          for (let i = 0; i < 2; i++) { const a2 = Math.random() * 6.28, rr = H * (0.25 + Math.random() * 0.35); v1.set(IMPACT.x + Math.cos(a2) * rr, 0.4, IMPACT.z + Math.sin(a2) * rr); kit.spawn('dust', v1, v2.set((Math.random() - 0.5) * 1.5, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 1.5), Math.random() < 0.5 ? '#1e1416' : '#2c1c1c', 1.6 + Math.random() * 1.6, 2.6, { drag: 0.4, grow: 2.2, a: 0.5 }); }
           for (let i = 0; i < 6; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.3 + 0.3; kit.line(v1.copy(IMPACT).setY(0.5), v2.multiplyScalar(14 + Math.random() * 16), Math.random() < 0.4 ? HOT : RED, 0.08, 0.06, 0.45, { a: 0.9, grav: 14 }); }
           if (Math.random() < 0.5) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.3; kit.spawn('dust', v1.copy(IMPACT).setY(0.6), v2.multiplyScalar(7), '#2a1416', 1.5 + Math.random() * 1.5, 1.6, { drag: 1.2, grow: 2, a: 0.5 }); }
         }
@@ -436,7 +530,8 @@
           const u = k(t, DET, 13.6), e = ease(u), e2 = ease(k(t, DET, DET + 2.2));
           cloudU.uHeat.value = 1.25 - 0.8 * e - 0.15 * k(t, 13.6, 15);
           const capY = H * (0.3 + 1.45 * e), capR = H * (0.3 + 0.22 * ease(k(t, DET, DET + 0.5)) + 0.3 * e);
-          setPuffs(t, e, e2, capY, capR);
+          setPuffs(t, e, e2, capY, capR * 0.78);
+          setSprites(t, e, e2, capY, capR, cloudU.uHeat.value);
           fcore.position.set(0, H * (0.12 + 0.05 * e), 0); fcore.scale.setScalar(H * (0.32 - 0.12 * e)); coreU.uK.value = 1.1 - 0.75 * e;
           cloudTop.copy(CLOUD).setY(capY);
           if (dt > 0 && Math.random() < 0.9) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * capR * 1.6, capY - capR * 0.5, (Math.random() - 0.5) * capR * 1.6)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? EMBER : FIRE, 0.1, 1.6, { a: 0.85 }); }
@@ -495,7 +590,42 @@
         }
         floorU.uC.value.set('#1f8a4c').lerp(S.col.set(t < DET ? '#8a1f2c' : '#8a4a1f'), dark);
       }
-      return { update, dispose() { ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
+      // ---------- HUD callouts (Art's board): thin red-framed panels, small mono text, anchored to what they name ----------
+      const where = { wb: 'WORLD BOSS', sb: 'SUPERBOSS', rush: 'BOSS RUSH' }[ctx.mode] || 'TARGET';
+      const hudEl = ctx.host ? document.createElement('div') : null, panels = {};
+      if (hudEl) {
+        hudEl.className = 'cine-hud'; hudEl.setAttribute('aria-hidden', 'true');
+        hudEl.innerHTML = `<style>
+          .cine-hud { position: absolute; inset: 0; pointer-events: none; z-index: 90; font-family: ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace; }
+          .cine-hud .p { position: absolute; padding: 7px 12px 8px; border: 1px solid rgba(255, 64, 84, .9); background: rgba(14, 2, 6, .62); color: #ffe9ec; opacity: 0; white-space: nowrap; }
+          .cine-hud .p::before, .cine-hud .p::after { content: ''; position: absolute; width: 8px; height: 8px; border: 2px solid #ff4054; }
+          .cine-hud .p::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; } .cine-hud .p::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+          .cine-hud b { display: block; font-size: 17px; font-weight: 700; letter-spacing: .22em; text-shadow: 0 0 6px rgba(255, 50, 70, .6); }
+          .cine-hud small { display: block; margin-top: 3px; font-size: 10.5px; letter-spacing: .16em; color: #ff8d99; }
+          .cine-hud .bar { margin-top: 6px; height: 6px; width: 190px; background: repeating-linear-gradient(90deg, rgba(255, 64, 84, .25) 0 6px, transparent 6px 9px); }
+          .cine-hud .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #ff4054 0 6px, transparent 6px 9px); }
+        </style>
+        <div class="p" data-k="lock"><b>TARGET LOCK</b><small>${where} · SAT-07 ORBITAL STRIKE</small></div>
+        <div class="p" data-k="fire"><b>FIRING</b><div class="bar"><i></i></div></div>
+        <div class="p" data-k="impact"><b>IMPACT</b><small>GROUND ZERO CONFIRMED</small></div>
+        <div class="p" data-k="sync"><b>SQUAD SYNC</b><small>SHIELDS ONLINE</small></div>`;
+        ctx.host.appendChild(hudEl);
+        hudEl.querySelectorAll('.p').forEach(e => { panels[e.dataset.k] = e; });
+      }
+      const pv = new V();
+      function place(k, alpha, x, y) { const e = panels[k]; if (!e) return; e.style.opacity = alpha.toFixed(3); if (alpha > 0) { e.style.left = x + 'px'; e.style.top = y + 'px'; } }
+      function screenOfPt(p, out) { pv.copy(p).project(ctx.camera); const W = hudEl.clientWidth, Hh = hudEl.clientHeight; out.x = (pv.x * 0.5 + 0.5) * W; out.y = (1 - (pv.y * 0.5 + 0.5)) * Hh; return out; }
+      const sp2 = { x: 0, y: 0 };
+      function hudUpdate(t) {
+        if (!hudEl) return;
+        const W = hudEl.clientWidth, Hh = hudEl.clientHeight, bar = Math.max(0, (1 - W / Hh / 2.39) / 2) * Hh + 18;
+        const fade = (a, b) => Math.min(k(t, a, a + 0.12), 1 - k(t, b - 0.12, b));
+        screenOfPt(v1.copy(F.core).setY(F.core.y + H * 0.15), sp2); place('lock', fade(6.75, 7.6), Math.min(W - 330, sp2.x + W * 0.08), Math.max(bar, sp2.y - 40));
+        place('fire', fade(7.7, 8.15), W / 2 - 108, bar); if (panels.fire) panels.fire.querySelector('i').style.width = (100 * k(t, 7.72, 7.88)).toFixed(1) + '%';
+        screenOfPt(hotNow, sp2); place('impact', fade(8.12, 8.42), Math.min(W - 260, sp2.x + 40), Math.max(bar, sp2.y - 90));
+        place('sync', fade(9.25, 9.8), W * 0.06, bar + 10);
+      }
+      return { update: (t, dt) => { update(t, dt); hudUpdate(t); }, dispose() { if (hudEl) hudEl.remove(); ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
     },
   });
 })();

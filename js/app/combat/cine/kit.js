@@ -18,7 +18,7 @@
 window.CineKit = (() => {
   const texCache = {};
   const BASE = () => (window.BREACH_BASE || '');
-  const FILES = { snow: 'assets/cine/snow.jpg', snowN: 'assets/cine/snow_nor.jpg', rock: 'assets/cine/rock.jpg', rockN: 'assets/cine/rock_nor.jpg', sky: 'assets/cine/sky.jpg', metal: 'assets/cine/metal.jpg', metalN: 'assets/cine/metal_nor.jpg', blue: 'assets/cine/bluemetal.jpg', blueN: 'assets/cine/bluemetal_nor.jpg' };
+  const FILES = { snow: 'assets/cine/snow.jpg', snowN: 'assets/cine/snow_nor.jpg', rock: 'assets/cine/rock.jpg', rockN: 'assets/cine/rock_nor.jpg', sky: 'assets/cine/sky.jpg', metal: 'assets/cine/metal.jpg', metalN: 'assets/cine/metal_nor.jpg', blue: 'assets/cine/bluemetal.jpg', blueN: 'assets/cine/bluemetal_nor.jpg', earthDay: 'assets/cine/earth_day.jpg', earthLights: 'assets/cine/earth_night.jpg' };
 
   function create(THREE, scene, camera, o = {}) {
     const V = THREE.Vector3;

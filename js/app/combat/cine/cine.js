@@ -197,7 +197,7 @@ window.Cine = (() => {
     // what the fight puts up after the cutscene began (a face-off's title card and meter) goes away too
     function hudRefresh() {
       if (!host || !hidden.length) return;
-      for (const e of host.children) if (e !== raw.canvas && e.tagName !== 'CANVAS' && !hidden.some(h => h[0] === e)) { hidden.push([e, e.style.visibility, e.style.opacity, e.style.transition]); e.style.opacity = '0'; e.style.visibility = 'hidden'; }
+      for (const e of host.children) if (e !== raw.canvas && e.tagName !== 'CANVAS' && !e.classList.contains('cine-hud') && !hidden.some(h => h[0] === e)) { hidden.push([e, e.style.visibility, e.style.opacity, e.style.transition]); e.style.opacity = '0'; e.style.visibility = 'hidden'; }
     }
     function expand(on) {
       if (!host || !raw.expand) return;
