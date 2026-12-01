@@ -58,7 +58,7 @@ window.TypeOpts = (() => {
     { id: 'font', group: 'look', name: 'Font', def: 'mono', values: [['mono', 'JetBrains Mono'], ['term', 'Share Tech Mono'], ['sans', 'Chakra Petch']] },
     // Art, 1 Dec 2026: the World Boss as an ops console. Same fight, same rewards; only the look changes
     { id: 'display', group: 'look', name: 'Display mode', def: 'combat', values: [['combat', 'Combat'], ['terminal', 'Terminal']],
-      line: 'Terminal shows the World Boss as text panels, bars and a live log, with no 3D, camera moves or explosions. It runs on any laptop.' },
+      line: 'Terminal shows the World Boss and the Superbosses as text panels, bars and a live log, with no 3D, camera moves or explosions. It runs on any laptop. F2 switches it in a fight.' },
     { id: 'clicks', group: 'sound', name: 'Key sounds', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'The click of your keyboard on every key.' },
     { id: 'errSound', group: 'sound', name: 'Sound on a wrong key', def: 'off', values: [['on', 'On'], ['off', 'Off']] },
@@ -279,6 +279,15 @@ window.TypeOpts = (() => {
   }
 
   apply();
+  // F2 switches the Display mode inside a fight that has both views (the World Boss and the Superbosses);
+  // the page swaps its view on the change and the fight runs on
+  addEventListener('keydown', e => {
+    if (e.key !== 'F2' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const r = window.Router && Router.current ? Router.current() : '';
+    if (r !== 'boss' && r !== 'superboss') return;
+    e.preventDefault();
+    set('display', get('display') === 'terminal' ? 'combat' : 'terminal');
+  }, true);
   if (window.matchMedia) { try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', apply); } catch (e) {} }
   addEventListener('storage', e => { if (e.key === KEY) { try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) {} apply(); } });
 

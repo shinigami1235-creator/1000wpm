@@ -426,6 +426,7 @@ Router.register('boss', (() => {
     const leave = () => { record(!!(st && st.defeatedAt)); payOwed(); };
     addEventListener('pagehide', leave);
     offs.push(() => removeEventListener('pagehide', leave));
+    if (window.TypeOpts) offs.push(TypeOpts.on(id => { if (id === 'display' || id === 'reset') swapView(); }));
     timers.push(setInterval(paintFeed, 300));
     timers.push(setInterval(tick, 100));
     debugHook();
@@ -445,6 +446,25 @@ Router.register('boss', (() => {
       onGuard: kind => cSfx(kind === 'dodge' ? 'whiff' : 'parry') });
     scene.ready.then(ok => { const l = q('loading'); if (ok && l) l.remove(); })
       .catch(() => { const l = q('loading'); if (l) l.textContent = "The boss can't load without an internet connection."; });
+    syncView();
+  }
+  // F2 (js/typeopts.js) or the typing options switch the view mid-fight: the old one goes, the new one is
+  // told where the fight is (HP, phase, firewall, kernel, squad), and the fight never stops
+  function swapView() {
+    if (!el || !started) return;
+    if (scene && !!scene.terminal === termOn()) return;
+    if (scene) { scene.dispose(); scene = null; }
+    for (const n of labels.values()) n.style.visibility = 'hidden';
+    mountView();
+  }
+  function syncView() {
+    if (!scene || !st) return;
+    scene.setPhase(st.phase || 0, true);
+    scene.setFrac(st.hp / st.maxHp, true);
+    scene.setShield(st.shield ? st.shield.hp / st.shield.max : null);
+    scene.setWeak(weakWas);
+    if (squad && window.Operator) scene.crew(squad.members().filter(m => !m.you).map(m => ({ id: m.demoId || m.id, preset: Operator.random(m.name) })));
+    if (st.defeatedAt) scene.defeat(true);
   }
   // what Terminal mode reads to fill its panels (read only, 4 times a second)
   function termPeek() {

@@ -1,0 +1,148 @@
+/* Terminal mode for the Superbosses (js/app/term-sb.js). The panel look comes from css/terminal.css (.wbt);
+   this file lays the panels out in the arena, leaves room on the right for the stream's camera slot and chat,
+   and dresses the arena's own parts (words, code lines, banners, the result card) as console boxes.
+   Sizes follow the arena's height (cqh), since the arena is captured at 1920x1080 for the stream. */
+.sb-arena.sbt {
+  --tg: #5cf28a; --tg-2: #3f9e62; --tg-3: #1f4a31; --tw: #e9fff1; --td: #8fb8a0; --tr: #ff4d5e; --ta: #ffb020; --tc2: #4fd8ff;
+  --tbg: #030605; --tp: #050b08; --side: 0px;
+  display: grid; gap: 1cqh; padding: 1.6cqh;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas: "top side" "type type" "tiers tiers";
+  background: var(--tbg); color: var(--tw); font: 400 clamp(11px, 1.5cqh, 18px)/1.35 var(--f-mono);
+}
+/* the camera slot and chat float top right over the arena: the upper panels stop short of them */
+.sb-stage:not(.nocam.nochat) .sb-arena.sbt { --side: calc(var(--cam-w) + var(--edge) - 1cqh); }
+.sbt .sbt-top { grid-area: top; min-height: 0; display: grid; gap: 1cqh;
+  grid-template-columns: minmax(0, 24%) minmax(0, 1fr) minmax(0, 30%);
+  grid-template-rows: auto minmax(0, 1fr) 4.6cqh;
+  grid-template-areas: "art id int" "art log ops" "alert alert alert"; }
+.sbt[data-boss="compiler"] .sbt-top { grid-template-columns: minmax(0, 20%) minmax(0, 1fr) minmax(0, 44%); }
+.sbt .wbt-p h3, .sbt .wbt-typehead { font-size: clamp(10px, 1.25cqh, 15px); }
+.sbt .wbt-name { font-size: clamp(22px, 4.4cqh, 52px); }
+.sbt .wbt-row { font-size: clamp(11px, 1.4cqh, 16px); }
+.sbt .wbt-row b { font-size: clamp(16px, 2.4cqh, 28px); }
+.sbt .wbt-sub { font-size: clamp(10px, 1.3cqh, 15px); }
+.sbt .wbt-lines li { grid-template-columns: 6.4em 5.6em minmax(0, 1fr); }
+.sbt .wbt-int .wbt-sub + .wbt-row { margin-top: .8cqh; }
+.sbt .wbt-alert .wbt-al-t { font-size: clamp(13px, 2cqh, 22px); }
+.sbt .wbt-alert[data-s="calm"] .wbt-al-t { font-size: clamp(10px, 1.25cqh, 14px); }
+.sbt .wbt-alert svg { width: 2.4cqh; height: 2.4cqh; }
+
+/* the targets panel: the Hydra's heads, the Leviathan's open segments, the Compiler's code */
+.sbt .sbt-tg { display: flex; flex-direction: column; }
+.sbt .sbt-tgs { flex: 1; min-height: 0; position: relative; }
+.sbt .sbt-heads li { grid-template-columns: 5.4em auto minmax(0, 1fr); grid-template-areas: "n b s" "n r s"; row-gap: 0; padding: .3cqh 0; border-bottom: 1px solid rgba(31,74,49,.6); }
+.sbt .sbt-heads li b { grid-area: n; color: var(--tw); }
+.sbt .sbt-heads .wbt-hpt { grid-area: b; color: var(--tg); letter-spacing: -.02em; }
+.sbt .sbt-heads li em { grid-area: s; text-align: right; }
+.sbt .sbt-heads li small { grid-area: r; color: var(--td); font-size: .85em; }
+.sbt .sbt-heads li.cut b, .sbt .sbt-heads li.cut em { color: var(--td); }
+.sbt .sbt-heads li.cut .wbt-hpt { color: var(--tg-3); }
+.sbt .sbt-segs li { grid-template-columns: 7em minmax(0, 1fr) auto; }
+.sbt .sbt-segs li.weak b, .sbt .sbt-segs li.weak span { color: var(--tg); }
+.sbt .sbt-segs li.decoy b, .sbt .sbt-segs li.decoy span { color: var(--tr); }
+.sbt .sbt-segs li.packet b { color: var(--ta); }
+.sbt .sbt-segs li.warn b, .sbt .sbt-segs li.warn em { color: var(--tr); }
+.sbt .sbt-segs li.none span { color: var(--td); grid-column: 1 / -1; }
+/* the Compiler's code lines, in the panel instead of on its 3D screen */
+.sbt .sbt-tgs .sb-code { position: absolute; inset: 0; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; padding: 0; background: none; gap: .6cqh; }
+.sbt .sbt-tgs .sb-code-h { font: 400 clamp(10px, 1.25cqh, 14px)/1.2 var(--f-mono); color: var(--td); }
+.sbt .sbt-tgs .sb-code code { font-family: var(--f-mono); font-size: clamp(11px, 1.6cqh, 19px); color: var(--tw); }
+.sbt .sbt-tgs .sb-code .bug { color: var(--tr); text-shadow: none; }
+.sbt .sbt-tgs .sb-code .bug.on { background: rgba(255,77,94,.14); }
+.sbt .sbt-tgs .sb-code .fx { color: var(--tg); }
+.sbt .sbt-tgs .sb-code .sb-tbar > i { background: var(--tg); box-shadow: none; }
+.sbt .sb-cl.compiled code { animation: none; }
+
+/* ---------- the typing panel ---------- */
+.sb-stage .sb-arena.sbt .sb-type, .sb-arena.sbt .sb-type, .sb-arena.sbt .sb-type.inline {
+  grid-area: type; position: relative; inset: auto; left: auto; right: auto; bottom: auto; width: auto; margin: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: stretch; gap: .6cqh; padding: .8cqh 1.6cqh 1cqh; background: var(--tp); border: 1px solid var(--tg-3); pointer-events: auto; }
+.sbt .sb-type .wbt-typehead { display: flex; justify-content: space-between; margin: 0; }
+.sbt .sb-type .sb-line, .sbt .sb-type.inline .sb-line { background: none; padding: 0; min-height: 0; }
+.sbt .sb-type.inline .fw-lines { font-size: clamp(18px, 3.3cqh, 40px); color: var(--ink-2); }
+.sbt .sb-type .sb-gauge, .sbt .sb-type .sb-next:empty, .sbt .sb-type .sb-attacks:empty { display: none; }
+.sbt .sb-finish:not([hidden]) { display: grid; gap: .5cqh; padding: .6cqh 1.2cqh; background: none; border: 1px solid var(--tg); box-shadow: none; }
+.sbt .sb-finish small { font: 600 clamp(10px, 1.3cqh, 15px)/1 var(--f-mono); color: var(--tg); letter-spacing: .08em; text-transform: uppercase; }
+.sbt .sb-finish .sb-fw { font: 600 clamp(18px, 3.3cqh, 40px)/1.2 var(--f-mono); color: var(--tw); text-shadow: none; }
+.sbt .sb-finish .sb-fw .ok { color: var(--tg); }
+.sbt .sb-finish .sb-tbar > i, .sbt .sb-chip .sb-tbar > i { background: var(--tg); box-shadow: none; }
+.sbt .sb-chip { background: var(--tp); border: 1px solid var(--tg-3); box-shadow: none; font-family: var(--f-mono); }
+.sbt .sb-chip.block { border-color: var(--tr); color: var(--tr); }
+.sbt .wbt-payload b { font-weight: 400; color: var(--tw); }
+.sbt .sbt-call { font: 600 clamp(11px, 1.4cqh, 16px)/1.2 var(--f-mono); letter-spacing: .06em; color: var(--tg); }
+.sbt .sbt-call.red { color: var(--tr); }
+.sbt .wbt-tiers { grid-area: tiers; }
+.sbt .wbt-tier, .sbt .wbt-combo { padding: .6cqh 1.2cqh .8cqh; }
+.sbt .wbt-combo b { font-size: clamp(16px, 2.6cqh, 30px); }
+
+/* ---------- the arena's own parts ---------- */
+.sb-arena.sbt > :is(.sb-loading, .sb-top, .sb-labels, .sb-pops, .sb-ticker, .sb-dps, .sb-artbox, canvas) { display: none !important; }
+.sb-arena.sbt.jolt, .sb-arena.sbt.jolt-big { animation: none; }
+.sb-arena.sbt.jolt-big::after { display: none; }
+.sbt .wbt-flags .sb-buffs { display: flex; flex-wrap: wrap; gap: .5cqh; }
+.sbt .wbt-flags .sb-buff { font: 400 clamp(10px, 1.25cqh, 14px)/1 var(--f-mono); padding: .4cqh .7cqh; background: none; border: 1px solid var(--tg-3); color: var(--tg); text-transform: uppercase; box-shadow: none; }
+.sbt .wbt-flags .sb-buff.gold { color: var(--ta); border-color: rgba(255,176,32,.5); }
+.sbt .wbt-flags .sb-buff.chaos { color: var(--tr); border-color: rgba(255,77,94,.5); }
+/* viewers' items: a console box over the portrait, clear of the HP bars and the words */
+.sb-arena.sbt .sb-alerts { top: 2cqh; left: 2cqh; right: auto; transform: none; width: min(46cqh, 30%); z-index: 8; }
+.sb-arena.sbt .sb-alert { background: var(--tbg); border: 1px solid var(--tg); box-shadow: none; font-family: var(--f-mono); animation: none; color: var(--tw); }
+.sb-arena.sbt .sb-alert.chaos { border-color: var(--tr); }
+.sb-arena.sbt .sb-alert :is(p, small, b, span) { font-family: var(--f-mono); text-shadow: none; }
+.sb-arena.sbt .sb-alert .sb-ag, .sb-arena.sbt .sb-alert .sb-ac { color: var(--tg); }
+.sb-arena.sbt .sb-alert.chaos .sb-ag { color: var(--tr); }
+/* banners, the count, the ready line: a bordered box, held still */
+.sb-arena.sbt :is(.sb-banner, .sb-ready) { left: 50%; right: auto; top: 30%; transform: translate(-50%, -50%); width: auto; max-width: 70%; padding: 1.4cqh 2.4cqh; background: var(--tbg); border: 1px solid var(--tg);
+  box-shadow: none; text-shadow: none; animation: none !important; font-family: var(--f-mono); text-align: left; justify-items: start; z-index: 9; }
+.sb-arena.sbt .sb-banner b { font: 600 clamp(18px, 3cqh, 34px)/1.1 var(--f-mono); color: var(--tw); letter-spacing: .04em; text-transform: uppercase; text-shadow: none; }
+.sb-arena.sbt .sb-banner span { font: 400 clamp(11px, 1.6cqh, 18px)/1.3 var(--f-mono); color: var(--td); }
+.sb-arena.sbt .sb-banner.enrage { border-color: var(--tr); }
+.sb-arena.sbt .sb-banner.enrage b { color: var(--tr); }
+.sb-arena.sbt .sb-ready b, .sb-arena.sbt .sb-ready { font-family: var(--f-mono); color: var(--tg); }
+.sb-arena.sbt .sb-count { inset: auto; left: 50%; top: 30%; transform: translate(-50%, -50%); padding: 1cqh 3cqh; background: var(--tbg); border: 1px solid var(--tg);
+  font: 600 8cqh/1 var(--f-mono); color: var(--tg); text-shadow: none; animation: none !important; z-index: 9; }
+.sb-arena.sbt .sb-count[hidden] { display: none; }
+/* the result card */
+.sb-arena.sbt .sb-result { background: rgba(3,6,5,.88); z-index: 10; }
+.sb-arena.sbt .sb-card { background: var(--tbg); border: 1px solid var(--tg); box-shadow: none; font-family: var(--f-mono); clip-path: none; }
+.sb-arena.sbt .sb-card :is(h2, h3, p, dt, dd, span, small, li, b) { font-family: var(--f-mono); text-shadow: none; }
+.sb-arena.sbt .sb-card h2 { color: var(--tw); }
+.sb-arena.sbt .sb-card .label { color: var(--tg); }
+.sb-arena.sbt .sb-card.lost .label { color: var(--tr); }
+.sb-arena.sbt .sb-card dd { color: var(--tw); }
+.sb-arena.sbt .sb-card .btn { background: none; border: 1px solid var(--tg); color: var(--tg); box-shadow: none; clip-path: none; font-family: var(--f-mono); }
+/* the specials selector in green, as on the World Boss */
+.sbt .spx { font-family: var(--f-mono); --tc: #5cf28a !important; }
+.sbt .spx-veil { background: rgba(3,6,5,.94) !important; }
+.sbt .spx-panel { padding: 1cqh 1.2cqh 1.2cqh; border: 1px solid var(--tg); background: var(--tbg); }
+.sbt .spx-head { border-bottom: 1px solid var(--tg-3); }
+.sbt .spx-head > *, .sbt .spx-note { font-family: var(--f-mono) !important; }
+.sbt .spx-card { --sc: #5cf28a !important; background: var(--tp) !important; border: 1px solid var(--tg-3); border-radius: 0; box-shadow: none !important; animation: none !important; }
+.sbt .spx-card::before, .sbt .spx-card::after { display: none; }
+.sbt .spx-ico { color: var(--tg); }
+.sbt .spx-ico svg * { animation: none !important; }
+.sbt .spx-name { font-family: var(--f-mono); }
+.sbt .spx-name .ok { text-shadow: none; }
+.sbt .spx-line { font-family: var(--f-mono); color: var(--td); }
+.sbt .spx-count b { text-shadow: none; color: var(--tg); }
+.sbt .spx-count .spx-ring { display: none; }
+/* lit words in console colours (the Hydra's head words keep a hint of their head) */
+.sbt .fw.tag { text-shadow: none; }
+.sbt .fw.t-block, .sbt .fw.t-dodge { --kc: #ff5d6c; }
+.sbt .fw.t-spell, .sbt .fw.t-crowd { --kc: #e9fff1; font-weight: 600; text-shadow: none; }
+.sbt .fw:is(.t-packet, .t-return) { --kc: #ffb020; }
+.sbt .fw-lbl { text-shadow: none; }
+/* the camera slot and chat beside a terminal arena: mono, thin lines, no glow */
+body.term-on .sb-stage .sb-cam { box-shadow: 0 0 0 1px #3f9e62; }
+body.term-on .sb-stage :is(.sb-msgs li, .sb-chat-h, .sb-hype) { font-family: var(--f-mono); text-shadow: none; }
+body.term-on .sb-stage .sb-msgs li { background: rgba(3,6,5,.9); border-left: 1px solid #1f4a31; }
+body.term-on .sb-stage .sb-hype { background: rgba(3,6,5,.9); border: 1px solid #1f4a31; }
+/* the lobby's picture of the boss */
+.sbt-preview { position: absolute; inset: 0; display: grid; place-items: center; background: #030605; padding: 12px; }
+.sbt-preview .wbt-pre { margin: 0; color: #9fd9b2; font-weight: 600; line-height: 1; white-space: pre; }
+.sbt-preview .wbt-pre b { font-weight: inherit; }
+.sbt-preview .wbt-pre b.r { color: #5cf28a; }
+.sbt .wbt-pre b.r { color: var(--tg); }
+.sbt .wbt-pre b.w { color: var(--ta); }
+@media (prefers-reduced-motion: reduce) { .sbt .wbt-alert.hurt { animation: none; } }

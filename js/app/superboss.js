@@ -65,9 +65,31 @@
     // the Hydra's heads in their colours in the arena (sb-scene.js)
     const OWN = { fork: Theme.hex('accent'), root: '#3ee6ff', patch: '#f2c230' };
     let dpsWin = [], gauge = null;
-    const scene = SuperScene.mount(root, { boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake, inset });
-    scene.ready.then(ok => { const l = root.querySelector('.sb-loading'); if (ok && l) l.remove(); if (onReady) onReady(); })
-      .catch(() => { const l = root.querySelector('.sb-loading'); if (l) l.textContent = "The arena can't load without an internet connection."; });
+    // the view: the 3D arena (sb-scene.js) or Terminal mode (term-sb.js), from the Display mode in the typing
+    // options. F2 in a fight switches it (Art, 1 Dec 2026); the fight runs on and the new view picks up the snapshot.
+    let scene = null, readyOnce = false, viewGone = false;
+    const termView = () => !!(window.TypeOpts && TypeOpts.get('display') === 'terminal');
+    function mountView() {
+      const term = termView(), S = term ? window.TermSB : window.SuperScene;
+      if (!S) { Lazy.need(term ? 'termSB' : 'sb3d').then(() => { if (!viewGone && !scene) mountView(); }).catch(() => {}); return; }
+      scene = S.mount(root, { boss: (s && s.boss) || boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake, inset });
+      scene.ready.then(ok => { const l = root.querySelector('.sb-loading'); if (ok && l) l.remove(); if (onReady && !readyOnce) { readyOnce = true; onReady(); } })
+        .catch(() => { const l = root.querySelector('.sb-loading'); if (l) l.textContent = "The arena can't load without an internet connection."; });
+      if (s) scene.apply(s);
+    }
+    function swapView() {
+      if (viewGone) return;
+      const want = termView();
+      if (scene && !!scene.terminal === want) return;
+      if (scene) { scene.dispose(); scene = null; }
+      root.querySelectorAll(':scope > canvas').forEach(c => c.remove());
+      for (const [, l] of labels) l.el.style.opacity = 0;
+      mountView();
+    }
+    const offView = window.TypeOpts ? TypeOpts.on(id => { if (id === 'display' || id === 'reset') swapView(); }) : () => {};
+    // everything below talks to the view through this, so a switch mid-fight never leaves a call on the old one
+    const view = new Proxy({}, { get: (o, k) => (scene ? (typeof scene[k] === 'function' ? scene[k].bind(scene) : scene[k]) : (k === 'anchor' || k === 'screenRect' || k === 'info' ? () => null : () => {})) });
+    mountView();
     a('name').textContent = B.name;
 
     const left = x => (x.left == null ? null : Math.max(0, x.left - (performance.now() - rx)));
@@ -87,7 +109,7 @@
       if (!snap) return;
       if (snap.boss !== B.id) { B = SuperData.boss(snap.boss); a('name').textContent = B.name; labels.forEach(x => x.el.remove()); labels.clear(); }
       s = snap; rx = performance.now();
-      scene.apply(snap);
+      if (scene) scene.apply(snap);
       paint();
       if (mode !== 'stream') watchSelect(snap);
     }
@@ -266,7 +288,7 @@
     function frame() {
       if (!s) return;
       for (const [, l] of labels) {
-        const p = scene.anchor(l.key, pt);
+        const p = view.anchor(l.key, pt);
         if (!p || p.z > 1) { l.el.style.opacity = 0; continue; }
         l.el.style.opacity = '';
         l.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -279,7 +301,7 @@
       }
       if (s.finish) { const b = root.querySelector('[data-a="ftbar"]'); if (b) b.style.width = (100 * left(s.finish) / s.finish.total).toFixed(1) + '%'; }
       if (B.id === 'compiler') {
-        const r = scene.screenRect(), box = a('code');
+        const r = view.screenRect(), box = a('code');
         if (r && r.w > 40) { box.style.left = r.x + 'px'; box.style.top = r.y + 'px'; box.style.width = r.w + 'px'; box.style.height = r.h + 'px'; }
         for (const [, e] of lineEls) { const lt = +e.dataset.left - (performance.now() - rx), tt = +e.dataset.total; const b = e.querySelector('.sb-tbar > i'); if (b && tt) b.style.width = (e.classList.contains('live') ? Math.max(0, 100 * lt / tt) : 0).toFixed(1) + '%'; }
       }
@@ -288,7 +310,7 @@
     // ---------- events: ticker, popups, alerts, banners ----------
     function event(n, d) {
       if (wfx && n === 'windup' && FX_MOVE[d.kind]) wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
-      scene.event(n, d);
+      view.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
       if (n === 'hit') {
@@ -313,7 +335,7 @@
       if (n === 'hurt') { call('-' + fmt(d.amount), d.amount >= 12 ? 'hurt big' : 'hurt', 'art'); jolt(d.amount >= 12); }
     }
     function call(text, kind, key) {
-      const layer = a('pops'), p = scene.anchor(key, {}); if (!layer || !p) return;
+      const layer = a('pops'), p = view.anchor(key, {}); if (!layer || !p) return;
       const e = document.createElement('span');
       e.className = 'sb-call ' + kind;
       e.textContent = text;
@@ -404,10 +426,10 @@
         </div>`;
       box.hidden = false;
     }
-    function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
+    function dispose() { viewGone = true; offView(); clearInterval(dpsT); clearTimeout(bannerT); if (scene) scene.dispose(); scene = null; }
     // the fight moved Art's line on one word: the bonus for the effect it had, if typed clean
     const fxShift = clean => (wfx ? wfx.bonus(wfx.shift(), clean) : 1);
-    return { root, state, event, ready, result, dispose, scene, banner, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    return { root, state, event, ready, result, dispose, scene: view, banner, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => view.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -550,7 +572,9 @@
     }
     el.querySelectorAll('[data-b]').forEach(b => b.addEventListener('click', () => { o.boss = b.dataset.b; set(); }));
     el.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { o.dial = b.dataset.d; set(); }));
-    preview = SuperScene.mount(q('preview'), { boss: o.boss });
+    preview = window.TypeOpts && TypeOpts.get('display') === 'terminal' && window.TermSB ? TermSB.mount(q('preview'), { boss: o.boss, preview: true })
+      : window.SuperScene ? SuperScene.mount(q('preview'), { boss: o.boss }) : null;
+    if (!preview) { set(); return () => {}; }
     preview.ready.then(() => preview.apply(idle(o.boss))).catch(() => {});
     set();
     return () => { if (preview) preview.dispose(); };

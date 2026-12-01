@@ -24,7 +24,11 @@ window.Lazy = (() => {
     // never loads three.js (Display mode in the typing options)
     bossCore: { need: ['words', 'combat'], css: ['css/battery.css'], js: ['js/app/battery.js', 'js/net/filter.js', 'js/net/chat-rules.js', 'js/app/boss-rules.js', 'js/app/boss-net.js', 'js/app/boss-squad.js', 'js/app/boss-audio.js', 'js/app/botkit.js', 'js/app/wordflow.js', 'js/app/faceoff-hud.js'] },
     boss: { need: ['bossCore'], js: ['js/app/bosskit.js', 'js/app/operator3d.js', 'js/app/raid-flight.js', 'js/app/camdir.js', 'js/room/aq.js', 'js/app/syntax-dress.js', 'js/app/cannonfx.js', 'js/app/tell-beams.js', 'js/app/faceoff3d.js', 'js/app/boss3d.js'] },
-    term: { css: ['css/terminal.css'], js: ['js/app/term-art.js', 'js/app/term-boss.js'] },
+    term: { css: ['css/terminal.css'], js: ['js/app/term-art.js', 'js/app/term-kit.js', 'js/app/term-boss.js'] },
+    // the Superboss the same way: the fight (sbCore) plus the 3D arena (sb3d) or Terminal mode (termSB)
+    sbCore: { need: ['words', 'combat'], css: ['css/superboss.css'], js: ['js/app/wordflow.js', 'js/app/sb-data.js', 'js/app/sb-fight.js', 'js/app/sb-bot.js', 'js/app/sb-stream.js', 'js/app/sb-audio.js'] },
+    sb3d: { need: ['sbCore'], js: ['js/room/aq.js', 'js/app/camdir.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/sb-kit.js', 'js/app/sb-hydra.js', 'js/app/sb-compiler.js', 'js/app/sb-leviathan.js', 'js/app/sb-support.js', 'js/app/sb-bots.js', 'js/app/sb-cam.js', 'js/app/sb-scene.js'] },
+    termSB: { need: ['sbCore'], css: ['css/terminal.css', 'css/terminal-sb.css'], js: ['js/app/term-art.js', 'js/app/term-kit.js', 'js/app/term-sb.js'] },
     rushBoard: { css: ['css/rush.css'], js: ['js/app/rush/board.js'] },
     rush: { need: ['words', 'combat', 'boss', 'rushBoard'], css: ['css/rush.css'],
       js: ['js/room/aq.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', ...['data', 'director', 'fight', 'audio', 'titanfx', 'titans', 'jackpot', 'bot', 'scene', 'page'].map(f => `js/app/rush/${f}.js`)] },
@@ -40,8 +44,7 @@ window.Lazy = (() => {
     'page:type': { need: ['words'], css: ['css/modes.css'], js: ['js/app/type.js', 'js/app/type-tabs.js'] },
     'page:play': { need: ['race'], js: ['js/app/missions.js', 'js/app/play-picker.js', 'js/app/play.js'] },
     'page:boss': { need: () => (term() ? ['bossCore', 'term'] : ['boss']), js: ['js/app/boss.js'], pre: () => (term() ? [] : ['three', 'gltf']) },   // the raid is bots now, so the operator models (about 520 KB) aren't preloaded
-    'page:superboss': { need: ['words', 'combat'], css: ['css/superboss.css'],
-      js: ['js/app/wordflow.js', 'js/app/sb-data.js', 'js/app/sb-fight.js', 'js/app/sb-bot.js', 'js/app/sb-stream.js', 'js/app/sb-audio.js', 'js/room/aq.js', 'js/app/camdir.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/sb-kit.js', 'js/app/sb-hydra.js', 'js/app/sb-compiler.js', 'js/app/sb-leviathan.js', 'js/app/sb-support.js', 'js/app/sb-bots.js', 'js/app/sb-cam.js', 'js/app/sb-scene.js', 'js/app/superboss.js'] },
+    'page:superboss': { need: () => (term() ? ['sbCore', 'termSB'] : ['sb3d']), js: ['js/app/superboss.js'] },
     'page:duel': { need: ['net'], js: ['js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/wordflow.js', 'js/app/camdir.js', 'js/app/arena-audio.js', 'js/app/duel-sfx.js', 'js/app/duel-arena.js', 'js/app/duel-spellfx.js', 'js/app/duel3d.js', 'js/app/showdown-rules.js', 'js/app/showdown.js', 'js/app/duel.js'], pre: ['three'] },
     'page:party': { need: ['net'], js: ['js/room/aq.js', 'js/app/wordflow.js', 'js/app/boss-audio.js', 'js/app/rush/audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/camdir.js', 'js/app/arena-audio.js', 'js/app/party-arena.js', 'js/app/party3d.js', 'js/app/party.js'], pre: ['three'] },
     'page:u': { need: ['net'], js: ['js/app/players.js'] },
