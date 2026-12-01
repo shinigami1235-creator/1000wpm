@@ -242,7 +242,7 @@ window.TermSB = (() => {
         n.tgh.textContent = '// HEADS';
         html = '<ol class="wbt-board sbt-heads">' + s.b.heads.map(h => {
           const st = h.up ? `${fmt(h.hp)}/${fmt(h.max)}` : `CUT ${Math.ceil((h.regrowIn || 0) / 1000)}s`;
-          return `<li class="${h.up ? '' : 'cut'}"><b>${esc(h.name.toUpperCase())}</b><span class="wbt-hpt">${tbar(h.up ? h.hp / Math.max(1, h.max) : 0, 10)}</span><em>${esc(st)}</em><small>${esc(h.role)}</small></li>`;
+          return `<li class="${esc(h.id)}${h.up ? '' : ' cut'}"><b>${esc(h.name.toUpperCase())}</b><span class="wbt-hpt">${tbar(h.up ? h.hp / Math.max(1, h.max) : 0, 10)}</span><em>${esc(st)}</em><small>${esc(h.role)}</small></li>`;
         }).join('') + '</ol>';
       } else if (boss === 'compiler') {
         n.tgh.textContent = '// BUILD.JS';
