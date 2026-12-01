@@ -37,10 +37,10 @@
       // a sun off to the side so the raid's point sits on the night side near the terminator; oceans catch a glint, an
       // atmosphere rim glows round the limb, a red reticle closes on the raid's point and the beam's burn lands on it
       const globeU = { uT: { value: 0 }, uHot: { value: new V(0, 0, 1) }, uCrack: { value: 0 }, uCrackDir: { value: new V(1, 0, 0) },
-        uDay: { value: kit.tex('earthDay') }, uNight: { value: kit.tex('earthLights') }, uSun: { value: new V(1, 0, 0) }, uLock: { value: 0 } };
+        uDay: { value: kit.tex('earthDay') }, uNight: { value: kit.tex('earthLights') }, uSun: { value: new V(1, 0, 0) }, uLock: { value: 0 }, uHitT: { value: 0 }, uDig: { value: new V(0, 1, 0) } };
       const globe = new THREE.Mesh(mk(new THREE.SphereGeometry(RG, 128, 64)), mk(new THREE.ShaderMaterial({ uniforms: globeU,
         vertexShader: 'varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw; void main(){ vUv = uv; vP = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vNw = normalize(mat3(modelMatrix) * normal); vVw = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: `uniform float uT, uCrack, uLock; uniform vec3 uHot, uCrackDir, uSun; uniform sampler2D uDay, uNight; varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw;
+        fragmentShader: `uniform float uT, uCrack, uLock, uHitT; uniform vec3 uHot, uCrackDir, uSun, uDig; uniform sampler2D uDay, uNight; varying vec2 vUv; varying vec3 vP; varying vec3 vNw; varying vec3 vVw;
           void main(){
             vec3 n = normalize(vNw), v = normalize(vVw);
             float ndl = dot(n, uSun), day = smoothstep(-0.1, 0.22, ndl);
@@ -50,6 +50,19 @@
             float spec = pow(max(dot(reflect(-uSun, n), v), 0.0), 40.0) * ocean * day;
             vec3 lights = max(nc - vec3(0.08, 0.08, 0.13), 0.0) * vec3(1.6, 1.3, 0.8) * 4.2 + nc * vec3(0.08, 0.13, 0.26) + vec3(0.01, 0.03, 0.08) * ocean;
             vec3 c = mix(lights, lit, day) + vec3(0.9, 0.95, 1.0) * spec * 0.7;
+            // part of the world is digital (the game's real-to-digital theme): past a seam that sweeps slowly across it,
+            // the photo gives way to a cyan lat/long grid and a dot-matrix of the land, the city lights kept
+            float lat = asin(clamp(vP.y, -1.0, 1.0)), lon = atan(vP.z, vP.x);
+            vec2 gq = vec2(lon * 36.0 / 6.2832, lat * 18.0 / 3.1416); vec2 gw = fwidth(gq);
+            vec2 gl = smoothstep(gw * 1.2, vec2(0.0), abs(fract(gq + 0.5) - 0.5));
+            float grid = max(gl.x, gl.y);
+            vec2 dq = vec2(lon * 160.0 / 6.2832, lat * 80.0 / 3.1416); vec2 dcell = fract(dq) - 0.5;
+            float dots = smoothstep(0.32, 0.18, length(dcell)) * (1.0 - ocean) * step(0.06, dc.g);
+            vec3 digc = vec3(0.004, 0.02, 0.045) + vec3(0.15, 0.75, 1.0) * (grid * 0.55 + dots * 0.5) + lights * 0.6;
+            digc += vec3(0.2, 0.9, 1.0) * smoothstep(0.985, 1.0, sin(lat * 40.0 - uT * 3.0)) * 0.12;
+            float sel = dot(vP, normalize(uDig)), dig = smoothstep(0.12, 0.22, sel);
+            c = mix(c, digc, dig);
+            c += vec3(0.3, 0.95, 1.0) * exp(-pow((sel - 0.12) * 60.0, 2.0)) * 0.9;
             float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
             c += vec3(0.2, 0.55, 1.0) * pow(fr, 1.3) * (0.45 + 0.55 * smoothstep(-0.3, 0.4, ndl)) * 1.1;
             // the raid's point: a soft pulse, and a red reticle that tightens as it locks
@@ -63,9 +76,12 @@
             float cr = max(0.0, dot(vP, normalize(uCrackDir)));
             c += vec3(1.0, 0.12, 0.1) * smoothstep(0.9985, 1.0, cr) * uCrack * 1.6 + vec3(1.0, 0.55, 0.35) * smoothstep(0.9996, 1.0, cr) * uCrack * 2.0;
             float ca = acos(clamp(cr, -1.0, 1.0));
-            for (int i = 0; i < 3; i++) { float wv = fract(uT * 0.9 + float(i) / 3.0) * 0.32; c += vec3(1.0, 0.15, 0.15) * smoothstep(0.004, 0.0, abs(ca - wv)) * (1.0 - wv / 0.32) * uCrack * 1.3; }
+            // the hit: crisp rings, one after another, running out from it and fading
+            for (int i = 0; i < 7; i++) { float age = uHitT - float(i) * 0.075; if (age <= 0.0) continue; float wv = age * 0.6;
+              float fa = clamp(1.0 - wv / 0.34, 0.0, 1.0); float wpx = fwidth(ca) * 1.3;
+              c += vec3(1.0, 0.22, 0.16) * (smoothstep(wpx, 0.0, abs(ca - wv)) * 1.6 + smoothstep(0.012, 0.0, abs(ca - wv)) * 0.25) * fa * uCrack; }
             gl_FragColor = vec4(c, 1.0);
-          }`, fog: false })));
+          }`, extensions: { derivatives: true }, fog: false })));
       world.add(globe);
       // thin HUD rings round the world, tilted, turning slowly, with tick marks
       const hudRings = [];
@@ -364,6 +380,23 @@
         puffs.instanceMatrix.needsUpdate = true;
       }
 
+      // the energy dome (Gid, 1 Dec 2026): saturated red-orange energy with a hex lattice and scanlines, darker toward
+      // its edges, drawn over everything so that once it passes the camera it fills the screen; never a white-out
+      const domeU = { uK: { value: 0 }, uT: { value: 0 } };
+      const dome = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 64, 32)), mk(new THREE.ShaderMaterial({ uniforms: domeU,
+        vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vWy = w.y; vN = normalize(normalMatrix * normal); vec4 mv = viewMatrix * w; vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: `uniform float uK, uT; varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy;
+          float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
+          void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 1.5);
+            vec2 hp = vec2(atan(vP.z, vP.x) * 7.0, vP.y * 8.0 - uT * 0.6); float hx = hex(hp); float hw = fwidth(hx) * 1.5;
+            float line = smoothstep(0.08 + hw, 0.04, hx);
+            float scan = 0.5 + 0.5 * sin(vWy * 2.2 - uT * 9.0);
+            float cell = smoothstep(0.5, 0.0, hx);
+            vec3 c = vec3(0.42, 0.06, 0.015) * (0.55 + 0.45 * cell) + vec3(1.0, 0.36, 0.07) * line * 0.75 + vec3(0.9, 0.18, 0.04) * scan * 0.12;
+            float edge = gl_FrontFacing ? 1.0 - 0.6 * fr : 0.9;
+            gl_FragColor = vec4(c * edge * uK, 1.0); }`,
+        extensions: { derivatives: true }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
+      dome.renderOrder = 12; dome.visible = false; root.add(dome);
       // ---------- who's who: the caster and the two or three bots of its squad nearest it ----------
       const IMPACT = new V(B.x, 0, B.z);
       const caster = ctx.caster, cg = caster && caster.group, cbot = S.botOf(caster);
@@ -389,13 +422,14 @@
           p4.set(Math.cos(ang) * rr, 0, -8 + Math.sin(ang) * rr); q4.setFromAxisAngle(UP, -ang); s4.set(w, h, w * (0.6 + r2() * 0.6)); m4.compose(p4, q4, s4); bm.setMatrixAt(i, m4); }
         bm.frustumCulled = false; root.add(bm); }
       // the set's floor: the arena's grid, crisp, fading out into the dark, with a ring of wire pillars far off
-      const floorU = { uC: { value: new THREE.Color('#1f8a4c') } };
+      const floorU = { uC: { value: new THREE.Color('#1f8a4c') }, uGlow: { value: new THREE.Color(0, 0, 0) }, uGP: { value: new THREE.Vector2(0, -D) }, uGR: { value: H * 0.7 } };
       const floor = new THREE.Mesh(mk(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2)), mk(new THREE.ShaderMaterial({ uniforms: floorU, extensions: { derivatives: true },
         vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: `uniform vec3 uC; varying vec3 vW;
+        fragmentShader: `uniform vec3 uC, uGlow; uniform vec2 uGP; uniform float uGR; varying vec3 vW;
           void main(){ vec2 q = vW.xz / 2.5; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q); float l = 1.0 - min(min(g.x, g.y), 1.0);
             float r = length(vW.xz - vec2(0.0, -8.0)); float fade = smoothstep(150.0, 18.0, r);
-            gl_FragColor = vec4(vec3(0.004, 0.007, 0.006) + uC * l * 0.55 * fade, 1.0); }`, fog: false })));
+            float gd = length(vW.xz - uGP) / uGR; vec3 glow = uGlow * (exp(-gd * gd * 1.6) * 0.8 + exp(-gd * 0.9) * 0.25) * (1.0 + 0.6 * l);
+            gl_FragColor = vec4(vec3(0.004, 0.007, 0.006) + uC * l * 0.55 * fade + glow, 1.0); }`, fog: false })));
       floor.renderOrder = -2; root.add(floor);
       { const pts = [], e = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), a = e.attributes.position;
         for (let i = 0; i < 34; i++) {
@@ -442,7 +476,10 @@
         // the boss pinned under it, close and low
         { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.8, H * 0.12, -D + H * 0.9); o.look.set(0, H * 0.5, -D); o.fov = 48; } },
         // the beam cuts and it goes up: the cloud rises behind the boss, wide
-        { at: 10.5, len: 2.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95 - u * 1.5, H * 0.22, H * 0.55); o.look.set(0, H * (0.6 + 0.55 * ease(u)), -D * 0.95); o.fov = 56; } },
+        // the energy dome: it swells from the impact, swallows the boss and then the camera, filling the screen
+        { at: 10.5, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.16, -D + H * 0.75 - u * 0.4); o.look.set(0, H * 0.42, -D); o.fov = 54; } },
+        // then the zoom out as the cloud comes up through it
+        { at: 11.35, len: 1.95, cut: 1, pose: (u, t, o) => { const e = ease(u); o.pos.set(-H * (0.95 + 1.3 * e), H * (0.16 + 0.22 * e), -D + H * (0.75 + 0.9 * e)); o.look.set(0, H * (0.45 + 0.65 * e), -D * 0.95); o.fov = 54 + 4 * u; } },
         // the caster in front, content; the cloud behind it
         { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, 1.6, 2.6 + 0.25 * u); o.look.set(0.5, 6.5, -6); o.fov = 60; } },
       ]);
@@ -458,7 +495,8 @@
         globe.rotation.y = -0.5 * (1 - ease(k(t, 1.5, 4.6)));
         hotNow.copy(HOT_DIR).applyAxisAngle(UP, globe.rotation.y).multiplyScalar(RG).add(GLOBE);
         globeU.uCrack.value = k(t, 7.9, 8.05);
-        globeU.uLock.value = ease(k(t, 4.8, 7.0));
+        globeU.uLock.value = ease(k(t, 4.8, 7.0)); globeU.uHitT.value = Math.max(0, t - 7.9);
+        globeU.uDig.value.copy(UP).multiplyScalar(0.75).addScaledVector(SIDE_S, -0.6).addScaledVector(HOT_DIR, -0.25).applyAxisAngle(UP, Math.sin(t * 0.25) * 0.35).normalize();
         hudRings.forEach((L, i) => { L.rotation.y = t * 0.06 * (i % 2 ? -1 : 1) * (1 + i * 0.4); });
         // the satellite swings in from the side and turns its barrel down
         const sw = ease(k(t, 2.6, 4.6));
@@ -549,7 +587,7 @@
         if (!det && t >= DET) {
           det = true;
           if (groundF) { groundF.hold = false; groundF.m.visible = false; }
-          S.flash(EMBER, 0.5); S.shake(1.4);
+          S.flash(EMBER, 0.35); S.shake(1.4);
           kit.ring(v1.copy(CLOUD).setY(0.4), F.up, HOT, 1, H * 2.8, 1.0, 0.05); kit.ring(v1, F.up, FIRE, 1, H * 4.4, 1.6, 0.09);
           for (let i = 0; i < 220; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.2 + 0.2; v2.multiplyScalar(10 + Math.random() * 24); kit.spawn('glow', v1.copy(CLOUD).setY(1.5), v2, Math.random() < 0.3 ? HOT : FIRE, 0.25 + Math.random() * 0.4, 1.0 + Math.random(), { drag: 1.1, grav: 7 }); }
           for (let i = 0; i < 50; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) + 0.6; v2.multiplyScalar(8 + Math.random() * 14); kit.rock(v1.copy(CLOUD).setY(1.5), v2, 0.25 + Math.random() * 0.6, 3, 0.6, 16); }
@@ -574,9 +612,9 @@
         if (cg) {
           cg.position.copy(C); cg.position.y += Math.sin(t * 1.4) * 0.05 - liftC;
           if (caster.place) caster.place(cg.position);
-          if (shot === 0 || shot === 10) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
+          if (shot === 0 || shot === 11) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
           else S.face(cg, F.core);
-          if (cbot) S.faceOf(cbot, shot === 10 ? 'content' : 'smug');
+          if (cbot) S.faceOf(cbot, shot === 11 ? 'content' : 'smug');
           if (!called && t > 0.5) {
             called = true;
             v1.copy(C).setY(0.08); kit.ring(v1, F.up, RED, 0.3, 2.6, 1.0, 0.12); kit.ring(v1, F.up, CODE, 0.2, 1.6, 0.7, 0.2);
@@ -620,6 +658,12 @@
           if (bossR) { bg.rotation.copy(bossR); bg.rotation.y = yaw0; bg.rotation.x += 0.18 * pin + 0.28 * blown * (1 - 0.5 * k(t, 12, 15)) + Math.sin(t * 29) * 0.025 * pin; }
         }
         floorU.uC.value.set('#1f8a4c').lerp(S.col.set(t < DET ? '#8a1f2c' : '#8a4a1f'), dark);
+        // a pool of light on the floor round the impact: red under the beam, orange after the blast, falling off smoothly
+        floorU.uGlow.value.set(t < DET ? '#ff2a20' : '#ff6a18').multiplyScalar(0.45 * burn + (t >= DET ? 0.55 * (1 - k(t, DET, 14)) : 0));
+        // the energy dome
+        { const gd = k(t, DET, DET + 1.0), on2 = k(t, DET, DET + 0.08) * (1 - k(t, 11.4, 12.1));
+          dome.visible = on2 > 0.01; dome.position.copy(IMPACT); dome.scale.setScalar(Math.max(0.1, H * (2.3 * (1 - Math.pow(1 - gd, 2.2)) + 0.5 * k(t, 11.4, 12.1))));
+          domeU.uK.value = on2; domeU.uT.value = t; }
       }
       // ---------- HUD callouts (Art's board): thin red-framed panels, small mono text, anchored to what they name ----------
       const where = { wb: 'WORLD BOSS', sb: 'SUPERBOSS', rush: 'BOSS RUSH' }[ctx.mode] || 'TARGET';
@@ -661,7 +705,7 @@
         screenOfPt(v1.copy(F.core).setY(F.core.y + H * 0.15), sp2); place('lock', fade(6.75, 7.6), Math.min(W - 560, sp2.x + W * 0.1), Math.max(bar, sp2.y - 60));
         { const ra = fade(6.7, 7.6), sc = 1.5 - 0.5 * ease(k(t, 6.7, 7.0)); place('ret', ra, sp2.x, sp2.y + 40); if (panels.ret) panels.ret.style.transform = `scale(${sc.toFixed(3)})`; }
         place('fire', fade(7.7, 8.15), W / 2 - 170, bar); if (panels.fire) panels.fire.querySelector('i').style.width = (100 * k(t, 7.72, 7.88)).toFixed(1) + '%';
-        screenOfPt(hotNow, sp2); place('impact', fade(8.12, 8.42), Math.min(W - 460, sp2.x + 50), Math.max(bar, sp2.y - 130));
+        screenOfPt(hotNow, sp2); place('impact', fade(8.12, 8.42), Math.max(16, sp2.x - 470), Math.max(bar, sp2.y - 190));
         place('sync', fade(9.25, 9.8), W * 0.06, bar + 10);
         // readouts either side of the globe while it turns
         { const a = fade(1.65, 2.98); screenOfPt(GLOBE, sp2); const cx = sp2.x, cy2 = sp2.y; screenOfPt(v1.copy(GLOBE).addScaledVector(SIDE_S, RG), sp2); const rs = Math.abs(sp2.x - cx) || 200;
