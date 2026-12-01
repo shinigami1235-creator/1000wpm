@@ -122,3 +122,7 @@ Satellite:
 8. The Earth is part digital past a wavy seam.
 9. Crisp rings run out from the hit.
 Open: item 7 could go further (hull colour gradients, boss rim light from the beam); the dome's cells are bright, though never white.
+
+## Status (82c16a2)
+- doom_v2.mp4 recorded with dizzy faces after the explosion: -16.4 LUFS, -5.0 dBTP, no near-white frames, at most one big luma jump a second.
+- Satellite r7 board: /mnt/user-data/outputs/cine100/satellite_r7/sat_board.jpg. Patchy digital Earth (about half digital at 2.2 s; raise the threshold in the globe shader, now 0.56, for less), the dome in the beam's red, the cloud with a stem, a rounder cap and fire up the stem. Not recorded.
