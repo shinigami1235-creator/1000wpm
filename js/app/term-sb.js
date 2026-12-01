@@ -162,11 +162,12 @@ window.TermSB = (() => {
       flush();
       line('SYS', 'Finish phrase accepted', 'sys');
       art.fx('cross', 900);
+      n.exec.textContent = 'PROCESS TERMINATED'; n.exec.className = 'wbt-exec on big sbt-kill'; clearTimeout(execT);
       const t0 = performance.now();
       clearInterval(deadT);
       deadT = setInterval(() => {
         const u = (performance.now() - t0) / 1900;
-        A.dead = Math.max(0, Math.min(1, (u - 0.35) / 0.65));
+        A.dead = Math.max(0, Math.min(1, (u - 0.15) / 0.85));
         if (u >= 1) clearInterval(deadT);
       }, 110);
       setTimeout(() => { if (!gone) line('DMG', `${snake(B.name)} terminated in ${Math.floor((r.ms || 0) / 60000)}:${pad(Math.floor((r.ms || 0) / 1000) % 60, 2)}`, 'you'); }, 700);

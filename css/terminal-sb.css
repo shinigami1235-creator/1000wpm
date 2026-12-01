@@ -90,7 +90,7 @@
 .sbt .wbt-flags .sb-buff.gold { color: var(--ta); border-color: rgba(255,176,32,.5); }
 .sbt .wbt-flags .sb-buff.chaos { color: var(--tr); border-color: rgba(255,77,94,.5); }
 /* viewers' items: a console box over the portrait, clear of the HP bars and the words */
-.sb-arena.sbt .sb-alerts { top: 2cqh; left: 2cqh; right: auto; transform: none; width: min(46cqh, 30%); z-index: 8; }
+.sb-arena.sbt .sb-alerts { top: 2cqh; left: 2cqh; right: auto; transform: none; width: min(46cqh, calc((100% - var(--side)) * 0.28)); z-index: 8; }
 .sb-arena.sbt .sb-alert { display: grid; grid-template-columns: auto 1fr auto; gap: 1.2cqh; align-items: center; padding: 1cqh 1.4cqh; background: var(--tbg); border: 1px solid var(--tg); box-shadow: none; font-family: var(--f-mono); animation: none; color: var(--tw); }
 .sb-arena.sbt .sb-alert p { margin: 0; font-size: clamp(11px, 1.6cqh, 18px); line-height: 1.25; }
 .sb-arena.sbt .sb-alert small { display: block; font-size: clamp(10px, 1.25cqh, 14px); line-height: 1.3; color: var(--td); }
@@ -154,3 +154,7 @@ body.term-on .sb-stage .sb-hype { background: rgba(3,6,5,.9); border: 1px solid 
 .sbt .wbt-pre b.r { color: var(--tg); }
 .sbt .wbt-pre b.w { color: var(--ta); }
 @media (prefers-reduced-motion: reduce) { .sbt .wbt-alert.hurt { animation: none; } }
+
+.sbt .sbt-tgs .sb-code ol { align-content: start; justify-content: flex-start; }
+/* the kill: one line over the portrait, held until the result card */
+.sbt .wbt-exec.sbt-kill { left: 50%; right: auto; top: 50%; transform: translate(-50%, -50%); padding: .6cqh 1.4cqh; font: 600 clamp(13px, 2cqh, 24px)/1.2 var(--f-mono); letter-spacing: .08em; color: var(--tr); border-color: var(--tr); background: var(--tbg); }
