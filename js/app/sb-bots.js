@@ -897,7 +897,9 @@ window.SuperBots = (() => {
           f.group.position.copy(a.p);
           // it types too: its orb fills, then a shot
           if (fight && t >= a.keyAt) { a.keyN++; f.key(clamp(a.keyN / 5, 0, 1)); a.keyAt = t + rnd(0.1, 0.2); }
-          if (fight && t >= a.shotAt) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
+          // (1 Dec 2026, Gid: a white streak over Art's bot read as its sword appearing and vanishing) no ally shots while the
+          // finish phrase is typed: the next blade on screen is Art's, summoned once, in the finisher
+          if (fight && snap.status !== 'finish' && t >= a.shotAt) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
           if (t >= a.leaveAt || (snap && snap.status === 'lost')) leave(a);
         } else {
           // off and away: up and out the side it came in
