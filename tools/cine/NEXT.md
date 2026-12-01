@@ -10,3 +10,12 @@ Stills on the outputs: /mnt/user-data/outputs/cine100/stage1/<id>/ (Doom and Met
 5. Meteor 10.2: hot rocks still land big near the camera in the shields shot; keep debris off the near side.
 
 Then: one Doom clip under 30 s with sound (`tools/cine/record.py doom out.mp4`, under the lock), node --check, frame time.
+
+## Gid's decisions, 1 Dec 08:33 (these come first next round)
+Doom
+- The boss gets sucked into the black hole, but Doom is a special, not a finisher, so the boss has to come back whole. Give it a reason on screen: the hole collapses and spits it back out, scorched and smoking, with a big chunk of HP gone and a stagger before the fight resumes.
+- Add a reaction shot as the pull starts: the other bots look at each other, worried, while the bot that cast it looks happy and content.
+- As the pull reaches them, each bot throws up its own small shield and holds on, getting dragged a little. Gid finds this funny, so play it for comedy: short and well timed.
+Meteor
+- Rename it, since the visuals read as a solar beam from orbit, not a falling meteor. Gid likes the look, so keep it. New name to come from Gid (offered: Sunfall, Solar Lance, Orbital Flare).
+- Still fix the 08.9 s orange-white wash (no white-outs) and the framing of the first and last shots.
