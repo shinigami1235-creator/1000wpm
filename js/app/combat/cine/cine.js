@@ -109,7 +109,7 @@ window.Cine = (() => {
       // the bend only happens round the hole, not across it, so the black disc keeps its shape
       if (uLensK > 0.0) {
         vec2 d = (uv - uLens) * vec2(uAspect, 1.0); float r = length(d);
-        float pull = uLensK * uLensR * uLensR / max(r, uLensR) * smoothstep(uLensR * 1.02, uLensR * 1.6, r) * (1.0 - smoothstep(uLensR * 3.0, uLensR * 6.0, r));
+        float pull = uLensK * uLensR * uLensR / max(r, uLensR) * smoothstep(uLensR * 1.15, uLensR * 1.8, r) * (1.0 - smoothstep(uLensR * 3.0, uLensR * 6.0, r));
         uv -= normalize(d + 1e-5) / vec2(uAspect, 1.0) * pull;
       }
       // split: the side of the line the normal points to slides along the line

@@ -87,7 +87,7 @@
         // the pull, wide: the raid, the boss and the hole in one frame
         { at: 5.6, len: 1.7, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.4 - u * 1.5, H * 0.75, H * 0.2, o.pos); S.at(B, -H * 0.05, 0, H * 0.82, o.look); o.fov = 54; } },
         // low in front of the caster, looking up past it: calm while the rest is torn toward the hole
-        { at: 7.3, len: 1.45, cut: 1, pose: (u, t, o) => { S.at(C, 3.6, 1.9, 0, o.pos); o.pos.y = C.y - 0.5; o.look.copy(C).lerp(HOLE, 0.27 + u * 0.02).addScaledVector(F.side, -1.2); o.fov = 52; } },
+        { at: 7.3, len: 1.45, cut: 1, pose: (u, t, o) => { S.at(C, 3.4, 0.9, 0, o.pos); o.pos.y = C.y - 0.7; S.at(C, -6, -0.3, 4.2 + u * 0.4, o.look); o.fov = 60; } },
         // the snap
         { at: 8.75, len: 0.4, cut: 1, pose: (u, t, o) => { S.at(C, 3.2, 0.7, 0.25, o.pos); S.at(C, 0, 0.05, 0.3, o.look); o.fov = 26; } },
         // the collapse, in silence
@@ -141,7 +141,7 @@
           G.uDark.value = 0.12 * k(t, 1.3, 2) + red * 0.18 + (t > 9.15 && t < 9.8 ? 0.35 : 0);
           G.uVig.value = 0.45 + red * 0.25;
           const vis = holeScreen(r);
-          G.uLensK.value = vis && on ? 0.6 * grow * (1 - easeIn(col)) : 0;
+          G.uLensK.value = vis && on ? 0.3 * grow * (1 - easeIn(col)) : 0;
           G.uSat.value = 1.12 - 0.1 * red;
         }
         if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.06, 0.004, 0.01), 0.1 * red);
