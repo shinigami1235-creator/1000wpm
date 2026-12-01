@@ -604,7 +604,10 @@
 
         // ---------- the raid: the sky goes dark red, the targeting line, the beam ----------
         const dark = k(t, 6.2, 7.0) * (1 - k(t, 12.5, 15.0));
-        const burn = k(t, 8.4, 8.6) * (1 - k(t, DET - 0.05, DET + 0.1));
+        // (round 10, Gid: "the laser stops once the dome is there and growing"): the beam, its sparks and its pool fade out
+        // over 0.3 s, eased, as the dome starts; the dome then grows on its own
+        const beamOff = 1 - smooth(k(S2, DOME0 + 0.05, DOME0 + 0.35));
+        const burn = k(t, 8.4, 8.6) * (1 - k(t, DET - 0.05, DET + 0.1)) * beamOff;
         kit.sky.k = dark; kit.sky.top.set('#040103'); kit.sky.horizon.set('#1a0608'); kit.sky.cloud = 0.8; kit.sky.cloudC.set('#140608');
         kit.sky.glow.set(t < DET ? RED : FIRE).multiplyScalar(0.1 + 0.3 * burn + (t > DET ? 0.2 * (1 - k(t, DET, 14)) : 0)); kit.sky.glowW = 0.1;
         kit.sky.glowDir.set(0, 1, 0);

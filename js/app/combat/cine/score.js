@@ -453,7 +453,7 @@ window.CineScore = (() => {
       I.brass(t + 10.15, 1.9, ['C1', 'C2', 'G2'], { vol: 0.18, open: 2200, rise: 0.05 });
       I.choir(t + 10.15, 3.4, ['C4', 'Eb4', 'G4'], { vol: 0.04, attack: 0.1, release: 0.2 });
       I.rumble(t + 10.15, 3.45, { vol: 0.2, cut: 500, attack: 0.05, release: 0.1 });
-      I.sizzle(t + 10.15, 3.45, { vol: 0.13 });
+      I.sizzle(t + 10.15, 2.0, { vol: 0.13 });
       I.sizzle(t + 9.48, 0.5, { vol: 0.06 });
       for (const [b, n] of [[10.2, 'G5'], [10.3, 'C6'], [10.4, 'Eb6']]) I.bell(t + b, n, { vol: 0.03, decay: 1.4, ratio: 1.5, index: 0.8 });
       for (let i = 0; i < 6; i++) I.drum(t + 10.3 + i * 0.3, { vol: 0.35 + i * 0.04, f0: 140, f1: 55, decay: 0.4 });
