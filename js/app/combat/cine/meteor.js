@@ -75,7 +75,7 @@
         const L = new THREE.Line(g, mk(new THREE.LineBasicMaterial({ color: '#56dcff', transparent: true, opacity: op, fog: false, depthWrite: false })));
         L.rotation.set(tx, 0, tz); world.add(L); hudRings.push(L);
       }
-      const atmo = new THREE.Mesh(mk(new THREE.SphereGeometry(RG * 1.12, 64, 32)), mk(new THREE.ShaderMaterial({
+      const atmo = new THREE.Mesh(mk(new THREE.SphereGeometry(RG * 1.035, 64, 32)), mk(new THREE.ShaderMaterial({
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
         fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.18, d) * pow(1.0 - d, 9.0) * 1.6; gl_FragColor = vec4(vec3(0.2, 0.55, 1.0) * f, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, fog: false })));
@@ -292,13 +292,13 @@
             vec3 base = mix(vec3(0.016, 0.014, 0.014), vec3(0.075, 0.066, 0.06), sh);
             float warm = uHeat * vHeat * (0.2 + 0.8 * under) * (0.25 + 0.75 * low);
             vec3 col = base + vec3(1.0, 0.25, 0.04) * warm * (0.45 + 0.55 * sh) * 0.75 + vec3(1.0, 0.6, 0.2) * warm * warm * 0.3;
-            gl_FragColor = vec4(col, a); }`,
+            gl_FragColor = vec4(pow(col, vec3(2.2)), a); }`,
         transparent: true, depthWrite: false, fog: false }));
       const fireU = { uTex: { value: smokeTex }, uK: { value: 0 } };
       const fireMat = mk(new THREE.ShaderMaterial({ uniforms: fireU, vertexShader: bbVS,
         fragmentShader: `uniform sampler2D uTex; uniform float uK; varying vec2 vUv; varying float vWy; varying float vHeat;
           void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * tx.a * uK * vHeat;
-            vec3 c = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.7, 0.25), tx.r) * a * 2.2; gl_FragColor = vec4(c, 1.0); }`,
+            vec3 c = pow(mix(vec3(1.0, 0.2, 0.03), vec3(1.0, 0.72, 0.3), tx.r), vec3(2.2)) * a * 2.4; gl_FragColor = vec4(c, 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       const NS = 164, NF = 48, quad = mk(new THREE.PlaneGeometry(1, 1));
       const mkBB = (mat, n, ord) => { const m = new THREE.InstancedMesh(quad, mat, n); m.frustumCulled = false; m.renderOrder = ord;
@@ -453,7 +453,7 @@
           const lv = fire ? 1.3 - 0.8 * k(t, 7.9, 8.4) : on * (0.6 + 0.45 * k(t, L, 7.6) + pop + 0.25 * pulse * k(t, 7.0, 7.6));
           // the heat front runs up the barrel from 6.0: a ring it has passed turns from cyan to hot red
           const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * k(t, 6.0, 6.3);
-          r.material.color.setRGB((0.015 + 0.4 * lv) * (1 - hr) + (0.05 + 1.7 * lv) * hr, (0.03 + 1.35 * lv) * (1 - hr) + (0.01 + 0.1 * lv) * hr, (0.045 + 1.9 * lv) * (1 - hr) + (0.01 + 0.08 * lv) * hr);
+          r.material.color.setRGB((0.015 + 0.4 * lv) * (1 - hr) + (0.04 + 1.05 * lv) * hr, (0.03 + 1.35 * lv) * (1 - hr) + (0.005 + 0.04 * lv) * hr, (0.045 + 1.9 * lv) * (1 - hr) + (0.005 + 0.035 * lv) * hr);
         });
         heatU.uK.value = k(t, 5.0, 5.4) * (1 - k(t, 8.3, 9.0)); heatU.uFront.value = -5 + 10 * k(t, 5.2, 7.6);
         { const m = k(t, 5.4, 7.6) * (1 - k(t, 8.0, 8.6)); muzzleMat.emissive.setRGB(1.0 * m, 0.42 * m * m, 0.12 * m * m * m); muzzleMat.emissiveIntensity = 1.6 * m; }
@@ -600,20 +600,24 @@
         hudEl.className = 'cine-hud'; hudEl.setAttribute('aria-hidden', 'true');
         hudEl.innerHTML = `<style>
           .cine-hud { position: absolute; inset: 0; pointer-events: none; z-index: 90; font-family: ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace; }
-          .cine-hud .p { position: absolute; padding: 7px 12px 8px; border: 1px solid rgba(255, 64, 84, .9); background: rgba(14, 2, 6, .62); color: #ffe9ec; opacity: 0; white-space: nowrap; }
+          .cine-hud .p { position: absolute; padding: 10px 18px 12px; border: 1px solid rgba(255, 64, 84, .9); background: rgba(14, 2, 6, .62); color: #ffe9ec; opacity: 0; white-space: nowrap; }
           .cine-hud .p::before, .cine-hud .p::after { content: ''; position: absolute; width: 8px; height: 8px; border: 2px solid #ff4054; }
           .cine-hud .p::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; } .cine-hud .p::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
-          .cine-hud b { display: block; font-size: 17px; font-weight: 700; letter-spacing: .22em; text-shadow: 0 0 6px rgba(255, 50, 70, .6); }
-          .cine-hud small { display: block; margin-top: 3px; font-size: 10.5px; letter-spacing: .16em; color: #ff8d99; }
-          .cine-hud .bar { margin-top: 6px; height: 6px; width: 190px; background: repeating-linear-gradient(90deg, rgba(255, 64, 84, .25) 0 6px, transparent 6px 9px); }
+          .cine-hud b { display: block; font-size: 26px; font-weight: 700; letter-spacing: .22em; text-shadow: 0 0 6px rgba(255, 50, 70, .6); }
+          .cine-hud small { display: block; margin-top: 5px; font-size: 13px; letter-spacing: .16em; color: #ff8d99; }
+          .cine-hud .bar { margin-top: 8px; height: 9px; width: 280px; background: repeating-linear-gradient(90deg, rgba(255, 64, 84, .25) 0 6px, transparent 6px 9px); }
+          .cine-hud .ret { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border: 1.5px solid rgba(255, 64, 84, .9); border-radius: 50%; opacity: 0; box-shadow: 0 0 0 26px rgba(255, 64, 84, .05) inset; }
+          .cine-hud .ret::before { content: ''; position: absolute; left: -22px; right: -22px; top: 50%; height: 1px; background: linear-gradient(90deg, #ff4054 0 18px, transparent 18px calc(100% - 18px), #ff4054 calc(100% - 18px)); }
+          .cine-hud .ret::after { content: ''; position: absolute; top: -22px; bottom: -22px; left: 50%; width: 1px; background: linear-gradient(180deg, #ff4054 0 18px, transparent 18px calc(100% - 18px), #ff4054 calc(100% - 18px)); }
           .cine-hud .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #ff4054 0 6px, transparent 6px 9px); }
         </style>
+        <div class="ret" data-k="ret"></div>
         <div class="p" data-k="lock"><b>TARGET LOCK</b><small>${where} · SAT-07 ORBITAL STRIKE</small></div>
         <div class="p" data-k="fire"><b>FIRING</b><div class="bar"><i></i></div></div>
         <div class="p" data-k="impact"><b>IMPACT</b><small>GROUND ZERO CONFIRMED</small></div>
         <div class="p" data-k="sync"><b>SQUAD SYNC</b><small>SHIELDS ONLINE</small></div>`;
         ctx.host.appendChild(hudEl);
-        hudEl.querySelectorAll('.p').forEach(e => { panels[e.dataset.k] = e; });
+        hudEl.querySelectorAll('[data-k]').forEach(e => { panels[e.dataset.k] = e; });
       }
       const pv = new V();
       function place(k, alpha, x, y) { const e = panels[k]; if (!e) return; e.style.opacity = alpha.toFixed(3); if (alpha > 0) { e.style.left = x + 'px'; e.style.top = y + 'px'; } }
@@ -623,9 +627,10 @@
         if (!hudEl) return;
         const W = hudEl.clientWidth, Hh = hudEl.clientHeight, bar = Math.max(0, (1 - W / Hh / 2.39) / 2) * Hh + 18;
         const fade = (a, b) => Math.min(k(t, a, a + 0.12), 1 - k(t, b - 0.12, b));
-        screenOfPt(v1.copy(F.core).setY(F.core.y + H * 0.15), sp2); place('lock', fade(6.75, 7.6), Math.min(W - 330, sp2.x + W * 0.08), Math.max(bar, sp2.y - 40));
-        place('fire', fade(7.7, 8.15), W / 2 - 108, bar); if (panels.fire) panels.fire.querySelector('i').style.width = (100 * k(t, 7.72, 7.88)).toFixed(1) + '%';
-        screenOfPt(hotNow, sp2); place('impact', fade(8.12, 8.42), Math.min(W - 260, sp2.x + 40), Math.max(bar, sp2.y - 90));
+        screenOfPt(v1.copy(F.core).setY(F.core.y + H * 0.15), sp2); place('lock', fade(6.75, 7.6), Math.min(W - 470, sp2.x + W * 0.1), Math.max(bar, sp2.y - 50));
+        { const ra = fade(6.7, 7.6), sc = 1.5 - 0.5 * ease(k(t, 6.7, 7.0)); place('ret', ra, sp2.x, sp2.y + 40); if (panels.ret) panels.ret.style.transform = `scale(${sc.toFixed(3)})`; }
+        place('fire', fade(7.7, 8.15), W / 2 - 160, bar); if (panels.fire) panels.fire.querySelector('i').style.width = (100 * k(t, 7.72, 7.88)).toFixed(1) + '%';
+        screenOfPt(hotNow, sp2); place('impact', fade(8.12, 8.42), Math.min(W - 380, sp2.x + 50), Math.max(bar, sp2.y - 120));
         place('sync', fade(9.25, 9.8), W * 0.06, bar + 10);
       }
       return { update: (t, dt) => { update(t, dt); hudUpdate(t); }, dispose() { if (hudEl) hudEl.remove(); ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
