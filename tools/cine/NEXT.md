@@ -19,3 +19,16 @@ Doom
 Meteor
 - Rename it to **Sunfall** (Gid, 08:36): the visuals read as a solar beam from orbit, not a falling meteor. Keep the look. Change the name everywhere players see it (selector, cutscene title, special list); keep the internal id if renaming it would break saves.
 - Still fix the 08.9 s orange-white wash (no white-outs) and the framing of the first and last shots.
+
+## Doom timing, measured from Gid's reference ("AI Guides/#fyp #fireball #freeze #doom #meme 1080p.mp4", 29.3 s, cuts found with ffmpeg scene detect)
+Reference beats: setup 0-6.0 s | caster's hand glows 6.0-6.9 (0.9 s) | the black dot in her eye 6.9-8.2 (1.3 s) | bystanders "Doom?" 8.2-11.4 (3.2 s) | target sees the red dot growing 11.4-13.9 (2.5 s) | target's dread close-up 13.9-16.2 (2.3 s) | wide: the hole opens in the sky 16.2-19.5 (3.3 s) | rapid drag cuts 19.5-21.6 (about 0.6 s each) | target drained and pulled 21.6-26.0 (4.4 s) | sucked into the hole 26.0-29.3 (3.3 s).
+What to copy: the reactions get as much time as the effect. Nearly 10 s of faces and build-up pass before the hole is shown. Reaction shots run 2.3-3.3 s; only the drag montage cuts fast.
+Our Doom (about 20 s, since it pauses the raid; Gid, 08:44: match the reference's timing for the bot scenes and the move):
+- 0.0-1.0 caster's hand or core glows (close-up)
+- 1.0-2.3 caster's content little smile, the black dot appears
+- 2.3-5.0 the other bots look at each other, worried (2.7 s, hold it)
+- 5.0-7.3 the boss notices the red dot growing (2.3 s)
+- 7.3-10.5 wide: the hole opens over the arena, the pull starts (3.2 s)
+- 10.5-12.5 rapid cuts, about 0.6 s each: each bot throws up its own shield and skids
+- 12.5-16.5 the boss is dragged and drained into the hole (4 s)
+- 16.5-20.0 the hole collapses and spits the boss back out whole, scorched, staggered, HP chunk gone
