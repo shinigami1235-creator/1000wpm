@@ -128,7 +128,7 @@
       const panelMat = mk(new THREE.MeshStandardMaterial({ map: cellTex, emissiveMap: cellTex, emissive: '#5f8fd8', emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.25 }));
       // the planet's glow on the satellite's edges: a blue rim on the side that faces the Earth (no new light: a rim term in
       // each of its materials)
-      const rimU = { uPlanetV: { value: new V(0, -1, 0) }, uRimK: { value: 1.2 } };
+      const rimU = { uPlanetV: { value: new V(0, -1, 0) }, uRimK: { value: 0.45 } };
       const addRim = (m, i) => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
         sh.uniforms.uPlanetV = rimU.uPlanetV; sh.uniforms.uRimK = rimU.uRimK;
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPlanetV; uniform float uRimK;')
@@ -172,11 +172,12 @@
       add(new THREE.CylinderGeometry(0.5, 0.62, 9.6, 16).rotateX(Math.PI / 2), barrelMat, 0, 0, 6.6);
       for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.22, 0.22, 9.2), gold, Math.cos(i * Math.PI / 2 + Math.PI / 4) * 0.55, Math.sin(i * Math.PI / 2 + Math.PI / 4) * 0.55, 6.6);
       // the rings: separate hoops spaced down the barrel, each on four short struts
+      const ringBack = mk(new THREE.MeshStandardMaterial({ color: '#15181d', metalness: 0.6, roughness: 0.5 }));
       const RINGS = 6, rings = [];
       for (let i = 0; i < RINGS; i++) {
         const z = 3.0 + i * 1.45;
         const m = add(new THREE.TorusGeometry(1.45, 0.1, 10, 48), mk(new THREE.MeshBasicMaterial({ color: '#06121a', fog: false })), 0, 0, z);
-        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), dark, 0, 0, z - 0.14);
+        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), ringBack, 0, 0, z - 0.14);
         add(new THREE.CylinderGeometry(0.74, 0.74, 0.5, 16).rotateX(Math.PI / 2), gold, 0, 0, z + 0.55);
         for (let j = 0; j < 4; j++) { const ang = j * Math.PI / 2; const st = add(new THREE.BoxGeometry(0.1, 0.9, 0.1), gold, Math.cos(ang) * 1.0, Math.sin(ang) * 1.0, z - 0.14); st.rotation.z = ang - Math.PI / 2; }
         rings.push(m);
