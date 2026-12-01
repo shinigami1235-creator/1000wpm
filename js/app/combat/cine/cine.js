@@ -186,7 +186,7 @@ window.Cine = (() => {
     function hud(on) {
       if (!host) return;
       if (!on) {
-        const els = [...host.children].filter(e => e !== raw.canvas && e.tagName !== 'CANVAS').concat(raw.hudExtra || []);
+        const els = [...host.children].filter(e => e !== raw.canvas && e.tagName !== 'CANVAS' && !e.classList.contains('cine-hud')).concat(raw.hudExtra || []);
         for (const e of els) { hidden.push([e, e.style.visibility, e.style.opacity, e.style.transition]); e.style.transition = 'opacity .25s'; e.style.opacity = '0'; }
         setTimeout(() => { for (const [e] of hidden) if (e.style.opacity === '0') e.style.visibility = 'hidden'; }, 260);
       } else {

@@ -51,7 +51,7 @@
             vec3 lights = max(nc - vec3(0.09, 0.09, 0.14), 0.0) * vec3(1.5, 1.25, 0.8) * 2.6 + nc * vec3(0.05, 0.08, 0.16);
             vec3 c = mix(lights, lit, day) + vec3(0.9, 0.95, 1.0) * spec * 0.7;
             float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
-            c += vec3(0.18, 0.5, 1.0) * fr * (0.35 + 0.65 * smoothstep(-0.3, 0.4, ndl)) * 0.9;
+            c += vec3(0.18, 0.5, 1.0) * pow(fr, 1.6) * (0.25 + 0.75 * smoothstep(-0.3, 0.4, ndl)) * 0.45;
             // the raid's point: a soft pulse, and a red reticle that tightens as it locks
             float hot = max(0.0, dot(vP, normalize(uHot)));
             c += vec3(1.0, 0.25, 0.2) * smoothstep(0.9993, 0.9999, hot) * 2.0;
@@ -61,7 +61,9 @@
             c += vec3(1.0, 0.15, 0.18) * ring * uLock * 1.4;
             // the burn where the beam lands
             float cr = max(0.0, dot(vP, normalize(uCrackDir)));
-            c += vec3(1.0, 0.12, 0.1) * smoothstep(0.996, 1.0, cr) * uCrack * 2.0 + vec3(1.0, 0.5, 0.3) * smoothstep(0.9993, 1.0, cr) * uCrack * 2.0;
+            c += vec3(1.0, 0.12, 0.1) * smoothstep(0.9985, 1.0, cr) * uCrack * 1.6 + vec3(1.0, 0.55, 0.35) * smoothstep(0.9996, 1.0, cr) * uCrack * 2.0;
+            float ca = acos(clamp(cr, -1.0, 1.0));
+            for (int i = 0; i < 3; i++) { float wv = fract(uT * 0.9 + float(i) / 3.0) * 0.32; c += vec3(1.0, 0.15, 0.15) * smoothstep(0.004, 0.0, abs(ca - wv)) * (1.0 - wv / 0.32) * uCrack * 1.3; }
             gl_FragColor = vec4(c, 1.0);
           }`, fog: false })));
       world.add(globe);
@@ -75,7 +77,7 @@
       }
       const atmo = new THREE.Mesh(mk(new THREE.SphereGeometry(RG * 1.12, 64, 32)), mk(new THREE.ShaderMaterial({
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.3, d) * pow(1.0 - d, 6.0) * 2.8; gl_FragColor = vec4(vec3(0.2, 0.55, 1.0) * f, 1.0); }',
+        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.18, d) * pow(1.0 - d, 9.0) * 1.6; gl_FragColor = vec4(vec3(0.2, 0.55, 1.0) * f, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, fog: false })));
       world.add(atmo);
       // stars round it
@@ -166,7 +168,7 @@
       for (let i = 0; i < RINGS; i++) {
         const z = 3.0 + i * 1.45;
         const m = add(new THREE.TorusGeometry(1.45, 0.1, 10, 48), mk(new THREE.MeshBasicMaterial({ color: '#06121a', fog: false })), 0, 0, z);
-        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), gold, 0, 0, z - 0.14);
+        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), dark, 0, 0, z - 0.14);
         add(new THREE.CylinderGeometry(0.72, 0.72, 0.34, 16).rotateX(Math.PI / 2), gold, 0, 0, z + 0.5);
         for (let j = 0; j < 4; j++) { const ang = j * Math.PI / 2; const st = add(new THREE.BoxGeometry(0.1, 0.9, 0.1), gold, Math.cos(ang) * 1.0, Math.sin(ang) * 1.0, z - 0.14); st.rotation.z = ang - Math.PI / 2; }
         rings.push(m);
@@ -287,16 +289,16 @@
         fragmentShader: `uniform sampler2D uTex; uniform float uHeat, uH, uA; varying vec2 vUv; varying float vWy; varying float vHeat;
           void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * uA; if (a < 0.01) discard;
             float sh = tx.r, under = 1.0 - vUv.y, low = 1.0 - smoothstep(0.0, uH * 1.7, vWy);
-            vec3 base = mix(vec3(0.03, 0.026, 0.025), vec3(0.13, 0.11, 0.095), sh);
+            vec3 base = mix(vec3(0.016, 0.014, 0.014), vec3(0.075, 0.066, 0.06), sh);
             float warm = uHeat * vHeat * (0.2 + 0.8 * under) * (0.25 + 0.75 * low);
-            vec3 col = base + vec3(1.0, 0.28, 0.05) * warm * (0.45 + 0.55 * sh) * 0.95 + vec3(1.0, 0.62, 0.22) * warm * warm * 0.35;
+            vec3 col = base + vec3(1.0, 0.25, 0.04) * warm * (0.45 + 0.55 * sh) * 0.75 + vec3(1.0, 0.6, 0.2) * warm * warm * 0.3;
             gl_FragColor = vec4(col, a); }`,
         transparent: true, depthWrite: false, fog: false }));
       const fireU = { uTex: { value: smokeTex }, uK: { value: 0 } };
       const fireMat = mk(new THREE.ShaderMaterial({ uniforms: fireU, vertexShader: bbVS,
         fragmentShader: `uniform sampler2D uTex; uniform float uK; varying vec2 vUv; varying float vWy; varying float vHeat;
           void main(){ vec4 tx = texture2D(uTex, vUv); float a = tx.a * tx.a * uK * vHeat;
-            vec3 c = mix(vec3(0.9, 0.12, 0.02), vec3(1.0, 0.62, 0.18), tx.r) * a * 1.25; gl_FragColor = vec4(c, 1.0); }`,
+            vec3 c = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.7, 0.25), tx.r) * a * 2.2; gl_FragColor = vec4(c, 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       const NS = 164, NF = 48, quad = mk(new THREE.PlaneGeometry(1, 1));
       const mkBB = (mat, n, ord) => { const m = new THREE.InstancedMesh(quad, mat, n); m.frustumCulled = false; m.renderOrder = ord;
@@ -313,8 +315,8 @@
           push(Math.cos(th) * Math.sin(ph) * rr, capY + Math.cos(ph) * capR * 0.55, Math.sin(th) * Math.sin(ph) * rr, capR * (0.42 + 0.22 * q.c) * q.s, 0.2 + 0.8 * Math.max(0, -Math.cos(ph) + 0.3)); }
         for (let i = 0; i < 30; i++) { const q = spr[n], th = i / 30 * Math.PI * 2 + t * 0.22, roll = t * 2 + i;
           push(Math.cos(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capY - capR * 0.42 + Math.sin(roll) * capR * 0.1, Math.sin(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capR * 0.36 * q.s, 0.85); }
-        const dr = H * (0.3 + 1.25 * e2);
-        for (let i = 0; i < 36; i++) { const q = spr[n]; push(Math.cos(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.04 + 0.06 * q.c), Math.sin(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.16 + 0.08 * q.c) * (1 + 0.8 * e2), 0.5 * (1 - e2 * 0.6)); }
+        const dr = H * (0.25 + 0.6 * e2);
+        for (let i = 0; i < 36; i++) { const q = spr[n]; push(Math.cos(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.04 + 0.06 * q.c), Math.sin(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.11 + 0.06 * q.c) * (1 + 0.5 * e2), 0.5 * (1 - e2 * 0.6)); }
         // back to front
         const cp = camPos;
         for (const o of sl) o.d = (o.x + CLOUD.x - cp.x) ** 2 + (o.y - cp.y) ** 2 + (o.z + CLOUD.z - cp.z) ** 2;
@@ -322,6 +324,7 @@
         const rot = smokeBB.geometry.attributes.aRot, ht = smokeBB.geometry.attributes.aHeat;
         sl.forEach((o, i) => { _o.set(o.x, o.y, o.z); _s.setScalar(Math.max(0.001, o.r * 2.3)); _m.compose(_o, _q, _s); smokeBB.setMatrixAt(i, _m); rot.array[i] = o.rot; ht.array[i] = o.h; });
         smokeBB.instanceMatrix.needsUpdate = true; rot.needsUpdate = true; ht.needsUpdate = true;
+        const qn = kit.quality() < 0.7 ? 0.55 : 1; smokeBB.count = Math.round(NS * qn); fireBB.count = Math.round(NF * qn);
         smokeU.uHeat.value = heat;
         // fire: in the core and up the stem, fading as it rises and cools
         const frot = fireBB.geometry.attributes.aRot, fht = fireBB.geometry.attributes.aHeat;
@@ -450,7 +453,7 @@
           const lv = fire ? 1.3 - 0.8 * k(t, 7.9, 8.4) : on * (0.6 + 0.45 * k(t, L, 7.6) + pop + 0.25 * pulse * k(t, 7.0, 7.6));
           // the heat front runs up the barrel from 6.0: a ring it has passed turns from cyan to hot red
           const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * k(t, 6.0, 6.3);
-          r.material.color.setRGB((0.015 + 0.4 * lv) * (1 - hr) + (0.05 + 2.4 * lv) * hr, (0.03 + 1.35 * lv) * (1 - hr) + (0.02 + 0.32 * lv) * hr, (0.045 + 1.9 * lv) * (1 - hr) + (0.02 + 0.22 * lv) * hr);
+          r.material.color.setRGB((0.015 + 0.4 * lv) * (1 - hr) + (0.05 + 1.7 * lv) * hr, (0.03 + 1.35 * lv) * (1 - hr) + (0.01 + 0.1 * lv) * hr, (0.045 + 1.9 * lv) * (1 - hr) + (0.01 + 0.08 * lv) * hr);
         });
         heatU.uK.value = k(t, 5.0, 5.4) * (1 - k(t, 8.3, 9.0)); heatU.uFront.value = -5 + 10 * k(t, 5.2, 7.6);
         { const m = k(t, 5.4, 7.6) * (1 - k(t, 8.0, 8.6)); muzzleMat.emissive.setRGB(1.0 * m, 0.42 * m * m, 0.12 * m * m * m); muzzleMat.emissiveIntensity = 1.6 * m; }
