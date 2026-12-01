@@ -399,7 +399,7 @@
         }
         if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.012, 0.003, 0.005), 0.08 * dark);
         // the targeting line: thin and red, straight down onto the boss
-        if (t > 6.6 && t < 8.4 && !inSpace) { const a = 0.5 + 0.5 * Math.sin(t * 40); v1.copy(F.core).setY(F.core.y + 120); kit.seg(v1, F.core, 0.05, RED, 0.6 + 0.4 * a); kit.seg(v1, F.core, 0.015, HOT, 0.8); }
+        if (t > 6.6 && t < 8.4 && !inSpace) { const a = 0.5 + 0.5 * Math.sin(t * 40); v1.copy(F.core).setY(F.core.y + 120); kit.seg(v1, F.core, 0.14, RED, 0.6 + 0.4 * a); kit.seg(v1, F.core, 0.04, HOT, 0.9); }
         // the beam in the sky: from far overhead, the front reaching the ground at LAND
         const top = v3.copy(IMPACT).setY(320);
         v2.copy(IMPACT).setY(320 * (1 - easeIn(k(t, 8.4, LAND))));
