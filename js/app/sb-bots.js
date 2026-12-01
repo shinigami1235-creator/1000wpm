@@ -196,7 +196,10 @@ window.SuperBots = (() => {
       // the victory pose
       for (const a of allies.slice()) drop1(a);
       for (const dp of drops.slice()) removeDrop(dp);
-      if (bot) bodyH = bodyAt(v3).y - M.lift;
+      // (1 Dec 2026, Gid: the circles round its face are "weirdly placed") the last word's sparks would sit in their slots round
+      // the orb, in front of the face, for the whole finisher: drop them, and no new ones while the script has the bot
+      if (bot) bot.clear();
+      if (bot) { bot.group.rotation.order = 'YXZ'; bot.group.rotation.x = 0; bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.updateMatrixWorld(true); bodyH = bodyAt(v3).y - M.lift; }
     }
     function finMove(sp) {
       if (!fin) finStart();
@@ -470,7 +473,7 @@ window.SuperBots = (() => {
 
     // ---------- events ----------
     function event(n, d = {}, snap) {
-      if (n === 'key' && bot) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
+      if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
       if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever') {
         bot.attack(clamp((d.tier || 1) - 1, 0, 3)); keys = 0;
         // every word jinks the bot: a flit to the side, a little forward on big hits
