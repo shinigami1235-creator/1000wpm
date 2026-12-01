@@ -394,3 +394,12 @@ Sound: each new action has a sound made in code: the kit's own (`Combat.MovesSfx
 Tests: `_rush.sceneCtl().brawl()` (both fighters' places, the bot's move, the shot), `_rush.sceneCtl().internals().brawl.sig()` (the boss's own movement now), `window.__rushNoMoves` (the fight as it was). `tools/rush/moves_moments.py` captures six moments of each boss (a string, a wind-up, the block, the counter, a hit that lands, the boss's movement); `tools/rush/rec_moves.py` records a review video with sound (`rush_audio.py` logs every sound call and `audio_render.html` renders the log at real speed), cuts out the breathers between fights and holds the peaks under -1 dBFS. `tools/rush/moves_bench.py` compares frame cost between two servers.
 
 Open issue: the World Boss sound bus the rush shares (`js/app/boss-audio.js`) has no limiter, so a hit, a crit and the music landing together can pass 0 dBFS (about +2 dBFS in a 4-minute fight log). The moves' own sounds peak at -4 dBFS on their own. A limiter before the destination in boss-audio.js would fix it for every mode.
+
+### Next round (fresh-critic notes on the first review video, 1 Dec 2026, 08:15), worst first
+
+1. Over half the review was the "Boss N down" card sitting still. The recorder now cuts the breathers out (`rec_moves.py` keeps only the fights); it should also press Next boss after about 2 s.
+2. No circling: against the Brute (208 to 220 s) the bot stays parked front-left and the camera side-on at one distance. The bot should dash to a new angle round the whole arena every 2 to 3 attacks, and the camera follow the orbit.
+3. The bot clips into the Brute's body on hits (211 to 216 s). Keep a contact distance: the blade touches the surface, the body stays outside it, a short knockback on each hit.
+4. Word tags ("bacon", "spacing", Piston) sit on top of the bot and hide it. Put them above the boss's attacking part or at the screen edge near it, never over the bot.
+5. The fighters are small in the thin arena band. On a 3-hit combo, push the camera in so the bot and boss fill about half the band's height, then ease back out.
+Wanted before the re-record: stills of a dash to a new angle, a hit at contact distance and the combo push-in.
