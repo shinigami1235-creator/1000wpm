@@ -551,22 +551,18 @@ SuperModels.hydra = function (THREE, K, ctx) {
       // the blast, side on to the beam from the front of the arena: the bot at one edge of the frame, the far head at the
       // other, the beam a line across between them (seen along its length it was a white-out). It drifts in on the head
       hyBlast: { fov: 40, omega: 3, pose: (c, out) => {
-        // truly side on (v4 review: from behind the bot the beam was hidden behind it and the head sat on the beam's line):
-        // the camera faces the middle of the beam from the front of the arena, far enough back to hold the bot on the left
-        // and the head right of centre, clear of the chat, so the beam crosses the frame and its head can be followed in.
-        // The pick is made once, so the shot can't flip sides
+        // side on to the beam from the front of the arena, picked once (v4b: from the other side the camera sat inside the
+        // hull's coils and hid the head). Close enough that the head reads large, the bot at the frame's edge, the look
+        // nearer the head so its knock-off is the middle of the shot
         P2.copy(st[far].up ? st[far].pos : st[far].fallP);
         if (!fin.blastCam) {
           H2.copy(st[far].pos); const L = Math.max(8, H2.distanceTo(c.bot));
           D2.copy(H2).sub(c.bot).setY(0).normalize(); R2.set(-D2.z, 0, D2.x); if (R2.z < 0) R2.negate();
-          // the head must be on the screen's right: looking along -R2, the right is (R2.z, 0, -R2.x)
-          const head = (H2.x - c.bot.x) * R2.z - (H2.z - c.bot.z) * R2.x;
-          if (head < 0) R2.negate();
-          fin.blastCam = { R: R2.clone(), L, mid: c.bot.clone().lerp(H2, 0.55) };
+          fin.blastCam = { R: R2.clone(), L, mid: c.bot.clone().lerp(H2, 0.62) };
         }
         const B = fin.blastCam, k = Math.min(1, c.e * 0.25);
-        out.look.copy(B.mid); out.look.y = (c.bot.y + P2.y) * 0.5 + 0.4;
-        out.pos.copy(B.mid).addScaledVector(B.R, B.L * (1.75 - k * 0.2)); out.pos.y = out.look.y - 0.6; } },
+        out.look.copy(B.mid); out.look.y = Math.max(c.bot.y, P2.y - 0.6);
+        out.pos.copy(B.mid).addScaledVector(B.R, B.L * (1.15 - k * 0.12)); out.pos.y = out.look.y + 0.4; } },
       // the tackle: low from the near side, the bot driving into the head
       hyTackle: { fov: 46, omega: 4, pose: (c, out) => { P2.copy(DEF[near].rest); out.pos.set(P2.x + side * 9, P2.y - 3, P2.z + 17); out.look.copy(c.bot).lerp(st[near].pos, 0.5); } },
       // the blade: close on the bot's right side, so the blade grows out of its fist toward Root
@@ -582,12 +578,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
         out.pos.addScaledVector(D2, c.e * 0.5); } },
       // the cut, side on to the neck: the cut's plane is edge on from here, so the cut-in's slash and the glowing cut lie
       // along the same slanted line; the bot crosses the frame through it
-      // the stroke, side on from the bot's right (1 Dec): the bot on the left with the blade drawn back over its shoulder,
-      // the neck on the right, so the blade sweeps across the frame through it. Set from where the bot came in from
-      hyCut: { fov: 44, omega: 5, pose: (c, out) => {
-        ct(P2); const D = fin.slashD || D2.set(0, 0, -1); R2.set(-D.z, 0, D.x);
-        out.look.copy(P2).addScaledVector(D, -3.2); out.look.y = P2.y - 0.4;
-        out.pos.copy(out.look).addScaledVector(R2, 14 - Math.min(1.2, c.e * 0.6)).addScaledVector(D, -1.5); out.pos.y = P2.y - 1.2; } },
+      // the stroke (1 Dec, v4b notes): from behind the bot, over its right shoulder, looking along the blade into the neck,
+      // so the point of the blade sweeps across the frame from upper right to lower left along the cut's line
+      hyCut: { fov: 46, omega: 6, pose: (c, out) => {
+        const K2 = fin.cutCam; ct(P2);
+        if (!K2) { out.look.copy(P2); out.pos.copy(c.bot).add(v4.set(0, 2, 8)); return; }
+        const reach = 7.3;
+        out.pos.copy(K2.P).addScaledVector(K2.a, -(reach + 7.5 - Math.min(0.8, c.e * 0.5))).addScaledVector(K2.right, 3.2); out.pos.y = K2.P.y + 1.8;
+        out.look.copy(K2.P).addScaledVector(K2.a, -1.5); out.look.y = K2.P.y - 0.2; } },
       // the bot lands behind the Hydra (stage 2: the old shot sat beside a broken pillar that filled half the frame). Low,
       // out past the landing spot on a bearing picked once (pickBehind) so no rack or pillar stands in the view and the bot
       // sits left of the middle, clear of the stream overlays, looking up past it at the cut neck: the bot flies in toward
@@ -637,11 +635,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
         // the bot flies past the neck on its own side (the neck between it and the camera), the blade sweeping through it
         // (1 Dec: a real stroke, Gid: "I did not notice any slashing motion"): it closes in with the blade drawn back, stops
         // and swings in place, the middle of the blade crossing the cut at 0.4 of the move, holds the follow-through, flies off
-        { at: 6.1, name: 'slash', cam: 'hyCut', slow: [0.5, 0.75], bot: { move: 'slash', swing: true, to: out => cutAt(out), end: away, side, len: 1.3 } },
-        // the stroke itself (0.28 of the move on) in deeper slow motion, so the blade's sweep down through the neck reads
-        { at: 6.46, name: 'swing', slow: [0.3, 1.0] },
+        { at: 6.1, name: 'slash', cam: 'hyCut', slow: [0.6, 0.4], bot: { move: 'slash', swing: true, plane: () => (fin.cut ? { a: fin.cut.a, b: fin.cut.b } : null), to: out => cutAt(out), end: away, side, len: 0.8 } },
         // the blade passes the neck at 0.4 of the slash: a freeze with the cut-in, then a held beat in slow motion
-        { at: 6.62, name: 'cutHit', sfx: 'slashCut', shake: 0.35, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
+        { at: 6.43, name: 'cutHit', sfx: 'slashCut', shake: 0.45, stop: 90, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
         // it lands behind the Hydra, clear of the pillars, where the shot of the falling neck can still see it, putting the
         // blade away as it comes in (held out, it pointed at the landing shot's camera and covered the bot in a glare)
         { at: 7.15, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5, sheath: true } },
@@ -690,19 +686,21 @@ SuperModels.hydra = function (THREE, K, ctx) {
     if (b === 'lunge') {
       // Root coils through the wind-up and strikes at Art's bot; it's held mid-lunge when the slash lands
       endAct(R, null, t); ctx.bot.at(v1);
-      R.act = 'bite'; R.actT = t; R.actLen = 0.75; R.strikeT = t + 0.62; R.fired = false; R.biteFix = R.pos.clone().lerp(v1, 0.5); R.lungeHit = false; R.finLunge = true;
+      R.act = 'bite'; R.actT = t; R.actLen = 0.95; R.strikeT = t + 0.8; R.fired = false; R.biteFix = R.pos.clone().lerp(v1, 0.5); R.lungeHit = false; R.finLunge = true;
     }
-    if (b === 'slash') { cutAt(v2); fin.slashD = v2.sub(ctx.bot.at(v3)).setY(0).normalize().clone(); }
     if (b === 'slash' || (quiet && !fin.cut)) {
-      // the cut: the neck parts at its middle on a slant; the head holds where it was
-      R.act = 'finHold'; R.holdP = R.pos.clone(); R.holdQ = heads.root.g.quaternion.clone(); R.flash = 1;
-      // the cut's plane leans toward the front of the arena (against the way the bot flies through), so from the side it
-      // is a slanted line across the neck and the part above slides forward and down it, toward Art's side
-      const f = v1.copy(fin.away).sub(ctx.bot.at(v2)).setY(0).normalize();
-      fin.flyDir = f.clone();
-      const n = new V(0, 1.2, 0).addScaledVector(f, -1.38).normalize();
+      // the cut (1 Dec 2026, Gid's notes on v4b): Root is caught mid-lunge, jaws open at the bot, held there as the blade
+      // goes through, and the cut's plane is the plane the blade sweeps, so the stroke, its trail, the glowing cut and the
+      // cut-in's slash all lie on one oblique line. a: from the bot to the cut, level; the point of the blade travels from
+      // upper right to lower left as seen from behind the bot, 40 degrees down from level
+      ctx.bot.at(v2); R.act = 'finHold'; R.holdP = R.pos.clone(); R.flash = 1;
+      tmpO.position.copy(R.pos); tmpO.lookAt(v2); R.holdQ = heads.root.g.quaternion.clone().slerp(tmpO.quaternion, 0.6);
+      cutAt(v3); const a = v3.clone().sub(v2).setY(0).normalize(), right = new V().crossVectors(a, UP).normalize();
+      const SL = 40 * Math.PI / 180, bDir = right.clone().multiplyScalar(-Math.cos(SL)).addScaledVector(UP, -Math.sin(SL)).normalize();
+      const n = new V().crossVectors(a, bDir).normalize(); if (n.y < 0) n.negate();
       const d = new V(0, -1, 0).addScaledVector(n, n.y).normalize();
-      fin.cut = { u: CUT_U, t0: t, slideT: -1, off: new V(), v: new V(), spin: new V(), rot: new V(), n, d, tip: new V().crossVectors(n, d).normalize(), splashed: false, hit: false };
+      fin.slashD = a.clone(); fin.flyDir = bDir.clone(); fin.cutCam = { a: a.clone(), right, P: v3.clone() };
+      fin.cut = { u: CUT_U, t0: t, slideT: -1, off: new V(), v: new V(), spin: new V(), rot: new V(), n, d, tip: new V().crossVectors(n, d).normalize(), splashed: false, hit: false, a, b: bDir };
     }
     if (b === 'cutHit' && fin.cut) fin.cut.hit = t;
     if (b === 'slide' || quiet) {
@@ -779,6 +777,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
     if (dead && deadT > 2.6 && !body.userData.boom) {
       body.userData.boom = true;
       core.getWorldPosition(v1);
+      // (1 Dec, v4b notes: "the head keeps popping up") the stump of Root's neck, standing on the hull with its glowing face,
+      // read as a head coming back through the blast and the celebration: the blast takes it apart, and it stays gone
+      if (fin && necks.root.cutP) { fin.stumpGone = true; v4.copy(necks.root.cutP); for (let i = 0; i < 9; i++) chunk(v4, v3.set(rnd(-6, 6), rnd(6, 12), rnd(-4, 6)), 1.1); K.fx.burst(v4, 50, '#ff9a50', { speed: 12, g: 9, life: 0.9, size: 0.3 }); }
       // in the finisher the blast is crisp (1 Dec 2026, "no white-outs"): a thin coloured ring standing up and a dim one on
       // the water instead of the white dome that washed out half the frame, and a small flash
       K.fx.burst(v1, fin ? 140 : 220, '#ffffff', { speed: 26, g: 8, life: 1.4, size: fin ? 0.4 : 0.5 });
@@ -942,7 +943,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         look.copy(v1).add(v2.set(D.dir * 3, -8, 4)); jaw = 0.85; eyeK = Math.max(0, 1 - u * 3); mouthK = 0.1;
         if (e >= 1 && !s.limpSplash) { s.limpSplash = true; K.fx.burst(v2.copy(v1).setY(0.3), 90, '#cfefff', { speed: 12, up: 3, g: 16, life: 1.1, size: 0.45, spread: 2, floor: 0.05 }); K.fx.shock(v2.setY(0.08), C('#cfefff'), 1, 8, 0.8); ctx.sfx('splash'); }
       }
-      if (s.act === 'finHold') { v1.copy(s.holdP); jaw = 1.05; eyeK = 3 - clamp(t - s.actT, 0, 2); mouthK = 1; look.copy(s.holdP).add(v2.set(0, -1, 6)); focus = 0; }
+      if (s.act === 'finHold') { v1.copy(s.holdP); jaw = 1.12 + Math.sin(t * 34) * 0.05; eyeK = 3 - clamp(t - s.actT, 0, 2); mouthK = 1; look.copy(s.holdP).add(v2.set(0, -1, 6)); focus = 0; }
       // hits throw the head up and back
       v1.add(v2.set(D.dir * s.kb * 1.2, s.kb * 2.0, -s.kb * 4.5 - kb * 1.2 - rec * 0.5));
       v1.y += bodyLift * 0.8;
@@ -1112,6 +1113,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         }
         cutFaces[0].visible = cutFaces[1].visible = !!cutOn;
       }
+      if (id === 'root' && fin && fin.stumpGone) { n.v.count = n.sp.count = n.ring.count = 0; neckHi.count = 0; cutFaces[0].visible = cutFaces[1].visible = false; Hg.visible = false; }
       // the head goes with the cut-off part of its neck
       if (C2 && (C2.off.lengthSq() > 0 || C2.tilt)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
       n.v.instanceMatrix.needsUpdate = n.sp.instanceMatrix.needsUpdate = n.ring.instanceMatrix.needsUpdate = true;

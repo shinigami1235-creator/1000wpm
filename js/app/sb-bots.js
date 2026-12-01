@@ -288,6 +288,32 @@ window.SuperBots = (() => {
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
     const fp = new V(), fq = new V(), fr = new V();
+    // a stroke in a given plane (1 Dec 2026, Gid: "the slice motion is horizontal while the cut effect is oblique"): the
+    // slash's plane() gives { a, b }: a the way the blade points as it crosses to (in the plane, out from the bot), b the
+    // way its point travels there (in the plane, at right angles to a). The bot stands on the plane, reach back from to
+    // along a; the blade turns in the plane about the bot's middle from 110 degrees back (wound up against b) to 80 past,
+    // fast, so the trail, the cut and the cut-in's slash all lie on the one line. u: 0 to 0.3 the quick wind-up as it closes
+    // in, 0.3 to 0.5 the stroke (crossing to at about 0.41), 0.5 to 0.72 the follow-through held, then off to end
+    const PL = { a: new V(), b: new V(), d: new V() };
+    function swingInPlane(mv, u, F, at) {
+      if (!mv.P) {
+        const P = mv.plane(), R = bot ? bot.bot.body.getWorldScale(v2).x * 1.05 : 1.2;
+        mv.P = { a: P.a.clone().normalize(), b: P.b.clone().normalize() };
+        mv.S = mv.to.clone().addScaledVector(mv.P.a, -(1.15 * R + 0.62 + 0.55 * BL)); mv.S.y -= bodyH;
+        mv.yaw0 = Math.atan2(mv.P.a.x, mv.P.a.z);
+      }
+      const S = mv.S, T0 = 110 * Math.PI / 180, T1 = -80 * Math.PI / 180;
+      let th = T0, k = 1;
+      if (u < 0.3) { const e = sm(u / 0.3); at(F.x + (S.x - F.x) * e, F.y + (S.y - F.y) * e, F.z + (S.z - F.z) * e); k = e; swing = mv.s0 + (0.16 - mv.s0) * e; if (Math.random() < 0.6) trail(1.4); }
+      else if (u < 0.5) { const w = sm((u - 0.3) / 0.2); th = T0 + (T1 - T0) * w; at(S.x, S.y, S.z); swing = 0.16 + 0.84 * w; }
+      else if (u < 0.72) { th = T1; at(S.x, S.y, S.z); swing = 1; }
+      else { th = T1; const e = Math.pow((u - 0.72) / 0.28, 1.8); at(S.x + (mv.end.x - S.x) * e, S.y + (mv.endL - S.y) * e, S.z + (mv.end.z - S.z) * e); swing = 1; k = Math.max(0, 1 - e * 3); if (Math.random() < 0.8) trail(1.6); }
+      // the blade: cos th along a, against b when th > 0 (wound up), with b past the crossing
+      mv.bladeDir = (mv.bladeDir || new V()).copy(mv.P.a).multiplyScalar(Math.cos(th)).addScaledVector(mv.P.b, -Math.sin(th)).normalize();
+      mv.bladeK = k;
+      // the body turns with the stroke: into the wind-up, through the cut
+      mv.twist = -0.35 * th / (Math.PI / 2);
+    }
     // the finisher's frame: sets M.p, M.lift and the yaw from the move playing
     function finFrame(dt) {
       const mv = fin.mv;
@@ -363,13 +389,14 @@ window.SuperBots = (() => {
           mv.S.y = mv.to.y - 0.1 * R - bodyH; mv.out = 0;
         }
         const S = mv.S;
-        if (u < 0.28) { const e = sm(u / 0.28); at(F.x + (S.x - F.x) * e, F.y + (S.y - F.y) * e, F.z + (S.z - F.z) * e); swing = mv.s0 + (0.16 - mv.s0) * e; if (Math.random() < 0.6) trail(1.4); }
+        if (mv.plane && !mv.P && !mv.plane()) mv.plane = null;
+        if (mv.plane) { swingInPlane(mv, u, F, at); face = u < 0.72 ? 'swing' : 'travel'; }
+        else if (u < 0.28) { const e = sm(u / 0.28); at(F.x + (S.x - F.x) * e, F.y + (S.y - F.y) * e, F.z + (S.z - F.z) * e); swing = mv.s0 + (0.16 - mv.s0) * e; if (Math.random() < 0.6) trail(1.4); }
         else if (u < 0.62) { const w = (u - 0.28) / 0.34; at(S.x + mv.D.x * 0.5 * w, S.y - 0.3 * Math.sin(w * Math.PI), S.z + mv.D.z * 0.5 * w); swing = 0.16 + 0.84 * sm(w); }
         else if (u < 0.74) { at(S.x + mv.D.x * 0.5, S.y, S.z + mv.D.z * 0.5); swing = 1; }
         else { const e = Math.pow((u - 0.74) / 0.26, 1.8); fp.set(S.x + mv.D.x * 0.5, S.y, S.z + mv.D.z * 0.5); at(fp.x + (mv.end.x - fp.x) * e, fp.y + (mv.endL - fp.y) * e, fp.z + (mv.end.z - fp.z) * e); swing = 1; if (Math.random() < 0.8) trail(1.6); }
         // the body turns right into the wind-up and swings left through the cut (decreasing yaw turns it right)
-        mv.twist = swing < 0.4 ? -0.6 * (0.4 - swing) / 0.24 : 0.8 * Math.min(1, (swing - 0.4) / 0.6);
-        face = u < 0.74 ? 'swing' : 'travel';
+        if (!mv.plane) { mv.twist = swing < 0.4 ? -0.6 * (0.4 - swing) / 0.24 : 0.8 * Math.min(1, (swing - 0.4) / 0.6); face = u < 0.74 ? 'swing' : 'travel'; }
       } else if (m === 'slash') {
         // a curve from where it is, through the cut, out to the far side
         // (the curve's middle control point is set so it passes right through to, halfway along)
@@ -442,6 +469,9 @@ window.SuperBots = (() => {
       bH.multiplyScalar(R);
       keyVec(A[2], bD).normalize(); keyVec(B2[2], v2).normalize();
       bq.setFromUnitVectors(bU, bD); bq2.setFromUnitVectors(bU, v2); bq.slerp(bq2, k);
+      // a stroke in a plane (swingInPlane) takes over the hand and the blade
+      const pm = fin && fin.mv && fin.mv.bladeDir && fin.mv.move === 'slash' ? fin.mv : null;
+      if (pm && pm.bladeK > 0) { v2.copy(pm.bladeDir).multiplyScalar(1.15 * R); bH.lerp(v2, pm.bladeK); bq2.setFromUnitVectors(bU, pm.bladeDir); bq.slerp(bq2, pm.bladeK); }
       blade.g.position.copy(v3).add(bH);
       // roll the edge into the cut: the flat of the blade faces the bot's side, the edge leads the swing
       blade.g.quaternion.copy(bq);
@@ -648,7 +678,7 @@ window.SuperBots = (() => {
         const a = s.a + t * s.w, on = i < crowdN ? 1 : clamp(1 - (i - crowdN), 0, 1);
         v1.set(v2.x + Math.cos(a) * s.r, s.y + Math.sin(t * 0.8 + i) * 0.8, v2.z - 10 + Math.sin(a) * s.r * 0.42);
         q.setFromAxisAngle(up, Math.atan2(-Math.sin(a) * Math.sign(s.w), 0.42 * Math.cos(a) * Math.sign(s.w)));
-        sc.setScalar(0.7 * on * (cpos ? clamp((v1.distanceTo(cpos) - 7) / 6, 0, 1) : 1));
+        sc.setScalar(0.7 * on * (cpos ? clamp((v1.distanceTo(cpos) - 11) / 9, 0, 1) : 1));
         m4.compose(v1.setY(v1.y - 2.3 * 0.7), q, sc);
         crowd.meshes.forEach(m => m.setMatrixAt(i, m4));
       });
