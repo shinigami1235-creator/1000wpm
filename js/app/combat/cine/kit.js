@@ -7,7 +7,7 @@
 //   kit.line(at, vel, col, len, w, life, o)          a flying streak drawn along its velocity (wind, speed lines, sparks); o.fadeIn secs
 //   kit.seg(a, b, w, col, alpha)                     a streak for this frame only
 //   kit.flare(at, col, size, life, k)                a soft glow sprite
-//   kit.ring(at, nrm, col, r0, r1, life, w)          a ring that grows and fades (a shockwave); nrm null faces the camera
+//   kit.ring(at, nrm, col, r0, r1, life, w, fin)     a ring that grows and fades (a shockwave); nrm null faces the camera; fin: fade-in secs
 //   kit.rock(at, vel, size, life, hot)               a tumbling rock (Poly Haven rock), hot ones glow
 //   kit.shard(at, dir, len, r, k)                    an ice crystal for this frame (instanced), k 0..1 grows it
 //   kit.dome(i, at, r, col, k)                       one of 4 hex shield domes, k 0 hides it
@@ -205,10 +205,10 @@ window.CineKit = (() => {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     const ringGeo = own(new THREE.PlaneGeometry(2, 2));
     const rings = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(ringGeo, ringMat()); m.visible = false; m.renderOrder = 9; root.add(m); return { m, t: 0, life: 1, r0: 1, r1: 5, nrm: null }; });
-    function ring(at, nrm, col, r0, r1, life = 0.8, w = 0.12) {
+    function ring(at, nrm, col, r0, r1, life = 0.8, w = 0.12, fin = 0) {
       const r = rings.find(x => !x.m.visible) || rings[0];
       r.m.visible = true; r.m.position.copy(at); r.nrm = nrm ? nrm.clone() : null; r.m.material.uniforms.uC.value.set(col); r.m.material.uniforms.uW.value = w;
-      r.t = 0; r.life = life; r.r0 = r0; r.r1 = r1;
+      r.t = 0; r.life = life; r.r0 = r0; r.r1 = r1; r.fin = fin;
       if (nrm) r.m.quaternion.setFromUnitVectors(new V(0, 0, 1), r.nrm);
       return r;
     }
@@ -388,7 +388,7 @@ window.CineKit = (() => {
         if (u >= 1) { r.m.visible = false; continue; }
         const e = 1 - Math.pow(1 - u, 3);
         r.m.scale.setScalar(r.r0 + (r.r1 - r.r0) * e);
-        r.m.material.uniforms.uA.value = (1 - u) * (1 - u) * 1.6;
+        r.m.material.uniforms.uA.value = (1 - u) * (1 - u) * 1.6 * (r.fin ? Math.min(1, r.t / r.fin) : 1);
         if (!r.nrm) r.m.quaternion.copy(camera.quaternion);
       }
       for (const m of domes) m.material.uniforms.uT.value = clock;
