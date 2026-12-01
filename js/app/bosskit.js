@@ -962,6 +962,9 @@ window.BossKit = (() => {
       roar: { chest: [-0.45, 0, 0], spine: [-0.15, 0, 0], head: [-0.65, 0, 0], armL: [-0.3, 0, -1.55], armR: [-0.3, 0, 1.55], foreL: [-1.3, 0, 0], foreR: [-1.3, 0, 0], thighL: [0, 0, -0.3], thighR: [0, 0, 0.3], _hips: 0.1 },
       guard: { chest: [0.3, 0, 0], armL: [-0.95, 0, 0.38], foreL: [-1.7, 0, 0], armR: [-0.95, 0, -0.38], foreR: [-1.7, 0, 0], head: [0.2, 0, 0], thighL: [-0.4, 0, -0.25], thighR: [-0.4, 0, 0.25], shinL: [0.6, 0, 0], shinR: [0.6, 0, 0], _hips: -0.9 },
       reel: { chest: [-0.5, 0.25, 0.12], head: [-0.55, 0.35, 0], armL: [0.35, 0, -0.85], armR: [0.45, 0, 0.95], foreL: [-0.2, 0, 0], foreR: [-0.25, 0, 0], thighL: [0.3, 0, -0.2], thighR: [-0.45, 0, 0.2], shinR: [0.6, 0, 0] },
+      // braced against a blow from above (the 100-combo cutscenes, Gid 2 Dec 2026: not both arms up): knees bent, the right
+      // forearm up across the face, the left arm low and back for balance, hunched and turned a little away
+      cineBrace: { _hips: -0.9, spine: [0.15, 0.1, 0], chest: [0.3, 0.2, 0.06], head: [0.3, -0.25, 0], armR: [-1.45, 0, -0.55], foreR: [-1.95, 0, 0], armL: [0.6, 0, -0.55], foreL: [-0.35, 0, 0], thighL: [-0.5, 0, -0.28], thighR: [-0.35, 0, 0.28], shinL: [0.8, 0, 0], shinR: [0.65, 0, 0] },
       fall: { chest: [0.55, 0, 0.12], spine: [0.6, 0, 0], head: [0.5, 0.2, 0], armL: [-0.3, 0, -0.25], foreL: [-0.3, 0, 0], armR: [-0.9, 0, 0.35], foreR: [-0.4, 0, 0], thighL: [-1.55, 0, -0.2], shinL: [1.6, 0, 0], thighR: [0.25, 0, 0.25], shinR: [2.3, 0, 0], _hips: -3.6 },
     };
     Object.assign(base, {
@@ -976,7 +979,7 @@ window.BossKit = (() => {
       // floats leaning over the raid, claws half open; fists close for the slams and the punch,
       // and the punch becomes a reach: the claw thrown open at the raid (Art's Data Erasure)
       base.idle = { chest: [0.16, 0, 0], head: [0.12, 0, 0], armL: [0.18, 0, -0.5], armR: [0.18, 0, 0.5], foreL: [-0.55, 0, 0], foreR: [-0.55, 0, 0], clawL: [0.55, 0, 0], clawR: [0.55, 0, 0], handL: [0, 0.4, 0], handR: [0, -0.4, 0] };
-      for (const n of ['raise', 'slam', 'guard', 'coil']) base[n] = { ...base[n], clawL: [1.5, 0, 0], clawR: [1.5, 0, 0] };
+      for (const n of ['raise', 'slam', 'guard', 'coil', 'cineBrace']) base[n] = { ...base[n], clawL: [1.5, 0, 0], clawR: [1.5, 0, 0] };
       // Attack poses with wide arcs (Gid, 26 Nov 2026: "they clip the arms and shoulders closer to the
       // body. the arms arent really swinging"). Made with joint-check's bend() in body terms and checked:
       //   coil   haymaker cocked: right upper arm out 80° and back 25°, elbow 95°, chest turned away 35°

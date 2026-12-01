@@ -377,7 +377,8 @@
         if (bg) {
           const up = k(t, 5.9, 6.9), lift = easeIn(k(t, 11.6, 14.3)), sp = k(t, BOOM, LAND);
           const list = [];
-          if (t > 8.5 && t < IN1) list.push(['raise', inside ? 0.6 : 0.8 * pull]);
+          // braced, one forearm over its face, not both arms up (Gid, 2 Dec); a small recoil shudder at about 1.6 Hz
+          if (t > 8.5 && t < IN1) list.push(['cineBrace', (inside ? 0.7 : 0.9 * pull) * (0.92 + 0.08 * Math.sin(t * 10))]);
           if (t >= BOOM) list.push(['reel', Math.min(1, k(t, LAND - 0.1, LAND + 0.2)) * (1 - 0.35 * k(t, LAND + 1, END))]);
           if (list.length && boss.pose) boss.pose(list);
           if (bones && bones.head && t < 11.6) bones.head.rotation.x -= 0.5 * up;
