@@ -562,7 +562,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         }
         const B = fin.blastCam, k = Math.min(1, c.e * 0.25);
         out.look.copy(B.mid); out.look.y = Math.max(c.bot.y, P2.y - 0.6);
-        out.pos.copy(B.mid).addScaledVector(B.R, B.L * (1.3 - k * 0.12)); out.pos.y = out.look.y + 0.4; } },
+        out.pos.copy(B.mid).addScaledVector(B.R, B.L * (1.6 - k * 0.12)); out.pos.y = out.look.y + 0.4; } },
       // the tackle: low from the near side, the bot driving into the head
       hyTackle: { fov: 46, omega: 4, pose: (c, out) => { P2.copy(DEF[near].rest); out.pos.set(P2.x + side * 9, P2.y - 3, P2.z + 17); out.look.copy(c.bot).lerp(st[near].pos, 0.5); } },
       // the blade: close on the bot's right side, so the blade grows out of its fist toward Root
