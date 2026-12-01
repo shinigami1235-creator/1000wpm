@@ -207,7 +207,7 @@ html.top-away .top { transform: translateY(-100%); }
 .logo-cur { font-style: normal; color: var(--accent); margin-left: 1px; animation: blink 1.1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) { .logo-cur { animation: none; } }
 
-/* the four pages players open most */
+/* what the game offers, in the order a first-time visitor should see it (Art, 1 Dec 2026) */
 .quick { display: flex; gap: 2px; margin-right: auto; }
 .quick a {
   position: relative; text-decoration: none; white-space: nowrap;
@@ -301,10 +301,16 @@ html.top-fight .menu-btn { height: 32px; padding: 0 10px; }
 .mn-settings { font: 400 13px/1 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); text-decoration: none; padding: 10px 4px; }
 .mn-settings:hover, .mn-settings[aria-current="page"] { color: var(--accent); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1360px) {
+  .quick a { padding: 0 9px; letter-spacing: .05em; }
+}
+@media (max-width: 1240px) {
   .top-in { gap: 16px; }
   .logo small { display: none; }
-  .quick a { padding: 0 8px; letter-spacing: .04em; }
+  .quick a { padding: 0 7px; letter-spacing: .03em; font-size: 13px; }
+}
+@media (max-width: 1060px) {
+  .quick a.q-low { display: none; }
 }
 @media (max-width: 900px) {
   .quick { display: none; }
