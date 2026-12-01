@@ -486,8 +486,8 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 .sb-arena.fin-on .sb-banner, .sb-arena.fin-on .sb-alerts, .sb-arena.fin-on .sb-artbox, .sb-arena.fin-on .sb-top, .sb-arena.fin-on .sb-code, .sb-arena.fin-on .sb-allies { opacity: 0; transition: opacity .35s; }
 /* the stream overlays step aside too, from the finish phrase until the summary card (1 Dec 2026: the chat and the camera
    box covered the right third of every finisher shot). A transparent or green camera slot stays, since OBS keys it */
-.sb-arena.finishing .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]),
-.sb-arena:has(.fin-on):not(:has(.sb-result:not([hidden]))) .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]) { opacity: 0; transition: opacity .35s; }
+.sb-stage:has(.sb-arena.finishing) > .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]),
+.sb-stage:has(.sb-arena.fin-on):not(:has(.sb-result:not([hidden]))) > .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]) { opacity: 0; transition: opacity .35s; }
 .sb-cine { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .sb-cine::before, .sb-cine::after { content: ''; position: absolute; left: 0; right: 0; height: 9cqh; background: #000; transform: scaleY(0); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .sb-cine::before { top: 0; transform-origin: top; }

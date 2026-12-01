@@ -576,7 +576,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         toBoss(c); H2.copy(st.root.pos);
         // (1 Dec, critic: the bot was small and cut off at the frame's edge): closer, the look nearer the bot and raised so
         // the bot and its raised blade sit whole in the frame, the bot about a third of its height, Root behind
-        const pick = sg => { out.pos.copy(c.bot).addScaledVector(D2, -2.6).addScaledVector(R2, sg * 7.8); out.pos.y = c.bot.y + 0.9; out.look.copy(c.bot).lerp(H2, 0.2); out.look.y = c.bot.y + 2.4; };
+        const pick = sg => { out.pos.copy(c.bot).addScaledVector(D2, -3.2).addScaledVector(R2, sg * 10); out.pos.y = c.bot.y + 0.6; out.look.copy(c.bot).lerp(H2, 0.28); out.look.y = c.bot.y + 1.7; };
         pick(1); B2.copy(out.look).sub(out.pos); P2.set(-B2.z, 0, B2.x);   // the screen's right
         if (P2.dot(H2.clone().sub(out.pos)) > 0) pick(-1);
         out.pos.addScaledVector(D2, c.e * 0.5); } },
@@ -597,14 +597,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
         out.pos.copy(fin.behind.pos).addScaledVector(fin.behind.fwd, c.e * 0.5); out.look.copy(fin.behind.look); } },
       // the cut neck: still for a beat with the cut glowing, then the upper part slides forward off the slant and falls.
       // Side on, where the cut is a slanted line and the slide crosses the frame toward the front; a slow push in
-      hySlide: { fov: 50, omega: 2, pose: (c, out) => {
+      hySlide: { fov: 54, omega: 2, pose: (c, out) => {
         ct(P2); H2.copy(heads.root.g.position);
         // the look follows the falling part down, but only so far: further, it tipped the frame into the hull's back
         // (1 Dec) the cut and the head both in the frame while it holds and slides, then the look follows the fall down
         out.look.copy(P2).lerp(H2, 0.5); out.look.y = Math.max(5.5, out.look.y - Math.max(0, c.e - 1.4) * 1.3);
         // from the side away from the bot (it stands across the pit, in the frame behind the neck), inside the racks round
         // the pit (from x 18 out), a little lower than the cut so the water it falls into stays in the frame
-        out.pos.set(P2.x - side * (17 - Math.min(1.5, c.e * 0.4)), P2.y + 1.2, out.look.z + 2.5); } },
+        out.pos.set(P2.x - side * (23 - Math.min(1.5, c.e * 0.4)), P2.y + 1.2, out.look.z + 3); } },
       // the blast: wide and low in front, the bot small behind the hull
       hyBoom: { fov: 54, omega: 1.5, pose: (c, out) => { out.look.set(0, 5, -9); out.pos.set(side * -7 + c.e * side * 1.2, 2.6 + c.e * 0.3, 30 - c.e * 0.8); } },
     };
