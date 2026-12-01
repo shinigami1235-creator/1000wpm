@@ -1108,7 +1108,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       K.fx.burst(v1, 18, '#bff6ff', { speed: 22, g: 4, life: 0.6, size: 0.24 }); K.fx.burst(v1, 40, '#3ee6ff', { speed: 14, g: 5, life: 1.1, size: 0.32 });
       K.fx.burst(v1, 50, '#ff4d5e', { speed: 10, g: 8, life: 1.1, size: 0.34 });
       K.fx.burst(v1, 24, '#ff4d5e', { speed: 26, g: 2, life: 0.35, size: 0.2 });   // a hard spray of sparks off the lens, no disc over the eye
-      K.fx.light(v1, '#5fd8ff', 30, 2.5, 34);
+      K.fx.light(v1, '#5fd8ff', 18, 3, 26);
       flashAt(v1, 2.2, '#5fd8ff', 0.12);
       // light bursts out of the wound, and the first cracks run out round the lens
       for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + rnd(-0.2, 0.2); ray(EYE0, v2.set(Math.cos(a) * rnd(0.5, 1.1), Math.sin(a) * rnd(0.5, 1.1), rnd(0.7, 1.4)), rnd(8, 15), rnd(0.22, 0.5), rnd(0.3, 0.5), k % 2 ? '#5fd8ff' : k % 4 ? '#ff6b78' : '#bff6ff', 0.18); }
@@ -1189,13 +1189,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
   function trailFrame(t) {
     const tr = FT.trail, s = tr.s;
     const fast = FN.sw === 'swing' || (FN.sw === 'flourish' && FN.swingT > 0 && nowT - FN.swingT < 0.3) || (FN.leapT > 0 && FN.stabT < 0);
-    if (FT.cursor.visible && fast) s.unshift({ a: FN.hand.clone().addScaledVector(FN.dir, 3.4), b: FN.tip.clone(), t });
-    while (s.length && (s.length > tr.n || t - s[s.length - 1].t > 0.26)) s.pop();
+    if (FT.cursor.visible && fast) s.unshift({ a: FN.hand.clone().addScaledVector(FN.dir, 4.2), b: FN.tip.clone(), t });
+    while (s.length && (s.length > tr.n || t - s[s.length - 1].t > 0.18)) s.pop();
     tr.m.visible = s.length > 1;
     if (!tr.m.visible) return;
     const P = tr.g.attributes.position.array, A = tr.g.attributes.aA.array;
     for (let i = 0; i < tr.n; i++) {
-      const q = s[Math.min(i, s.length - 1)], f = i < s.length ? Math.max(0, 1 - (t - q.t) / 0.26) * (1 - i / tr.n) : 0;
+      const q = s[Math.min(i, s.length - 1)], f = i < s.length ? Math.max(0, 1 - (t - q.t) / 0.18) * (1 - i / tr.n) : 0;
       P.set([q.a.x, q.a.y, q.a.z, q.b.x, q.b.y, q.b.z], i * 6); A[i * 2] = f * 0.35; A[i * 2 + 1] = f;
     }
     tr.g.attributes.position.needsUpdate = tr.g.attributes.aA.needsUpdate = true;
@@ -1770,7 +1770,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     irisMat.color.copy(charge > 0 ? col.set('#ff4d5e').multiplyScalar(1.6 + charge * 2) : col.copy(ctx.pal.a).multiplyScalar(1.4 + bigFlash * 2 + roar * 2)).multiplyScalar(eyeK * bootOpen);
     pupilMat.color.setScalar(3 * eyeK * bootOpen);
     // the wound: the eye pours white light from the stab on
-    if (FN.eyeDead && !dead) { irisMat.color.set('#7ff0ff').multiplyScalar(1.6 + Math.sin(t * 13) * 0.25); pupilMat.color.set('#ff6b78').multiplyScalar(1.3); }
+    if (FN.eyeDead && !dead) { irisMat.color.set('#3ee6ff').multiplyScalar(1.15 + Math.sin(t * 13) * 0.25); pupilMat.color.set('#ff6b78').multiplyScalar(1.3); }
     pupil.scale.setScalar(0.6 + charge * 0.8 + roar * 0.5 - (ph >= 3 ? 0.15 : 0));
     cross.visible = ph >= 3 && !dead; cross.rotation.z = t * 0.6;
     ctx.lightPool(1, v1, charge > 0 ? '#ff4d5e' : ctx.pal.a, (0.6 + charge * 1.5 + roar) * bootOpen);
