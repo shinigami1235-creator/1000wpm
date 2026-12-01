@@ -8,7 +8,8 @@
 //   Hype train a train of gold lights races round the arena rim; a full meter rains gold
 //   Fog, Shuffle, Speed up (chaos): fog rolls in, a magenta glitch swirl, red speed streaks
 //   const S = SuperSupport.create(THREE, scene, K, { artPos, glitch(k, s), tint(hex, k) })
-//   S.event(name, data)   S.update(t, dt, snapshot)   S.timeScale()   S.dispose()
+//   S.event(name, data)   S.update(t, dt, snapshot)   S.timeScale()   S.hide(on)   S.dispose()
+// S.hide(true) takes every item off the stage at once and stops slowing the boss (the finisher plays without them)
 window.SuperSupport = (() => {
   function create(THREE, scene, K, ctx) {
     const V = THREE.Vector3, C = K.C, rnd = K.rnd, clamp = K.clamp;
@@ -76,20 +77,23 @@ window.SuperSupport = (() => {
     const clock = new THREE.Mesh(own(new THREE.CircleGeometry(5.2, 64)), clockMat);
     clock.position.set(0, 15.5, -2); clock.visible = false; scene.add(clock);
     const train = { t0: -9, n: 9 };
-    let crowdT = -9, shuffleT = -9, speedOn = 0, overOn = 0, slowOn = 0;
+    let crowdT = -9, shuffleT = -9, speedOn = 0, overOn = 0, slowOn = 0, hidden = false;
+    const rings = [];   // the rings an item's arrival sent out (pooled in the kit), so hide() can take them off at once
     const v1 = new V(), v2 = new V();
 
     function event(n, d = {}) {
+      if (hidden) return;
       const t = ctx.now();
       if (n === 'support') {
         if (d.id === 'shield') { barCol.set('#f2c230'); barFlash = 1; barRise = Math.min(barRise, 0); K.fx.burst(v1.copy(art).setY(3), 50, '#ffe08a', { speed: 8, g: -1, life: 0.9, size: 0.3 }); }
-        if (d.id === 'heal') { healT = t; K.fx.burst(v1.copy(art).setY(0.5), 60, '#7dffb0', { speed: 6, up: 3, g: -4, life: 1.6, size: 0.35 }); K.fx.shock(v1.setY(0.1), C('#39ff88'), 1, 9, 0.8); K.fx.light(v1.setY(3), '#39ff88', 40, 2); }
-        if (d.id === 'overclock') { K.fx.shock(v1.copy(art).setY(0.15), C('#ff8a3d'), 1, 12, 0.7); K.fx.burst(v1.setY(1), 70, '#ffb070', { speed: 10, up: 2, g: 4, life: 0.9, size: 0.35 }); }
-        if (d.id === 'slowmo') { K.fx.shock(v1.set(0, 15.5, -1.9), C('#9fd8ff'), 1, 7, 0.9, { flat: false }); }
+        if (d.id === 'heal') { healT = t; K.fx.burst(v1.copy(art).setY(0.5), 60, '#7dffb0', { speed: 6, up: 3, g: -4, life: 1.6, size: 0.35 }); rings.push(K.fx.shock(v1.setY(0.1), C('#39ff88'), 1, 9, 0.8)); K.fx.light(v1.setY(3), '#39ff88', 40, 2); }
+        if (d.id === 'overclock') { rings.push(K.fx.shock(v1.copy(art).setY(0.15), C('#ff8a3d'), 1, 12, 0.7)); K.fx.burst(v1.setY(1), 70, '#ffb070', { speed: 10, up: 2, g: 4, life: 0.9, size: 0.35 }); }
+        if (d.id === 'slowmo') rings.push(K.fx.shock(v1.set(0, 15.5, -1.9), C('#9fd8ff'), 1, 7, 0.9, { flat: false }));
         if (d.id === 'hype') train.t0 = t;
         if (d.id === 'fog') K.fx.burst(v1.set(0, 2, 0), 80, '#b48cff', { speed: 10, spread: 14, g: -1, life: 2, size: 0.6, drag: 1 });
         if (d.id === 'shuffle') { shuffleT = t; ctx.glitch(0.8, 0.5); }
-        if (d.id === 'speed') K.fx.shock(v1.copy(art).setY(0.15), C('#ff4d5e'), 1, 14, 0.6);
+        if (d.id === 'speed') rings.push(K.fx.shock(v1.copy(art).setY(0.15), C('#ff4d5e'), 1, 14, 0.6));
+        if (rings.length > 6) rings.splice(0, rings.length - 6);
       }
       if (n === 'shielded') {
         // a layer of the barrier stops the hit and shatters
@@ -106,6 +110,7 @@ window.SuperSupport = (() => {
       }
     }
     function update(t, dt, s) {
+      if (hidden) { for (const m of [barrier, column, rune, clock]) m.visible = false; return; }
       // Art's bot flies round the arena (sb-bots.js): the barrier, the heal column and the rune ring go with it
       barrier.position.set(art.x, 0, art.z); barrier.rotation.y = (ctx.yaw ? ctx.yaw() : Math.PI) - Math.PI;
       column.position.set(art.x, 0, art.z); rune.position.set(art.x, 0.12, art.z);
@@ -140,9 +145,13 @@ window.SuperSupport = (() => {
       if (t - shuffleT < 0.8 && Math.random() < dt * 60) { const a = rnd(0, 6.28); K.fx.spark(v1.set(Math.cos(a) * 6, 8 + rnd(-3, 3), Math.sin(a) * 3), v2.set(-Math.sin(a) * 12, rnd(-2, 2), Math.cos(a) * 6), C('#ff4da6'), { size: 0.4, life: 0.5, drag: 1 }); }
     }
     // the boss's animation speed: slower under slow mo, faster under speed up
-    const timeScale = () => 1 - slowOn * 0.2 + speedOn * 0.15;
+    const timeScale = () => (hidden ? 1 : 1 - slowOn * 0.2 + speedOn * 0.15);
+    function hide(on) {
+      hidden = !!on;
+      if (hidden) { slowOn = speedOn = overOn = 0; healT = train.t0 = -9; barA = barFlash = 0; for (const r of rings.splice(0)) if (r && r.m) r.m.visible = false; }
+    }
     function dispose() { for (const m of [barrier, column, rune, clock]) scene.remove(m); }
-    return { event, update, timeScale, dispose };
+    return { event, update, timeScale, hide, dispose };
   }
   return { create };
 })();

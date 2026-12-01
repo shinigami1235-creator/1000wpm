@@ -46,7 +46,8 @@
 // side, held out and forward), ready (winds the blade up over its right shoulder), slash (through to and out to end,
 // the blade cutting down across its front from upper right to lower left, a trail of light behind it), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
 // boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise.
-// to and end are world points (the scene resolves anchor keys). B.finisher(false) gives the bot back.
+// to and end are world points (the scene resolves anchor keys). face: 'cam' (with yawOff, radians) turns the bot to the
+// camera for a pose; face: 'boss' keeps it on the boss; yawNow: true faces that way at once instead of turning. B.finisher(false) gives the bot back.
 window.SuperBots = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -260,9 +261,11 @@ window.SuperBots = (() => {
     function finStart() {
       fin = { mv: null, yaw: M.yaw };
       path = null; chase = null; mode = 'fin'; weaveQ = null;
-      // the viewers' bots fly off and the items left on the floor go, so the finisher has the stage to itself
-      allies.forEach(leave);
-      drops.slice().forEach(dp => { K.fx.burst(v3.copy(dp.g.position), 16, ITEM[dp.item] || '#f2c230', { speed: 5, up: 2, g: 6, life: 0.5, size: 0.24 }); removeDrop(dp); });
+      // the finisher has the stage to itself (Gid, 30 Nov 2026: a viewer's item showed in the sword shot): the viewers'
+      // bots and the items still on the floor go at once (the finisher opens on a cut), and the crowd stays away until
+      // the victory pose
+      for (const a of allies.slice()) drop1(a);
+      for (const dp of drops.slice()) removeDrop(dp);
       // (1 Dec 2026, Gid: the circles round its face are "weirdly placed") the last word's sparks would sit in their slots round
       // the orb, in front of the face, for the whole finisher: drop them, and no new ones while the script has the bot
       if (bot) bot.clear();
@@ -270,7 +273,7 @@ window.SuperBots = (() => {
     }
     function finMove(sp) {
       if (!fin) finStart();
-      const mv = { ...sp, t0: t, len: sp.len || 0.6, from: new V(M.p.x, M.lift, M.p.z), done: false, hit: false };
+      const mv = { ...sp, t0: t, len: sp.len || 0.6, from: new V(M.p.x, M.lift, M.p.z), done: false, hit: false, frames: 0 };
       const to = sp.to ? sp.to.clone() : null;
       if (to) { mv.to = to; mv.toL = to.y - bodyH; }
       if (sp.end) { mv.end = sp.end.clone(); mv.endL = sp.end.y - bodyH; }
@@ -281,9 +284,12 @@ window.SuperBots = (() => {
       if (m === 'blade') { bladeTo = 1; bot.move('charge', { len: mv.len }); if (o.sfx) o.sfx('bladeOn'); }
       if (m === 'dash' || m === 'tackle' || m === 'behind') { if (o.sfx) o.sfx('whoosh', 1.6); }
       if (m === 'tackle') bot.move('spin', { len: mv.len * 0.9 });
-      if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); mv.s0 = swing; bladeTo = 1; }
+      // a slash with swing (the Hydra's stroke) runs on from wherever the blade was and draws the bot's blade; a plain
+      // slash (the Compiler's cuts, with its own cursor sword) moves the bot only, from the guard
+      if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); if (sp.swing) { mv.s0 = swing; bladeTo = 1; } else swing = 0; }
       if (m === 'ready') { mv.s0 = swing; bladeTo = 1; }
       if (m === 'victory' || sp.sheath) { bladeTo = 0; }
+      if (m === 'crouch') bot.move('duck', { len: mv.len + 0.1 });
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
@@ -325,7 +331,7 @@ window.SuperBots = (() => {
         // to a point short of the target, on the side it comes from, with a hop in the middle
         fq.copy(mv.to).sub(fr.set(F.x, mv.toL + bodyH, F.z)); const L = fq.length() || 1;
         const stand = mv.stand != null ? mv.stand : 3.6, k = Math.max(0, L - stand) / L;
-        const e = m === 'strike' ? sm(Math.min(1, u / 0.6)) : sm(u);
+        const e = m === 'strike' ? sm(Math.min(1, u / 0.6)) : mv.snap ? 1 - Math.pow(1 - u, 3) : sm(u);   // snap: an explosive launch
         at(F.x + fq.x * k * e, F.y + (mv.toL - F.y) * e + Math.sin(e * Math.PI) * 1.2, F.z + fq.z * k * e);
         if (u < 0.95 && Math.random() < 0.7) trail(1);
         if (m === 'strike' && u >= 0.6 && !mv.hit) { mv.hit = true; bot && bot.attack(3); if (o.fx) o.fx.shot(4, bot ? bot.muzzle(new V()) : bodyAt(new V()), out => out.copy(mv.to), () => {}, { color: '#bff6ff', flash: 1, dur: 0.16 }); }
@@ -398,15 +404,13 @@ window.SuperBots = (() => {
         // the body turns right into the wind-up and swings left through the cut (decreasing yaw turns it right)
         if (!mv.plane) { mv.twist = swing < 0.4 ? -0.6 * (0.4 - swing) / 0.24 : 0.8 * Math.min(1, (swing - 0.4) / 0.6); face = u < 0.74 ? 'swing' : 'travel'; }
       } else if (m === 'slash') {
-        // a curve from where it is, through the cut, out to the far side
-        // (the curve's middle control point is set so it passes right through to, halfway along)
+        // a curve from where it is, by the cut, out to the far side
+        // (the plain slash is the Compiler's, kept as in its approved v10: the curve's middle control point is to itself)
         const e = Math.pow(u, 0.75), a = 1 - e;
         fp.set(F.x, F.y + bodyH, F.z);
-        fr.copy(mv.to).multiplyScalar(2).addScaledVector(fp, -0.5).addScaledVector(mv.end, -0.5);
-        fq.set(a * a * fp.x + 2 * a * e * fr.x + e * e * mv.end.x, a * a * fp.y + 2 * a * e * fr.y + e * e * mv.end.y, a * a * fp.z + 2 * a * e * fr.z + e * e * mv.end.z);
+        fq.set(a * a * fp.x + 2 * a * e * mv.to.x + e * e * mv.end.x, a * a * fp.y + 2 * a * e * mv.to.y + e * e * mv.end.y, a * a * fp.z + 2 * a * e * mv.to.z + e * e * mv.end.z);
         at(fq.x, fq.y - bodyH, fq.z);
-        // from wherever the blade was (wound up by 'ready', or the guard) through the cut at u 0.4 to the follow-through
-        swing = mv.s0 + (1 - mv.s0) * Math.pow(u, 1.4);
+        swing = sm(u);
         for (let i = 0; i < 3; i++) trail(2.2);
         face = 'travel';
       } else if (m === 'ready') {
@@ -430,10 +434,19 @@ window.SuperBots = (() => {
         at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
         if (u >= 0.6 && !mv.hit) { mv.hit = true; if (!mv.still) { bot && bot.victory(); allies.forEach(a => a.f.victory()); } }
         face = 'cam';
+      } else if (m === 'crouch') {
+        // the wind-up before a jump: down and held there, a squash of anticipation
+        at(F.x, F.y - 0.55 * sm(Math.min(1, u / 0.3)), F.z);
+      } else if (m === 'push') {
+        // a push to a point, no hop (the Compiler's push up the beam)
+        const e = mv.accel ? 0.3 * u + 0.7 * u * u * u : sm(u);   // accel: steady at first, faster and faster to the end
+        lerp3(fr.set(F.x, F.y, F.z), fq.set(mv.to.x, mv.toL, mv.to.z), e, fp); at(fp.x, fp.y, fp.z);
+        face = 'to';
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
       }
-      return face;
+      // a move can say which way the bot ends up facing (face: 'cam', turned yawOff off the camera, for a pose)
+      return mv.face || face;
     }
     // a streak of light left behind the bot as it flies
     function trail(k) { bodyAt(v3); K.fx.spark(v3.add(v2.set(rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5))), v2.set(0, 0, 0), C('#7ff0ff', 1.2 * k), { size: 0.3 * k, end: 0.02, life: 0.35, drag: 0 }); }
@@ -668,6 +681,9 @@ window.SuperBots = (() => {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), up = new V(0, 1, 0);
     function updateCrowd(snap) {
       if (!crowd) return;
+      const away = !!fin && !(fin.mv && fin.mv.move === 'victory');
+      crowd.meshes.forEach(m => { m.visible = !away; });
+      if (away) return;
       const hype = snap && snap.hype ? clamp(snap.hype.n / Math.max(1, snap.hype.goal), 0, 1) : 0;
       const want = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish') ? Math.round(4 + hype * 8) : snap && snap.status === 'won' ? CROWD : 4;
       crowdN += clamp(want - crowdN, -0.02, 0.02);
@@ -720,7 +736,7 @@ window.SuperBots = (() => {
       if (n === 'lose' && bot) { bot.ko(); allies.forEach(leave); }
       if (n === 'go' || n === 'countdown') { if (bot) { bot.rise(); bot.clear(); } path = null; goal2 = null; runAt = t + 8; }
       // a viewer's item drops into the arena, and the viewer's bot flies in with it
-      if (n === 'drop' && d.kind === 'support') {
+      if (n === 'drop' && d.kind === 'support' && !fin) {
         const a = spawnAlly(d.buyer, d.id);
         if (d.ms > 0) {
           const spot = spotFor(d.spot || 0), vis = makeDrop(d);
@@ -843,13 +859,16 @@ window.SuperBots = (() => {
       }
       art.set(M.p.x, 0.9, M.p.z);
       // it faces the boss, turning smoothly (the finisher may point it along its flight, at its target or away)
-      let yawTo = Math.atan2(v1.x - M.p.x, v1.z - M.p.z), turnK = 6;
+      let yawTo = Math.atan2(foc.x - M.p.x, foc.z - M.p.z), turnK = fin ? 14 : 6;   // in the finisher it stays locked on the boss   // foc: v1 may be reused by the calls above
       if (face === 'travel' && M.v.x * M.v.x + M.v.z * M.v.z > 4) { yawTo = Math.atan2(M.v.x, M.v.z); turnK = 14; }
       else if (face === 'to' && fin.mv && fin.mv.to) { yawTo = Math.atan2(fin.mv.to.x - M.p.x, fin.mv.to.z - M.p.z); turnK = 10; }
-      else if (face === 'away') { yawTo = Math.atan2(M.p.x - v1.x, M.p.z - v1.z); turnK = 8; }
+      else if (face === 'away') { yawTo = Math.atan2(M.p.x - foc.x, M.p.z - foc.z); turnK = 8; }
       else if (face === 'swing' && fin.mv) { yawTo = fin.mv.yaw0 + (fin.mv.twist || 0); turnK = 26; }
       else if (face === 'turn') turnK = 4;
-      else if (face === 'cam' && o.camPos) { const cp = o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z); turnK = 4; }
+      else if (face === 'cam' && o.camPos) { const mv = fin && fin.mv; if (mv && mv.face && !mv.camAt && t - mv.t0 > 0.1) mv.camAt = o.camPos().clone(); const cp = (mv && mv.face && mv.camAt) || o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z) + ((fin && fin.mv && fin.mv.yawOff) || 0); turnK = fin && fin.mv && fin.mv.face ? 7 : 4; }
+      // a finisher move with yawNow faces its way at once, on the frame after the camera cut it comes with, so the bot is never
+      // seen turning (Gid, 1 Dec 2026: it spun round on camera)
+      if (fin && fin.mv && fin.mv.yawNow && !fin.mv.snapped && ++fin.mv.frames >= 2) { fin.mv.snapped = true; M.yaw = yawTo; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);
       if (bot) { bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw; bot.update(dt); }

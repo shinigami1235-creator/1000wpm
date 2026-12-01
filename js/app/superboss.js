@@ -280,8 +280,13 @@
       }
       if (s.finish) { const b = root.querySelector('[data-a="ftbar"]'); if (b) b.style.width = (100 * left(s.finish) / s.finish.total).toFixed(1) + '%'; }
       if (B.id === 'compiler') {
-        const r = scene.screenRect(), box = a('code');
-        if (r && r.w > 40) { box.style.left = r.x + 'px'; box.style.top = r.y + 'px'; box.style.width = r.w + 'px'; box.style.height = r.h + 'px'; }
+        const r = scene.screenRect(), box = a('code'), H = root.clientHeight || 1;
+        // on the screen in the game shot; docked under the HP bar when the camera is elsewhere (Gid, 30 Nov 2026: in the
+        // tube slam's chase the panel followed the screen up to the top of the frame as a dark box)
+        const follow = r && r.w > 40 && r.game !== false && r.y > -0.02 * H && r.y + r.h < H * 1.02;
+        if (follow) { box.style.left = r.x + 'px'; box.style.top = r.y + 'px'; box.style.width = r.w + 'px'; box.style.height = r.h + 'px'; }
+        box.classList.toggle('dock', !follow);
+        box.classList.toggle('empty', !follow && !box.querySelector('.sb-cl.live'));
         for (const [, e] of lineEls) { const lt = +e.dataset.left - (performance.now() - rx), tt = +e.dataset.total; const b = e.querySelector('.sb-tbar > i'); if (b && tt) b.style.width = (e.classList.contains('live') ? Math.max(0, 100 * lt / tt) : 0).toFixed(1) + '%'; }
       }
     }
