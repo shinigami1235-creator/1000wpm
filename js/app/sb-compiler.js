@@ -1474,6 +1474,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       flash: { cap: 0.3, calm: 0, color: '#ffb070' },
       // the victory shot follows the bot as it flies to its spot (the stock one waits at the spot and lost it, 1 Dec 2026)
       party: 'cxParty', victory: { still: true, yawNow: true },   // the bot lands facing the camera and holds, no flip
+      crowd: false,   // the hype crowd stays out of the finisher (Gid, 30 Nov 2026), back for the victory
       beats: [
         { at: 0.0, name: 'summon', music: 'cue', slow: [0.7, 1.0], cam: 'cxSummon', sfx: 'cxSummon', bot: { move: 'rise', len: 0.9 } },
         { at: 1.05, name: 'dashA', cam: 'cxCutA', bot: { move: 'dash', face: 'boss', yawNow: true,  to: pt(out => slashSpot(0, out)), len: 0.35, stand: 0 } },

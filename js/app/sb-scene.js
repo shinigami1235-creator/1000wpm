@@ -914,7 +914,7 @@ window.SuperScene = (() => {
       // the finisher has the stage to itself: the viewers' items, their bots, the drops and the crowd go
       sup.hide(true);
       if (keyBeam) { keyBeam.g.visible = false; keyBeam = null; }   // the phrase's stream ends on the cut to the finisher
-      if (bots) bots.finisher(true);
+      if (bots) bots.finisher(true, { crowd: sc.crowd });   // script.crowd: false keeps the hype crowd away until the victory
       host.classList.add('fin-on');
       // the finisher cue lasts until the kill, slow motion, hitstops and cut-ins counted, so its last drum lands on it
       const killB = sc.beats.find(b => b.kill);

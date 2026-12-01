@@ -792,7 +792,7 @@ window.SuperBots = (() => {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), up = new V(0, 1, 0);
     function updateCrowd(snap) {
       if (!crowd) return;
-      const away = !!fin && !(fin.mv && fin.mv.move === 'victory');
+      const away = !!fin && !!fin.crowdAway && !(fin.mv && fin.mv.move === 'victory');
       crowd.meshes.forEach(m => { m.visible = !away; });
       if (away) return;
       const hype = snap && snap.hype ? clamp(snap.hype.n / Math.max(1, snap.hype.goal), 0, 1) : 0;
@@ -1107,7 +1107,8 @@ window.SuperBots = (() => {
       goTo: p => { goal2 = p ? { x: p.x, z: p.z, lift: p.lift } : null; },
       // out of its patch: on a run, an orbit, a boss's goTo or the finisher (the camera keeps it in the frame then)
       away: () => !!(path || goal2 || fin),
-      finisher: on => { if (on) finStart(); else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
+      // opt.crowd false (the Compiler's script): the hype crowd stays away from the finisher until the victory pose
+      finisher: (on, opt) => { if (on) { finStart(); fin.crowdAway = !!(opt && opt.crowd === false); } else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
       run: (q = 0.9) => { o.focus(foc); startRun(q); },   // test hook: a run now
       // the tip of the light blade (world), for effects off it: the finisher's flick throws drops of light from here
       bladeTip: out => out.set(0, 0.62 + BL * Math.max(0.02, sm(Math.max(0, bladeK * 1.25 - 0.25))) + 0.4, 0).applyQuaternion(blade.g.quaternion).add(blade.g.position),
