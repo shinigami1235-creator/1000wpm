@@ -484,20 +484,25 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
    the HUD steps aside for the cinematic, black bars come in top and bottom; the chat and camera slot stay */
 .sb-arena.fin-on .sb-type, .sb-arena.fin-on .sb-labels, .sb-arena.fin-on .sb-pops, .sb-arena.fin-on .sb-ticker, .sb-arena.fin-on .sb-dps,
 .sb-arena.fin-on .sb-banner, .sb-arena.fin-on .sb-alerts, .sb-arena.fin-on .sb-artbox, .sb-arena.fin-on .sb-top, .sb-arena.fin-on .sb-code, .sb-arena.fin-on .sb-allies { opacity: 0; transition: opacity .35s; }
+/* the stream overlays step aside too, from the finish phrase until the summary card (1 Dec 2026: the chat and the camera
+   box covered the right third of every finisher shot). A transparent or green camera slot stays, since OBS keys it */
+.sb-arena.finishing .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]),
+.sb-arena:has(.fin-on):not(:has(.sb-result:not([hidden]))) .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]) { opacity: 0; transition: opacity .35s; }
 .sb-cine { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .sb-cine::before, .sb-cine::after { content: ''; position: absolute; left: 0; right: 0; height: 9cqh; background: #000; transform: scaleY(0); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .sb-cine::before { top: 0; transform-origin: top; }
 .sb-cine::after { bottom: 0; transform-origin: bottom; }
 .sb-arena.fin-on .sb-cine::before, .sb-arena.fin-on .sb-cine::after { transform: scaleY(1); }
-/* the anime cut-in: speed lines, a slash of light and a white flash over a frozen, inked frame */
+/* the anime cut-in: dark speed lines and a slash of light over a frozen frame darkened for the impact */
 .sb-cutin { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
-.sb-cutin::before { content: ''; position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.0) 0deg 2.2deg, rgba(255,255,255,.75) 2.6deg 3.1deg, rgba(255,255,255,0) 3.5deg 6deg);
+.sb-cutin::before { content: ''; position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(0,0,0,0) 0deg 2.2deg, rgba(0,0,0,.55) 2.6deg 3.1deg, rgba(0,0,0,0) 3.5deg 6deg);
   -webkit-mask: radial-gradient(circle at 50% 50%, transparent 24%, #000 46%); mask: radial-gradient(circle at 50% 50%, transparent 24%, #000 46%); }
 /* the slash lies along the cut the scene shows when it gives one (--cx, --cy its point on screen, --ca its angle, --cw its length) */
-.sb-cutin::after { content: ''; position: absolute; left: calc(var(--cx, 50%) - var(--cw, 120%) / 2); width: var(--cw, 120%); top: calc(var(--cy, 48%) - .8cqh); height: 1.6cqh; background: linear-gradient(90deg, transparent, #fff 20%, var(--cc, #bff6ff) 50%, #fff 80%, transparent); box-shadow: 0 0 4cqh var(--cc, #bff6ff), 0 0 9cqh #fff; transform: rotate(var(--ca, -24deg)) scaleX(0); transform-origin: 50% 50%; }
+.sb-cutin::after { content: ''; position: absolute; left: calc(var(--cx, 50%) - var(--cw, 120%) / 2); width: var(--cw, 120%); top: calc(var(--cy, 48%) - .8cqh); height: 1.6cqh; background: linear-gradient(90deg, transparent, var(--cc, #bff6ff) 20%, #fff 50%, var(--cc, #bff6ff) 80%, transparent); box-shadow: 0 0 1.2cqh var(--cc, #bff6ff); transform: rotate(var(--ca, -24deg)) scaleX(0); transform-origin: 50% 50%; }
 .sb-cutin.on { animation: sb-cutflash .38s ease-out; }
 .sb-cutin.on::after { animation: sb-cutslash .16s .06s cubic-bezier(.3,.9,.3,1) forwards; }
-@keyframes sb-cutflash { 0% { background: rgba(255,255,255,.5); } 25% { background: rgba(255,255,255,0); } }
+/* the impact frame (1 Dec 2026, "no white-outs"): the scene drops dark for the freeze, the slash and the glowing cut on top */
+@keyframes sb-cutflash { 0% { background: rgba(0,0,0,.45); } 70% { background: rgba(0,0,0,.35); } 100% { background: rgba(0,0,0,0); } }
 @keyframes sb-cutslash { to { transform: rotate(var(--ca, -24deg)) scaleX(1); } }
 /* the celebration: the boss's name, stamped DEFEATED */
 .sb-defeat { position: absolute; z-index: 6; left: 0; right: 0; top: 66cqh; display: grid; justify-items: center; gap: 1cqh; pointer-events: none; }

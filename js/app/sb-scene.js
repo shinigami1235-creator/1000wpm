@@ -937,14 +937,14 @@ window.SuperScene = (() => {
       cutEl.style.setProperty('--ca', ang.toFixed(1) + 'deg'); cutEl.style.setProperty('--cw', (host.clientWidth * 1.6).toFixed(0) + 'px');
     }
     function cutin(c) {
-      // the anime cut-in: the frame freezes, inked hard, speed lines and a white flash over it
+      // the anime cut-in: the frame freezes and darkens, dark speed lines and the slash of light over it (no white-out)
       const ms = (c && c.ms) || 380;
       ['--cx', '--cy', '--ca', '--cw'].forEach(k => cutEl.style.removeProperty(k));
       cutLine = c && c.line ? c.line : null;
       juice.stop(ms);
       cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
       cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
-      renderer.domElement.style.filter = motionOff ? '' : 'contrast(1.6) saturate(0.3)';
+      renderer.domElement.style.filter = motionOff ? '' : 'brightness(0.62) contrast(1.15) saturate(1.2)';
       clearTimeout(cutin.t);
       cutin.t = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove('on'); renderer.domElement.style.filter = ''; }, ms * (window.__sbHold || 1));
     }

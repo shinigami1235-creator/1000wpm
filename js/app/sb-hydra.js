@@ -574,7 +574,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
       // the wind-up: over the bot's left shoulder, Root coiling in the background and the blade drawn back past the bot
       hyLunge: { fov: 46, omega: 2.5, pose: (c, out) => {
         toBoss(c); H2.copy(st.root.pos);
-        const pick = sg => { out.pos.copy(c.bot).addScaledVector(D2, -3).addScaledVector(R2, sg * 10.5); out.pos.y = c.bot.y + 0.2; out.look.copy(c.bot).lerp(H2, 0.4); out.look.y += 0.6; };
+        // (1 Dec, critic: the bot was small and cut off at the frame's edge): closer, the look nearer the bot and raised so
+        // the bot and its raised blade sit whole in the frame, the bot about a third of its height, Root behind
+        const pick = sg => { out.pos.copy(c.bot).addScaledVector(D2, -2.6).addScaledVector(R2, sg * 7.8); out.pos.y = c.bot.y + 0.9; out.look.copy(c.bot).lerp(H2, 0.2); out.look.y = c.bot.y + 2.4; };
         pick(1); B2.copy(out.look).sub(out.pos); P2.set(-B2.z, 0, B2.x);   // the screen's right
         if (P2.dot(H2.clone().sub(out.pos)) > 0) pick(-1);
         out.pos.addScaledVector(D2, c.e * 0.5); } },
@@ -598,7 +600,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
       hySlide: { fov: 50, omega: 2, pose: (c, out) => {
         ct(P2); H2.copy(heads.root.g.position);
         // the look follows the falling part down, but only so far: further, it tipped the frame into the hull's back
-        out.look.copy(P2).lerp(H2, 0.42); out.look.y = Math.max(5.5, out.look.y - Math.min(2.6, c.e * 0.8));
+        // (1 Dec) the cut and the head both in the frame while it holds and slides, then the look follows the fall down
+        out.look.copy(P2).lerp(H2, 0.5); out.look.y = Math.max(5.5, out.look.y - Math.max(0, c.e - 1.4) * 1.3);
         // from the side away from the bot (it stands across the pit, in the frame behind the neck), inside the racks round
         // the pit (from x 18 out), a little lower than the cut so the water it falls into stays in the frame
         out.pos.set(P2.x - side * (17 - Math.min(1.5, c.e * 0.4)), P2.y + 1.2, out.look.z + 2.5); } },
@@ -776,12 +779,15 @@ SuperModels.hydra = function (THREE, K, ctx) {
     if (dead && deadT > 2.6 && !body.userData.boom) {
       body.userData.boom = true;
       core.getWorldPosition(v1);
-      K.fx.burst(v1, 220, '#ffffff', { speed: 26, g: 8, life: 1.4, size: 0.5 });
+      // in the finisher the blast is crisp (1 Dec 2026, "no white-outs"): a thin coloured ring standing up and a dim one on
+      // the water instead of the white dome that washed out half the frame, and a small flash
+      K.fx.burst(v1, fin ? 140 : 220, '#ffffff', { speed: 26, g: 8, life: 1.4, size: fin ? 0.4 : 0.5 });
       K.fx.burst(v1, 120, ctx.pal.a, { speed: 16, g: 6, life: 1.8, size: 0.6 });
-      K.fx.shock(v1, C('#ffffff'), 1, 30, 1.1, { flat: false, face: ctx.camPos });
-      K.fx.shock(v2.copy(v1).setY(0.1), fin ? C('#bfefff') : ctx.pal.a, 2, fin ? 26 : 40, fin ? 1.0 : 1.4);
-      K.fx.light(v1, '#ffffff', 80, 1.8, 60);
-      ctx.juice.shake(1); ctx.juice.stop(120); ctx.juice.flash(0.6);
+      if (fin) K.fx.shock(v1, C('#ff9a50', 0.7), 1, 16, 0.9, { flat: false, face: ctx.camPos, w: 0.6, k: 0.55 });
+      else K.fx.shock(v1, C('#ffffff'), 1, 30, 1.1, { flat: false, face: ctx.camPos });
+      K.fx.shock(v2.copy(v1).setY(0.1), fin ? C('#5fc8e8', 0.45) : ctx.pal.a, 2, fin ? 18 : 40, fin ? 1.0 : 1.4, fin ? { w: 0.6, k: 0.5 } : {});
+      K.fx.light(v1, '#ffffff', fin ? 45 : 80, 1.8, 60);
+      ctx.juice.shake(1); ctx.juice.stop(120); ctx.juice.flash(fin ? 0.2 : 0.6);
       ctx.shed(v1, 40, C('#ffffff'), 2.2, 1);
       ctx.sfx('boom');
     }
@@ -1004,10 +1010,15 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (C2) {
         // Gid: "make it still for a little bit, then a slow fall as it separates": still for half a second with the cut
         // glowing, then the upper part creeps down the slant, tipping, faster and faster, until it drops free and falls
+        // (1 Dec, critic: "the head never visibly comes off"): the moment the blade is through, the upper part jolts a short
+        // way forward down the slant, so the cut reads as a step in the neck through the held beat, then it slides on
+        const J0 = 0.32;
+        if (C2.hit && t >= C2.hit && C2.slideT < 0) C2.off.copy(C2.d).multiplyScalar(J0 * smooth((t - C2.hit) / 0.12));
         if (C2.slideT >= 0) {
           const e = t - C2.slideT - 0.55, SL = 1.35;
           if (e > 0 && !C2.grind) { C2.grind = true; ctx.sfx('neckSlide'); }
-          if (e > 0 && e < SL) { C2.off.copy(C2.d).multiplyScalar(1.6 * Math.pow(e, 2.3)); C2.tilt = 0.26 * e * e; }
+          if (e <= 0) C2.off.copy(C2.d).multiplyScalar(J0);
+          if (e > 0 && e < SL) { C2.off.copy(C2.d).multiplyScalar(J0 + 1.6 * Math.pow(e, 2.3)); C2.tilt = 0.26 * e * e; }
           else if (e >= SL) {
             if (!C2.fall) { C2.fall = true; C2.v.copy(C2.d).multiplyScalar(1.6 * 2.3 * Math.pow(SL, 1.3)); C2.tiltV = 0.52 * SL; }
             C2.v.y -= 15 * dt; C2.off.addScaledVector(C2.v, dt); C2.tiltV += 1.2 * dt; C2.tilt += C2.tiltV * dt;
