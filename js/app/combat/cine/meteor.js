@@ -62,7 +62,7 @@
             // the spot the beam lands on: a burning ring
             float cr = max(0.0, dot(vP, normalize(uCrackDir)));
             float crack = smoothstep(0.985, 1.0, cr) * (0.6 + 0.4 * n3(vP * 40.0 + uT));
-            c += vec3(1.0, 0.45, 0.1) * crack * uCrack * 3.0;
+            c += vec3(1.0, 0.12, 0.1) * crack * uCrack * 1.6;
             gl_FragColor = vec4(c, 1.0);
           }`, fog: false })));
       world.add(globe);
@@ -227,11 +227,11 @@
         fragmentShader: `uniform float uHeat, uH; varying vec3 vNw; varying vec3 vV; varying vec3 vNv; varying float vN3; varying float vWy;
           void main(){
             float lit = 0.3 + 0.55 * max(0.0, vNw.y) + 0.2 * max(0.0, dot(vNw, normalize(vec3(-0.4, 0.5, 0.75))));
-            vec3 smoke = mix(vec3(0.045, 0.036, 0.032), vec3(0.13, 0.1, 0.082), smoothstep(0.3, 0.8, vN3)) * lit;
+            vec3 smoke = mix(vec3(0.03, 0.026, 0.025), vec3(0.085, 0.07, 0.06), smoothstep(0.3, 0.8, vN3)) * lit;
             float under = smoothstep(0.25, -0.8, vNw.y), low = 1.0 - smoothstep(0.0, uH * 1.5, vWy);
             float folds = smoothstep(0.55, 0.8, vN3);
-            float hot = uHeat * (under * (0.45 + 0.55 * low) + 0.5 * low * folds);
-            vec3 c = smoke + vec3(0.9, 0.16, 0.04) * hot * 0.55 + vec3(1.0, 0.42, 0.08) * hot * folds * 0.9 + vec3(1.0, 0.8, 0.45) * pow(hot * folds, 3.0) * 0.6;
+            float hot = uHeat * (under * (0.15 + 0.85 * low) + 0.35 * low * low * folds);
+            vec3 c = smoke + vec3(0.85, 0.1, 0.03) * hot * 0.5 + vec3(1.0, 0.38, 0.06) * hot * folds * 0.8 + vec3(1.0, 0.8, 0.45) * pow(hot * folds, 3.0) * 0.6;
             float edge = pow(abs(dot(vNv, vV)), 0.65);
             gl_FragColor = vec4(c * (0.2 + 0.8 * edge), 1.0); }`, fog: false }));
       const CLOUD = S.at(B, -H * 0.45, 0, 0).setY(0);
@@ -313,23 +313,23 @@
       const muzzle = new V(), hotNow = new V(), cloudTop = new V();
       S.cam.shots([
         // the caster calls it: low and close in front of it, looking up past it at the sky; the boss far behind
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, cy - 0.1, 2.4 - u * 0.15); o.look.set(0, cy + 0.3 + 1.6 * ease(k(u, 0.45, 1)), -0.5 * ease(k(u, 0.45, 1))); o.fov = 42; } },
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, cy - 0.1, 2.4 - u * 0.15); o.look.set(0, cy + 0.3 + 0.7 * ease(k(u, 0.45, 1)), -0.3 * ease(k(u, 0.45, 1))); o.fov = 44; } },
         // out to the world: off the raid's point, pulling back as the globe turns under us
         { at: 1.5, len: 1.5, cut: 1, pose: (u, t, o) => { const d = RG + 8 + 72 * (easeIn(u) * 0.4 + ease(u) * 0.6); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d).addScaledVector(SIDE_S, 10 * ease(u)); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - ease(u))); o.fov = 44; } },
         // the satellite swings into position over the raid's point, the world huge below it
-        { at: 3.0, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 9 - u).addScaledVector(SIDE_S, -22 + 4 * u).addScaledVector(TZ, 13); o.look.copy(sat.position).lerp(P_HOT, 0.25); o.fov = 46; } },
+        { at: 3.0, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 6 - u).addScaledVector(SIDE_S, -15 + 3 * u).addScaledVector(TZ, 9); o.look.copy(sat.position).lerp(P_HOT, 0.25); o.fov = 46; } },
         // the charge: side-on to the barrel, all six rings in frame, lighting one after another
         { at: 5.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(AX, 6.5 + 1.2 * u).addScaledVector(PERP, 11 - 1.5 * u).addScaledVector(TZ, 2.5); o.look.copy(SAT).addScaledVector(AX, 7.5 + 0.8 * u); o.fov = 42; } },
         // the set: a thin red line from the sky onto the boss; the squad looks up at it, the caster doesn't mind
         { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.6, H * 0.1, -D * 0.3 + u); o.look.lerpVectors(C, F.core, 0.62); o.look.y = H * 0.42; o.fov = 54; } },
         // it fires: side-on in orbit, the whole beam from the muzzle down to the world
-        { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(MID).addScaledVector(PERP, 40).addScaledVector(HOT_DIR, 4).addScaledVector(AX, -4); o.look.copy(MID); o.fov = 50; } },
+        { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(MID).addScaledVector(PERP, 27).addScaledVector(HOT_DIR, 3).addScaledVector(AX, -6); o.look.copy(MID); o.fov = 50; } },
         // it comes down through the sky onto the boss: wide and low
         { at: 8.4, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.85, H * 0.1, H * 0.25 + u); o.look.set(0, H * 0.5, -D * 0.8); o.fov = 58; } },
         // the squad in their shields, from behind, the beam beyond them
         { at: 9.2, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.set(-2.2, cy + 0.9, 9.0 - u * 0.5); o.look.set(-2.2, cy + 3.0, -8); o.fov = 54; } },
         // the boss pinned under it, close and low
-        { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.5, H * 0.08, -D + H * 0.62); o.look.set(0, H * 0.55, -D); o.fov = 50; } },
+        { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.8, H * 0.12, -D + H * 0.9); o.look.set(0, H * 0.5, -D); o.fov = 48; } },
         // the beam cuts and it goes up: the cloud rises behind the boss, wide
         { at: 10.5, len: 2.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95 - u * 1.5, H * 0.22, H * 0.55); o.look.set(0, H * (0.6 + 0.55 * ease(u)), -D * 0.95); o.fov = 56; } },
         // the caster in front, content; the cloud behind it
@@ -381,7 +381,7 @@
         const sb = inSpace && fire ? 1 : 0;
         v2.lerpVectors(muzzle, hotNow, ease(k(t, 7.85, 8.1)));
         setBeam(spaceCore, muzzle, v2, 0.28, sb * 1.0, t); setBeam(spaceHalo, muzzle, v2, 0.85, sb * 0.8, t);
-        if (sb && dt > 0 && t > 8.1) for (let i = 0; i < 4; i++) kit.spawn('glow', hotNow, v1.randomDirection().multiplyScalar(6).addScaledVector(HOT_DIR, 4), Math.random() < 0.4 ? HOT : RED, 0.5, 0.4, { drag: 1 });
+        if (sb && dt > 0 && t > 8.1) for (let i = 0; i < 3; i++) kit.spawn('glow', hotNow, v1.randomDirection().multiplyScalar(5).addScaledVector(HOT_DIR, 3), Math.random() < 0.3 ? HOT : RED, 0.25, 0.35, { drag: 1 });
 
         // ---------- the raid: the sky goes dark red, the targeting line, the beam ----------
         const dark = k(t, 6.2, 7.0) * (1 - k(t, 12.5, 15.0));
@@ -394,7 +394,7 @@
         if (S.grade) {
           const G = S.grade;
           G.uDark.value = 0.3 * dark;
-          G.uTint.value.set(t < DET ? '#ff5a64' : '#ffa060'); G.uTintK.value = 0.18 * burn + (t > DET ? 0.2 * (1 - k(t, DET, 14)) : 0);
+          G.uTint.value.set(t < DET ? '#ff5a64' : '#ffa060'); G.uTintK.value = 0.12 * burn + (t > DET ? 0.1 * (1 - k(t, DET, 14)) : 0);
           G.uVig.value = 0.4 + 0.3 * dark;
         }
         if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.012, 0.003, 0.005), 0.08 * dark);
@@ -474,7 +474,7 @@
         });
         if (!shieldsUp && t > LAND) { shieldsUp = true; DOMES.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15)); }
         DOMES.forEach((c, j) => {
-          const up = ease(k(t, LAND + j * 0.1, LAND + 0.15 + j * 0.1)) * (1 - k(t, 13.6, 14.4));
+          const up = ease(k(t, LAND + j * 0.1, LAND + 0.15 + j * 0.1)) * (1 - k(t, 12.6, 13.2));
           const hit = (t > DET ? Math.max(0, 1 - (t - DET) / 0.7) : 0) + burn * 0.25;
           kit.dome(j, v1.copy(c).setY(0.05), DOME_R[j], SHIELD, up * (0.8 + 0.2 * Math.sin(t * 5 + j)) * (S.calm ? 1 : 1 - 0.3 * hit * Math.random()), hit);
         });
