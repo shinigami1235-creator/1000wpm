@@ -72,3 +72,11 @@ Use the fixed set for all the ground shots. Stills board first, after Doom.
 - The cloud reads as a mushroom but looks like beige clay: darker smoke, glow only underneath and in the folds, dark edges, a smaller skirt.
 - 14.2: the caster is lost; the camera ends up near the cloud.
 - (Coordinator, 10:15) The satellite is too plain next to the references: make it an armoured, panelled hull with greebles, a long barrel with a pronged or spiked muzzle, and separate glowing blue rings spaced along the barrel (not a coil) that light one after another. Keep the panels.
+
+## Status 11:05 (c869f28): boards doom_r5 and satellite_r3 in /mnt/user-data/outputs/cine100/
+Fixed on the way: S.lift (a bot's body hovers about 2 units above its group origin; marks now place the body), bot screens show our own canvas during a cutscene (the bot's blink redraw wiped the faces), the shot camera is applied before the special's update (bots were turning to the game's camera), and the BotKit body's heading is held (emote spins and flips showed the caster's back).
+Open:
+- Satellite 14.2: the caster is too small in the end shot, and a bot's pink heart emote clutters the right side (hide emote hearts and sprites in the actors' groups each frame).
+- Satellite 7.1: the boss fills the frame and the targeting line hardly shows; pull back so the line runs from the sky down onto the boss.
+- Doom 17.2: the spit still reads small; Doom 6.2 shows the boss from its side.
+- Not yet: recording (waiting for the coordinator's go), Ice Age, Zero Day, Fork Bomb on the staged-set approach, and checks in the Superboss and Boss Rush scenes (allies are empty there, so the bystander beats have no bots).
