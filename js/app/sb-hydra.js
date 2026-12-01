@@ -550,7 +550,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       hyOpen: { fov: 46, omega: 2.5, pose: (c, out) => { toBoss(c); out.pos.copy(c.bot).addScaledVector(D2, -9).addScaledVector(R2, side * 3.5); out.pos.y = c.bot.y + 2.2; out.look.copy(st[far].pos).lerp(c.focus, 0.5); } },
       // the blast, side on to the beam from the front of the arena: the bot at one edge of the frame, the far head at the
       // other, the beam a line across between them (seen along its length it was a white-out). It drifts in on the head
-      hyBlast: { fov: 40, omega: 3, pose: (c, out) => {
+      hyBlast: { fov: 46, omega: 3, pose: (c, out) => {
         // side on to the beam from the front of the arena, picked once (v4b: from the other side the camera sat inside the
         // hull's coils and hid the head). Close enough that the head reads large, the bot at the frame's edge, the look
         // nearer the head so its knock-off is the middle of the shot
@@ -558,7 +558,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         if (!fin.blastCam) {
           H2.copy(st[far].pos); const L = Math.max(8, H2.distanceTo(c.bot));
           D2.copy(H2).sub(c.bot).setY(0).normalize(); R2.set(-D2.z, 0, D2.x); if (R2.z < 0) R2.negate();
-          fin.blastCam = { R: R2.clone(), L, mid: c.bot.clone().lerp(H2, 0.55) };
+          fin.blastCam = { R: R2.clone(), L, mid: c.bot.clone().lerp(H2, 0.85) };
         }
         const B = fin.blastCam, k = Math.min(1, c.e * 0.25);
         out.look.copy(B.mid); out.look.y = Math.max(c.bot.y, P2.y - 0.6);
@@ -586,8 +586,10 @@ SuperModels.hydra = function (THREE, K, ctx) {
         const reach = 7.3;
         // (behind the bot at its height, the bot hid the neck: now up and out to its right, the bot low on the left, the neck
         // and Root's open jaws on the right)
-        out.pos.copy(K2.P).addScaledVector(K2.a, -(reach + 9 - Math.min(0.8, c.e * 0.5))).addScaledVector(K2.right, 11); out.pos.y = K2.P.y + 3.2;
-        out.look.copy(K2.P).addScaledVector(K2.a, -2.5); out.look.y = K2.P.y + 0.6; } },
+        // (1 Dec 18:06: from above, Root's lunging head hung right over the bot and hid it) low and out to the bot's right,
+        // looking up: the bot and its blade low in the frame, Root's open jaws above it, the neck on the right
+        out.pos.copy(K2.P).addScaledVector(K2.a, -(reach + 3.5 - Math.min(0.8, c.e * 0.5))).addScaledVector(K2.right, 14); out.pos.y = K2.P.y - 3.2;
+        out.look.copy(K2.P).addScaledVector(K2.a, -4); out.look.y = K2.P.y + 0.4; } },
       // the bot lands behind the Hydra (stage 2: the old shot sat beside a broken pillar that filled half the frame). Low,
       // out past the landing spot on a bearing picked once (pickBehind) so no rack or pillar stands in the view and the bot
       // sits left of the middle, clear of the stream overlays, looking up past it at the cut neck: the bot flies in toward
