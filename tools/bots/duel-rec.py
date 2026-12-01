@@ -10,7 +10,7 @@ import argparse, base64, json, os, shutil, subprocess, time, wave
 from playwright.sync_api import sync_playwright
 ap = argparse.ArgumentParser(); ap.add_argument('out'); ap.add_argument('--port', default='8800'); ap.add_argument('--slow', type=float, default=0.12)
 ap.add_argument('--seed', type=int, default=7); ap.add_argument('--max', type=float, default=260, help='game seconds at most')
-ap.add_argument('--size', default='1280x720')
+ap.add_argument('--size', default='1280x720'); ap.add_argument('--hp', type=int, default=0, help='round HP for both sides (a shorter duel), 0 keeps the game\'s')
 a = ap.parse_args(); S = a.slow; W, H = map(int, a.size.split('x')); SR = 32000
 INIT = """(() => { const S = %s, p0 = performance.now(), d0 = Date.now(), pn = performance.now.bind(performance), dn = Date.now;
   performance.now = () => p0 + (pn() - p0) * S; Date.now = () => d0 + (dn() - d0) * S;
@@ -19,7 +19,7 @@ INIT = """(() => { const S = %s, p0 = performance.now(), d0 = Date.now(), pn = p
   window.requestAnimationFrame = cb => raf(() => cb(performance.now()));
   let s = %d >>> 0; Math.random = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   try { localStorage.setItem('wpm-skip-intro','1'); localStorage.setItem('wpm-fell-in','1'); localStorage.setItem('wpm-boss-trained','1'); localStorage.setItem('buddy-met','1'); localStorage.setItem('wpm-sound','1'); } catch (e) {}
-  window.__fullQuality = true;
+  window.__fullQuality = true;%s
   // one offline context on the game clock for every sound
   const T0 = performance.now();
   class Warp extends OfflineAudioContext {
@@ -31,7 +31,7 @@ INIT = """(() => { const S = %s, p0 = performance.now(), d0 = Date.now(), pn = p
   const make = function () { return ctx || (ctx = new Warp(2, Math.ceil(%d * %s), %d)); };
   window.AudioContext = window.webkitAudioContext = make;
   window.__warp = { T0, ctx: () => ctx };
-})();""" % (S, a.seed, SR, a.max, SR)
+})();""" % (S, a.seed, (' window.__netTest = { hp: %d };' % a.hp) if a.hp else '', SR, a.max, SR)
 FLASH = """() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:48px;height:48px;background:#ff00ff;z-index:99999';
   document.body.appendChild(d); const t = performance.now(); setTimeout(() => d.remove(), 500); return t; }"""
 RENDER = """async () => { const c = window.__warp.ctx(); if (!c) return null; const b = await OfflineAudioContext.prototype.startRendering.call(c);
