@@ -98,7 +98,7 @@
         fragmentShader: `uniform vec3 uC; uniform float uK, uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
           float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
           void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 2.2); float e = smoothstep(0.08, 0.0, hex(vec2(atan(vP.z, vP.x) * 3.0, vP.y * 3.2)));
-            gl_FragColor = vec4(uC * (0.06 + fr * 0.95 + e * 0.35) * uK, 1.0); }`,
+            gl_FragColor = vec4(uC * (0.03 + fr * 0.95 + e * 0.18 * fr + e * 0.06) * uK, 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
       const bubGeo = mk(new THREE.SphereGeometry(1, 32, 16));
       const bubs = SHIELDS.map(c => { const m = new THREE.Mesh(bubGeo, bubMat(c)); m.visible = false; m.renderOrder = 8; root.add(m); return m; });
@@ -114,6 +114,7 @@
       const bossS = bg ? bg.scale.clone() : new V(1, 1, 1);
       // the boss faces down the set toward the bots (+z)
       const yaw0 = bossR ? bossR.y - Math.atan2(F.dir.x, F.dir.z) : 0;
+      const liftC = S.lift(cg), liftA = allies.map(a => S.lift(a.group));
       S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
       F.C.copy(C);   // (the debug read-out of where the caster is on screen)
       if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.setRGB(0.004, 0.006, 0.008);
@@ -132,12 +133,12 @@
         // the bystanders look at each other, then straight at us, worried; the caster between them, pleased
         { at: 2.3, len: 2.7, cut: 1, pose: (u, t, o) => { o.pos.set(-1.4, cy + 0.5, 9.2 - u * 0.6); o.look.set(-1.7, cy + 0.6, 0); o.fov = 50; } },
         // the boss sees the dot grow: low and off to its side, its head and the dot in one frame
-        { at: 5.0, len: 2.3, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.55, H * 0.16, -D + H * 0.62); o.look.lerpVectors(CORE, HOLE, 0.48 + 0.05 * u); o.fov = 52; } },
+        { at: 5.0, len: 2.3, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.75, H * 0.1, -D + H * 0.55); o.look.lerpVectors(CORE, HOLE, 0.42 + 0.05 * u); o.fov = 56; } },
         // wide: the hole opens over the set and the pull starts
         { at: 7.3, len: 3.2, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.8, H * 0.32, H * 0.7 - u * 1.5); o.look.set(H * 0.2, H * 0.55, -D * 0.75); o.fov = 58; } },
         // quick cuts: each bot throws up its bubble and skids back toward the hole
-        { at: 10.5, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(AM[0]).add(v1.set(-1.3, 0.5, 4.6)); o.look.copy(AM[0]).add(v1.set(0, 0.2, -1.2 * u)); o.fov = 40; } },
-        { at: 11.15, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(AM[1]).add(v1.set(1.3, 0.5, 4.6)); o.look.copy(AM[1]).add(v1.set(0, 0.2, -1.2 * u)); o.fov = 40; } },
+        { at: 10.5, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(AM[0]).add(v1.set(-1.6, 0.6, 7.0)); o.look.copy(AM[0]).add(v1.set(0, 0.2, -1.2 * u)); o.fov = 40; } },
+        { at: 11.15, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(AM[1]).add(v1.set(1.6, 0.6, 7.0)); o.look.copy(AM[1]).add(v1.set(0, 0.2, -1.2 * u)); o.fov = 40; } },
         { at: 11.8, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(-1.5, cy + 1.2, 11.5); o.look.set(-1.8, cy + 1.0 + u, -1.5); o.fov = 54; } },
         // the boss dragged up and drained, the bubbles flying in past it
         { at: 12.5, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.95, H * 0.12, H * 0.35); o.look.lerpVectors(CORE, HOLE, 0.35 + 0.25 * u); o.fov = 56; } },
@@ -235,7 +236,7 @@
 
         // ---------- the caster: content, unbothered ----------
         if (cg) {
-          cg.position.copy(C); cg.position.y += Math.sin(t * 1.6) * 0.04;
+          cg.position.copy(C); cg.position.y += Math.sin(t * 1.6) * 0.04 - liftC;
           if (caster.place) caster.place(cg.position);
           // shot 0 it faces the boss; from 1.0 it turns to us and stays turned (but watches the hole in the wides)
           if (t < 1.0) S.face(cg, BM, 1);
@@ -251,9 +252,9 @@
         allies.forEach((a, i) => {
           if (i > 2) return;
           const st = botAt(i, t, pull, v1);
-          a.place(v1);
+          a.place(v3.copy(v1).setY(v1.y - liftA[i]));
           if (a.group) {
-            a.group.position.copy(v1); a.group.visible = st.vis;
+            a.group.position.copy(v3); a.group.visible = st.vis;
             const other = i === 0 ? AM[1] : AM[0];
             if (t < 2.3) S.face(a.group, v2.set(0, cy, -D), 1);
             else if (t < 5.0) {

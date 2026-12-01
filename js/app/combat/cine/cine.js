@@ -310,6 +310,9 @@ window.Cine = (() => {
       const walk = node => { for (const o of node.children) { if (K.has(o) || o.isLight || o.isCamera || o.name === 'cine') continue; if (holds(o)) walk(o); else { S.hold(o); offSet.push(o); o.visible = false; } } };
       walk(raw.scene);
     };
+    // how far a group's visible body sits above its origin (a bot's model hovers well above where it stands), so a
+    // mark can place the body itself; measured once, from its meshes only
+    S.lift = g => { if (!g) return 0; const b = new THREE.Box3(), bb = new THREE.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(bb); } }); return b.isEmpty() ? 0 : (b.min.y + b.max.y) / 2 - g.position.y; };
     let special = null;
     try { special = def.run(ctx, S); } catch (e) { console.error(e); }
     let done = false, resolveP;

@@ -274,6 +274,7 @@
       if (bg) S.hold(bg);
       const bossP = new V().copy(B), bossR = bg ? bg.rotation.clone() : null;
       const yaw0 = bossR ? bossR.y - yawDir : 0;
+      const liftC = S.lift(cg), liftA = allies.map(a => S.lift(a.group));
       S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
       if (ctx.scene.fog && ctx.scene.fog.isFog) { ctx.scene.fog.near = 80; ctx.scene.fog.far = 220; }
       // the set's floor: the arena's grid, crisp, fading out into the dark, with a ring of wire pillars far off
@@ -445,7 +446,7 @@
 
         // ---------- the caster: on its mark, calls it down, faces us when the camera is on it ----------
         if (cg) {
-          cg.position.copy(C); cg.position.y += Math.sin(t * 1.4) * 0.05;
+          cg.position.copy(C); cg.position.y += Math.sin(t * 1.4) * 0.05 - liftC;
           if (caster.place) caster.place(cg.position);
           if (shot === 0 || shot === 10) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
           else S.face(cg, F.core);
@@ -466,7 +467,7 @@
           v3.lerp(v1.copy(DOMES[DOME_OF[i]]).setY(v3.y), 0.25 * ease(hud));
           if (t > DET) v3.z += 0.5 * Math.sin(k(t, DET, DET + 0.8) * Math.PI);
           v3.y += (burn > 0.1 ? Math.sin(t * 30 + i) * 0.03 : 0);
-          a.place(v3);
+          v3.y -= liftA[i]; a.place(v3);
           const b = S.botOf(a);
           if (b) S.faceOf(b, t < 6.7 ? 'confused' : 'scared');
           if (a.group) { a.group.position.copy(v3); S.face(a.group, F.core); a.group.rotation.x = t < LAND ? -0.3 * hud : 0.15 * k(t, LAND, LAND + 0.3); }
