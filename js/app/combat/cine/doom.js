@@ -266,13 +266,13 @@
           S.shake(0.25 + 0.6 * e);
         } else if (buildF && t >= BOOM) { buildF.hold = buildH.hold = false; buildF.m.visible = buildH.m.visible = false; buildF = null; }
         // the birth: red light and dark motes gathering into it from round the caster
-        if (t > 1.0 && t < 2.4 && dt > 0) for (let i = 0; i < 5; i++) {
+        if (t > 1.0 && t < 2.4 && dt > 0) for (let i = 0; i < 3; i++) {
           v2.randomDirection().multiplyScalar(1.6 + Math.random() * 1.4); v1.copy(HOLE).add(v2);
-          if (i % 2) kit.spawn('glow', v1, v2.multiplyScalar(-2.6), Math.random() < 0.3 ? HOT : RED, 0.05 + Math.random() * 0.06, 0.38, { a: 0.9 });
-          else kit.line(v1, v2.multiplyScalar(-3.2), '#ff5a64', 0.06, 0.02, 0.3, { a: 0.8 });
+          if (i % 2) kit.spawn('glow', v1, v2.multiplyScalar(-1.6), Math.random() < 0.3 ? HOT : RED, 0.07 + Math.random() * 0.06, 0.6, { a: 0.8, fadeIn: 0.15 });
+          else kit.line(v1, v2.multiplyScalar(-1.9), '#ff5a64', 0.1, 0.03, 0.55, { a: 0.6 });
         }
         // a thin red trail behind it as it rises
-        if (t > 2.5 && t < 5.9 && dt > 0 && Math.random() < 0.6) kit.line(v1.copy(HOLE).add(v2.randomDirection().multiplyScalar(r * 0.8)), v2.set(0, -6, 0), RED, 0.12, Math.max(0.02, r * 0.12), 0.35, { a: 0.6 });
+        if (t > 2.5 && t < 5.9 && dt > 0 && Math.random() < 0.5) { holeAt(t - 0.12, v3); kit.spawn('glow', v1.copy(v3).add(v2.randomDirection().multiplyScalar(r * 0.4)), v2.set(0, -0.6, 0), RED, Math.max(0.12, r * 0.5), 0.9, { a: 0.5, fadeIn: 0.25 }); }
 
         // the sky and the grade go red as it opens (crisp: a small glow, a light tint)
         const red = k(t, 6.0, 8.6) * (1 - k(t, BOOM, LAND + 1.5));
@@ -334,7 +334,7 @@
             // at each other, then a snap round to look straight at us
             if (t < 4.5) S.face(a.group, other, 1);
             else S.face(a.group, v2.set(camPos.x, cy, camPos.z), ease(k(t, 4.5, 4.72)));
-            a.group.rotation.z = Math.sin(t * 17 + i) * 0.04 * k(t, 4.7, 4.9);
+            a.group.rotation.z = Math.sin(t * 9 + i) * 0.04 * k(t, 4.7, 4.9);
             a.group.rotation.x = t > 4.7 ? -0.12 : 0;
           } else if (t < SHIELD_AT[i]) S.face(a.group, HOLE, 1);
           else S.face(a.group, v2.set(camPos.x, cy, camPos.z), 1);

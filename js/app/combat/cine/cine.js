@@ -313,8 +313,8 @@ window.Cine = (() => {
     for (const u of [raw.caster, ...(raw.allies || [])]) if (u && u.group) u.group.traverse(o => { if (o.isPoints && o.visible) { S.hold(o); o.visible = false; } });
     // a bot's emotes turn its body inside its group (a spin, a flip, a dance) and would show its back to a shot that
     // turned it to face the camera: during the cutscene its body keeps its heading and only small tilts
-    const bodies = [], actorGroups = [raw.caster, ...(raw.allies || [])].map(u => u && u.group).filter(Boolean);
-    for (const u of [raw.caster, ...(raw.allies || [])]) { const bot = u && u.bot ? (u.bot.bot || u.bot) : null, b = bot && bot.body; if (b && b.isObject3D) { S.hold(b); bodies.push(b); } }
+    const exhausts = [], bodies = [], actorGroups = [raw.caster, ...(raw.allies || [])].map(u => u && u.group).filter(Boolean);
+    for (const u of [raw.caster, ...(raw.allies || [])]) { const bot = u && u.bot ? (u.bot.bot || u.bot) : null, b = bot && bot.body; if (b && b.isObject3D) { S.hold(b); bodies.push(b); } const ex = bot && bot.parts && bot.parts.exhaust; if (ex) { S.hold(ex); exhausts.push(bot.parts); } }
     S.col = new THREE.Color();   // a scratch colour (a Vector3 in Color.lerp gives NaN, which blacked out Ice Age's fog)
     S.botOf = u => (u && u.bot ? (u.bot.bot || u.bot) : null);
     // the scene's own lights, tinted and dimmed or brightened (no light is added: a new light would recompile
@@ -377,6 +377,8 @@ window.Cine = (() => {
       st.hudRefresh();
       // a bot's own particles and sprites (trails, emote hearts) keep spawning during the cutscene: put them away each frame
       for (const g of actorGroups) g.traverse(o => { if ((o.isPoints || o.isSprite) && o.visible) { S.hold(o); o.visible = false; } });
+      // a bot's exhaust flame flickers at 6 Hz in the game; in a cutscene it holds a steady length
+      for (const ps of exhausts) { ps.exhaust.scale.set(1, 0.95, 1); if (ps.exMat) ps.exMat.opacity = 0.36; }
       for (const b of bodies) b.rotation.set(clamp(b.rotation.x, -0.3, 0.3), 0, clamp(b.rotation.z, -0.3, 0.3));
       if (kit) kit.flush();
       if (grade) {
