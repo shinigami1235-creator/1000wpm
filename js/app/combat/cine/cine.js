@@ -88,6 +88,7 @@ window.Cine = (() => {
       if (amp > 1e-4) { camera.translateX(Math.sin(shakeT * 37) * amp + Math.sin(shakeT * 61) * amp * 0.4); camera.translateY(Math.sin(shakeT * 43 + 1) * amp * 0.8); }
       if (p.roll) camera.rotateZ(p.roll);
       if (Math.abs(camera.fov - p.fov) > 0.001) { camera.fov = p.fov; camera.updateProjectionMatrix(); }
+      camera.updateMatrixWorld();   // so what the special projects this frame (HUD callouts, the lens) uses this pose
     }
     return {
       shots, update, apply, now: p, index: () => cur,
