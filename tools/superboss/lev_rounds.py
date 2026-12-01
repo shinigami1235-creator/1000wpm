@@ -27,11 +27,12 @@ with sync_playwright() as pw:
     page = ctx.new_page(); errs = []; page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(f'http://127.0.0.1:{a.port}/index.html#/superboss/stream/leviathan/typemaster')
     page.wait_for_function('window._sb && _sb.model() && _sb.model().body', timeout=300000)
-    page.add_style_tag(content='.buddy { display: none !important; } .sb-result { display: none !important; }')
+    page.add_style_tag(content='.buddy { display: none !important; }' + ('' if os.environ.get('CARD') else ' .sb-result { display: none !important; }'))
     J = page.evaluate
     J("_sb.streamer(true); _sb.start()")
     if a.mode == 'fin':
         time.sleep(5); J('_sb.bot(160)'); time.sleep(4); J('_sb.bot(0)')
+        if os.environ.get('CARD'): J('window.__sbFinCap = 1e9')   # stepped capture runs slower than real time: the card waits for the finisher
         J('_sb.finish(60000)')
         if os.environ.get('STAG'):
             for k, w in enumerate([0.8, 3.5, 7]): time.sleep(w if k == 0 else w - [0.8, 3.5, 7][k - 1]); page.screenshot(path=f'{a.out}/s0{k + 1}_stagger.png'); print('stagger', k, J('_sb.arena().scene.cameraAt().shot'), flush=True)
@@ -45,6 +46,13 @@ with sync_playwright() as pw:
                 if not f or f['t'] >= at: break
                 J("_sb.arena().scene.step(Math.min(0.1, %f - _sb.arena().scene.finisher().t + 0.001), 15)" % at)
             page.screenshot(path=f'{a.out}/{name}.png'); print(name, round(J("_sb.arena().scene.finisher().t"), 2), flush=True)
+        if os.environ.get('CARD'):
+            # CARD=1: on past the finisher and the celebration until the summary card is up, then the camera's glide
+            for _ in range(600):
+                if J("!document.querySelector('.sb-result').hidden"): break
+                J("_sb.arena().scene.step(0.1, 15)"); time.sleep(0.02)
+            for _ in range(20): J("_sb.arena().scene.step(0.1, 15)")
+            time.sleep(1.2); page.screenshot(path=f'{a.out}/z_card.png'); print('card', J("!document.querySelector('.sb-result').hidden"), flush=True)
     elif a.mode == 'swim':
         time.sleep(4); J("_sb.phase(2)"); time.sleep(3); J("_sb.hold(true); _sb.pause(true)")
         for k in range(6):

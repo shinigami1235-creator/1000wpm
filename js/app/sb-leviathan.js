@@ -234,6 +234,24 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const column = new THREE.Mesh(G.own(new THREE.CylinderGeometry(1.0, 1.6, 1, 32, 1, true).translate(0, 0.5, 0)), sprayMat); column.visible = false; column.renderOrder = 5; group.add(column);
   const crownMat = sprayMat.clone(); K.own(crownMat);
   const crown = new THREE.Mesh(G.own(new THREE.CylinderGeometry(3.2, 1.6, 1, 32, 1, true).translate(0, 0.5, 0)), crownMat); crown.visible = false; crown.renderOrder = 5; group.add(crown);
+  // the finisher's light pillars (Gid, 1 Dec 2026): a thin beam of white light rises out of each segment the blade has cut,
+  // a hot white core and a faint cool edge (bright only where the beam faces the camera, so it reads as a line, not a fog)
+  const pilGeo = G.own(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, 0.5, 0));
+  const pilA = new Float32Array(28);
+  pilGeo.setAttribute('aK', new THREE.InstancedBufferAttribute(pilA, 1).setUsage(THREE.DynamicDrawUsage));
+  const pilMat = K.own(new THREE.ShaderMaterial({
+    vertexShader: `attribute float aK; varying float vK; varying float vY; varying float vF;
+      void main(){ vK = aK; vY = uv.y; mat4 m = modelMatrix * instanceMatrix; vec4 wp = m * vec4(position, 1.0);
+        vec3 n = normalize(mat3(m) * normal); vF = abs(dot(n, normalize(cameraPosition - wp.xyz)));
+        gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `varying float vK; varying float vY; varying float vF;
+      void main(){ float core = pow(vF, 7.0), edge = pow(vF, 1.6) * 0.22;
+        float v = smoothstep(0.0, 0.05, vY) * pow(1.0 - vY, 1.4);
+        vec3 c = vec3(1.0) * core * 1.15 + vec3(0.55, 0.8, 1.0) * edge;
+        gl_FragColor = vec4(c * v * vK, 1.0); }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  const pillars = new THREE.InstancedMesh(pilGeo, pilMat, 28); pillars.frustumCulled = false; pillars.renderOrder = 6; pillars.count = 0; pillars.visible = false; pillars.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(pillars);
   const boilMat = K.own(new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: C('#9fe8ff') }, uHot: { value: C('#ff4d5e') } },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -957,6 +975,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // as one heavy creature with no rope to flail. Times are on the scene clock; slow motion stretches them.
   const FT = { lunge: 1.4, miss: 1.8, swipe: 2.3, counter: 2.95, knock: 3.25, summon: 3.6, jump: 4.35, dash: 4.9, stab: 5.7, impact: 6.15, run: 6.55, flip: 8.2, apex: 8.5, land: 9.3, flick: 9.75, chain: 10.5, kill: 12.4, len: 14.4 };
   const CORE = 13, finGone = new Uint8Array(SEG);
+  // when the blade cut each segment, when its pillar starts to rise, when its segment blew (finisher seconds)
+  const finCut = new Float32Array(SEG).fill(-1), finRise = new Float32Array(SEG).fill(-1), finGoneAt = new Float32Array(SEG).fill(-1);
   const segTop = (i, out, up = 1.6) => out.copy(q[i]).setY(q[i].y + (segR[i] || 2) + up);
   const LAY = {
     // (Gid: "a weird tail action") the rear-up's body curls round to the right with its tail where the lie's tail lies, so
@@ -969,7 +989,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const O = new V(clamp(B0.x, -3, 3), 0, B0.z);
     const W = (a, out = new V()) => out.set(O.x + a[0], a[1], O.z + a[2]);
     fin = { t0: null, O, B0: B0.clone(), W, e: -1, heat: 0.3, thrash: 0, headGone: false, chainI: SEG, killed: false };
-    finGone.fill(0);
+    finGone.fill(0); finCut.fill(-1); finRise.fill(-1); finGoneAt.fill(-1);
     // where the body starts: the weakened pose as it is now, sampled down its length
     fin.stag = { head: headPos.clone(), look: headPos.clone().addScaledVector(hFwd, 10), spine: [2, 5, 8, 11, 14, 17, 20, 23, 26].map(i => q[i].clone()), gap: 2.4 };
     const lay = L => ({ head: W(L.head), look: L.look ? W(L.look) : B0.clone(), spine: L.spine.map(a => W(a)), gap: L.gap });
@@ -1073,10 +1093,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     let runI = CORE;
     if (e > FT.run && ctx.bot && ctx.bot.at) { ctx.bot.at(v4); let bi = CORE, bd = 1e9; for (let i = CORE; i < SEG; i++) { const d = v4.distanceTo(q[i]); if (d < bd) { bd = d; bi = i; } } F.runMax = Math.max(F.runMax || CORE, bi); runI = F.runMax; }
     if (e > FT.flip) runI = SEG - 1;
+    // (Gid) the cut glows white, lit the moment the blade passes through each segment; each cut segment's pillar of light
+    // rises a little after, one after another along the run
+    if (e > FT.impact) for (let i = CORE; i <= runI; i++) if (finCut[i] < 0) { finCut[i] = Math.max(e, FT.impact); finRise[i] = Math.max(finCut[i] + 0.35, i > CORE ? finRise[i - 1] + 0.14 : 0); }
     const segC = i => {
-      if (e > FT.impact && i >= CORE - 0.5 && i <= runI) { const w = 1.4 + 0.25 * Math.sin(t * 9 - i * 0.8); return hotC.set('#3ee6ff').multiplyScalar(w); }
-      if (e > FT.impact && e < FT.chain) return hotC.copy(ctx.pal.a).multiplyScalar(0.18);
       if (e > FT.chain && !finGone[i] && i > F.chainI - 4) return orC.set('#ff8a3d').multiplyScalar(1.6 + Math.sin(t * 30 + i));
+      if (finCut[i] >= 0) { const w = 1.15 + 1.1 * Math.exp(-(e - finCut[i]) * 6); return hotC.setRGB(w, w * 1.03, w * 1.08); }
+      if (e > FT.impact && e < FT.chain) return hotC.copy(ctx.pal.a).multiplyScalar(0.18);
       return null;
     };
     return { head: L.head, look: L.look, spine: L.spine, gap: L.gap, jaw, eye: Math.min(eye, 2.2), lure: Math.min(lure, 1.6), throat: Math.min(throat, 1.4), roll, heat: e > FT.chain ? 0.7 : e > FT.impact ? 0.12 : 0.3, segC };
@@ -1105,15 +1128,33 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       sfx('levFlick');
     }
   }
+  // the pillars: each grows up out of its cut segment over half a second and stays lit; when its segment blows it flares
+  // wide and bright for a moment and goes with it
+  function finPillars(e, t) {
+    let n = 0;
+    for (let i = CORE; i < SEG; i++) {
+      if (finRise[i] < 0 || e < finRise[i]) continue;
+      const g = smooth((e - finRise[i]) / 0.5), u = finGoneAt[i] >= 0 ? e - finGoneAt[i] : -1;
+      if (u > 0.3 || (fin.headGone && u < 0)) continue;
+      const fl = u >= 0 ? Math.exp(-u * 14) : 0;   // short: the chain blows several segments at once, so the flares must not stack into a wash
+      const k = (0.85 + 0.08 * Math.sin(t * 7 + i * 1.7)) * (u >= 0 ? (1 + 0.9 * fl) * (1 - u / 0.3) : 1) * Math.min(1, g * 3);
+      const r = 0.2 * (1 + 0.5 * fl), h = (13 + 2.5 * Math.sin(i * 2.3)) * g;
+      segTop(i, tmpO.position, -0.5); tmpO.quaternion.identity(); tmpO.scale.set(r, Math.max(0.01, h), r); tmpO.updateMatrix();
+      pillars.setMatrixAt(n, tmpO.matrix); pilA[n] = k; n++;
+    }
+    pillars.count = n; pillars.visible = n > 0;
+    if (n) { pillars.instanceMatrix.needsUpdate = true; pilGeo.attributes.aK.needsUpdate = true; }
+  }
   // the finisher's frame effects: sparks along the open wound, the chain of blasts, the head going last
   function finFX(e, t, dt) {
-    if (e > FT.impact && e < FT.chain && Math.random() < dt * 30) { const i = Math.round(CORE + Math.random() * ((fin.runMax || CORE) - CORE)); segTop(i, v1, -0.3); K.fx.spark(v1.add(v4.set(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))), v4.set(rnd(-0.3, 0.3), rnd(1, 3), rnd(-0.3, 0.3)), C(Math.random() < 0.7 ? '#3ee6ff' : '#ffd84a', 1.1), { size: 0.22, life: 0.6, g: 3 }); }
+    if (e > FT.impact && e < FT.chain && Math.random() < dt * 30) { const i = Math.round(CORE + Math.random() * ((fin.runMax || CORE) - CORE)); segTop(i, v1, -0.3); K.fx.spark(v1.add(v4.set(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))), v4.set(rnd(-0.3, 0.3), rnd(1, 3), rnd(-0.3, 0.3)), C(Math.random() < 0.7 ? '#ffffff' : '#bfe6ff', 0.9), { size: 0.2, life: 0.6, g: 3 }); }
+    finPillars(e, t);
     if (e >= FT.chain + 0.3 && fin.chainI > 1) {
       // tail to head over about 1.6 s, each blast a little bigger
       const reach = SEG - 1 - Math.floor((e - FT.chain - 0.3) / 1.6 * (SEG - 1));
       while (fin.chainI > Math.max(1, reach)) {
         const i = --fin.chainI; if (i < 1) break;
-        finGone[i] = 1; const k = 1 - i / SEG;
+        finGone[i] = 1; finGoneAt[i] = e; const k = 1 - i / SEG;
         K.fx.burst(q[i], 22 + Math.round(18 * k), i % 2 ? '#ff8a3d' : '#ffd84a', { speed: 9 + 5 * k, g: 4, life: 0.8, size: 0.4 + 0.2 * k });
         K.fx.burst(q[i], 12, '#3ee6ff', { speed: 12, g: 4, life: 0.6, size: 0.26 });
         debris(q[i], 6, { speed: 7 });
@@ -1327,7 +1368,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         if (!splashedHead && headPos.y < 0.5) { splashedHead = true; burstWater(v5.copy(headPos).setY(0), true, t); K.fx.light(v5.setY(2), '#ffffff', 70, 1.5); ctx.juice.shake(0.8); ctx.juice.flash(0.4); sfx('levBurst'); } }
       if (deadT > 0.9 && deadT < 5 && Math.random() < dt * 30) { v5.copy(headPos).setY(0.1).add(v4.set(rnd(-2, 2), 0, rnd(-2, 2))); if (headPos.y < 0) K.fx.spark(v5, v4.set(rnd(-0.4, 0.4), rnd(2, 5), rnd(-0.4, 0.4)), C('#cfefff', 0.9), { size: 0.3, life: 0.6, g: 6, floor: 0.05 }); }
     }
-    if (fin && fin.t0 != null) { fin.e = t - fin.t0; finFX(fin.e, t, dt); }
+    if (fin && fin.t0 != null) { fin.e = t - fin.t0; finFX(fin.e, t, dt); } else if (pillars.visible) pillars.visible = false;
     if (PO) { jawK = PO.jaw ?? jawK; eyeK = PO.eye ?? eyeK; lureK = PO.lure ?? lureK; throat = PO.throat ?? throat; }
     // diving and surging on the swim: it leads with its snout, down into the dive and up out of it
     if (calm && dipH > 0.12) look.lerp(v5.copy(hp).addScaledVector(travelV, 10).setY(hp.y + (target.y - hp.y) * 4), smooth(dipH * 2));
