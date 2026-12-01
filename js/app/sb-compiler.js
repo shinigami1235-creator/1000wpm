@@ -34,7 +34,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   const group = new THREE.Group(), props = new THREE.Group();
   const T = { x: 0, y: 10, z: -7, w: 23, h: 12.5 };   // the screen, as sb-scene.js knows it
   const RED = C('#ff4d5e'), WHITE = C('#ffffff');
-  const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V();
+  const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), v6 = new V();
   const tmpO = new THREE.Object3D(), qInv = new THREE.Quaternion(), col = new THREE.Color();
 
   // ---------- materials (shared by every part) ----------
@@ -943,7 +943,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     // the cursor block it starts as: a white block that blinks in the hand before the blade runs out of it
     const blink = new THREE.Mesh(bx(0.5, 0.95, 0.22).translate(0, 0.62 + 0.48, 0), K.glow('#ffffff', 2.4)); g.add(blink);
     g.add(hilt, blade);
-    g.userData = { blade, hilt, blink };
+    blade.children.forEach(m => { m.renderOrder = 9; });
+    g.userData = { blade, hilt, blink, mats: blade.children.map(m => m.material) };
     FT.cursor = g;
     // the sword's trail: a ribbon from the blade's middle to its tip over the last few frames, so a cut reads as an arc
     const NTR = 16, trG = new THREE.BufferGeometry();
@@ -1039,7 +1040,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   const finEye = out => eye.getWorldPosition(out);
   const efV = new V(), finEyeFront = out => eye.getWorldPosition(out).add(efV.set(0, 0, 0.8).applyQuaternion(tower.quaternion));
   function finReset() {
-    Object.assign(FN, { on: false, beat: '', wreck: 0, split: false, camAt: null, formed: false, cutAt: null, glassT: -9, exitT: -9, code0T: -9, cursorT: -9, chargeT: -9, fireT: -9, leapT: -9, stabT: -9, poseT: -9, breakT: -9, killT: -9, face: 'boss', sw: 'guard', swingT: -9, eyeDead: false, crackR: 0, crackTo: 0, bk: null });
+    Object.assign(FN, { on: false, beat: '', wreck: 0, split: false, locked: false, swingPart: null, camAt: null, formed: false, cutAt: null, glassT: -9, exitT: -9, code0T: -9, cursorT: -9, chargeT: -9, fireT: -9, leapT: -9, stabT: -9, poseT: -9, breakT: -9, killT: -9, face: 'boss', sw: 'guard', swingT: -9, eyeDead: false, crackR: 0, crackTo: 0, bk: null });
     if (FN.orb) { FN.orb.pop(); FN.orb = null; }
     endBeams();
     if (FT) {
@@ -1052,6 +1053,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
     tower.scale.setScalar(1);
   }
   const BEAM_RUN = 0.42;
+  // the push: the beam is sliced in two along the blade, the halves running on past the bot
+  function splitBeam() {
+    if (!FN.beams || FN.split) return;
+    FN.split = true;
+    const side = k => (from, to) => { from.copy(FN.tip); splitEnd(k, to); };
+    FN.beams.push(K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.2, 60, { grow: 0.25, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.2, 60, { grow: 0.25, follow: side(-1) }));
+  }
   function endBeams() { if (FN.beams) { for (const b of FN.beams) { b.life = 0.4; b.t = Math.max(b.t, 0.3); b.follow = null; } FN.beams = null; } }
   // a ray of light out of the machine (tower space): o the point, d the way it points
   function ray(o, d, len, w, k, c, grow = 0.25) { if (!FT || FT.rayL.length >= 30) return; FT.rayL.push({ o: o.clone(), d: d.clone().normalize(), len, w, k, c: C(c), born: nowT, grow }); }
@@ -1065,6 +1073,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     else a.cut = { mode: 'shoulder', t0: t, S: sh.clone(), E, W, vS: new V(sd * 7, 3, 4), vE: new V(sd * 5, 1, 5), vW: new V(sd * 3, -2, 6), at: sh.clone(), n0: E.clone().sub(sh).normalize() };
     a.rod.visible = a.pist.visible = false; a.limp = 1;
     const p = a.cut.at;
+    // the cut line: a white-hot slit along the blade where it crosses the part
+    K.fx.beam(v6.copy(p).addScaledVector(FN.dir, -1.8), v5.copy(p).addScaledVector(FN.dir, 1.8), '#fff0c0', 0.12, 0.3, { grow: 0.03 });
     K.fx.burst(p, 110, '#ffe0c0', { speed: 17, g: 10, life: 0.9, size: 0.34 }); K.fx.burst(p, 40, '#3ee6ff', { speed: 11, g: 6, life: 0.6, size: 0.3 });
     K.fx.burst(p, 26, '#ff9a4d', { speed: 4, g: 14, life: 1.4, size: 0.36, end: 0.1 });   // molten drops
     K.fx.light(p, '#ffd0a0', 60, 5, 22);
@@ -1081,9 +1091,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
     finProps();
     if (name === 'summon') { FN.exitT = t; FN.cursorT = t + 0.45; FN.face = 'boss'; FN.sw = 'guard'; FN.wreck = 0.6; weakT = Math.min(weakT, t - 1); }
     if (name === 'dashL') { L.swingT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.5); }
-    if (name === 'cutL') { FN.sw = 'swing'; FN.swingSide = 1; FN.swingT = t - 0.07; FN.cutAt = { a: L, at: 'elbow', t: t + 0.12 }; }
+    if (name === 'cutL') { FN.sw = 'swing'; FN.swingSide = 1; FN.swingPart = out => out.copy(L.elbow); FN.swingT = t - 0.07; FN.cutAt = { a: L, at: 'elbow', t: t + 0.12 }; }
     if (name === 'dashR') { R.grabT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.6); }
-    if (name === 'cutR') { FN.sw = 'swing'; FN.swingSide = -1; FN.swingT = t - 0.07; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.12 }; }
+    if (name === 'cutR') { FN.sw = 'swing'; FN.swingSide = -1; FN.swingPart = out => out.copy(R.shW); FN.swingT = t - 0.07; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.12 }; }
     if (name === 'land') { FN.face = 'boss'; FN.sw = 'guard'; }
     if (name === 'charge') {
       FN.chargeT = t; FN.wreck = 0.85; screenRed = 1;
@@ -1099,9 +1109,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
       const main = K.fx.beam(finEyeFront(v1), FN.tip, '#ff2a3c', 0.36, 60, { grow: BEAM_RUN, follow: (from, to) => { finEyeFront(from); to.copy(FN.tip); } });
       FN.beams = [main]; FN.split = false;
       headKbV += 4; towerKbV -= 1.5;
-      K.fx.shock(finEyeFront(v1), RED, 0.5, 9, 0.5, { flat: false, face: ctx.camPos });
     }
-    if (name === 'leap') { FN.leapT = t; }
+    if (name === 'leap') { FN.leapT = t; splitBeam(); }
+    if (name === 'crouch' || name === 'jump') { FN.face = 'boss'; FN.sw = 'guard'; }
     if (name === 'stab') {
       FN.stabT = t; FN.eyeDead = true; deathFx.eye = true; FN.wreck = 1; endBeams();
       if (FN.orb) { FN.orb.pop(); FN.orb.o.g.visible = false; FN.orb.o.dying = false; FN.orb = null; }
@@ -1132,7 +1142,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     finEyeFront(v4); v5.copy(FN.tip).sub(v4).normalize();
     // split across the camera's view, so both halves read: the axis is square to the beam and to the line of sight
     v3.copy(FN.tip).sub(ctx.camPos).normalize(); v2.crossVectors(v5, v3).normalize();
-    const lp = FN.leapT > 0 ? smooth((nowT - FN.leapT) / 0.4) : 0, ang = 0.13 + lp * 0.13;
+    const lp = FN.leapT > 0 ? smooth((nowT - FN.leapT) / 0.9) : 0, ang = 0.13 + lp * 0.13;
     v5.multiplyScalar(Math.cos(ang)).addScaledVector(v2, k * Math.sin(ang)).normalize();
     let len = 40; if (v5.y < -0.05) len = Math.min(len, (FN.tip.y - 0.1) / -v5.y);
     return out.copy(FN.tip).addScaledVector(v5, len);
@@ -1160,10 +1170,17 @@ SuperModels.compiler = function (THREE, K, ctx) {
       const u = smooth((t - FN.swingT) / 0.34), sd = FN.swingSide || 1;
       swF2.set(swB.x - ctx.camPos.x, 0, swB.z - ctx.camPos.z).normalize(); swR2.set(-swF2.z, 0, swF2.x).multiplyScalar(sd);
       // Gid, 1 Dec 2026: on a clock face round the bot as seen on screen, cut 1 sweeps up from 3 o'clock to 12, cut 2 from
-      // 9 to 12 (swR2 points to the screen's left for cut 2). a: the blade's angle from swR2, in the image plane
-      const a = -0.35 + u * 1.95;
-      swH.copy(swB).addScaledVector(swR2, 1.2 * Math.cos(a)).addScaledVector(swUp, 0.2 + 0.9 * Math.sin(a)).addScaledVector(swF2, -0.6);
-      swD.copy(swR2).multiplyScalar(Math.cos(a)).addScaledVector(swUp, Math.sin(a)).addScaledVector(swF2, 0.25).normalize(); snap = true;
+      // 9 to 12 (swR2 points to the screen's left for cut 2). The sweep is centred on the part being cut, so at the moment
+      // of the cut (u about 0.59) the blade lies through it: it passes through the arm, not the air beside it
+      swH.copy(swB).addScaledVector(swR2, 0.6).addScaledVector(swUp, 0.6).addScaledVector(swF2, -0.6);
+      let a0 = 0.75, kz = 0;
+      if (FN.swingPart) {
+        // the hand at the part's depth, so the blade sweeping in the picture plane passes through the part itself
+        FN.swingPart(v6).sub(swH); swH.addScaledVector(swF2, v6.dot(swF2)); a0 = Math.atan2(v6.dot(swUp), v6.dot(swR2));
+      }
+      const a = a0 + (u - 0.59) * 1.95, k = 1;
+      swH.addScaledVector(swR2, 0.5 * Math.cos(a)).addScaledVector(swUp, 0.5 * Math.sin(a));
+      swD.copy(swR2).multiplyScalar(Math.cos(a) * k).addScaledVector(swUp, Math.sin(a) * k).addScaledVector(swF2, kz).normalize(); snap = true;
       if (t - FN.swingT > 0.7) FN.sw = 'guard';
     } else if (mode === 'raise') {
       swH.copy(swB).addScaledVector(swR, 1.1).addScaledVector(swUp, 0.6); swD.copy(swRaise);
@@ -1176,9 +1193,10 @@ SuperModels.compiler = function (THREE, K, ctx) {
       if (mode === 'aim' && t - FN.aimT > 0.6) { FN.sw = 'flourish'; FN.swingT = t; ctx.sfx('whoosh', 1.2); }
       const u = FN.sw === 'flourish' ? smooth((t - FN.swingT) / 0.22) : FN.sw === 'rest' ? 1 : 0;
       const cp = FN.camAt || ctx.camPos;
-      swH.copy(swB).addScaledVector(swR, 0.8 + 0.65 * u).addScaledVector(swUp, 0.25 - 0.7 * u).addScaledVector(swF, 0.9 - 0.65 * u);
+      swH.copy(swB).addScaledVector(swR, 0.8 + 0.75 * u).addScaledVector(swUp, 0.25 - 0.6 * u).addScaledVector(swF, 0.9 - 0.6 * u);
       v3.copy(cp).sub(swH).normalize();
-      swD.copy(v3).lerp(v2.copy(swUp).multiplyScalar(-0.78).addScaledVector(swF, -0.3).addScaledVector(swR, 0.55), u).normalize();
+      // Gid, 1 Dec 2026: held out to the bot's side, angled down about 45 degrees, a little toward the camera so it reads
+      swD.copy(v3).lerp(v2.copy(swUp).multiplyScalar(-0.68).addScaledVector(swR, 0.7).addScaledVector(swF, 0.2), u).normalize();
       swD.y += Math.sin(t * 1.7) * 0.012; snap = mode === 'flourish';
       if (FN.sw === 'flourish' && t - FN.swingT > 0.4) FN.sw = 'rest';
     } else {
@@ -1189,6 +1207,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     // the stab: the blade stays in the eye while the bot hangs on it
     if (FN.stabT > 0 && FN.beat === 'stab') { swD.copy(finEye(v2)).sub(swH).normalize(); }
+    // through the swing the blade draws over the part it cuts, so it reads as passing through it, not hidden inside it
+    const over = mode === 'swing'; if (S.userData.over !== over) { S.userData.over = over; S.userData.mats.forEach(m => { m.depthTest = !over; }); }
     const k = snap ? 1 : 1 - Math.exp(-dt * 16);
     S.position.lerp(swH, k);
     SWq.setFromUnitVectors(swUp, swD);
@@ -1273,11 +1293,11 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     // the beam: sparks off the blade where it splits, the halves raking the floor behind the bot
     if (FN.beams && !FN.split && t - FN.fireT >= BEAM_RUN) {
-      // contact: the beam reaches the blade and splits round it
-      FN.split = true;
-      const side = k => (from, to) => { from.copy(FN.tip); splitEnd(k, to); };
-      FN.beams.push(K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.2, 60, { grow: 0.1, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.2, 60, { grow: 0.1, follow: side(-1) }));
-      K.fx.burst(FN.tip, 26, '#ff4d5e', { speed: 18, g: 4, life: 0.4, size: 0.22 }); flashAt(FN.tip, 1.6, '#ff4d5e', 0.1); ctx.juice.shake(0.35);
+      // contact and the standstill: the beam and the blade locked, sparks spraying off the point where they meet
+      if (!FN.locked) { FN.locked = true; K.fx.burst(FN.tip, 26, '#ff4d5e', { speed: 18, g: 4, life: 0.4, size: 0.22 }); flashAt(FN.tip, 1.6, '#ff4d5e', 0.1); ctx.juice.shake(0.35); }
+      if (Math.random() < dt * 50) { finEyeFront(v1); v2.copy(FN.tip).sub(v1).normalize(); K.fx.burst(FN.tip, 4, Math.random() < 0.3 ? '#ffd0d0' : '#ff4d5e', { speed: 14, g: 6, life: 0.3, size: 0.2, dir: v2.negate(), dirK: 0.6 }); }
+      if (Math.random() < dt * 10) ctx.juice.shake(0.12);
+      K.fx.light(FN.tip, '#ff2a3c', 6, 10, 8);
     }
     if (FN.beams && FN.split) {
       const ph = t - FN.fireT;
@@ -1399,32 +1419,47 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // the script sb-scene.js plays (the interface is at the top of sb-scene.js)
   const POSE = new V(T.x + 2, 3, T.z + 27.5);     // where the bot lands for its pose, in front of the machine
   const LAND = new V(T.x + 6.5, 3, T.z + 17);     // where it lands after the cuts, below the eye
+  // the cuts (Gid, 1 Dec 2026: it looked like slashing the air): the bot's body in reach of the part, below and to the
+  // side of it as each cut's camera sees it, so the blade sweeping up passes through the part at the moment of the cut
+  const CUTCAM = [new V(T.x - 5.4, 9.5, T.z + 30.2), new V(T.x + 4.4, 11, T.z + 31.2)], slF = new V(), slR = new V(), slP = new V(), slB = new V(), slE = new V(), slA = new V();
+  function slashSpot(i, out) {
+    const sd = i === 0 ? 1 : -1; if (i === 0) slP.copy(arms[0].elbow); else slP.copy(arms[1].shW);
+    slF.set(slP.x - CUTCAM[i].x, 0, slP.z - CUTCAM[i].z).normalize(); slR.set(-slF.z, 0, slF.x).multiplyScalar(sd);
+    return out.copy(slP).addScaledVector(slR, -3.0).addScaledVector(swUp, -3.0).addScaledVector(slF, -1.8);
+  }
+  // the slash: a curve through the contact spot (its middle, when the cut lands) and on up past it
+  function slashTo(i, out) { slashSpot(i, slB); slE.copy(slB).add(v5.set(0, 2.6, 0)); ctx.artAim(slA); return out.copy(slB).multiplyScalar(2).addScaledVector(slA, -0.5).addScaledVector(slE, -0.5); }
   function finisher(F) {
     FN.core.set(T.x, T.y + T.h / 2 + 3.4, T.z + 1);
     const pt = fn => out => fn(out);
     return {
-      len: 12.8,
+      len: 13.55,
       // the frame flashes at most this much, tinted, and not at all with Reduce flashing (sb-scene.js)
       flash: { cap: 0.3, calm: 0, color: '#ffb070' },
       // the victory shot follows the bot as it flies to its spot (the stock one waits at the spot and lost it, 1 Dec 2026)
       party: 'cxParty',
       beats: [
         { at: 0.0, name: 'summon', music: 'cue', slow: [0.7, 1.0], cam: 'cxSummon', sfx: 'cxSummon', bot: { move: 'rise', len: 0.9 } },
-        { at: 1.05, name: 'dashL', cam: 'cxCut1', bot: { move: 'dash', to: pt(out => out.copy(arms[0].elbow).add(v4.set(3.2, -1.5, 3.5))), len: 0.35, stand: 1.2 } },
-        { at: 1.4, name: 'cutL', sfx: 'cxSlice', stop: 70, shake: 0.5, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => out.copy(arms[0].elbow).add(v4.set(0, 0, 1.6))), end: pt(out => out.copy(arms[0].elbow).add(v4.set(-4.5, 3, 4))), len: 0.3 } },
-        { at: 2.1, name: 'dashR', cam: 'cxCut2', bot: { move: 'dash', to: pt(out => out.copy(arms[1].shW).add(v4.set(-2.5, -3.5, 4.5))), len: 0.4, stand: 1.2 } },
-        { at: 2.5, name: 'cutR', sfx: 'cxSlice2', stop: 70, shake: 0.55, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => out.copy(arms[1].shW).add(v4.set(0.6, -0.4, 1.8))), end: pt(out => out.copy(arms[1].shW).add(v4.set(5, 3, 4))), len: 0.3 } },
+        { at: 1.05, name: 'dashL', cam: 'cxCut1', bot: { move: 'dash', to: pt(out => slashSpot(0, out)), len: 0.35, stand: 0 } },
+        { at: 1.4, name: 'cutL', sfx: 'cxSlice', stop: 70, shake: 0.5, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => slashTo(0, out)), end: pt(out => slashSpot(0, out).add(v5.set(0, 2.6, 0))), len: 0.3 } },
+        { at: 2.1, name: 'dashR', cam: 'cxCut2', bot: { move: 'dash', to: pt(out => slashSpot(1, out)), len: 0.4, stand: 0 } },
+        { at: 2.5, name: 'cutR', sfx: 'cxSlice2', stop: 70, shake: 0.55, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => slashTo(1, out)), end: pt(out => slashSpot(1, out).add(v5.set(0, 2.6, 0))), len: 0.3 } },
         { at: 3.1, name: 'land', cam: 'cxCharge', bot: { move: 'land', to: pt(out => out.copy(LAND)), len: 0.45 } },
         { at: 3.35, name: 'charge', sfx: 'cxCharge', bot: { move: 'turn', len: 0.4 } },
-        { at: 4.95, name: 'fire', cam: 'cxFire', sfx: 'cxBeam', shake: 0.3, flash: 0.2, flashC: '#ff4d5e', slow: [0.35, 1.25], bloom: 0.4 },
-        { at: 5.4, name: 'leap', cam: 'cxLeap', sfx: 'cxSplit', slow: [0.55, 0.7], bot: { move: 'dash', to: pt(out => finEyeFront(out).lerp(ctx.artAim(v4), 0.5)), len: 0.75, stand: 0.5 } },
+        // Gid, 1 Dec 2026: a visible jump: it crouches (held about 0.35 s), springs up, and the beam comes at it in the air;
+        // the beam meets the blade and both hold locked (0.5 s, sparks at the contact), then it pushes slowly up the beam
+        // as the beam is sliced apart along the blade, then the lunge into the eye
+        { at: 4.55, name: 'crouch', cam: 'cxCrouch', bot: { move: 'crouch', len: 0.35 } },
+        { at: 4.9, name: 'jump', bot: { move: 'dash', to: pt(out => ctx.artAim(out).lerp(finEyeFront(v4), 0.15).add(v5.set(0, 2.2, 0))), len: 0.3, stand: 0 } },
+        { at: 5.15, name: 'fire', cam: 'cxFire', sfx: 'cxBeam', shake: 0.3, flash: 0.2, flashC: '#ff4d5e', slow: [0.4, 1.05], bloom: 0.4 },
+        { at: 6.07, name: 'leap', cam: 'cxLeap', sfx: 'cxSplit', slow: [0.6, 1.4], bot: { move: 'push', to: pt(out => ctx.artAim(out).lerp(finEyeFront(v4), 0.45)), len: 0.9 } },
         // the lunge (Gid: the stab was too slow): a fast thrust, a hit-stop of three frames, then it eases out
-        { at: 6.22, name: 'lunge', bot: { move: 'dash', to: pt(out => finEyeFront(out)), len: 0.2, stand: 6.4 } },
-        { at: 6.45, name: 'stab', cam: 'cxStab', sfx: 'cxStab', stop: 100, flash: 0.35, flashC: '#3ee6ff', shake: 0.9, cutin: { ms: 100, color: '#5fd8ff', soft: true }, slow: [0.55, 0.5] },
-        { at: 7.2, name: 'drop', cam: 'cxPose', bot: { move: 'land', to: pt(out => out.copy(POSE)), len: 0.75, face: 'cam', yawOff: -0.4 } },
-        { at: 7.95, name: 'pose' },
-        { at: 9.45, name: 'breakup', cam: 'cxBreak', bloom: 0.35 },
-        { at: 11.45, name: 'detonate', kill: true, sfx: 'cxBoom', cam: 'cxBoom', stop: 150, flash: 0.4, flashC: '#ff8a3d', shake: 1 },
+        { at: 6.97, name: 'lunge', bot: { move: 'dash', to: pt(out => finEyeFront(out)), len: 0.2, stand: 6.4 } },
+        { at: 7.2, name: 'stab', cam: 'cxStab', sfx: 'cxStab', stop: 100, flash: 0.35, flashC: '#3ee6ff', shake: 0.9, cutin: { ms: 100, color: '#5fd8ff', soft: true }, slow: [0.55, 0.5] },
+        { at: 7.95, name: 'drop', cam: 'cxPose', bot: { move: 'land', to: pt(out => out.copy(POSE)), len: 0.75, face: 'cam', yawOff: -0.4 } },
+        { at: 8.7, name: 'pose' },
+        { at: 10.2, name: 'breakup', cam: 'cxBreak', bloom: 0.35 },
+        { at: 12.2, name: 'detonate', kill: true, sfx: 'cxBoom', cam: 'cxBoom', stop: 150, flash: 0.4, flashC: '#ff8a3d', shake: 1 },
       ],
       shots: {
         // over the bot's right shoulder, close and a little low: the cursor turning into a sword in its right hand, the
@@ -1438,6 +1473,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
         // the charge: low behind the bot, looking up past it at the eye as it gathers power
         cxCharge: { fov: 46, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); const rt = fr3.set(-FB2.z, 0, FB2.x);
           out.pos.copy(LAND).addScaledVector(FB2, -9 + c.e * 0.9).addScaledVector(rt, 2.6).setY(1.6 + c.e * 0.2); out.look.copy(v4).lerp(c.bot, 0.42); } },
+        // the crouch and the jump: side on and close, so the squash and the spring read, the eye charging above
+        cxCrouch: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); fr3.set(-FB2.z, 0, FB2.x); if (fr3.z < 0) fr3.negate();
+          out.pos.copy(LAND).addScaledVector(fr3, 11 - c.e * 0.4).addScaledVector(FB2, -3).setY(2.4); out.look.copy(LAND).lerp(v4, 0.1); out.look.y = 4.2 + c.e * 0.8; } },
         // the beam fires: side on to it, the eye and the bot at the two ends of the frame
         cxFire: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(c.bot).sub(v4).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate(); fr3.y += 0.1; frame2(out, v4, c.bot, fr3, 44, 1.25, 0.55); } },
         // the leap: riding beside the bot as it pushes up the beam, the eye ahead and the split halves behind it
@@ -1453,7 +1491,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
         // the break-up: a wide, clear view of the whole machine coming apart, the bot small in the foreground
         cxBreak: { fov: 48, pose: (c, out) => { out.pos.set(T.x + 9 - c.e * 0.8, 6.5 + c.e * 0.3, T.z + 58 - c.e * 1.2); out.look.set(T.x + 1, 11.5, T.z); } },
         // the explosion: wide and low, the bot in silhouette in front of it
-        cxParty: { fov: 46, pose: (c, out) => { const p = c.x || c.bot; out.look.copy(c.bot).lerp(p, 0.5); out.look.y -= 1.2; out.pos.copy(out.look).add(v5.set(2, 0.6, 13.5 - Math.min(1.2, c.e * 0.5))); } },
+        // the ending (Gid, 1 Dec 2026, every finisher): Art's bot in the left of the frame, the result card on the right
+        cxParty: { fov: 46, pose: (c, out) => { const p = c.x || c.bot; out.look.copy(c.bot).lerp(p, 0.5); out.look.y -= 0.8; out.look.x += 5.2; out.pos.copy(out.look).add(v5.set(2.4, 0.8, 19 - Math.min(1.2, c.e * 0.5))); } },
         cxBoom: { fov: 54, pose: (c, out) => { out.pos.set(T.x + 10 - c.e * 0.6, 4.2 + c.e * 0.3, T.z + 60 + c.e * 1.2); out.look.set(T.x + 1, 11, T.z); } },
       },
     };

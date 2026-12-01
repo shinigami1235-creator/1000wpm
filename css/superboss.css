@@ -249,6 +249,9 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-stage .sb-card > .sb-stats { grid-column: 1; }
 .sb-stage .sb-card > .sb-top3 { grid-column: 2; align-self: start; }
 .sb-stage .sb-card .sb-gain { margin: 0; }
+/* the ending (Gid, 1 Dec 2026, every finisher): Art's bot stays in the left of the frame, the card sits on the right */
+.sb-stage .sb-result { justify-items: end; padding-right: 3%; background: linear-gradient(90deg, rgba(0,0,0,0) 32%, rgba(0,0,0,.62) 52%); }
+.sb-stage .sb-result .sb-card { width: min(56%, 104cqh); }
 .sb-stage .sb-alert { max-width: 84cqh; }
 
 /* the Compiler's code, laid over its screen */

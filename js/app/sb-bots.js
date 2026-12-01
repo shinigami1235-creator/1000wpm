@@ -216,6 +216,7 @@ window.SuperBots = (() => {
       if (m === 'tackle') bot.move('spin', { len: mv.len * 0.9 });
       if (m === 'slash') { bot.move('slash', { len: Math.max(0.5, mv.len), side: sp.side || 1 }); swing = 0; }
       if (m === 'victory') { bladeTo = 0; }
+      if (m === 'crouch') bot.move('duck', { len: mv.len + 0.1 });
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
@@ -293,6 +294,13 @@ window.SuperBots = (() => {
         at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
         if (u >= 0.6 && !mv.hit) { mv.hit = true; bot && bot.victory(); allies.forEach(a => a.f.victory()); }
         face = 'cam';
+      } else if (m === 'crouch') {
+        // the wind-up before a jump: down and held there, a squash of anticipation
+        at(F.x, F.y - 0.55 * sm(Math.min(1, u / 0.3)), F.z);
+      } else if (m === 'push') {
+        // a slow, even push to a point, no hop (the Compiler's push up the beam)
+        const e = sm(u); lerp3(fr.set(F.x, F.y, F.z), fq.set(mv.to.x, mv.toL, mv.to.z), e, fp); at(fp.x, fp.y, fp.z);
+        face = 'to';
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
       }

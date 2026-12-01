@@ -34,7 +34,7 @@
 //       at     seconds from the last key on the scene clock (slow motion stretches the real time)
 //       name   the beat; the model gets model.event('finisherBeat', { beat: name, i, at, len }, t) and animates its side
 //       bot    what Art's bot does (sb-bots.js finisher moves): { move, to, side, len, color }
-//                move: dash | tackle | blast | blade | slash | behind | turn | land | strike | rise | victory
+//                move: dash | tackle | blast | blade | slash | behind | turn | land | strike | rise | victory | crouch | push
 //                to:   an anchor key ('head:fork', 'core', 'head', ...) or (out) => out, a world point
 //       cam    a shot name from shots or sb-cam.js (finWide, finClose, finCutIn, finBehind, finOrbit); the director plays
 //              it over everything, since no attack needs answering after the last key
