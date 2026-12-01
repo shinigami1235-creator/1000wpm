@@ -300,6 +300,16 @@ window.Cine = (() => {
     S.light = (col, mix, gain = 1) => { const c = new THREE.Color(col); for (const L of lights) { L.o.color.copy(L.c).lerp(c, mix); L.o.intensity = L.i * gain; if (L.g) L.o.groundColor.copy(L.g).lerp(c, mix * 0.6); } };
     // turn a bot's group to face a point (the camera, the boss), on the floor plane
     S.face = (group, p, k2 = 1) => { if (!group) return; const a = Math.atan2(p.x - group.position.x, p.z - group.position.z); group.rotation.set(0, lerp(group.rotation.y, a, k2), 0); };
+    // a staged set (Gid, 1 Dec 2026: Doom plays as a fixed mini-film, not in the live arena): everything in the
+    // scene is put away except the actors given, the scene's lights, the kit and the special's own set pieces;
+    // it stays put away every frame and comes back when the cutscene ends
+    const offSet = [];
+    S.stageSet = keep => {
+      const K = new Set(keep.filter(Boolean));
+      const holds = o => { let f = false; o.traverse(x => { if (!f && x !== o && (K.has(x) || x.isLight)) f = true; }); return f; };
+      const walk = node => { for (const o of node.children) { if (K.has(o) || o.isLight || o.isCamera || o.name === 'cine') continue; if (holds(o)) walk(o); else { S.hold(o); offSet.push(o); o.visible = false; } } };
+      walk(raw.scene);
+    };
     let special = null;
     try { special = def.run(ctx, S); } catch (e) { console.error(e); }
     let done = false, resolveP;
@@ -330,6 +340,7 @@ window.Cine = (() => {
       // the boss stands at rest unless the special poses it: a fight frozen mid-swing would leave it lunging into every shot
       if (raw.boss && raw.boss.pose) try { raw.boss.pose([]); } catch (e) {}
       try { if (special && special.update) special.update(T, dt); } catch (e) { console.error(e); }
+      for (const o of offSet) o.visible = false;
       if (kit) kit.flush();
       cam.update(T, dt);
       cam.apply();
