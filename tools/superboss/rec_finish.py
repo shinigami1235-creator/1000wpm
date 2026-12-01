@@ -6,6 +6,7 @@ python3 tools/superboss/rec_finish.py finish <boss> <out.mp4> [--port 8817] [--n
 python3 tools/superboss/rec_finish.py runs <boss> <out.mp4> [--port 8817] [--no-audio]     runs to the flank and behind, and a boss's orbit
 python3 tools/superboss/rec_finish.py glitch <boss> <out.mp4> [--hp 0.12] [--secs 7]          the fight with the boss weakened (the Compiler's
                                                                                           screen glitches harder the weaker it is)
+  [--fin-secs 3]   finish: stop that many game seconds after the last key (a short clip)
   [--support slowmo,shield]   finish: viewers' items bought during the stagger (they must stay out of the finisher)
 
 Sound: every sound call is logged on the game clock and rendered offline at real speed (tools/superboss/sb_audio.py),
@@ -24,7 +25,7 @@ p.add_argument('mode'); p.add_argument('boss'); p.add_argument('out')
 p.add_argument('--port', type=int, default=8817); p.add_argument('--slow', type=float, default=0.1)
 p.add_argument('--size', default='1280x720'); p.add_argument('--no-audio', action='store_true')
 p.add_argument('--dial', default='typemaster')
-p.add_argument('--support', default=''); p.add_argument('--hp', type=float, default=0.12); p.add_argument('--secs', type=float, default=7)
+p.add_argument('--support', default=''); p.add_argument('--fin-secs', type=float, default=0); p.add_argument('--hp', type=float, default=0.12); p.add_argument('--secs', type=float, default=7)
 a = p.parse_args()
 S = a.slow
 W, H = map(int, a.size.split('x'))
@@ -68,7 +69,9 @@ with sync_playwright() as pw:
         page.keyboard.type(ph[:-1], delay=int(60000 / (150 * 5) / S))
         time.sleep(real(0.3)); page.keyboard.type(ph[-1])
         marks['last key'] = now()
-        while not J("!document.querySelector('.sb-result').hidden"): time.sleep(0.3)
+        if a.fin_secs: time.sleep(real(a.fin_secs))   # a short clip: this many game seconds of the finisher
+        else:
+            while not J("!document.querySelector('.sb-result').hidden"): time.sleep(0.3)
         marks['card'] = now()
         time.sleep(real(1.5))
         marks['end'] = now()
@@ -116,5 +119,5 @@ if not a.no_audio:
     sb_audio.mux(silent, wav, a.out, (t_a - t0) / 1000)
     os.remove(silent)
 print({k: (round((v - t_a) / 1000, 2) if isinstance(v, float) else v) for k, v in marks.items()}, '(s into the clip)')
-if a.mode == 'finish': print('last key to card (game s):', round((marks['card'] - marks['last key']) / 1000, 1))
+if a.mode == 'finish' and 'card' in marks: print('last key to card (game s):', round((marks['card'] - marks['last key']) / 1000, 1))
 print(a.out, subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', a.out], capture_output=True, text=True).stdout.strip(), 's')

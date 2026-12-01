@@ -380,7 +380,7 @@ window.SuperScene = (() => {
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
         void main(){
           vec2 uv = vUv; float row = floor(uv.y * 34.0);
-          if (h(vec2(row, floor(uTime * 10.0))) < uGlitch * 0.3) uv.x += (h(vec2(row, uTime)) - 0.5) * 0.03 * uGlitch;
+          if (h(vec2(row, floor(uTime * 4.0))) < uGlitch * 0.3) uv.x += (h(vec2(row, floor(uTime * 4.0))) - 0.5) * 0.03 * uGlitch;   // steps 4 a second, no per-frame jitter
           float ab = 0.0006 + uGlitch * 0.003;
           vec3 c = vec3(texture2D(tDiffuse, uv + vec2(ab, 0.0)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(ab, 0.0)).b);
           vec2 q = vUv - 0.5;
@@ -754,7 +754,13 @@ window.SuperScene = (() => {
       if (model) model.event(n, d, t);
       sup.event(n, d);
       if (bots) bots.event(n, d, snap);
-      if (n === 'key' && d.finish && d.good && model) { model.anchor('core', v1); K.fx.beam(artFrom(v2), v1, '#ffffff', 0.18, 0.12, { grow: 0.06 }); K.fx.burst(v1, 8, '#ffffff', { speed: 6, g: 2, life: 0.35, size: 0.3 }); }
+      // the finish phrase: one steady stream of light from the bot into the core while the keys come (1 Dec 2026: a new
+      // white beam on every key flickered at the typing speed); each key only keeps it alive and sends a few sparks
+      if (n === 'key' && d.finish && d.good && model) {
+        if (!keyBeam || !keyBeam.g.visible) { model.anchor('core', v1); keyBeam = K.fx.beam(artFrom(v2), v1, '#bff6ff', 0.14, 0.6, { grow: 0.1, follow: (from, to) => { artFrom(from); if (model) model.anchor('core', to); } }); }
+        else keyBeam.t = Math.min(keyBeam.t, 0.12);
+        model.anchor('core', v1); K.fx.burst(v1, 4, '#bff6ff', { speed: 5, g: 2, life: 0.35, size: 0.24 });
+      }
       if (n === 'countdown') { cam.want('intro'); if (bots) bots.clear(); }
       if (n === 'phase') cam.want('phase', model && model.face ? model.face : 'core');
       if (n === 'sever') cam.want('sever', d.head);
@@ -862,6 +868,7 @@ window.SuperScene = (() => {
     }
 
     // ---------- the finisher (29 Nov 2026), the interface is at the top of this file ----------
+    let keyBeam = null;
     let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {}, finBloomK = 1;
     const CEL = 2.3;   // the celebration, before the page shows the summary
     const finCtx = { bot: new V(), focus: new V(), at: (k, out) => worldOf(k, out), sub: k => (model && model.subj ? model.subj()[k] : null) };
@@ -894,6 +901,7 @@ window.SuperScene = (() => {
       fin.done = new Promise(r => { fin.resolve = r; });
       // the finisher has the stage to itself: the viewers' items, their bots, the drops and the crowd go
       sup.hide(true);
+      if (keyBeam) { keyBeam.g.visible = false; keyBeam = null; }   // the phrase's stream ends on the cut to the finisher
       if (bots) bots.finisher(true);
       host.classList.add('fin-on');
       if (!fin.cue) music('finisher', bossId);

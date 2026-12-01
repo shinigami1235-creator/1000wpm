@@ -199,16 +199,17 @@ SuperModels.compiler = function (THREE, K, ctx) {
       float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       void main(){ vec2 uv = vUv; float W = uWreck;
         float row = floor(uv.y * 40.0);
-        uv.x += (h21(vec2(row, floor(uT * 14.0))) - 0.5) * 0.06 * uGlitch * step(0.6, h21(vec2(row * 1.7, floor(uT * 9.0))));
+        // (1 Dec 2026, Gid saw flicker: every random change below steps at 3 a second or slower)
+        uv.x += (h21(vec2(row, floor(uT * 3.0))) - 0.5) * 0.06 * uGlitch * step(0.6, h21(vec2(row * 1.7, floor(uT * 3.0))));
         // tearing: a few wide bands slide sideways, held for a moment, and thin lines snap across
-        float tk = floor(uT * mix(3.0, 11.0, W) * (1.0 - uCalm * 0.45));
+        float tk = floor(uT * mix(1.5, 3.0, W));
         float bnd = floor(uv.y * 9.0 + h21(vec2(tk, 3.0)) * 3.0);
-        float tear = step(1.0 - 0.42 * W, h21(vec2(bnd, tk))) * (h21(vec2(bnd * 3.1, tk)) - 0.5) * 0.3 * W;
+        float tear = step(1.0 - 0.42 * W, h21(vec2(bnd, tk))) * (h21(vec2(bnd * 3.1, tk)) - 0.5) * 0.3 * W * step(0.45, h21(vec2(tk, 9.0)));   // bursts, not every step
         float fine = floor(uv.y * 110.0);
-        tear += step(1.0 - 0.12 * W, h21(vec2(fine, floor(uT * 17.0)))) * (h21(vec2(fine, 7.0)) - 0.5) * 0.12 * W;
+        tear += step(1.0 - 0.12 * W, h21(vec2(fine, floor(uT * 2.5)))) * (h21(vec2(fine, 7.0)) - 0.5) * 0.12 * W;
         uv.x += tear;
         // datamosh: blocks of the picture freeze on a stale copy of somewhere else, pixelated
-        vec2 bq = floor(uv * vec2(14.0, 8.0)); float bk = h21(bq + floor(uT * mix(1.5, 5.0, W)) * 1.37);
+        vec2 bq = floor(uv * vec2(14.0, 8.0)); float bk = h21(bq + floor(uT * mix(1.0, 2.5, W)) * 1.37);
         float mosh = step(1.0 - 0.32 * W, bk) * step(0.25, W);
         vec2 muv = uv;
         if (mosh > 0.5) { vec2 px = vec2(70.0, 40.0) * (0.4 + h21(bq + 9.0)); muv = floor((uv + vec2(h21(bq + 3.0) - 0.5, h21(bq + 5.0) - 0.5) * 0.3) * px) / px; }
@@ -220,7 +221,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         if (W > 0.001) {
           // corrupted code: the crash log, its glyph cells scrambled, the red and blue channels split apart
           vec2 cuv = vec2(muv.x * 1.25, muv.y * 0.9 + uT * 0.02 + floor(uT * 2.0) * 0.013 * W);
-          vec2 cell = floor(cuv * vec2(30.0, 27.0)); float cs = h21(cell + floor(uT * mix(2.0, 7.0, W)));
+          vec2 cell = floor(cuv * vec2(30.0, 27.0)); float cs = h21(cell + floor(uT * mix(1.5, 3.0, W)));
           cuv += step(1.0 - 0.22 * W * W, cs) * vec2(floor(cs * 9.0) / 30.0, floor(h21(cell + 1.7) * 7.0) / 27.0);
           float sp = (0.004 + 0.022 * W) * (0.7 + 0.3 * sin(uT * 2.3)) + abs(tear) * 0.4;
           float er = texture2D(uErr, cuv + vec2(sp, 0.0)).r, eg = texture2D(uErr, cuv).r, eb = texture2D(uErr, cuv - vec2(sp, sp * 0.3)).r;
@@ -232,13 +233,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
           // stuck blocks glow in a flat colour, the way a broken frame smears
           float hue = h21(bq + 11.0);
           vec3 smear = hue < 0.4 ? vec3(0.9, 0.1, 0.35) : hue < 0.7 ? vec3(0.1, 0.75, 0.9) : vec3(0.95, 0.5, 0.1);
-          c += smear * mosh * 0.07 * W * (0.6 + 0.4 * h21(bq + floor(uT * 3.0)));
+          c += smear * mosh * 0.07 * W * (0.6 + 0.4 * h21(bq + floor(uT * 2.0)));
           // scanlines that roll, and a dark bar sweeping down
-          c *= 1.0 - W * (0.28 * (0.5 + 0.5 * sin(uv.y * 900.0 + uT * 40.0)) + 0.35 * smoothstep(0.06, 0.0, abs(fract(uv.y + uT * 0.35) - 0.5)));
+          c *= 1.0 - W * (0.28 * (0.5 + 0.5 * sin(uv.y * 900.0 + uT * 3.0)) + 0.35 * smoothstep(0.06, 0.0, abs(fract(uv.y + uT * 0.35) - 0.5)));
           // dropouts: rows go black, and the whole picture dips (slow and shallow with Reduce flashing)
-          float drop = step(1.0 - 0.18 * W, h21(vec2(floor(uv.y * 26.0), floor(uT * mix(9.0, 3.0, uCalm)))));
-          c *= 1.0 - drop * 0.85;
-          float dip = step(0.82, h21(vec2(floor(uT * mix(7.0, 2.0, uCalm)), 1.0))) * mix(0.75, 0.3, uCalm) * W;
+          float dg = uT * 2.0, drop = step(1.0 - 0.18 * W, h21(vec2(floor(uv.y * 26.0), floor(dg)))) * sin(fract(dg) * 3.14159);   // eased in and out
+          c *= 1.0 - drop * 0.7;
+          float pg = uT * 1.2, dip = step(0.75, h21(vec2(floor(pg), 1.0))) * sin(fract(pg) * 3.14159) * mix(0.35, 0.22, uCalm) * W;
           c *= 1.0 - dip;
         }
         float edge = 1.0 - smoothstep(0.0, 0.05, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
@@ -1247,13 +1248,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     const c0 = t - FN.code0T;
     FT.code0.visible = FN.code0T > 0 && c0 >= 0 && FN.killT < 0;
-    if (FT.code0.visible) { FT.code0.position.set(T.x, T.y + 1.5, T.z + 1.7).applyMatrix4(tower.matrixWorld); FT.code0.quaternion.copy(tower.quaternion); FT.code0.material.opacity = Math.min(1, c0 * 3) * (calmFlash ? 0.8 + 0.2 * Math.sin(t * 5) : Math.sin(t * 23) > -0.5 ? 1 : 0.3); }
+    if (FT.code0.visible) { FT.code0.position.set(T.x, T.y + 1.5, T.z + 1.7).applyMatrix4(tower.matrixWorld); FT.code0.quaternion.copy(tower.quaternion); FT.code0.material.opacity = Math.min(1, c0 * 3) * (0.8 + 0.2 * Math.sin(t * 5)); }
     // the sword forms: the cursor blinks twice in the hand, the guard snaps out, the blade runs out of it
     const cu = t - FN.cursorT, S = FT.cursor;
     S.visible = FN.exitT > 0 && t - FN.exitT > 0.25;
     if (S.visible) {
       const grow = FN.cursorT > 0 ? ease((cu - 0.2) / 0.4) : 0;
-      S.userData.blink.visible = cu < 0.3 && (cu < 0 ? Math.sin(t * 25) > -0.2 : true);
+      S.userData.blink.visible = cu < 0.3 && (cu < 0 ? Math.sin(t * 15) > -0.2 : true);
       S.userData.hilt.scale.setScalar(Math.max(0.001, ease(cu / 0.15)));
       S.userData.blade.scale.set(1, Math.max(0.001, grow), 1);
       swordFrame(t, dt);
@@ -1748,7 +1749,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     pipeMat.userData.u.uSeam.value.set('#ff9a4d').multiplyScalar(0.7 + hot * 0.8 + Math.sin(t * 1.7) * 0.15 + grabHeat * 3);
     pipeMat.userData.u.uHeat.value = dead ? smooth((deadT - 0.1) / 1.1) : Math.max(hot * 0.25, grabHeat * 0.9);
     if (grabHeat > 0 && Math.random() < 0.5) { v1.set(T.x + (Math.random() < 0.5 ? -12 : 12), T.y + T.h / 2 + 4.4, T.z - 1.6).add(tower.position); K.fx.light(v1, '#ffb070', 45, 1.5, 26); if (Math.random() < dt * 40) K.fx.burst(v1, 3, '#ffc080', { speed: 6, g: 8, life: 0.5, size: 0.24 }); }
-    const flick = finishing ? Math.sin(t * 23) * 0.8 : 0;
+    const flick = finishing ? Math.sin(t * 9) * 0.35 : 0;
     // while an attack winds up at Art the trim and the screen's edge pulse red, faster as it closes in
     const warnU = stack ? clamp((t - stack.t0) / stack.len, 0, 1) : laser && !laser.fired ? clamp((t - laser.t0) / laser.len, 0, 1) : 0;
     const warn = warnU > 0 ? (0.45 + 0.55 * warnU) * (0.5 + 0.5 * Math.sin(t * (7 + warnU * 16))) : 0;
@@ -1765,12 +1766,12 @@ SuperModels.compiler = function (THREE, K, ctx) {
     U.uBreak.value = dead ? clamp(deadT / 0.7, 0, 0.5) + (deathFx.glass ? clamp((deadT - 1.05) * 3, 0, 0.5) : 0) : 0;
     U.uPanic.value = Math.max(panic, dead ? 0.5 * (1 - pulse(deadT, 0.3, 0.7)) : 0);
     U.uOn.value = boot < 3 ? pulse(boot, 0.35, 1.2) : pr >= 1.0 && pr < 1.9 ? pulse(pr, 1.0, 1.75) : 1;
-    U.uHit.value = screenHit; U.uGlitch.value = glitch + panic * 0.6 + (dead ? 0.6 : 0) + weak * (0.35 + (Math.sin(t * 17) > 0.6 ? 0.5 : 0));
+    U.uHit.value = screenHit; U.uGlitch.value = glitch + panic * 0.6 + (dead ? 0.6 : 0) + weak * (0.35 + 0.35 * Math.pow(Math.max(0, Math.sin(t * 9)), 6));
     if (FN.chargeT > 0 && FN.stabT < 0) U.uRed.value = Math.max(U.uRed.value, 0.75 + 0.1 * Math.sin(t * 8));
     if (FN.code0T > 0) { U.uPanic.value = 0; U.uRed.value = 0.2; U.uPulse.value = 0.3 + Math.sin(t * 5) * 0.1; }
     if (FN.glassT > 0) U.uBreak.value = Math.max(U.uBreak.value, 0.5 + clamp((t - FN.glassT) * 2.5, 0, 0.5));
     if (FN.eyeDead) U.uBreak.value = Math.max(U.uBreak.value, 0.22 + clamp((t - FN.stabT) * 0.1, 0, 0.12));
-    if (weak > 0) { U.uRed.value = Math.max(U.uRed.value, weak * (0.45 + Math.sin(t * 11) * 0.15)); U.uOn.value *= 1 - weak * (calmFlash ? 0.05 : Math.sin(t * 29) > 0.75 ? 0.6 : 0.08); }
+    if (weak > 0) { U.uRed.value = Math.max(U.uRed.value, weak * (0.45 + Math.sin(t * 11) * 0.15)); U.uOn.value *= 1 - weak * (calmFlash ? 0.05 : 0.08 + 0.3 * Math.pow(Math.max(0, Math.sin(t * 9)), 6)); }
     // the glitch (uWreck): it creeps in under half HP, spikes on hits and phase breaks, runs strong through the stagger and
     // the phrase, and wrecks the screen in the finisher
     {
@@ -1854,7 +1855,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     if (FN.fireT > 0 && !dead) shut = FN.eyeDead ? 1.7 : 1.25;
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t * (0.2 + charge * 3); tmpO.position.set(Math.cos(a) * (0.6 + shut * 1.1), Math.sin(a) * (0.6 + shut * 1.1), 0.16); tmpO.rotation.set(0, 0, a + Math.PI / 2); tmpO.scale.setScalar(1); tmpO.updateMatrix(); shutter.setMatrixAt(i, tmpO.matrix); }
     shutter.instanceMatrix.needsUpdate = true;
-    const eyeK = FN.eyeDead ? 1 : dead ? Math.max(0.1, 1 - deadT * 0.6) * (Math.random() < 0.3 ? 0.3 : 1) : (finishing || panic > 0.1) ? (Math.random() < 0.15 ? 0.3 : 1) : 1;
+    const eyeK = FN.eyeDead ? 1 : dead ? Math.max(0.1, 1 - deadT * 0.6) * (0.65 + 0.35 * Math.sin(t * 14)) : (finishing || panic > 0.1) ? 0.8 + 0.2 * Math.sin(t * 12) : 1;   // eased, no per-frame random
     irisMat.color.copy(charge > 0 ? col.set('#ff4d5e').multiplyScalar(FN.fireT > 0 ? 1.1 : 1.6 + charge * 2) : col.copy(ctx.pal.a).multiplyScalar(1.4 + bigFlash * 2 + roar * 2)).multiplyScalar(eyeK * bootOpen);
     pupilMat.color.setScalar(3 * eyeK * bootOpen);
     // the wound: the eye pours white light from the stab on
