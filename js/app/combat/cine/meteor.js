@@ -466,6 +466,8 @@
           v3.copy(AM[i]); v3.y -= 0.25 * k(t, LAND, LAND + 0.3);
           v3.lerp(v1.copy(DOMES[DOME_OF[i]]).setY(v3.y), 0.25 * ease(hud));
           if (t > DET) v3.z += 0.5 * Math.sin(k(t, DET, DET + 0.8) * Math.PI);
+          // they step out of the way of the last shot (the caster in front of the cloud)
+          v3.x += Math.sign(AM[i].x) * 3.0 * ease(k(t, 12.9, 13.3));
           v3.y += (burn > 0.1 ? Math.sin(t * 30 + i) * 0.03 : 0);
           v3.y -= liftA[i]; a.place(v3);
           const b = S.botOf(a);
