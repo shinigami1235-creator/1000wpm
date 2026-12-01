@@ -108,3 +108,17 @@ Satellite Strike
 7. Better gradients and lighting throughout: smoother falloff, rim light, colour gradients on the hull and the ground shots.
 8. The globe is OK but should be part digital: blend the NASA Earth into a digital grid or wireframe across part of it (the night side, or a sweeping band), for the game's real-to-digital theme.
 9. When the laser hits the globe: crisp concentric circles radiating from the hit point, expanding and fading one after another.
+
+## Status 15:50 (6c53962): Doom r6 and Satellite r6 boards in /mnt/user-data/outputs/cine100/doom_r6 and satellite_r6 (seam_fix_check.jpg has the later globe fix). Not recorded.
+Doom, all five notes done:
+1. The orb gathers large in front of the caster at 1.0-2.5.
+2. The lens bend is off for Doom. It was the grade's lens round the hole, so it applies only where a special turns it on.
+3. The orb rises 2.5-5.9 with its own shot.
+4. Only bots with their own model are picked: the empty orange bubble was a crowd slot with no model.
+5. Inside the hole 14.4-16.4, then the collapse to a point, one twinkle at 17.0, the explosion at 17.25, landing at 17.85. The cue is retimed to match.
+Satellite:
+6. The energy dome runs 10.5-12.1, then the zoom out.
+7. The floor gets a light pool round the impact and the satellite a rim light. The hull gradient is from r4.
+8. The Earth is part digital past a wavy seam.
+9. Crisp rings run out from the hit.
+Open: item 7 could go further (hull colour gradients, boss rim light from the beam); the dome's cells are bright, though never white.
