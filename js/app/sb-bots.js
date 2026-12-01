@@ -45,7 +45,12 @@
 // then a beam into to), tackle (rams to and bounces off), blade (draws a blade of light from a gauntlet on its right
 // side, held out and forward), ready (winds the blade up over its right shoulder), slash (through to and out to end,
 // the blade cutting down across its front from upper right to lower left, a trail of light behind it), behind and land (fly or drop to to, facing away from the boss), turn (round to face the
-// boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise.
+// boss), strike (the stock finisher: dash in and a big shot), victory (to its spot and the victory pose), rise, ride (along
+// sp.path(u, out), a world point: the Leviathan's spine run) and plunge (blade first down into to, and stays).
+// The Leviathan's finisher (1 Dec 2026) adds: evade (roll aside), hop (up over a sweep), kick (coil, spinning drive, contact,
+// bounce), leap (an arc onto a point), stab (wind-up overhead, drive down, hold), drag (run along sp.path with the blade dragged
+// behind), flip (a backflip arc to a point), flick (the blade swung across and snapped out, drops off it) and hold (facing the
+// camera, blade low at its right). Contact moments call o.onHit(kind). B.bladeTip(out) is the blade's tip.
 // to and end are world points (the scene resolves anchor keys). face: 'cam' (with yawOff, radians) turns the bot to the
 // camera for a pose; face: 'boss' keeps it on the boss; yawNow: true faces that way at once instead of turning. B.finisher(false) gives the bot back.
 window.SuperBots = (() => {
@@ -62,7 +67,7 @@ window.SuperBots = (() => {
   const CAP = 4;
   // how each kind of attack is dodged when the block word is in: a weave
   const WEAVE_V = { lunge: 'lunge3', volley: 'thread', wave: 'leap', beam: 'roll' };
-  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
+  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', burrow: 'roll', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
 
   function create(THREE, scene, K, o) {
     const V = THREE.Vector3, C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
@@ -291,6 +296,20 @@ window.SuperBots = (() => {
       if (m === 'victory' || sp.sheath) { bladeTo = 0; }
       if (m === 'crouch') bot.move('duck', { len: mv.len + 0.1 });
       if (m === 'strike') { if (o.sfx) o.sfx('whoosh', 1.6); }
+      if (m === 'ride') { bot.move('pass', { len: mv.len }); mv.s0 = swing; bladeTo = 1; }
+      if (m === 'plunge') { mv.s0 = swing; bladeTo = 1; }
+      // (1 Dec 2026) the Leviathan's finisher moves: evade, hop, kick, leap, stab, drag, flip, flick, hold
+      fin.pitch = 0; if (!sp.keepBlade) fin.bp = null;
+      if (sp.look) mv.look = typeof sp.look === 'function' ? sp.look(new V()) : sp.look.clone();
+      mv.up = !!sp.up;
+      if (m === 'evade') { bot.dodge(sp.side || 1); if (o.sfx) o.sfx('whoosh', 1.3); }
+      if (m === 'hop') { bot.move('leap', { len: mv.len }); if (o.sfx) o.sfx('whoosh', 1.1); }
+      // a spinning kick: the body whirls into it (the slam's own rise would lift it off the target)
+      if (m === 'kick') { mv.spun = false; if (o.sfx) o.sfx('whoosh', 1.5); }
+      if (m === 'leap') { bot.move('leap', { len: mv.len * 0.8 }); bladeTo = sp.blade ?? bladeTo; if (o.sfx) o.sfx('whoosh', 1.2); }
+      if (m === 'stab' || m === 'drag' || m === 'flip' || m === 'flick' || m === 'hold') { bladeTo = 1; fin.bp = { hand: [0, 0, 0], dir: [0, 0, 1], k: 1 }; }
+      if (m === 'drag') bot.move('pass', { len: mv.len });
+      if (m === 'flip' && o.sfx) o.sfx('whoosh', 1.4);
     }
     const lerp3 = (a, b, u, out) => out.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
     const fp = new V(), fq = new V(), fr = new V();
@@ -324,6 +343,8 @@ window.SuperBots = (() => {
     function finFrame(dt) {
       const mv = fin.mv;
       let face = 'boss';
+      // (30 Nov 2026) a held frame for storyboard stills: B.finPose(o)
+      if (fin.still) { const S = fin.still; M.p.x = S.p[0]; M.p.z = S.p[2]; M.lift = S.p[1] - bodyH; M.v.set(0, 0, 0); swing = S.swing ?? swing; return 'fixed'; }
       if (!mv) { M.lift += Math.sin(t * 2) * 0.004; return face; }
       const u = clamp((t - mv.t0) / mv.len, 0, 1), m = mv.move;
       const F = mv.from, at = (x, l, z) => { M.v.set((x - M.p.x) / Math.max(dt, 1e-3), 0, (z - M.p.z) / Math.max(dt, 1e-3)); M.p.x = x; M.p.z = z; M.lift = l; };
@@ -444,10 +465,97 @@ window.SuperBots = (() => {
         face = 'to';
       } else if (m === 'rise') {
         at(F.x, F.y + 3 * sm(u), F.z);
+      } else if (m === 'ride' && mv.path) {
+        // (the Leviathan's finisher) along a path the boss gives, mv.path(u, out) a world point for the bot's middle:
+        // the run down its spine
+        mv.path(u, fq); at(fq.x, fq.y - bodyH, fq.z);
+        // the blade held out and forward from its right side, low along the back as it runs
+        swing = mv.s0 + (0 - mv.s0) * sm(u / 0.15);
+        for (let i = 0; i < 2; i++) trail(1.6);
+        face = 'travel';
+      } else if (m === 'plunge') {
+        // (the Leviathan's finisher) drives down into to, the blade coming over its right shoulder and down in front
+        const e = Math.pow(u, 2.4);
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e, F.z + (mv.to.z - F.z) * e);
+        swing = u < 0.35 ? mv.s0 + (0.18 - mv.s0) * sm(u / 0.35) : 0.18 + 0.44 * sm((u - 0.35) / 0.65); trail(1.8);
+        face = 'to';
+      } else if (m === 'evade') {
+        // a roll aside, out of the jaws' way
+        const e = 1 - Math.pow(1 - u, 2.5);
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e + Math.sin(e * Math.PI) * 0.5, F.z + (mv.to.z - F.z) * e);
+        face = mv.look ? 'look' : 'boss';
+      } else if (m === 'hop') {
+        // up and over whatever sweeps under it, tucked at the top
+        const h = mv.peak ?? 3.6, e = Math.sin(Math.PI * Math.min(1, u * 1.05));
+        at(F.x + (mv.to ? (mv.to.x - F.x) * sm(u) : 0), F.y + h * e + (mv.to ? (mv.toL - F.y) * sm(u) : 0), F.z + (mv.to ? (mv.to.z - F.z) * sm(u) : 0));
+        face = mv.look ? 'look' : 'boss';
+      } else if (m === 'kick') {
+        // a coil back, then a drive into the target with the whole body, contact, and a bounce off it
+        fq.copy(mv.to).sub(fr.set(F.x, mv.toL + bodyH, F.z));
+        if (u < 0.22) { const e = sm(u / 0.22); at(F.x - fq.x * 0.08 * e, F.y + 0.5 * e, F.z - fq.z * 0.08 * e); }
+        else if (u < 0.5) { if (!mv.spun) { mv.spun = true; bot && bot.move('spin', { len: mv.len * 0.5 }); } const e = Math.pow((u - 0.22) / 0.28, 1.8); at(F.x + fq.x * (-0.08 + 1.0 * e), F.y + 0.5 + (mv.toL - F.y - 0.5) * e, F.z + fq.z * (-0.08 + 1.0 * e)); trail(1.4); }
+        else {
+          if (!mv.hit) { mv.hit = true; K.fx.burst(mv.to, 46, '#ffd88a', { speed: 13, g: 8, life: 0.55, size: 0.3 }); K.fx.shock(mv.to, C('#ffb85a'), 0.5, 5, 0.4, { flat: false, face: cam.p, w: 0.15 }); K.fx.light(mv.to, '#ffb85a', 35, 6); if (o.sfx) o.sfx('finTackle'); if (o.onHit) o.onHit('kick'); }
+          const e = 1 - Math.pow(1 - (u - 0.5) / 0.5, 3);
+          at(F.x + fq.x * (0.92 - 0.45 * e), F.y + (mv.toL - F.y) + 2.2 * Math.sin(e * Math.PI * 0.8), F.z + fq.z * (0.92 - 0.45 * e));
+        }
+        face = 'to';
+      } else if (m === 'leap') {
+        // an arc to a point, landing with its weight: a squash and a puff where it lands
+        const e = sm(u), h = mv.peak ?? 4;
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e + h * Math.sin(Math.PI * u), F.z + (mv.to.z - F.z) * e);
+        if (u >= 0.98 && !mv.hit) { mv.hit = true; bot && bot.move('duck', { len: 0.35 }); K.fx.burst(v3.set(M.p.x, M.lift + bodyH - 1, M.p.z), 18, '#3ee6ff', { speed: 5, up: 2, g: 8, life: 0.5, size: 0.25 }); if (o.sfx) o.sfx('levClang'); }
+        face = mv.look ? 'look' : 'to';
+      } else if (m === 'stab') {
+        // the wind-up: it rises with the blade raised over its right shoulder, point down; then drives it down into to with
+        // its whole body pitching into the blow, and holds there, crouched over it, the blade buried
+        const P = fin.bp;
+        if (u < 0.45) { const e = sm(u / 0.45); at(F.x + (mv.to.x - F.x) * 0.3 * e, F.y + 1.6 * e, F.z + (mv.to.z - F.z) * 0.3 * e);
+          bpK(P, [0.1, 0.9, 0.5], [0.8, 0.35, 0.45], [-0.15, 0.75, 1.45], [0.35, 0.1, -1], e); fin.pitch = -0.35 * e; }
+        else if (u < 0.6) { const e = Math.pow((u - 0.45) / 0.15, 2); at(F.x + (mv.to.x - F.x) * (0.3 + 0.7 * e), F.y + 1.6 + (mv.toL - F.y - 1.6) * e, F.z + (mv.to.z - F.z) * (0.3 + 0.7 * e));
+          bpK(P, [-0.15, 0.75, 1.45], [0.35, 0.1, -1], [0.75, 0.65, -0.7], [0.15, 0.05, -1], e); fin.pitch = -0.35 + 0.85 * e; trail(1.6); }
+        else { if (!mv.hit) { mv.hit = true; if (o.onHit) o.onHit('stab'); }
+          const e = sm((u - 0.6) / 0.4); at(mv.to.x, mv.toL - 0.1 * e, mv.to.z); bpK(P, [0.75, 0.65, -0.7], [0.15, 0.05, -1], [0.75, 0.65, -0.75], [0.15, 0.05, -1], 1); fin.pitch = 0.5 - 0.15 * e; }
+        face = mv.look ? 'look' : 'boss';
+      } else if (m === 'drag' && mv.path) {
+        // the run to the tail with the blade dragged behind it through the back, low and at its right side
+        mv.path(u, fq); at(fq.x, fq.y - bodyH, fq.z);
+        // up: the blade held raised and back off its right side, clear of the body (a run, not yet a cut)
+        if (mv.up) { bpK(fin.bp, [-0.15, 1.15, 0.45], [-0.55, 0.3, 0.78], [-0.15, 1.15, 0.45], [-0.55, 0.3, 0.78], 1); fin.pitch = 0.22; }
+        else { bpK(fin.bp, [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], 1); fin.pitch = 0.32; }
+        trail(1.2);
+        face = 'travel';
+      } else if (m === 'flip') {
+        // pulls the blade free and backflips off: a high arc, one full turn backwards, landing facing the camera
+        const e = sm(u), h = mv.peak ?? 6;
+        at(F.x + (mv.to.x - F.x) * e, F.y + (mv.toL - F.y) * e + h * Math.sin(Math.PI * u), F.z + (mv.to.z - F.z) * e);
+        fin.pitch = -Math.PI * 2 * sm(clamp((u - 0.08) / 0.8, 0, 1));
+        bpK(fin.bp, [0.2, 1.2, 0.2], [-0.2, 0.4, 0.9], [0.3, 1.25, -0.2], [0.35, 0.45, -0.8], sm(u));
+        if (u > 0.1 && u < 0.9) trail(1.3);
+        if (u >= 0.98 && !mv.hit) { mv.hit = true; bot && bot.move('duck', { len: 0.45 }); K.fx.burst(v3.set(M.p.x, 0.3, M.p.z), 22, '#3ee6ff', { speed: 6, up: 2, g: 9, life: 0.6, size: 0.25, floor: 0.1 }); K.fx.shock(v3.set(M.p.x, 0.12, M.p.z), C('#3ee6ff', 0.7), 0.4, 4, 0.45, { w: 0.12 }); if (o.sfx) o.sfx('finImpact'); if (o.onHit) o.onHit('land'); }
+        face = 'cam';
+      } else if (m === 'flick') {
+        // the flick: the blade swung across the body to the left, then snapped out to the right and held; the drops fly
+        // off its edge at the snap
+        at(F.x, F.y + 0.25 * sm(u), F.z);
+        const P = fin.bp;
+        if (u < 0.4) bpK(P, [0.3, 1.25, -0.2], [0.35, 0.45, -0.8], [0.7, -0.4, 0.35], [0.45, -0.8, 0.4], sm(u / 0.4));
+        else if (u < 0.55) bpK(P, [0.7, -0.4, 0.35], [0.45, -0.8, 0.4], [0.35, 1.35, -0.1], [0.2, 0.9, -0.4], sm((u - 0.4) / 0.15));
+        else bpK(P, [0.35, 1.35, -0.1], [0.2, 0.9, -0.4], [0.3, 1.25, -0.35], [0.3, 0.45, -0.85], sm((u - 0.55) / 0.45));
+        if (u > 0.4 && u < 0.6) trail(0.8);
+        if (u >= 0.5 && !mv.hit) { mv.hit = true; if (o.onHit) o.onHit('flick'); }
+        face = 'cam';
+      } else if (m === 'hold') {
+        // standing over it all, facing the camera, the blade low at its right side
+        at(F.x, F.y + Math.sin(t * 1.6) * 0.06, F.z);
+        bpK(fin.bp, [0.3, 1.25, -0.35], [0.3, 0.45, -0.85], [0.3, 1.25, -0.35], [0.3, 0.45, -0.85], 1);
+        face = 'cam';
       }
       // a move can say which way the bot ends up facing (face: 'cam', turned yawOff off the camera, for a pose)
       return mv.face || face;
     }
+    // the blade's own pose between two keys (hand and direction in the bot's frame: forward, right, up)
+    function bpK(P, h0, d0, h1, d1, e) { for (let i = 0; i < 3; i++) { P.hand[i] = h0[i] + (h1[i] - h0[i]) * e; P.dir[i] = d0[i] + (d1[i] - d0[i]) * e; } P.k = 1; }
     // a streak of light left behind the bot as it flies
     function trail(k) { bodyAt(v3); K.fx.spark(v3.add(v2.set(rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5))), v2.set(0, 0, 0), C('#7ff0ff', 1.2 * k), { size: 0.3 * k, end: 0.02, life: 0.35, drag: 0 }); }
     // the blade's pose in the bot's frame (f forward, r its right, u up), from the swing (0 guard, 1 the follow-through):
@@ -485,6 +593,9 @@ window.SuperBots = (() => {
       // a stroke in a plane (swingInPlane) takes over the hand and the blade
       const pm = fin && fin.mv && fin.mv.bladeDir && fin.mv.move === 'slash' ? fin.mv : null;
       if (pm && pm.bladeK > 0) { v2.copy(pm.bladeDir).multiplyScalar(1.15 * R); bH.lerp(v2, pm.bladeK); bq2.setFromUnitVectors(bU, pm.bladeDir); bq.slerp(bq2, pm.bladeK); }
+      // a pose of its own instead of the swing (fin.bp: { hand: [f, r, u], dir: [f, r, u], k }), and the bot's pitch in a flip
+      if (fin && fin.bp && fin.bp.k > 0) { const P = fin.bp; keyVec(P.hand, v2).multiplyScalar(R); bH.lerp(v2, P.k); keyVec(P.dir, v2).normalize(); bq2.setFromUnitVectors(bU, v2); bq.slerp(bq2, P.k); }
+      if (fin && fin.pitch) { bq2.setFromAxisAngle(v2.copy(right).negate(), fin.pitch); bH.applyQuaternion(bq2); bq.premultiply(bq2); }
       blade.g.position.copy(v3).add(bH);
       // roll the edge into the cut: the flat of the blade faces the bot's side, the edge leads the swing
       blade.g.quaternion.copy(bq);
@@ -865,13 +976,21 @@ window.SuperBots = (() => {
       else if (face === 'away') { yawTo = Math.atan2(M.p.x - foc.x, M.p.z - foc.z); turnK = 8; }
       else if (face === 'swing' && fin.mv) { yawTo = fin.mv.yaw0 + (fin.mv.twist || 0); turnK = 26; }
       else if (face === 'turn') turnK = 4;
+      else if (face === 'fixed') { yawTo = fin.still.yaw; turnK = 1e3; }
+      else if (face === 'look' && fin.mv && fin.mv.look) { yawTo = Math.atan2(fin.mv.look.x - M.p.x, fin.mv.look.z - M.p.z); turnK = 10; }
       else if (face === 'cam' && o.camPos) { const mv = fin && fin.mv; if (mv && mv.face && !mv.camAt && t - mv.t0 > 0.1) mv.camAt = o.camPos().clone(); const cp = (mv && mv.face && mv.camAt) || o.camPos(); yawTo = Math.atan2(cp.x - M.p.x, cp.z - M.p.z) + ((fin && fin.mv && fin.mv.yawOff) || 0); turnK = fin && fin.mv && fin.mv.face ? 7 : 4; }
       // a finisher move with yawNow faces its way at once, on the frame after the camera cut it comes with, so the bot is never
       // seen turning (Gid, 1 Dec 2026: it spun round on camera)
       if (fin && fin.mv && fin.mv.yawNow && !fin.mv.snapped && ++fin.mv.frames >= 2) { fin.mv.snapped = true; M.yaw = yawTo; }
       let dy = yawTo - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       M.yaw += dy * Math.min(1, dt * turnK);
-      if (bot) { bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw; bot.update(dt); }
+      if (bot) {
+        bot.group.position.set(M.p.x, Math.max(-1.2, M.lift), M.p.z); bot.group.rotation.y = M.yaw;
+        // a flip turns the bot round its middle, not round its feet
+        const pt = fin ? (fin.pitch || 0) : 0; bot.group.rotation.x = pt;
+        if (pt) { const zf = -bodyH * Math.sin(pt); bot.group.position.x += Math.sin(M.yaw) * zf; bot.group.position.z += Math.cos(M.yaw) * zf; bot.group.position.y += bodyH * (1 - Math.cos(pt)); }
+        bot.update(dt);
+      }
       bladeFrame(dt);
       bodyAt(v2);
       // the camera's subject trails the bot a little, so the frame breathes instead of locking on
@@ -930,7 +1049,9 @@ window.SuperBots = (() => {
           f.group.position.copy(a.p);
           // it types too: its orb fills, then a shot
           if (fight && t >= a.keyAt) { a.keyN++; f.key(clamp(a.keyN / 5, 0, 1)); a.keyAt = t + rnd(0.1, 0.2); }
-          if (fight && t >= a.shotAt) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
+          // (1 Dec 2026, Gid: a white streak over Art's bot read as its sword appearing and vanishing) no ally shots while the
+          // finish phrase is typed: the next blade on screen is Art's, summoned once, in the finisher
+          if (fight && snap.status !== 'finish' && t >= a.shotAt) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
           if (t >= a.leaveAt || (snap && snap.status === 'lost')) leave(a);
         } else {
           // off and away: up and out the side it came in
@@ -988,7 +1109,12 @@ window.SuperBots = (() => {
       away: () => !!(path || goal2 || fin),
       finisher: on => { if (on) finStart(); else { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; } },
       run: (q = 0.9) => { o.focus(foc); startRun(q); },   // test hook: a run now
+      // the tip of the light blade (world), for effects off it: the finisher's flick throws drops of light from here
+      bladeTip: out => out.set(0, 0.62 + BL * Math.max(0.02, sm(Math.max(0, bladeK * 1.25 - 0.25))) + 0.4, 0).applyQuaternion(blade.g.quaternion).add(blade.g.position),
       finMove, path: () => (path ? { kind: path.kind, side: path.side, deep: path.deep, capped: !!path.capped, back: path.backAt != null } : null),
+      // a held frame for storyboard stills (30 Nov 2026): { p: [x, y, z] the bot's middle, yaw, swing, blade 0..1, pitch,
+      // bp (a blade pose, see bladeFrame), body: a BotFighter still ('move:duck', 'move:leap', ...) at u }; null lets go
+      finPose: q2 => { if (!q2) { if (fin) fin.still = null; return; } if (!fin) finStart(); fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = bladeK = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5); },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
       info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),

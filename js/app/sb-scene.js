@@ -465,7 +465,7 @@ window.SuperScene = (() => {
       variant: (attack, v) => { if (bots) bots.variant(attack, v); },
       // a boss can send Art's bot on a path (sb-bots.js): bot.orbit({ dir, secs, radius, lift, arc, fire }) round the
       // boss, bot.goTo({ x, z, lift } | null) to a point; bot.at(out) is where the bot is
-      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)) },
+      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)) },
     };
     const sup = SuperSupport.create(THREE, scene, K, { artPos, yaw: () => (bots ? bots.yaw() : Math.PI), glitch: (k, s2) => juice.glitch(k, s2), tint: (h, k) => juice.tint(h, k), now: () => clock.t });
     if (window.SuperBots) {
@@ -477,6 +477,8 @@ window.SuperScene = (() => {
           liftK: () => Math.max(0, ((model && model.height) || 16) - 16) * 0.25,
           target: (out, i) => worldOf(i % 3 === 2 ? 'body' : 'core', out),
           sfx: (n, a) => mctx.sfx(n, a),
+          // (1 Dec 2026) a finisher move's moment of contact (a kick lands, a stab goes in), told to the boss model
+          onHit: k => { if (model && model.event) model.event('botHit', { k }, clock.t); },
           // runs round the boss (29 Nov 2026): the ring they fly on, whether this boss has them, the camera's say
           ring: () => (model ? (model.ring || ((model.width || 38) * 0.5 + 3)) : 20),
           runs: () => !(model && model.botRuns === false),
@@ -629,6 +631,8 @@ window.SuperScene = (() => {
       for (const x of snap.targets) if (THREAT.has(x.kind) && x.left != null) m = Math.min(m, x.left - (nowMs - snapAt));
       // the streamer's page fights on one line (InlineLine): its specials are in line.tags, not in targets
       if (snap.line && snap.line.tags) for (const g of snap.line.tags) if (g && g.first && THREAT.has(g.kind) && g.ms) m = Math.min(m, g.ms - g.el - (nowMs - snapAt));
+      // an attack on its way before its word is up (the Leviathan's burrow strike dives first): b.dive is ms to it landing
+      if (snap.b && snap.b.dive > 0) m = Math.min(m, snap.b.dive - (nowMs - snapAt));
       return m === Infinity ? Infinity : dirT + Math.max(0, m) / 1000;
     }
     const threatIn = nowMs => { const a = threatAt(nowMs); return a === Infinity ? Infinity : a - dirT; };
@@ -918,6 +922,11 @@ window.SuperScene = (() => {
       for (const b of sc.beats) { if (killB && b.at > killB.at) break; if (b.slow) extra += b.slow[1] * (1 - b.slow[0]); extra += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
       fin.cueSecs = killB ? Math.max(5, killB.at + extra + 0.6) : 9;
       fin.marks = realMarks(sc.beats, fin.len);
+      // (1 Dec 2026) the Leviathan's finale follows its beats by a plain sum of the slow motion and freezes before each
+      // (its approved v3 was scored to these), with the length of the whole finisher in len
+      fin.sums = {}; let ex2 = 0;
+      for (const b of sc.beats) { if (fin.sums[b.name] == null) fin.sums[b.name] = +(b.at + ex2).toFixed(3); if (b.slow) ex2 += b.slow[1] * (1 - b.slow[0]); ex2 += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
+      fin.sums.len = +(fin.len + ex2).toFixed(3);
       if (!fin.cue) music('finisher', bossId, fin.cueSecs, fin.marks);
       finCtxUpdate();
     }
@@ -943,7 +952,10 @@ window.SuperScene = (() => {
       if (dead) return;
       dead = true; deadT = 0;
       if (model) model.event('win', winData, t);
-      juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, fin && fin.sc.flash ? C(fin.sc.flash.color || '#ffd9a0') : C('#ffffff'), 2, 1); juice.dim(0, 0.1);
+      // a boss whose kill makes its own light can ask for less of the white flash and a coloured shed (model.killFlash,
+      // model.killShed; 1 and white by default; a script's flash.color tints the shed too)
+      const kf = model && model.killFlash != null ? model.killFlash : 1;
+      juice.shake(0.9); juice.stop(160); if (canFlash() && kf > 0) flashAmt = Math.max(flashAmt, kf); shed(anchors.core, 40, fin && fin.sc.flash ? C(fin.sc.flash.color || '#ffd9a0') : C((model && model.killShed) || '#ffffff'), 2, 1); juice.dim(0, 0.1);
     }
     // the shots where the camera keeps Art's bot in the frame (cam.keep), besides runs, orbits and the finisher
     const BOT_SHOTS = new Set(['game', 'run', 'dodge', 'power', 'hero', 'chase', 'stagger']);
@@ -991,7 +1003,8 @@ window.SuperScene = (() => {
       if (b.flash && canFlash()) flashAmt = Math.max(flashAmt, b.flash);
       if (b.shake) juice.shake(b.shake);
       if (b.sfx) [].concat(b.sfx).forEach(n => mctx.sfx(n));
-      if (b.music === 'cue') music('finisher', bossId, fin.cueSecs, fin.marks);
+      // the cue's marks from its own beat: the Hydra's score reads realMarks, the Leviathan's finale the plain sums
+      if (b.music === 'cue') { const mks = bossId === 'leviathan' ? fin.sums : fin.marks, m0 = mks[b.name] || 0, mk = {}; for (const k in mks) mk[k] = mks[k] - m0; music('finisher', bossId, fin.cueSecs - m0, mk); }
       if (b.music === 'end') music('victory');
       if (b.cutin) cutin(b.cutin);
     }

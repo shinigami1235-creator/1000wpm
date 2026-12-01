@@ -992,9 +992,13 @@ window.SuperFight = (() => {
     // Packet Leviathan: a weak point word shows on the segment facing you for a split second.
     // It lunges (block word), spits packets (send them back) and from phase 2 shows a red decoy.
     leviathan(F) {
-      let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0;
+      let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0, pend = null, burId = null, holdCut = 0;
+      const DMG = { lunge: 10, breach: 11, sweep: 11, coil: 11, burrow: 11 };
+      // the burrow strike (1 Dec 2026): it dives for BURROW_DIVE ms first, and its block word only comes up with the flash
+      // under Art's bot, so a fast typist can't block it before the tell and every dial gets the same window to react
+      const BURROW_DIVE = 1500;
       return {
-        init() { const at = F.now(); nextWeak = at + 1800; nextLunge = at + F.gap(10000); nextSpit = at + F.gap(6500); },
+        init() { const at = F.now(); nextWeak = at + 1800; nextLunge = at + F.gap(6500); nextSpit = at + F.gap(6500); },
         typed(tg, text, ok) {
           const x = F.wordHit(text.length, ok);
           if (tg.kind === 'weak') {
@@ -1024,17 +1028,33 @@ window.SuperFight = (() => {
             F.emit('weakOpen', { id: weak.id, ms });
             nextWeak = at + ms + F.gap([0, 2300, 2000, 1700][F.phase]);
           }
-          if (at >= nextLunge && !F.targets.some(x => x.kind === 'block')) {
-            // from phase 2 some lunges are a breach instead: it dives and comes up under Art
-            const breach = F.phase >= 2 && F.rng() < (F.phase >= 3 ? 0.35 : 0.45);
-            const sweep = !breach && F.phase >= 3;
-            const w = sweep ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
-            const ms = F.win(w.length, 1.6) + (breach ? 1000 : 500);
-            const kind = breach ? 'breach' : sweep ? 'sweep' : 'lunge';
-            F.addTarget('block', w, ms, { owner: 'serpent', attack: kind, dmg: sweep ? 16 : breach ? 15 : 14 });
-            dive = at + ms;
-            F.emit('windup', { kind, ms });
-            nextLunge = at + ms + F.gap([0, 11000, 9000, 7500][F.phase]);
+          if (pend && at >= pend.at) { burId = F.addTarget('block', pend.w, pend.ms, { owner: 'serpent', attack: 'burrow', dmg: pend.dmg }).id; pend = null; }
+          // once it is answered (or not) the burst plays out in the game shot: no cutaway for 1.3 s
+          if (burId && !F.targets.some(x => x.id === burId)) { burId = null; holdCut = at + 1300; }
+          if (at >= nextLunge && !pend && !F.targets.some(x => x.kind === 'block')) {
+            // (29 Nov 2026, Gid: more intensity) it attacks more often and each hit is lighter, so the damage over a
+            // fight stays close to before. Phase 1: the strike. Phase 2 on: the breach, the tail sweep and the coil too;
+            // in phase 3 the sweep and the coil take a two-word block
+            const r = F.rng(), p = F.phase;
+            // (1 Dec 2026) from phase 2 the burrow strike takes a share as well
+            let kind = p < 2 ? 'lunge' : r < 0.22 ? 'breach' : r < 0.42 ? 'sweep' : r < 0.62 ? 'coil' : r < 0.82 ? 'burrow' : 'lunge';
+            // test hook for review clips: window.__levSeq = ['sweep', 'coil'] picks the next attacks in turn
+            const seq = typeof window !== 'undefined' && window.__levSeq;
+            if (seq && seq.length) kind = seq.shift();
+            const two = p >= 3 && (kind === 'sweep' || kind === 'coil');
+            const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
+            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'coil' || kind === 'burrow' ? 1000 : 500);
+            if (kind === 'burrow') {
+              pend = { at: at + BURROW_DIVE, w, ms, dmg: DMG.burrow };
+              dive = at + BURROW_DIVE + ms;
+              F.emit('windup', { kind, ms: BURROW_DIVE + ms, dive: BURROW_DIVE });
+              nextLunge = at + BURROW_DIVE + ms + F.gap([0, 7900, 6600, 5600][p]);
+            } else {
+              F.addTarget('block', w, ms, { owner: 'serpent', attack: kind, dmg: DMG[kind] + (two ? 1 : 0) });
+              dive = at + ms;
+              F.emit('windup', { kind, ms });
+              nextLunge = at + ms + F.gap([0, 7900, 6600, 5600][p]);
+            }
           }
           if (at >= nextSpit && !F.targets.some(x => x.kind === 'packet')) {
             const n = [0, 2, 3, 3][F.phase];
@@ -1046,13 +1066,14 @@ window.SuperFight = (() => {
             nextSpit = at + F.gap([0, 9000, 8000, 7000][F.phase]);
           }
         },
-        phase() { const at = F.now(); nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
-        resume() { const at = F.now(); nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; },
+        phase() { const at = F.now(); pend = null; dive = 0; burId = null; nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
+        resume() { const at = F.now(); pend = null; nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; },
         spellAt: () => 'seg:front',
         stackAt: () => 'body',
         returnShots() { for (const x of F.targets.filter(x => x.kind === 'packet')) { F.drop(x.id); F.emit('packet', { returned: true, id: x.id, auto: true }); F.deal(30, { src: 'packet', at: 'head' }); } },
         clearAdds() { this.returnShots(); },
-        snap(at) { return { dive: dive > at ? Math.round(dive - at) : 0 }; },
+        // dive: ms to the burrow strike landing while it is still under, before its word is up (the camera holds off cutaways)
+        snap(at) { return { dive: pend && dive > at ? Math.round(dive - at) : holdCut > at ? Math.round(holdCut - at) : 0 }; },
       };
     },
   };

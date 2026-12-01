@@ -34,6 +34,8 @@ window.SuperAudio = (() => {
     boot: 1.2, hatch: 1.6, tubeDrop: 1.0, tubeSlam: 1.3, tubeLens: 1.2, wallRise: 1.4, wallHit: 1.5, wallBreak: 1.3, wallCrush: 1.3, finCut: 1.2, finRip: 1.3, finBlade: 1.3, finFatal: 1.2, finStab: 1.2, finDecompile: 1.3, finImplode: 1.4, finDetonate: 1.0, stackPush: 3.4, stackThrow: 1.5, stackCrash: 2.8, servo: 2.4, relay: 2.6, zap: 1.3, panic: 1.4, shatter: 1.4, collapse: 1.0,
     cxSummon: 1.3, cxSlice: 1.2, cxSlice2: 1.2, cxClang: 1.2, cxCharge: 1.2, cxBeam: 0.9, cxSplit: 1.0, cxStab: 1.1, cxCrack: 1.3, cxBreak: 1.0, cxBoom: 0.95, cxMus: 1,
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
+    levRush: 0.9, levCoil: 0.9, levSpike: 1.0, levUnzip: 1.0, levShock: 0.9,
+    levBurrow: 1.0, levRumble: 1.1, levBurrowOut: 1.0, levFinale: 2.2, levSwipe: 1.1, levStab: 1.0, levFlick: 1.2, levBlast: 0.9, snapAir: 1.2,
   };
   const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count', 'stagger']);
   let ac = null, master, limiter, outG, musicBus, duckG, sfxBus, stingBus;
@@ -143,7 +145,8 @@ window.SuperAudio = (() => {
   // the finisher: the bed cuts hard and the cue (a voice below, on the music bus so the music slider sets it) takes over.
   // marks: the real seconds of each beat of the finisher from the last key (sb-scene.js). A boss with its own finale
   // score plays it: the Hydra's (finHydra, SCORES) to the marks, its victory part included, and victory() then leaves it
-  // alone; the Compiler's (cxScore, CUES) follows its beats as sb-compiler.js asks for them (cxMus). Others play finCue
+  // alone; the Compiler's (cxScore, CUES) follows its beats as sb-compiler.js asks for them (cxMus); the Leviathan's
+  // (levFinale, FINALES) takes the marks as well. Others play finCue
   let cueG = null, score = null;
   let scoreEnd = 0;
   function finisher(bossId, secs, marks) {
@@ -156,13 +159,13 @@ window.SuperAudio = (() => {
       cueG = ac.createGain(); cueG.connect(musicBus);
       scoreEnd = 0;
       if (CUES[bossId]) { score = CUES[bossId](ac, cueG); score.to('fight', ac.currentTime + 0.02); return; }
-      const marked = marks && SCORES[bossId];
-      live.set(cueG, marked || 'finCue');
+      const marked = marks && SCORES[bossId], cue = marked || FINALES[bossId] || 'finCue';
+      live.set(cueG, cue);
       if (marked) scoreEnd = ac.currentTime + live.voices[marked](ac.currentTime + 0.02, marks);
-      else live.voices.finCue(ac.currentTime + 0.02, secs);
+      else live.voices[cue](ac.currentTime + 0.02, secs, marks);
     } catch (e) {}
   }
-  const SCORES = { hydra: 'finHydra' };
+  const SCORES = { hydra: 'finHydra' }, FINALES = { leviathan: 'levFinale' };
   function endCue(s = 0.6) { if (score) { score.stop(s); score = null; } if (cueG && ac) { try { cueG.gain.setTargetAtTime(0.0001, ac.currentTime, s / 3); } catch (e) {} cueG = null; } }
 
   // ---------- ducking ----------
@@ -437,6 +440,28 @@ window.SuperAudio = (() => {
       levDie(t) { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(160, t + 2.6); env(g, t, 0.2, 0.35, 2.6); f.connect(g).connect(out);
         for (const [a2, b2] of [[96, 28], [98, 29]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a2, t); o.frequency.exponentialRampToValueAtTime(b2, t + 2.8); o.connect(f); o.start(t); o.stop(t + 3); }
         for (let i = 0; i < 14; i++) tone(t + 1.4 + Math.random() * 2, 'sine', 200 + Math.random() * 500, 500 + Math.random() * 500, 0.06, 0.04); },
+      // the rework (29 Nov 2026): a surge through the water, the coil grinding round the bot, the finisher's spike going
+      // into the core, the body unzipping into packets, the ring of light across the sea
+      levRush(t) { hiss(t, 1.1, 300, 0.7, 0.32, 'bandpass', 0.25, 1800); hiss(t + 0.15, 0.8, 2400, 0.6, 0.12, 'highpass', 0.2); tone(t, 'sine', 70, 55, 0.9, 0.18, 0.2); },
+      levCoil(t, ms = 2000) { const len = Math.min(3.2, ms / 1000); hiss(t, len, 180, 1.2, 0.3, 'bandpass', len * 0.6, 900);
+        for (let i = 0; i < Math.floor(len * 6); i++) { const w = t + i / 6 + Math.random() * 0.05; hiss(w, 0.07, 1400 + Math.random() * 900, 2.5, 0.08 + 0.12 * i / (len * 6), 'bandpass', 0.005); }
+        tone(t, 'sawtooth', 46, 70, len, 0.12, len * 0.8); },
+      levSpike(t) { tone(t, 'square', 1900, 600, 0.06, 0.12); hiss(t, 0.08, 6000, 1, 0.3, 'highpass', 0.001); tone(t + 0.02, 'sine', 140, 30, 1.3, 0.85); hiss(t + 0.02, 1.4, 1200, 0.5, 0.45, 'lowpass', 0.01, 90);
+        chord(t + 0.05, [880, 1318, 1760], 'triangle', 0.9, 0.06, 0.02); },
+      levUnzip(t) { for (let i = 0; i < 26; i++) { const w = t + i * 0.055 + Math.random() * 0.03; tone(w, 'square', 900 + Math.random() * 1400, 300, 0.04, 0.05); hiss(w, 0.05, 3000 + Math.random() * 3000, 2, 0.08, 'bandpass', 0.002); } tone(t, 'sine', 90, 40, 1.4, 0.35, 0.05); },
+      levShock(t) { hiss(t, 1.8, 600, 0.6, 0.4, 'bandpass', 0.05, 4000); tone(t, 'sine', 60, 26, 1.6, 0.7); chord(t + 0.1, [392, 587, 784], 'sine', 1.6, 0.05, 0.04); },
+      // the burrow strike (1 Dec 2026): going in through the floor, the rumble under it while the tell flashes, bursting out
+      levBurrow(t) { tone(t, 'sine', 70, 28, 0.9, 0.85); hiss(t, 0.5, 1800, 0.6, 0.55, 'bandpass', 0.002, 300); hiss(t, 1.1, 500, 0.6, 0.35, 'lowpass', 0.01, 90);
+        for (let i = 0; i < 12; i++) { const w = t + 0.05 + Math.random() * 0.8; hiss(w, 0.04, 1500 + Math.random() * 2500, 3, 0.12, 'bandpass', 0.001); } tone(t, 'square', 160, 60, 0.15, 0.12); },
+      levRumble(t, ms = 1800) { const len = Math.max(0.6, Math.min(3.5, ms / 1000));
+        const n = noise(len + 0.2), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(70, t); f.frequency.exponentialRampToValueAtTime(260, t + len);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.75, t + len * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.15); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + len + 0.2);
+        tone(t, 'sawtooth', 38, 52, len, 0.1, len * 0.8);
+        // the tell's pulse: a low knock, faster as the burst comes
+        let w = 0.1, gap = 0.34; while (w < len - 0.1) { tone(t + w, 'sine', 120, 50, 0.12, 0.3 + 0.3 * w / len); w += gap; gap = Math.max(0.09, gap * 0.82); } },
+      levBurrowOut(t) { tone(t, 'sine', 58, 22, 1.3, 0.95); hiss(t, 0.8, 2400, 0.5, 0.65, 'lowpass', 0.002, 120); hiss(t, 0.18, 6500, 0.7, 0.35, 'highpass');
+        for (let i = 0; i < 18; i++) { const w = t + 0.05 + Math.random() * 1.1; hiss(w, 0.05, 1200 + Math.random() * 3000, 3, 0.11, 'bandpass', 0.001); }
+        tone(t + 0.04, 'sawtooth', 240, 90, 0.5, 0.12, 0.02); tone(t + 0.05, 'sawtooth', 247, 86, 0.5, 0.1, 0.02); },
       levSurface(t) { hiss(t, 0.7, 250, 0.7, 0.3, 'lowpass', 0.25, 1400); tone(t, 'sine', 90, 60, 0.6, 0.15, 0.2); },
       key(t, k = 0) { const f = 520 * Math.pow(2, Math.min(24, k) / 12); tone(t, 'triangle', f, f, 0.05, 0.08); },
       count(t, go) { tone(t, 'square', go ? 1320 : 880, go ? 1320 : 880, go ? 0.35 : 0.12, 0.14); if (go) tone(t, 'sine', 110, 55, 0.4, 0.4); },
@@ -616,6 +641,92 @@ window.SuperAudio = (() => {
         for (const b2 of [3, 9, 15, 21]) { note(Vb, V0 + 0.05 + b2 * Q4, M(91), 1.6, 0.04, { type: 'sine', a: 0.003, dec: 0.3, sus: 0.1, r: 1 }); note(Vb, V0 + 0.05 + b2 * Q4, M(98), 1.2, 0.02, { type: 'sine', a: 0.003, dec: 0.2, sus: 0.1, r: 0.8 }); }
         return V0 + VL - t;
       },
+      // ---------- the Leviathan's finale (1 Dec 2026, Gid: "builds from fight tension to suspense to the release on the kill and a
+      // victory resolution") ----------
+      // In D minor. Each part starts on a beat of the finisher; m holds their times in real seconds from t (sb-scene.js works
+      // them out with the slow motion counted): the fight's pulse, a held breath through the slow-motion miss, stabs on the
+      // exchange, a choir as the blade comes out, a hit on the stab, a driving run, air on the backflip, a heartbeat under
+      // the chain of explosions, then the release on the kill (D major) and a resolution, Bb, C, D, into the victory sting.
+      levFinale(t, secs, m) {
+        const L = Math.max(8, secs || 16);
+        const D = { lunge: 1.1, miss: 2.6, swipe: 3.4, counter: 4.3, summon: 5.0, jump: 6.1, stab: 7.4, run: 8.6, flip: 10.6, land: 12.0, flick: 12.6, chain: 13.2, kill: L - 0.6, len: L + 1.6 };
+        const M = Object.assign({}, D, m || {});
+        const N = n => 146.83 * Math.pow(2, n / 12);   // semitones from D3
+        // a send to a soft room, so the stabs and pads ring out between the hits
+        const room = c.createConvolver(); { const n2 = Math.floor(c.sampleRate * 2.2), b = c.createBuffer(2, n2, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n2; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n2, 3.2); } room.buffer = b; }
+        const wet = c.createGain(); wet.gain.value = 0.35; room.connect(wet).connect(out);
+        const send = c.createGain(); send.gain.value = 1; send.connect(room);
+        const voice = (dest, type, f, at, len, v, att, rel, cut, cut1, det = 0) => {
+          const o2 = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o2.type = type; o2.frequency.value = f; o2.detune.value = det;
+          fl.type = 'lowpass'; fl.frequency.setValueAtTime(cut, at); if (cut1) fl.frequency.exponentialRampToValueAtTime(cut1, at + len);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + att); g.gain.setValueAtTime(v, at + Math.max(att, len - rel)); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+          o2.connect(fl).connect(g); g.connect(dest); if (dest === out) g.connect(send); o2.start(at); o2.stop(at + len + 0.05);
+        };
+        const pad = (at, notes, len, v, att = 0.6, cut = 900, cut1) => notes.forEach(n => { voice(out, 'sawtooth', N(n), at, len, v, att, Math.min(1.2, len * 0.4), cut, cut1, -7); voice(out, 'sawtooth', N(n), at, len, v * 0.8, att, Math.min(1.2, len * 0.4), cut, cut1, 8); });
+        const brass = (at, notes, len, v) => notes.forEach(n => { const o2 = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o2.type = 'sawtooth'; o2.frequency.value = N(n); fl.type = 'lowpass'; fl.Q.value = 1.5;
+          fl.frequency.setValueAtTime(300, at); fl.frequency.exponentialRampToValueAtTime(2600, at + 0.06); fl.frequency.exponentialRampToValueAtTime(700, at + len);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o2.connect(fl).connect(g); g.connect(out); g.connect(send); o2.start(at); o2.stop(at + len + 0.05); });
+        const choir = (at, notes, len, v) => notes.forEach(n => { const o2 = c.createOscillator(), g = c.createGain(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), lf = c.createOscillator(), lg = c.createGain();
+          o2.type = 'sawtooth'; o2.frequency.value = N(n); lf.frequency.value = 5.2; lg.gain.value = 4; lf.connect(lg).connect(o2.detune);
+          f1.type = 'bandpass'; f1.frequency.value = 720; f1.Q.value = 6; f2.type = 'bandpass'; f2.frequency.value = 1150; f2.Q.value = 7;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + len * 0.45); g.gain.setValueAtTime(v, at + len * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+          o2.connect(f1).connect(g); o2.connect(f2).connect(g); g.connect(out); g.connect(send); o2.start(at); lf.start(at); o2.stop(at + len + 0.05); lf.stop(at + len + 0.05); });
+        const taiko = (at, v) => { tone(at, 'sine', 98, 40, 0.42, v); hiss(at, 0.08, 650, 1, v * 0.3, 'bandpass'); };
+        const hit = (at, v) => { tone(at, 'sine', 62, 22, 1.4, v); hiss(at, 0.9, 1800, 0.5, v * 0.5, 'lowpass', 0.003, 110); hiss(at, 0.2, 7000, 0.7, v * 0.2, 'highpass'); };
+        const trem = (at, notes, len, v) => notes.forEach(n => { const o2 = c.createOscillator(), g = c.createGain(), am = c.createGain(), lf = c.createOscillator(), lg = c.createGain(), fl = c.createBiquadFilter();
+          o2.type = 'sawtooth'; o2.frequency.value = N(n); fl.type = 'lowpass'; fl.frequency.value = 3200; lf.frequency.value = 11; lg.gain.value = 0.5; am.gain.value = 0.5; lf.connect(lg).connect(am.gain);
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + len * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+          o2.connect(fl).connect(am).connect(g); g.connect(out); g.connect(send); o2.start(at); lf.start(at); o2.stop(at + len + 0.05); lf.stop(at + len + 0.05); });
+        const riser = (at, len, v, f0 = 300, f1 = 6000) => hiss(at, len, f0, 1.2, v, 'bandpass', len * 0.92, f1);
+        const T = k => t + M[k];
+        // the hit lands on the impact beat when the script has one (the stab beat is its wind-up)
+        if (m && m.impact != null) M.stab = m.impact;
+        // A. the fight's pulse until it lunges: bass eighths on D, taiko on the beat, a low drone growing
+        { const e = 0.2, end = M.lunge + 0.15; let w = 0, i = 0;
+          while (w < end) { voice(out, 'sawtooth', N(-12 + (i % 8 === 6 ? 3 : 0)), t + w, 0.16, 0.06 + 0.04 * w / end, 0.005, 0.08, 380); if (i % 2 === 0) taiko(t + w, i % 8 === 0 ? 0.55 : 0.32); w += e; i++; }
+          pad(t, [-12, -5], end + 0.4, 0.03, 0.4, 500, 1200); }
+        // B. the lunge in slow motion: the drums drop out, a cluster climbs; C. the miss: a boom, then a held breath
+        trem(T('lunge'), [7, 8, 12], M.miss - M.lunge + 0.3, 0.028); riser(T('lunge'), M.miss - M.lunge, 0.12, 400, 4500);
+        hit(T('miss'), 0.75); brass(T('miss'), [-14, -10, -7], 0.9, 0.05);
+        trem(T('miss') + 0.35, [19, 24], M.swipe - M.miss + 0.2, 0.02);
+        for (let w = M.miss + 0.5; w < M.swipe - 0.1; w += 0.8) { tone(t + w, 'sine', 60, 40, 0.18, 0.35); tone(t + w + 0.22, 'sine', 55, 38, 0.22, 0.28); }
+        // D. the exchange: a stab on the swipe, a bigger one on the counter
+        taiko(T('swipe'), 0.6); brass(T('swipe'), [-2, 2, 5], 0.5, 0.05);
+        hit(T('counter'), 0.7); brass(T('counter'), [0, 3, 7, 12], 0.8, 0.05); hiss(T('counter'), 1.2, 5000, 0.5, 0.15, 'highpass', 0.005);
+        // E. the blade comes out: a choir swells, a timpani roll builds to the stab
+        choir(T('summon'), [0, 3, 7], M.jump - M.summon + 0.4, 0.05); choir(T('jump'), [-2, 2, 5, 10], M.stab - M.jump + 0.2, 0.05);
+        [0, 0.12, 0.24, 0.36].forEach((w, i) => tone(T('summon') + 0.1 + w, 'sine', N(24 + [0, 3, 7, 12][i]), N(24 + [0, 3, 7, 12][i]), 0.9, 0.03));
+        for (let w = M.jump; w < M.stab - 0.05; w += Math.max(0.06, 0.16 - (w - M.jump) * 0.08)) tone(t + w, 'sine', 80, 50, 0.12, 0.12 + 0.35 * (w - M.jump) / Math.max(0.5, M.stab - M.jump));
+        // F. the stab: the biggest hit yet, then near silence ringing in the room
+        hit(T('stab'), 0.9); brass(T('stab'), [-12, 0, 3, 7], 1.4, 0.06); choir(T('stab'), [12, 15, 19], 1.0, 0.04);
+        // G. the run down the body: a driving arpeggio, the drums speeding up, the pad climbing, a riser to the flip
+        { const end = M.flip; let w = M.run + 0.15, i = 0, gap = 0.15;
+          const arp = [0, 3, 7, 12, 7, 3, 0, 3];
+          while (w < end) { const n = arp[i % 8] + (w > M.run + (end - M.run) * 0.5 ? 2 : 0); voice(out, 'sawtooth', N(n), t + w, 0.12, 0.045, 0.004, 0.08, 2200, 700); if (i % 2 === 0) taiko(t + w, 0.3 + 0.25 * (w - M.run) / (end - M.run)); w += gap; i++; gap = Math.max(0.1, gap * 0.985); }
+          pad(T('run'), [-12, -9, -5], (end - M.run) * 0.5, 0.025, 0.2, 700, 2000); pad(T('run') + (end - M.run) * 0.5, [-10, -7, -2], (end - M.run) * 0.5 + 0.3, 0.025, 0.2, 900, 2600);
+          riser(T('run') + 0.3, end - M.run - 0.2, 0.15, 300, 7000); }
+        // H. the backflip: air, a held high note; the landing: a hit
+        trem(T('flip'), [24, 31], M.land - M.flip + 0.1, 0.025); hiss(T('flip'), M.land - M.flip, 8000, 0.7, 0.05, 'highpass', 0.1);
+        hit(T('land'), 0.6); brass(T('land'), [-12, -5, 0], 0.7, 0.045);
+        // I. the flick, then a heartbeat under the chain of explosions and a cluster climbing to the kill
+        [0, 7, 12, 19].forEach((n, i) => tone(T('flick') + i * 0.05, 'sine', N(24 + n), N(24 + n), 0.8, 0.025));
+        { let w = M.chain, gap = 0.62; while (w < M.kill - 0.15) { tone(t + w, 'sine', 62, 38, 0.2, 0.45); tone(t + w + gap * 0.3, 'sine', 56, 36, 0.24, 0.35); w += gap; gap = Math.max(0.26, gap * 0.86); }
+          voice(out, 'sawtooth', N(-24), T('chain'), M.kill - M.chain + 0.1, 0.06, 0.3, 0.1, 160, 400);
+          trem(T('chain'), [7, 8, 10, 12], M.kill - M.chain, 0.025); riser(T('chain') + 0.2, M.kill - M.chain - 0.2, 0.13, 250, 8000);
+          for (let w = M.kill - 1.0; w < M.kill - 0.05; w += 0.05) hiss(t + w, 0.05, 2400, 1, 0.03 + 0.1 * (w - M.kill + 1), 'bandpass', 0.002); }
+        // J. the release on the kill: D major, everything at once; then Bb, C, D and the room ringing into the sting
+        const K0 = T('kill');
+        hit(K0, 1.0); brass(K0, [-12, -5, 0, 4, 7], 1.4, 0.065); choir(K0, [12, 16, 19], 1.6, 0.05); pad(K0, [-12, 0, 4, 7], 1.6, 0.03, 0.05, 2400, 900);
+        const res = [[0.95, [-4, 2, 5, 10]], [1.6, [-2, 4, 7, 12]], [2.3, [0, 6, 9, 12, 16]]];
+        res.forEach(([w, ch], i) => { const len = i === 2 ? Math.max(1.6, M.len - M.kill - 2.3 + 1.6) : 0.75; pad(K0 + w, ch, len, 0.03, 0.08, 1600, 1000); brass(K0 + w, ch.slice(0, 3), Math.min(1.2, len), 0.045); taiko(K0 + w, 0.45); });
+        for (let w = 1.7; w < 2.3; w += 0.045) tone(K0 + w, 'sine', 74, 60, 0.08, 0.06 + 0.25 * (w - 1.7));
+        hit(K0 + 2.3, 0.55);
+      },
+      levSwipe(t) { hiss(t, 0.45, 260, 0.8, 0.5, 'bandpass', 0.12, 2200); tone(t + 0.1, 'sine', 120, 40, 0.4, 0.5); hiss(t + 0.2, 0.3, 2400, 0.7, 0.2, 'bandpass', 0.01, 500); },
+      levStab(t) { tone(t, 'sawtooth', 2600, 900, 0.18, 0.14); hiss(t, 0.12, 7000, 1, 0.4, 'highpass', 0.001); tone(t + 0.02, 'sine', 120, 30, 1.1, 0.9); hiss(t + 0.02, 0.9, 1500, 0.5, 0.5, 'lowpass', 0.004, 100); tone(t + 0.05, 'triangle', 1480, 1400, 0.9, 0.06); },
+      levFlick(t) { hiss(t, 0.18, 5200, 0.8, 0.45, 'highpass', 0.002, 2000); tone(t, 'triangle', 2600, 1500, 0.16, 0.08); for (let i = 0; i < 9; i++) tone(t + 0.08 + Math.random() * 0.35, 'sine', 1800 + Math.random() * 2200, 1500 + Math.random() * 1500, 0.06, 0.035); },
+      levBlast(t, k = 1) { const v = 0.55 + 0.3 * k; tone(t, 'sine', 70 * vary(), 26, 0.8, v); hiss(t, 0.6, 2200, 0.5, v * 0.6, 'lowpass', 0.002, 150); hiss(t, 0.12, 6000, 0.7, 0.2, 'highpass'); for (let i = 0; i < 5; i++) hiss(t + 0.05 + Math.random() * 0.35, 0.04, 2000 + Math.random() * 3000, 3, 0.08, 'bandpass', 0.001); },
+      snapAir(t) { hiss(t, 0.06, 2600, 1.5, 0.5, 'bandpass', 0.001, 900); tone(t, 'square', 380, 110, 0.08, 0.18); tone(t + 0.02, 'sine', 140, 50, 0.25, 0.45); },
       // the bot charging a blast, then the blast
       finCharge(t, secs = 0.8) { const len = Math.max(0.3, secs); tone(t, 'sawtooth', 160, 1400, len, 0.07, len * 0.9); tone(t, 'sine', 320, 2400, len, 0.06, len * 0.9); hiss(t, len, 1200, 1.5, 0.12, 'bandpass', len * 0.9, 7000); },
       finBlast(t) { tone(t, 'sawtooth', 900, 90, 0.5, 0.2); tone(t, 'sine', 120, 30, 0.9, 0.9); hiss(t, 0.6, 3000, 0.6, 0.6, 'lowpass', 0.002, 200); hiss(t, 0.12, 8000, 0.7, 0.35, 'highpass'); [0.08, 0.16, 0.26].forEach(w => hiss(t + w, 0.2, 1500, 1, 0.2, 'bandpass', 0.003, 400)); },
