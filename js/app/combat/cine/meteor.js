@@ -199,7 +199,7 @@
       // the satellite sits high above the raid's point, a little to one side so the beam comes down at a slant
       const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
       const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);
-      globeU.uSun.value.copy(SIDE_S).multiplyScalar(1.0).addScaledVector(HOT_DIR, 0.15).addScaledVector(UP, 0.3).normalize();
+      globeU.uSun.value.copy(SIDE_S).multiplyScalar(1.0).addScaledVector(HOT_DIR, -0.22).addScaledVector(UP, 0.3).normalize();
       const SAT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG + 26).addScaledVector(SIDE_S, 8);
       const SAT0 = new V().copy(SAT).addScaledVector(SIDE_S, -34).addScaledVector(HOT_DIR, 5).addScaledVector(TZ, 8);
       const AX = new V().subVectors(P_HOT, SAT).normalize(), PERP = new V().crossVectors(AX, TZ).normalize();
@@ -476,7 +476,7 @@
           const lv = fire ? 1.3 - 0.8 * k(t, 7.9, 8.4) : on * (0.6 + 0.45 * k(t, L, 7.6) + pop + 0.25 * pulse * k(t, 7.0, 7.6));
           // the heat front runs up the barrel from 6.0: a ring it has passed turns from cyan to hot red
           const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * k(t, 6.0, 6.3);
-          r.material.color.setRGB((0.005 + 0.0 * lv) * (1 - hr) + (0.04 + 1.5 * lv) * hr, (0.03 + 1.25 * lv) * (1 - hr) + (0.01 + 0.36 * lv) * hr, (0.045 + 1.75 * lv) * (1 - hr) + (0.0 + 0.03 * lv) * hr);
+          r.material.color.setRGB((0.005 + 0.0 * lv) * (1 - hr) + (0.04 + 0.95 * lv) * hr, (0.03 + 1.25 * lv) * (1 - hr) + (0.005 + 0.17 * lv) * hr, (0.045 + 1.75 * lv) * (1 - hr) + (0.0 + 0.0 * lv) * hr);
         });
         heatU.uK.value = k(t, 5.0, 5.4) * (1 - k(t, 8.3, 9.0)); heatU.uFront.value = -5 + 10 * k(t, 5.2, 7.6);
         { const m = k(t, 5.4, 7.6) * (1 - k(t, 8.0, 8.6)); muzzleMat.emissive.setRGB(1.0 * m, 0.42 * m * m, 0.12 * m * m * m); muzzleMat.emissiveIntensity = 1.6 * m; }
