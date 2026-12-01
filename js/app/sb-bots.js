@@ -81,7 +81,9 @@ window.SuperBots = (() => {
     if (window.BotFighter && window.BotKit) {
       try {
         const b = BotKit.random('art');
-        bot = BotFighter.create(T3, b.id, { ...b.look, color: '#3ee6ff', name: 'Art' }, { gap: 8, scale: 1.15, lite: true, roam: true, shieldK: 0.7 });
+        // (1 Dec 2026, Gid: the heart circles round its face are "weirdly placed or shaped") Art's seed gives the pulse orb, whose
+        // sparks are heart sprites ringed round the head; the plain core orb's are round glows
+        bot = BotFighter.create(T3, b.id, { ...b.look, color: '#3ee6ff', name: 'Art', orb: b.look.orb === 'pulse' ? 'core' : b.look.orb }, { gap: 8, scale: 1.15, lite: true, roam: true, shieldK: 0.7 });
         scene.add(bot.group);
       } catch (e) { bot = null; }
     }
