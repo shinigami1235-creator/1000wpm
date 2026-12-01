@@ -952,7 +952,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const idx = []; for (let i = 0; i < NTR - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } trG.setIndex(idx);
     const trM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
       vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(mix(vec3(0.15, 0.75, 1.0), vec3(0.85, 1.0, 1.0), vA * vA) * vA * 0.75, 1.0); }' }));
+      fragmentShader: 'varying float vA; void main(){ float a = vA * vA; gl_FragColor = vec4(mix(vec3(0.05, 0.6, 1.0), vec3(0.75, 1.0, 1.0), a * a) * a * 0.9, 1.0); }' }));
     const trail = new THREE.Mesh(trG, trM); trail.frustumCulled = false; trail.renderOrder = 7; trail.visible = false; group.add(trail);
     FT.trail = { m: trail, g: trG, n: NTR, s: [] };   // s: [{ a: V (blade middle), b: V (tip), t }]
     // the hot faces of a cut: a disc at the stump and one on the falling part, white-hot, cooling to orange then dark
@@ -1080,9 +1080,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
     finProps();
     if (name === 'summon') { FN.exitT = t; FN.cursorT = t + 0.45; FN.face = 'boss'; FN.sw = 'guard'; FN.wreck = 0.6; weakT = Math.min(weakT, t - 1); }
     if (name === 'dashL') { L.swingT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.5); }
-    if (name === 'cutL') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: L, at: 'elbow', t: t + 0.15 }; }
+    if (name === 'cutL') { FN.sw = 'swing'; FN.swingSide = 1; FN.swingT = t - 0.07; FN.cutAt = { a: L, at: 'elbow', t: t + 0.12 }; }
     if (name === 'dashR') { R.grabT = t; FN.face = 'travel'; FN.sw = 'raise'; sfx('servo', 0.6); }
-    if (name === 'cutR') { FN.sw = 'swing'; FN.swingT = t; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.15 }; }
+    if (name === 'cutR') { FN.sw = 'swing'; FN.swingSide = -1; FN.swingT = t - 0.07; FN.cutAt = { a: R, at: 'shoulder', t: t + 0.12 }; }
     if (name === 'land') { FN.face = 'boss'; FN.sw = 'guard'; }
     if (name === 'charge') {
       FN.chargeT = t; FN.wreck = 0.85; screenRed = 1;
@@ -1092,22 +1092,22 @@ SuperModels.compiler = function (THREE, K, ctx) {
       FN.fireT = t; FN.sw = 'thrust';
       if (FN.orb) FN.orb.grow(1.1);
       // the beam: eye to the blade's tip, where it splits in two and runs on past the bot to the floor
-      const main = K.fx.beam(finEyeFront(v1), FN.tip, '#ff2a3c', 0.85, 60, { grow: 0.06, follow: (from, to) => { finEyeFront(from); to.copy(FN.tip); } });
+      const main = K.fx.beam(finEyeFront(v1), FN.tip, '#ff2a3c', 0.55, 60, { grow: 0.06, follow: (from, to) => { finEyeFront(from); to.copy(FN.tip); } });
       const side = k => (from, to) => { from.copy(FN.tip); splitEnd(k, to); };
-      FN.beams = [main, K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.5, 60, { grow: 0.08, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.5, 60, { grow: 0.08, follow: side(-1) })];
+      FN.beams = [main, K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.32, 60, { grow: 0.08, follow: side(1) }), K.fx.beam(FN.tip, FN.tip, '#ff2a3c', 0.32, 60, { grow: 0.08, follow: side(-1) })];
       headKbV += 4; towerKbV -= 1.5;
       K.fx.shock(finEyeFront(v1), RED, 0.5, 9, 0.5, { flat: false, face: ctx.camPos });
     }
     if (name === 'leap') { FN.leapT = t; }
     if (name === 'stab') {
       FN.stabT = t; FN.eyeDead = true; deathFx.eye = true; FN.wreck = 1; endBeams();
-      if (FN.orb) { FN.orb.pop(); FN.orb = null; }
+      if (FN.orb) { FN.orb.pop(); FN.orb.o.g.visible = false; FN.orb.o.dying = false; FN.orb = null; }
       finEyeFront(v1);
       // coloured light, not a white frame (Gid, 30 Nov 2026: the stab washed out): the blade's cyan and the eye's red,
       // so the eye and the blade going in stay readable through it
       K.fx.burst(v1, 18, '#bff6ff', { speed: 22, g: 4, life: 0.6, size: 0.24 }); K.fx.burst(v1, 40, '#3ee6ff', { speed: 14, g: 5, life: 1.1, size: 0.32 });
       K.fx.burst(v1, 50, '#ff4d5e', { speed: 10, g: 8, life: 1.1, size: 0.34 });
-      K.fx.shock(v1, C('#7ff0ff'), 0.4, 4.5, 0.4, { flat: false, face: ctx.camPos, w: 0.6, k: 0.3 }); K.fx.shock(v1, C('#ff6b78'), 0.8, 7, 0.6, { flat: false, face: ctx.camPos, w: 0.6, k: 0.22 });
+      K.fx.burst(v1, 24, '#ff4d5e', { speed: 26, g: 2, life: 0.35, size: 0.2 });   // a hard spray of sparks off the lens, no disc over the eye
       K.fx.light(v1, '#5fd8ff', 30, 2.5, 34);
       flashAt(v1, 2.2, '#5fd8ff', 0.12);
       // light bursts out of the wound, and the first cracks run out round the lens
@@ -1134,6 +1134,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     return out.copy(FN.tip).addScaledVector(v5, len);
   }
   // the sword: where the hand is and which way the blade points, from the bot's body and which way it faces
+  const swF2 = new V(), swR2 = new V();
   const SWq = new THREE.Quaternion(), swUp = new V(0, 1, 0), swB = new V(), swF = new V(), swR = new V(), swD = new V(), swH = new V(), swRaise = new V(), swLow = new V();
   function swordFrame(t, dt) {
     const S = FT.cursor;
@@ -1149,9 +1150,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
     swLow.copy(swUp).multiplyScalar(-0.55).addScaledVector(swF, 0.55).addScaledVector(swR, -0.6).normalize();
     let snap = false;
     if (mode === 'swing') {
-      const u = smooth((t - FN.swingT) / 0.34);
-      swH.copy(swB).addScaledVector(swR, 1.1 - 1.7 * u).addScaledVector(swF, 0.5 + 0.7 * Math.sin(u * Math.PI)).addScaledVector(swUp, 0.6 - 1.2 * u);
-      swD.copy(swRaise).lerp(swLow, u).normalize(); snap = true;
+      // the cut swings across the camera's view (loop round 3: swung along the line of sight it read as a blade held up),
+      // from high on one side, through the arm, to low on the other, the blade turning through about 150 degrees
+      const u = smooth((t - FN.swingT) / 0.34), sd = FN.swingSide || 1;
+      swF2.set(swB.x - ctx.camPos.x, 0, swB.z - ctx.camPos.z).normalize(); swR2.set(-swF2.z, 0, swF2.x).multiplyScalar(sd);
+      const a = 1.3 - u * 3.5;   // the blade's angle from the camera's right, in the image plane: up-right to down-left
+      swH.copy(swB).addScaledVector(swR2, 1.2 * Math.cos(a)).addScaledVector(swUp, 0.2 + 0.9 * Math.sin(a)).addScaledVector(swF2, -0.6);
+      swD.copy(swR2).multiplyScalar(Math.cos(a)).addScaledVector(swUp, Math.sin(a)).addScaledVector(swF2, 0.25).normalize(); snap = true;
       if (t - FN.swingT > 0.7) FN.sw = 'guard';
     } else if (mode === 'raise') {
       swH.copy(swB).addScaledVector(swR, 1.1).addScaledVector(swUp, 0.6); swD.copy(swRaise);
@@ -1183,8 +1188,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
   }
   function trailFrame(t) {
     const tr = FT.trail, s = tr.s;
-    const fast = FN.sw === 'swing' || (FN.sw === 'flourish' && FN.swingT > 0 && nowT - FN.swingT < 0.3) || (FN.leapT > 0 && FN.stabT < 0) || botVel.lengthSq() > 120;
-    if (FT.cursor.visible && fast) s.unshift({ a: FN.hand.clone().addScaledVector(FN.dir, 1.6), b: FN.tip.clone(), t });
+    const fast = FN.sw === 'swing' || (FN.sw === 'flourish' && FN.swingT > 0 && nowT - FN.swingT < 0.3) || (FN.leapT > 0 && FN.stabT < 0);
+    if (FT.cursor.visible && fast) s.unshift({ a: FN.hand.clone().addScaledVector(FN.dir, 3.4), b: FN.tip.clone(), t });
     while (s.length && (s.length > tr.n || t - s[s.length - 1].t > 0.26)) s.pop();
     tr.m.visible = s.length > 1;
     if (!tr.m.visible) return;

@@ -35,6 +35,8 @@ with sync_playwright() as pw:
     page.goto(f'http://127.0.0.1:{a.port}/index.html#/superboss/stream/{a.boss}/{a.dial}')
     page.wait_for_function('window._sb', timeout=60000)
     page.evaluate("document.querySelectorAll('.buddy').forEach(b => b.remove()); _sb.streamer(true)")
+    # a WebGL context loss blanks the canvas (swiftshader under memory pressure): count them, so a black still is explained
+    page.evaluate("document.querySelectorAll('canvas').forEach(c => { c.addEventListener('webglcontextlost', () => { window.__glLost = (window.__glLost || 0) + 1; }); c.addEventListener('webglcontextrestored', () => { window.__glBack = (window.__glBack || 0) + 1; }); })")
     time.sleep(2)
     page.evaluate('_sb.start()'); time.sleep(4.5)
     page.evaluate('_sb.bot(150)'); time.sleep(3); page.evaluate('_sb.bot(0)')
@@ -54,5 +56,5 @@ with sync_playwright() as pw:
         got = page.evaluate(STEP_TO, [T, a.fps])
         page.screenshot(path=os.path.join(a.out, n + '.png'))
         print(n, round(got, 2), page.evaluate(WHERE), flush=True)
-    print('errors', errs[:5])
+    print('errors', errs[:5], 'gl context lost', page.evaluate('window.__glLost || 0'), 'restored', page.evaluate('window.__glBack || 0'))
     b.close()
