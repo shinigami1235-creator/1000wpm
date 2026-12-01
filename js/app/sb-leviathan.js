@@ -952,7 +952,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const segTop = (i, out, up = 1.6) => out.copy(q[i]).setY(q[i].y + (segR[i] || 2) + up);
   const LAY = {
     rear: { head: [4, 9.5, -13], spine: [[5.5, 7, -17], [7, 3.5, -21], [5, 1.6, -26], [-2, 1.2, -28], [-9, 1.2, -25], [-14, 1.4, -19], [-16, 1.6, -12], [-15, 1.8, -6], [-12, 2, -1]], gap: 2.6 },
-    lie: { head: [-9, 3.0, -6], look: [-3, 2.0, 6], spine: [[-11.5, 2.6, -11], [-9, 2.2, -16], [-3, 2.3, -18.5], [3, 2.3, -18], [9, 2.2, -15], [13, 2.1, -10], [14.5, 2.1, -4.5], [12.5, 2.4, 0], [8.5, 3.0, 2.2]], gap: 2.0 },
+    lie: { head: [-9, 3.0, -6], look: [-3, 2.0, 6], spine: [[-11.5, 2.6, -11], [-9, 2.2, -16], [-3, 2.3, -18.5], [3, 2.3, -18], [9, 2.2, -15], [13, 2.1, -10], [14.5, 2.1, -5.5], [12.5, 2.4, -3.0], [9.0, 2.9, -2.0]], gap: 2.0 },
   };
   function finisher(F) {
     const B0 = F.art(new V());
@@ -1015,7 +1015,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       lvRun: { fov: 48, omega: 7, pose: (c, o) => { runDir(c, rd); sd.set(-rd.z, 0, rd.x); if (sd.z < 0) sd.negate(); o.pos.copy(c.bot).addScaledVector(rd, 6).addScaledVector(sd, 10).add(v5.set(0, 3.5, 0)); clearCam(o.pos); o.look.copy(c.bot).addScaledVector(rd, -2).add(v5.set(0, -0.8, 0)); } },
       lvStab: { fov: 40, hand: 0.04, pose: (c, o) => { rd.copy(q[CORE + 1]).sub(q[CORE - 1]).setY(0).normalize(); sd.set(-rd.z, 0, rd.x); if (sd.z < 0) sd.negate(); o.pos.copy(c.bot).addScaledVector(sd, 10).addScaledVector(rd, -3).add(v5.set(0, 5.5, 0)); clearCam(o.pos); o.look.copy(c.bot).add(v5.set(0, -1.2, 0)); } },
       lvFlip: { fov: 46, omega: 4, pose: (c, o) => { o.pos.copy(fin.LAND).add(v5.set(-6, 2.8, 17)); o.look.copy(c.bot).lerp(fin.LAND, 0.3).add(v5.set(0, 0.5, 0)); } },
-      lvHero: { fov: 44, omega: 2, pose: (c, o) => { const u = c.u || 0; o.pos.copy(fin.LAND).add(v5.set(0, 0.4 + 0.6 * u, 11 - 0.8 * u)); o.look.copy(fin.LAND).add(v5.set(0, 2.6, -9)); } },
+      lvHero: { fov: 44, omega: 2, pose: (c, o) => { const u = c.u || 0; o.pos.copy(fin.LAND).add(v5.set(0, 0.8 + 0.5 * u, 11.5 - 0.8 * u)); o.look.copy(fin.LAND).add(v5.set(0, 0.6, -9)); } },
     };
     shots.lvHero.len = FT.len - FT.land + 2;
     return { beats, shots, len: FT.len };
