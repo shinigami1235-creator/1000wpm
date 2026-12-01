@@ -43,33 +43,35 @@
       const core = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 48, 24)), mk(new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })));
       core.renderOrder = 5; root.add(core);
       const bill = (fs, u) => { const m = new THREE.Mesh(mk(new THREE.PlaneGeometry(2, 2)), mk(new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); m.renderOrder = 6; root.add(m); return m; };
-      const rimU = { uK: { value: 0 }, uT: { value: 0 } };
+      const rimU = { uK: { value: 0 }, uT: { value: 0 }, uHot: { value: 0 } };
       // the photon ring: white-hot at the edge of the black, red glow falling off outside it
-      const rim = bill(`uniform float uK, uT; varying vec2 vUv;
+      const rim = bill(`uniform float uK, uT, uHot; varying vec2 vUv;
         void main(){ float r = length(vUv - 0.5) * 2.0 * 3.0; float a = atan(vUv.y - 0.5, vUv.x - 0.5);
-          float edge = exp(-pow((r - 1.02) * 14.0, 2.0)) * (0.85 + 0.15 * sin(a * 7.0 + uT * 3.0));
+          // a hairline edge lands on different pixels each frame and twinkles: never under about a pixel, dimmer by as much
+          float w = max(1.0 / 14.0, fwidth(r) * 0.9);
+          float edge = exp(-pow((r - 1.02) / w, 2.0)) * (1.0 / 14.0) / w * (0.85 + 0.15 * sin(a * 7.0 + uT * 1.2));
           float glow = exp(-(r - 1.0) * 1.8) * step(1.0, r) * 0.55 + exp(-(r - 1.0) * 6.0) * step(1.0, r) * 0.6;
-          vec3 c = vec3(1.0, 0.92, 0.85) * edge * 2.2 + vec3(1.0, 0.1, 0.13) * glow;
+          vec3 c = mix(vec3(1.0, 0.42, 0.36) * 1.5, vec3(1.0, 0.92, 0.85) * 2.2, uHot) * edge + vec3(1.0, 0.1, 0.13) * glow * (0.6 + 0.4 * uHot);
           gl_FragColor = vec4(c * uK * step(0.98, r) * smoothstep(3.0, 2.2, r), 1.0); }`, rimU);
-      const diskU = { uK: { value: 0 }, uT: { value: 0 } };
+      const diskU = { uK: { value: 0 }, uT: { value: 0 }, uHot: { value: 0 } };
       const disk = new THREE.Mesh(mk(new THREE.RingGeometry(1.15, 3.6, 96, 1)), mk(new THREE.ShaderMaterial({ uniforms: diskU,
         vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform float uK, uT; varying vec2 vP;
+        fragmentShader: `uniform float uK, uT, uHot; varying vec2 vP;
           float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
           float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
           void main(){ float r = length(vP); float a = atan(vP.y, vP.x);
-            float sw = a + uT * (2.2 / r) + r * 1.4;
-            float bands = n(vec2(sw * 3.0, r * 4.0)) * 0.6 + n(vec2(sw * 9.0, r * 11.0)) * 0.4;
+            float sw = a + uT * (2.2 / r) + r * 1.4, sw2 = a + uT * (0.6 / r) + r * 1.4;
+            float bands = n(vec2(sw * 3.0, r * 4.0)) * 0.6 + n(vec2(sw2 * 9.0, r * 11.0)) * 0.4;
             float u = (r - 1.15) / (3.6 - 1.15);
-            vec3 c = mix(vec3(1.0, 0.85, 0.7) * 2.0, vec3(1.0, 0.12, 0.1), smoothstep(0.0, 0.35, u)); c = mix(c, vec3(0.35, 0.02, 0.03), smoothstep(0.35, 1.0, u));
+            vec3 c = mix(mix(vec3(1.0, 0.45, 0.36) * 1.5, vec3(1.0, 0.85, 0.7) * 2.0, uHot), vec3(1.0, 0.12, 0.1), smoothstep(0.0, 0.35, u)); c = mix(c, vec3(0.35, 0.02, 0.03), smoothstep(0.35, 1.0, u));
             float al = (0.35 + bands * 0.9) * smoothstep(1.0, 0.0, u) * smoothstep(0.0, 0.04, u);
             gl_FragColor = vec4(c * al * uK, 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
       disk.renderOrder = 6; root.add(disk);
       // the streak across it: the disk seen edge-on, the way the reference cuts a white line through the black
-      const streakU = { uK: { value: 0 } };
-      const streak = bill(`uniform float uK; varying vec2 vUv; void main(){ vec2 p = vUv - 0.5; float a = exp(-pow(p.y * 60.0, 2.0)) * smoothstep(0.5, 0.0, abs(p.x)) ; float g = exp(-pow(p.y * 14.0, 2.0)) * smoothstep(0.5, 0.05, abs(p.x)) * 0.35;
-        gl_FragColor = vec4((vec3(1.0, 0.9, 0.85) * a * 1.8 + vec3(1.0, 0.12, 0.12) * g) * uK, 1.0); }`, streakU);
+      const streakU = { uK: { value: 0 }, uHot: { value: 0 } };
+      const streak = bill(`uniform float uK, uHot; varying vec2 vUv; void main(){ vec2 p = vUv - 0.5; float w = max(1.0 / 60.0, fwidth(p.y) * 0.9); float a = exp(-pow(p.y / w, 2.0)) * (1.0 / 60.0) / w * smoothstep(0.5, 0.0, abs(p.x)) ; float g = exp(-pow(p.y * 14.0, 2.0)) * smoothstep(0.5, 0.05, abs(p.x)) * 0.35;
+        gl_FragColor = vec4((mix(vec3(1.0, 0.45, 0.4) * 1.4, vec3(1.0, 0.9, 0.85) * 1.8, uHot) * a + vec3(1.0, 0.12, 0.12) * g) * uK, 1.0); }`, streakU);
       // the first thing anyone sees: a tiny red four-point glint
       const sc = document.createElement('canvas'); sc.width = sc.height = 128;
       { const g = sc.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,.6)'); gr.addColorStop(0.4, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -159,13 +161,16 @@
       }
 
       // ---------- the shots (fixed: the same every time) ----------
+      const RISE0 = holeAt(2.5, new V()); const RISE_D = new V().subVectors(HOLE_F, RISE0).setY(0).normalize();
       S.cam.shots([
         // 0 the caster's core glows: close, from the boss's side
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, cy + 0.3, -2.4 + u * 0.15); o.look.set(0.05, cy + 0.05, 0); o.fov = 34; } },
         // 1 the orb gathers above its shoulder, large in frame; the caster, content, below it
-        { at: 1.0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(1.7, cy - 0.2, 4.3 - u * 0.3); o.look.lerpVectors(C, ORB0, 0.55); o.fov = 46; } },
+        { at: 1.0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(1.7, cy - 0.2, 4.15); o.look.lerpVectors(C, ORB0, 0.55); o.fov = 46; } },   // held still: a slow dolly made the boss's thin neon lines crawl from pixel to pixel
         // 2 it rises: low beside the caster, tilting up after it as it climbs into the sky over the boss
-        { at: 2.5, len: 0.9, cut: 1, pose: (u, t, o) => { o.pos.set(2.4, cy - 0.8, 3.0); o.look.copy(holeAt(t, v4)); o.fov = 54 + 6 * u; } },
+        // (round 8: from behind its path, so it climbs away from us and the camera only tilts; from the side the camera panned
+        // 35 degrees in 0.9 s and the boss's thin neon lines strobed as they slid past)
+        { at: 2.5, len: 0.9, cut: 1, pose: (u, t, o) => { o.pos.copy(RISE0).addScaledVector(RISE_D, -4.2); o.pos.y = cy - 0.5; o.look.copy(holeAt(t, v4)); o.fov = 52 + 4 * u; } },
         // 3 the bystanders look at each other, then straight at us, worried; the caster between them, pleased
         { at: 3.4, len: 2.2, cut: 1, pose: (u, t, o) => { o.pos.set(-1.1, cy + 0.35, 6.6 - u * 0.5); o.look.set(-1.1, cy + 0.15, 0); o.fov = 50; } },
         // 4 the boss sees it arrive and grow: low and off to its side, its head and the orb in one frame
@@ -195,17 +200,17 @@
       ]);
 
       // ---------- frame ----------
-      let glowF = null, boomed = false, landed = false, twinkled = false, buildF = null, buildH = null;
+      let trailN = 0, glowF = null, boomed = false, landed = false, twinkled = false, buildF = null, buildH = null;
       const popped = [false, false, false];
       // where bystander i is, whether it (and its bubble) shows, and how much of its bubble
       function botAt(i, t, pull, out) {
         const sAt = SHIELD_AT[i], su = SUCK_AT[i], sp = SPIT_AT[i];
-        let bub = ease(k(t, sAt, sAt + 0.12)), vis = true, spin = 0;
+        let bub = smooth(k(t, sAt, sAt + 0.25)), vis = true, spin = 0;   // up over 0.25 s: in 0.12 s it lit a close shot like a flash
         if (t < su) {
           const skid = pull * (0.5 + 1.1 * ease(k(t, sAt, sAt + 0.5)));
           out.copy(AM[i]).addScaledVector(toHole[i], 1.4 * skid); out.x += Math.sin(t * 14 + i) * 0.05 * pull;
           // during the orb's birth they stand back and wide, out of its shot; they come to their marks while it rises
-          const back = 1 - ease(k(t, 2.5, 3.3)); out.x *= 1 + 0.6 * back; out.z -= 3 * back;
+          const back = t < 3.4 ? 1 : 0; out.x *= 1 + 0.6 * back; out.z -= 3 * back;
         } else if (t < IN0) {
           // dragged off its feet and up into the hole, still in its bubble
           const u = k(t, su, su + 2.0);
@@ -232,7 +237,7 @@
         const inside = t >= IN0 && t < IN1;
         inner.visible = inside; inU.uT.value = t;
         // the orb's size: born 1.0 to 2.1, smaller as it rises away, opening from 5.9 to 8.6, collapsing to a point 16.4 to 17.05
-        const rBirth = 0.5 * ease(k(t, 1.0, 2.1));
+        const rBirth = 0.5 * smooth(k(t, 1.0, 2.2));
         const rArr = lerp(rBirth, R * 0.07, smooth(k(t, 2.5, 5.9)));
         const open = easeIn(k(t, 5.9, 8.6)), col = smooth(k(t, IN1, PT));
         const r = lerp(rArr, R, open) * (1 + 0.05 * Math.sin(t * 3) * k(t, 8.6, 9.0)) * (1 - col * 0.995);
@@ -241,12 +246,13 @@
         core.visible = rim.visible = disk.visible = streak.visible = on && r > 0.02;
         core.position.copy(HOLE); core.scale.setScalar(r);
         rim.position.copy(HOLE); rim.scale.setScalar(r * 3); rim.quaternion.copy(ctx.camera.quaternion);
-        rimU.uK.value = k(t, 1.15, 1.8); rimU.uT.value = t;
-        disk.position.copy(HOLE); disk.scale.setScalar(r); diskU.uK.value = (0.75 * k(t, 1.1, 1.7) + 0.25 * k(t, 6.4, 8.2)) * (1 - k(t, 17.2, PT)); diskU.uT.value = t;
+        const hot = smooth(k(t, 2.6, 5.0)), near = lerp(0.6, 1, hot);
+        rimU.uK.value = smooth(k(t, 1.1, 2.0)); rimU.uT.value = t; rimU.uHot.value = diskU.uHot.value = streakU.uHot.value = hot;
+        disk.position.copy(HOLE); disk.scale.setScalar(r); diskU.uK.value = (0.75 * smooth(k(t, 1.2, 2.2)) * near + 0.25 * k(t, 6.4, 8.2)) * (1 - k(t, 17.2, PT)); diskU.uT.value = t;
         v2.copy(camPos).sub(HOLE).normalize();
         disk.quaternion.setFromUnitVectors(v3.set(0, 0, 1), v1.copy(F.up).addScaledVector(v2, 0.35).normalize());
         streak.position.copy(HOLE); streak.quaternion.copy(ctx.camera.quaternion); streak.rotateZ(-0.18);
-        streak.scale.set(r * 6.5, r * 6.5, 1); streakU.uK.value = 0.75 * k(t, 1.1, 1.7) * (1 - k(t, 17.1, 17.5));
+        streak.scale.set(r * 6.5, r * 6.5, 1); streakU.uK.value = 0.75 * smooth(k(t, 1.3, 2.3)) * lerp(0.5, 1, hot) * (1 - k(t, 17.1, 17.5));
         // the glint marks it while it is small and far (the boss's shot), then one twinkle where it collapsed
         const pt = (t > 4.4 && t < 7 ? k(t, 4.4, 4.8) * (1 - k(t, 6.4, 7.0)) : 0) + (t > PT - 0.05 && t < TW ? 0.75 : 0) + (t >= TW && t < BUILD ? 0.75 + Math.sin(k(t, TW, BUILD) * Math.PI) * 1.1 : 0);
         star.visible = pt > 0.01; star.position.copy(HOLE);
@@ -266,13 +272,18 @@
           S.shake(0.25 + 0.6 * e);
         } else if (buildF && t >= BOOM) { buildF.hold = buildH.hold = false; buildF.m.visible = buildH.m.visible = false; buildF = null; }
         // the birth: red light and dark motes gathering into it from round the caster
-        if (t > 1.0 && t < 2.4 && dt > 0) for (let i = 0; i < 3; i++) {
-          v2.randomDirection().multiplyScalar(1.6 + Math.random() * 1.4); v1.copy(HOLE).add(v2);
-          if (i % 2) kit.spawn('glow', v1, v2.multiplyScalar(-1.6), Math.random() < 0.3 ? HOT : RED, 0.07 + Math.random() * 0.06, 0.6, { a: 0.8, fadeIn: 0.15 });
-          else kit.line(v1, v2.multiplyScalar(-1.9), '#ff5a64', 0.1, 0.03, 0.55, { a: 0.6 });
+        // (round 8, Gid: flicker at 1-2 s: they flew 3 units a second past a camera 3.4 units away, some right past the lens)
+        if (t > 1.0 && t < 2.4 && dt > 0) {
+          v3.copy(camPos).sub(HOLE).normalize();
+          for (let i = 0; i < 2; i++) {
+            v2.randomDirection(); const d = v2.dot(v3); if (d > 0) v2.addScaledVector(v3, -2 * d);
+            v2.multiplyScalar(1.5 + Math.random() * 1.0); v1.copy(HOLE).add(v2);
+            if (i) kit.spawn('glow', v1, v2.multiplyScalar(-0.8), Math.random() < 0.3 ? HOT : RED, 0.09 + Math.random() * 0.05, 1.15, { a: 0.6, fadeIn: 0.35 });
+            else kit.line(v1, v2.multiplyScalar(-0.95), '#ff5a64', 0.14, 0.03, 0.95, { a: 0.45, fadeIn: 0.3 });
+          }
         }
         // a thin red trail behind it as it rises
-        if (t > 2.5 && t < 5.9 && dt > 0 && Math.random() < 0.5) { holeAt(t - 0.12, v3); kit.spawn('glow', v1.copy(v3).add(v2.randomDirection().multiplyScalar(r * 0.4)), v2.set(0, -0.6, 0), RED, Math.max(0.12, r * 0.5), 0.9, { a: 0.5, fadeIn: 0.25 }); }
+        if (t > 2.5 && t < 5.9 && dt > 0 && (trailN = (trailN + 1) % 2) === 0) { holeAt(t - 0.12, v3); kit.spawn('glow', v1.copy(v3).add(v2.randomDirection().multiplyScalar(r * 0.4)), v2.set(0, -0.6, 0), RED, Math.max(0.09, r * 0.35), 0.9, { a: 0.35, fadeIn: 0.3 }); }
 
         // the sky and the grade go red as it opens (crisp: a small glow, a light tint)
         const red = k(t, 6.0, 8.6) * (1 - k(t, BOOM, LAND + 1.5));
@@ -288,6 +299,11 @@
           G.uSat.value = 1.12 - 0.08 * red;
         }
         S.light(RED, inside ? 0.7 : 0.35 * red, inside ? 0.85 : 1 - 0.2 * red);
+        // the cut from the dark sky of the rise to the lit bystanders comes up out of the dark over a quarter second (a hard
+        // cut onto a much brighter shot reads as a flicker)
+        // (the same at 13.0, into the lit hole, and at 21.05, onto the lit end shot)
+        S.dip = 0;
+        for (const [c0, dk] of [[3.4, 0.6], [13.0, 0.45], [LAND + 0.55, 0.6]]) if (t >= c0 && t < c0 + 0.3) S.dip = Math.max(S.dip, dk * (1 - smooth(k(t, c0, c0 + 0.3))));
 
         // ---------- the pull ----------
         const pull = k(t, 8.0, 9.0) * (1 - k(t, 14.2, 14.4));
@@ -313,9 +329,9 @@
           cg.position.copy(C); cg.position.y += Math.sin(t * 1.6) * 0.04 - liftC;
           if (caster.place) caster.place(cg.position);
           if (t < 1.0) S.face(cg, BM, 1);
-          else if (shot === 1 || shot === 3 || shot === 16) S.face(cg, v1.set(camPos.x, cy, camPos.z), t < 1.4 ? ease(k(t, 1.0, 1.4)) : 1);
+          else if (shot === 1 || shot === 3 || shot === 16) S.face(cg, v1.set(camPos.x, cy, camPos.z), 1);   // turned at the cut: a half turn in 0.4 s on screen smeared its face
           else S.face(cg, HOLE_F, 1);
-          if (t < 1.4) { v1.set(camPos.x, C.y, camPos.z).sub(C).setY(0).normalize().multiplyScalar(0.9).add(C); v1.y -= 0.45; if (!glowF) { glowF = kit.flare(v1, RED, 0.2, 1, 1); glowF.hold = true; } glowF.m.position.copy(v1); glowF.m.scale.setScalar(0.15 + 0.55 * ease(k(t, 0, 0.9))); glowF.m.material.opacity = 1 - k(t, 1.0, 1.4); }
+          if (t < 1.4) { v1.set(camPos.x, C.y, camPos.z).sub(C).setY(0).normalize().multiplyScalar(0.9).add(C); v1.y -= 0.45; if (!glowF) { glowF = kit.flare(v1, RED, 0.2, 1, 1); glowF.hold = true; } glowF.m.position.copy(v1); glowF.m.scale.setScalar(0.15 + 0.55 * smooth(k(t, 0, 0.9))); glowF.m.material.opacity = smooth(k(t, 0, 0.3)) * (1 - smooth(k(t, 0.7, 0.98))); glowF.m.visible = t < 0.99; }
           else if (glowF) { glowF.m.visible = false; glowF.hold = false; }
           cg.rotation.z = t > 3.4 && t < 5.6 ? Math.sin((t - 3.4) * 4) * 0.06 : 0;
           // proud at the end: a little lift, chest out (a touch bigger), a slow bob

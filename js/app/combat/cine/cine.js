@@ -169,11 +169,14 @@ window.Cine = (() => {
   // while a cutscene runs, a bot's screen shows a canvas of ours: the bot's own update redraws its canvas (a blink,
   // its resting face) and would wipe the face we drew; its own canvas goes back when the cutscene ends
   const faceSwaps = [];
-  function faceUnswap() { for (const x of faceSwaps.splice(0)) { x.tex.image = x.img; delete x.tex._cineCv; x.tex.needsUpdate = true; } }
+  function faceUnswap() { for (const x of faceSwaps.splice(0)) { x.tex.image = x.img; delete x.tex._cineCv; delete x.tex._cineKind; x.tex.needsUpdate = true; } }
   function faceOf(bot, kind) {
     const tex = screenOf(bot); if (!tex) return false;
     const col = bot._cineFaceCol || (bot._cineFaceCol = pickCol(tex.image.getContext('2d')));
     if (!tex._cineCv) { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 20; tex._cineCv = cv; faceSwaps.push({ tex, img: tex.image }); tex.image = cv; }
+    // drawn and uploaded only when the face changes, not every frame
+    if (tex._cineKind === kind) return true;
+    tex._cineKind = kind;
     const g = tex._cineCv.getContext('2d');
     g.fillStyle = '#000'; g.fillRect(0, 0, 32, 20);
     (FACES[kind] || FACES.smug)(g, col);
@@ -265,7 +268,7 @@ window.Cine = (() => {
       grade: grade ? grade.U : null,
       shake: k2 => cam.shake(k2 * (calm ? 0.7 : 1)),
       flash, faceOf, clamp, smooth, ease, easeIn, k, lerp,
-      bars: 0,
+      bars: 0, dip: 0,
     };
     // where everything stands when the cutscene starts (the fight holds still, so this stays true):
     // B the floor under the boss, H its height, C the caster, dir from the boss toward the caster on the floor,
@@ -315,6 +318,21 @@ window.Cine = (() => {
     // turned it to face the camera: during the cutscene its body keeps its heading and only small tilts
     const exhausts = [], bodies = [], actorGroups = [raw.caster, ...(raw.allies || [])].map(u => u && u.group).filter(Boolean);
     for (const u of [raw.caster, ...(raw.allies || [])]) { const bot = u && u.bot ? (u.bot.bot || u.bot) : null, b = bot && bot.body; if (b && b.isObject3D) { S.hold(b); bodies.push(b); } const ex = bot && bot.parts && bot.parts.exhaust; if (ex) { S.hold(ex); exhausts.push(bot.parts); } }
+    // the fight's own events keep landing on the bots while a cutscene plays (a boss slam's hit, a cast, a dodge). Their
+    // clocks are held, so a hit froze the bot tilted with its glow lit toward white for the rest of the film: Gid's
+    // flicker at 0.7 s in Doom. What was in flight is cleared and new ones are ignored until the cutscene ends.
+    const muted = [];
+    for (const u of [raw.caster, ...(raw.allies || [])]) {
+      const a = u && u.bot; if (!a) continue;
+      const bot = a.bot || a;
+      // a dodge, brace or cast lunge already under way froze mid-move too (its clock holds): the actor's clock jumps far past
+      // it, which ends them all at once
+      try { if (typeof a.at === 'function' && a.bot) a.at('idle', 1e5); if (bot.hit) bot.hit(new THREE.Vector3(1, 0, 0), -1e9); if (bot.emote) bot.emote('wave', -1e9); } catch (e) {}
+      for (const [o, keys] of [[a, ['once', 'emote']], [bot, ['hit', 'emote', 'fire']]]) for (const key of keys) {
+        if (typeof o[key] !== 'function' || muted.some(m => m.o === o && m.key === key)) continue;
+        muted.push({ o, key, f: o[key], own: Object.prototype.hasOwnProperty.call(o, key) }); o[key] = () => {};
+      }
+    }
     S.col = new THREE.Color();   // a scratch colour (a Vector3 in Color.lerp gives NaN, which blacked out Ice Age's fog)
     S.botOf = u => (u && u.bot ? (u.bot.bot || u.bot) : null);
     // the scene's own lights, tinted and dimmed or brightened (no light is added: a new light would recompile
@@ -371,7 +389,12 @@ window.Cine = (() => {
       // which shot is on, and the game's own camera moved it since the last frame
       cam.update(T, dt);
       cam.apply();
+      S.dip = 0;
       try { if (special && special.update) special.update(T, dt); } catch (e) { console.error(e); }
+      // S.dip darkens the frame (0..0.9) through the pass itself. NOTE: ShaderPass clones a plain uniforms object, so
+      // grade.U (what S.grade hands the specials) never reaches the pass: letterbox, tint, vignette, darkening and the flash
+      // have been inert in every recording so far. Left as is, since every approved board was shot that way (see NEXT.md).
+      if (grade && grade.pass.uniforms && grade.pass.uniforms.uDark) grade.pass.uniforms.uDark.value = clamp(S.dip, 0, 0.9);
       if (setWalk && raw.scene.children.length !== setCount) setWalk();
       for (const o of offSet) o.visible = false;
       st.hudRefresh();
@@ -379,7 +402,7 @@ window.Cine = (() => {
       for (const g of actorGroups) g.traverse(o => { if ((o.isPoints || o.isSprite) && o.visible) { S.hold(o); o.visible = false; } });
       // a bot's exhaust flame flickers at 6 Hz in the game; in a cutscene it holds a steady length
       for (const ps of exhausts) { ps.exhaust.scale.set(1, 0.95, 1); if (ps.exMat) ps.exMat.opacity = 0.36; }
-      for (const b of bodies) b.rotation.set(clamp(b.rotation.x, -0.3, 0.3), 0, clamp(b.rotation.z, -0.3, 0.3));
+      for (const b of bodies) b.rotation.set(clamp(b.rotation.x, -0.1, 0.1), 0, clamp(b.rotation.z, -0.1, 0.1));   // idle sway only; a lean frozen with the fight's clock stays out
       if (kit) kit.flush();
       if (grade) {
         const U = grade.U;
@@ -400,6 +423,7 @@ window.Cine = (() => {
       done = true;
       try { if (special && special.dispose) special.dispose(); } catch (e) { console.error(e); }
       for (const x of saved) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q); x.o.scale.copy(x.s); x.o.visible = x.v; }
+      for (const m of muted) { if (m.own) m.o[m.key] = m.f; else delete m.o[m.key]; }
       for (const L of lights) { L.o.color.copy(L.c); L.o.intensity = L.i; if (L.g) L.o.groundColor.copy(L.g); }
       if (kit) kit.dispose();
       if (bloom) { bloom.strength = bloomWas.s; bloom.radius = bloomWas.r; bloom.threshold = bloomWas.th; if (bloomWas.sw != null) bloom.highPassUniforms.smoothWidth.value = bloomWas.sw; }

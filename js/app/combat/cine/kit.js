@@ -4,7 +4,7 @@
 //   const kit = CineKit.create(THREE, scene, camera, { calm, reduce, quality, renderer })
 //   kit.spawn(layer, at, vel, col, size, life, o)   a particle: layer 'glow' (additive) or 'dust' (lit by nothing, can be dark)
 //        o: { a: alpha, drag, grav, pull: 1 (follows kit.attract), wind: 0..1 (follows kit.wind), grow, glyph (0 dot, 1.. code) }
-//   kit.line(at, vel, col, len, w, life, o)          a flying streak drawn along its velocity (wind, speed lines, sparks)
+//   kit.line(at, vel, col, len, w, life, o)          a flying streak drawn along its velocity (wind, speed lines, sparks); o.fadeIn secs
 //   kit.seg(a, b, w, col, alpha)                     a streak for this frame only
 //   kit.flare(at, col, size, life, k)                a soft glow sprite
 //   kit.ring(at, nrm, col, r0, r1, life, w)          a ring that grows and fades (a shockwave); nrm null faces the camera
@@ -168,7 +168,7 @@ window.CineKit = (() => {
     let lI = 0;
     function line(at, vel, col, len = 0.08, w = 0.05, life = 0.8, op = {}) {
       const L = lines[lI = (lI + 1) % LN];
-      L.p.copy(at); L.v.copy(vel); L.col.set(col); L.len = len; L.w = w; L.life = L.max = life; L.wind = op.wind || 0; L.pull = op.pull ? 1 : 0; L.a = op.a ?? 1; L.grav = op.grav || 0; L.drag = op.drag || 0;
+      L.p.copy(at); L.v.copy(vel); L.col.set(col); L.len = len; L.w = w; L.life = L.max = life; L.wind = op.wind || 0; L.pull = op.pull ? 1 : 0; L.a = op.a ?? 1; L.grav = op.grav || 0; L.drag = op.drag || 0; L.fin = op.fadeIn || 0;
     }
     const _a = new V(), _b = new V();
     function simLines(dt) {
@@ -181,7 +181,7 @@ window.CineKit = (() => {
         if (L.drag) L.v.multiplyScalar(Math.max(0, 1 - L.drag * dt));
         L.v.y -= L.grav * dt;
         L.p.addScaledVector(L.v, dt);
-        const u = 1 - L.life / L.max, f = Math.min(1, (L.max - L.life) / Math.min(0.08, L.max * 0.3)) * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3);
+        const u = 1 - L.life / L.max, f = Math.min(1, (L.max - L.life) / Math.max(L.fin || 0, Math.min(0.08, L.max * 0.3))) * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3);
         seg(_a.copy(L.p).addScaledVector(L.v, -L.len), L.p, L.w, L.col, L.a * f, L.w * 0.6);
       }
     }
