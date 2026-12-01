@@ -44,10 +44,10 @@ out = {}
 # Syntax Error: the helmet, the shoulders and the chest core, so it reads as a face at 1280x720
 im = np.asarray(Image.open(os.path.join(ROOT, 'assets/boss/syntax-error.webp')).convert('RGBA')).astype(np.float32) / 255
 H, W = im.shape[:2]
-x0, x1, y0, y1 = int(W * 0.2), int(W * 0.8), int(H * 0.0), int(H * 0.42)
+x0, x1, y0, y1 = int(W * 0.28), int(W * 0.72), int(H * 0.0), int(H * 0.36)
 crop = im[y0:y1, x0:x1]
 red = lambda px: (px[:, 0] > 0.55) & (px[:, 1] < 0.45) & (px[:, 2] < 0.5)
-out['syntax'] = build(crop[:, :, :3], crop[:, :, 3] > 0.5, 40, gamma=0.75, accent=red)
+out['syntax'] = build(crop[:, :, :3], crop[:, :, 3] > 0.5, 34, gamma=0.75, accent=red)
 
 # the Superbosses: a dark arena, so the boss is whatever is brighter than the floor round it. The crops frame
 # the boss in the 914x348 lobby preview (the hydra's three heads, the compiler's tower, the leviathan's coils).

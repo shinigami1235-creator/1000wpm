@@ -125,7 +125,8 @@ window.TermKit = (() => {
       const t = performance.now();
       while (t - at >= 1000) { traffic.push(bucket); bucket = { all: 0, mine: 0 }; at += 1000; if (traffic.length > 90) traffic.shift(); }
       const box = cv.parentNode; if (!box || !box.clientWidth) return;
-      const W = Math.max(40, box.clientWidth - 18), H = Math.max(24, box.clientHeight - (label ? 46 : 30));
+      const h3 = box.querySelector('h3'), sub = box.querySelector('.wbt-sub');
+      const W = Math.max(40, box.clientWidth - 18), H = Math.max(24, box.clientHeight - (h3 ? h3.offsetHeight + 5 : 0) - (sub ? sub.offsetHeight : 0) - 22);
       const dpr = Math.min(2, devicePixelRatio || 1);
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
       const g = cv.getContext('2d');

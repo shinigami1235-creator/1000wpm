@@ -202,8 +202,10 @@ window.TermScene = (() => {
     function paintOps(p) {
       const st = p.st; if (!st || !st.raiders) return;
       const R = st.raiders, mi = R.findIndex(r => r.you);
-      const list = R.slice(0, 5).map((r, i) => [r, i]);
-      if (mi >= 5) list.push([R[mi], mi]);
+      // as many rows as the panel holds (5 at 1280x720, more on a big screen), plus you
+      const li = n.ops.firstElementChild, fit = li ? Math.max(5, Math.min(20, Math.floor((n.ops.parentNode.clientHeight - 34) / li.offsetHeight) - 1)) : 5;
+      const list = R.slice(0, fit).map((r, i) => [r, i]);
+      if (mi >= fit) list.push([R[mi], mi]);
       const html = list.map(([r, i]) => `<li class="${r.you ? 'you' : ''}"><span>#${i + 1}</span><b>${esc(r.you ? 'you' : r.name)}</b><em>${fmt(r.damage)}</em></li>`).join('');
       if (html !== opsKey) { opsKey = html; n.ops.innerHTML = html; }
     }
