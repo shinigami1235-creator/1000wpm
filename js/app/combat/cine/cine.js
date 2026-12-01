@@ -300,7 +300,7 @@ window.Cine = (() => {
     // a bot's emotes turn its body inside its group (a spin, a flip, a dance) and would show its back to a shot that
     // turned it to face the camera: during the cutscene its body keeps its heading and only small tilts
     const bodies = [];
-    for (const u of [raw.caster, ...(raw.allies || [])]) { const b = u && u.group && u.group.children[0]; if (b && b.isGroup) { S.hold(b); bodies.push(b); } }
+    for (const u of [raw.caster, ...(raw.allies || [])]) { const bot = u && u.bot ? (u.bot.bot || u.bot) : null, b = bot && bot.body; if (b && b.isObject3D) { S.hold(b); bodies.push(b); } }
     S.col = new THREE.Color();   // a scratch colour (a Vector3 in Color.lerp gives NaN, which blacked out Ice Age's fog)
     S.botOf = u => (u && u.bot ? (u.bot.bot || u.bot) : null);
     // the scene's own lights, tinted and dimmed or brightened (no light is added: a new light would recompile
