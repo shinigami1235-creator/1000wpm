@@ -901,9 +901,7 @@ window.SuperScene = (() => {
       if (dead) return;
       dead = true; deadT = 0;
       if (model) model.event('win', winData, t);
-      // (1 Dec 2026, Gid: no white-outs) a boss can lower the kill's flash and colour its shed: model.killFlash, model.killShed
-      const kf = model && model.killFlash != null ? model.killFlash : 1;
-      juice.shake(0.9); juice.stop(160); if (kf > 0 && canFlash()) flashAmt = kf; shed(anchors.core, 40, C((model && model.killShed) || '#ffffff'), 2, 1); juice.dim(0, 0.1);
+      juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, C('#ffffff'), 2, 1); juice.dim(0, 0.1);
     }
     // the shots where the camera keeps Art's bot in the frame (cam.keep), besides runs, orbits and the finisher
     const BOT_SHOTS = new Set(['game', 'run', 'dodge', 'power', 'hero', 'chase', 'stagger']);
@@ -966,7 +964,7 @@ window.SuperScene = (() => {
       const cols = ['#ffd84a', '#3ee6ff', '#39ff88', '#ff4da6', '#ffffff'];
       // confetti and light: bursts over the bot's spot for a second and a half, falling slowly past the camera
       for (let k = 0; k < 12; k++) after(k * 0.13, () => K.fx.burst(v4.copy(at).add(v1.set(rnd(-7, 7), rnd(-1, 3), rnd(-2, 4))), 40, cols[k % cols.length], { speed: 7, up: 4, g: 3, life: 2.6, size: 0.36, drag: 1.4 }));
-      if (canFlash()) flashAmt = Math.max(flashAmt, model && model.killFlash != null ? Math.min(0.5, model.killFlash) : 0.5);
+      if (canFlash()) flashAmt = Math.max(flashAmt, 0.5);
       wave(v1.copy(at).setY(0.2), C('#ffd84a'), 1, 18, 0.9);
       // the stamp sits under the bot, in the middle of the part of the frame the stream overlays leave clear
       stampEl.style.right = ((opts.inset ? Math.min(0.4, opts.inset()) : 0) * 100).toFixed(1) + '%';

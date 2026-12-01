@@ -33,6 +33,8 @@ with sync_playwright() as pw:
     if a.mode == 'fin':
         time.sleep(5); J('_sb.bot(160)'); time.sleep(4); J('_sb.bot(0)')
         J('_sb.finish(60000)')
+        if os.environ.get('STAG'):
+            for k, w in enumerate([0.8, 3.5, 7]): time.sleep(w if k == 0 else w - [0.8, 3.5, 7][k - 1]); page.screenshot(path=f'{a.out}/s0{k + 1}_stagger.png'); print('stagger', k, J('_sb.arena().scene.cameraAt().shot'), flush=True)
         while J("_sb.state().status") != 'finish': time.sleep(0.2)
         time.sleep(0.5)
         ph = J("_sb.state().finish.phrase")

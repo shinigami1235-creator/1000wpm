@@ -769,7 +769,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // starts where the game shot is and cranes up and back (a glide, never a cut), keeps the bot above the word line and
   // the whole ring in frame, and comes back down to the game shot as it unwinds
   const coilCam = { pos: new V(), hi: new V(), look: new V(), lk: new V() };
+  const stagCam = new V();
   const shots = {
+    // (Gid: "the camera shifts are too many") the stagger: one steady glide in from the game shot on the weakened serpent
+    stagger: { pri: 4, free: true, parts: [{ len: 1.6, fov: 42, omega: 2.5, pose: (c, out) => {
+      out.pos.copy(art).add(stagCam.set(1.5 - 0.5 * c.u, 4.6, 18.5 - 2.5 * c.u));
+      out.look.copy(headPos).lerp(art, 0.35).setY(2.6);
+    } }] },
     levCoil: { pri: 3, duringThreat: true, parts: [{ len: 4, fov: 37, omega: 4.5, pose: (c, out) => {
       const k = smooth(c.u / 0.12) * (1 - smooth((c.u - 0.84) / 0.16));
       out.pos.copy(coilCam.pos).lerp(coilCam.hi.set(art.x + 2, 19, art.z + 33), k);
@@ -947,11 +953,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // run from the tail up the body to the head, and the head goes last: the kill.
   // The body is keyframed here (layouts in Art's frame: x to the right, z toward the camera, from his spot), so it moves
   // as one heavy creature with no rope to flail. Times are on the scene clock; slow motion stretches them.
-  const FT = { lunge: 1.4, miss: 1.8, swipe: 2.3, counter: 2.95, knock: 3.25, summon: 3.6, jump: 4.35, dash: 4.9, stab: 5.7, drive: 6.02, impact: 6.15, run: 6.55, flip: 8.2, apex: 8.5, land: 9.3, flick: 9.75, chain: 11.0, kill: 12.95, len: 15.0 };
+  const FT = { lunge: 1.4, miss: 1.8, swipe: 2.3, counter: 2.95, knock: 3.25, summon: 3.6, jump: 4.35, dash: 4.9, stab: 5.7, impact: 6.15, run: 6.55, flip: 8.2, apex: 8.5, land: 9.3, flick: 9.75, chain: 10.5, kill: 12.4, len: 14.4 };
   const CORE = 13, finGone = new Uint8Array(SEG);
   const segTop = (i, out, up = 1.6) => out.copy(q[i]).setY(q[i].y + (segR[i] || 2) + up);
   const LAY = {
-    rear: { head: [4, 9.5, -13], spine: [[5.5, 7, -17], [7, 3.5, -21], [5, 1.6, -26], [-2, 1.2, -28], [-9, 1.2, -25], [-14, 1.4, -19], [-16, 1.6, -12], [-15, 1.8, -6], [-12, 2, -1]], gap: 2.6 },
+    // (Gid: "a weird tail action") the rear-up's body curls round to the right with its tail where the lie's tail lies, so
+    // going down dazed moves the body a little, not the tail across the arena
+    rear: { head: [4, 9.5, -13], spine: [[5.5, 7, -17], [7, 3.5, -21], [5, 1.8, -25.5], [9, 1.6, -27], [14, 1.6, -23.5], [16.5, 1.8, -17.5], [16.5, 2.0, -11.5], [14.5, 2.2, -6], [10.5, 2.6, -2.5]], gap: 2.6 },
     lie: { head: [-9, 3.0, -6], look: [-3, 2.0, 6], spine: [[-11.5, 2.6, -11], [-9, 2.2, -16], [-3, 2.3, -18.5], [3, 2.3, -18], [9, 2.2, -15], [13, 2.1, -10], [14.5, 2.1, -5.5], [12.5, 2.4, -3.0], [9.0, 2.9, -2.0]], gap: 2.0 },
   };
   function finisher(F) {
@@ -990,18 +998,16 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       { at: FT.counter, name: 'counter', cam: 'lvCounter', bot: { move: 'kick', to: P2(skullSide), len: 0.56 } },
       { at: FT.summon, name: 'summon', cam: 'lvSummon', slow: [0.35, 0.9], bot: { move: 'blade', len: 0.7 } },
       { at: FT.jump, name: 'jump', cam: 'lvJump', bot: { move: 'leap', to: P2(skullTop), peak: 3.2, blade: 1, len: 0.55 } },
-      { at: FT.dash, name: 'dash', cam: 'lvRun', sfx: 'whoosh', bot: { move: 'drag', path: dash, len: FT.stab - FT.dash } },
+      { at: FT.dash, name: 'dash', cam: 'lvRun', sfx: 'whoosh', bot: { move: 'drag', up: true, path: dash, len: FT.stab - FT.dash } },
       { at: FT.stab, name: 'stab', cam: 'lvStab', bot: { move: 'stab', to: P2(o => segTop(CORE, o, 1.55)), look: P2(o => o.copy(q[CORE + 3])), len: 0.75 } },
-      // the blade going in, held: slow motion through the drive, a hitstop on contact, a small burst
-      { at: FT.drive, name: 'drive', slow: [0.12, 1.1] },
-      { at: FT.impact, name: 'impact', stop: 160, slow: [0.3, 0.6], shake: 0.6, sfx: 'levStab' },
+      { at: FT.impact, name: 'impact', stop: 140, slow: [0.25, 0.8], shake: 0.8, flash: 0.3, sfx: 'levStab' },
       { at: FT.run, name: 'run', cam: 'lvRun', sfx: ['whoosh', 'levUnzip'], bot: { move: 'drag', path: along(CORE, SEG - 1), len: FT.flip - FT.run } },
       { at: FT.flip, name: 'flip', cam: 'lvFlip', bot: { move: 'flip', to: P2(o => o.copy(fin.LAND)), peak: 6.5, len: FT.land - FT.flip } },
       { at: FT.apex, name: 'apex', slow: [0.3, 0.9] },
       { at: FT.land, name: 'land', cam: 'lvHero', shake: 0.3 },
       { at: FT.flick, name: 'flick', bot: { move: 'flick', len: 0.7 } },
       { at: FT.chain, name: 'chain', sfx: 'levRoar', bot: { move: 'hold', len: 6 } },
-      { at: FT.kill, name: 'kill', kill: true, shake: 0.7, sfx: ['levBurst', 'levDie'] },
+      { at: FT.kill, name: 'kill', kill: true, shake: 0.9, flash: 0.35, sfx: ['levBurst', 'levDie'] },
     ];
     // a camera never inside the body: lifted clear of any segment near it
     const clearCam = p => { for (let k = 0; k < 3; k++) for (let i = 1; i < SEG; i++) { if (finGone[i]) continue; const r = (segR[i] || 2) + 3, dd2 = p.distanceTo(q[i]); if (dd2 < r) p.y += r - dd2 + 0.5; } return p; };
@@ -1039,10 +1045,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       L.spine = [h.clone().lerp(F.swA, 0.33).add(new V(0, 1, 0)), h.clone().lerp(F.swA, 0.66).add(new V(0, 0.6, 0)), ...F.rear.spine.slice(1, 8)];
       jaw = 0.85; eye = 3; roll = -0.3 * Math.sin(k * Math.PI);
       if (e > FT.counter) { L.head = F.sw1.clone(); L.look = F.sw1.clone().add(new V(-8, -0.5, 0)); }
-    } else if (e < FT.summon + 1) {
+    } else if (e < FT.summon + 1.6) {
       // knocked aside by the kick, down and dazed; the body settles into its lie
       const k = 1 - Math.pow(1 - clamp((e - FT.knock) / 0.35, 0, 1), 3);
-      const kb = smooth((e - FT.knock - 0.2) / 1.1);
+      const kb = smooth((e - FT.knock - 0.2) / 1.8);
       const sw = { head: F.sw1, look: F.sw1.clone().add(new V(-8, -0.5, 0)), spine: [F.sw1.clone().lerp(F.swA, 0.33).add(new V(0, 1, 0)), F.sw1.clone().lerp(F.swA, 0.66).add(new V(0, 0.6, 0)), ...F.rear.spine.slice(1, 8)], gap: 2.5 };
       L = lerpL(sw, F.lie, kb); L.head = F.sw1.clone().lerp(F.lie.head, k); L.look = sw.look.clone().lerp(F.lie.look, k);
       roll = 0.6 * k * (1 - 0.7 * kb); jaw = 0.5 - 0.15 * kb; eye = 0.7; lure = 0.6; throat = 0.6;
@@ -1061,10 +1067,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       jaw = 1.3; eye = 3; lure = 2.5; throat = 3.5;
     }
     // the wound: from the stab to wherever the bot has run, the back split open in light
-    const runK = e < FT.run ? 0 : clamp((e - FT.run) / (FT.flip - FT.run), 0, 1), runI = CORE + (SEG - 1 - CORE) * runK;
+    // where the bot is along the back right now (the nearest segment to it): the light never runs ahead of it
+    let runI = CORE;
+    if (e > FT.run && ctx.bot && ctx.bot.at) { ctx.bot.at(v4); let bi = CORE, bd = 1e9; for (let i = CORE; i < SEG; i++) { const d = v4.distanceTo(q[i]); if (d < bd) { bd = d; bi = i; } } F.runMax = Math.max(F.runMax || CORE, bi); runI = F.runMax; }
+    if (e > FT.flip) runI = SEG - 1;
     const segC = i => {
-      if (e > FT.impact && i >= CORE - 0.5 && i <= Math.max(CORE, runI)) { const w = 1.4 + 0.25 * Math.sin(t * 9 - i * 0.8); return hotC.set('#3ee6ff').multiplyScalar(w); }
-      if (e > FT.chain && !finGone[i] && i > F.chainI - 4) return orC.set('#ff8a3d').multiplyScalar(1.1 + 0.4 * Math.sin(t * 30 + i));
+      if (e > FT.impact && i >= CORE - 0.5 && i <= runI) { const w = 1.4 + 0.25 * Math.sin(t * 9 - i * 0.8); return hotC.set('#3ee6ff').multiplyScalar(w); }
+      if (e > FT.impact && e < FT.chain) return hotC.copy(ctx.pal.a).multiplyScalar(0.18);
+      if (e > FT.chain && !finGone[i] && i > F.chainI - 4) return orC.set('#ff8a3d').multiplyScalar(1.6 + Math.sin(t * 30 + i));
       return null;
     };
     return { head: L.head, look: L.look, spine: L.spine, gap: L.gap, jaw, eye: Math.min(eye, 2.2), lure: Math.min(lure, 1.6), throat: Math.min(throat, 1.4), roll, heat: e > FT.chain ? 0.7 : e > FT.impact ? 0.45 : 0.3, segC };
@@ -1078,8 +1088,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (b === 'miss') { mouthW(v1); K.fx.burst(v1, 24, '#9ff6ff', { speed: 7, g: 4, life: 0.4, size: 0.22 }); }
     if (b === 'impact') {
       segTop(CORE, v1, 0.2);
-      K.fx.burst(v1, 30, '#3ee6ff', { speed: 10, g: 6, life: 0.6, size: 0.24 }); K.fx.burst(v1, 10, '#ffd84a', { speed: 8, up: 4, g: 9, life: 0.6, size: 0.2 });
-      K.fx.shock(v1.clone().setY(q[CORE].y + 0.5), C('#3ee6ff', 0.6), 1, 5, 0.45, { w: 0.1, k: 0.8 }); K.fx.light(v1, '#3ee6ff', 25, 4); headFlash = 0.4;
+      K.fx.burst(v1, 70, '#3ee6ff', { speed: 13, g: 6, life: 0.8, size: 0.32 }); K.fx.burst(v1, 26, '#ffd84a', { speed: 9, up: 5, g: 9, life: 0.8, size: 0.26 });
+      K.fx.shock(v1.clone().setY(q[CORE].y + 0.5), C('#3ee6ff', 0.8), 1, 7, 0.55, { w: 0.12, k: 0.8 }); K.fx.light(v1, '#3ee6ff', 45, 4); debris(v1, 10, { speed: 7 }); headFlash = 0.6;
     }
     if (b === 'chain') { roarT = t; fin.chainT = t; }
   }
@@ -1095,30 +1105,28 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   // the finisher's frame effects: sparks along the open wound, the chain of blasts, the head going last
   function finFX(e, t, dt) {
-    if (e > FT.impact && e < FT.chain && Math.random() < dt * 30) { const runK = e < FT.run ? 0 : clamp((e - FT.run) / (FT.flip - FT.run), 0, 1); const i = Math.round(CORE + Math.random() * (SEG - 1 - CORE) * runK); segTop(i, v1, -0.3); K.fx.spark(v1.add(v4.set(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))), v4.set(rnd(-0.3, 0.3), rnd(1, 3), rnd(-0.3, 0.3)), C(Math.random() < 0.7 ? '#3ee6ff' : '#ffd84a', 1.1), { size: 0.22, life: 0.6, g: 3 }); }
+    if (e > FT.impact && e < FT.chain && Math.random() < dt * 30) { const i = Math.round(CORE + Math.random() * ((fin.runMax || CORE) - CORE)); segTop(i, v1, -0.3); K.fx.spark(v1.add(v4.set(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))), v4.set(rnd(-0.3, 0.3), rnd(1, 3), rnd(-0.3, 0.3)), C(Math.random() < 0.7 ? '#3ee6ff' : '#ffd84a', 1.1), { size: 0.22, life: 0.6, g: 3 }); }
     if (e >= FT.chain + 0.3 && fin.chainI > 1) {
       // tail to head over about 1.6 s, each blast a little bigger
       const reach = SEG - 1 - Math.floor((e - FT.chain - 0.3) / 1.6 * (SEG - 1));
       while (fin.chainI > Math.max(1, reach)) {
         const i = --fin.chainI; if (i < 1) break;
         finGone[i] = 1; const k = 1 - i / SEG;
-        // (Gid, no white-outs; the bot must read through it) a small hot core per blast, every other segment, few packets
-        if (i % 2) continue;
-        K.fx.burst(q[i], 8 + Math.round(6 * k), i % 4 ? '#ff8a3d' : '#ffb03d', { speed: 6 + 3 * k, g: 5, life: 0.55, size: 0.3 + 0.1 * k });
-        K.fx.burst(q[i], 4, '#3ee6ff', { speed: 8, g: 4, life: 0.4, size: 0.2 });
-        debris(q[i], 2, { speed: 5, size: 0.7, noWhite: true });
-        if (i % 4 === 0) { K.fx.shock(q[i], C('#ff8a3d', 0.5), 0.5, 3.5 + 2 * k, 0.45, { flat: false, face: ctx.camPos, w: 0.08 }); K.fx.light(q[i], '#ff8a3d', 14 + 8 * k, 4); sfx('levBlast', k); ctx.juice.shake(0.15 + 0.2 * k); }
+        K.fx.burst(q[i], 22 + Math.round(18 * k), i % 2 ? '#ff8a3d' : '#ffd84a', { speed: 9 + 5 * k, g: 4, life: 0.8, size: 0.4 + 0.2 * k });
+        K.fx.burst(q[i], 12, '#3ee6ff', { speed: 12, g: 4, life: 0.6, size: 0.26 });
+        debris(q[i], 6, { speed: 7 });
+        if (i % 3 === 0) { K.fx.shock(q[i], C('#ff8a3d', 0.7), 0.5, 5 + 3 * k, 0.5, { flat: false, face: ctx.camPos, w: 0.15 }); K.fx.light(q[i], '#ff8a3d', 30 + 20 * k, 4); sfx('levBlast', k); ctx.juice.shake(0.15 + 0.2 * k); }
         if (q[i].y < 2) ripple(q[i], 4, 1);
       }
     }
     if (e >= FT.kill && !fin.headGone) {
       fin.headGone = true; v1.copy(headPos);
-      K.fx.burst(v1, 26, '#3ee6ff', { speed: 12, g: 3, life: 0.8, size: 0.32 }); K.fx.burst(v1, 16, '#ffb03d', { speed: 9, g: 4, life: 0.9, size: 0.3 });
-      K.fx.shock(v1, C('#3ee6ff', 0.55), 0.8, 9, 0.7, { flat: false, face: ctx.camPos, w: 0.1 }); K.fx.light(v1, '#3ee6ff', 22, 2); debris(v1, 14, { speed: 10, noWhite: true });
+      K.fx.burst(v1, 90, '#3ee6ff', { speed: 16, g: 3, life: 1.0, size: 0.45 }); K.fx.burst(v1, 60, '#ffd84a', { speed: 12, g: 4, life: 1.1, size: 0.4 }); K.fx.burst(v1, 36, '#ff4da6', { speed: 14, g: 4, life: 0.8, size: 0.32 });
+      K.fx.shock(v1, C('#3ee6ff', 0.8), 0.8, 14, 0.8, { flat: false, face: ctx.camPos, w: 0.18 }); K.fx.light(v1, '#3ee6ff', 70, 2); debris(v1, 70, { speed: 13 });
       for (let i = 1; i < SEG; i++) finGone[i] = 1;
       if (headPos.y < 3) burstWater(v1.clone().setY(0), true, t);
     }
-    if (e > FT.kill && e < FT.kill + 1.6 && Math.random() < dt * 8) debris(v5.set(fin.O.x + rnd(-24, 24), rnd(12, 20), fin.O.z + rnd(-30, -4)), 1, { v: v4.set(0, -rnd(1, 4), 0), g: 6, life: 3, size: 0.6 });
+    if (e > FT.kill && e < FT.kill + 1.6 && Math.random() < dt * 40) debris(v5.set(fin.O.x + rnd(-24, 24), rnd(12, 20), fin.O.z + rnd(-30, -4)), 1, { v: v4.set(0, -rnd(1, 4), 0), g: 6, life: 3, size: 0.6 });
   }
 
   // ---------- frame ----------
@@ -1538,10 +1546,11 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
 
     // ----- materials follow the phase colour; flashes; cracks in phase 3; heat when it dies -----
+    const fe = fin && fin.t0 != null ? fin.e : -1, seamDim = fe > FT.impact && fe < FT.chain ? 0.3 : 1;
     const heat = PO && PO.heat != null ? PO.heat : fin ? fin.heat : dead ? smooth(deadT / 1.2) : finishing ? 0.2 + Math.sin(t * 6) * 0.08 : crackK * 0.14;
     for (const m of [plateMat, bellyMat, finMat, headMat]) {
       const u2 = m.userData.u;
-      u2.uSeam.value.copy(m === finMat ? lureCol : ctx.pal.a).multiplyScalar(m === finMat ? 0.7 * spineK : m === bellyMat ? 0.4 : 0.95);
+      u2.uSeam.value.copy(m === finMat ? lureCol : ctx.pal.a).multiplyScalar((m === finMat ? 0.7 * spineK : m === bellyMat ? 0.4 : 0.95) * seamDim);
       u2.uRim.value.copy(ctx.pal.a).multiplyScalar(0.35 + skyFlash * 0.8);
       u2.uFlash.value = m === headMat ? Math.max(bigFlash * 0.5, headFlash * 0.8) : bigFlash * 0.5;
       u2.uHeat.value = heat;
@@ -1666,7 +1675,6 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
-    killFlash: 0, killShed: '#3ee6ff',
     track: () => TR.p.map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]),
     body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind }),
     info: () => ({ bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };

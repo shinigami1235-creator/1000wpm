@@ -81,7 +81,7 @@ window.SuperBots = (() => {
     if (window.BotFighter && window.BotKit) {
       try {
         const b = BotKit.random('art');
-        bot = BotFighter.create(T3, b.id, { ...b.look, color: '#3ee6ff', name: 'Art' }, { gap: 8, scale: 1.15, lite: true, roam: true, shieldK: 0.7 });
+        bot = BotFighter.create(T3, b.id, { ...b.look, color: '#3ee6ff', name: 'Art', orb: b.look.orb === 'pulse' ? 'core' : b.look.orb }, { gap: 8, scale: 1.15, lite: true, roam: true, shieldK: 0.7 });
         scene.add(bot.group);
       } catch (e) { bot = null; }
     }
@@ -248,6 +248,7 @@ window.SuperBots = (() => {
       // (1 Dec 2026) the Leviathan's finisher moves: evade, hop, kick, leap, stab, drag, flip, flick, hold
       fin.pitch = 0; if (!sp.keepBlade) fin.bp = null;
       if (sp.look) mv.look = typeof sp.look === 'function' ? sp.look(new V()) : sp.look.clone();
+      mv.up = !!sp.up;
       if (m === 'evade') { bot.dodge(sp.side || 1); if (o.sfx) o.sfx('whoosh', 1.3); }
       if (m === 'hop') { bot.move('leap', { len: mv.len }); if (o.sfx) o.sfx('whoosh', 1.1); }
       // a spinning kick: the body whirls into it (the slam's own rise would lift it off the target)
@@ -399,7 +400,9 @@ window.SuperBots = (() => {
       } else if (m === 'drag' && mv.path) {
         // the run to the tail with the blade dragged behind it through the back, low and at its right side
         mv.path(u, fq); at(fq.x, fq.y - bodyH, fq.z);
-        bpK(fin.bp, [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], 1); fin.pitch = 0.32;
+        // up: the blade held raised and back off its right side, clear of the body (a run, not yet a cut)
+        if (mv.up) { bpK(fin.bp, [-0.15, 1.15, 0.45], [-0.55, 0.3, 0.78], [-0.15, 1.15, 0.45], [-0.55, 0.3, 0.78], 1); fin.pitch = 0.22; }
+        else { bpK(fin.bp, [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], [-0.35, 1.15, -0.2], [-0.7, 0.25, -0.65], 1); fin.pitch = 0.32; }
         trail(1.2);
         face = 'travel';
       } else if (m === 'flip') {
