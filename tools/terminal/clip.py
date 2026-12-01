@@ -26,7 +26,7 @@ window.__snd = [];
     SuperAudio.play = (n, a) => { log('s', n, a); return p(n, a); }; if (bd) SuperAudio.bed = (b, ph) => { log('m', 'sb-' + b + '-' + Math.max(1, Math.min(3, ph))); return bd(b, ph); }; }
   setTimeout(wrap, 30);
 })();"""
-TYPER = """ms => { clearInterval(window.__ty); window.__ty = setInterval(() => { const s = _wb.spx(); if (s && s.isOpen && s.isOpen()) return; const w = window._wb && _wb.stack(); if (w) _wb.type(w + ' '); }, ms); }"""
+TYPER = """ms => { clearInterval(window.__ty); window.__ty = setInterval(() => { const s = _wb.spx(); if (s && s.isOpen && s.isOpen()) { const n = document.querySelector('.spx-card .spx-name'); if (n) s.type(n.dataset.name); return; } const w = window._wb && _wb.stack(); if (w) _wb.type(w + ' '); }, ms); }"""
 parts = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
@@ -34,21 +34,22 @@ with sync_playwright() as p:
     vd = os.path.join(WORK, 'wb'); ctx = b.new_context(viewport={'width': 1280, 'height': 720}, record_video_dir=vd, record_video_size={'width': 1280, 'height': 720})
     ctx.add_init_script(INIT); pg = ctx.new_page(); t_start = time.time()
     pg.goto(f'http://localhost:{PORT}/index.html#/boss'); pg.wait_for_selector('[data-k="join"]'); time.sleep(0.6)
-    pg.keyboard.press('Enter'); pg.wait_for_selector('.wbt-top'); t_in = time.time()
-    time.sleep(3.3); pg.evaluate(TYPER, 330); time.sleep(3.5)
+    pg.keyboard.press('Enter'); pg.wait_for_selector('.wbt-top'); t_in = time.time(); mk = {}
+    time.sleep(3.3); mk['go'] = time.time(); pg.evaluate(TYPER, 330); time.sleep(3.5)
     pg.evaluate("_wb.setFrac(0.684)"); time.sleep(0.8)
     t0 = time.time(); stopped = False
     while time.time() - t0 < 14:   # stop typing just before an attack opens, so the alert row shows it
         nx = pg.evaluate("_wb.next()")
         if not stopped and nx is not None and 0 < nx < 2400: pg.evaluate("clearInterval(window.__ty)"); stopped = True
         m = pg.evaluate("_wb.mech().filter(x => x.kind === 'block').map(x => [x.due, x.word])")
-        if m and m[0][0] < 2200: time.sleep(0.7); pg.evaluate("w => _wb.type(w + ' ')", m[0][1]); break
+        if m and m[0][0] < 2200: mk['attack'] = time.time(); time.sleep(0.9); pg.evaluate("w => _wb.type(w + ' ')", m[0][1]); break
         time.sleep(0.1)
+    mk.setdefault('attack', time.time() - 2.5)
     pg.evaluate(TYPER, 330); time.sleep(2.2); pg.evaluate("clearInterval(window.__ty)")
-    pg.evaluate("_wb.setCombo(24)"); time.sleep(0.2); pg.evaluate("_wb.type(_wb.stack() + ' ')"); time.sleep(2.0)
+    pg.evaluate("_wb.setCombo(24)"); time.sleep(0.2); mk['select'] = time.time(); pg.evaluate("_wb.type(_wb.stack() + ' ')"); time.sleep(1.6)
     pg.evaluate("(() => { const s = _wb.spx(), n = [...document.querySelectorAll('.spx-card .spx-name')].map(x => x.dataset.name).find(x => /storm|blade|nova/.test(x)) || document.querySelector('.spx-card .spx-name').dataset.name; s.type(n); })()")
-    time.sleep(3.4); pg.evaluate(TYPER, 330); time.sleep(2.5)
-    pg.evaluate("_wb.setFrac(0.0004)"); pg.wait_for_function("() => _wb.state().defeatedAt", timeout=20000); pg.evaluate("clearInterval(window.__ty)")
+    mk['pick'] = time.time(); time.sleep(3.4); pg.evaluate(TYPER, 330); time.sleep(2.5)
+    pg.evaluate("_wb.setFrac(0.0004)"); pg.wait_for_function("() => _wb.state().defeatedAt", timeout=20000); mk['kill'] = time.time(); pg.evaluate("clearInterval(window.__ty)")
     time.sleep(6.2); t_end = time.time()
     snd = pg.evaluate("window.__snd")
     # render each distinct sound once, through the game's own offline renderers
@@ -60,16 +61,19 @@ with sync_playwright() as p:
         try: uniq[key] = pg.evaluate("([k, n, a]) => (k === 'b' ? BossAudio.renderFx(n, a, 2.5) : Combat.Audio.render(n, a, 2.5)).then(x => Array.from(x)).catch(() => null)", [k, n, a])
         except Exception: uniq[key] = None
     ctx.close()
-    parts.append(dict(dir=vd, t_start=t_start, cut_from=t_in - t_start - 0.4, cut_to=t_end - t_start, snd=snd, uniq=uniq))
+    cf = t_in - t_start - 0.4
+    ranges = [(mk['go'], mk['go'] + 3), (mk['attack'] - 0.3, mk['attack'] + 2.6), (mk['select'] - 0.2, mk['pick'] + 3.6), (mk['kill'] - 0.4, mk['kill'] + 6.6)]
+    parts.append(dict(dir=vd, t_start=t_start, cut_from=cf, cut_to=t_end - t_start, snd=snd, uniq=uniq, ranges=[(a - t_start - cf, b2 - t_start - cf) for a, b2 in ranges]))
     # ---- the Kernel Hydra ----
     vd = os.path.join(WORK, 'sb'); ctx = b.new_context(viewport={'width': 1280, 'height': 720}, record_video_dir=vd, record_video_size={'width': 1280, 'height': 720})
     ctx.add_init_script(INIT); pg = ctx.new_page(); t_start = time.time()
     pg.goto(f'http://localhost:{PORT}/index.html#/superboss/stream/hydra/normal')
     pg.wait_for_function("() => window._sb && document.querySelector('.sbt-top')"); time.sleep(0.5)
-    t_in = time.time(); pg.evaluate("_sb.start()"); time.sleep(3.4); pg.evaluate("_sb.bot(100)")
-    time.sleep(4.5); pg.evaluate("_sb.support('shield', 'nova_k')"); time.sleep(2.5)
-    pg.evaluate("_sb.hp(0.012)"); pg.wait_for_function("() => _sb.state().status === 'won'", timeout=30000)
-    time.sleep(4.6); t_end = time.time(); pg.evaluate("_sb.bot(0)")
+    t_in = time.time(); pg.evaluate("_sb.start()"); time.sleep(3.3); mk = {'go': time.time()}; pg.evaluate("_sb.bot(100)")
+    time.sleep(2.0); pg.evaluate("_sb.support('shield', 'nova_k')"); time.sleep(1.5)
+    pg.evaluate("_sb.hp(0.006)"); pg.wait_for_function("() => _sb.state().status === 'finish'", timeout=30000); mk['finish'] = time.time()
+    pg.wait_for_function("() => _sb.state().status === 'won'", timeout=30000); mk['won'] = time.time()
+    time.sleep(4.0); t_end = time.time(); pg.evaluate("_sb.bot(0)")
     snd = pg.evaluate("window.__snd")
     uniq = {}
     for k, n, a, _ in snd:
@@ -79,7 +83,9 @@ with sync_playwright() as p:
         try: uniq[key] = pg.evaluate("([k, n, a]) => (k === 's' ? SuperAudio.render(n, a, 2.5) : Combat.Audio.render(n, a, 2.5)).then(x => Array.from(x)).catch(() => null)", [k, n, a])
         except Exception: uniq[key] = None
     ctx.close(); b.close()
-    parts.append(dict(dir=vd, t_start=t_start, cut_from=t_in - t_start - 0.2, cut_to=t_end - t_start, snd=snd, uniq=uniq))
+    cf = t_in - t_start - 0.2
+    ranges = [(mk['go'], mk['go'] + 3.5), (mk['finish'] - 0.3, mk['won'] + 3.4)]
+    parts.append(dict(dir=vd, t_start=t_start, cut_from=cf, cut_to=t_end - t_start, snd=snd, uniq=uniq, ranges=[(a - t_start - cf, b2 - t_start - cf) for a, b2 in ranges]))
 
 def music(name, secs):
     f = os.path.join(ROOT, 'audio', name + '.mp3')
@@ -118,6 +124,16 @@ for i, pt in enumerate(parts):
     av = os.path.join(WORK, f'av{i}.mp4')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', seg, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', av], check=True)
     segs.append(av); print('part', i, 'seconds', round(dur, 1), 'sounds', sum(1 for s in pt['snd'] if s[0] != 'm'), 'peak', round(float(peak), 2), flush=True)
+# the edit: the moments that matter from each part, hard cuts between them
+cuts = []
+for i, pt in enumerate(parts):
+    for j, (a, b2) in enumerate(pt['ranges']):
+        c = os.path.join(WORK, f'cut{i}_{j}.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{max(0, a):.2f}', '-i', segs[i], '-t', f'{b2 - max(0, a):.2f}', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-r', '30',
+                        '-af', 'afade=t=in:d=0.05,areverse,afade=t=in:d=0.08,areverse', '-c:a', 'aac', '-b:a', '160k', c], check=True)
+        cuts.append(c)
+segs = cuts
+print('edit seconds', round(sum(b2 - max(0, a) for pt in parts for a, b2 in pt['ranges']), 1), flush=True)
 lst = os.path.join(WORK, 'list.txt'); open(lst, 'w').write(''.join(f"file '{s}'\n" for s in segs))
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', OUT], check=True)
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', OUT], check=True)
 print('saved', OUT, flush=True)
