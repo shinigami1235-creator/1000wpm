@@ -12,7 +12,8 @@ os.makedirs(OUT, exist_ok=True)
 INIT = """for (const k of ['wpm-skip-intro','wpm-fell-in','wpm-boss-trained','buddy-met']) localStorage.setItem(k,'1');
 localStorage.setItem('wpm-typing', JSON.stringify({display: 'terminal'}));
 localStorage.setItem('wpm-boss-tips', JSON.stringify(['start','combo','orb']));"""
-TYPER = """ms => { clearInterval(window.__ty); window.__ty = setInterval(() => { const w = window._wb && _wb.stack(); if (w && !(_wb.spx() && _wb.spx().isOpen && _wb.spx().isOpen())) _wb.type(w + ' '); }, ms); }"""
+# types the next word every ms; an open specials selector gets its first card picked
+TYPER = """ms => { clearInterval(window.__ty); window.__ty = setInterval(() => { const s = _wb.spx(); if (s && s.isOpen && s.isOpen()) { const n = document.querySelector('.spx-card .spx-name'); if (n) s.type(n.dataset.name); return; } const w = window._wb && _wb.stack(); if (w) _wb.type(w + ' '); }, ms); }"""
 def shot(pg, name):
     pg.evaluate("document.querySelectorAll('.buddy, .modal-drop, .ach-pop, .toast').forEach(b => b.remove())")
     pg.screenshot(path=os.path.join(OUT, name + '.png')); print('saved', name, flush=True)
@@ -30,7 +31,7 @@ with sync_playwright() as p:
     ctx, pg = page(b, 1280, 720, '#/boss/training'); pg.evaluate(TYPER, 450); time.sleep(6); shot(pg, 'training'); print('training errors', pg._errs[:4]); ctx.close()
     # face-off and lockout
     ctx, pg = page(b, 1280, 720); pg.evaluate(TYPER, 450); time.sleep(2)
-    pg.evaluate("_wb.faceoff(0)"); time.sleep(4.5); shot(pg, 'faceoff')
+    pg.evaluate("_wb.faceoff(0)"); time.sleep(5.5); shot(pg, 'faceoff')
     time.sleep(6)
     pg.evaluate("clearInterval(window.__ty); _wb.bat && _wb.bat.eject('battery')"); time.sleep(4); shot(pg, 'lockout'); print('lockout errors', pg._errs[:4]); ctx.close()
     # narrow
