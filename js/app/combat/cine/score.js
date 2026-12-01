@@ -259,7 +259,7 @@ window.CineScore = (() => {
       // sub-bass: a deep sine (and its octave) that swells, with a slow pulse; the rumble you feel more than hear
       sub(t, dur, o = {}) {
         const end = t + dur, f0 = o.f0 ?? 38, f1 = o.f1 ?? f0, vol = o.vol ?? 0.3;
-        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (o.attack ?? dur * 0.8)); g.gain.setValueAtTime(vol, end - (o.release ?? 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, end);
+        const g = ac.createGain(); g.gain.setValueAtTime(vol * 0.03, t); g.gain.linearRampToValueAtTime(vol * 0.35, t + (o.attack ?? dur * 0.8) * 0.45); g.gain.exponentialRampToValueAtTime(vol, t + (o.attack ?? dur * 0.8)); g.gain.setValueAtTime(vol, end - (o.release ?? 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, end);
         const pul = ac.createGain(); pul.gain.value = 1;
         if (o.pulse) { const l = osc('sine', o.pulse, t, end), lg = ac.createGain(); lg.gain.value = o.depth ?? 0.35; l.connect(lg).connect(pul.gain); }
         for (const [m, a] of [[1, 1], [2, 0.3]]) { const v = osc('sine', f0 * m, t, end); v.frequency.setValueAtTime(f0 * m, t); v.frequency.linearRampToValueAtTime(f1 * m, end); const ga = ac.createGain(); ga.gain.value = a; v.connect(ga).connect(pul); }
@@ -270,7 +270,7 @@ window.CineScore = (() => {
         const end = t + dur, f = hz(n), vol = o.vol ?? 0.08;
         const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(o.cut ?? 220, t); lp.frequency.linearRampToValueAtTime(o.cutTo ?? o.cut ?? 220, end); lp.Q.value = 1.5;
         const sh = shaper(ac, o.drive ?? 5);
-        const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (o.attack ?? dur * 0.6)); g.gain.setValueAtTime(vol, end - (o.release ?? 0.15)); g.gain.exponentialRampToValueAtTime(0.0001, end);
+        const g = ac.createGain(); g.gain.setValueAtTime(vol * 0.03, t); g.gain.linearRampToValueAtTime(vol * 0.35, t + (o.attack ?? dur * 0.6) * 0.45); g.gain.exponentialRampToValueAtTime(vol, t + (o.attack ?? dur * 0.6)); g.gain.setValueAtTime(vol, end - (o.release ?? 0.15)); g.gain.exponentialRampToValueAtTime(0.0001, end);
         for (const d of [-9, 0, 7]) { const v = osc('sawtooth', f, t, end); v.detune.value = d; v.connect(sh); }
         sh.connect(lp).connect(g).connect(o.dest || D);
       },
@@ -326,8 +326,10 @@ window.CineScore = (() => {
       // 1.35 the caster's pleased little hum: three blips, up and settling
       I.blip(t + 1.3, [[0, 'D5', 'D5', 0.09], [0.13, 'F#5', 'F#5', 0.09], [0.27, 'A5', 'D6', 0.2]], { vol: 0.06, mouth: 1700, pan: 0.1 });
       // 2.3-5.0 the worried looks: a held, tense plateau under the bystanders' "Doom?"
-      I.drone(t + 2.2, 7.2, 'D1', { vol: 0.1, attack: 2.5, release: 0.2, cut: 150 });
+      I.drone(t + 2.2, 7.2, 'D1', { vol: 0.05, attack: 2.5, release: 0.2, cut: 150 });
       I.strings(t + 2.3, 2.8, ['D3', 'Eb3'], { vol: 0.04, attack: 0.6, release: 0.3, cut: 800 });
+      I.strings(t + 2.3, 4.9, ['D4', 'Eb4', 'A4'], { vol: 0.03, attack: 1.2, release: 0.3, cut: 2400, cutTo: 3600 });
+      I.ostinato(t + 2.3, 22, 0.22, ['D4', 'D4', 'Eb4', 'D4'], { vol: 0.03 });
       for (const [b, v] of [[2.7, 0.18], [3.5, 0.2], [4.3, 0.23]]) I.heart(t + b, { vol: v });
       // "Doom?" in blips, one each, a rising question at the end; they look at each other
       I.blip(t + 2.5, [[0, 'E5', 'E5', 0.12], [0.17, 'E5', 'A5', 0.24]], { vol: 0.065, mouth: 1500, pan: -0.4 });
@@ -349,6 +351,8 @@ window.CineScore = (() => {
       I.grit(t + 8.8, 7.6, 'D1', { vol: 0.11, attack: 4.2, release: 0.1, cut: 160, cutTo: 420, drive: 6 });
       I.rumble(t + 8.6, 7.8, { vol: 0.22, cut: 140, attack: 4.5, release: 0.1 });
       I.wind(t + 8.8, 7.6, [[0.6, 0.3], [3.5, 0.7], [7.0, 1]], { vol: 0.2, f: 380, gust: 0.5, whistle: 820 });
+      for (let i = 0, b = 10.0; b < 12.5; i++, b += 0.34 - i * 0.012) I.drum(t + b, { vol: 0.28 + i * 0.025, f0: 120, f1: 48, decay: 0.4 });
+      I.brass(t + 10.5, 2.0, ['D1', 'D2'], { vol: 0.1, open: 900, rise: 1.5 });
       // 10.6 / 11.25 / 11.85 a bubble each: a comic stab, a bright chime
       for (const [b, n] of [[10.6, 'A5'], [11.25, 'C#6'], [11.85, 'E6']]) { I.brass(t + b, 0.18, ['A2', 'A3'], { vol: 0.12, open: 2600, rise: 0.02 }); I.bell(t + b + 0.02, n, { vol: 0.06, decay: 1.0, ratio: 3.5, index: 1.5 }); I.drum(t + b, { vol: 0.3, f0: 210, f1: 100, decay: 0.22, slap: 1600 }); }
       // 12.4-16.3 sucked in: a deep boom as each bubble goes into the hole, the biggest for the boss
