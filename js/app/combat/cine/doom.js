@@ -84,26 +84,26 @@
       // ---------- the shots ----------
       S.cam.shots([
         // the caster's core glows: close, three-quarter front
-        { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(C, 2.7 - u * 0.2, 0.9, 0.2, o.pos); S.at(C, 0, 0.1, 0.25, o.look); o.fov = 30; } },
+        { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(C, 1.9 - u * 0.15, 0.7, 0.15, o.pos); S.at(C, 0, 0.1, 0.2, o.look); o.fov = 32; } },
         // its content little smile, low, the black dot just over its shoulder in the sky
         { at: 1.0, len: 1.3, cut: 1, pose: (u, t, o) => { S.at(C, 3.4, 1.5, -0.6, o.pos); o.look.copy(C).lerp(HOLE, 0.12 + u * 0.02); o.look.y = C.y + 1.0; o.fov = 40; } },
         // the other bots look at each other, worried; the caster between them looks pleased (held 2.7 s)
-        { at: 2.3, len: 2.7, cut: 1, pose: (u, t, o) => { S.at(C, 9.5 - u * 0.6, 0.3, 0.4, o.pos); S.at(C, 0, 0, 0.3, o.look); o.fov = 52; } },
+        { at: 2.3, len: 2.7, cut: 1, pose: (u, t, o) => { S.at(C, 7.6 - u * 0.5, 0.2, 0.55, o.pos); S.at(C, -0.5, 0, 0.35, o.look); o.fov = 52; } },
         // the boss notices the dot growing: low by its feet, looking up past its head
-        { at: 5.0, len: 2.3, cut: 1, pose: (u, t, o) => { S.at(B, H * 0.95, H * 0.4, 1.4, o.pos); o.look.lerpVectors(F.core, HOLE, 0.55 + 0.05 * u); o.fov = 46; } },
+        { at: 5.0, len: 2.3, cut: 1, pose: (u, t, o) => { S.at(B, H * 0.7, -H * 1.1, H * 0.15, o.pos); o.look.lerpVectors(F.core, HOLE, 0.5 + 0.05 * u); o.fov = 50; } },
         // wide: the hole opens over the arena and the pull starts
-        { at: 7.3, len: 3.2, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.6 - u * 2, H * 0.7, H * 0.25, o.pos); S.at(B, -H * 0.05, 0, H * 0.88, o.look); o.fov = 56; } },
+        { at: 7.3, len: 3.2, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.6 - u * 2, H * 0.7, H * 0.4, o.pos); S.at(B, -H * 0.05, 0, H * 0.88, o.look); o.fov = 56; } },
         // quick cuts: each bot throws up its own little shield and skids
-        { at: 10.5, len: 0.65, cut: 1, pose: (u, t, o) => { v1.copy(mate(L1)); o.pos.copy(v1).addScaledVector(F.dir, 4.2).addScaledVector(F.side, -1.2).setY(v1.y + 0.2); o.look.copy(v1).addScaledVector(F.dir, -1.5 * u); o.fov = 38; } },
-        { at: 11.15, len: 0.65, cut: 1, pose: (u, t, o) => { v1.copy(mate(L2)); o.pos.copy(v1).addScaledVector(F.dir, 4.2).addScaledVector(F.side, 1.2).setY(v1.y + 0.2); o.look.copy(v1).addScaledVector(F.dir, -1.5 * u); o.fov = 38; } },
+        { at: 10.5, len: 0.65, cut: 1, pose: (u, t, o) => { v1.copy(mate(L1)); o.pos.copy(v1).addScaledVector(F.dir, 5.6).addScaledVector(F.side, -1.6).setY(v1.y + 0.5); o.look.copy(v1).addScaledVector(F.dir, -1.5 * u); o.fov = 38; } },
+        { at: 11.15, len: 0.65, cut: 1, pose: (u, t, o) => { v1.copy(mate(L2)); o.pos.copy(v1).addScaledVector(F.dir, 5.6).addScaledVector(F.side, 1.6).setY(v1.y + 0.5); o.look.copy(v1).addScaledVector(F.dir, -1.5 * u); o.fov = 38; } },
         { at: 11.8, len: 0.7, cut: 1, pose: (u, t, o) => { S.at(C, 12, 0, 2.5, o.pos); S.at(C, -2, 0, 1.2, o.look); o.fov = 58; } },
         // the boss dragged up and drained into the hole
         { at: 12.5, len: 2.0, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.1, -H * 0.2 + 0 * u, H * 0.12, o.pos); o.look.lerpVectors(F.core, HOLE, 0.45 + 0.2 * u); o.fov = 54; } },
         { at: 14.5, len: 2.0, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.5, H * 0.5, H * 1.1, o.pos); o.look.copy(HOLE).lerp(F.core, 0.15 * (1 - u)); o.fov = 40 - u * 4; } },
         // the collapse, then the spit: wide and low, the boss slams back down
-        { at: 16.5, len: 1.6, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.3, H * 0.6, H * 0.2, o.pos); o.look.lerpVectors(HOLE, F.core, smooth((u - 0.3) / 0.5)); o.fov = 56; } },
+        { at: 16.5, len: 1.6, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.9, H * 0.55, H * 0.45, o.pos); o.look.lerpVectors(HOLE, F.core, 0.15 + 0.6 * smooth((u - 0.3) / 0.55)); o.fov = 54; } },
         // it staggers, smoking; the caster in the foreground, content
-        { at: 18.1, len: 1.9, cut: 1, pose: (u, t, o) => { S.at(C, 5.2, 2.2, 0.2 + u * 0.4, o.pos); o.look.lerpVectors(C, F.core, 0.55); o.look.y = C.y + 2.5; o.fov = 46; } },
+        { at: 18.1, len: 1.9, cut: 1, pose: (u, t, o) => { S.at(C, 3.0, 1.5, 0.4 + u * 0.25, o.pos); o.look.lerpVectors(C, F.core, 0.3); o.look.y = C.y + 1.6; o.fov = 50; } },
       ]);
 
       // ---------- frame ----------
@@ -119,9 +119,9 @@
       function update(t, dt) {
         const shot = S.cam.index();
         // the hole: a dot from 1.6, growing from 5.0, full at 9.0, collapsing 16.5 to 17.0
-        const grow = 0.012 + 0.05 * k(t, 1.6, 5.0) + 0.938 * easeIn(k(t, 5.0, 9.0)), col = k(t, 16.5, 17.0);
-        const r = R * grow * (1 + 0.05 * Math.sin(t * 3) * k(t, 9, 9.5)) * (1 - easeIn(col) * 0.995);
-        const on = t > 1.5 && t < 17.05;
+        const grow = 0.012 + 0.05 * k(t, 1.6, 5.0) + 0.938 * easeIn(k(t, 5.0, 9.0)), col = k(t, 16.5, 17.0), snapC = k(t, 17.05, 17.25);
+        const r = R * grow * (1 + 0.05 * Math.sin(t * 3) * k(t, 9, 9.5)) * (1 - 0.55 * ease(col)) * (1 - easeIn(snapC) * 0.995);
+        const on = t > 1.5 && t < 17.26;
         core.visible = rim.visible = disk.visible = streak.visible = on && grow > 0.03;
         core.position.copy(HOLE); core.scale.setScalar(r);
         rim.position.copy(HOLE); rim.scale.setScalar(r * 3); rim.quaternion.copy(ctx.camera.quaternion);
@@ -132,22 +132,22 @@
         streak.position.copy(HOLE); streak.quaternion.copy(ctx.camera.quaternion); streak.rotateZ(-0.18);
         streak.scale.set(r * 6.5, r * 6.5, 1); streakU.uK.value = 0.75 * k(t, 7.3, 8.8) * (1 - k(t, 16.4, 16.8));
         // the dot: a small dark point ringed in red, and the bright point the hole collapses into
-        const pt = (t > 1.5 && t < 7 ? k(t, 1.5, 1.9) * (1 - k(t, 6.2, 7.0)) : 0) + (t > 16.8 && t < 17.15 ? k(t, 16.8, 16.95) * (1 - k(t, 17.0, 17.15)) : 0);
+        const pt = (t > 1.5 && t < 7 ? k(t, 1.5, 1.9) * (1 - k(t, 6.2, 7.0)) : 0) + (t > 17.15 && t < 17.45 ? k(t, 17.15, 17.25) * (1 - k(t, 17.3, 17.45)) : 0);
         star.visible = pt > 0.01;
         star.scale.setScalar((t < 8 ? 1.2 + 0.3 * Math.sin(t * 7) * (S.calm ? 0.3 : 1) : 4) * pt * (camPos.distanceTo(HOLE) / 30));
         star.material.opacity = pt;
 
         // the sky and the grade go red as it opens
         const red = k(t, 6.0, 9.0) * (1 - k(t, 17.0, 19.0));
-        kit.sky.k = red * 0.95; kit.sky.top.set('#060102'); kit.sky.horizon.set('#1c0306'); kit.sky.glow.set(RED).multiplyScalar(0.8 * grow * grow * (1 - col));
-        kit.sky.glowDir.copy(HOLE).sub(camPos).normalize(); kit.sky.glowW = 0.16; kit.sky.cloud = 0.7; kit.sky.cloudC.set('#1e0306');
+        kit.sky.k = red * 0.95; kit.sky.top.set('#060102'); kit.sky.horizon.set('#1c0306'); kit.sky.glow.set(RED).multiplyScalar(0.4 * grow * grow * (1 - col));
+        kit.sky.glowDir.copy(HOLE).sub(camPos).normalize(); kit.sky.glowW = 0.09; kit.sky.cloud = 0.7; kit.sky.cloudC.set('#1e0306');
         if (S.grade) {
           const G = S.grade;
-          G.uTint.value.set('#ff5a64'); G.uTintK.value = red * 0.22;
+          G.uTint.value.set('#ff5a64'); G.uTintK.value = red * 0.12;
           G.uDark.value = 0.1 * k(t, 1.0, 2.0) + red * 0.18 + (t > 16.5 && t < 17.0 ? 0.35 : 0);
           G.uVig.value = 0.45 + red * 0.25;
           const vis = holeScreen(r);
-          G.uLensK.value = vis && on ? 0.3 * k(t, 6, 9) * (1 - easeIn(col)) : 0;
+          G.uLensK.value = vis && on ? 0.3 * k(t, 6, 9) * (1 - ease(col)) : 0;
           G.uSat.value = 1.12 - 0.1 * red;
         }
         if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.06, 0.004, 0.01), 0.1 * red);
@@ -194,13 +194,15 @@
           v1.x += Math.sin(t * 38 + i) * 0.05 * pull; v1.y = h0.y - 0.35 * sh;
           a.place(v1);
           const b = S.botOf(a);
-          if (b) S.faceOf(b, t < 2.3 ? 'confused' : t < 5 ? (isPair ? 'scared' : 'confused') : t < 17 ? 'scared' : 'confused');
+          if (b) S.faceOf(b, t < 2.3 ? 'confused' : t < 5 ? 'worried' : t < 17 ? 'scared' : 'confused');
           if (a.group) {
             if (t > 2.3 && t < 5 && isPair) {
               // turn to the other one, back to the sky, and to the other again
-              const look = Math.sin((t - 2.3) * 2.2 + (i === (L1 && L1.i) ? 0 : 1.2));
-              S.face(a.group, look > -0.2 ? other : HOLE, 1);
-              a.group.rotation.x = -0.15 * (look < -0.2 ? 1 : 0);
+              // a three-quarter turn to the other one (so the worried face still reads), a quick glance up, and back
+              const up = (t > 3.3 && t < 3.75) || (t > 4.4 && t < 4.75);
+              v3.lerpVectors(camPos, other, 0.5);
+              S.face(a.group, up ? v2.lerpVectors(camPos, HOLE, 0.5) : v3, 1);
+              a.group.rotation.x = up ? -0.25 : 0;
             } else S.face(a.group, HOLE, 1);
             // leaning back against the pull behind its shield
             if (sh > 0) { a.group.rotation.x = 0.35 * sh * pull; a.group.rotation.z = Math.sin(t * 22 + i) * 0.08 * pull; }
@@ -232,10 +234,10 @@
             // spat out: from the hole back down to its spot, tumbling once, whole again
             bg.visible = true;
             const e = ease(sp);
-            bg.position.lerpVectors(v1.copy(HOLE).addScaledVector(F.up, -F.core.y * 0.4), bossP, sp < 1 ? easeIn(sp) : 1);
-            bg.scale.copy(bossS).multiplyScalar(0.3 + 0.7 * e);
+            bg.position.lerpVectors(v1.copy(HOLE).addScaledVector(F.up, -F.core.y * 0.4), bossP, sp < 1 ? sp * (0.7 + 0.3 * sp) : 1);
+            bg.scale.copy(bossS).multiplyScalar(0.8 + 0.2 * e);
             const st = t - 17.6, wob = st > 0 ? Math.sin(st * 7) * Math.exp(-st * 1.6) : 0;
-            if (bossR) { bg.rotation.copy(bossR); bg.rotation.y += (1 - e) * 4; bg.rotation.x += 0.16 * k(t, 17.6, 17.8) * (1 - 0.5 * k(t, 18.5, 20)) + wob * 0.08; bg.rotation.z += wob * 0.1; }
+            if (bossR) { bg.rotation.copy(bossR); bg.rotation.y += (1 - e) * 2.5; bg.rotation.x += 0.16 * k(t, 17.6, 17.8) * (1 - 0.5 * k(t, 18.5, 20)) + wob * 0.08; bg.rotation.z += wob * 0.1; }
             bg.position.y -= st > 0 && st < 0.25 ? Math.sin(st / 0.25 * Math.PI) * 0.8 : 0;
           }
         }
@@ -244,7 +246,7 @@
 
         // ---------- the collapse and the spit ----------
         if (t > 16.4 && t < 17.0 && dt > 0) for (let i = 0; i < 6; i++) { v1.copy(HOLE).add(v2.randomDirection().multiplyScalar(R * 2.5)); kit.line(v1, v3.subVectors(HOLE, v1).multiplyScalar(4), HOT, 0.1, 0.05, 0.25, { a: 0.8 }); }
-        if (!collapsed && t >= 16.95) { collapsed = true; kit.flare(HOLE, RED, H * 0.25, 0.3, 1.0); }
+        if (!collapsed && t >= 17.25) { collapsed = true; kit.flare(HOLE, RED, H * 0.25, 0.3, 1.0); kit.ring(HOLE, null, HOT, H * 0.4, 0.05, 0.2, 0.08); S.shake(0.4); }
         if (!spat && t >= 17.0) {
           spat = true;
           S.flash(RED, 0.7); S.shake(0.9);
