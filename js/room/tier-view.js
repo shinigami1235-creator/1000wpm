@@ -328,12 +328,17 @@ window.RoomView = (() => {
       // window's bars and frame, cut from the room picture where the glass mask is clear, lie on top
       const wrap = el('rv-view', '', `left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px`);
       const mk = cls => { const c = document.createElement('canvas'); c.className = 'rv-glass ' + cls; c.style.cssText = `left:${-PM}px;top:${-PM}px;width:${bw + 2 * PM}px;height:${bh + 2 * PM}px`; wrap.append(c); return c; };
-      const cv = mk('far'), nv = sc.near ? mk('near') : null, lv = mk('fx');
-      const fr = document.createElement('canvas'); fr.className = 'rv-glass frame'; fr.style.cssText = `left:0;top:0;width:${bw}px;height:${bh}px`; wrap.append(fr);
+      // the near towers aren't a layer of their own (one more moving layer cost frame time): they're
+      // drawn into the effects layer with their parallax offset each time it redraws. That layer holds
+      // still, since rain and drops are on the glass; the far picture moves under it.
+      const cv = mk('far'), nv = sc.near ? document.createElement('canvas') : null, lv = mk('fx');
+      let off = [0, 0];
+      // the window's bars and frame go into the same still layer, over everything behind the glass
+      const fr = document.createElement('canvas');
       const draw = sc.layer ? sc.layer(RoomScenes.K.rng(it.scene.length * 13)) : null;
       let m = null, P = null, base = null, near = null, cover = null;
       Promise.all([mask(opt.tier), pixels(), sceneArt(it.scene), sc.near ? sceneArt(it.scene + '-n').catch(() => null) : null])
-        .then(([i, p, b, n]) => { m = i; P = p; base = b; near = n; paint(); layer(2); }, () => {});
+        .then(([i, p, b, n]) => { m = i; P = p; base = b; near = n; paint(); last = -1; layer(2); }, () => {});
       const ctx = cv.getContext('2d', { willReadFrequently: true }), lx = lv.getContext('2d');
       function paint() {
         if (!m) return;
@@ -356,36 +361,42 @@ window.RoomView = (() => {
         }
         // the frame: the room picture wherever the mask isn't glass
         if (P) {
-          const f = (P.naturalWidth || P.width) / T.w, FW = Math.round(bw * k), FH = Math.round(bh * k);
+          const f = (P.naturalWidth || P.width) / T.w, FW = Math.round(bw * k), FH = Math.round(bh * k);   // drawn into the still layer by layer()
           fr.width = FW; fr.height = FH;
           const fx = fr.getContext('2d');
           fx.drawImage(P, bx * f, by * f, bw * f, bh * f, 0, 0, FW, FH);
           fx.globalCompositeOperation = 'destination-out'; fx.drawImage(m, 0, 0, FW, FH); fx.globalCompositeOperation = 'source-over';
         }
+        last = -1; layer(lastT || 2);
       }
-      const LW = Math.min(720, Math.round((bw + 2 * PM) * 1.5)), LH = Math.round(LW * (bh + 2 * PM) / (bw + 2 * PM));
+      const LW = Math.min(640, Math.round(bw + 2 * PM)), LH = Math.round(LW * (bh + 2 * PM) / (bw + 2 * PM));
       lv.width = LW; lv.height = LH;
       let last = -1;
       function layer(t) {
-        if (!draw || !m || t - last < 0.05) return;
+        if (!m || t - last < 0.05) return;   // about 20 times a second
         last = t;
         lx.clearRect(0, 0, LW, LH);
+        const pk = LW / (bw + 2 * PM);
+        if (nv && nv.width) lx.drawImage(nv, off[0] * (sc.nearK || 0.45) * pk, off[1] * (sc.nearK || 0.45) * pk, LW, LH);
+        if (draw) {
         // the layers were painted for a 384 x 288 window: drawn over a larger area here, so a
         // snowflake or raindrop stays a pixel or two across on a big window; faint, behind the glass
         const lk = Math.max(LW / OW, LH / OH) * (sc.fine || 0.55);
         // where a point of the view's picture (0 to 1 across and down) lands on this layer
-        const uv = cover ? (u, v) => [(cover.x + u * cover.w) / cover.W * LW / lk, (cover.y + v * cover.h) / cover.H * LH / lk] : null;
+        const uv = cover ? (u, v) => [((cover.x + u * cover.w) / cover.W * LW + off[0] * pk) / lk, ((cover.y + v * cover.h) / cover.H * LH + off[1] * pk) / lk] : null;
         lx.globalAlpha = lx._ga = sc.fade || 0.7;
         lx.save(); lx.scale(lk, lk); draw(lx, LW / lk, LH / lk, t, uv); lx.restore();
         lx.globalAlpha = 1;
+        }
+        if (fr.width) lx.drawImage(fr, PM * pk, PM * pk, bw * pk, bh * pk);
       }
       glassCv = { paint };
       ticks.push(layer);
       // the parallax: x, y in picture pixels that the room has moved on the screen
       viewPar = (dx, dy) => {
         const cx = Math.max(-PM, Math.min(PM, dx)), cy = Math.max(-PM, Math.min(PM, dy));
-        cv.style.transform = lv.style.transform = `translate3d(${cx.toFixed(2)}px,${cy.toFixed(2)}px,0)`;
-        if (nv) nv.style.transform = `translate3d(${(cx * (sc.nearK || 0.45)).toFixed(2)}px,${(cy * (sc.nearK || 0.45)).toFixed(2)}px,0)`;
+        cv.style.transform = `translate3d(${cx.toFixed(2)}px,${cy.toFixed(2)}px,0)`;
+        off = [cx, cy];
       };
       // the view's light in the room, faint, around the window
       const [gx, gy, gw, gh] = [bx + bw / 2, by + bh * 0.6, bw * 2.2, bh * 1.3];
