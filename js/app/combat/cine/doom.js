@@ -318,7 +318,9 @@
           else if (t > SHIELD_AT[i] && t < IN0) a.group.rotation.x = -0.35 * pull + Math.sin(t * 22 + i) * 0.06 * pull;
           if (t > POP_AT[i]) a.group.rotation.z = Math.sin((t - POP_AT[i]) * 6) * 0.15 * Math.exp(-(t - POP_AT[i]) * 1.2);
           const b = S.botOf(a);
-          if (b) S.faceOf(b, t < 3.4 ? 'confused' : t < 9.6 ? 'worried' : t < IN1 ? 'scared' : 'confused');
+          if (b) S.faceOf(b, t < 3.4 ? 'confused' : t < 9.6 ? 'worried' : t < IN1 ? 'scared' : t < BOOM ? 'confused' : ['dizzyX', 'dizzySpiral', 'dizzyMix'][i % 3]);
+          // little stars circling its head once it's out, until the end
+          if (t > SPIT_AT[i] + 0.3 && st.vis && dt > 0) for (let j = 0; j < 3; j++) { const a = t * 4 + j * 2.09 + i; v2.copy(v1).add(v4.set(Math.cos(a) * 0.9, 1.25 + 0.1 * Math.sin(a * 2), Math.sin(a) * 0.9)); kit.spawn('glow', v2, v4.set(0, 0, 0), j % 2 ? '#ffe27a' : '#fff3b0', 0.22, 0.05, { glyph: 13, a: 0.95 }); }
           const m = bubs[i];
           m.visible = st.bub > 0.01 && st.vis; m.position.copy(v1); m.scale.setScalar(1.7 * (1 + 0.3 * k(t, POP_AT[i], POP_AT[i] + 0.15)));
           m.rotation.y = t * 2 + st.spin; m.rotation.x = st.spin * 0.6;
