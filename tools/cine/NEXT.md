@@ -56,6 +56,14 @@ Stills first, on a new board with the same labelling. It replaces r3. Satellite 
 7. Heads turned to each other, worried faces readable at 720p (worried face added in f91795c).
 8. Spit-out readable: the boss large, shooting out of a shrinking hole that snaps shut (f91795c).
 
+## Satellite Strike r1 board: Gid's notes (10:18). These come ahead of the agent list below; Doom staging stays first in the order.
+1. Better textures, gradients and colour on the satellite, beyond the shape note: panel lines, worn metal, painted markings, a gradient from the lit edge into shadow, a coloured accent (warning stripes or coloured trim), lit solar panels with a cell pattern. Poly Haven metals in /home/claude/assets/polyhaven (blue_metal_plate, metal_plate, metal_plate_02, rusty_metal_grid) if they help. It must read as a detailed object up close, not flat grey.
+2. A better glow wind-up: energy visibly gathering at the muzzle and building, the rings lighting one by one with real brightness steps, the barrel heating from the back forward, a hum before release, then the fire. Lit and unlit rings clearly different.
+3. Hide the cyan diagonal line through the raid shots (7.10, 8.60, 9.00 and others) for the whole cutscene: a live game effect leaking in. The fixed set fixes it.
+4. The mushroom cloud is "too bland and pale" in shape, colour and texture. Rebuild it: a dark billowing column and cap made of many layered puffs with real volume, dark grey-brown smoke, hot orange and red underlighting from the fireball, a bright glowing core at the base, a rolling ring at the top of the stem, a ground dust ring spreading out, embers. Dark-edged, never a wash.
+5. The caster must be visible: its own clear shot when it calls the strike at the start, and at the end in front of the cloud, both large in frame.
+Use the fixed set for all the ground shots. Stills board first, after Doom.
+
 ## Satellite Strike r1 board (agent critique, 10:10)
 - 0.8: the caster is out of frame; reframe like Doom's close-up. A cyan line crosses many raid shots (the game's own beam effect, not hidden in the cutscene): find it and hide it.
 - 5.6-6.3: the rings read as pale flat hoops; lit and unlit look alike. Make unlit rings dark and lit ones bright, and frame all six. The charge particles are too big and spread over the whole frame.
