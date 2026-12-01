@@ -40,4 +40,4 @@ The World Boss music (`audio/wb-*.mp3`) is made by `tools/boss/music.py`, the Su
 
 ## Cutscene textures (100-combo specials)
 
-`assets/cine/snow.jpg` and `snow_nor.jpg` (Snow 02), `rock.jpg` and `rock_nor.jpg` (Dark Rock 02) and `sky.jpg` (Qwantani Night Pure Sky, tone-mapped to an 8-bit equirectangular image) are from Poly Haven (polyhaven.com), CC0 1.0 (public domain), downscaled by us to 1K and 512 px. Credit is optional.
+`assets/cine/snow.jpg` and `snow_nor.jpg` (Snow 02), `rock.jpg` and `rock_nor.jpg` (Dark Rock 02) `sky.jpg` (Qwantani Night Pure Sky, tone-mapped to an 8-bit equirectangular image), `metal.jpg` and `metal_nor.jpg` (Metal Plate) and `bluemetal.jpg` and `bluemetal_nor.jpg` (Blue Metal Plate) are from Poly Haven (polyhaven.com), CC0 1.0 (public domain), downscaled by us to 1K and 512 px. Credit is optional.

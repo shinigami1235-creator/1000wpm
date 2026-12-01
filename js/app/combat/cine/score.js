@@ -319,7 +319,10 @@ window.CineScore = (() => {
       for (const b of [3.3, 3.9, 4.4]) I.glitch(t + b, 0.18, { vol: 0.03 });
       I.strings(t + 3.2, 1.9, ['C2', 'G2', 'Eb3'], { vol: 0.045, attack: 0.8, release: 0.2, cut: 900, cutTo: 1800 });
       // the charge: a chime as each ring lights, a whine climbing under them
-      ['C5', 'Eb5', 'G5', 'Bb5', 'C6', 'Eb6'].forEach((n, i) => I.bell(t + 5.2 + i * 0.25, n, { vol: 0.045, decay: 1.4, ratio: 3.5, index: 1.4 }));
+      ['C5', 'Eb5', 'G5', 'Bb5', 'C6', 'Eb6'].forEach((n, i) => { I.bell(t + 5.2 + i * 0.3, n, { vol: 0.05, decay: 1.4, ratio: 3.5, index: 1.4 }); I.drum(t + 5.2 + i * 0.3, { vol: 0.12, f0: 180 + i * 20, f1: 90, decay: 0.15, slap: 2000 }); });
+      // the hum before release: a low tone swelling under the whine
+      I.drone(t + 5.6, 2.3, 'C2', { vol: 0.09, attack: 1.8, release: 0.05, cut: 400 });
+      I.strings(t + 6.6, 1.25, ['C4', 'G4'], { vol: 0.02, attack: 0.9, release: 0.05, cut: 3000 });
       I.riser(t + 5.0, 2.85, { vol: 0.14, from: 300, to: 6000, f0: 130, f1: 1040 });
       I.pulse(t + 5.0, 16, 0.18, ['C2', 'C2', 'Eb2', 'C2'], { vol: 0.06, open: 1100 });
       for (const [b, v] of [[6.6, 0.24], [7.0, 0.28], [7.35, 0.32]]) I.heart(t + b, { vol: v });

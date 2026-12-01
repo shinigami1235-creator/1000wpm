@@ -18,7 +18,7 @@
 window.CineKit = (() => {
   const texCache = {};
   const BASE = () => (window.BREACH_BASE || '');
-  const FILES = { snow: 'assets/cine/snow.jpg', snowN: 'assets/cine/snow_nor.jpg', rock: 'assets/cine/rock.jpg', rockN: 'assets/cine/rock_nor.jpg', sky: 'assets/cine/sky.jpg' };
+  const FILES = { snow: 'assets/cine/snow.jpg', snowN: 'assets/cine/snow_nor.jpg', rock: 'assets/cine/rock.jpg', rockN: 'assets/cine/rock_nor.jpg', sky: 'assets/cine/sky.jpg', metal: 'assets/cine/metal.jpg', metalN: 'assets/cine/metal_nor.jpg', blue: 'assets/cine/bluemetal.jpg', blueN: 'assets/cine/bluemetal_nor.jpg' };
 
   function create(THREE, scene, camera, o = {}) {
     const V = THREE.Vector3;
@@ -32,7 +32,7 @@ window.CineKit = (() => {
       if (texCache[name]) return texCache[name];
       const t = new THREE.TextureLoader().load(BASE() + FILES[name]);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      if (name !== 'snowN' && name !== 'rockN') t.colorSpace = THREE.SRGBColorSpace;
+      if (!/N$/.test(name)) t.colorSpace = THREE.SRGBColorSpace;
       if (name === 'sky') t.mapping = THREE.EquirectangularReflectionMapping;
       texCache[name] = t;
       return t;
