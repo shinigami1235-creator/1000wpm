@@ -15,6 +15,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument('id'); ap.add_argument('out')
 ap.add_argument('--mode', default='wb'); ap.add_argument('--fps', type=int, default=24); ap.add_argument('--size', default='1280x720')
 ap.add_argument('--keys', default=''); ap.add_argument('--shots', default='')
+ap.add_argument('--start', type=float, default=0, help='record only from here (s); earlier frames are stepped, not saved')
+ap.add_argument('--end', type=float, default=0, help='record only up to here (s); 0 = the whole cutscene')
 a = ap.parse_args()
 BASE = os.environ.get('BASE', 'http://localhost:8796/')
 W, H = map(int, a.size.split('x'))
@@ -57,14 +59,16 @@ with sync_playwright() as p:
     info = pg.evaluate(f"Cine.list().find(x => x.id === '{a.id}')")
     L = info['len'] / 1000
     pg.evaluate(f"(() => {{ Cine.manual = true; window.__cineDone = false; Cine.play('{a.id}', {GET}.cineCtx()).then(() => window.__cineDone = true); }})()")
-    n = int(round(L * a.fps)) - 1
-    t0 = time.time()
+    n = int(round((a.end or L) * a.fps)) - (0 if a.end else 1)
+    t0 = time.time(); saved = 0
     for k in range(1, n + 1):
         t = k / a.fps
         pg.evaluate(f'Cine.step({1 / a.fps})')
         wait(pg, f"!!(Cine.state() && Math.abs(Cine.state().t - {t}) < 0.005)")
+        if t < a.start - 1e-6: continue
         pg.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
-        pg.screenshot(path=f'{fdir}/f{k:04d}.jpg', type='jpeg', quality=92)
+        saved += 1
+        pg.screenshot(path=f'{fdir}/f{saved:04d}.jpg', type='jpeg', quality=92)
         for kt in keys:
             if abs(kt - t) < 0.5 / a.fps and a.shots:
                 pg.screenshot(path=os.path.join(a.shots, f'{a.id}_{kt:05.2f}s.png'))
@@ -79,12 +83,13 @@ with sync_playwright() as p:
     b.close()
 Lc = np.frombuffer(base64.b64decode(data[0]), dtype=np.float32); Rc = np.frombuffer(base64.b64decode(data[1]), dtype=np.float32)
 st = np.stack([Lc, Rc], 1)
+if a.start or a.end: st = st[int(a.start * 44100): int((a.end or L) * 44100)]
 # the cue starts 50 ms in (CineScore.render), as it does live (cue() schedules from now + 50 ms)
 wav = f'{fdir}/cue.wav'
 with wave.open(wav, 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); w.writeframes((np.clip(st, -1, 1) * 32767).astype('<i2').tobytes())
 print(f'cue peak {20 * np.log10(np.abs(st).max() + 1e-12):.2f} dBFS')
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(a.fps), '-start_number', '1', '-i', f'{fdir}/f%04d.jpg', '-i', wav,
-                '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-t', f'{L:.2f}', '-movflags', '+faststart', a.out], check=True)
+                '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-t', f'{(a.end or L) - a.start:.2f}', '-movflags', '+faststart', a.out], check=True)
 shutil.rmtree(fdir, ignore_errors=True)
 print('wrote', a.out)
