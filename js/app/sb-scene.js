@@ -901,7 +901,10 @@ window.SuperScene = (() => {
       if (dead) return;
       dead = true; deadT = 0;
       if (model) model.event('win', winData, t);
-      juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, C('#ffffff'), 2, 1); juice.dim(0, 0.1);
+      // a boss whose kill makes its own light can ask for less of the white flash and a coloured shed (model.killFlash,
+      // model.killShed; 1 and white by default)
+      const kf = model && model.killFlash != null ? model.killFlash : 1;
+      juice.shake(0.9); juice.stop(160); if (canFlash() && kf > 0) flashAmt = Math.max(flashAmt, kf); shed(anchors.core, 40, C((model && model.killShed) || '#ffffff'), 2, 1); juice.dim(0, 0.1);
     }
     // the shots where the camera keeps Art's bot in the frame (cam.keep), besides runs, orbits and the finisher
     const BOT_SHOTS = new Set(['game', 'run', 'dodge', 'power', 'hero', 'chase', 'stagger']);

@@ -1030,7 +1030,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       { at: FT.land, name: 'land', cam: 'lvHero', shake: 0.3 },
       { at: FT.flick, name: 'flick', bot: { move: 'flick', len: 0.7 } },
       { at: FT.chain, name: 'chain', sfx: 'levRoar', bot: { move: 'hold', len: 6 } },
-      { at: FT.kill, name: 'kill', kill: true, shake: 0.9, flash: 0.35, sfx: ['levBurst', 'levDie'] },
+      { at: FT.kill, name: 'kill', kill: true, shake: 0.9, sfx: ['levBurst', 'levDie'] },   // no screen flash: a small hot core at the head and a dark-edged ring (Gid: no white-outs)
     ];
     // a camera never inside the body: lifted clear of any segment near it
     const clearCam = p => { for (let k = 0; k < 3; k++) for (let i = 1; i < SEG; i++) { if (finGone[i]) continue; const r = (segR[i] || 2) + 3, dd2 = p.distanceTo(q[i]); if (dd2 < r) p.y += r - dd2 + 0.5; } return p; };
@@ -1146,6 +1146,21 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     pillars.count = n; pillars.visible = n > 0;
     if (n) { pillars.instanceMatrix.needsUpdate = true; pilGeo.attributes.aK.needsUpdate = true; }
   }
+  // a dark edge for a shockwave: a soft black band just outside the bright ring, so the ring reads against the light behind
+  const dkMat = K.own(new THREE.ShaderMaterial({
+    uniforms: { uA: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uA; varying vec2 vP; void main(){ float r = length(vP), x = (r - 0.82) / 0.18; float a = smoothstep(0.0, 0.35, x) * smoothstep(1.0, 0.6, x); gl_FragColor = vec4(0.0, 0.0, 0.0, a * uA); }',
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  const dkRing = new THREE.Mesh(G.own(new THREE.RingGeometry(0.82, 1, 64, 1)), dkMat); dkRing.visible = false; dkRing.renderOrder = 4; group.add(dkRing);
+  const dk = { t: -1, life: 1, r0: 1, r1: 5 };
+  function darkRing(at, r0, r1, life) { dk.t = 0; dk.life = life; dk.r0 = r0; dk.r1 = r1; dkRing.position.copy(at); dkRing.visible = true; }
+  function darkRingStep(dt) {
+    if (dk.t < 0) return;
+    dk.t += dt; const u = dk.t / dk.life; if (u >= 1) { dk.t = -1; dkRing.visible = false; return; }
+    dkRing.lookAt(ctx.camPos); dkRing.scale.setScalar(dk.r0 + (dk.r1 - dk.r0) * (1 - Math.pow(1 - u, 3))); dkMat.uniforms.uA.value = 0.75 * (1 - u);
+  }
   // the finisher's frame effects: sparks along the open wound, the chain of blasts, the head going last
   function finFX(e, t, dt) {
     if (e > FT.impact && e < FT.chain && Math.random() < dt * 30) { const i = Math.round(CORE + Math.random() * ((fin.runMax || CORE) - CORE)); segTop(i, v1, -0.3); K.fx.spark(v1.add(v4.set(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))), v4.set(rnd(-0.3, 0.3), rnd(1, 3), rnd(-0.3, 0.3)), C(Math.random() < 0.7 ? '#ffffff' : '#bfe6ff', 0.9), { size: 0.2, life: 0.6, g: 3 }); }
@@ -1165,8 +1180,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     if (e >= FT.kill && !fin.headGone) {
       fin.headGone = true; v1.copy(headPos);
-      K.fx.burst(v1, 90, '#3ee6ff', { speed: 16, g: 3, life: 1.0, size: 0.45 }); K.fx.burst(v1, 60, '#ffd84a', { speed: 12, g: 4, life: 1.1, size: 0.4 }); K.fx.burst(v1, 36, '#ff4da6', { speed: 14, g: 4, life: 0.8, size: 0.32 });
-      K.fx.shock(v1, C('#3ee6ff', 0.8), 0.8, 14, 0.8, { flat: false, face: ctx.camPos, w: 0.18 }); K.fx.light(v1, '#3ee6ff', 70, 2); debris(v1, 70, { speed: 13 });
+      // the head goes: a short, small white-hot core, sparks, and a thin bright ring with a dark edge running out ahead of it
+      K.fx.burst(v1, 46, '#3ee6ff', { speed: 15, g: 3, life: 0.8, size: 0.3 }); K.fx.burst(v1, 30, '#ffd84a', { speed: 11, g: 4, life: 0.9, size: 0.28 }); K.fx.burst(v1, 18, '#ff4da6', { speed: 13, g: 4, life: 0.7, size: 0.24 });
+      K.fx.burst(v1, 10, '#ffffff', { speed: 3, g: 0, life: 0.22, size: 0.9 });
+      K.fx.shock(v1, C('#3ee6ff', 0.8), 0.8, 14, 0.8, { flat: false, face: ctx.camPos, w: 0.12, k: 0.7 }); darkRing(v1, 0.8, 14.8, 0.8); K.fx.light(v1, '#3ee6ff', 18, 6); debris(v1, 70, { speed: 13 });
       for (let i = 1; i < SEG; i++) finGone[i] = 1;
       if (headPos.y < 3) burstWater(v1.clone().setY(0), true, t);
     }
@@ -1370,6 +1387,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       if (deadT > 0.9 && deadT < 5 && Math.random() < dt * 30) { v5.copy(headPos).setY(0.1).add(v4.set(rnd(-2, 2), 0, rnd(-2, 2))); if (headPos.y < 0) K.fx.spark(v5, v4.set(rnd(-0.4, 0.4), rnd(2, 5), rnd(-0.4, 0.4)), C('#cfefff', 0.9), { size: 0.3, life: 0.6, g: 6, floor: 0.05 }); }
     }
     if (fin && fin.t0 != null) { fin.e = t - fin.t0; finFX(fin.e, t, dt); } else if (pillars.visible) pillars.visible = false;
+    darkRingStep(dt);
     if (PO) { jawK = PO.jaw ?? jawK; eyeK = PO.eye ?? eyeK; lureK = PO.lure ?? lureK; throat = PO.throat ?? throat; }
     // diving and surging on the swim: it leads with its snout, down into the dive and up out of it
     if (calm && dipH > 0.12) look.lerp(v5.copy(hp).addScaledVector(travelV, 10).setY(hp.y + (target.y - hp.y) * 4), smooth(dipH * 2));
@@ -1717,7 +1735,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const r2 = a => a.toArray().map(x => +x.toFixed(2));
     return { min: +worst.toFixed(2), seg: at, pt: wp >= 0 ? r2(skullPts[wp]) : null, q: at >= 0 ? [r2(q[at - 1]), r2(q[at])] : null, hp: r2(headPos), back: r2(hBack) };
   }
-  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
+  return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', killFlash: 0, killShed: '#3ee6ff', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
     track: () => TR.p.map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]),
     body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind }),
