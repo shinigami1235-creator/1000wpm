@@ -17,5 +17,5 @@ Doom
 - Add a reaction shot as the pull starts: the other bots look at each other, worried, while the bot that cast it looks happy and content.
 - As the pull reaches them, each bot throws up its own small shield and holds on, getting dragged a little. Gid finds this funny, so play it for comedy: short and well timed.
 Meteor
-- Rename it, since the visuals read as a solar beam from orbit, not a falling meteor. Gid likes the look, so keep it. New name to come from Gid (offered: Sunfall, Solar Lance, Orbital Flare).
+- Rename it to **Sunfall** (Gid, 08:36): the visuals read as a solar beam from orbit, not a falling meteor. Keep the look. Change the name everywhere players see it (selector, cutscene title, special list); keep the internal id if renaming it would break saves.
 - Still fix the 08.9 s orange-white wash (no white-outs) and the framing of the first and last shots.
