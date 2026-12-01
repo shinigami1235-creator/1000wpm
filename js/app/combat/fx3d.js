@@ -2544,7 +2544,7 @@ Combat.FX = (() => {
     }
     const AU = { ward: C('#7dffc4'), cshield: C('#7dd8ff'), split: C('#d6b8ff'), root: C('#ffc46b'), hyper: C('#ffb066'), frenzy: C('#ff6a2a') };
     // ---------- buff read-outs (World Boss, 28 Nov 2026: "hard to see at the raid's camera distance") ----------
-    // Each buff on your bot also gets a ring facing the camera in the buff's colour, an icon above the bot that
+    // Each buff on your bot also gets a timer bar (1 Dec 2026: was a ring round the bot) in the buff's colour, an icon above the bot that
     // matches its chip in the HUD (a shield for safe mode, a shield with a chevron for combo shield, chevrons
     // for hyper thread, a flame for frenzy, two diamonds for quantum split, a plus for binary rain), a flare as
     // it starts and a collapse as it ends. All of it grows with the camera's distance, so it reads as well from
