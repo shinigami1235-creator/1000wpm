@@ -8,7 +8,7 @@ Software GL (swiftshader) stands in for a laptop with no graphics card. Run it u
 import sys, time, json
 from playwright.sync_api import sync_playwright
 OUT = sys.argv[1]; PORT = sys.argv[2] if len(sys.argv) > 2 else '8798'; SEC = float(sys.argv[3]) if len(sys.argv) > 3 else 15
-TYPER = """ms => { clearInterval(window.__ty); window.__ty = setInterval(() => { const w = window._wb && _wb.stack(); if (w && !(_wb.spx() && _wb.spx().isOpen && _wb.spx().isOpen())) _wb.type(w + ' '); }, ms); }"""
+TYPER = """ms => { clearInterval(window.__ty); window.__ty = setInterval(() => { const s = _wb.spx(); if (s && s.isOpen && s.isOpen()) { const n = document.querySelector('.spx-card .spx-name'); if (n) s.type(n.dataset.name); return; } const w = window._wb && _wb.stack(); if (w) _wb.type(w + ' '); }, ms); }"""
 PROBE = """() => { window.__fr = []; let last = performance.now(); const f = t => { window.__fr.push(t - last); last = t; if (!window.__frStop) requestAnimationFrame(f); }; requestAnimationFrame(f); }"""
 def metrics(cdp):
     m = {x['name']: x['value'] for x in cdp.send('Performance.getMetrics')['metrics']}
