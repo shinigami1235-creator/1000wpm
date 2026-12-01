@@ -194,6 +194,11 @@ window.Cine = (() => {
         hidden.length = 0;
       }
     }
+    // what the fight puts up after the cutscene began (a face-off's title card and meter) goes away too
+    function hudRefresh() {
+      if (!host || !hidden.length) return;
+      for (const e of host.children) if (e !== raw.canvas && e.tagName !== 'CANVAS' && !hidden.some(h => h[0] === e)) { hidden.push([e, e.style.visibility, e.style.opacity, e.style.transition]); e.style.opacity = '0'; e.style.visibility = 'hidden'; }
+    }
     function expand(on) {
       if (!host || !raw.expand) return;
       if (on) {
@@ -205,7 +210,7 @@ window.Cine = (() => {
         window.dispatchEvent(new Event('resize'));
       }
     }
-    return { hud, expand };
+    return { hud, expand, hudRefresh };
   }
 
   // ---------- play ----------
@@ -313,12 +318,13 @@ window.Cine = (() => {
     // a staged set (Gid, 1 Dec 2026: Doom plays as a fixed mini-film, not in the live arena): everything in the
     // scene is put away except the actors given, the scene's lights, the kit and the special's own set pieces;
     // it stays put away every frame and comes back when the cutscene ends
-    const offSet = [];
+    const offSet = []; let setWalk = null, setCount = -1;
     S.stageSet = keep => {
       const K = new Set(keep.filter(Boolean));
+      setWalk = () => { setCount = raw.scene.children.length; walk(raw.scene); };
       const holds = o => { let f = false; o.traverse(x => { if (!f && x !== o && (K.has(x) || x.isLight)) f = true; }); return f; };
-      const walk = node => { for (const o of node.children) { if (K.has(o) || o.isLight || o.isCamera || o.name === 'cine') continue; if (holds(o)) walk(o); else { S.hold(o); offSet.push(o); o.visible = false; } } };
-      walk(raw.scene);
+      const walk = node => { for (const o of node.children) { if (K.has(o) || o.isLight || o.isCamera || o.name === 'cine' || offSet.includes(o)) continue; if (holds(o)) walk(o); else { S.hold(o); offSet.push(o); o.visible = false; } } };
+      walk(raw.scene); setCount = raw.scene.children.length;
     };
     // how far a group's visible body sits above its origin (a bot's model hovers well above where it stands), so a
     // mark can place the body itself; measured once, from its meshes only
@@ -357,7 +363,9 @@ window.Cine = (() => {
       cam.update(T, dt);
       cam.apply();
       try { if (special && special.update) special.update(T, dt); } catch (e) { console.error(e); }
+      if (setWalk && raw.scene.children.length !== setCount) setWalk();
       for (const o of offSet) o.visible = false;
+      st.hudRefresh();
       // a bot's own particles and sprites (trails, emote hearts) keep spawning during the cutscene: put them away each frame
       for (const g of actorGroups) g.traverse(o => { if ((o.isPoints || o.isSprite) && o.visible) { S.hold(o); o.visible = false; } });
       for (const b of bodies) b.rotation.set(clamp(b.rotation.x, -0.3, 0.3), 0, clamp(b.rotation.z, -0.3, 0.3));

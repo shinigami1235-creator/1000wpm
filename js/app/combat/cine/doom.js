@@ -146,7 +146,7 @@
         // the collapse and the spit: the boss shoots out of the shrinking hole, the bubbles after it
         { at: 16.5, len: 0.45, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.6, H * 0.4, H * 0.55); o.look.copy(HOLE); o.fov = 50; } },
         // the spit, close: the boss shoots out of the shrinking hole at us and down, the ring snapping shut behind it
-        { at: 16.95, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE).add(v1.set(-H * 0.75, -H * 0.45, H * 0.85)); o.look.lerpVectors(HOLE, CORE, 0.25 + 0.45 * u); o.fov = 52; } },
+        { at: 16.95, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE).add(v1.set(-H * 1.0, -H * 0.45, H * 1.15)); o.look.lerpVectors(HOLE, CORE, 0.25 + 0.45 * u); o.fov = 52; } },
         // it lands: wide and low
         { at: 17.6, len: 0.5, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.75, H * 0.12, H * 0.45); o.look.set(0, H * 0.4, -D * 0.8); o.fov = 54; } },
         // the caster in front, content; the bots popping out of their bubbles behind it, the boss reeling
