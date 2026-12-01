@@ -476,8 +476,10 @@
           const pulse = 0.5 + 0.5 * Math.sin(t * 18 - i * 1.3);
           const lv = fire ? 1.3 - 0.8 * k(t, 7.9, 8.4) : on * (0.6 + 0.45 * k(t, L, 7.6) + pop + 0.25 * pulse * k(t, 7.0, 7.6));
           // the heat front runs up the barrel from 6.0: a ring it has passed turns from cyan to hot red
-          const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * k(t, 6.0, 6.3);
-          r.material.color.setRGB((0.005 + 0.0 * lv) * (1 - hr) + (0.04 + 0.95 * lv) * hr, (0.03 + 1.25 * lv) * (1 - hr) + (0.005 + 0.17 * lv) * hr, (0.045 + 1.75 * lv) * (1 - hr) + (0.0 + 0.0 * lv) * hr);
+          const zr = 3.0 + i * 1.45 - 6.6, hr = fire ? 1 : smooth((heatU.uFront.value - zr + 0.6) / 1.2) * (t > 6.0 ? 1 : 0);
+          // cyan fades out, then red-orange glows in: never a pink mix of the two
+          const cA = Math.max(0, 1 - 2 * hr), cB = Math.max(0, 2 * hr - 1);
+          r.material.color.setRGB(0.005 * cA + (0.04 + 0.95 * lv) * cB, (0.03 + 1.25 * lv) * cA + (0.005 + 0.17 * lv) * cB, (0.045 + 1.75 * lv) * cA);
         });
         heatU.uK.value = k(t, 5.0, 5.4) * (1 - k(t, 8.3, 9.0)); heatU.uFront.value = -5 + 10 * k(t, 5.2, 7.6);
         { const m = k(t, 5.4, 7.6) * (1 - k(t, 8.0, 8.6)); muzzleMat.emissive.setRGB(1.0 * m, 0.42 * m * m, 0.12 * m * m * m); muzzleMat.emissiveIntensity = 1.6 * m; }
