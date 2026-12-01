@@ -1,24 +1,27 @@
-// Meteor (100-combo special), after Gid's own telling (30 Nov 2026): "summoning a meteor with a zoom out to a
-// digital world sphere. A meteor appears from it. It slowly approaches then goes back to the raid view and we see
-// the sky darkening the meteor descends. The caster looks quite smug while the parties try to cast group shields
-// and huddle together to survive the explosions."
+// Satellite Strike (100-combo special; internal id 'meteor', kept so the game's calls do not change).
+// Art's idea, approved by Gid (1 Dec 2026), replacing Sunfall: the operators command a satellite, swing it into
+// position over the digital world, charge it (rings light one after another down the barrel, like a railgun) and fire
+// a tight red-white beam down onto the boss. A mini mushroom cloud rises where it lands; the squads throw up their
+// shields as it hits. As with Doom, the satellite and the charge get room to breathe and only the impact cuts fast.
 //
-// Beats (seconds): 0 the caster calls it, 1.5 out to the digital world, 2.6 the rock breaks out of it and comes on,
-// 4.0 back in the raid as the sky goes dark, 5.0 the squads huddle under their shields, 6.4 it falls,
-// 8.55 impact, 9.05 to 9.95 the blasts walk across the arena, 10.8 the crater, calm.
+// Beats (seconds): 0 the caster calls it, 1.5 out to the digital world as it turns, 3.0 the satellite swings into
+// position, 5.0 the charge (rings light 5.2 to 6.45), 6.6 the raid sees the targeting line on the boss, 7.6 back in
+// orbit, 7.85 it fires, 8.4 the beam comes down through the sky, 8.55 it lands, shields up, 10.5 the beam cuts and it
+// detonates, the cloud rises to 13.3, 13.3 to 15.0 the caster, the cloud behind.
 (() => {
-  const FIRE = '#ff7a1a', HOT = '#ffd08a', EMBER = '#ff4a12', CODE = '#3ee6ff', SHIELD = '#5fe8ff';
-  const BLASTS = [9.05, 9.45, 9.95];
+  const RED = '#ff2a3c', HOT = '#ffd0c8', EMBER = '#ff4a12', FIRE = '#ff7a1a', CODE = '#3ee6ff', SHIELD = '#5fe8ff', RING = '#5fd8ff';
+  const LAND = 8.55, DET = 10.5, TICKS = [8.7, 9.0, 9.3, 9.6, 9.9, 10.2];
   Cine.register('meteor', {
-    name: 'Meteor', word: 'meteor', power: 2400, len: 13200, score: 'meteor',
-    hits: [{ at: 8550, power: 1800 }, ...BLASTS.map(t => ({ at: Math.round(t * 1000), power: 200 }))],
+    name: 'Satellite Strike', word: 'satellite', power: 2400, len: 15000, score: 'meteor',
+    // the beam burns at it six times, then the detonation takes the rest
+    hits: [...TICKS.map(t => ({ at: Math.round(t * 1000), power: 100 })), { at: DET * 1000, power: 1800 }],
     run(ctx, S) {
       const THREE = ctx.THREE, V = THREE.Vector3, kit = S.kit, F = S.F, { k, ease, smooth, easeIn, lerp } = S;
       const H = F.H, B = F.B, C = F.C;
       const own = [], mk = x => (own.push(x), x);
       const root = new THREE.Group(); ctx.scene.add(root);
       const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V();
-      const camPos = ctx.camera.position;
+      const camPos = ctx.camera.position, UP = new V(0, 1, 0);
 
       // ---------- the digital world: a globe of light high above the arena, out of sight of it ----------
       const RG = 28, GLOBE = new V(B.x, 520, B.z - 40);
@@ -49,7 +52,7 @@
             c += vec3(0.2, 0.9, 1.0) * smoothstep(0.485, 0.5, abs(fract(lat * 1.5 - uT * 0.2) - 0.5)) * 0.35;
             // the arena: a pulse of light where the raid is
             float hot = max(0.0, dot(vP, normalize(uHot))); c += vec3(0.4, 1.0, 0.6) * (smoothstep(0.9993, 0.9999, hot) * 3.0 + smoothstep(0.995, 1.0, hot) * (0.5 + 0.5 * sin(uT * 8.0)));
-            // the breach the rock comes out of: a burning crack
+            // the spot the beam lands on: a burning ring
             float cr = max(0.0, dot(vP, normalize(uCrackDir)));
             float crack = smoothstep(0.985, 1.0, cr) * (0.6 + 0.4 * n3(vP * 40.0 + uT));
             c += vec3(1.0, 0.45, 0.1) * crack * uCrack * 3.0;
@@ -67,48 +70,87 @@
       const sg = mk(new THREE.BufferGeometry()); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
       const stars = new THREE.Points(sg, mk(new THREE.PointsMaterial({ color: '#cfe6ff', size: 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 })));
       world.add(stars);
-      // the raid's point on the globe faces the first camera; the rock breaks out on the limb beside it
+      // the raid's point on the globe faces the first camera; the beam lands on it
       const HOT_DIR = new V(0.25, 0.55, 1).normalize(), CRACK_DIR = new V(0.95, 0.3, 0.2).normalize();
-      globeU.uHot.value.copy(HOT_DIR); globeU.uCrackDir.value.copy(CRACK_DIR);
+      globeU.uHot.value.copy(HOT_DIR); globeU.uCrackDir.value.copy(HOT_DIR);
 
-      // ---------- the meteor: Poly Haven rock, burning through its cracks ----------
-      const RM = H * 0.42;
-      const mg = new THREE.IcosahedronGeometry(1, 5), pa = mg.attributes.position;
-      for (let i = 0; i < pa.count; i++) { v1.fromBufferAttribute(pa, i); const n = 1 + 0.16 * Math.sin(v1.x * 3.1 + v1.y * 2.3) * Math.cos(v1.z * 2.7) + 0.08 * Math.sin(v1.x * 9 + v1.z * 7); v1.multiplyScalar(n); v1.y *= 0.86; pa.setXYZ(i, v1.x, v1.y, v1.z); }
-      mg.computeVertexNormals();
-      const rockMat = mk(new THREE.MeshStandardMaterial({ map: kit.tex('rock'), normalMap: kit.tex('rockN'), roughness: 0.85, metalness: 0.05, color: '#6d625a' }));
-      const heat = { value: 0 }, mT = { value: 0 };
-      rockMat.onBeforeCompile = sh => {
-        sh.uniforms.uHeat = heat; sh.uniforms.uMT = mT;
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-          uniform float uHeat, uMT; varying vec3 vObj;
-          float mh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-          float mn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(mix(mh(i), mh(i + vec3(1,0,0)), f.x), mix(mh(i + vec3(0,1,0)), mh(i + vec3(1,1,0)), f.x), f.y), mix(mix(mh(i + vec3(0,0,1)), mh(i + vec3(1,0,1)), f.x), mix(mh(i + vec3(0,1,1)), mh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
-          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float cr = abs(mn(vObj * 4.0) - 0.5) + abs(mn(vObj * 9.0 + 3.0) - 0.5) * 0.5;
-          float glow = smoothstep(0.09, 0.0, cr) * (0.7 + 0.3 * sin(uMT * 6.0 + vObj.x * 10.0));
-          totalEmissiveRadiance += vec3(1.0, 0.38, 0.08) * glow * uHeat * 3.0 + vec3(1.0, 0.25, 0.05) * uHeat * 0.12;`);
-      };
-      const meteor = new THREE.Mesh(mk(mg), rockMat); meteor.visible = false; root.add(meteor);
-      // the fire round its front: a shell of additive light
-      const shellU = { uK: { value: 0 }, uT: { value: 0 } };
-      const shell = new THREE.Mesh(mk(new THREE.SphereGeometry(1.25, 48, 24)), mk(new THREE.ShaderMaterial({ uniforms: shellU,
-        vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: `uniform float uK, uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      // ---------- the satellite: a dark hull, two panels, a long barrel ringed with coils ----------
+      const sat = new THREE.Group(); root.add(sat); sat.visible = false;
+      const metal = mk(new THREE.MeshStandardMaterial({ color: '#4a515c', metalness: 0.7, roughness: 0.36, emissive: '#080c12' }));
+      const dark = mk(new THREE.MeshStandardMaterial({ color: '#1a1e24', metalness: 0.55, roughness: 0.5, emissive: '#05070a' }));
+      const pc = document.createElement('canvas'); pc.width = 128; pc.height = 32;
+      { const g = pc.getContext('2d'); g.fillStyle = '#0c1d36'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#4f7fb8'; for (let x = 0; x <= 128; x += 16) g.fillRect(x, 0, 1, 32); for (let y = 0; y <= 32; y += 8) g.fillRect(0, y, 128, 1); }
+      const panelMat = mk(new THREE.MeshStandardMaterial({ map: mk(new THREE.CanvasTexture(pc)), metalness: 0.4, roughness: 0.3, emissive: '#03070f' }));
+      const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(mk(geo), mat); m.position.set(x, y, z); sat.add(m); return m; };
+      add(new THREE.CylinderGeometry(1.3, 1.3, 3.2, 20).rotateX(Math.PI / 2), metal, 0, 0, -0.4);
+      add(new THREE.SphereGeometry(1.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), dark, 0, 0, -2.0);
+      add(new THREE.CylinderGeometry(0.42, 0.58, 6.6, 16).rotateX(Math.PI / 2), dark, 0, 0, 4.4);
+      add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 16).rotateX(Math.PI / 2), metal, 0, 0, 1.3);
+      for (const sx of [-1, 1]) { add(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6).rotateZ(Math.PI / 2), metal, sx * 2.3, 0, -0.4); add(new THREE.BoxGeometry(6.4, 0.07, 1.9), panelMat, sx * 6.6, 0, -0.4); }
+      add(new THREE.ConeGeometry(0.7, 0.5, 18, 1, true), metal, 0, 1.55, -1.0);
+      const RINGS = 6, rings = [];
+      for (let i = 0; i < RINGS; i++) {
+        const m = add(new THREE.TorusGeometry(0.98, 0.11, 10, 40), mk(new THREE.MeshBasicMaterial({ color: '#0a2430', fog: false })), 0, 0, 2.1 + i * 0.95);
+        add(new THREE.BoxGeometry(0.3, 2.3, 0.18), dark, 0, 0, 2.1 + i * 0.95);
+        rings.push(m);
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + Math.PI / 4, m = add(new THREE.BoxGeometry(0.18, 0.18, 1.7), metal, Math.cos(a) * 0.6, Math.sin(a) * 0.6, 8.2);
+        m.lookAt(Math.cos(a) * 1.3, Math.sin(a) * 1.3, 9.6);
+      }
+      const MUZZLE = new V(0, 0, 8.4);
+      // the satellite sits above the raid's point, a little to one side so the beam comes down at a slant
+      const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
+      const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);
+      const SAT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG + 13).addScaledVector(SIDE_S, 6);
+      const SAT0 = new V().copy(SAT).addScaledVector(SIDE_S, -26).addScaledVector(HOT_DIR, 4).addScaledVector(TZ, 6);
+      const AX = new V().subVectors(P_HOT, SAT).normalize(), PERP = new V().crossVectors(AX, TZ).normalize();
+
+      // ---------- the beam: an open tube, white at its heart, red at its edge ----------
+      function beam(core) {
+        const u = { uK: { value: 0 }, uT: { value: 0 }, uCore: { value: core } };
+        const m = new THREE.Mesh(mk(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0)), mk(new THREE.ShaderMaterial({ uniforms: u,
+          vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vY = position.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+          fragmentShader: `uniform float uK, uT, uCore; varying vec3 vN; varying vec3 vV; varying float vY;
+            void main(){ float f = abs(dot(normalize(vN), normalize(vV))); float fl = 0.88 + 0.12 * sin(vY * 50.0 - uT * 70.0);
+              vec3 c = vec3(1.0, 0.08, 0.1) * pow(f, 1.6) * fl * (uCore > 0.5 ? 1.1 : 0.32) + vec3(1.0, 0.9, 0.88) * pow(f, 9.0) * 1.15 * uCore;
+              gl_FragColor = vec4(c * uK, 1.0); }`,
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
+        m.renderOrder = 7; m.visible = false; m.u = u; root.add(m); return m;
+      }
+      function setBeam(m, a, b, r, kk, t) {
+        v4.subVectors(b, a); const len = v4.length();
+        m.visible = kk > 0.01 && len > 0.01; if (!m.visible) return;
+        m.position.copy(a); m.quaternion.setFromUnitVectors(UP, v4.divideScalar(len)); m.scale.set(r, len, r);
+        m.u.uK.value = kk; m.u.uT.value = t;
+      }
+      const spaceCore = beam(1), spaceHalo = beam(0), skyCore = beam(1), skyHalo = beam(0);
+
+      // ---------- the mushroom cloud: lumpy smoke, dark at its edges, lit orange from underneath ----------
+      const cloudU = { uT: { value: 0 }, uHeat: { value: 0 } };
+      const cloudMat = mk(new THREE.ShaderMaterial({ uniforms: cloudU,
+        vertexShader: `uniform float uT; varying vec3 vNw; varying vec3 vV; varying float vN3;
           float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-          void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 1.4); float fl = 0.7 + 0.3 * sin(vP.y * 9.0 + uT * 14.0 + vP.x * 5.0);
-            gl_FragColor = vec4(mix(vec3(1.0, 0.7, 0.3), vec3(1.0, 0.28, 0.04), f) * (0.25 + f) * fl * uK * 1.4, 1.0); }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-      shell.renderOrder = 6; meteor.add(shell);
-
-      // the fall: from high behind the boss, down onto it
-      const SKY0 = S.at(B, -H * 4.5, H * 1.4, H * 6.5), IMPACT = new V(B.x, 0, B.z);
-      const fallPos = (u, out) => out.lerpVectors(SKY0, v4.copy(IMPACT).setY(RM * 0.4), u);
-      const fallDir = new V().subVectors(IMPACT, SKY0).normalize();
+          float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+          void main(){ float n = n3(position * 2.6 + vec3(0.0, -uT * 0.6, 0.0)) * 0.65 + n3(position * 6.0 + uT * 0.3) * 0.35; vN3 = n;
+            vec3 p = position + normal * (n - 0.45) * 0.42;
+            vNw = normalize(mat3(modelMatrix) * normal); vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = normalize(-mv.xyz); vNw = normalize(vNw);
+            gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform float uHeat; varying vec3 vNw; varying vec3 vV; varying float vN3;
+          void main(){ float lit = 0.05 + 0.13 * max(0.0, vNw.y) + 0.05 * max(0.0, dot(vNw, normalize(vec3(-0.3, 0.5, 0.8))));
+            float glow = uHeat * (0.25 + 0.75 * smoothstep(0.35, -0.7, vNw.y)) * smoothstep(0.3, 0.8, vN3);
+            vec3 c = vec3(0.16, 0.11, 0.1) * lit * 4.0 + vec3(1.0, 0.36, 0.08) * glow * 1.3 + vec3(1.0, 0.75, 0.35) * pow(glow, 3.0) * 0.8;
+            gl_FragColor = vec4(c, 1.0); }`, fog: false }));
+      const CLOUD = S.at(B, -H * 0.45, 0, 0).setY(0);
+      const cloud = new THREE.Group(); cloud.position.copy(CLOUD); cloud.visible = false; root.add(cloud);
+      const cap = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 40, 24)), cloudMat); cloud.add(cap);
+      const skirt = new THREE.Mesh(mk(new THREE.TorusGeometry(1, 0.42, 14, 40).rotateX(Math.PI / 2)), cloudMat); cloud.add(skirt);
+      const stem = new THREE.Mesh(mk(new THREE.CylinderGeometry(0.75, 1, 1, 20, 8, true).translate(0, 0.5, 0)), cloudMat); cloud.add(stem);
+      const base = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 32, 16)), cloudMat); cloud.add(base);
 
       // ---------- who's who ----------
+      const IMPACT = new V(B.x, 0, B.z);
       const caster = ctx.caster, cg = caster && caster.group, cbot = S.botOf(caster);
       if (cg) S.hold(cg);
       const allies = (ctx.allies || []).filter(a => a.slot !== (caster && caster.slot));
@@ -120,6 +162,7 @@
       centres.forEach((c, j) => { c.set(0, 0, 0); let n = 0; home.forEach((p, i) => { if (party[i] === j) { c.add(p); n++; } }); c.divideScalar(Math.max(1, n)); });
       const count = centres.map((c, j) => party.filter(x => x === j).length);
       const slotInParty = home.map((p, i) => party.slice(0, i).filter(x => x === party[i]).length);
+      const near = centres.length ? centres.slice().sort((a, b) => a.distanceTo(C) - b.distanceTo(C))[0] : S.at(C, 0, -4.6, 0);
       const boss = ctx.boss, bg = boss && boss.group, bones = boss && boss.bones;
       if (bg) S.hold(bg);
       const bossP = bg ? bg.position.clone() : new V(), bossR = bg ? bg.rotation.clone() : null;
@@ -133,190 +176,191 @@
           void main(){ vec2 p = (vUv - 0.5) * 2.0; float r = length(p);
             float crack = smoothstep(0.06, 0.0, abs(n(p * 6.0 + vec2(atan(p.y, p.x) * 2.0, 0.0)) - 0.5)) * smoothstep(1.0, 0.2, r);
             float rim = exp(-pow((r - 0.55) * 7.0, 2.0));
-            vec3 c = vec3(1.0, 0.35, 0.06) * (crack * 1.4 + rim * 0.6) * (0.75 + 0.25 * sin(uT * 3.0 + r * 9.0));
+            vec3 c = vec3(1.0, 0.2, 0.08) * (crack * 1.4 + rim * 0.6) * (0.75 + 0.25 * sin(uT * 3.0 + r * 9.0));
             gl_FragColor = vec4(c * uK * smoothstep(1.0, 0.85, r), 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       crater.rotation.x = -Math.PI / 2; crater.position.copy(IMPACT).setY(0.06); crater.scale.setScalar(H * 2.2); crater.renderOrder = 3; root.add(crater);
-      // the fireball: a ball of light that swells and burns out
-      const ballU = { uK: { value: 0 }, uT: { value: 0 } };
-      const ball = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 48, 24)), mk(new THREE.ShaderMaterial({ uniforms: ballU,
-        vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: `uniform float uK, uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-          float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-          float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-          void main(){ float f = abs(dot(vN, vV)); float t = n3(vP * 3.0 + vec3(0.0, -uT * 2.0, 0.0)) * 0.6 + n3(vP * 7.0 - uT) * 0.4;
-            vec3 c = mix(vec3(0.6, 0.08, 0.02), vec3(1.0, 0.55, 0.15), smoothstep(0.3, 0.8, t * f)) * (0.4 + f * 0.9) * (0.6 + t);
-            gl_FragColor = vec4(c * uK, 1.0); }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-      ball.position.copy(IMPACT); ball.visible = false; ball.renderOrder = 7; root.add(ball);
-      // the blasts that walk out from the crater toward the raid
-      const blastAt = BLASTS.map((t, i) => S.at(B, H * (0.55 + i * 0.32), (i % 2 ? -1 : 1) * H * (0.5 + i * 0.12), 0));
 
       // ---------- shots ----------
+      const muzzle = new V(), hotNow = new V(), cloudTop = new V();
       S.cam.shots([
-        // the caster calls it: low in front, against the sky
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 3.9, 1.4, -0.3, o.pos); o.pos.y = Math.max(1.4, o.pos.y); S.at(C, 0, 0.25, 0.45 + u * 0.9, o.look); o.fov = 36; } },
-        // out to the world: off the raid's point, pulling back until the globe sits whole in the frame
-        { at: 1.5, len: 1.15, cut: 1, pose: (u, t, o) => { const d = RG + 8 + 70 * (easeIn(u) * 0.5 + ease(u) * 0.5); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - ease(u))); o.fov = 44; } },
-        // the rock breaks out of it and comes on, slowly
-        { at: 2.65, len: 1.35, cut: 0, blend: 0.4, pose: (u, t, o) => { o.pos.copy(GLOBE).addScaledVector(HOT_DIR, RG + 78).addScaledVector(CRACK_DIR, 14 + 10 * u); o.look.copy(meteor.position).lerp(GLOBE, 0.3 - 0.2 * u); o.fov = 40 - u * 10; } },
-        // back in the raid: the sky going dark, the fire far up
-        { at: 4.0, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(C, 7.0, -3.0, 1.6, o.pos); o.look.copy(F.core).lerp(meteor.position, 0.45); o.fov = 50; } },
-        // the squads huddle under their shields; the caster stands apart, pleased with itself
-        { at: 5.0, len: 1.4, cut: 1, pose: (u, t, o) => { S.at(C, 5.2 - u * 0.5, 1.0, 0.1, o.pos); o.look.copy(C).addScaledVector(F.dir, -4).addScaledVector(F.side, -0.8).setY(C.y + 0.6 + u * 0.4); o.fov = 54; } },
-        // it falls: up past the boss at the fire coming down
-        { at: 6.4, len: 1.25, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.15, H * 0.55, 1.0, o.pos); o.look.copy(meteor.position).lerp(F.core, 0.3); o.fov = 48; } },
-        // the last moment: the raid, the boss and the rock in one frame
-        { at: 7.65, len: 0.9, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.3, -H * 0.6, H * 0.35, o.pos); o.look.copy(F.core).lerp(meteor.position, 0.4); o.fov = 54; } },
-        // impact, wide
-        { at: 8.55, len: 1.15, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.6 + u * 3, H * 0.9, H * 0.45, o.pos); S.at(B, H * 0.3, 0, H * 0.5, o.look); o.fov = 56; } },
-        // the shields take it; the caster doesn't bother with one
-        { at: 9.7, len: 1.1, cut: 1, pose: (u, t, o) => { S.at(C, 9.5, -1.5, 0.4, o.pos); o.look.copy(C).addScaledVector(F.dir, -6).setY(3.2); o.fov = 52; } },
-        // the crater, and quiet
-        { at: 10.8, len: 2.4, cut: 1, pose: (u, t, o) => { S.at(C, 8.0, 2.4, 1.2 + u * 1.2, o.pos); o.look.lerpVectors(C, IMPACT, 0.5); o.look.y = 3 + u; o.fov = 48; } },
+        // the caster calls it: low, close, a third of the frame, the sky behind it
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 3.2, -1.6, -1.6, o.pos); o.pos.y = Math.max(0.9, o.pos.y); S.at(C, -1, 1.4, 1.6 + u * 0.8, o.look); o.fov = 42; } },
+        // out to the world: off the raid's point, pulling back as the globe turns under us
+        { at: 1.5, len: 1.5, cut: 1, pose: (u, t, o) => { const d = RG + 8 + 72 * (easeIn(u) * 0.4 + ease(u) * 0.6); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d).addScaledVector(SIDE_S, 10 * ease(u)); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - ease(u))); o.fov = 44; } },
+        // the satellite swings into position over the raid's point, the world huge below it
+        { at: 3.0, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 7 - u).addScaledVector(SIDE_S, -15 + 3 * u).addScaledVector(TZ, 9); o.look.copy(sat.position).lerp(P_HOT, 0.3); o.fov = 46; } },
+        // the charge: along the barrel as the rings light one after another
+        { at: 5.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(AX, 1.6 + 4.2 * ease(u)).addScaledVector(PERP, 3.4).addScaledVector(TZ, 1.4); o.look.copy(SAT).addScaledVector(AX, 4.6 + 3.2 * ease(u)); o.fov = 40; } },
+        // the raid: a thin red line from the sky to the boss; the squads see it, the caster doesn't mind
+        { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(C, 8.5 - u * 0.6, -2.6, 0.9, o.pos); o.look.lerpVectors(C, F.core, 0.5); o.look.y = C.y + 3.4 + u * 0.4; o.fov = 54; } },
+        // it fires: wide in orbit, the beam going down to the world
+        { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 5).addScaledVector(SIDE_S, 15).addScaledVector(TZ, 13); o.look.lerpVectors(SAT, P_HOT, 0.4); o.fov = 52; } },
+        // it comes down through the sky onto the boss: wide and low
+        { at: 8.4, len: 0.8, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.6 + u, -H * 0.55, H * 0.3, o.pos); S.at(B, 0, 0, H * 0.95, o.look); o.fov = 58; } },
+        // the nearest squad, shields up, braced, the beam behind them
+        { at: 9.2, len: 0.6, cut: 1, pose: (u, t, o) => { v1.subVectors(near, B).setY(0).normalize(); o.pos.copy(near).addScaledVector(v1, 6.5).addScaledVector(F.side, 2.0).setY(near.y + 1.6); o.look.lerpVectors(near, B, 0.3).setY(near.y + 2.4); o.fov = 52; } },
+        // the boss under it, close and low
+        { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.15, H * 0.45, H * 0.15, o.pos); S.at(B, 0, 0, H * 0.8, o.look); o.fov = 48; } },
+        // the beam cuts and it goes up: the cloud rises, wide
+        { at: 10.5, len: 2.8, cut: 1, pose: (u, t, o) => { S.at(B, H * 3.4 + u * 1.2, H * 0.7, H * 0.4, o.pos); S.at(B, -H * 0.25, 0, H * (0.8 + 0.7 * ease(u)), o.look); o.fov = 56; } },
+        // the caster in front, content; the cloud behind it
+        { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { S.at(C, 6.0, 2.4, 1.0 + u * 0.3, o.pos); o.look.lerpVectors(C, cloudTop, 0.5); o.look.y = Math.max(C.y + 2.5, o.look.y * 0.8); o.fov = 52; } },
       ]);
 
-      let landed = false, bi = 0, shieldsUp = false, called = false, halo = null;
+      let landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
       function update(t, dt) {
         const shot = S.cam.index();
-        globeU.uT.value = t; mT.value = t; shellU.uT.value = t; craterU.uT.value = t; ballU.uT.value = t;
-        // ---------- where the rock is ----------
-        const inSpace = t >= 1.5 && t < 4.0;
-        world.visible = inSpace;
-        if (inSpace) {
-          // it breaks out of the globe's limb at 2.6 and comes toward the camera, slowly
-          const e = k(t, 2.55, 4.0);
-          globeU.uCrack.value = k(t, 2.2, 2.6) * (1 - k(t, 3.3, 4));
-          meteor.visible = t > 2.5;
-          v1.copy(GLOBE).addScaledVector(CRACK_DIR, RG * (0.85 + 0.25 * ease(e)));
-          v2.copy(GLOBE).addScaledVector(HOT_DIR, RG + 55).addScaledVector(CRACK_DIR, 6);
-          meteor.position.lerpVectors(v1, v2, easeIn(e) * 0.75 + e * 0.25);
-          meteor.scale.setScalar(RM * 0.42 * (0.4 + 0.6 * ease(e * 2)));
-          meteor.rotation.set(t * 0.3, t * 0.5, 0);
-          heat.value = 1.1; shellU.uK.value = 0.9 * k(t, 2.6, 3.0);
-          if (dt > 0 && t > 2.6) {
-            v3.subVectors(v1, v2).normalize();
-            for (let i = 0; i < 6; i++) { v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(meteor.scale.x * 0.8)); kit.spawn('glow', v4, v2.copy(v3).multiplyScalar(4 + Math.random() * 6), Math.random() < 0.3 ? HOT : FIRE, meteor.scale.x * (0.25 + Math.random() * 0.3), 0.9, { drag: 0.6, a: 0.8 }); }
-            for (let i = 0; i < 3; i++) { v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(meteor.scale.x)); kit.spawn('glow', v4, v2.copy(v3).multiplyScalar(5), Math.random() < 0.5 ? CODE : HOT, meteor.scale.x * 0.35, 1.2, { glyph: 1 + (i % 2), drag: 0.4, a: 0.9 }); }
+        globeU.uT.value = t; craterU.uT.value = t; cloudU.uT.value = t;
+        // ---------- orbit ----------
+        const inSpace = (t >= 1.5 && t < 6.6) || (t >= 7.6 && t < 8.4);
+        world.visible = inSpace; sat.visible = inSpace && t >= 2.4;
+        // the world turns until the raid's point sits under the satellite
+        globe.rotation.y = -0.5 * (1 - ease(k(t, 1.5, 4.6)));
+        hotNow.copy(HOT_DIR).applyAxisAngle(UP, globe.rotation.y).multiplyScalar(RG).add(GLOBE);
+        globeU.uCrack.value = k(t, 7.9, 8.05);
+        // the satellite swings in from the side and turns its barrel down
+        const sw = ease(k(t, 2.6, 4.6));
+        sat.position.lerpVectors(SAT0, SAT, sw);
+        if (t > 7.85) sat.position.addScaledVector(AX, -0.7 * Math.exp(-(t - 7.85) * 5) * k(t, 7.85, 7.9));
+        v1.copy(SAT0).addScaledVector(SIDE_S, 40).lerp(P_HOT, ease(k(t, 3.2, 4.8)));
+        sat.lookAt(v1);
+        sat.updateMatrixWorld(); muzzle.copy(MUZZLE).applyMatrix4(sat.matrixWorld);
+        // the rings light one after another, then pulse down the barrel to the shot
+        const fire = t >= 7.85;
+        rings.forEach((r, i) => {
+          const on = k(t, 5.2 + i * 0.25, 5.32 + i * 0.25);
+          const pulse = 0.5 + 0.5 * Math.sin(t * 16 - i * 1.3);
+          const lv = fire ? 1.0 - 0.6 * k(t, 7.9, 8.4) : on * (0.9 + 0.5 * pulse * k(t, 6.5, 7.0));
+          r.material.color.setRGB(0.04 + 0.33 * lv, 0.14 + 0.8 * lv, 0.19 + 0.95 * lv);
+        });
+        // energy gathers into the muzzle
+        const ch = k(t, 5.0, 7.6) * (fire ? 0 : 1);
+        if (sat.visible && t > 5.0 && t < 7.85) {
+          if (!charge) { charge = kit.flare(muzzle, RED, 0.5, 1, 1); charge.hold = true; }
+          charge.m.visible = true; charge.m.position.copy(muzzle); charge.m.scale.setScalar(0.5 + 2.6 * ease(ch) + 0.2 * Math.sin(t * 30) * ch); charge.m.material.opacity = 0.5 + 0.5 * ch;
+          if (dt > 0) {
+            for (let i = 0; i < 2 + 5 * ch; i++) { v2.randomDirection().multiplyScalar(2.5 + Math.random() * 2.5); v1.copy(muzzle).add(v2); kit.spawn('glow', v1, v2.multiplyScalar(-3.2), Math.random() < 0.35 ? HOT : RED, 0.12 + Math.random() * 0.12, 0.3, { a: 0.9 }); }
+            if (Math.random() < 0.3 + 0.5 * ch) { v1.copy(muzzle).add(v2.randomDirection().multiplyScalar(1.4)); v3.copy(muzzle).add(v2.randomDirection().multiplyScalar(0.3)); v4.lerpVectors(v1, v3, 0.5).add(v2.randomDirection().multiplyScalar(0.35)); kit.seg(v1, v4, 0.04, '#ff8a90', 0.9); kit.seg(v4, v3, 0.04, '#ff8a90', 0.9); }
           }
-        } else if (t >= 4.0) {
-          const u = k(t, 4.0, 8.55);
-          meteor.visible = t < 8.6;
-          fallPos(easeIn(u) * 0.92 + u * 0.08, meteor.position);
-          meteor.scale.setScalar(RM);
-          meteor.rotation.set(t * 0.25, t * 0.4, 0);
-          heat.value = 0.8 + 0.7 * u; shellU.uK.value = 0.4 + 0.9 * u;
-          if (meteor.visible) { if (!halo) { halo = kit.flare(meteor.position, FIRE, 1, 1, 1); halo.hold = true; } halo.m.visible = true; halo.m.position.copy(meteor.position); halo.m.scale.setScalar(RM * (2.2 + 1.2 * u)); halo.m.material.opacity = 0.4 + 0.4 * u; }
-          else if (halo) halo.m.visible = false;
-          if (dt > 0 && meteor.visible) for (let i = 0; i < 4 + 6 * u; i++) { v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(RM * 0.8)); kit.line(v4, v1.copy(fallDir).multiplyScalar(-(30 + Math.random() * 30)), Math.random() < 0.4 ? HOT : FIRE, 0.6, RM * (0.2 + Math.random() * 0.25), 0.8, { a: 0.75 }); }
-          if (dt > 0 && meteor.visible) {
-            const n = Math.ceil((8 + 30 * u) * (kit.quality() < 0.7 ? 0.5 : 1));
-            for (let i = 0; i < n; i++) {
-              v4.copy(meteor.position).add(v2.randomDirection().multiplyScalar(RM * (0.6 + Math.random() * 0.5)));
-              v1.copy(fallDir).multiplyScalar(-(6 + Math.random() * 14)).add(v2.multiplyScalar(0.5));
-              kit.spawn('glow', v4, v1, Math.random() < 0.25 ? HOT : Math.random() < 0.6 ? FIRE : EMBER, RM * (0.35 + Math.random() * 0.45), 0.8 + Math.random() * 0.8, { drag: 0.8, grow: 1.2, a: 0.75 });
-              if (i % 3 === 0) kit.spawn('dust', v4, v1.multiplyScalar(0.6), '#1a1210', RM * (0.6 + Math.random() * 0.6), 2.5, { drag: 0.9, grow: 2, a: 0.45 });
-              if (i % 5 === 0) kit.spawn('glow', v4, v1, Math.random() < 0.5 ? CODE : HOT, RM * 0.3, 1.2, { glyph: 1 + (i % 2), drag: 0.6 });
-            }
-          }
-        }
-        if (!inSpace && t < 1.5) meteor.visible = false;
-        // ---------- the sky darkens, the light turns to fire ----------
-        const dark = k(t, 4.0, 5.5) * (1 - k(t, 11.0, 13.0));
-        const fire = k(t, 5.5, 8.5) * (1 - k(t, 9.6, 12.5));
-        kit.sky.k = dark; kit.sky.top.set('#030204'); kit.sky.horizon.set('#1c0c06'); kit.sky.cloud = 0.85; kit.sky.cloudC.set('#120806');
-        kit.sky.glow.set(FIRE).multiplyScalar(0.25 + 0.9 * fire); kit.sky.glowW = 0.25 + fire * 0.4;
-        if (meteor.visible && !inSpace) kit.sky.glowDir.copy(meteor.position).sub(camPos).normalize();
-        S.light(FIRE, 0.75 * fire, (1 - 0.55 * dark) + 0.9 * fire + (t > 8.55 && t < 9.4 ? 1.4 * (1 - k(t, 8.55, 9.4)) : 0));
+        } else if (charge) charge.m.visible = false;
+        // the shot in orbit: the beam runs from the muzzle down to the world
+        if (fire && !fired) { fired = true; S.flash(RED, 0.45); S.shake(0.5); if (charge) { charge.hold = false; charge.m.visible = false; } kit.flare(muzzle, HOT, 3.0, 0.35, 0.9); }
+        const sb = inSpace && fire ? 1 : 0;
+        v2.lerpVectors(muzzle, hotNow, ease(k(t, 7.85, 8.1)));
+        setBeam(spaceCore, muzzle, v2, 0.28, sb * 1.0, t); setBeam(spaceHalo, muzzle, v2, 0.85, sb * 0.8, t);
+        if (sb && dt > 0 && t > 8.1) for (let i = 0; i < 4; i++) kit.spawn('glow', hotNow, v1.randomDirection().multiplyScalar(6).addScaledVector(HOT_DIR, 4), Math.random() < 0.4 ? HOT : RED, 0.5, 0.4, { drag: 1 });
+
+        // ---------- the raid: the sky goes dark red, the targeting line, the beam ----------
+        const dark = k(t, 6.2, 7.0) * (1 - k(t, 12.5, 15.0));
+        const burn = k(t, 8.4, 8.6) * (1 - k(t, DET - 0.05, DET + 0.1));
+        kit.sky.k = dark; kit.sky.top.set('#040103'); kit.sky.horizon.set('#1a0608'); kit.sky.cloud = 0.8; kit.sky.cloudC.set('#140608');
+        kit.sky.glow.set(t < DET ? RED : FIRE).multiplyScalar(0.15 + 0.5 * burn + (t > DET ? 0.4 * (1 - k(t, DET, 14)) : 0)); kit.sky.glowW = 0.2;
+        kit.sky.glowDir.set(0, 1, 0);
+        if (t > DET) kit.sky.glowDir.copy(cloudTop).sub(camPos).normalize();
+        S.light(t < DET ? RED : FIRE, 0.7 * burn + 0.5 * (t > DET ? 1 - k(t, DET, 13.5) : 0), 1 - 0.45 * dark + 0.5 * burn + (t > DET && t < DET + 0.8 ? 0.5 * (1 - k(t, DET, DET + 0.8)) : 0));
         if (S.grade) {
           const G = S.grade;
-          G.uDark.value = 0.32 * dark - 0.1 * fire * (t > 8 ? 0 : 1);
-          G.uTint.value.set('#ffa060'); G.uTintK.value = 0.3 * fire;
+          G.uDark.value = 0.3 * dark;
+          G.uTint.value.set(t < DET ? '#ff5a64' : '#ffa060'); G.uTintK.value = 0.18 * burn + (t > DET ? 0.2 * (1 - k(t, DET, 14)) : 0);
           G.uVig.value = 0.4 + 0.3 * dark;
         }
-        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.01, 0.005, 0.004), 0.08 * dark);
+        if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.012, 0.003, 0.005), 0.08 * dark);
+        // the targeting line: thin and red, straight down onto the boss
+        if (t > 6.6 && t < 8.4 && !inSpace) { const a = 0.5 + 0.5 * Math.sin(t * 40); v1.copy(F.core).setY(F.core.y + 120); kit.seg(v1, F.core, 0.05, RED, 0.6 + 0.4 * a); kit.seg(v1, F.core, 0.015, HOT, 0.8); }
+        // the beam in the sky: from far overhead, the front reaching the ground at LAND
+        const top = v3.copy(IMPACT).setY(320);
+        v2.copy(IMPACT).setY(320 * (1 - easeIn(k(t, 8.4, LAND))));
+        const rk = t < DET ? 1 : 1 - k(t, DET - 0.02, DET + 0.12);
+        setBeam(skyCore, v2, top, H * 0.075 * rk, (inSpace || t < 8.4) ? 0 : burn, t);
+        setBeam(skyHalo, v2, top, H * 0.22 * rk, (inSpace || t < 8.4) ? 0 : burn * 0.8, t);
+        if (!landed && t >= LAND) {
+          landed = true; S.flash(RED, 0.5); S.shake(1.0);
+          kit.ring(v1.copy(IMPACT).setY(0.3), F.up, HOT, 0.5, H * 1.6, 0.6, 0.06); kit.ring(v1, F.up, RED, 0.5, H * 2.6, 1.0, 0.1);
+          groundF = kit.flare(v1.copy(IMPACT).setY(1), RED, H * 0.5, 1, 0.8); groundF.hold = true;
+        }
+        if (groundF) { groundF.m.visible = burn > 0.02; groundF.m.scale.setScalar(H * (0.45 + 0.08 * Math.sin(t * 25))); groundF.m.material.opacity = 0.7 * burn; }
+        craterU.uK.value = k(t, LAND, LAND + 0.4) * (1 - 0.6 * k(t, 12, 15));
+        if (burn > 0.1 && dt > 0) {
+          for (let i = 0; i < 6; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.3 + 0.3; kit.line(v1.copy(IMPACT).setY(0.5), v2.multiplyScalar(14 + Math.random() * 16), Math.random() < 0.4 ? HOT : RED, 0.08, 0.06, 0.45, { a: 0.9, grav: 14 }); }
+          if (Math.random() < 0.5) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.3; kit.spawn('dust', v1.copy(IMPACT).setY(0.6), v2.multiplyScalar(7), '#2a1416', 1.5 + Math.random() * 1.5, 1.6, { drag: 1.2, grow: 2, a: 0.5 }); }
+        }
+        while (ti < TICKS.length && t >= TICKS[ti]) { ti++; S.shake(0.35); }
+        S.shake(burn * 0.3);
+
+        // ---------- the detonation and the cloud ----------
+        if (!det && t >= DET) {
+          det = true;
+          if (groundF) { groundF.hold = false; groundF.m.visible = false; }
+          S.flash(EMBER, 0.5); S.shake(1.4);
+          kit.ring(v1.copy(CLOUD).setY(0.4), F.up, HOT, 1, H * 2.8, 1.0, 0.05); kit.ring(v1, F.up, FIRE, 1, H * 4.4, 1.6, 0.09);
+          for (let i = 0; i < 220; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.2 + 0.2; v2.multiplyScalar(10 + Math.random() * 24); kit.spawn('glow', v1.copy(CLOUD).setY(1.5), v2, Math.random() < 0.3 ? HOT : FIRE, 0.25 + Math.random() * 0.4, 1.0 + Math.random(), { drag: 1.1, grav: 7 }); }
+          for (let i = 0; i < 50; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) + 0.6; v2.multiplyScalar(8 + Math.random() * 14); kit.rock(v1.copy(CLOUD).setY(1.5), v2, 0.25 + Math.random() * 0.6, 3, 0.6, 16); }
+          for (let i = 0; i < 44; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.25; v2.multiplyScalar(9 + Math.random() * 7); kit.spawn('dust', v1.copy(CLOUD).setY(1).addScaledVector(v2, 0.15), v2, Math.random() < 0.5 ? '#2a1c16' : '#3a261c', 3 + Math.random() * 3, 3.4, { drag: 1.0, grow: 2.2, a: 0.6 }); }
+          if (boss && boss.react) boss.react('break', 1800);
+        }
+        cloud.visible = t >= DET;
+        if (cloud.visible) {
+          const u = k(t, DET, 13.6), e = ease(u), e2 = ease(k(t, DET, DET + 0.5));
+          cloudU.uHeat.value = 1.15 - 0.75 * e - 0.2 * k(t, 13.6, 15);
+          const capY = H * (0.35 + 1.75 * e), capR = H * (0.3 + 0.32 * e2 + 0.38 * e);
+          cap.position.set(0, capY, 0); cap.scale.set(capR, capR * (0.95 - 0.3 * e), capR);
+          skirt.position.set(0, capY - capR * 0.35, 0); skirt.scale.setScalar(capR * (0.7 + 0.25 * e)); skirt.visible = u > 0.08;
+          stem.scale.set(H * (0.16 + 0.06 * e), Math.max(0.01, capY - capR * 0.4), H * (0.16 + 0.06 * e)); stem.visible = u > 0.05;
+          base.scale.set(H * (0.4 + 0.9 * e2 + 0.3 * e), H * (0.22 + 0.1 * e), H * (0.4 + 0.9 * e2 + 0.3 * e));
+          cloudTop.copy(CLOUD).setY(capY);
+          if (dt > 0 && Math.random() < 0.8) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * H, capY - capR * 0.5, (Math.random() - 0.5) * H)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? EMBER : FIRE, 0.12, 1.4, { a: 0.8 }); }
+        } else cloudTop.copy(CLOUD).setY(H * 1.6);
+        if (dt > 0 && t > DET + 0.5 && t < 13 && Math.random() < 0.5) { v1.set(CLOUD.x + (Math.random() - 0.5) * 36, 24 + Math.random() * 6, CLOUD.z + (Math.random() - 0.5) * 20); kit.rock(v1, v2.set(0, -10, 0), 0.15 + Math.random() * 0.3, 3, 0.6, 18); }
+
         // ---------- the caster ----------
         if (cg) {
-          if (shot === 0) { S.face(cg, camPos); cg.rotation.x = -0.35 * k(t, 0.3, 1.0); }
-          else if (shot === 4 || shot === 8 || shot === 9) { S.face(cg, camPos); cg.rotation.x = 0; }
+          if (shot === 0 || shot === 4 || shot === 10) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
           else S.face(cg, F.core);
           cg.position.y += Math.sin(t * 1.4) * 0.05;
-          if (cbot) S.faceOf(cbot, 'smug');
+          if (cbot) S.faceOf(cbot, shot === 10 ? 'content' : 'smug');
           if (!called && t > 0.5) {
             called = true;
-            v1.copy(C).setY(0.08); kit.ring(v1, F.up, FIRE, 0.3, 2.6, 1.0, 0.12); kit.ring(v1, F.up, HOT, 0.2, 1.6, 0.7, 0.2);
-            for (let i = 0; i < 30; i++) kit.spawn('glow', S.at(C, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0.1, v2), v3.set(0, 4 + Math.random() * 8, 0), Math.random() < 0.5 ? FIRE : CODE, 0.15, 1.0, { glyph: i % 3, drag: 0.5 });
+            v1.copy(C).setY(0.08); kit.ring(v1, F.up, RED, 0.3, 2.6, 1.0, 0.12); kit.ring(v1, F.up, CODE, 0.2, 1.6, 0.7, 0.2);
+            for (let i = 0; i < 30; i++) kit.spawn('glow', S.at(C, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0.1, v2), v3.set(0, 4 + Math.random() * 8, 0), Math.random() < 0.5 ? RED : CODE, 0.15, 1.0, { glyph: i % 3, drag: 0.5 });
           }
-          // a thread of light from the caster straight up, calling it down
-          if (t > 0.5 && t < 1.5) { S.at(C, 0, 0, 0.4, v1); v2.copy(v1).setY(v1.y + 40 * ease(k(t, 0.5, 1.0))); kit.seg(v1, v2, 0.12, FIRE, 1 - k(t, 1.1, 1.5)); kit.seg(v1, v2, 0.04, HOT, 1.3 * (1 - k(t, 1.1, 1.5))); }
+          // a thread of light from the caster straight up: the order going out to orbit
+          if (t > 0.5 && t < 1.5) { S.at(C, 0, 0, 0.4, v1); v2.copy(v1).setY(v1.y + 40 * ease(k(t, 0.5, 1.0))); kit.seg(v1, v2, 0.1, CODE, 1 - k(t, 1.1, 1.5)); kit.seg(v1, v2, 0.035, HOT, 1.2 * (1 - k(t, 1.1, 1.5))); }
         }
-        // ---------- the parties: shields up, huddle in ----------
-        const hud = k(t, 4.8, 5.8);
+        // ---------- the squads: look up at the line, huddle, shields up as it lands ----------
+        const hud = k(t, 6.7, 7.5);
         allies.forEach((a, i) => {
           const c = centres[party[i]], n = count[party[i]], j = slotInParty[i];
           const ang = j / Math.max(1, n) * Math.PI * 2 + party[i];
-          v1.copy(c).add(v2.set(Math.cos(ang) * 1.1, 0, Math.sin(ang) * 1.1)); v1.y = home[i].y - 0.25;
+          v1.copy(c).add(v2.set(Math.cos(ang) * 1.1, 0, Math.sin(ang) * 1.1)); v1.y = home[i].y - 0.25 * k(t, LAND, LAND + 0.3);
           v3.copy(home[i]).lerp(v1, ease(hud));
-          // the blast pushes them a step and the shield holds
-          if (t > 8.55) v3.addScaledVector(v2.subVectors(c, IMPACT).setY(0).normalize(), 0.4 * Math.sin(k(t, 8.55, 9.3) * Math.PI));
-          v3.y += (t > 8.55 && t < 10.5 ? Math.sin(t * 30 + i) * 0.03 : 0);
+          if (t > DET) v3.addScaledVector(v2.subVectors(c, IMPACT).setY(0).normalize(), 0.5 * Math.sin(k(t, DET, DET + 0.8) * Math.PI));
+          v3.y += (burn > 0.1 ? Math.sin(t * 30 + i) * 0.03 : 0);
           a.place(v3);
           const b = S.botOf(a);
-          if (b) S.faceOf(b, t < 4.8 ? 'confused' : 'scared');
-          if (a.group) { S.face(a.group, IMPACT); a.group.rotation.x = -0.25 * hud; }
+          if (b) S.faceOf(b, t < 6.7 ? 'confused' : 'scared');
+          if (a.group) { S.face(a.group, t < LAND ? F.core : IMPACT); a.group.rotation.x = t < LAND ? -0.3 * hud : 0.15 * k(t, LAND, LAND + 0.3); }
         });
-        if (!shieldsUp && t > 5.0) { shieldsUp = true; centres.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15)); }
+        if (!shieldsUp && t > LAND) { shieldsUp = true; centres.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15)); }
         centres.forEach((c, j) => {
           if (j > 3) return;
-          const up = ease(k(t, 5.0 + j * 0.12, 5.5 + j * 0.12)) * (1 - k(t, 11.4, 12.2));
-          const hit = t > 8.55 ? Math.max(0, 1 - (t - 8.55) / 0.6) + BLASTS.reduce((m, b) => Math.max(m, t > b ? Math.max(0, 1 - (t - b) / 0.4) * 0.6 : 0), 0) : 0;
+          const up = ease(k(t, LAND + j * 0.1, LAND + 0.15 + j * 0.1)) * (1 - k(t, 13.6, 14.4));
+          const hit = (t > DET ? Math.max(0, 1 - (t - DET) / 0.7) : 0) + burn * 0.25;
           kit.dome(j, v1.copy(c).setY(0.05), 3.4, SHIELD, up * (0.8 + 0.2 * Math.sin(t * 5 + j)) * (S.calm ? 1 : 1 - 0.3 * hit * Math.random()), hit);
         });
-        // ---------- the boss looks up, then takes it ----------
+        // ---------- the boss: looks up at the line, pinned by the beam, thrown by the blast ----------
         if (bg) {
-          const look = k(t, 6.0, 7.0), hit2 = t > 8.55 ? 1 : 0;
+          const look = k(t, 6.8, 7.5), pin = t >= LAND && t < DET ? 1 : 0, blown = t >= DET ? 1 : 0;
           const list = [];
-          if (look > 0 && !hit2) list.push(['raise', 0.6 * look]);
-          if (hit2) list.push(['reel', Math.min(1, k(t, 8.55, 8.8)) * (1 - 0.4 * k(t, 10.5, 13))]);
+          if (look > 0 && t < LAND) list.push(['raise', 0.6 * look]);
+          if (pin || blown) list.push(['reel', Math.min(1, k(t, LAND, LAND + 0.2)) * (1 - 0.4 * k(t, 12, 15))]);
           if (list.length && boss.pose) boss.pose(list);
-          if (bones && bones.head) bones.head.rotation.x -= 0.55 * look * (1 - hit2);
-          bg.position.copy(bossP); bg.position.y -= 3.5 * ease(k(t, 8.55, 9.2)) * (1 - 0.6 * k(t, 10.5, 13));
-          if (bossR) { bg.rotation.copy(bossR); bg.rotation.x += 0.25 * hit2 * (1 - 0.5 * k(t, 10.5, 13)) + Math.sin(t * 23) * 0.02 * k(t, 8.55, 10.5) * (1 - k(t, 10, 10.5)); }
+          if (bones && bones.head && t < LAND) bones.head.rotation.x -= 0.55 * look;
+          bg.position.copy(bossP);
+          bg.position.y -= 1.6 * ease(k(t, LAND, LAND + 0.3)) * (1 - k(t, DET, DET + 0.4)) + 2.2 * ease(k(t, DET, DET + 0.4)) * (1 - 0.7 * k(t, 11.5, 14));
+          bg.position.addScaledVector(F.dir, 2.2 * ease(k(t, DET, DET + 0.5)) * (1 - 0.4 * k(t, 12, 15)));
+          if (bossR) { bg.rotation.copy(bossR); bg.rotation.x += 0.18 * pin + 0.28 * blown * (1 - 0.5 * k(t, 12, 15)) + Math.sin(t * 29) * 0.025 * pin; }
         }
-        // ---------- impact ----------
-        if (!landed && t >= 8.55) {
-          landed = true;
-          if (halo) { halo.hold = false; halo.m.visible = false; }
-          S.flash(FIRE, 1); S.shake(1.3);
-          ball.visible = true;
-          kit.ring(v1.copy(IMPACT).setY(0.3), F.up, HOT, 1, H * 3.2, 1.2, 0.05); kit.ring(v1, F.up, FIRE, 1, H * 4.2, 1.8, 0.1);
-          kit.ring(v2.copy(IMPACT).setY(H * 0.5), null, HOT, 1, H * 2.5, 0.8, 0.08);
-          kit.flare(v2, HOT, H * 1.6, 0.6, 1.1); kit.flare(v2, FIRE, H * 3.2, 1.4, 0.9);
-          for (let i = 0; i < 300; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.2 + 0.2; v2.multiplyScalar(12 + Math.random() * 28); kit.spawn('glow', v1.copy(IMPACT).setY(1), v2, Math.random() < 0.3 ? HOT : FIRE, 0.25 + Math.random() * 0.5, 1.2 + Math.random(), { drag: 1.0, grav: 6 }); }
-          for (let i = 0; i < 70; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) + 0.6; v2.multiplyScalar(8 + Math.random() * 16); kit.rock(v1.copy(IMPACT).setY(1.5), v2, 0.25 + Math.random() * 0.7, 3 + Math.random() * 1.5, 0.5 + Math.random() * 0.5, 16); }
-          for (let i = 0; i < 46; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.5; v2.multiplyScalar(6 + Math.random() * 6); kit.spawn('dust', v1.copy(IMPACT).setY(1.5).addScaledVector(v2, 0.2), v2, Math.random() < 0.5 ? '#2a1c16' : '#3c2a1e', 3 + Math.random() * 3, 3.2, { drag: 1.1, grow: 2.2, a: 0.6 }); }
-          if (boss && boss.react) boss.react('break', 1800);
-        }
-        if (landed) {
-          const u = k(t, 8.55, 10.4);
-          ball.scale.setScalar(H * (0.3 + 1.1 * ease(u))); ballU.uK.value = (1 - easeIn(u)) * 1.2; ball.visible = u < 1;
-          craterU.uK.value = k(t, 8.7, 9.4) * (1 - 0.5 * k(t, 11, 13.2));
-        }
-        while (bi < BLASTS.length && t >= BLASTS[bi]) {
-          const p = blastAt[bi];
-          S.shake(0.7); S.flash(EMBER, 0.6);
-          kit.flare(v1.copy(p).setY(2), HOT, H * 0.6, 0.4, 1.0); kit.flare(v1, FIRE, H * 1.2, 0.9, 0.8);
-          kit.ring(v2.copy(p).setY(0.2), F.up, FIRE, 0.5, H * 1.2, 0.8, 0.1);
-          for (let i = 0; i < 80; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) + 0.2; v2.multiplyScalar(6 + Math.random() * 14); kit.spawn('glow', v1, v2, Math.random() < 0.3 ? HOT : FIRE, 0.2 + Math.random() * 0.4, 0.9 + Math.random() * 0.6, { drag: 1.2, grav: 6 }); }
-          for (let i = 0; i < 16; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) + 0.5; v2.multiplyScalar(6 + Math.random() * 10); kit.rock(v1, v2, 0.2 + Math.random() * 0.6, 2.5, 0.8, 16); }
-          for (let i = 0; i < 12; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.4; kit.spawn('dust', v1, v2.multiplyScalar(5), '#2a1c16', 2 + Math.random() * 2, 2.5, { drag: 1.2, grow: 2, a: 0.55 }); }
-          bi++;
-        }
-        // debris rains, smoke rises from the crater, embers drift
-        if (dt > 0 && t > 9.0 && t < 11.5 && Math.random() < 0.6) { v1.set(IMPACT.x + (Math.random() - 0.5) * 36, 22 + Math.random() * 6, IMPACT.z + (Math.random() - 0.5) * 20); kit.rock(v1, v2.set(0, -10, 0), 0.15 + Math.random() * 0.35, 3, 0.7, 18); }
-        if (dt > 0 && t > 9.4 && Math.random() < 0.6) { v1.copy(IMPACT).add(v2.set((Math.random() - 0.5) * 8, 0.5, (Math.random() - 0.5) * 8)); kit.spawn('dust', v1, v2.set(0, 2 + Math.random() * 2, 0), '#241a16', 3 + Math.random() * 2, 4, { drag: 0.3, grow: 2, a: 0.4 }); }
-        if (dt > 0 && t > 9.4 && Math.random() < 0.9) { v1.copy(IMPACT).add(v2.set((Math.random() - 0.5) * 16, 0.3, (Math.random() - 0.5) * 16)); kit.spawn('glow', v1, v2.set(0, 1.5 + Math.random() * 2, 0), EMBER, 0.12, 2.4, { a: 0.8 }); }
       }
       return { update, dispose() { ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
     },

@@ -263,7 +263,7 @@ Gid, 30 Nov 2026: "The 100th is the most special." A special cast at combo 100 p
 | `cine.js` | `Cine`: the registry and the player (stage, camera shots, grade pass, faces, flash gate) |
 | `kit.js` | `CineKit`: pooled effects for one cutscene (particles, streaks, flares, rings, Poly Haven rocks, ice crystals, shield domes, a sky dome), disposed when it ends |
 | `score.js` | `CineScore`: each cutscene's music and sound, made in code, through one bus with a reverb, a glue compressor and a limiter (peaks about -2.7 dBFS offline) |
-| `doom.js`, `meteor.js`, `iceage.js`, `zeroday.js`, `forkbomb.js` | the specials |
+| `doom.js`, `meteor.js` (Satellite Strike; the id stays `meteor`), `iceage.js`, `zeroday.js`, `forkbomb.js` | the specials |
 
 ```js
 Cine.register(id, { name, word, tier: 100, power, hits: [{ at, power }], len, score, run(ctx, S) })
