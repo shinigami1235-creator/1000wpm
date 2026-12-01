@@ -296,3 +296,16 @@ body.term-on #rain { display: none; }
 .page-boss .wbt .boss-down-in { text-align: left; width: auto; max-width: 980px; }
 .page-boss .wbt .boss-down-in .wb-res-main > div { padding: 5px 9px 6px; display: grid; gap: 3px; }
 .page-boss .wbt .boss-down-in .wb-res-main span { font-size: 11px; color: var(--td); }
+/* word effects in console colours, without the haze */
+.wbt .fw.wfx { --fc: #3f9e62; }
+.wbt .fw.wfx-fog { text-shadow: none; }
+.wbt .fw.wfx-scramble i.sc::before { color: #8fe8a8; -webkit-text-fill-color: #8fe8a8; }
+.wbt .fw.wfx-vanish { text-decoration-color: rgba(92,242,138,.7); }
+.wbt .fw.wfx-flicker:not(.cur) { color: color-mix(in srgb, var(--ink-3) 60%, #8fe8a8); }
+/* room for the labels over the first line; the next line's labels stay hidden */
+.wbt .fw-lines { padding-top: .5em; height: calc(var(--fw-lines, 3) * 1.6em + .5em); }
+/* buttons as console outlines, not solid green blocks */
+.page-boss .wbt :is(.boss-down, .wb-over) .btn { background: none; border: 1px solid var(--tg); color: var(--tg); box-shadow: none; font-family: var(--f-mono); clip-path: none; text-shadow: none; }
+.page-boss .wbt :is(.boss-down, .wb-over) .btn:hover { background: rgba(92,242,138,.12); }
+.page-boss .wbt .boss-stage .boss-down:not([hidden]) { display: block !important; }
+.page-boss .wbt .boss-down-in { margin: 0 !important; justify-self: start; }

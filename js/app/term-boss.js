@@ -61,7 +61,7 @@ window.TermScene = (() => {
         <ol class="wbt-lines" data-t="log" aria-live="off"></ol>
       </section>
       <section class="wbt-p wbt-net">
-        <h3>// NETWORK TRAFFIC <span>raid dmg/s</span></h3>
+        <h3>// NETWORK TRAFFIC <span>dmg/s</span></h3>
         <canvas data-t="net" aria-hidden="true"></canvas>
         <div class="wbt-sub" data-t="netn"></div>
       </section>
