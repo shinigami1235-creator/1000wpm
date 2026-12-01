@@ -49,18 +49,17 @@ crop = im[y0:y1, x0:x1]
 red = lambda px: (px[:, 0] > 0.55) & (px[:, 1] < 0.45) & (px[:, 2] < 0.5)
 out['syntax'] = build(crop[:, :, :3], crop[:, :, 3] > 0.5, 40, gamma=0.75, accent=red)
 
-# the Superbosses: a dark arena, so the boss is whatever is brighter than the background
-for boss in ['hydra', 'compiler', 'leviathan']:
+# the Superbosses: a dark arena, so the boss is whatever is brighter than the floor round it. The crops frame
+# the boss in the 914x348 lobby preview (the hydra's three heads, the compiler's tower, the leviathan's coils).
+CROPS = {'hydra': (285, 22, 650, 222), 'compiler': (205, 0, 705, 300), 'leviathan': (190, 20, 790, 262)}
+for boss, (cx0, cy0, cx1, cy1) in CROPS.items():
     f = os.path.join(SBDIR, boss + '.png')
     if not os.path.exists(f): continue
-    rgb = np.asarray(Image.open(f).convert('RGB')).astype(np.float32) / 255
+    rgb = (np.asarray(Image.open(f).convert('RGB')).astype(np.float32) / 255)[cy0:cy1, cx0:cx1]
     lum = 0.3 * rgb[:, :, 0] + 0.59 * rgb[:, :, 1] + 0.11 * rgb[:, :, 2]
-    fg = lum > np.percentile(lum, 55)
-    ys, xs = np.where(fg)
-    pad = 6
-    rgb2, fg2 = rgb[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad], fg[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad]
+    fg = lum > np.percentile(lum, 66)
     hot = lambda px: (px.max(axis=1) - px.min(axis=1) > 0.35) & (px.max(axis=1) > 0.6)
-    out[boss] = build(rgb2, fg2, 40, gamma=0.9, accent=hot, keep=0.25)
+    out[boss] = build(rgb, fg, 46, gamma=0.8, accent=hot, keep=0.34)
 
 path = os.path.join(ROOT, 'js/app/term-art.js')
 with open(path, 'w') as fh:
