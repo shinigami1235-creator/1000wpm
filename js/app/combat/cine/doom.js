@@ -248,9 +248,9 @@
         streak.position.copy(HOLE); streak.quaternion.copy(ctx.camera.quaternion); streak.rotateZ(-0.18);
         streak.scale.set(r * 6.5, r * 6.5, 1); streakU.uK.value = 0.75 * k(t, 1.1, 1.7) * (1 - k(t, 17.1, 17.5));
         // the glint marks it while it is small and far (the boss's shot), then one twinkle where it collapsed
-        const pt = (t > 4.4 && t < 7 ? k(t, 4.4, 4.8) * (1 - k(t, 6.4, 7.0)) : 0) + (t > PT - 0.05 && t < TW ? 0.35 : 0) + (t >= TW && t < BUILD ? 0.35 + Math.sin(k(t, TW, BUILD) * Math.PI) * 1.3 : 0);
+        const pt = (t > 4.4 && t < 7 ? k(t, 4.4, 4.8) * (1 - k(t, 6.4, 7.0)) : 0) + (t > PT - 0.05 && t < TW ? 0.75 : 0) + (t >= TW && t < BUILD ? 0.75 + Math.sin(k(t, TW, BUILD) * Math.PI) * 1.1 : 0);
         star.visible = pt > 0.01; star.position.copy(HOLE);
-        star.scale.setScalar((t < 8 ? 1.0 : 2.4) * pt * (camPos.distanceTo(HOLE) / 30)); if (t >= TW && t < BUILD) star.material.rotation = k(t, TW, BUILD) * 0.8;
+        star.scale.setScalar((t < 8 ? 1.0 : 3.2) * pt * (camPos.distanceTo(HOLE) / 30)); if (t >= TW && t < BUILD) star.material.rotation = k(t, TW, BUILD) * 0.8;
         star.material.opacity = Math.min(1, pt);
         if (!twinkled && t >= TW) { twinkled = true; kit.ring(HOLE_F, null, HOT, 0.3, H * 0.25, 0.2, 0.05); }
 
