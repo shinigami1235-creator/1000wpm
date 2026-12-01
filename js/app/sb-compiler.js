@@ -1469,7 +1469,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
         { at: 2.35, name: 'cutB', sfx: 'cxSlice2', stop: 70, shake: 0.55, slow: [0.35, 0.55], bot: { move: 'slash', to: pt(out => slashSpot(1, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(1, out).add(v5.set(0, 0.45, 0))), len: 0.3 } },
         // the pause: it flies up in front of the head and squares up, a beat of stillness before the top cut
         { at: 2.95, name: 'dashD', cam: 'cxCutD', bot: { move: 'dash', to: pt(out => slashSpot(2, out)), len: 0.4, stand: 0 } },
-        { at: 3.35, name: 'square', bot: { move: 'turn', len: 0.6 } },
+        // the pause (Gid, 1 Dec 2026): the bot turns three-quarters to the camera as it squares up, so its face reads
+        { at: 3.35, name: 'square', bot: { move: 'turn', len: 0.6, face: 'cam', yawOff: 0.75 } },
         { at: 3.95, name: 'cutD', sfx: 'cxSlice', stop: 90, shake: 0.6, slow: [0.35, 0.6], bot: { move: 'slash', to: pt(out => slashSpot(2, out).add(v5.set(0, 0.2, 0))), end: pt(out => slashSpot(2, out).add(v5.set(0, 0.45, 0))), len: 0.3 } },
         { at: 4.6, name: 'land', cam: 'cxCharge', bot: { move: 'land', to: pt(out => out.copy(LAND)), len: 0.45 } },
         { at: 4.85, name: 'charge', sfx: 'cxCharge', bot: { move: 'turn', len: 0.4 } },
