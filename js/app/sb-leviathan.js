@@ -243,6 +243,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     vertexShader: `attribute float aK; varying float vK; varying float vY; varying float vF;
       void main(){ vK = aK; vY = uv.y; mat4 m = modelMatrix * instanceMatrix; vec4 wp = m * vec4(position, 1.0);
         vec3 n = normalize(mat3(m) * normal); vF = abs(dot(n, normalize(cameraPosition - wp.xyz)));
+        vK *= clamp((length(cameraPosition - wp.xyz) - 6.0) / 16.0, 0.3, 1.0);   // dimmer close to the camera, where a beam is wide on screen and would bloom into a haze
         gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `varying float vK; varying float vY; varying float vF;
       void main(){ float core = pow(vF, 7.0), edge = pow(vF, 1.6) * 0.22;
