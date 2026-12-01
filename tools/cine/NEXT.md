@@ -95,3 +95,16 @@ Done from the coordinator's r5 list:
 - Ground: a dark city with lit windows round the set, the grid running out to it, a spark fountain and drifting smoke.
 - Cloud: a bigger, hotter core, warm light further up, grey tops.
 Left: at 2.2 s the globe shows its day side (the city lights show from 3.4 s); Art's fire is still bigger and brighter. Not recorded.
+
+## Gid's notes after doom_v1.mp4 and the Satellite r5 board (14:42). These replace the open cloud round. Doom first, then Satellite; stills boards first, no recording until the coordinator's OK.
+Doom
+1. At about 3 s he can't see the orb materialise. Make its birth readable: it forms visibly (gathering, a dark core growing with its red rim) in a shot where it is large enough to see.
+2. Odd flickering "like a lens passing through some areas causing distortion": find the effect and remove it from Doom.
+3. The orb rises into the sky after forming instead of just appearing there. Show the rise.
+4. At about 12 s the orange bubble is empty. Every bubble must hold its bot the whole time; check all three in every shot.
+5. More time inside the sphere: after everyone is sucked in, a held shot inside the hole (the boss and the bubbled bots tumbling in a dark red interior, about 2 s). Then the sphere collapses inward to a point, a single twinkle, then an explosion that launches everyone back out. The landing and bounce beats stay after that. Keep the total near 20 s, trim elsewhere, and keep the sound arc on the new beats.
+Satellite Strike
+6. New impact: when the beam lands, a growing dome of energy expands from the impact point, engulfs the boss, then fills the whole screen. Not a white-out: saturated red-orange energy with visible texture (hex or scanlines) and darker edges. Then a zoom out as the mushroom cloud comes up.
+7. Better gradients and lighting throughout: smoother falloff, rim light, colour gradients on the hull and the ground shots.
+8. The globe is OK but should be part digital: blend the NASA Earth into a digital grid or wireframe across part of it (the night side, or a sweeping band), for the game's real-to-digital theme.
+9. When the laser hits the globe: crisp concentric circles radiating from the hit point, expanding and fading one after another.
