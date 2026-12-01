@@ -297,6 +297,10 @@ window.Cine = (() => {
     for (const o of raw.hide || []) if (o) { S.hold(o); o.visible = false; }
     // a bot's own particles (hearts, sparks, fireworks) froze with the fight: put them away for the cutscene
     for (const u of [raw.caster, ...(raw.allies || [])]) if (u && u.group) u.group.traverse(o => { if (o.isPoints && o.visible) { S.hold(o); o.visible = false; } });
+    // a bot's emotes turn its body inside its group (a spin, a flip, a dance) and would show its back to a shot that
+    // turned it to face the camera: during the cutscene its body keeps its heading and only small tilts
+    const bodies = [];
+    for (const u of [raw.caster, ...(raw.allies || [])]) { const b = u && u.group && u.group.children[0]; if (b && b.isGroup) { S.hold(b); bodies.push(b); } }
     S.col = new THREE.Color();   // a scratch colour (a Vector3 in Color.lerp gives NaN, which blacked out Ice Age's fog)
     S.botOf = u => (u && u.bot ? (u.bot.bot || u.bot) : null);
     // the scene's own lights, tinted and dimmed or brightened (no light is added: a new light would recompile
@@ -354,6 +358,7 @@ window.Cine = (() => {
       cam.apply();
       try { if (special && special.update) special.update(T, dt); } catch (e) { console.error(e); }
       for (const o of offSet) o.visible = false;
+      for (const b of bodies) b.rotation.set(clamp(b.rotation.x, -0.3, 0.3), 0, clamp(b.rotation.z, -0.3, 0.3));
       if (kit) kit.flush();
       if (grade) {
         const U = grade.U;
