@@ -32,3 +32,14 @@ Our Doom (about 20 s, since it pauses the raid; Gid, 08:44: match the reference'
 - 10.5-12.5 rapid cuts, about 0.6 s each: each bot throws up its own shield and skids
 - 12.5-16.5 the boss is dragged and drained into the hole (4 s)
 - 16.5-20.0 the hole collapses and spits the boss back out whole, scorched, staggered, HP chunk gone
+
+## Sunfall becomes Satellite Strike (Gid, 08:53). Supersedes the Sunfall rename above.
+Art's idea, approved by Gid: the operators command a satellite, move it into position, and fire a laser down at the boss from orbit. Player-facing name: Satellite Strike (Gid can rename). References in tools/cine/ref/satellite/ (railgun_icon.png, satellite_firing.png, railgun_rings.png).
+- Swap the sun-beam for a satellite laser. Keep the opening on the digital world sphere.
+- The world turns and the satellite swings into position: "people know it's about to go down."
+- Charge-up: energy gathers into the barrel, building visibly over about 1.5-2 s.
+- Railgun look: glowing rings stacked along the barrel that light up one after another as it charges, like railgun_rings.png.
+- Fire: a tight red-white beam with a hot core, straight down to the arena. Not a wide wash.
+- Impact: a mini mushroom cloud. Keep it dark-edged and readable, never a white-out.
+- The bots put up their shields as it lands.
+- Same timing approach as Doom: give the satellite and the charge room to breathe; only the impact cuts fast.
