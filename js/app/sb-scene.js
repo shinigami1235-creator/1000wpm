@@ -940,7 +940,7 @@ window.SuperScene = (() => {
       fin.cel = clock.t;
       const f = model && model.focus ? model.focus : anchors.core;
       const spot = new V(f.x * 0.3 + (model && model.botLane ? (model.botLane[0] + model.botLane[1]) / 2 : 0), 3.6, Math.max(f.z + 17, 11));
-      if (bots) bots.finMove({ move: 'victory', to: spot, len: 1.1 });
+      if (bots) bots.finMove({ move: 'victory', to: spot, len: 1.1, ...(fin.sc.victory || {}) });   // script.victory: { still } lands facing the camera without the victory flip
       if (cam.cut(fin.sc.party || 'finParty', spot)) fin.camOn = true;   // script.party: a boss's own victory shot
       finSlowK = 1;
       if (!fin.end) music('victory');

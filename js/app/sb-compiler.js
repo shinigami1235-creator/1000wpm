@@ -1437,7 +1437,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       // the frame flashes at most this much, tinted, and not at all with Reduce flashing (sb-scene.js)
       flash: { cap: 0.3, calm: 0, color: '#ffb070' },
       // the victory shot follows the bot as it flies to its spot (the stock one waits at the spot and lost it, 1 Dec 2026)
-      party: 'cxParty',
+      party: 'cxParty', victory: { still: true },   // the bot lands facing the camera and holds, no flip
       beats: [
         { at: 0.0, name: 'summon', music: 'cue', slow: [0.7, 1.0], cam: 'cxSummon', sfx: 'cxSummon', bot: { move: 'rise', len: 0.9 } },
         { at: 1.05, name: 'dashL', cam: 'cxCut1', bot: { move: 'dash', to: pt(out => slashSpot(0, out)), len: 0.35, stand: 0 } },
@@ -1469,13 +1469,14 @@ SuperModels.compiler = function (THREE, K, ctx) {
         // the left arm's cut: from in front and to the left, the arm and the bot both in frame as the blade passes through
         cxCut1: { fov: 42, omega: 6, pose: (c, out) => { out.pos.set(T.x - 6 + c.e * 1.2, 9.5, T.z + 31 - c.e * 1.5); out.look.copy(c.bot).lerp(arms[0].cut ? arms[0].cut.E : arms[0].elbow, 0.5); out.look.y = Math.max(5, out.look.y - 1); } },
         // the right arm off at the shoulder: from in front and to the right
-        cxCut2: { fov: 42, omega: 6, pose: (c, out) => { out.pos.set(T.x + 5 - c.e * 1.2, 11, T.z + 32 - c.e * 1.5); out.look.copy(c.bot).lerp(arms[1].shW, 0.5); out.look.y = Math.max(6, out.look.y - 1.5); } },
+        // closer and higher (1 Dec 2026): the bot and the blade crossing the shoulder fill the frame
+        cxCut2: { fov: 40, omega: 6, pose: (c, out) => { out.look.copy(c.bot).lerp(arms[1].shW, 0.45); out.pos.copy(out.look).add(v5.set(3.5 - c.e * 0.8, -0.6, 12.5 - c.e * 1.0)); } },
         // the charge: low behind the bot, looking up past it at the eye as it gathers power
         cxCharge: { fov: 46, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); const rt = fr3.set(-FB2.z, 0, FB2.x);
           out.pos.copy(LAND).addScaledVector(FB2, -9 + c.e * 0.9).addScaledVector(rt, 2.6).setY(1.6 + c.e * 0.2); out.look.copy(v4).lerp(c.bot, 0.42); } },
         // the crouch and the jump: side on and close, so the squash and the spring read, the eye charging above
         cxCrouch: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(v4).sub(LAND).setY(0).normalize(); fr3.set(-FB2.z, 0, FB2.x); if (fr3.z < 0) fr3.negate();
-          out.pos.copy(LAND).addScaledVector(fr3, 11 - c.e * 0.4).addScaledVector(FB2, -3).setY(2.4); out.look.copy(LAND).lerp(v4, 0.1); out.look.y = 4.2 + c.e * 0.8; } },
+          out.pos.copy(LAND).addScaledVector(fr3, 14 - c.e * 0.3).addScaledVector(FB2, -3).setY(2.6); out.look.copy(LAND).lerp(v4, 0.1); out.look.y = Math.max(4.4, c.bot.y + 1.2); } },
         // the beam fires: side on to it, the eye and the bot at the two ends of the frame
         cxFire: { fov: 44, pose: (c, out) => { finEye(v4); FB2.copy(c.bot).sub(v4).normalize(); fr3.crossVectors(FB2, swUp).normalize(); if (fr3.z < 0) fr3.negate(); fr3.y += 0.1; frame2(out, v4, c.bot, fr3, 44, 1.25, 0.55); } },
         // the leap: riding beside the bot as it pushes up the beam, the eye ahead and the split halves behind it
