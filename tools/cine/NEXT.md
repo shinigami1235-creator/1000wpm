@@ -80,3 +80,9 @@ Open:
 - Satellite 7.1: the boss fills the frame and the targeting line hardly shows; pull back so the line runs from the sky down onto the boss.
 - Doom 17.2: the spit still reads small; Doom 6.2 shows the boss from its side.
 - Not yet: recording (waiting for the coordinator's go), Ice Age, Zero Day, Fork Bomb on the staged-set approach, and checks in the Superboss and Boss Rush scenes (allies are empty there, so the bystander beats have no bots).
+
+## Status 12:55 (faf09ac)
+- Clips: /mnt/user-data/outputs/cine100/doom_v1.mp4 (20 s, -16.3 LUFS, -5.1 dBTP) and satellite_v1.mp4 (15 s, -15.5 LUFS, -3.3 dBTP), both from the build before Satellite r4. Neither has near-white frames or more than one luma jump in a second.
+- Satellite r4 board against Art's target: /mnt/user-data/outputs/cine100/satellite_r4/satellite_r4_vs_art.jpg. Not recorded yet; waiting for the go.
+- r4 gaps against Art's board: the fire core should be bigger and brighter, the hot rings bloom slightly pink, the Earth is darker than his. Also on low quality, dropping sprites removes the nearest ones; drop every other one instead.
+- Performance: draw calls 95-220 and triangles 33k-62k across the cutscene, against 256 calls and 75k triangles for the plain fight. The GPU fill cost of the 212 smoke and fire sprites can't be measured on the software renderer here; check frame rate on Gid's laptop. Sprite counts drop to 55% when the game's quality scale is under 0.7.
