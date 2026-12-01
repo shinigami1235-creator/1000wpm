@@ -620,38 +620,36 @@ SuperModels.hydra = function (THREE, K, ctx) {
     return {
       // the bot lands facing the camera and holds, no flip (1 Dec, Gid: it had its back to the camera under the card)
       victory: { still: true },
-      len: 12.95, shots,
+      len: 12.55, shots,
       beats: [
-        // the blast (1 Dec 2026, Gid: "the beam was way off hitting the head ... it happened so fast I had to repeat it 3x"):
-        // the far head holds still while the bot charges, the side-on shot comes in before the beam fires, the beam travels
-        // to the head in slow motion with its aim on the skull, the impact holds, then the head breaks off and flies
-        { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), track: out => (st[far].up ? out.copy(st[far].pos) : out), len: 1.6, beam: { w: 0.3, k: 0.3, ring: false, travel: 0.3 } } },
-        { at: 0.72, name: 'aim', cam: 'hyBlast' },
-        { at: 0.99, name: 'blastFire', slow: [0.45, 0.7] },
-        // the beam lands (0.62 of the move plus its travel): the head glows and jolts back, then breaks off at the top of
-        // its neck and flies, all in slow motion
-        { at: 1.29, name: 'blastHit', slow: [0.22, 1.3], stop: 90, shake: 0.35, flash: 0.05, sfx: 'finBlast' },
-        { at: 1.45, name: 'blastBreak', shake: 0.45, sfx: 'sever' },
-        { at: 2.55, name: 'tackleGo', cam: 'hyTackle', bot: { move: 'tackle', to: head(near), len: 0.72 } },
-        { at: 3.06, name: 'tackleHit', stop: 110, shake: 0.7, sfx: 'finTackle' },
-        { at: 3.75, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
-        { at: 4.3, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
+        // the blast (1 Dec 2026, Gid on v5: the beam "slowed down and lost its punch"): the far head holds still while the
+        // bot takes a short charge, the side-on shot comes in, the beam crosses to the skull at full speed in 0.12 s, a
+        // 3-frame hit-stop with a small flare at the contact and a camera kick, then the head is thrown off spinning with
+        // debris, and the slow motion goes on that flight, not on the beam
+        { at: 0, name: 'start', cam: 'hyOpen', music: 'cue', bot: { move: 'blast', to: head(far), track: out => (st[far].up ? out.copy(st[far].pos) : out), len: 1.15, beam: { w: 0.3, k: 0.3, ring: false, travel: 0.12 } } },
+        { at: 0.45, name: 'aim', cam: 'hyBlast' },
+        { at: 0.833, name: 'blastHit', stop: 100, shake: 0.6, sfx: 'finBlast' },
+        { at: 0.85, name: 'blastBreak', shake: 0.4, sfx: 'sever', slow: [0.35, 1.3] },
+        { at: 2.15, name: 'tackleGo', cam: 'hyTackle', bot: { move: 'tackle', to: head(near), len: 0.72 } },
+        { at: 2.66, name: 'tackleHit', stop: 110, shake: 0.7, sfx: 'finTackle' },
+        { at: 3.35, name: 'reset', bot: { move: 'dash', to: out => out.copy(st.root.pos).add(v1.set(side * 2.5, -3.6, 11)), stand: 0, len: 0.5 } },
+        { at: 3.9, name: 'blade', cam: 'hyBlade', bot: { move: 'blade', to: head('root'), len: 1.0 } },
         // the wind-up: Root coils to strike while the bot draws the blade back over its right shoulder and sinks into it
-        { at: 5.25, name: 'lunge', cam: 'hyLunge', slow: [0.55, 0.9], sfx: ['lunge', 'roar'], bot: { move: 'ready', to: head('root'), len: 0.85 } },
+        { at: 4.85, name: 'lunge', cam: 'hyLunge', slow: [0.55, 0.9], sfx: ['lunge', 'roar'], bot: { move: 'ready', to: head('root'), len: 0.85 } },
         // the bot flies past the neck on its own side (the neck between it and the camera), the blade sweeping through it
         // (1 Dec: a real stroke, Gid: "I did not notice any slashing motion"): it closes in with the blade drawn back, stops
         // and swings in place, the middle of the blade crossing the cut at 0.4 of the move, holds the follow-through, flies off
-        { at: 6.1, name: 'slash', cam: 'hyCut', slow: [0.6, 0.4], bot: { move: 'slash', swing: true, plane: () => (fin.cut ? { a: fin.cut.a, b: fin.cut.b } : null), to: out => cutAt(out), end: away, side, len: 0.8 } },
+        { at: 5.7, name: 'slash', cam: 'hyCut', slow: [0.6, 0.4], bot: { move: 'slash', swing: true, plane: () => (fin.cut ? { a: fin.cut.a, b: fin.cut.b } : null), to: out => cutAt(out), end: away, side, len: 0.8 } },
         // the blade passes the neck at 0.4 of the slash: a freeze with the cut-in, then a held beat in slow motion
-        { at: 6.43, name: 'cutHit', sfx: 'slashCut', shake: 0.45, stop: 90, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
+        { at: 6.03, name: 'cutHit', sfx: 'slashCut', shake: 0.45, stop: 90, slow: [0.14, 0.95], cutin: { ms: 420, color: '#bff6ff', line: () => (fin && fin.cut && necks.root.cutP ? { p: necks.root.cutP, n: fin.cut.n } : null) } },
         // it lands behind the Hydra, clear of the pillars, where the shot of the falling neck can still see it, putting the
         // blade away as it comes in (held out, it pointed at the landing shot's camera and covered the bot in a glare)
-        { at: 7.15, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5, sheath: true } },
-        { at: 7.85, name: 'turn', bot: { move: 'turn', len: 0.7 } },
-        { at: 8.25, name: 'slide', cam: 'hySlide' },
+        { at: 6.75, name: 'behind', cam: 'hyBehind', bot: { move: 'land', to: out => out.copy(fin.land), len: 0.5, sheath: true } },
+        { at: 7.45, name: 'turn', bot: { move: 'turn', len: 0.7 } },
+        { at: 7.85, name: 'slide', cam: 'hySlide' },
         // the boom waits for the upper neck to hit the water (still 0.55 s, the slide 1.35 s, the fall about 1 s)
         // the bot rises as the Hydra blows, so its flight to the celebration clears the hull
-        { at: 11.45, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5, bot: { move: 'rise', len: 1.3 } },
+        { at: 11.05, name: 'boom', cam: 'hyBoom', kill: true, shake: 0.5, bot: { move: 'rise', len: 1.3 } },
       ],
     };
   }
@@ -668,17 +666,19 @@ SuperModels.hydra = function (THREE, K, ctx) {
       K.fx.burst(F2.pos, 50, '#bff6ff', { speed: 13, g: 5, life: 0.6, size: 0.28, dir: beamDir, dirK: 1.1 });
       K.fx.burst(F2.pos, 24, HC[fin.far], { speed: 9, g: 6, life: 0.8, size: 0.3, dir: beamDir, dirK: 0.8 });
       K.fx.light(F2.pos, '#9feaff', 26, 5);
-      // a hard white star where the beam meets the skull, so the contact reads in the held frame
-      K.fx.spark(v2.copy(F2.pos).addScaledVector(beamDir, -1.2), v3.set(0, 0, 0), C('#ffffff', 2.2), { size: 1.6, end: 0.1, life: 0.3, drag: 0 });
+      // a small sharp flare where the beam meets the skull: a hot core in a thin cyan ring, no white-out
+      v2.copy(F2.pos).addScaledVector(beamDir, -1.2);
+      K.fx.spark(v2, v3.set(0, 0, 0), C('#e8fbff', 1.6), { size: 0.85, end: 0.05, life: 0.22, drag: 0 });
+      K.fx.shock(v2, C('#3ee6ff', 0.8), 0.3, 2.6, 0.3, { flat: false, face: ctx.camPos, w: 0.25, k: 0.7 });
     }
     if (b === 'blastBreak' || (quiet && b === 'start')) {
       if (F2.up) {
         const bd = fin.beamDir || v2.set(-fin.side, 0.2, -0.4).normalize();
         sever(fin.far, t, true);
-        F2.fallV.copy(bd).multiplyScalar(6).add(v4.set(DEF[fin.far].dir * 7, 9.5, -2)); F2.fallSpin.set(rnd(1.5, 2.5) * -fin.side, rnd(-1, 1), rnd(2, 3) * fin.side);
+        F2.fallV.copy(bd).multiplyScalar(13).add(v4.set(DEF[fin.far].dir * 6, 10, -2)); F2.fallSpin.set(rnd(4, 6) * -fin.side, rnd(-2, 2), rnd(5, 7) * fin.side);
         // the neck parts under the skull: armour chunks, a spray of its own colour and a few white-hot sparks
         const nk = v3.set(0, -0.1, -1.6).applyMatrix4(heads[fin.far].g.matrixWorld);
-        for (let i = 0; i < 7; i++) chunk(nk, v4.copy(bd).multiplyScalar(rnd(4, 9)).add(v1.set(rnd(-3, 3), rnd(3, 8), rnd(-3, 3))), 0.8);
+        for (let i = 0; i < 12; i++) chunk(nk, v4.copy(bd).multiplyScalar(rnd(6, 13)).add(v1.set(rnd(-3, 3), rnd(3, 8), rnd(-3, 3))), 0.8);
         K.fx.burst(nk, 60, HC[fin.far], { speed: 10, g: 9, life: 1.0, size: 0.32, dir: bd, dirK: 0.6 });
         K.fx.burst(nk, 26, '#fff2d8', { speed: 14, g: 7, life: 0.5, size: 0.22 });
         K.fx.light(nk, HC[fin.far], 30, 4);
