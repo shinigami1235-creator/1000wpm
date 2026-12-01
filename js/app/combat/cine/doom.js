@@ -48,7 +48,7 @@
           float edge = exp(-pow((r - 1.02) * 14.0, 2.0)) * (0.85 + 0.15 * sin(a * 7.0 + uT * 3.0));
           float glow = exp(-(r - 1.0) * 1.8) * step(1.0, r) * 0.55 + exp(-(r - 1.0) * 6.0) * step(1.0, r) * 0.6;
           vec3 c = vec3(1.0, 0.92, 0.85) * edge * 2.2 + vec3(1.0, 0.1, 0.13) * glow;
-          gl_FragColor = vec4(c * uK * step(0.98, r), 1.0); }`, rimU);
+          gl_FragColor = vec4(c * uK * step(0.98, r) * smoothstep(3.0, 2.2, r), 1.0); }`, rimU);
       const diskU = { uK: { value: 0 }, uT: { value: 0 } };
       const disk = new THREE.Mesh(mk(new THREE.RingGeometry(1.15, 3.6, 96, 1)), mk(new THREE.ShaderMaterial({ uniforms: diskU,
         vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -193,6 +193,8 @@
         if (t < su) {
           const skid = pull * (0.5 + 1.1 * ease(k(t, sAt, sAt + 0.5)));
           out.copy(AM[i]).addScaledVector(toHole[i], 1.4 * skid); out.x += Math.sin(t * 38 + i) * 0.05 * pull;
+          // during the orb's birth they stand back and wide, out of its shot; they come to their marks while it rises
+          const back = 1 - ease(k(t, 2.5, 3.3)); out.x *= 1 + 0.6 * back; out.z -= 3 * back;
         } else if (t < IN0) {
           // dragged off its feet and up into the hole, still in its bubble
           const u = k(t, su, su + 2.0);
@@ -368,7 +370,7 @@
           boomed = true;
           S.flash(RED, 0.6); S.shake(1.1);
           kit.flare(HOLE_F, RED, H * 0.6, 0.5, 0.9); kit.flare(HOLE_F, HOT, H * 0.2, 0.25, 0.8);
-          kit.ring(HOLE_F, null, HOT, 0.5, H * 1.0, 0.6, 0.06); kit.ring(HOLE_F, null, RED, 0.5, H * 1.6, 0.9, 0.1);
+          kit.ring(HOLE_F, null, HOT, 0.5, H * 0.7, 0.5, 0.05); kit.ring(HOLE_F, null, RED, 0.5, H * 0.9, 0.7, 0.07);
           for (let i = 0; i < 160; i++) { v2.randomDirection().multiplyScalar(12 + Math.random() * 22); kit.spawn('glow', HOLE_F, v2, Math.random() < 0.25 ? HOT : RED, 0.2 + Math.random() * 0.35, 1.2 + Math.random(), { drag: 1.2, grav: 3 }); }
           for (let i = 0; i < 30; i++) { v2.randomDirection().multiplyScalar(6 + Math.random() * 8); kit.spawn('dust', HOLE_F, v2, '#2a0a10', 2 + Math.random() * 2, 1.8, { drag: 1.4, grow: 2, a: 0.5 }); }
         }
