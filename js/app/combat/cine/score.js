@@ -293,6 +293,9 @@ window.CineScore = (() => {
       I.brass(t + 17.6, 1.2, ['D1', 'D2', 'A2', 'D3'], { vol: 0.2, open: 2400, rise: 0.08 });
       I.drum(t + 17.6, { vol: 0.8, f0: 90, f1: 34, decay: 1.6 });
       I.rumble(t + 17.7, 1.8, { vol: 0.12, cut: 300, attack: 0.1, release: 1.2 });
+      // the bubbles land with a bounce each and pop, one, two, three (comic, small)
+      for (const [b, f] of [[17.7, 330], [17.82, 370], [17.94, 300]]) { I.drum(t + b, { vol: 0.16, f0: f, f1: f * 0.55, decay: 0.18, slap: 900 }); I.drum(t + b + 0.12, { vol: 0.08, f0: f * 1.1, f1: f * 0.6, decay: 0.12 }); }
+      for (const [b, n] of [[18.55, 'E6'], [18.75, 'G6'], [18.95, 'B6']]) { I.snap(t + b, { vol: 0.08 }); I.bell(t + b, n, { vol: 0.03, decay: 0.5, ratio: 2, index: 0.4 }); }
       // and calm: D major, soft, while it staggers
       I.strings(t + 18.2, 1.8, ['D3', 'F#3', 'A3', 'D4', 'F#4'], { vol: 0.05, attack: 0.4, release: 1.2, cut: 2400 });
       I.choir(t + 18.3, 1.6, ['A4', 'D5', 'F#5'], { vol: 0.028, vowel: 'oo', attack: 0.5, release: 1.2 });
