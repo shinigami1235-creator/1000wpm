@@ -10,6 +10,7 @@ a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
 FIN = [('f01_rear', 0.9), ('f02_lunge', 1.62), ('f03_miss', 1.86), ('f04_swipe', 2.62), ('f05_kick', 3.22), ('f06_dazed', 3.9), ('f07_onhead', 4.75),
        ('f08_dash', 5.35), ('f09_windup', 5.95), ('f10_stab', 6.2), ('f11_run', 7.4), ('f12_flip', 8.55), ('f13_land', 9.45), ('f14_flick', 10.12),
        ('f15_chain', 11.4), ('f16_kill', 12.55)]
+if os.environ.get('FIN'): FIN = [(x.split(':')[0], float(x.split(':')[1])) for x in os.environ['FIN'].split(',')]
 SLOW = 0.05
 CLOCK = """(() => { const S = %s, p0 = performance.now(), d0 = Date.now(), pn = performance.now.bind(performance), dn = Date.now;
   performance.now = () => p0 + (pn() - p0) * S; Date.now = () => d0 + (dn() - d0) * S;
