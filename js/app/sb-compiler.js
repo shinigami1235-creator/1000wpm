@@ -1224,6 +1224,15 @@ SuperModels.compiler = function (THREE, K, ctx) {
     S.quaternion.slerp(SWq, k);
     FN.hand.copy(S.position); FN.dir.set(0, 1, 0).applyQuaternion(S.quaternion);
     FN.tip.copy(FN.hand).addScaledVector(FN.dir, 0.62 + (SW_BL + 1.0) * S.userData.blade.scale.y);
+    // the blade never goes through the floor (Gid on v9, the ending pose): if the tip would dip under it, the blade tilts up
+    // just enough, keeping its heading, so the pose reads the same
+    const bl = 0.62 + (SW_BL + 1.0) * S.userData.blade.scale.y, minY = 0.8;
+    if (FN.tip.y < minY && bl > 1) {
+      const dy = clamp((minY - FN.hand.y) / bl, -1, 0.98), hz = Math.sqrt(1 - dy * dy), hl = Math.hypot(FN.dir.x, FN.dir.z) || 1;
+      FN.dir.set(FN.dir.x / hl * hz, dy, FN.dir.z / hl * hz);
+      S.quaternion.setFromUnitVectors(swUp, FN.dir);
+      FN.tip.copy(FN.hand).addScaledVector(FN.dir, bl);
+    }
   }
   function trailFrame(t) {
     const tr = FT.trail, s = tr.s;
@@ -1426,7 +1435,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     out.pos.copy(fr1).addScaledVector(fr3.normalize(), d); out.look.copy(fr1);
   }
   // the script sb-scene.js plays (the interface is at the top of sb-scene.js)
-  const POSE = new V(T.x + 2, 3, T.z + 27.5);     // where the bot lands for its pose, in front of the machine
+  const POSE = new V(T.x + 2, 4.5, T.z + 27.5);   // hovering high enough for the blade to angle down without touching the floor     // where the bot lands for its pose, in front of the machine
   const LAND = new V(T.x + 6.5, 3, T.z + 17);     // where it lands after the cuts, below the eye
   // the cuts (Gid, 1 Dec 2026): where each one starts and ends on a clock face round the bot as seen on screen, the short way
   // round through 12. a: 1 to 9 (the left forearm), b: its mirror, 11 to 3 (the right arm), d: 10 to 2 across the top (the
@@ -1520,7 +1529,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
         // the pose (Gid, 30 Nov 2026: the bot sat low in the corner, cut off): a low hero shot, the whole bot in the left
         // third facing the camera, the cracking machine behind it from the floor to the eye, clear of the chat on the right
         // Gid, 1 Dec 2026: in front of the bot as it lands, then round to a side-oblique view as the blade flicks, so the arc reads
-        cxPose: { fov: 46, pose: (c, out) => { out.pos.set(POSE.x + 4.5 - c.e * 0.15, 2.0 + c.e * 0.04, POSE.z + 14 - c.e * 0.3); out.look.set(POSE.x + 1.0, 5.6, POSE.z - 6); } },
+        cxPose: { fov: 46, pose: (c, out) => { out.pos.set(POSE.x + 4.5 - c.e * 0.15, 3.0 + c.e * 0.04, POSE.z + 14 - c.e * 0.3); out.look.set(POSE.x + 1.0, 6.4, POSE.z - 6); } },
         // the break-up: a wide, clear view of the whole machine coming apart, the bot small in the foreground
         cxBreak: { fov: 48, pose: (c, out) => { out.pos.set(T.x + 9 - c.e * 0.8, 6.5 + c.e * 0.3, T.z + 58 - c.e * 1.2); out.look.set(T.x + 1, 11.5, T.z); } },
         // the explosion: wide and low, the bot in silhouette in front of it
