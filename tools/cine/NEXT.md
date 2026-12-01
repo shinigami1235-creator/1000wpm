@@ -63,3 +63,4 @@ Stills first, on a new board with the same labelling. It replaces r3. Satellite 
 - 10.1: an ally blocks the camera. 10.8+: the orange sky glow is too soft; arena pillars in the foreground.
 - The cloud reads as a mushroom but looks like beige clay: darker smoke, glow only underneath and in the folds, dark edges, a smaller skirt.
 - 14.2: the caster is lost; the camera ends up near the cloud.
+- (Coordinator, 10:15) The satellite is too plain next to the references: make it an armoured, panelled hull with greebles, a long barrel with a pronged or spiked muzzle, and separate glowing blue rings spaced along the barrel (not a coil) that light one after another. Keep the panels.

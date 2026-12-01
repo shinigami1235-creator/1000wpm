@@ -18,6 +18,13 @@
     run(ctx, S) {
       const THREE = ctx.THREE, V = THREE.Vector3, kit = S.kit, F = S.F, { k, ease, smooth, easeIn, lerp } = S;
       const H = F.H, B = F.B, C = F.C;
+      // ---------- the staged set (as Doom, Gid 1 Dec 2026): fixed marks round the origin, the boss up the -z axis ----------
+      // the frame is moved onto the set, so S.at and the shots below place everything on it the same way every time
+      const cy = Math.max(2, F.C.y), D = Math.max(15, H * 0.92), coreY = F.core.y, yawDir = Math.atan2(F.dir.x, F.dir.z), realC = F.C.clone();
+      F.B.set(0, 0, -D); F.C.set(0, cy, 0); F.core.set(0, coreY, -D); F.dir.set(0, 0, 1); F.side.set(-F.dir.z, 0, F.dir.x); F.dist = D;
+      const AM = [new V(-3.4, cy, 0.7), new V(3.4, cy, 0.7), new V(-6.6, cy, -0.6)];
+      // two shields: one over the left pair, one over the right bot (the caster doesn't bother with one)
+      const DOMES = [new V(-5.0, 0, 0.1), new V(3.4, 0, 0.7)], DOME_R = [4.4, 3.4], DOME_OF = [0, 1, 0];
       const own = [], mk = x => (own.push(x), x);
       const root = new THREE.Group(); ctx.scene.add(root);
       const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V();
@@ -74,37 +81,66 @@
       const HOT_DIR = new V(0.25, 0.55, 1).normalize(), CRACK_DIR = new V(0.95, 0.3, 0.2).normalize();
       globeU.uHot.value.copy(HOT_DIR); globeU.uCrackDir.value.copy(HOT_DIR);
 
-      // ---------- the satellite: a dark hull, two panels, a long barrel ringed with coils ----------
+      // ---------- the satellite (after tools/cine/ref/satellite/): an armoured, panelled hull with greebles, two
+      // solar wings, a long barrel with separate rings spaced along it that light one after another, a spiked muzzle ----------
       const sat = new THREE.Group(); root.add(sat); sat.visible = false;
-      const metal = mk(new THREE.MeshStandardMaterial({ color: '#4a515c', metalness: 0.7, roughness: 0.36, emissive: '#080c12' }));
-      const dark = mk(new THREE.MeshStandardMaterial({ color: '#1a1e24', metalness: 0.55, roughness: 0.5, emissive: '#05070a' }));
+      const armour = mk(new THREE.MeshStandardMaterial({ color: '#59606b', metalness: 0.75, roughness: 0.34, emissive: '#080b10' }));
+      const dark = mk(new THREE.MeshStandardMaterial({ color: '#1b1f26', metalness: 0.6, roughness: 0.45, emissive: '#05070a' }));
+      const trim = mk(new THREE.MeshStandardMaterial({ color: '#8b8f96', metalness: 0.8, roughness: 0.3, emissive: '#0a0c0f' }));
       const pc = document.createElement('canvas'); pc.width = 128; pc.height = 32;
       { const g = pc.getContext('2d'); g.fillStyle = '#0c1d36'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#4f7fb8'; for (let x = 0; x <= 128; x += 16) g.fillRect(x, 0, 1, 32); for (let y = 0; y <= 32; y += 8) g.fillRect(0, y, 128, 1); }
       const panelMat = mk(new THREE.MeshStandardMaterial({ map: mk(new THREE.CanvasTexture(pc)), metalness: 0.4, roughness: 0.3, emissive: '#03070f' }));
-      const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(mk(geo), mat); m.position.set(x, y, z); sat.add(m); return m; };
-      add(new THREE.CylinderGeometry(1.3, 1.3, 3.2, 20).rotateX(Math.PI / 2), metal, 0, 0, -0.4);
-      add(new THREE.SphereGeometry(1.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), dark, 0, 0, -2.0);
-      add(new THREE.CylinderGeometry(0.42, 0.58, 6.6, 16).rotateX(Math.PI / 2), dark, 0, 0, 4.4);
-      add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 16).rotateX(Math.PI / 2), metal, 0, 0, 1.3);
-      for (const sx of [-1, 1]) { add(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6).rotateZ(Math.PI / 2), metal, sx * 2.3, 0, -0.4); add(new THREE.BoxGeometry(6.4, 0.07, 1.9), panelMat, sx * 6.6, 0, -0.4); }
-      add(new THREE.ConeGeometry(0.7, 0.5, 18, 1, true), metal, 0, 1.55, -1.0);
+      const add = (geo, mat, x, y, z, parent = sat) => { const m = new THREE.Mesh(mk(geo), mat); m.position.set(x, y, z); parent.add(m); return m; };
+      // the hull: an eight-sided drum in armour plates, a domed back, a collar where the barrel starts
+      add(new THREE.CylinderGeometry(1.55, 1.7, 4.2, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), dark, 0, 0, -0.6);
+      for (let i = 0; i < 8; i++) {
+        const ang = i / 8 * Math.PI * 2, m = add(new THREE.BoxGeometry(1.05, 0.16, 3.6), i % 2 ? armour : trim, Math.cos(ang) * 1.68, Math.sin(ang) * 1.68, -0.6 + (i % 3) * 0.15);
+        m.rotation.z = ang + Math.PI / 2;
+      }
+      add(new THREE.SphereGeometry(1.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), armour, 0, 0, -2.7);
+      add(new THREE.CylinderGeometry(1.15, 1.6, 0.9, 8).rotateX(Math.PI / 2), trim, 0, 0, 1.8);
+      // greebles: boxes, pipes and vents scattered over the plates (seeded, the same every time)
+      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 30; i++) {
+        const ang = rnd() * Math.PI * 2, z = -2.4 + rnd() * 3.8, w = 0.15 + rnd() * 0.35, h = 0.1 + rnd() * 0.25, l = 0.2 + rnd() * 0.9;
+        const m = add(i % 4 === 0 ? new THREE.CylinderGeometry(0.07, 0.07, l * 2, 6).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, l), i % 3 ? dark : trim, Math.cos(ang) * 1.84, Math.sin(ang) * 1.84, z);
+        m.rotation.z = ang + Math.PI / 2;
+      }
+      // running lights, a sensor dish
+      for (const [x, y, z, c] of [[0, 1.95, -1.6, '#ff3040'], [0, -1.95, -1.6, '#ff3040'], [1.95, 0, 0.6, '#3ec8ff'], [-1.95, 0, 0.6, '#3ec8ff']]) add(new THREE.SphereGeometry(0.09, 8, 6), mk(new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), fog: false })), x, y, z);
+      add(new THREE.ConeGeometry(0.75, 0.45, 18, 1, true), trim, 0, 2.15, -1.4);
+      // two solar wings on trusses
+      for (const sx of [-1, 1]) {
+        add(new THREE.BoxGeometry(2.4, 0.16, 0.16), trim, sx * 2.9, 0, -0.6);
+        add(new THREE.BoxGeometry(0.12, 0.12, 2.2), dark, sx * 4.0, 0, -0.6);
+        for (const zz of [-1, 1]) add(new THREE.BoxGeometry(3.4, 0.07, 1.7), panelMat, sx * (5.8 + 3.55 * (zz > 0 ? 1 : 0)), 0, -0.6);
+      }
+      // the barrel: segmented, with a heavy collar every ring
+      add(new THREE.CylinderGeometry(0.5, 0.62, 9.6, 12).rotateX(Math.PI / 2), dark, 0, 0, 6.6);
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.22, 0.22, 9.2), trim, Math.cos(i * Math.PI / 2 + Math.PI / 4) * 0.55, Math.sin(i * Math.PI / 2 + Math.PI / 4) * 0.55, 6.6);
+      // the rings: separate hoops spaced down the barrel, each on four short struts
       const RINGS = 6, rings = [];
       for (let i = 0; i < RINGS; i++) {
-        const m = add(new THREE.TorusGeometry(0.98, 0.11, 10, 40), mk(new THREE.MeshBasicMaterial({ color: '#0a2430', fog: false })), 0, 0, 2.1 + i * 0.95);
-        add(new THREE.BoxGeometry(0.3, 2.3, 0.18), dark, 0, 0, 2.1 + i * 0.95);
+        const z = 3.0 + i * 1.45;
+        const m = add(new THREE.TorusGeometry(1.45, 0.1, 10, 48), mk(new THREE.MeshBasicMaterial({ color: '#06121a', fog: false })), 0, 0, z);
+        add(new THREE.TorusGeometry(1.45, 0.16, 6, 48), dark, 0, 0, z - 0.14);
+        for (let j = 0; j < 4; j++) { const ang = j * Math.PI / 2; const st = add(new THREE.BoxGeometry(0.1, 0.9, 0.1), trim, Math.cos(ang) * 1.0, Math.sin(ang) * 1.0, z - 0.14); st.rotation.z = ang - Math.PI / 2; }
         rings.push(m);
       }
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + Math.PI / 4, m = add(new THREE.BoxGeometry(0.18, 0.18, 1.7), metal, Math.cos(a) * 0.6, Math.sin(a) * 0.6, 8.2);
-        m.lookAt(Math.cos(a) * 1.3, Math.sin(a) * 1.3, 9.6);
+      // the muzzle: a flared crown of six spikes
+      add(new THREE.CylinderGeometry(0.85, 0.6, 0.7, 12).rotateX(Math.PI / 2), trim, 0, 0, 11.5);
+      for (let i = 0; i < 6; i++) {
+        const ang = i / 6 * Math.PI * 2, m = add(new THREE.ConeGeometry(0.16, 2.4, 6).rotateX(Math.PI / 2), armour, Math.cos(ang) * 0.75, Math.sin(ang) * 0.75, 12.6);
+        m.lookAt(Math.cos(ang) * 1.6, Math.sin(ang) * 1.6, 14.5);
       }
-      const MUZZLE = new V(0, 0, 8.4);
-      // the satellite sits above the raid's point, a little to one side so the beam comes down at a slant
+      const MUZZLE = new V(0, 0, 12.4);
+      // the satellite sits high above the raid's point, a little to one side so the beam comes down at a slant
       const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
       const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);
-      const SAT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG + 13).addScaledVector(SIDE_S, 6);
-      const SAT0 = new V().copy(SAT).addScaledVector(SIDE_S, -26).addScaledVector(HOT_DIR, 4).addScaledVector(TZ, 6);
+      const SAT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG + 26).addScaledVector(SIDE_S, 8);
+      const SAT0 = new V().copy(SAT).addScaledVector(SIDE_S, -34).addScaledVector(HOT_DIR, 5).addScaledVector(TZ, 8);
       const AX = new V().subVectors(P_HOT, SAT).normalize(), PERP = new V().crossVectors(AX, TZ).normalize();
+      const MID = new V().lerpVectors(SAT, P_HOT, 0.5);
 
       // ---------- the beam: an open tube, white at its heart, red at its edge ----------
       function beam(core) {
@@ -129,19 +165,21 @@
       // ---------- the mushroom cloud: lumpy smoke, dark at its edges, lit orange from underneath ----------
       const cloudU = { uT: { value: 0 }, uHeat: { value: 0 } };
       const cloudMat = mk(new THREE.ShaderMaterial({ uniforms: cloudU,
-        vertexShader: `uniform float uT; varying vec3 vNw; varying vec3 vV; varying float vN3;
+        vertexShader: `uniform float uT; varying vec3 vNw; varying vec3 vV; varying vec3 vNv; varying float vN3;
           float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
           float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
           void main(){ float n = n3(position * 2.6 + vec3(0.0, -uT * 0.6, 0.0)) * 0.65 + n3(position * 6.0 + uT * 0.3) * 0.35; vN3 = n;
             vec3 p = position + normal * (n - 0.45) * 0.42;
-            vNw = normalize(mat3(modelMatrix) * normal); vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = normalize(-mv.xyz); vNw = normalize(vNw);
+            vNw = normalize(mat3(modelMatrix) * normal); vNv = normalMatrix * normal; vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = normalize(-mv.xyz); vNw = normalize(vNw);
             gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `uniform float uHeat; varying vec3 vNw; varying vec3 vV; varying float vN3;
-          void main(){ float lit = 0.05 + 0.13 * max(0.0, vNw.y) + 0.05 * max(0.0, dot(vNw, normalize(vec3(-0.3, 0.5, 0.8))));
-            float glow = uHeat * (0.25 + 0.75 * smoothstep(0.35, -0.7, vNw.y)) * smoothstep(0.3, 0.8, vN3);
-            vec3 c = vec3(0.16, 0.11, 0.1) * lit * 4.0 + vec3(1.0, 0.36, 0.08) * glow * 1.3 + vec3(1.0, 0.75, 0.35) * pow(glow, 3.0) * 0.8;
-            gl_FragColor = vec4(c, 1.0); }`, fog: false }));
+        fragmentShader: `uniform float uHeat; varying vec3 vNw; varying vec3 vV; varying vec3 vNv; varying float vN3;
+          void main(){ float lit = 0.25 + 0.75 * max(0.0, vNw.y);
+            float under = smoothstep(0.2, -0.75, vNw.y), folds = smoothstep(0.5, 0.78, vN3);
+            float glow = uHeat * (under * (0.35 + 0.65 * folds) + 0.25 * folds);
+            float edge = pow(abs(dot(normalize(vNv), normalize(vV))), 0.6);
+            vec3 c = vec3(0.07, 0.05, 0.045) * lit + vec3(1.0, 0.32, 0.06) * glow * 0.9 + vec3(1.0, 0.7, 0.3) * pow(glow, 3.0) * 0.5;
+            gl_FragColor = vec4(c * (0.25 + 0.75 * edge), 1.0); }`, fog: false }));
       const CLOUD = S.at(B, -H * 0.45, 0, 0).setY(0);
       const cloud = new THREE.Group(); cloud.position.copy(CLOUD); cloud.visible = false; root.add(cloud);
       const cap = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 40, 24)), cloudMat); cloud.add(cap);
@@ -149,23 +187,35 @@
       const stem = new THREE.Mesh(mk(new THREE.CylinderGeometry(0.75, 1, 1, 20, 8, true).translate(0, 0.5, 0)), cloudMat); cloud.add(stem);
       const base = new THREE.Mesh(mk(new THREE.SphereGeometry(1, 32, 16)), cloudMat); cloud.add(base);
 
-      // ---------- who's who ----------
+      // ---------- who's who: the caster and the two or three bots of its squad nearest it ----------
       const IMPACT = new V(B.x, 0, B.z);
       const caster = ctx.caster, cg = caster && caster.group, cbot = S.botOf(caster);
       if (cg) S.hold(cg);
-      const allies = (ctx.allies || []).filter(a => a.slot !== (caster && caster.slot));
-      const home = allies.map(a => a.pos(new V()));
+      const allies = (ctx.allies || []).filter(a => a.slot !== (caster && caster.slot)).map(a => ({ a, d: a.pos(new V()).distanceTo(realC) })).sort((x, y) => x.d - y.d).slice(0, 3).map(x => x.a);
       allies.forEach(a => { if (a.group) S.hold(a.group); });
-      // parties: allies within 7 units of each other huddle together (the World Boss's three squads)
-      const party = [], centres = [];
-      home.forEach((p, i) => { let j = centres.findIndex(c => c.distanceTo(p) < 7); if (j < 0) { j = centres.length; centres.push(p.clone()); } party[i] = j; });
-      centres.forEach((c, j) => { c.set(0, 0, 0); let n = 0; home.forEach((p, i) => { if (party[i] === j) { c.add(p); n++; } }); c.divideScalar(Math.max(1, n)); });
-      const count = centres.map((c, j) => party.filter(x => x === j).length);
-      const slotInParty = home.map((p, i) => party.slice(0, i).filter(x => x === party[i]).length);
-      const near = centres.length ? centres.slice().sort((a, b) => a.distanceTo(C) - b.distanceTo(C))[0] : S.at(C, 0, -4.6, 0);
       const boss = ctx.boss, bg = boss && boss.group, bones = boss && boss.bones;
       if (bg) S.hold(bg);
-      const bossP = bg ? bg.position.clone() : new V(), bossR = bg ? bg.rotation.clone() : null;
+      const bossP = new V().copy(B), bossR = bg ? bg.rotation.clone() : null;
+      const yaw0 = bossR ? bossR.y - yawDir : 0;
+      S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
+      if (ctx.scene.fog && ctx.scene.fog.isFog) { ctx.scene.fog.near = 80; ctx.scene.fog.far = 220; }
+      // the set's floor: the arena's grid, crisp, fading out into the dark, with a ring of wire pillars far off
+      const floorU = { uC: { value: new THREE.Color('#1f8a4c') } };
+      const floor = new THREE.Mesh(mk(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2)), mk(new THREE.ShaderMaterial({ uniforms: floorU, extensions: { derivatives: true },
+        vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `uniform vec3 uC; varying vec3 vW;
+          void main(){ vec2 q = vW.xz / 2.5; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q); float l = 1.0 - min(min(g.x, g.y), 1.0);
+            float r = length(vW.xz - vec2(0.0, -8.0)); float fade = smoothstep(95.0, 18.0, r);
+            gl_FragColor = vec4(vec3(0.004, 0.007, 0.006) + uC * l * 0.55 * fade, 1.0); }`, fog: false })));
+      floor.renderOrder = -2; root.add(floor);
+      { const pts = [], e = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), a = e.attributes.position;
+        for (let i = 0; i < 34; i++) {
+          const ang = i / 34 * Math.PI * 2 + (i % 3) * 0.05, r = 48 + (i * 37 % 23), w = 2 + (i * 13 % 3), h = 3 + (i * 29 % 9);
+          for (let j = 0; j < a.count; j++) pts.push(Math.cos(ang) * r + a.getX(j) * w, (a.getY(j) + 0.5) * h, -8 + Math.sin(ang) * r + a.getZ(j) * w);
+        }
+        e.dispose();
+        const pg = mk(new THREE.BufferGeometry()); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        root.add(new THREE.LineSegments(pg, mk(new THREE.LineBasicMaterial({ color: '#2bd46a', transparent: true, opacity: 0.5, fog: false })))); }
       // the crater: a ring of burning cracks left where it hit
       const craterU = { uK: { value: 0 }, uT: { value: 0 } };
       const crater = new THREE.Mesh(mk(new THREE.PlaneGeometry(1, 1)), mk(new THREE.ShaderMaterial({ uniforms: craterU,
@@ -184,28 +234,28 @@
       // ---------- shots ----------
       const muzzle = new V(), hotNow = new V(), cloudTop = new V();
       S.cam.shots([
-        // the caster calls it: low, close, a third of the frame, the sky behind it
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { S.at(C, 3.2, -1.6, -1.6, o.pos); o.pos.y = Math.max(0.9, o.pos.y); S.at(C, -1, 1.4, 1.6 + u * 0.8, o.look); o.fov = 42; } },
+        // the caster calls it: low and close in front of it, looking up past it at the sky; the boss far behind
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(1.1, cy - 0.5, 3.2 - u * 0.2); o.look.set(0, cy + 1.0 + u * 0.8, -2); o.fov = 44; } },
         // out to the world: off the raid's point, pulling back as the globe turns under us
         { at: 1.5, len: 1.5, cut: 1, pose: (u, t, o) => { const d = RG + 8 + 72 * (easeIn(u) * 0.4 + ease(u) * 0.6); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d).addScaledVector(SIDE_S, 10 * ease(u)); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - ease(u))); o.fov = 44; } },
         // the satellite swings into position over the raid's point, the world huge below it
-        { at: 3.0, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 7 - u).addScaledVector(SIDE_S, -15 + 3 * u).addScaledVector(TZ, 9); o.look.copy(sat.position).lerp(P_HOT, 0.3); o.fov = 46; } },
-        // the charge: along the barrel as the rings light one after another
-        { at: 5.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(AX, 1.6 + 4.2 * ease(u)).addScaledVector(PERP, 3.4).addScaledVector(TZ, 1.4); o.look.copy(SAT).addScaledVector(AX, 4.6 + 3.2 * ease(u)); o.fov = 40; } },
-        // the raid: a thin red line from the sky to the boss; the squads see it, the caster doesn't mind
-        { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { S.at(C, 8.5 - u * 0.6, -2.6, 0.9, o.pos); o.look.lerpVectors(C, F.core, 0.5); o.look.y = C.y + 3.4 + u * 0.4; o.fov = 54; } },
-        // it fires: wide in orbit, the beam going down to the world
-        { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 5).addScaledVector(SIDE_S, 15).addScaledVector(TZ, 13); o.look.lerpVectors(SAT, P_HOT, 0.4); o.fov = 52; } },
+        { at: 3.0, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 9 - u).addScaledVector(SIDE_S, -22 + 4 * u).addScaledVector(TZ, 13); o.look.copy(sat.position).lerp(P_HOT, 0.25); o.fov = 46; } },
+        // the charge: side-on to the barrel, all six rings in frame, lighting one after another
+        { at: 5.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(AX, 6.5 + 1.2 * u).addScaledVector(PERP, 11 - 1.5 * u).addScaledVector(TZ, 2.5); o.look.copy(SAT).addScaledVector(AX, 7.5 + 0.8 * u); o.fov = 42; } },
+        // the set: a thin red line from the sky onto the boss; the squad looks up at it, the caster doesn't mind
+        { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.6, H * 0.1, -D * 0.3 + u); o.look.lerpVectors(C, F.core, 0.62); o.look.y = H * 0.42; o.fov = 54; } },
+        // it fires: side-on in orbit, the whole beam from the muzzle down to the world
+        { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(MID).addScaledVector(PERP, 40).addScaledVector(HOT_DIR, 4).addScaledVector(AX, -4); o.look.copy(MID); o.fov = 50; } },
         // it comes down through the sky onto the boss: wide and low
-        { at: 8.4, len: 0.8, cut: 1, pose: (u, t, o) => { S.at(B, H * 2.6 + u, -H * 0.55, H * 0.3, o.pos); S.at(B, 0, 0, H * 0.95, o.look); o.fov = 58; } },
-        // the nearest squad, shields up, braced, the beam behind them
-        { at: 9.2, len: 0.6, cut: 1, pose: (u, t, o) => { v1.subVectors(near, B).setY(0).normalize(); o.pos.copy(near).addScaledVector(v1, 6.5).addScaledVector(F.side, 2.0).setY(near.y + 1.6); o.look.lerpVectors(near, B, 0.3).setY(near.y + 2.4); o.fov = 52; } },
-        // the boss under it, close and low
-        { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { S.at(B, H * 1.15, H * 0.45, H * 0.15, o.pos); S.at(B, 0, 0, H * 0.8, o.look); o.fov = 48; } },
-        // the beam cuts and it goes up: the cloud rises, wide
-        { at: 10.5, len: 2.8, cut: 1, pose: (u, t, o) => { S.at(B, H * 3.4 + u * 1.2, H * 0.7, H * 0.4, o.pos); S.at(B, -H * 0.25, 0, H * (0.8 + 0.7 * ease(u)), o.look); o.fov = 56; } },
+        { at: 8.4, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.85, H * 0.1, H * 0.25 + u); o.look.set(0, H * 0.5, -D * 0.8); o.fov = 58; } },
+        // the squad in their shields, from behind, the beam beyond them
+        { at: 9.2, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.set(-2.2, cy + 0.9, 9.0 - u * 0.5); o.look.set(-2.2, cy + 3.0, -8); o.fov = 54; } },
+        // the boss pinned under it, close and low
+        { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.5, H * 0.08, -D + H * 0.62); o.look.set(0, H * 0.55, -D); o.fov = 50; } },
+        // the beam cuts and it goes up: the cloud rises behind the boss, wide
+        { at: 10.5, len: 2.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95 - u * 1.5, H * 0.22, H * 0.55); o.look.set(0, H * (0.6 + 0.55 * ease(u)), -D * 0.95); o.fov = 56; } },
         // the caster in front, content; the cloud behind it
-        { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { S.at(C, 6.0, 2.4, 1.0 + u * 0.3, o.pos); o.look.lerpVectors(C, cloudTop, 0.5); o.look.y = Math.max(C.y + 2.5, o.look.y * 0.8); o.fov = 52; } },
+        { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { o.pos.set(1.5, cy + 0.1, 4.2 + 0.3 * u); o.look.lerpVectors(C, cloudTop, 0.22); o.fov = 54; } },
       ]);
 
       let landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
@@ -232,20 +282,20 @@
           const on = k(t, 5.2 + i * 0.25, 5.32 + i * 0.25);
           const pulse = 0.5 + 0.5 * Math.sin(t * 16 - i * 1.3);
           const lv = fire ? 1.0 - 0.6 * k(t, 7.9, 8.4) : on * (0.9 + 0.5 * pulse * k(t, 6.5, 7.0));
-          r.material.color.setRGB(0.04 + 0.33 * lv, 0.14 + 0.8 * lv, 0.19 + 0.95 * lv);
+          r.material.color.setRGB(0.02 + 0.45 * lv, 0.05 + 1.5 * lv, 0.07 + 2.1 * lv);
         });
         // energy gathers into the muzzle
         const ch = k(t, 5.0, 7.6) * (fire ? 0 : 1);
         if (sat.visible && t > 5.0 && t < 7.85) {
           if (!charge) { charge = kit.flare(muzzle, RED, 0.5, 1, 1); charge.hold = true; }
-          charge.m.visible = true; charge.m.position.copy(muzzle); charge.m.scale.setScalar(0.5 + 2.6 * ease(ch) + 0.2 * Math.sin(t * 30) * ch); charge.m.material.opacity = 0.5 + 0.5 * ch;
+          charge.m.visible = true; charge.m.position.copy(muzzle); charge.m.scale.setScalar(0.3 + 1.4 * ease(ch) + 0.1 * Math.sin(t * 30) * ch); charge.m.material.opacity = 0.5 + 0.5 * ch;
           if (dt > 0) {
-            for (let i = 0; i < 2 + 5 * ch; i++) { v2.randomDirection().multiplyScalar(2.5 + Math.random() * 2.5); v1.copy(muzzle).add(v2); kit.spawn('glow', v1, v2.multiplyScalar(-3.2), Math.random() < 0.35 ? HOT : RED, 0.12 + Math.random() * 0.12, 0.3, { a: 0.9 }); }
+            for (let i = 0; i < 1 + 3 * ch; i++) { v2.randomDirection().multiplyScalar(1.2 + Math.random() * 1.4); v1.copy(muzzle).add(v2); kit.spawn('glow', v1, v2.multiplyScalar(-3.2), Math.random() < 0.35 ? HOT : RED, 0.05 + Math.random() * 0.06, 0.3, { a: 0.9 }); }
             if (Math.random() < 0.3 + 0.5 * ch) { v1.copy(muzzle).add(v2.randomDirection().multiplyScalar(1.4)); v3.copy(muzzle).add(v2.randomDirection().multiplyScalar(0.3)); v4.lerpVectors(v1, v3, 0.5).add(v2.randomDirection().multiplyScalar(0.35)); kit.seg(v1, v4, 0.04, '#ff8a90', 0.9); kit.seg(v4, v3, 0.04, '#ff8a90', 0.9); }
           }
         } else if (charge) charge.m.visible = false;
         // the shot in orbit: the beam runs from the muzzle down to the world
-        if (fire && !fired) { fired = true; S.flash(RED, 0.45); S.shake(0.5); if (charge) { charge.hold = false; charge.m.visible = false; } kit.flare(muzzle, HOT, 3.0, 0.35, 0.9); }
+        if (fire && !fired) { fired = true; S.flash(RED, 0.45); S.shake(0.5); if (charge) { charge.hold = false; charge.m.visible = false; } kit.flare(muzzle, RED, 1.4, 0.25, 0.8); }
         const sb = inSpace && fire ? 1 : 0;
         v2.lerpVectors(muzzle, hotNow, ease(k(t, 7.85, 8.1)));
         setBeam(spaceCore, muzzle, v2, 0.28, sb * 1.0, t); setBeam(spaceHalo, muzzle, v2, 0.85, sb * 0.8, t);
@@ -255,7 +305,7 @@
         const dark = k(t, 6.2, 7.0) * (1 - k(t, 12.5, 15.0));
         const burn = k(t, 8.4, 8.6) * (1 - k(t, DET - 0.05, DET + 0.1));
         kit.sky.k = dark; kit.sky.top.set('#040103'); kit.sky.horizon.set('#1a0608'); kit.sky.cloud = 0.8; kit.sky.cloudC.set('#140608');
-        kit.sky.glow.set(t < DET ? RED : FIRE).multiplyScalar(0.15 + 0.5 * burn + (t > DET ? 0.4 * (1 - k(t, DET, 14)) : 0)); kit.sky.glowW = 0.2;
+        kit.sky.glow.set(t < DET ? RED : FIRE).multiplyScalar(0.1 + 0.3 * burn + (t > DET ? 0.2 * (1 - k(t, DET, 14)) : 0)); kit.sky.glowW = 0.1;
         kit.sky.glowDir.set(0, 1, 0);
         if (t > DET) kit.sky.glowDir.copy(cloudTop).sub(camPos).normalize();
         S.light(t < DET ? RED : FIRE, 0.7 * burn + 0.5 * (t > DET ? 1 - k(t, DET, 13.5) : 0), 1 - 0.45 * dark + 0.5 * burn + (t > DET && t < DET + 0.8 ? 0.5 * (1 - k(t, DET, DET + 0.8)) : 0));
@@ -307,17 +357,18 @@
           cap.position.set(0, capY, 0); cap.scale.set(capR, capR * (0.95 - 0.3 * e), capR);
           skirt.position.set(0, capY - capR * 0.35, 0); skirt.scale.setScalar(capR * (0.7 + 0.25 * e)); skirt.visible = u > 0.08;
           stem.scale.set(H * (0.16 + 0.06 * e), Math.max(0.01, capY - capR * 0.4), H * (0.16 + 0.06 * e)); stem.visible = u > 0.05;
-          base.scale.set(H * (0.4 + 0.9 * e2 + 0.3 * e), H * (0.22 + 0.1 * e), H * (0.4 + 0.9 * e2 + 0.3 * e));
+          base.scale.set(H * (0.35 + 0.45 * e2 + 0.15 * e), H * (0.2 + 0.08 * e), H * (0.35 + 0.45 * e2 + 0.15 * e));
           cloudTop.copy(CLOUD).setY(capY);
           if (dt > 0 && Math.random() < 0.8) { v1.copy(CLOUD).add(v2.set((Math.random() - 0.5) * H, capY - capR * 0.5, (Math.random() - 0.5) * H)); kit.spawn('glow', v1, v2.set((Math.random() - 0.5) * 3, 1 + Math.random() * 3, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? EMBER : FIRE, 0.12, 1.4, { a: 0.8 }); }
         } else cloudTop.copy(CLOUD).setY(H * 1.6);
         if (dt > 0 && t > DET + 0.5 && t < 13 && Math.random() < 0.5) { v1.set(CLOUD.x + (Math.random() - 0.5) * 36, 24 + Math.random() * 6, CLOUD.z + (Math.random() - 0.5) * 20); kit.rock(v1, v2.set(0, -10, 0), 0.15 + Math.random() * 0.3, 3, 0.6, 18); }
 
-        // ---------- the caster ----------
+        // ---------- the caster: on its mark, calls it down, faces us when the camera is on it ----------
         if (cg) {
-          if (shot === 0 || shot === 4 || shot === 10) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
+          cg.position.copy(C); cg.position.y += Math.sin(t * 1.4) * 0.05;
+          if (caster.place) caster.place(cg.position);
+          if (shot === 0 || shot === 10) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
           else S.face(cg, F.core);
-          cg.position.y += Math.sin(t * 1.4) * 0.05;
           if (cbot) S.faceOf(cbot, shot === 10 ? 'content' : 'smug');
           if (!called && t > 0.5) {
             called = true;
@@ -327,28 +378,26 @@
           // a thread of light from the caster straight up: the order going out to orbit
           if (t > 0.5 && t < 1.5) { S.at(C, 0, 0, 0.4, v1); v2.copy(v1).setY(v1.y + 40 * ease(k(t, 0.5, 1.0))); kit.seg(v1, v2, 0.1, CODE, 1 - k(t, 1.1, 1.5)); kit.seg(v1, v2, 0.035, HOT, 1.2 * (1 - k(t, 1.1, 1.5))); }
         }
-        // ---------- the squads: look up at the line, huddle, shields up as it lands ----------
+        // ---------- the squad: on their marks, look up at the line, shields up as it lands, braced ----------
         const hud = k(t, 6.7, 7.5);
         allies.forEach((a, i) => {
-          const c = centres[party[i]], n = count[party[i]], j = slotInParty[i];
-          const ang = j / Math.max(1, n) * Math.PI * 2 + party[i];
-          v1.copy(c).add(v2.set(Math.cos(ang) * 1.1, 0, Math.sin(ang) * 1.1)); v1.y = home[i].y - 0.25 * k(t, LAND, LAND + 0.3);
-          v3.copy(home[i]).lerp(v1, ease(hud));
-          if (t > DET) v3.addScaledVector(v2.subVectors(c, IMPACT).setY(0).normalize(), 0.5 * Math.sin(k(t, DET, DET + 0.8) * Math.PI));
+          if (i > 2) return;
+          v3.copy(AM[i]); v3.y -= 0.25 * k(t, LAND, LAND + 0.3);
+          v3.lerp(v1.copy(DOMES[DOME_OF[i]]).setY(v3.y), 0.25 * ease(hud));
+          if (t > DET) v3.z += 0.5 * Math.sin(k(t, DET, DET + 0.8) * Math.PI);
           v3.y += (burn > 0.1 ? Math.sin(t * 30 + i) * 0.03 : 0);
           a.place(v3);
           const b = S.botOf(a);
           if (b) S.faceOf(b, t < 6.7 ? 'confused' : 'scared');
-          if (a.group) { S.face(a.group, t < LAND ? F.core : IMPACT); a.group.rotation.x = t < LAND ? -0.3 * hud : 0.15 * k(t, LAND, LAND + 0.3); }
+          if (a.group) { a.group.position.copy(v3); S.face(a.group, F.core); a.group.rotation.x = t < LAND ? -0.3 * hud : 0.15 * k(t, LAND, LAND + 0.3); }
         });
-        if (!shieldsUp && t > LAND) { shieldsUp = true; centres.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15)); }
-        centres.forEach((c, j) => {
-          if (j > 3) return;
+        if (!shieldsUp && t > LAND) { shieldsUp = true; DOMES.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15)); }
+        DOMES.forEach((c, j) => {
           const up = ease(k(t, LAND + j * 0.1, LAND + 0.15 + j * 0.1)) * (1 - k(t, 13.6, 14.4));
           const hit = (t > DET ? Math.max(0, 1 - (t - DET) / 0.7) : 0) + burn * 0.25;
-          kit.dome(j, v1.copy(c).setY(0.05), 3.4, SHIELD, up * (0.8 + 0.2 * Math.sin(t * 5 + j)) * (S.calm ? 1 : 1 - 0.3 * hit * Math.random()), hit);
+          kit.dome(j, v1.copy(c).setY(0.05), DOME_R[j], SHIELD, up * (0.8 + 0.2 * Math.sin(t * 5 + j)) * (S.calm ? 1 : 1 - 0.3 * hit * Math.random()), hit);
         });
-        // ---------- the boss: looks up at the line, pinned by the beam, thrown by the blast ----------
+        // ---------- the boss: on its mark, looks up at the line, pinned by the beam, thrown by the blast ----------
         if (bg) {
           const look = k(t, 6.8, 7.5), pin = t >= LAND && t < DET ? 1 : 0, blown = t >= DET ? 1 : 0;
           const list = [];
@@ -359,8 +408,9 @@
           bg.position.copy(bossP);
           bg.position.y -= 1.6 * ease(k(t, LAND, LAND + 0.3)) * (1 - k(t, DET, DET + 0.4)) + 2.2 * ease(k(t, DET, DET + 0.4)) * (1 - 0.7 * k(t, 11.5, 14));
           bg.position.addScaledVector(F.dir, 2.2 * ease(k(t, DET, DET + 0.5)) * (1 - 0.4 * k(t, 12, 15)));
-          if (bossR) { bg.rotation.copy(bossR); bg.rotation.x += 0.18 * pin + 0.28 * blown * (1 - 0.5 * k(t, 12, 15)) + Math.sin(t * 29) * 0.025 * pin; }
+          if (bossR) { bg.rotation.copy(bossR); bg.rotation.y = yaw0; bg.rotation.x += 0.18 * pin + 0.28 * blown * (1 - 0.5 * k(t, 12, 15)) + Math.sin(t * 29) * 0.025 * pin; }
         }
+        floorU.uC.value.set('#1f8a4c').lerp(S.col.set(t < DET ? '#8a1f2c' : '#8a4a1f'), dark);
       }
       return { update, dispose() { ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
     },

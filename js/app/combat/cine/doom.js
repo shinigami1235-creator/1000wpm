@@ -115,6 +115,7 @@
       // the boss faces down the set toward the bots (+z)
       const yaw0 = bossR ? bossR.y - Math.atan2(F.dir.x, F.dir.z) : 0;
       S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
+      F.C.copy(C);   // (the debug read-out of where the caster is on screen)
       if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.setRGB(0.004, 0.006, 0.008);
       // the set is small and close: push the arena's fog back so the boss and the hole stay crisp (put back at the end)
       if (ctx.scene.fog && ctx.scene.fog.isFog) { ctx.scene.fog.near = 80; ctx.scene.fog.far = 220; ctx.scene.fog.color.setRGB(0.004, 0.006, 0.008); }
