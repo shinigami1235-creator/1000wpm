@@ -12,10 +12,12 @@
 // and pop, 18.4 the caster, content, to 20.0.
 (() => {
   const RED = '#ff2a3c', HOT = '#ffd9c0', SHIELDS = ['#5fe8ff', '#8cff58', '#ffb020'];
-  const DRAIN = [12.0, 12.4, 12.8, 13.2, 13.6, 14.0], LAND = 17.85, BOOM = 17.25, IN0 = 14.4, IN1 = 16.4;
-  const SHIELD_AT = [9.7, 10.35, 11.0], SUCK_AT = [11.7, 12.0, 12.3], SPIT_AT = [17.27, 17.35, 17.43], POP_AT = [18.6, 18.8, 19.0];
+  // round 7 (Gid on doom_v2): a slower collapse 16.4-17.6, a held point to 18.1, a twinkle at 18.1, the explosion building
+  // 18.4-19.9, the launch at 19.9, the landing at 20.5, the final pose held to 23.0
+  const DRAIN = [12.0, 12.4, 12.8, 13.2, 13.6, 14.0], IN0 = 14.4, IN1 = 16.4, PT = 17.6, TW = 18.1, BUILD = 18.4, BOOM = 19.9, LAND = 20.5, END = 23.0;
+  const SHIELD_AT = [9.7, 10.35, 11.0], SUCK_AT = [11.7, 12.0, 12.3], SPIT_AT = [BOOM + 0.02, BOOM + 0.1, BOOM + 0.18], POP_AT = [LAND + 0.75, LAND + 0.95, LAND + 1.15];
   Cine.register('doom', {
-    name: 'Doom', word: 'doom', power: 2400, len: 20000, score: 'doom',
+    name: 'Doom', word: 'doom', power: 2400, len: END * 1000, score: 'doom',
     // the drain grinds at it six times, then the explosion and the landing take the rest
     hits: [...DRAIN.map(t => ({ at: Math.round(t * 1000), power: 80 })), { at: Math.round(LAND * 1000), power: 1920 }],
     run(ctx, S) {
@@ -125,6 +127,7 @@
       // their own: a crowd slot has none, and its bubble would be empty) ----------
       const caster = ctx.caster, cg = caster && caster.group, cbot = S.botOf(caster);
       if (cg) S.hold(cg);
+      const cgS = cg ? cg.scale.clone() : null;
       const allies = (ctx.allies || []).filter(a => a.slot !== (caster && caster.slot) && a.group && S.botOf(a)).map(a => ({ a, d: a.pos(new V()).distanceTo(F.C) })).sort((x, y) => x.d - y.d).slice(0, 3).map(x => x.a);
       allies.forEach(a => S.hold(a.group));
       const boss = ctx.boss, bg = boss && boss.group;
@@ -133,6 +136,12 @@
       const bossS = bg ? bg.scale.clone() : new V(1, 1, 1);
       const yaw0 = bossR ? bossR.y - Math.atan2(F.dir.x, F.dir.z) : 0;
       const liftC = S.lift(cg), liftA = allies.map(a => S.lift(a.group));
+      // each bubble sits on its bot's body, measured in the bot's own frame once (the centre of its meshes) and carried
+      // through every turn and tumble, so bot and bubble always move as one (Gid on doom_v2: bubbles were drifting off)
+      const bodyC = allies.map(a => { const g = a.group, b3 = new THREE.Box3(), bb = new THREE.Box3(); g.updateMatrixWorld(true);
+        g.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b3.union(bb); } });
+        const c = b3.isEmpty() ? g.position.clone() : b3.getCenter(new V()); const sz = b3.isEmpty() ? 1.2 : b3.getSize(new V()).length() * 0.5;
+        return { local: g.worldToLocal(c.clone()), r: Math.max(1.4, sz * 1.08) }; });
       S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
       F.C.copy(C);   // (the debug read-out of where the caster is on screen)
       if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.setRGB(0.004, 0.006, 0.008);
@@ -174,17 +183,19 @@
         // 11 inside: the boss and the bubbled bots tumbling in the dark red, a slow roll
         { at: IN0, len: IN1 - IN0, cut: 1, pose: (u, t, o) => { o.pos.copy(INSIDE).add(v1.set(Math.sin(u * 0.8) * 3, 3 - u * 2, 27 - u * 3)); o.look.copy(INSIDE); o.fov = 52; o.roll = 0.12 + u * 0.3; } },
         // 12 outside again: it collapses in on itself to a point, and one twinkle
-        { at: IN1, len: BOOM - IN1, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE_F).add(v1.set(-H * 0.85, -H * 0.3, H * 0.95)); o.look.copy(HOLE_F); o.fov = 44; } },
-        // 13 the explosion launches everyone out at us and down
+        { at: IN1, len: BUILD - IN1, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE_F).add(v1.set(-H * 0.85, -H * 0.3, H * 0.95)); o.look.copy(HOLE_F); o.fov = 44 - 6 * smooth(u); } },
+        // 13 the explosion builds at the point: slowly closer
+        { at: BUILD, len: BOOM - BUILD, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE_F).add(v1.set(-H * 0.85, -H * 0.3, H * 0.95)).lerp(HOLE_F, 0.12 * ease(u)); o.look.copy(HOLE_F); o.fov = 40; } },
+        // 14 the explosion launches everyone out at us and down
         { at: BOOM, len: LAND - BOOM, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE_F).add(v1.set(-H * 1.0, -H * 0.45, H * 1.15)); o.look.lerpVectors(HOLE_F, CORE, 0.25 + 0.45 * u); o.fov = 54; } },
-        // 14 it lands: wide and low
+        // 15 it lands: wide and low
         { at: LAND, len: 0.55, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.75, H * 0.12, H * 0.45); o.look.set(0, H * 0.4, -D * 0.8); o.fov = 54; } },
-        // 15 the caster in front, content; the bots popping out of their bubbles behind it, the boss reeling
-        { at: 18.4, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.set(1.5, cy + 0.4, 3.8 + 0.3 * u); o.look.set(-0.8, cy + 1.4, -6); o.fov = 52; } },
+        // 16 the caster in front, proud; the bots popping out of their bubbles behind it, dizzy, the boss reeling (held)
+        { at: LAND + 0.55, len: END - LAND - 0.55, cut: 1, pose: (u, t, o) => { o.pos.set(1.5, cy + 0.4, 3.8 + 0.3 * u); o.look.set(-0.8, cy + 1.4, -6); o.fov = 52; } },
       ]);
 
       // ---------- frame ----------
-      let glowF = null, boomed = false, landed = false, twinkled = false;
+      let glowF = null, boomed = false, landed = false, twinkled = false, buildF = null, buildH = null;
       const popped = [false, false, false];
       // where bystander i is, whether it (and its bubble) shows, and how much of its bubble
       function botAt(i, t, pull, out) {
@@ -192,7 +203,7 @@
         let bub = ease(k(t, sAt, sAt + 0.12)), vis = true, spin = 0;
         if (t < su) {
           const skid = pull * (0.5 + 1.1 * ease(k(t, sAt, sAt + 0.5)));
-          out.copy(AM[i]).addScaledVector(toHole[i], 1.4 * skid); out.x += Math.sin(t * 38 + i) * 0.05 * pull;
+          out.copy(AM[i]).addScaledVector(toHole[i], 1.4 * skid); out.x += Math.sin(t * 14 + i) * 0.05 * pull;
           // during the orb's birth they stand back and wide, out of its shot; they come to their marks while it rises
           const back = 1 - ease(k(t, 2.5, 3.3)); out.x *= 1 + 0.6 * back; out.z -= 3 * back;
         } else if (t < IN0) {
@@ -223,25 +234,37 @@
         // the orb's size: born 1.0 to 2.1, smaller as it rises away, opening from 5.9 to 8.6, collapsing to a point 16.4 to 17.05
         const rBirth = 0.5 * ease(k(t, 1.0, 2.1));
         const rArr = lerp(rBirth, R * 0.07, smooth(k(t, 2.5, 5.9)));
-        const open = easeIn(k(t, 5.9, 8.6)), col = easeIn(k(t, IN1, 17.05));
+        const open = easeIn(k(t, 5.9, 8.6)), col = smooth(k(t, IN1, PT));
         const r = lerp(rArr, R, open) * (1 + 0.05 * Math.sin(t * 3) * k(t, 8.6, 9.0)) * (1 - col * 0.995);
-        const on = t > 1.0 && t < 17.05 && !inside;
-        core.visible = rim.visible = on && r > 0.02; disk.visible = streak.visible = on && open > 0.05;
+        const on = t > 1.0 && t < PT && !inside;
+        // the disk's band is there from its birth and grows with it (Gid on doom_v2)
+        core.visible = rim.visible = disk.visible = streak.visible = on && r > 0.02;
         core.position.copy(HOLE); core.scale.setScalar(r);
         rim.position.copy(HOLE); rim.scale.setScalar(r * 3); rim.quaternion.copy(ctx.camera.quaternion);
         rimU.uK.value = k(t, 1.15, 1.8); rimU.uT.value = t;
-        disk.position.copy(HOLE); disk.scale.setScalar(r); diskU.uK.value = k(t, 6.4, 8.2) * (1 - k(t, 16.3, 16.8)); diskU.uT.value = t;
+        disk.position.copy(HOLE); disk.scale.setScalar(r); diskU.uK.value = (0.75 * k(t, 1.1, 1.7) + 0.25 * k(t, 6.4, 8.2)) * (1 - k(t, 17.2, PT)); diskU.uT.value = t;
         v2.copy(camPos).sub(HOLE).normalize();
         disk.quaternion.setFromUnitVectors(v3.set(0, 0, 1), v1.copy(F.up).addScaledVector(v2, 0.35).normalize());
         streak.position.copy(HOLE); streak.quaternion.copy(ctx.camera.quaternion); streak.rotateZ(-0.18);
-        streak.scale.set(r * 6.5, r * 6.5, 1); streakU.uK.value = 0.75 * k(t, 7.2, 8.6) * (1 - k(t, 16.2, 16.6));
+        streak.scale.set(r * 6.5, r * 6.5, 1); streakU.uK.value = 0.75 * k(t, 1.1, 1.7) * (1 - k(t, 17.1, 17.5));
         // the glint marks it while it is small and far (the boss's shot), then one twinkle where it collapsed
-        const pt = (t > 4.4 && t < 7 ? k(t, 4.4, 4.8) * (1 - k(t, 6.4, 7.0)) : 0) + (t > 16.95 && t < BOOM ? Math.sin(k(t, 16.95, BOOM) * Math.PI) * 1.4 : 0);
+        const pt = (t > 4.4 && t < 7 ? k(t, 4.4, 4.8) * (1 - k(t, 6.4, 7.0)) : 0) + (t > PT - 0.05 && t < TW ? 0.35 : 0) + (t >= TW && t < BUILD ? 0.35 + Math.sin(k(t, TW, BUILD) * Math.PI) * 1.3 : 0);
         star.visible = pt > 0.01; star.position.copy(HOLE);
-        star.scale.setScalar((t < 8 ? 1.0 : 3.2) * pt * (camPos.distanceTo(HOLE) / 30));
+        star.scale.setScalar((t < 8 ? 1.0 : 2.4) * pt * (camPos.distanceTo(HOLE) / 30)); if (t >= TW && t < BUILD) star.material.rotation = k(t, TW, BUILD) * 0.8;
         star.material.opacity = Math.min(1, pt);
-        if (!twinkled && t >= 17.0) { twinkled = true; kit.ring(HOLE_F, null, HOT, 0.3, H * 0.25, 0.2, 0.05); }
+        if (!twinkled && t >= TW) { twinkled = true; kit.ring(HOLE_F, null, HOT, 0.3, H * 0.25, 0.2, 0.05); }
 
+        // the explosion builds at the point for 1.5 s: a hot core swelling, rays reaching out, the ground starting to shake
+        if (t >= BUILD && t < BOOM) {
+          const b = k(t, BUILD, BOOM), e = easeIn(b);
+          if (!buildF) { buildF = kit.flare(HOLE_F, RED, 1, 1, 1); buildF.hold = true; buildH = kit.flare(HOLE_F, HOT, 1, 1, 1); buildH.hold = true; }
+          buildF.m.visible = buildH.m.visible = true;
+          buildF.m.scale.setScalar(H * (0.06 + 0.5 * e) * (1 + 0.04 * Math.sin(t * 15))); buildF.m.material.opacity = 0.5 + 0.4 * b;
+          buildH.m.scale.setScalar(H * (0.02 + 0.16 * e)); buildH.m.material.opacity = 0.4 + 0.5 * b;
+          if (dt > 0) for (let i = 0; i < 1 + 5 * b; i++) { v2.randomDirection(); kit.line(v1.copy(HOLE_F).addScaledVector(v2, H * 0.04), v2.multiplyScalar(6 + 26 * b), Math.random() < 0.4 ? HOT : RED, 0.25 + 0.4 * b, 0.05 + 0.08 * b, 0.35, { a: 0.85 }); }
+          if (dt > 0 && Math.random() < 0.5 * b) kit.ring(HOLE_F, null, RED, H * (0.5 - 0.3 * b), 0.05, 0.35, 0.06);
+          S.shake(0.25 + 0.6 * e);
+        } else if (buildF && t >= BOOM) { buildF.hold = buildH.hold = false; buildF.m.visible = buildH.m.visible = false; buildF = null; }
         // the birth: red light and dark motes gathering into it from round the caster
         if (t > 1.0 && t < 2.4 && dt > 0) for (let i = 0; i < 5; i++) {
           v2.randomDirection().multiplyScalar(1.6 + Math.random() * 1.4); v1.copy(HOLE).add(v2);
@@ -252,14 +275,14 @@
         if (t > 2.5 && t < 5.9 && dt > 0 && Math.random() < 0.6) kit.line(v1.copy(HOLE).add(v2.randomDirection().multiplyScalar(r * 0.8)), v2.set(0, -6, 0), RED, 0.12, Math.max(0.02, r * 0.12), 0.35, { a: 0.6 });
 
         // the sky and the grade go red as it opens (crisp: a small glow, a light tint)
-        const red = k(t, 6.0, 8.6) * (1 - k(t, 17.2, 19.0));
+        const red = k(t, 6.0, 8.6) * (1 - k(t, BOOM, LAND + 1.5));
         kit.sky.k = red * 0.95; kit.sky.top.set('#060102'); kit.sky.horizon.set('#1c0306'); kit.sky.glow.set(RED).multiplyScalar(0.4 * open * open * (1 - col));
         kit.sky.glowDir.copy(HOLE).sub(camPos).normalize(); kit.sky.glowW = 0.09; kit.sky.cloud = 0.7; kit.sky.cloudC.set('#1e0306');
         floorU.uC.value.set('#1f8a4c').lerp(S.col.set('#8a1f2c'), red);
         if (S.grade) {
           const G = S.grade;
           G.uTint.value.set('#ff5a64'); G.uTintK.value = red * 0.12 + (inside ? 0.1 : 0);
-          G.uDark.value = red * 0.15 + (t > IN1 && t < 17.05 ? 0.3 : 0);
+          G.uDark.value = red * 0.15 + (t > IN1 && t < BOOM ? 0.25 * k(t, IN1, PT) : 0);
           G.uVig.value = 0.42 + red * 0.2 + (inside ? 0.15 : 0);
           G.uLensK.value = 0;
           G.uSat.value = 1.12 - 0.08 * red;
@@ -290,11 +313,13 @@
           cg.position.copy(C); cg.position.y += Math.sin(t * 1.6) * 0.04 - liftC;
           if (caster.place) caster.place(cg.position);
           if (t < 1.0) S.face(cg, BM, 1);
-          else if (shot === 1 || shot === 3 || shot === 15) S.face(cg, v1.set(camPos.x, cy, camPos.z), t < 1.4 ? ease(k(t, 1.0, 1.4)) : 1);
+          else if (shot === 1 || shot === 3 || shot === 16) S.face(cg, v1.set(camPos.x, cy, camPos.z), t < 1.4 ? ease(k(t, 1.0, 1.4)) : 1);
           else S.face(cg, HOLE_F, 1);
           if (t < 1.4) { v1.set(camPos.x, C.y, camPos.z).sub(C).setY(0).normalize().multiplyScalar(0.9).add(C); v1.y -= 0.45; if (!glowF) { glowF = kit.flare(v1, RED, 0.2, 1, 1); glowF.hold = true; } glowF.m.position.copy(v1); glowF.m.scale.setScalar(0.15 + 0.55 * ease(k(t, 0, 0.9))); glowF.m.material.opacity = 1 - k(t, 1.0, 1.4); }
           else if (glowF) { glowF.m.visible = false; glowF.hold = false; }
           cg.rotation.z = t > 3.4 && t < 5.6 ? Math.sin((t - 3.4) * 4) * 0.06 : 0;
+          // proud at the end: a little lift, chest out (a touch bigger), a slow bob
+          { const pr = ease(k(t, LAND + 0.6, LAND + 1.1)); cg.position.y += 0.3 * pr + Math.sin(t * 2.2) * 0.05 * pr; cg.scale.copy(cgS).multiplyScalar(1 + 0.07 * pr); cg.rotation.x = -0.12 * pr; }
           if (cbot) S.faceOf(cbot, t < 1.0 ? 'smug' : 'content');
         }
 
@@ -302,8 +327,7 @@
         allies.forEach((a, i) => {
           if (i > 2) return;
           const st = botAt(i, t, pull, v1);
-          a.place(v3.copy(v1).setY(v1.y - liftA[i]));
-          a.group.position.copy(v3); a.group.visible = st.vis;
+          a.group.visible = st.vis;
           const other = i === 0 ? AM[1] : AM[0];
           if (t < 3.4) S.face(a.group, t > 2.5 ? HOLE : v2.set(0, cy, -D), 1);
           else if (t < 5.6) {
@@ -315,14 +339,17 @@
           } else if (t < SHIELD_AT[i]) S.face(a.group, HOLE, 1);
           else S.face(a.group, v2.set(camPos.x, cy, camPos.z), 1);
           if (st.spin) { a.group.rotation.x += st.spin * 0.9; a.group.rotation.z += st.spin * 0.5; }
-          else if (t > SHIELD_AT[i] && t < IN0) a.group.rotation.x = -0.35 * pull + Math.sin(t * 22 + i) * 0.06 * pull;
+          else if (t > SHIELD_AT[i] && t < IN0) a.group.rotation.x = -0.35 * pull + Math.sin(t * 12 + i) * 0.05 * pull;
           if (t > POP_AT[i]) a.group.rotation.z = Math.sin((t - POP_AT[i]) * 6) * 0.15 * Math.exp(-(t - POP_AT[i]) * 1.2);
+          // put it so that its body's centre is at v1, whatever its rotation
+          a.group.updateMatrix(); v4.copy(bodyC[i].local).applyQuaternion(a.group.quaternion).multiply(a.group.scale);
+          a.group.position.copy(v1).sub(v4); a.place(a.group.position);
           const b = S.botOf(a);
           if (b) S.faceOf(b, t < 3.4 ? 'confused' : t < 9.6 ? 'worried' : t < IN1 ? 'scared' : t < BOOM ? 'confused' : ['dizzyX', 'dizzySpiral', 'dizzyMix'][i % 3]);
           // little stars circling its head once it's out, until the end
           if (t > SPIT_AT[i] + 0.3 && st.vis && dt > 0) for (let j = 0; j < 3; j++) { const a = t * 4 + j * 2.09 + i; v2.copy(v1).add(v4.set(Math.cos(a) * 0.9, 1.25 + 0.1 * Math.sin(a * 2), Math.sin(a) * 0.9)); kit.spawn('glow', v2, v4.set(0, 0, 0), j % 2 ? '#ffe27a' : '#fff3b0', 0.22, 0.05, { glyph: 13, a: 0.95 }); }
           const m = bubs[i];
-          m.visible = st.bub > 0.01 && st.vis; m.position.copy(v1); m.scale.setScalar(1.7 * (1 + 0.3 * k(t, POP_AT[i], POP_AT[i] + 0.15)));
+          m.visible = st.bub > 0.01 && st.vis; m.position.copy(v1); m.scale.setScalar(bodyC[i].r * (1 + 0.3 * k(t, POP_AT[i], POP_AT[i] + 0.15)));
           m.rotation.y = t * 2 + st.spin; m.rotation.x = st.spin * 0.6;
           m.material.uniforms.uK.value = st.bub * (0.85 + 0.15 * Math.sin(t * 9 + i)); m.material.uniforms.uT.value = t;
           if (st.bub > 0.5 && pull > 0.3 && t < SUCK_AT[i] && dt > 0 && Math.random() < 0.5) { v3.copy(v1).setY(Math.max(0.1, v1.y - 1.6)); kit.line(v3, v2.copy(toHole[i]).multiplyScalar(-(4 + Math.random() * 3)).setY(1.5), '#ffd08a', 0.05, 0.03, 0.35, { a: 0.9, grav: 8 }); }
@@ -335,7 +362,7 @@
           const up = k(t, 5.9, 6.9), lift = easeIn(k(t, 11.6, 14.3)), sp = k(t, BOOM, LAND);
           const list = [];
           if (t > 8.5 && t < IN1) list.push(['raise', inside ? 0.6 : 0.8 * pull]);
-          if (t >= BOOM) list.push(['reel', Math.min(1, k(t, LAND - 0.1, LAND + 0.2)) * (1 - 0.35 * k(t, 18.8, 20))]);
+          if (t >= BOOM) list.push(['reel', Math.min(1, k(t, LAND - 0.1, LAND + 0.2)) * (1 - 0.35 * k(t, LAND + 1, END))]);
           if (list.length && boss.pose) boss.pose(list);
           if (bones && bones.head && t < 11.6) bones.head.rotation.x -= 0.5 * up;
           const yaw = yaw0 + 0.35 * up;
@@ -359,7 +386,7 @@
             bg.position.lerpVectors(v1.copy(HOLE_F).addScaledVector(F.up, -F.core.y * 0.4), BM, sp < 1 ? sp * (0.7 + 0.3 * sp) : 1);
             bg.scale.copy(bossS).multiplyScalar(0.8 + 0.2 * e);
             const st = t - LAND, wob = st > 0 ? Math.sin(st * 7) * Math.exp(-st * 1.6) : 0;
-            if (bossR) { bg.rotation.copy(bossR); bg.rotation.y = yaw0 + (1 - e) * 2.5; bg.rotation.x += 0.16 * k(t, LAND, LAND + 0.2) * (1 - 0.5 * k(t, 18.8, 20)) + wob * 0.08; bg.rotation.z += wob * 0.1; }
+            if (bossR) { bg.rotation.copy(bossR); bg.rotation.y = yaw0 + (1 - e) * 2.5; bg.rotation.x += 0.16 * k(t, LAND, LAND + 0.2) * (1 - 0.5 * k(t, LAND + 1, END)) + wob * 0.08; bg.rotation.z += wob * 0.1; }
             bg.position.y -= st > 0 && st < 0.25 ? Math.sin(st / 0.25 * Math.PI) * 0.8 : 0;
           }
         }
@@ -367,7 +394,7 @@
         if (t > 11.6 && t < 14.3 && dt > 0 && bg) for (let i = 0; i < 5; i++) { v1.copy(bg.position).add(v2.set((Math.random() - 0.5) * 6, F.core.y * 0.5 * bg.scale.y / Math.max(0.01, bossS.y) + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4)); kit.line(v1, v2.subVectors(HOLE_F, v1).multiplyScalar(1.6), Math.random() < 0.3 ? HOT : RED, 0.2, 0.08, 0.5, { a: 0.8 }); }
 
         // ---------- the collapse, the twinkle, the explosion ----------
-        if (t > IN1 && t < 17.0 && dt > 0) for (let i = 0; i < 6; i++) { v1.copy(HOLE_F).add(v2.randomDirection().multiplyScalar(R * 2.5)); kit.line(v1, v3.subVectors(HOLE_F, v1).multiplyScalar(4), HOT, 0.1, 0.05, 0.25, { a: 0.8 }); }
+        if (t > IN1 && t < PT && dt > 0) for (let i = 0; i < 6; i++) { v1.copy(HOLE_F).add(v2.randomDirection().multiplyScalar(R * 2.5)); kit.line(v1, v3.subVectors(HOLE_F, v1).multiplyScalar(4), HOT, 0.1, 0.05, 0.25, { a: 0.8 }); }
         if (!boomed && t >= BOOM) {
           boomed = true;
           S.flash(RED, 0.6); S.shake(1.1);

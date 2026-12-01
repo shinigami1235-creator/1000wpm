@@ -2945,7 +2945,7 @@ window.BossScene = (() => {
         if (Math.random() < 0.5) burst(vB, 6, 6, RED, 1, 6);
       }
       kit.glitchAt -= dt;
-      if (kit.glitchAt <= 0 && !reduce) {
+      if (kit.glitchAt <= 0 && !reduce && !cine) {
         kit.glitchAt = 0.07;
         const tip = kit.tips[Math.floor(Math.random() * kit.tips.length)];
         kit.tail.localToWorld(vA.copy(tip));
@@ -3228,7 +3228,7 @@ window.BossScene = (() => {
         if (dead && b.mode === 0 && deadT > b.delay) knock(b, true, deadT > 1.3 ? 2.2 : 1);
         if (b.mode === 0) {
           attachPos(b, p);
-          if (glitchRate) {
+          if (glitchRate && !cine) {
             if (b.jt > 0) { b.jt -= adt; p.x += b.jx; }
             else if (Math.random() < glitchRate * adt * 4) { b.jt = rnd(0.06, 0.18); b.jx = rnd(-1, 1) * (0.3 + stage * 0.2); }
           }
@@ -3612,10 +3612,11 @@ window.BossScene = (() => {
       if (stunned && !reduce) glitch += calm ? 0.15 : 0.3;
       dimCur += ((t < dimUntil ? dimK : 0) - dimCur) * Math.min(1, dt * (t < dimUntil ? 3 : 2));
       post.uniforms.uDim.value = dimCur * (reduce ? 0.6 : 1);
+      if (cine) glitch = 0;   // a 100-combo cutscene: no screen glitch (it stepped at 9 Hz and flickered the whole frame)
       post.uniforms.uGlitch.value = glitch;
       post.uniforms.uTime.value = t;
       { const age = t - waveAt; post.uniforms.uWave.value.z = age; post.uniforms.uWaveK.value = age < 0.9 ? waveK * (1 - age / 0.9) : 0; }
-      post.uniforms.uAb.value = calm ? 0 : sh * 0.002;
+      post.uniforms.uAb.value = calm || cine ? 0 : sh * 0.002;
       if (window.__camProbe) {   // camera test probe: tools/camera logs where the camera and the fighters are each frame
         const P2 = (v, n) => { v1.copy(v).project(camera); return [n, +v1.x.toFixed(3), +v1.y.toFixed(3), +v1.z.toFixed(3)]; };
         const feet = new V(root.position.x, 0, root.position.z);

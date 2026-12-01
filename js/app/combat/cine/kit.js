@@ -60,7 +60,9 @@ window.CineKit = (() => {
 
     // ---------- particles: two pools, glow (additive) and dust (alpha, may be dark) ----------
     const PV = `attribute vec4 aCol; attribute float aSize; attribute float aGlyph; uniform float uScale; varying vec4 vCol; varying float vGlyph;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(0.2, -mv.z), 0.0, 90.0); vCol = aCol; vGlyph = aGlyph; gl_Position = projectionMatrix * mv; }`;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float ps = clamp(aSize * uScale / max(0.2, -mv.z), 0.0, 90.0);
+        // a point under two pixels lands on different pixels each frame and twinkles: draw it at two pixels, dimmer by its true area
+        gl_PointSize = max(ps, 2.0); vCol = aCol; vCol.a *= min(1.0, (ps * ps) / 4.0); vGlyph = aGlyph; gl_Position = projectionMatrix * mv; }`;
     const PF = add => `uniform sampler2D uAtlas; varying vec4 vCol; varying float vGlyph;
       void main(){
         vec2 p = gl_PointCoord; float a;
@@ -119,7 +121,7 @@ window.CineKit = (() => {
         L.vel[j + 1] -= L.grav[i] * dt;
         L.pos[j] += L.vel[j] * dt; L.pos[j + 1] += L.vel[j + 1] * dt; L.pos[j + 2] += L.vel[j + 2] * dt;
         const u = 1 - L.life[i] / L.max[i];
-        const fin = L.fadeIn[i] ? Math.min(1, u * L.max[i] / L.fadeIn[i]) : 1;
+        const fin = Math.min(1, u * L.max[i] / Math.max(0.06, L.fadeIn[i] || 0));   // nothing pops in at full brightness on one frame
         const f = (u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25) * fin;
         L.col[i * 4] = L.base[i * 4]; L.col[i * 4 + 1] = L.base[i * 4 + 1]; L.col[i * 4 + 2] = L.base[i * 4 + 2]; L.col[i * 4 + 3] = L.base[i * 4 + 3] * f;
         L.size[i] = L.s0[i] * (1 + u * L.grow[i]);
@@ -139,14 +141,17 @@ window.CineKit = (() => {
     sGeo.setAttribute('aC', new THREE.InstancedBufferAttribute(sC, 4).setUsage(THREE.DynamicDrawUsage));
     sGeo.instanceCount = 0;
     const sMat = own(new THREE.ShaderMaterial({
-      vertexShader: `attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; varying vec4 vC; varying vec2 vP;
+      uniforms: { uResY: { value: 720 } },
+      vertexShader: `uniform float uResY; attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; varying vec4 vC; varying vec2 vP;
         void main(){
           vec4 a = viewMatrix * vec4(aA.xyz, 1.0), b = viewMatrix * vec4(aB.xyz, 1.0);
           vec2 d = b.xy - a.xy; float L = length(d); d = L > 1e-5 ? d / L : vec2(1.0, 0.0);
           vec2 n = vec2(-d.y, d.x);
           vec4 p = mix(a, b, position.x); float w = mix(aA.w, aB.w, position.x);
-          p.xy += n * position.y * w;
-          vC = aC; vP = position.xy; gl_Position = projectionMatrix * p; }`,
+          // never thinner than about 1.5 px (a hairline twinkles as it crosses pixels): widen it and dim it by the same factor
+          float pxPerUnit = projectionMatrix[1][1] * uResY * 0.5 / max(0.1, -p.z), wMin = 0.75 / pxPerUnit, ww = max(w, wMin);
+          p.xy += n * position.y * ww;
+          vC = aC; vC.a *= w / ww; vP = position.xy; gl_Position = projectionMatrix * p; }`,
       fragmentShader: `varying vec4 vC; varying vec2 vP; void main(){ float a = (1.0 - vP.y * vP.y) * smoothstep(0.0, 0.25, vP.x) * vC.a; gl_FragColor = vec4(vC.rgb * a, 1.0); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
@@ -176,7 +181,7 @@ window.CineKit = (() => {
         if (L.drag) L.v.multiplyScalar(Math.max(0, 1 - L.drag * dt));
         L.v.y -= L.grav * dt;
         L.p.addScaledVector(L.v, dt);
-        const u = 1 - L.life / L.max, f = Math.min(1, u * 6) * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3);
+        const u = 1 - L.life / L.max, f = Math.min(1, (L.max - L.life) / Math.min(0.08, L.max * 0.3)) * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3);
         seg(_a.copy(L.p).addScaledVector(L.v, -L.len), L.p, L.w, L.col, L.a * f, L.w * 0.6);
       }
     }
@@ -375,7 +380,7 @@ window.CineKit = (() => {
         if (!f.m.visible || f.hold) continue;
         f.t += dt; const u = f.t / f.life;
         if (u >= 1) { f.m.visible = false; continue; }
-        f.m.scale.setScalar(f.size * (0.7 + 0.5 * u)); f.m.material.opacity = 1 - u * u;
+        f.m.scale.setScalar(f.size * (0.7 + 0.5 * u)); f.m.material.opacity = Math.min(1, f.t / Math.min(0.06, f.life * 0.3)) * (1 - u * u);
       }
       for (const r of rings) {
         if (!r.m.visible) continue;
@@ -392,6 +397,7 @@ window.CineKit = (() => {
     }
     // called after the special's update, so its seg() and shard() calls this frame are drawn
     function flush() {
+      if (o.renderer) sMat.uniforms.uResY.value = o.renderer.domElement.height;
       sGeo.instanceCount = nS;
       sGeo.attributes.aA.needsUpdate = sGeo.attributes.aB.needsUpdate = sGeo.attributes.aC.needsUpdate = true;
       if (shards) { shards.count = nH; shards.instanceMatrix.needsUpdate = true; if (shards.instanceColor) shards.instanceColor.needsUpdate = true; }
