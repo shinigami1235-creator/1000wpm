@@ -11,10 +11,16 @@
 (() => {
   const RED = '#ff2a3c', HOT = '#ffd0c8', EMBER = '#ff4a12', FIRE = '#ff7a1a', CODE = '#3ee6ff', SHIELD = '#5fe8ff', RING = '#5fd8ff';
   const LAND = 8.55, DET = 10.5, TICKS = [8.7, 9.0, 9.3, 9.6, 9.9, 10.2];
+  // round 9 (Gid on satellite_v2): character beats as in Doom. The times above are the film's story clock; a worried beat
+  // for the squad is inserted at 7.6 s (1.6 s, the story held), so everything after it plays 1.6 s later on screen. After
+  // the blast the squad braces behind its shields and is thrown back; at the end the caster, pleased, and the bots
+  // picking themselves up, dizzy.
+  const HOLD0 = 7.6, HOLD = 1.6, story = R => R < HOLD0 ? R : R < HOLD0 + HOLD ? HOLD0 - 0.001 : R - HOLD, real = s2 => s2 < HOLD0 ? s2 : s2 + HOLD;
+  const FRONT = 13.3, BLOW = [13.5, 13.6, 13.55], GETUP = [17.75, 18.05, 18.35], END = 19.6;
   Cine.register('meteor', {
-    name: 'Satellite Strike', word: 'satellite', power: 2400, len: 15000, score: 'meteor',
+    name: 'Satellite Strike', word: 'satellite', power: 2400, len: END * 1000, score: 'meteor',
     // the beam burns at it six times, then the detonation takes the rest
-    hits: [...TICKS.map(t => ({ at: Math.round(t * 1000), power: 100 })), { at: DET * 1000, power: 1800 }],
+    hits: [...TICKS.map(t => ({ at: Math.round(real(t) * 1000), power: 100 })), { at: Math.round(real(DET) * 1000), power: 1800 }],
     run(ctx, S) {
       const THREE = ctx.THREE, V = THREE.Vector3, kit = S.kit, F = S.F, { k, ease, smooth, easeIn, lerp } = S;
       const H = F.H, B = F.B, C = F.C;
@@ -287,7 +293,7 @@
             vec3 c = smoke + vec3(0.85, 0.1, 0.03) * hot * 0.5 + vec3(1.0, 0.38, 0.06) * hot * folds * 0.8 + vec3(1.0, 0.8, 0.45) * pow(hot * folds, 3.0) * 0.6;
             float edge = pow(abs(dot(vNv, vV)), 0.65);
             gl_FragColor = vec4(c * (0.2 + 0.8 * edge), 1.0); }`, fog: false }));
-      const CLOUD = S.at(B, -H * 0.45, 0, 0).setY(0);
+      const CLOUD = new V(B.x, 0, B.z);   // (round 9: at the boss itself, measured from its model on the first frame)
       const cloud = new THREE.Group(); cloud.position.copy(CLOUD); cloud.visible = false; root.add(cloud);
       let seedC = 3; const rc = () => ((seedC = (seedC * 16807) % 2147483647) / 2147483647);
       const PUFF = { stem: 16, cap: 30, ring: 16, dust: 20 }, NP = PUFF.stem + PUFF.cap + PUFF.ring + PUFF.dust;
@@ -363,7 +369,7 @@
           push(Math.cos(th) * Math.sin(ph) * rr * 1.08, capY + Math.cos(ph) * capR * 0.72, Math.sin(th) * Math.sin(ph) * rr * 1.08, capR * (0.4 + 0.2 * q.c) * q.s, 0.1 + 0.9 * Math.max(0, -Math.cos(ph) + 0.25)); }
         for (let i = 0; i < 30; i++) { const q = spr[n], th = i / 30 * Math.PI * 2 + t * 0.22, roll = t * 2 + i;
           push(Math.cos(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capY - capR * 0.42 + Math.sin(roll) * capR * 0.1, Math.sin(th) * capR * (0.86 + 0.08 * Math.cos(roll)), capR * 0.36 * q.s, 0.85); }
-        const dr = H * (0.25 + 0.6 * e2);
+        const dr = H * (0.25 + 0.25 * e2);   // (round 9: the cloud is at the boss now, so the ring stops short of the squad)
         for (let i = 0; i < 36; i++) { const q = spr[n]; push(Math.cos(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.04 + 0.06 * q.c), Math.sin(q.a) * dr * (0.6 + 0.4 * q.b), H * (0.11 + 0.06 * q.c) * (1 + 0.5 * e2), 0.5 * (1 - e2 * 0.6)); }
         // back to front
         const cp = camPos;
@@ -396,7 +402,7 @@
           put(Math.cos(th) * Math.sin(ph) * capR * 0.8, capY + Math.cos(ph) * capR * 0.55, Math.sin(th) * Math.sin(ph) * capR * 0.8, capR * (0.38 + 0.18 * q.c)); }
         for (let i = 0; i < PUFF.ring; i++) { const q = pr[n], th = i / PUFF.ring * Math.PI * 2 + t * 0.25, roll = t * 2.2 + i * 0.9;
           put(Math.cos(th) * capR * (0.82 + 0.08 * Math.cos(roll)), capY - capR * 0.4 + Math.sin(roll) * capR * 0.1, Math.sin(th) * capR * (0.82 + 0.08 * Math.cos(roll)), capR * 0.27 * q.s); }
-        const dr = H * (0.25 + 1.2 * e2), dh = 1 - 0.5 * e;
+        const dr = H * (0.25 + 0.3 * e2), dh = 1 - 0.5 * e;
         for (let i = 0; i < PUFF.dust; i++) { const q = pr[n], th = q.a;
           put(Math.cos(th) * dr * (0.7 + 0.3 * q.b), H * 0.05 * q.c, Math.sin(th) * dr * (0.7 + 0.3 * q.b), H * (0.09 + 0.06 * q.c) * (1 + 1.2 * e2) * dh); }
         puffs.instanceMatrix.needsUpdate = true;
@@ -419,16 +425,21 @@
         extensions: { derivatives: true }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
       dome.renderOrder = 12; dome.visible = false; root.add(dome);
       // ---------- who's who: the caster and the two or three bots of its squad nearest it ----------
-      const IMPACT = new V(B.x, 0, B.z);
+      const IMPACT = new V(B.x, 0, B.z), HIT = new V(B.x, F.core.y + H * 0.3, B.z), hitNow = new V(); let measured = false;
       const caster = ctx.caster, cg = caster && caster.group, cbot = S.botOf(caster);
       if (cg) S.hold(cg);
-      const allies = (ctx.allies || []).filter(a => a.slot !== (caster && caster.slot)).map(a => ({ a, d: a.pos(new V()).distanceTo(realC) })).sort((x, y) => x.d - y.d).slice(0, 3).map(x => x.a);
+      const cgS = cg ? cg.scale.clone() : null;
+      const allies = (ctx.allies || []).filter(a => a.slot !== (caster && caster.slot) && a.group && S.botOf(a)).map(a => ({ a, d: a.pos(new V()).distanceTo(realC) })).sort((x, y) => x.d - y.d).slice(0, 3).map(x => x.a);
       allies.forEach(a => { if (a.group) S.hold(a.group); });
       const boss = ctx.boss, bg = boss && boss.group, bones = boss && boss.bones;
       if (bg) S.hold(bg);
       const bossP = new V().copy(B), bossR = bg ? bg.rotation.clone() : null;
       const yaw0 = bossR ? bossR.y - yawDir : 0;
       const liftC = S.lift(cg), liftA = allies.map(a => S.lift(a.group));
+      const bodyC = allies.map(a => { const g = a.group, b3 = new THREE.Box3(), bb = new THREE.Box3(); g.updateMatrixWorld(true);
+        g.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b3.union(bb); } });
+        return { local: g.worldToLocal(b3.isEmpty() ? g.position.clone() : b3.getCenter(new V())) }; });
+      const tq = new V(), awayOf = (i, out) => { out.copy(AM[Math.max(0, i)]).sub(IMPACT).setY(0).normalize(); out.x *= 0.4; return out.normalize(); };   // thrown back, not out to the sides
       S.stageSet([root, cg, bg, ...allies.map(a => a.group)]);
       if (ctx.scene.fog && ctx.scene.fog.isFog) { ctx.scene.fog.near = 80; ctx.scene.fog.far = 220; }
       // a dark digital city round the far edge of the set: blocks with small lit windows, the grid running out to them
@@ -478,37 +489,44 @@
       // ---------- shots ----------
       const muzzle = new V(), hotNow = new V(), cloudTop = new V();
       S.cam.shots([
-        // the caster calls it: low and close in front of it, looking up past it at the sky; the boss far behind
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, cy - 0.1, 2.4 - u * 0.15); o.look.set(0, cy + 0.3 + 0.7 * ease(k(u, 0.45, 1)), -0.3 * ease(k(u, 0.45, 1))); o.fov = 44; } },
-        // out to the world: off the raid's point, pulling back as the globe turns under us
-        // (round 8: an even pull-back, as a ratio of the distance; it started at its fastest and the globe's grid and dots strobed)
+        // 0 the caster calls it: low and close in front of it, looking up past it at the sky; the boss far behind
+        // (round 9, Gid: "a flicker at the start for the boss side": the camera whipped up from 0.7 s and every neon strip on
+        // the boss and lit window behind it crawled from pixel to pixel; it now holds still, framed between the two looks)
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, cy - 0.1, 2.3); o.look.set(0, cy + 0.6, -0.15); o.fov = 44; } },
+        // 1 out to the world: off the raid's point, pulling back as the globe turns under us
         { at: 1.5, len: 1.5, cut: 1, pose: (u, t, o) => { const e = smooth(u), d = (RG + 16) * Math.pow((RG + 80) / (RG + 16), e); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d).addScaledVector(SIDE_S, 10 * e); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - e)); o.fov = 44; } },
-        // the satellite swings into position over the raid's point, the world huge below it
+        // 2 the satellite swings into position over the raid's point, the world huge below it
         { at: 3.0, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(HOT_DIR, 15 - u).addScaledVector(SIDE_S, -11 + 3 * u).addScaledVector(TZ, 8); /* round 8: off the satellite's path; it flew through the camera at 3.0 */ o.look.copy(sat.position).lerp(SAT, 0.5).lerp(P_HOT, 0.25); o.fov = 46; } },
-        // the charge: side-on to the barrel, all six rings in frame, lighting one after another
+        // 3 the charge: side-on to the barrel, all six rings in frame, lighting one after another
         { at: 5.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(AX, 6.5 + 1.2 * u).addScaledVector(PERP, 11 - 1.5 * u).addScaledVector(TZ, 2.5); o.look.copy(SAT).addScaledVector(AX, 7.5 + 0.8 * u); o.fov = 42; } },
-        // the set: a thin red line from the sky onto the boss; the squad looks up at it, the caster doesn't mind
+        // 4 the set: a thin red line from the sky onto the boss; the squad looks up at it, the caster doesn't mind
         { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.12, H * 0.35 + u); o.look.set(0, H * 0.8, -D * 0.6); o.fov = 58; } },
-        // it fires: side-on in orbit, the whole beam from the muzzle down to the world
-        { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(MID).addScaledVector(PERP, 27).addScaledVector(HOT_DIR, 3).addScaledVector(AX, -6); o.look.copy(MID); o.fov = 50; } },
-        // it comes down through the sky onto the boss: wide and low
-        { at: 8.4, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.85, H * 0.1, H * 0.25 + u); o.look.set(0, H * 0.5, -D * 0.8); o.fov = 58; } },
-        // the squad in their shields, from behind, the beam beyond them
-        { at: 9.2, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.set(-2.2, cy + 0.9, 9.0 - u * 0.5); o.look.set(-2.2, cy + 3.0, -8); o.fov = 54; } },
-        // the boss pinned under it, close and low
-        { at: 9.8, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.8, H * 0.12, -D + H * 0.9); o.look.set(0, H * 0.5, -D); o.fov = 48; } },
-        // the beam cuts and it goes up: the cloud rises behind the boss, wide
-        // the energy dome: it swells from the impact, swallows the boss and then the camera, filling the screen
-        { at: 10.5, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.16, -D + H * 0.75 - u * 0.4); o.look.set(0, H * 0.42, -D); o.fov = 54; } },
-        // then the zoom out as the cloud comes up through it
-        { at: 11.35, len: 1.95, cut: 1, pose: (u, t, o) => { const e = ease(u); o.pos.set(-H * (0.95 + 1.3 * e), H * (0.16 + 0.22 * e), -D + H * (0.75 + 0.9 * e)); o.look.set(0, H * (0.45 + 0.65 * e), -D * 0.95); o.fov = 54 + 4 * u; } },
-        // the caster in front, content; the cloud behind it
-        { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, 1.6, 2.6 + 0.25 * u); o.look.set(0.5, 6.5, -6); o.fov = 60; } },
+        // 5 (new) the squad: they look at each other, then at us, worried; the caster in front of them, smug
+        { at: 7.6, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.set(-1.4, cy + 0.45, 8.6 - 0.5 * u); o.look.set(-1.6, cy + 0.35, 0); o.fov = 50; } },
+        // 6 it fires: side-on in orbit, the whole beam from the muzzle down to the world
+        { at: 9.2, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(MID).addScaledVector(PERP, 27).addScaledVector(HOT_DIR, 3).addScaledVector(AX, -6); o.look.copy(MID); o.fov = 50; } },
+        // 7 it comes down through the sky onto the boss: wide and low
+        { at: 10.0, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.85, H * 0.1, H * 0.25 + u); o.look.set(0, H * 0.55, -D * 0.8); o.fov = 58; } },
+        // 8 the squad in their shields, from behind, the beam on the boss beyond them
+        { at: 10.8, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.set(-2.2, cy + 0.9, 9.0 - u * 0.5); o.look.set(-2.2, cy + 3.0, -8); o.fov = 54; } },
+        // 9 the boss pinned under it, close and low
+        { at: 11.4, len: 0.7, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.8, H * 0.12, -D + H * 0.9); o.look.set(0, H * 0.5, -D); o.fov = 48; } },
+        // 10 the beam cuts and it goes up on the boss: the energy dome swells from it, swallows the boss and the camera
+        { at: 12.1, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.16, -D + H * 0.75 - u * 0.4); o.look.set(0, H * 0.42, -D); o.fov = 54; } },
+        // 11 (new) the blast reaches the squad: they plant themselves behind their shields, hold, and are thrown back
+        { at: 12.95, len: 1.35, cut: 1, pose: (u, t, o) => { o.pos.set(-5.0, cy + 3.6, 16.5 + 0.8 * u); o.look.set(-1.2, cy + 0.6, 1.0 + 3.0 * smooth(k(u, 0.4, 1))); o.fov = 56; } },
+        // 12 the cloud over the boss: the zoom out as it comes up
+        { at: 14.3, len: 1.7, cut: 1, pose: (u, t, o) => { const e = smooth(u); o.pos.set(-H * (1.6 + 0.65 * e), H * (0.2 + 0.18 * e), -D + H * (1.1 + 0.55 * e)); o.look.set(0, H * (0.75 + 0.35 * e), -D * 0.95); o.fov = 56 + 2 * u; } },
+        // 13 the caster in front, pleased; the cloud behind it
+        { at: 16.0, len: 1.4, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, 1.6, 2.6 + 0.25 * u); o.look.set(0.5, 6.5, -6); o.fov = 60; } },
+        // 14 (new) the reverse: the caster in front, still pleased; behind it the bots pick themselves up, dizzy, and dust off
+        { at: 17.4, len: END - 17.4, cut: 1, pose: (u, t, o) => { o.pos.set(3.2, cy + 1.9, -3.2 - 0.3 * u); o.look.set(-2.4, cy + 0.9, 8); o.fov = 46; } },
       ]);
 
       const arcs = Array.from({ length: 4 }, () => ({ t: -9, a: new V(), b: new V(), c: new V() })); let arcAt = -9, arcI = 0;
+      const sqP = [new V(), new V(), new V()], brokeAt = [0, 0]; let frontAt = 0;
       let lastRing = -1, landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
-      function update(t, dt) {
+      function update(t, dt, R) {
         const shot = S.cam.index();
         globeU.uT.value = t; craterU.uT.value = t; cloudU.uT.value = t;
         // ---------- orbit ----------
@@ -584,26 +602,27 @@
         // the targeting line: thin and red, straight down onto the boss
         if (t > 6.6 && t < 8.4 && !inSpace) { const a = (0.5 + 0.5 * Math.sin(t * 12)) * smooth(k(t, 6.6, 6.8)); v1.copy(F.core).setY(F.core.y + 120); const lin = smooth(k(t, 6.6, 6.8)); kit.seg(v1, F.core, 0.3, RED, (0.6 + 0.4 * a) * lin); kit.seg(v1, F.core, 0.08, HOT, 0.95 * lin); }
         // the beam in the sky: from far overhead, the front reaching the ground at LAND
-        const top = v3.copy(IMPACT).setY(320);
-        v2.copy(IMPACT).setY(320 * (1 - easeIn(k(t, 8.4, LAND))));
+        hitNow.copy(HIT); hitNow.y -= 1.6 * ease(k(t, LAND, LAND + 0.3)) * (1 - k(t, DET, DET + 0.4));
+        const top = v3.copy(hitNow).setY(320);
+        v2.copy(hitNow).setY(lerp(320, hitNow.y, easeIn(k(t, 8.4, LAND))));
         const rk = t < DET ? 1 : 1 - k(t, DET - 0.02, DET + 0.12);
         setBeam(skyCore, v2, top, H * 0.075 * rk, (inSpace || t < 8.4) ? 0 : burn, t);
         setBeam(skyHalo, v2, top, H * 0.22 * rk, (inSpace || t < 8.4) ? 0 : burn * 0.8, t);
         if (!landed && t >= LAND) {
           landed = true; S.flash(RED, 0.5); S.shake(1.0);
           kit.ring(v1.copy(IMPACT).setY(0.3), F.up, HOT, 0.5, H * 1.6, 0.6, 0.06); kit.ring(v1, F.up, RED, 0.5, H * 2.6, 1.0, 0.1);
-          groundF = kit.flare(v1.copy(IMPACT).setY(1), RED, H * 0.5, 1, 0.8); groundF.hold = true;
+          groundF = kit.flare(v1.copy(hitNow), RED, H * 0.4, 1, 0.8); groundF.hold = true;
         }
-        if (groundF) { groundF.m.visible = burn > 0.02; groundF.m.scale.setScalar(H * (0.45 + 0.08 * Math.sin(t * 9))); groundF.m.material.opacity = 0.7 * burn; }
+        if (groundF) { groundF.m.position.copy(hitNow); groundF.m.visible = burn > 0.02; groundF.m.scale.setScalar(H * (0.45 + 0.08 * Math.sin(t * 9))); groundF.m.material.opacity = 0.7 * burn; }
         craterU.uK.value = k(t, LAND, LAND + 0.4) * (1 - 0.6 * k(t, 12, 15));
         // the landing: a shock ring runs out along the floor every 0.3 s, sparks spray low, smoke starts to rise round the base
         if (burn > 0.1 && Math.floor(t / 0.3) !== lastRing) { lastRing = Math.floor(t / 0.3); kit.ring(v1.copy(IMPACT).setY(0.15), F.up, RED, 0.8, H * (1.3 + 0.3 * Math.random()), 0.5, 0.05, 0.08); }
         if (burn > 0.1 && dt > 0) {
-          for (let i = 0; i < 10; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.4 + 0.5; kit.line(v1.copy(IMPACT).setY(0.4), v2.multiplyScalar(14 + Math.random() * 22), Math.random() < 0.5 ? HOT : '#ffb070', 0.06, 0.05, 0.6, { a: 0.95, grav: 22 }); }
+          for (let i = 0; i < 10; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.4 + 0.5; kit.line(v1.copy(hitNow), v2.multiplyScalar(10 + Math.random() * 16), Math.random() < 0.5 ? HOT : '#ffb070', 0.06, 0.05, 0.7, { a: 0.95, grav: 22 }); }
           for (let i = 0; i < 8; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.35 + 0.05; kit.line(v1.copy(IMPACT).setY(0.3), v2.multiplyScalar(18 + Math.random() * 18), Math.random() < 0.5 ? HOT : '#ff7a4a', 0.07, 0.05, 0.4, { a: 0.95, grav: 10 }); }
           for (let i = 0; i < 2; i++) { const a2 = Math.random() * 6.28, rr = H * (0.3 + Math.random() * 0.6); v1.set(IMPACT.x + Math.cos(a2) * rr, 0.6, IMPACT.z + Math.sin(a2) * rr); kit.spawn('dust', v1, v2.set(2.5 + Math.random() * 2, 0.8 + Math.random(), 0.8), '#241a1c', 2.5 + Math.random() * 2.5, 3.4, { drag: 0.2, grow: 2.4, a: 0.42 }); }
           for (let i = 0; i < 2; i++) { const a2 = Math.random() * 6.28, rr = H * (0.25 + Math.random() * 0.35); v1.set(IMPACT.x + Math.cos(a2) * rr, 0.4, IMPACT.z + Math.sin(a2) * rr); kit.spawn('dust', v1, v2.set((Math.random() - 0.5) * 1.5, 2.5 + Math.random() * 2, (Math.random() - 0.5) * 1.5), Math.random() < 0.5 ? '#1e1416' : '#2c1c1c', 1.6 + Math.random() * 1.6, 2.6, { drag: 0.4, grow: 2.2, a: 0.5 }); }
-          for (let i = 0; i < 6; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.3 + 0.3; kit.line(v1.copy(IMPACT).setY(0.5), v2.multiplyScalar(14 + Math.random() * 16), Math.random() < 0.4 ? HOT : RED, 0.08, 0.06, 0.45, { a: 0.9, grav: 14 }); }
+          for (let i = 0; i < 6; i++) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 1.3 + 0.3; kit.line(v1.copy(hitNow), v2.multiplyScalar(10 + Math.random() * 12), Math.random() < 0.4 ? HOT : RED, 0.08, 0.06, 0.55, { a: 0.9, grav: 14 }); }
           if (Math.random() < 0.5) { v2.randomDirection(); v2.y = Math.abs(v2.y) * 0.3; kit.spawn('dust', v1.copy(IMPACT).setY(0.6), v2.multiplyScalar(7), '#2a1416', 1.5 + Math.random() * 1.5, 1.6, { drag: 1.2, grow: 2, a: 0.5 }); }
         }
         while (ti < TICKS.length && t >= TICKS[ti]) { ti++; S.shake(0.35); }
@@ -637,40 +656,91 @@
 
         // ---------- the caster: on its mark, calls it down, faces us when the camera is on it ----------
         if (cg) {
-          cg.position.copy(C); cg.position.y += Math.sin(t * 1.4) * 0.05 - liftC;
-          if (caster.place) caster.place(cg.position);
-          if (shot === 0 || shot === 11) { S.face(cg, camPos); cg.rotation.x = shot === 0 ? -0.35 * k(t, 0.3, 1.0) : 0; }
+          cg.position.copy(C); cg.position.y += Math.sin(R * 1.4) * 0.05 - liftC;
+          // facing us in its own shots; unbothered by the blast that throws the others; pleased at the end (as in Doom)
+          const toUs = R < 1.5 || (R >= HOLD0 && R < HOLD0 + HOLD) || R >= 16.0, pr = ease(k(R, 16.1, 16.6));
+          if (toUs) { S.face(cg, camPos); cg.rotation.x = R < 1.5 ? -0.35 * k(R, 0.3, 1.0) : -0.12 * pr; }
           else S.face(cg, F.core);
-          if (cbot) S.faceOf(cbot, shot === 11 ? 'content' : 'smug');
+          cg.position.y += 0.3 * pr + Math.sin(R * 2.2) * 0.05 * pr; if (cgS) cg.scale.copy(cgS).multiplyScalar(1 + 0.07 * pr);
+          if (caster.place) caster.place(cg.position);
+          if (cbot) S.faceOf(cbot, R >= 16.0 ? 'content' : 'smug');
           if (!called && t > 0.5) {
             called = true;
             v1.copy(C).setY(0.08); kit.ring(v1, F.up, RED, 0.3, 2.6, 1.0, 0.12); kit.ring(v1, F.up, CODE, 0.2, 1.6, 0.7, 0.2);
-            for (let i = 0; i < 30; i++) kit.spawn('glow', S.at(C, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0.1, v2), v3.set(0, 1.5 + Math.random() * 2.5, 0), Math.random() < 0.5 ? RED : CODE, 0.15, 1.4, { glyph: i % 3, drag: 0.3, fadeIn: 0.2 });
+            for (let i = 0; i < 18; i++) kit.spawn('glow', S.at(C, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0.1, v2), v3.set(0, 0.8 + Math.random() * 1.0, 0), Math.random() < 0.5 ? RED : CODE, 0.14, 1.6, { glyph: 1 + (i % 2), drag: 0.2, fadeIn: 0.3, a: 0.85 });
           }
           // a thread of light from the caster straight up: the order going out to orbit
           if (t > 0.5 && t < 1.5) { S.at(C, 0, 0, 0.4, v1); v2.copy(v1).setY(v1.y + 40 * ease(k(t, 0.5, 1.0))); kit.seg(v1, v2, 0.1, CODE, 1 - k(t, 1.1, 1.5)); kit.seg(v1, v2, 0.035, HOT, 1.2 * (1 - k(t, 1.1, 1.5))); }
         }
-        // ---------- the squad: on their marks, look up at the line, shields up as it lands, braced ----------
+        // ---------- the squad: on their marks, look up at the line, worried at us, shields up as it lands, braced against
+        // the blast and thrown back (shields and all), then up again, dizzy ----------
         const hud = k(t, 6.7, 7.5);
         allies.forEach((a, i) => {
-          if (i > 2) return;
+          if (i > 2 || !a.group) return;
+          const g = a.group, bl = BLOW[i], gu = GETUP[i];
+          // its mark (the body's centre), crouched under the shield once it is up
           v3.copy(AM[i]); v3.y -= 0.25 * k(t, LAND, LAND + 0.3);
           v3.lerp(v1.copy(DOMES[DOME_OF[i]]).setY(v3.y), 0.25 * ease(hud));
-          if (t > DET) v3.z += 0.5 * Math.sin(k(t, DET, DET + 0.8) * Math.PI);
-          // they step out of the way of the last shot (the caster in front of the cloud)
-          v3.x += Math.sign(AM[i].x) * 3.0 * ease(k(t, 12.9, 13.3));
-          v3.y += Math.sin(t * 15 + i) * 0.03 * burn;
-          v3.y -= liftA[i]; a.place(v3);
-          const b = S.botOf(a);
-          if (b) S.faceOf(b, t < 6.7 ? 'confused' : 'scared');
-          if (a.group) { a.group.position.copy(v3); S.face(a.group, F.core); a.group.rotation.x = t < LAND ? -0.3 * hud : 0.15 * k(t, LAND, LAND + 0.3); }
+          v3.y += Math.sin(R * 15 + i) * 0.03 * burn;
+          let face = t < 6.7 ? 'confused' : 'scared', rx = 0, rz = 0, look = F.core, turn = 1;
+          if (R >= HOLD0 && R < HOLD0 + HOLD) {
+            // at each other, then a snap round to look straight at us (as in Doom), a small tremble
+            face = 'worried';
+            if (R < 8.4) look = i === 0 ? AM[1] : AM[0]; else { look = v1.set(camPos.x, cy, camPos.z); turn = ease(k(R, 8.4, 8.62)); }
+            rz = Math.sin(R * 9 + i) * 0.04 * k(R, 8.6, 8.8); rx = R > 8.6 ? -0.12 : 0;
+          } else if (R < 12.95) rx = t < LAND ? -0.3 * hud : 0.15 * k(t, LAND, LAND + 0.3);
+          else if (R < bl) {
+            // braced: down low, leaning into it; the front shoves them back a step
+            v3.y -= 0.3 * ease(k(R, 12.95, 13.15)); rx = 0.32 * ease(k(R, 12.95, 13.15)); rz = Math.sin(R * 14 + i) * 0.03;
+            awayOf(i, v2); v3.addScaledVector(v2, 0.5 * ease(k(R, FRONT, FRONT + 0.2)));
+          }
+          let land = 0;
+          if (R >= bl) {
+            // thrown: up and back away from the blast in an arc, flipping over once, then down on its side
+            awayOf(i, v2); const u = k(R, bl, bl + 0.8), dist = 6.5 + 1.6 * i;
+            v3.addScaledVector(v2, 0.5 + dist * ease(u)); v3.y = lerp(v3.y, 0.95, smooth(u)) + Math.sin(u * Math.PI) * 2.6;
+            rx = -u * Math.PI * 1.9; face = 'scared'; if (i === 2) v3.x -= 2.5 * ease(u);   // apart from bot 0, so both read in the last shot
+            if (R >= bl + 0.8) { const L = R - bl - 0.8; land = 1; rx = 0; rz = (i % 2 ? 1 : -1) * 1.35; v3.y += Math.abs(Math.sin(L * 7)) * 0.45 * Math.exp(-L * 4); face = ['dizzyX', 'dizzySpiral', 'dizzyMix'][i]; }
+            if (R >= gu) {
+              // up again: righted over 0.6 s, a wobble, then a shake to dust itself off
+              const ug = ease(k(R, gu, gu + 0.6)), w = R - gu;
+              rz *= 1 - ug; v3.y = lerp(v3.y, cy, ug);
+              rz += Math.sin(w * 5) * 0.12 * Math.exp(-w * 0.8) * ug;
+              look = v1.set(camPos.x, cy, camPos.z); turn = ug;
+              const dk = k(R, gu + 0.8, gu + 0.9) * (1 - k(R, gu + 1.3, gu + 1.4));
+              if (dk > 0 && dt > 0 && Math.random() < 0.6) { tq.copy(v3).add(v2.randomDirection().multiplyScalar(0.7)); v2.set(0, -0.6, 0).addScaledVector(v4.randomDirection(), 0.8); kit.spawn('dust', tq, v2, '#4a3a34', 0.35 + Math.random() * 0.3, 0.9, { a: 0.5, fadeIn: 0.15, grav: 1.2 }); }
+            }
+          }
+          S.face(g, look, turn);
+          g.rotation.x = rx; g.rotation.z = rz;
+          if (R >= gu + 0.8) g.rotation.y += Math.sin((R - gu) * 15) * 0.12 * k(R, gu + 0.8, gu + 0.9) * (1 - k(R, gu + 1.3, gu + 1.4));
+          // little stars circling its head while it is dizzy
+          if (land && dt > 0) for (let j = 0; j < 3; j++) { const sa = R * 4 + j * 2.09 + i; v4.copy(v3).add(v2.set(Math.cos(sa) * 0.9, 1.25 + 0.1 * Math.sin(sa * 2), Math.sin(sa) * 0.9)); kit.spawn('glow', v4, v2.set(0, 0, 0), j % 2 ? '#ffe27a' : '#fff3b0', 0.22, 0.05, { glyph: 13, a: 0.95 }); }
+          // put it so that its body's centre is at v3, whatever its rotation (as in Doom)
+          g.updateMatrix(); v4.copy(bodyC[i].local).applyQuaternion(g.quaternion).multiply(g.scale);
+          g.position.copy(v3).sub(v4); a.place(g.position);
+          const b = S.botOf(a); if (b) S.faceOf(b, face);
+          sqP[i].copy(v3);
         });
-        if (!shieldsUp && t > LAND) { shieldsUp = true; DOMES.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15)); }
+        if (!shieldsUp && t > LAND) { shieldsUp = true; DOMES.forEach(c => kit.ring(v1.copy(c).setY(0.1), F.up, SHIELD, 0.5, 4, 0.6, 0.15, 0.08)); }
         DOMES.forEach((c, j) => {
-          const up = smooth(k(t, LAND + j * 0.1, LAND + 0.3 + j * 0.1)) * (1 - k(t, 12.6, 13.2));
-          const hit = (t > DET ? Math.max(0, 1 - (t - DET) / 0.7) : 0) + burn * 0.25;
-          kit.dome(j, v1.copy(c).setY(0.05), DOME_R[j], SHIELD, up * (0.8 + 0.2 * Math.sin(t * 5 + j)) * (1 - 0.2 * hit), hit);
+          // the shield holds the front (a hard flash as it hits), then goes with its bots and breaks up
+          const bl = Math.min(...allies.slice(0, 3).map((x, i) => DOME_OF[i] === j ? BLOW[i] : 99));
+          const up = smooth(k(t, LAND + j * 0.1, LAND + 0.3 + j * 0.1)) * (bl < 99 ? 1 - smooth(k(R, bl + 0.1, bl + 0.4)) : 1 - k(R, 13.5, 13.9));
+          const hit = (t > DET ? Math.max(0, 1 - (t - DET) / 0.7) : 0) + burn * 0.25 + 0.9 * Math.sin(k(R, FRONT, FRONT + 0.35) * Math.PI);
+          v1.copy(c).setY(0.05); if (bl < 99 && R > bl) { awayOf(DOME_OF.indexOf(j), v2); v1.addScaledVector(v2, 3 * ease(k(R, bl, bl + 0.4))); }
+          kit.dome(j, v1, DOME_R[j] * (1 + 0.15 * k(R, bl + 0.1, bl + 0.4)), SHIELD, up * (0.8 + 0.2 * Math.sin(t * 5 + j)) * (1 - 0.2 * Math.min(1, hit)), Math.min(1, hit));
+          if (bl < 99 && !brokeAt[j] && R >= bl + 0.1) { brokeAt[j] = 1; kit.ring(v1.setY(1.2), null, SHIELD, DOME_R[j] * 0.8, DOME_R[j] * 1.8, 0.4, 0.06, 0.06); for (let q = 0; q < 24; q++) kit.spawn('glow', v4.copy(v1).add(v2.randomDirection().multiplyScalar(DOME_R[j] * 0.8)).setY(0.5 + Math.random() * DOME_R[j] * 0.7), v2.multiplyScalar(2), SHIELD, 0.12, 0.6, { drag: 1.5, fadeIn: 0.06 }); }
         });
+        // the blast front: a ring of fire and dust running out along the floor past the squad
+        if (R >= 12.95 && !frontAt) { frontAt = 1; kit.ring(v1.copy(IMPACT).setY(0.2), F.up, FIRE, 2, 34, 1.0, 0.07, 0.08); kit.ring(v1, F.up, HOT, 2, 30, 0.9, 0.04, 0.08); }
+        if (R >= 12.95 && R < 13.9 && dt > 0) {
+          const rr = 2 + 32 * (1 - Math.pow(1 - k(R, 12.95, 13.95), 3));
+          for (let q = 0; q < 4; q++) { const ang = Math.PI / 2 + (Math.random() - 0.5) * 1.6; v1.set(IMPACT.x + Math.cos(ang) * rr, 0.4 + Math.random() * 1.6, IMPACT.z + Math.sin(ang) * rr); v2.set(Math.cos(ang), 0.15, Math.sin(ang)).multiplyScalar(9 + Math.random() * 6);
+            if (q % 2) kit.spawn('dust', v1, v2, Math.random() < 0.5 ? '#3a2418' : '#4a2c1a', 1.2 + Math.random() * 1.4, 1.1, { drag: 1.2, grow: 1.6, a: 0.55, fadeIn: 0.12 });
+            else kit.line(v1, v2.multiplyScalar(1.6), Math.random() < 0.4 ? HOT : FIRE, 0.12, 0.05, 0.5, { a: 0.7, fadeIn: 0.1 }); }
+          if (R > FRONT && R < FRONT + 0.4) S.shake(0.9);
+        }
         // ---------- the boss: on its mark, looks up at the line, pinned by the beam, thrown by the blast ----------
         if (bg) {
           const look = k(t, 6.8, 7.5), pin = t >= LAND && t < DET ? 1 : 0, blown = t >= DET ? 1 : 0;
@@ -680,17 +750,19 @@
           if (list.length && boss.pose) boss.pose(list);
           if (bones && bones.head && t < LAND) bones.head.rotation.x -= 0.55 * look;
           bg.position.copy(bossP);
+          if (!measured) { measured = true; const bb = new THREE.Box3().setFromObject(bg), bc = bb.getCenter(new V());
+            if (!bb.isEmpty() && isFinite(bc.x)) { IMPACT.set(bc.x, 0, bc.z); CLOUD.copy(IMPACT); HIT.set(bc.x, bb.max.y * 0.86, bc.z); cloud.position.copy(CLOUD); crater.position.copy(IMPACT).setY(0.06); floorU.uGP.value.set(bc.x, bc.z); } }
           bg.position.y -= 1.6 * ease(k(t, LAND, LAND + 0.3)) * (1 - k(t, DET, DET + 0.4)) + 2.2 * ease(k(t, DET, DET + 0.4)) * (1 - 0.7 * k(t, 11.5, 14));
           bg.position.addScaledVector(F.dir, 2.2 * ease(k(t, DET, DET + 0.5)) * (1 - 0.4 * k(t, 12, 15)));
           if (bossR) { bg.rotation.copy(bossR); bg.rotation.y = yaw0; bg.rotation.x += 0.18 * pin + 0.28 * blown * (1 - 0.5 * k(t, 12, 15)) + Math.sin(t * 16) * 0.025 * pin; }
         }
         S.dip = 0;
-        for (const [c0, dk] of [[3.0, 0.5], [7.6, 0.5], [9.2, 0.4], [13.3, 0.55]]) if (t >= c0 && t < c0 + 0.3) S.dip = Math.max(S.dip, dk * (1 - smooth(k(t, c0, c0 + 0.3))));
+        for (const [c0, dk] of [[1.5, 0.45], [3.0, 0.5], [9.2, 0.5], [10.8, 0.4], [12.95, 0.4], [16.0, 0.55], [17.4, 0.4]]) if (R >= c0 && R < c0 + 0.3) S.dip = Math.max(S.dip, dk * (1 - smooth(k(R, c0, c0 + 0.3))));
         floorU.uC.value.set('#1f8a4c').lerp(S.col.set(t < DET ? '#8a1f2c' : '#8a4a1f'), dark);
         // a pool of light on the floor round the impact: red under the beam, orange after the blast, falling off smoothly
         floorU.uGlow.value.set(t < DET ? '#ff2a20' : '#ff6a18').multiplyScalar(0.45 * burn + (t >= DET ? 0.55 * (1 - k(t, DET, 14)) : 0));
         // the energy dome
-        { const gd = k(t, DET, DET + 1.0), on2 = smooth(k(t, DET, DET + 0.15)) * (1 - k(t, 11.4, 12.1));
+        { const gd = k(t, DET, DET + 1.0), on2 = smooth(k(t, DET, DET + 0.15)) * (1 - smooth(k(t, 11.05, 11.5)));
           dome.visible = on2 > 0.01; dome.position.copy(IMPACT); dome.scale.setScalar(Math.max(0.1, H * (2.3 * (1 - Math.pow(1 - gd, 2.2)) + 0.5 * k(t, 11.4, 12.1))));
           domeU.uK.value = on2; domeU.uT.value = t; }
       }
@@ -741,7 +813,7 @@
           place('dataL', a, Math.max(16, cx - rs * 1.25 - 250), cy2 - 120); place('dataR', a, Math.min(W - 280, cx + rs * 1.25), cy2 + 10);
           if (hudEl && a > 0) { const u2 = hudEl.querySelector('[data-v=up]'), l2 = hudEl.querySelector('[data-v=lk]'); if (u2) u2.textContent = Math.round(60 + 38 * k(t, 1.65, 2.6)); if (l2) l2.textContent = Math.round(100 * k(t, 1.8, 2.9)); } }
       }
-      return { update: (t, dt) => { update(t, dt); hudUpdate(t); }, dispose() { if (hudEl) hudEl.remove(); ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
+      return { update: (R, dt) => { const t = story(R); update(t, dt, R); hudUpdate(t); }, dispose() { if (hudEl) hudEl.remove(); ctx.scene.remove(root); own.forEach(x => x.dispose && x.dispose()); } };
     },
   });
 })();
