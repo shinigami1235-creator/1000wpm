@@ -348,11 +348,13 @@ window.Cine = (() => {
       if (kit) kit.update(T, dt);
       // the boss stands at rest unless the special poses it: a fight frozen mid-swing would leave it lunging into every shot
       if (raw.boss && raw.boss.pose) try { raw.boss.pose([]); } catch (e) {}
+      // the shot camera first: the special reads where the camera is (bots face it, billboards turn to it) and
+      // which shot is on, and the game's own camera moved it since the last frame
+      cam.update(T, dt);
+      cam.apply();
       try { if (special && special.update) special.update(T, dt); } catch (e) { console.error(e); }
       for (const o of offSet) o.visible = false;
       if (kit) kit.flush();
-      cam.update(T, dt);
-      cam.apply();
       if (grade) {
         const U = grade.U;
         // 2.39:1 bars in over 0.4 s at the start and out over the last 0.6 s
