@@ -1013,7 +1013,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       lvSummon: { fov: 42, omega: 3, pose: (c, o) => { o.pos.copy(fin.B0).add(v5.set(4, -0.8, 13)); clearCam(o.pos); o.look.copy(fin.B0).add(v5.set(-2.5, 1.2, -4)); } },
       lvJump: { fov: 44, omega: 4, pose: (c, o) => { o.pos.copy(fin.lie.head).add(v5.set(8, 2.5, 17)); clearCam(o.pos); o.look.copy(fin.lie.head).add(v5.set(0, 3, 0)).lerp(c.bot, 0.6); } },
       lvRun: { fov: 48, omega: 7, pose: (c, o) => { runDir(c, rd); sd.set(-rd.z, 0, rd.x); if (sd.z < 0) sd.negate(); o.pos.copy(c.bot).addScaledVector(rd, 6).addScaledVector(sd, 10).add(v5.set(0, 3.5, 0)); clearCam(o.pos); o.look.copy(c.bot).addScaledVector(rd, -2).add(v5.set(0, -0.8, 0)); } },
-      lvStab: { fov: 40, hand: 0.04, pose: (c, o) => { rd.copy(q[CORE + 1]).sub(q[CORE - 1]).setY(0).normalize(); sd.set(-rd.z, 0, rd.x); if (sd.z < 0) sd.negate(); o.pos.copy(q[CORE]).addScaledVector(sd, 15).addScaledVector(rd, -4).add(v5.set(0, 8.5, 0)); clearCam(o.pos); o.look.copy(c.bot).add(v5.set(0, -0.5, 0)); } },
+      lvStab: { fov: 40, hand: 0.04, pose: (c, o) => { rd.copy(q[CORE + 1]).sub(q[CORE - 1]).setY(0).normalize(); sd.set(-rd.z, 0, rd.x); if (sd.z < 0) sd.negate(); o.pos.copy(c.bot).addScaledVector(sd, 10).addScaledVector(rd, -3).add(v5.set(0, 5.5, 0)); clearCam(o.pos); o.look.copy(c.bot).add(v5.set(0, -1.2, 0)); } },
       lvFlip: { fov: 46, omega: 4, pose: (c, o) => { o.pos.copy(fin.LAND).add(v5.set(-6, 2.8, 17)); o.look.copy(c.bot).lerp(fin.LAND, 0.3).add(v5.set(0, 0.5, 0)); } },
       lvHero: { fov: 44, omega: 2, pose: (c, o) => { const u = c.u || 0; o.pos.copy(fin.LAND).add(v5.set(0, 0.4 + 0.6 * u, 11 - 0.8 * u)); o.look.copy(fin.LAND).add(v5.set(0, 2.6, -9)); } },
     };
