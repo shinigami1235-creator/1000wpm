@@ -321,7 +321,7 @@
         // the charge: side-on to the barrel, all six rings in frame, lighting one after another
         { at: 5.0, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(SAT).addScaledVector(AX, 6.5 + 1.2 * u).addScaledVector(PERP, 11 - 1.5 * u).addScaledVector(TZ, 2.5); o.look.copy(SAT).addScaledVector(AX, 7.5 + 0.8 * u); o.fov = 42; } },
         // the set: a thin red line from the sky onto the boss; the squad looks up at it, the caster doesn't mind
-        { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.6, H * 0.1, -D * 0.3 + u); o.look.lerpVectors(C, F.core, 0.62); o.look.y = H * 0.42; o.fov = 54; } },
+        { at: 6.6, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95, H * 0.12, H * 0.35 + u); o.look.set(0, H * 0.8, -D * 0.6); o.fov = 58; } },
         // it fires: side-on in orbit, the whole beam from the muzzle down to the world
         { at: 7.6, len: 0.8, cut: 1, pose: (u, t, o) => { o.pos.copy(MID).addScaledVector(PERP, 27).addScaledVector(HOT_DIR, 3).addScaledVector(AX, -6); o.look.copy(MID); o.fov = 50; } },
         // it comes down through the sky onto the boss: wide and low
@@ -333,7 +333,7 @@
         // the beam cuts and it goes up: the cloud rises behind the boss, wide
         { at: 10.5, len: 2.8, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.95 - u * 1.5, H * 0.22, H * 0.55); o.look.set(0, H * (0.6 + 0.55 * ease(u)), -D * 0.95); o.fov = 56; } },
         // the caster in front, content; the cloud behind it
-        { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { o.pos.set(1.5, 1.3, 4.2 + 0.3 * u); o.look.set(1.2, 7.6, -5.8); o.fov = 58; } },
+        { at: 13.3, len: 1.7, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, 1.6, 2.6 + 0.25 * u); o.look.set(0.5, 6.5, -6); o.fov = 60; } },
       ]);
 
       let landed = false, det = false, fired = false, called = false, ti = 0, charge = null, groundF = null, shieldsUp = false;
@@ -399,7 +399,7 @@
         }
         if (ctx.scene.background && ctx.scene.background.isColor) ctx.scene.background.lerp(S.col.setRGB(0.012, 0.003, 0.005), 0.08 * dark);
         // the targeting line: thin and red, straight down onto the boss
-        if (t > 6.6 && t < 8.4 && !inSpace) { const a = 0.5 + 0.5 * Math.sin(t * 40); v1.copy(F.core).setY(F.core.y + 120); kit.seg(v1, F.core, 0.14, RED, 0.6 + 0.4 * a); kit.seg(v1, F.core, 0.04, HOT, 0.9); }
+        if (t > 6.6 && t < 8.4 && !inSpace) { const a = 0.5 + 0.5 * Math.sin(t * 40); v1.copy(F.core).setY(F.core.y + 120); kit.seg(v1, F.core, 0.3, RED, 0.6 + 0.4 * a); kit.seg(v1, F.core, 0.08, HOT, 0.95); }
         // the beam in the sky: from far overhead, the front reaching the ground at LAND
         const top = v3.copy(IMPACT).setY(320);
         v2.copy(IMPACT).setY(320 * (1 - easeIn(k(t, 8.4, LAND))));

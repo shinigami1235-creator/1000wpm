@@ -144,7 +144,11 @@
         { at: 12.5, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.95, H * 0.12, H * 0.35); o.look.lerpVectors(CORE, HOLE, 0.35 + 0.25 * u); o.fov = 56; } },
         { at: 14.5, len: 2.0, cut: 1, pose: (u, t, o) => { o.pos.set(H * 0.15, H * 0.7, -D * 0.15); o.look.copy(HOLE).lerp(CORE, 0.1 * (1 - u)); o.fov = 42 - u * 4; } },
         // the collapse and the spit: the boss shoots out of the shrinking hole, the bubbles after it
-        { at: 16.5, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.6, H * 0.4, H * 0.55); o.look.lerpVectors(HOLE, v1.set(0, H * 0.35, -D * 0.6), 0.15 + 0.6 * smooth((u - 0.3) / 0.55)); o.fov = 54; } },
+        { at: 16.5, len: 0.45, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.6, H * 0.4, H * 0.55); o.look.copy(HOLE); o.fov = 50; } },
+        // the spit, close: the boss shoots out of the shrinking hole at us and down, the ring snapping shut behind it
+        { at: 16.95, len: 0.65, cut: 1, pose: (u, t, o) => { o.pos.copy(HOLE).add(v1.set(-H * 0.75, -H * 0.45, H * 0.85)); o.look.lerpVectors(HOLE, CORE, 0.25 + 0.45 * u); o.fov = 52; } },
+        // it lands: wide and low
+        { at: 17.6, len: 0.5, cut: 1, pose: (u, t, o) => { o.pos.set(-H * 0.75, H * 0.12, H * 0.45); o.look.set(0, H * 0.4, -D * 0.8); o.fov = 54; } },
         // the caster in front, content; the bots popping out of their bubbles behind it, the boss reeling
         { at: 18.1, len: 1.9, cut: 1, pose: (u, t, o) => { o.pos.set(1.5, cy + 0.4, 3.8 + 0.3 * u); o.look.set(-0.8, cy + 1.4, -6); o.fov = 52; } },
       ]);
@@ -240,7 +244,7 @@
           if (caster.place) caster.place(cg.position);
           // shot 0 it faces the boss; from 1.0 it turns to us and stays turned (but watches the hole in the wides)
           if (t < 1.0) S.face(cg, BM, 1);
-          else if (shot === 4 || shot === 8 || shot === 9 || shot === 10) S.face(cg, HOLE, 1);
+          else if (shot === 4 || (shot >= 8 && shot <= 12)) S.face(cg, HOLE, 1);
           else S.face(cg, v1.set(camPos.x, cy, camPos.z), t < 1.4 ? ease(k(t, 1.0, 1.4)) : 1);
           if (t < 1.4) { v1.set(camPos.x, C.y, camPos.z).sub(C).setY(0).normalize().multiplyScalar(0.9).add(C); v1.y -= 0.45; if (!glowF) { glowF = kit.flare(v1, RED, 0.2, 1, 1); glowF.hold = true; } glowF.m.position.copy(v1); glowF.m.scale.setScalar(0.15 + 0.55 * ease(k(t, 0, 0.9))); glowF.m.material.opacity = 1 - k(t, 1.0, 1.4); }
           else if (glowF) { glowF.m.visible = false; glowF.hold = false; }
