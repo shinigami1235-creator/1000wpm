@@ -118,7 +118,8 @@
       root.dataset.phase = s.phase;
       root.classList.toggle('enraged', s.enraged);
       root.classList.toggle('fog', s.chaos.fog > 0);
-      root.classList.toggle('finishing', s.status === 'finish');
+      root.classList.toggle('finishing', s.status === 'finish' || s.status === 'stagger');
+      root.classList.toggle('staggered', s.status === 'stagger');
       a('enrage').innerHTML = s.enraged ? '<b>Enraged</b>' : `Enrage in <b>${clock(s.enrageIn)}</b>`;
       // Art
       const ah = s.art.hp / s.art.max;
@@ -204,7 +205,7 @@
         lh = `<span class="sb-echo${tg ? '' : typed ? ' stray' : ''}">${typed ? esc(typed) : ''}<span class="at"></span></span>`;
         nh = B.id === 'hydra' ? '<span class="sb-hint">Type a head\'s word to hit it</span>' : '';
       }
-      if (!s.line && flow) { flow = null; line.dataset.h = ''; }
+      if (!s.line && flow) { flow = null; line.dataset.h = '\u0000'; }
       if (!s.line && line.dataset.h !== lh) { line.innerHTML = lh; line.dataset.h = lh; }
       if (!s.line && next.dataset.h !== nh) { next.innerHTML = nh; next.dataset.h = nh; }
       // labels pinned to the boss in 3D
@@ -300,7 +301,8 @@
         if (d.n > lastPhase) lastPhase = d.n;
       }
       if (n === 'enrage' && !enrageShown) { enrageShown = true; banner('Enraged', 'It attacks faster and hits 50% harder.', 'enrage', 2400); }
-      if (n === 'finish') banner('Finish it', 'Type the phrase before the bar runs out.', 'finish', 1400);
+      // the stagger (29 Nov 2026): a pause to reorient before the finish phrase, in Gid's words
+      if (n === 'stagger') banner("It's weakened!", 'Finish it off!', 'finish stagger', Math.max(1200, d.ms || 1500));
       if (n === 'finishFail') banner('Too slow', 'It healed to 12% HP.', 'enrage', 2000);
       if (n === 'neck' && d.on) banner('Neck open', 'Core words deal triple damage for 5 seconds.', 'phase', 1600);
       if (n === 'hype' && d.full) { const sp = Combat.spell(d.spell); banner('Hype train', `The crowd gave Art ${sp ? sp.word : 'a spell'}. Type it to cast it.`, 'hype', 2400); }
@@ -402,12 +404,33 @@
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>
           ${buttons || ''}
         </div>`;
+      // a win: the scene stays live behind the card, Art's bot in its victory pose on the left, the card on the right of the
+      // part of the frame the stream overlays leave clear (Gid, 29 Nov 2026)
+      const side = !!(r.won && scene.resultShot && scene.resultShot());
+      box.classList.toggle('side', side);
+      // the share of the width on the right the card keeps clear of: the streamer's chat and camera slot, or on the viewer
+      // page Art's camera in the corner of the arena
+      const pip = root.querySelector('.sb-pip'), rw = root.clientWidth || 1;
+      const ins = inset ? inset() : pip && pip.offsetWidth ? (root.getBoundingClientRect().right - pip.getBoundingClientRect().left) / rw : 0;
+      box.style.setProperty('--ins', Math.min(0.4, Math.max(0, ins)).toFixed(3));
       box.hidden = false;
     }
+    // the finisher (29 Nov 2026): the summary waits until it and the celebration have played (18 s at most). Once the
+    // streamer has seen a boss's finisher, a key or a click skips to the celebration
+    const SEEN = 'wpm-sb-fin-seen';
+    const seen = () => store(SEEN) || [];
+    function whenDone(fn, cap = window.__sbFinCap || 30000) {
+      let ran = false;
+      const go = () => { if (ran) return; ran = true; const f = scene.finisher(); if (f && f.over && !f.skipped && !seen().includes(B.id)) store(SEEN, [...seen(), B.id]); skipHint(false); fn(); };
+      const f = scene.finisher();
+      if (f && f.done) { f.done.then(go); setTimeout(go, cap); if (seen().includes(B.id)) skipHint(true); } else setTimeout(go, 1600);
+    }
+    function skipHint(on) { let h = root.querySelector('.sb-skip'); if (on && !h) { h = document.createElement('div'); h.className = 'sb-skip'; h.textContent = 'Any key skips'; root.append(h); } if (h) h.hidden = !on; }
+    function skip() { const f = scene.finisher(); if (!f || f.cel || !seen().includes(B.id)) return false; return scene.skip(); }
     function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
     // the fight moved Art's line on one word: the bonus for the effect it had, if typed clean
     const fxShift = clean => (wfx ? wfx.bonus(wfx.shift(), clean) : 1);
-    return { root, state, event, ready, result, dispose, scene, banner, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    return { root, state, event, ready, result, dispose, scene, banner, whenDone, skip, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -489,9 +512,9 @@
         case 'hype': if (d.full) A.play('hype'); break;
         case 'phase': A.play('phase'); A.bed(boss, d.n); break;
         case 'enrage': A.play('enrage'); A.enrage(); break;
+        case 'stagger': A.play('stagger'); A.duck(0.35, 1.6); break;
         case 'finish': A.play('finish'); break;
         case 'finishFail': A.play('hurt'); A.bed(boss, 3); break;
-        case 'win': A.victory(); break;
         case 'lose': A.defeat(); break;
         case 'miss': A.play('typo'); break;
         case 'go': A.play('count', true); A.bed(boss, 1); break;
@@ -504,7 +527,7 @@
       else lastCount = -1;
     }
     // joining mid-fight starts the bed for the phase in progress
-    function sync(s) { boss = s.boss; if (s.status === 'fight' || s.status === 'finish') { if (s.enraged) A.enrage(); else A.bed(s.boss, s.phase); } }
+    function sync(s) { boss = s.boss; if (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish') { if (s.enraged) A.enrage(); else A.bed(s.boss, s.phase); } }
     return { event, state, sync, play: c };
   }
 
@@ -669,15 +692,16 @@
       setTimeout(() => host && host.end(), 300);
       const res = save(r);
       const gain = res ? `<p class="sb-gain">${UI.coin()}<span><b>+${fmt(res.coins)}</b> coins and <b>+${fmt(res.xp)}</b> XP</span></p>` : '';
-      setTimeout(() => {
+      const show = () => {
         arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`);
         GameGuard.wire(q('arena'), shareText(r));
-      }, r.won ? 2200 : 1600);
+      };
+      if (r.won) arena.whenDone(show); else setTimeout(show, 1600);
     }
     // leaving mid-fight asks first, Esc pauses, and ending shows the result (Gid, 28 Nov 2026)
     GameGuard.start({
       name: 'fight',
-      live: () => !!(fight && ['countdown', 'fight', 'finish'].includes(fight.status) && fight.result().keys > 0),
+      live: () => !!(fight && ['countdown', 'fight', 'stagger', 'finish'].includes(fight.status) && fight.result().keys > 0),
       pause: on => {
         if (on) { if (!holdAt) holdAt = performance.now(); arena.scene.pause(true); return; }
         if (holdAt) { held += performance.now() - holdAt; holdAt = 0; }
@@ -695,14 +719,14 @@
       },
       after: () => { newFight(); if (keys) keys.focus(); },
     });
-    q('arena').addEventListener('click', e => { if (e.target.closest('[data-r="again"]')) { newFight(); if (keys) keys.focus(); } });
+    q('arena').addEventListener('click', e => { if (e.target.closest('[data-r="again"]')) { newFight(); if (keys) keys.focus(); return; } if (fight.status === 'won') arena.skip(); });
 
     // typing
     keys = TT.captureKeys(q('arena'), {
       label: 'Type the words to fight the boss. Press Enter to start.',
-      onChar: ch => { SuperAudio.unlock(); fight.char(ch); },
+      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } fight.char(ch); },
       onBack: whole => fight.back(whole),
-      onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else fight.char(' '); } },
+      onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else if (fight.status === 'won') arena.skip(); else fight.char(' '); } },
     });
     if (matchMedia('(pointer: fine)').matches) keys.focus();
     const forward = e => {
@@ -716,7 +740,7 @@
       keys.el.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
     };
     document.addEventListener('keydown', forward);
-    const exitKey = e => { if (e.key === 'F9' || (e.key === 'Escape' && document.documentElement.classList.contains('sb-streamer') && fight.status !== 'fight' && fight.status !== 'finish')) { streamerMode(!document.documentElement.classList.contains('sb-streamer')); } };
+    const exitKey = e => { if (e.key === 'F9' || (e.key === 'Escape' && document.documentElement.classList.contains('sb-streamer') && fight.status !== 'fight' && fight.status !== 'stagger' && fight.status !== 'finish')) { streamerMode(!document.documentElement.classList.contains('sb-streamer')); } };
     document.addEventListener('keydown', exitKey);
 
     // the loop
@@ -810,6 +834,8 @@
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
       select: (n, ids) => fight.me.debug.select(n, ids), spx: () => spx && spx.sel,
       special: id => { const r = fight.me.debug.special(id); if (r) fight.pickCast(r); return !!r; },
+      // hold(true) stops the fight's clock (like the Esc menu) so a slow screenshot can catch a short moment
+      hold: on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } },
       pause: on => arena.scene.pause(on), slow: k => arena.scene.slow(k), audio: () => SuperAudio.state(), render: (n, a2, s) => SuperAudio.render(n, a2, s), mix: t => SuperAudio.renderMix(t),
       camera: on => camera(on), streamer: on => streamerMode(on), slot: v => { q('slot').value = v; slot(v); },
       showChat: on => chatShow(on), showCam: on => camShow(on), inset: () => inset,
@@ -884,7 +910,7 @@
     const coins = () => { q('coins').textContent = fmt(WPM.coins()); paintShop(); };
     const offCoins = WPM.on('coins', coins);
     function paintShop() {
-      const c = WPM.coins(), live = snap && (snap.status === 'fight' || snap.status === 'finish' || snap.status === 'countdown');
+      const c = WPM.coins(), live = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish' || snap.status === 'countdown');
       el.querySelectorAll('[data-i]').forEach(b => {
         const it = SuperData.item(b.dataset.i), p = SuperData.price(it.id);
         b.disabled = busy || !live || c < p || (it.kind === 'chaos' && !!(snap && snap.chaos.block));
@@ -916,7 +942,7 @@
       boss: B.id, dial: T.id, name: () => WPM.profile().name,
       state: s => {
         snap = s;
-        if (!synced && (s.status === 'fight' || s.status === 'finish')) { synced = true; sound.sync(s); }
+        if (!synced && (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish')) { synced = true; sound.sync(s); }
         if (s.boss !== B.id || s.dial !== T.id) { B = SuperData.boss(s.boss); T = SuperData.dial(s.dial); q('title').textContent = `Art vs ${B.name}, ${T.name}`; }
         arena.state(s); sound.state(s); side.hype(s.hype);
         paintShop();
@@ -932,7 +958,7 @@
         q('title').textContent = `Art vs ${B.name}, ${T.name}`;
       },
       // the simulated stream starts the next fight 12 seconds after one ends
-      end: r => {
+      end: r => arena.whenDone(() => {
         arena.result(r, mode === 'sim' ? '<p class="sb-next">Next fight in 12 seconds</p>' : '');
         if (mode === 'sim') {
           clearTimeout(nextT);
@@ -944,7 +970,7 @@
             watch.restart(B.id, T.id);
           }, 12000);
         }
-      },
+      }, r.won ? (window.__sbFinCap || 30000) : 0),
     });
     const snd = e => SuperAudio.setOn(!!(e.detail && e.detail.on));
     addEventListener('wpm-sound', snd);

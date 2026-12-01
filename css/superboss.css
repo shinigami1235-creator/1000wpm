@@ -144,6 +144,10 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-finish small { font: 400 calc(var(--k) * 2.2cqh)/1 var(--f-label); letter-spacing: .14em; color: var(--gold); }
 .sb-fw { font: 600 calc(var(--k) * 6.4cqh)/1 var(--f-mono); color: #fff; white-space: nowrap; }
 .sb-finish .sb-tbar { height: .8cqh; --hc: var(--gold); }
+/* the finish phrase takes the word line's place in the centre (Gid, 29 Nov 2026: "in the same center part"):
+   the line and the next words step aside while it's up, and during the stagger before it */
+.sb-arena.finishing .sb-line, .sb-arena.finishing .sb-next, .sb-arena.finishing .sb-attacks { display: none; }
+.sb-type.inline .sb-finish { width: 100%; }
 
 /* Art: HP, combo and buffs, bottom left */
 .sb-artbox { position: absolute; z-index: 3; left: var(--edge, 2.6%); bottom: 3.6cqh; width: var(--art-w, 19%); display: grid; gap: .8cqh; padding: 1.2cqh 1.4cqh; background: var(--scrim); pointer-events: none; }
@@ -191,6 +195,8 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-banner span { font: 500 calc(var(--k) * 2.6cqh)/1.3 var(--f-head); color: var(--ink); max-width: 80cqh; }
 .sb-banner.enrage b { color: #ffd6da; text-shadow: 0 0 3cqh rgba(255,77,94,.9); }
 .sb-banner.hype b, .sb-banner.finish b { color: #fff3c4; text-shadow: 0 0 3cqh rgba(242,194,48,.9); }
+.sb-banner.stagger { top: 13cqh; }
+.sb-banner.stagger span { font: 700 calc(var(--k) * 4.4cqh)/1.1 var(--f-head); letter-spacing: .06em; color: var(--gold); text-shadow: 0 0 2cqh rgba(242,194,48,.6); }
 .sb-banner.in { animation: sb-banner 420ms cubic-bezier(.2,1.2,.4,1); }
 @keyframes sb-banner { from { transform: scale(1.25); opacity: 0; } }
 
@@ -209,6 +215,14 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-ready b { font: 700 calc(var(--k) * 4cqh)/1.1 var(--f-head); color: var(--accent); }
 .sb-ready span { font: 400 calc(var(--k) * 2cqh)/1.2 var(--f-head); color: var(--ink-2); }
 .sb-result { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.55); }
+/* a win (29 Nov 2026): the scene stays live, Art's bot on the left in its victory pose (sb-scene.js frames it), the card on
+   the right of the part the chat and camera slot leave clear (--ins, the share of the width they cover) */
+.sb-result.side { justify-items: end; padding-right: calc(var(--ins, 0) * 100cqw + 2.5cqw);
+  background: linear-gradient(90deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.5) 62%, rgba(0,0,0,.5)); }
+.sb-result.side .sb-card { width: min(calc((100cqw - var(--ins, 0) * 100cqw) * 0.5), 86cqh); max-height: 94cqh; overflow: auto; animation: sb-side-in 500ms cubic-bezier(.2,.9,.3,1); }
+.sb-stage .sb-result.side .sb-card { grid-template-columns: minmax(0, 1fr); row-gap: 1.8cqh; padding: 3cqh 3.4cqh 2.6cqh; }
+.sb-stage .sb-result.side .sb-card > * { grid-column: 1 / -1; }
+@keyframes sb-side-in { from { transform: translateX(6cqw); opacity: 0; } }
 .sb-card {
   width: min(92%, 86cqh); display: grid; gap: 2.4cqh; padding: 3.6cqh 4cqh 3cqh; background: #050d09;
   box-shadow: 0 0 0 .22cqh var(--accent), 0 0 6cqh rgba(var(--accent-rgb),.25);
@@ -465,3 +479,38 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 .sb-allies { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .sb-ally { position: absolute; left: 0; top: 0; padding: .45cqh .9cqh; font: 600 calc(var(--k) * 1.8cqh)/1 var(--f-label); letter-spacing: .04em; color: var(--c); white-space: nowrap;
   background: rgba(3, 7, 9, .62); border-left: .3cqh solid var(--c); transition: opacity .15s; will-change: transform; }
+
+/* ---------- the finisher (29 Nov 2026) ----------
+   the HUD steps aside for the cinematic, black bars come in top and bottom; the chat and camera slot stay */
+.sb-arena.fin-on .sb-type, .sb-arena.fin-on .sb-labels, .sb-arena.fin-on .sb-pops, .sb-arena.fin-on .sb-ticker, .sb-arena.fin-on .sb-dps,
+.sb-arena.fin-on .sb-banner, .sb-arena.fin-on .sb-alerts, .sb-arena.fin-on .sb-artbox, .sb-arena.fin-on .sb-top, .sb-arena.fin-on .sb-code, .sb-arena.fin-on .sb-allies { opacity: 0; transition: opacity .35s; }
+/* the stream overlays step aside too, from the finish phrase until the summary card (1 Dec 2026: the chat and the camera
+   box covered the right third of every finisher shot). A transparent or green camera slot stays, since OBS keys it */
+.sb-stage:has(.sb-arena.finishing) > .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]),
+.sb-stage:has(.sb-arena.fin-on):not(:has(.sb-result:not([hidden]))) > .sb-side :is(.sb-hype, .sb-chat, .sb-cam[data-slot="frame"]) { opacity: 0; transition: opacity .35s; }
+.sb-cine { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.sb-cine::before, .sb-cine::after { content: ''; position: absolute; left: 0; right: 0; height: 9cqh; background: #000; transform: scaleY(0); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.sb-cine::before { top: 0; transform-origin: top; }
+.sb-cine::after { bottom: 0; transform-origin: bottom; }
+.sb-arena.fin-on .sb-cine::before, .sb-arena.fin-on .sb-cine::after { transform: scaleY(1); }
+/* the anime cut-in: dark speed lines and a slash of light over a frozen frame darkened for the impact */
+.sb-cutin { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.sb-cutin::before { content: ''; position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(0,0,0,0) 0deg 2.2deg, rgba(0,0,0,.55) 2.6deg 3.1deg, rgba(0,0,0,0) 3.5deg 6deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 24%, #000 46%); mask: radial-gradient(circle at 50% 50%, transparent 24%, #000 46%); }
+/* the slash lies along the cut the scene shows when it gives one (--cx, --cy its point on screen, --ca its angle, --cw its length) */
+.sb-cutin::after { content: ''; position: absolute; left: calc(var(--cx, 50%) - var(--cw, 120%) / 2); width: var(--cw, 120%); top: calc(var(--cy, 48%) - .8cqh); height: 1.6cqh; background: linear-gradient(90deg, transparent, var(--cc, #bff6ff) 20%, #fff 50%, var(--cc, #bff6ff) 80%, transparent); box-shadow: 0 0 1.2cqh var(--cc, #bff6ff); transform: rotate(var(--ca, -24deg)) scaleX(0); transform-origin: 50% 50%; }
+.sb-cutin.on { animation: sb-cutflash .38s ease-out; }
+.sb-cutin.on::after { animation: sb-cutslash .16s .06s cubic-bezier(.3,.9,.3,1) forwards; }
+/* the impact frame (1 Dec 2026, "no white-outs"): the scene drops dark for the freeze, the slash and the glowing cut on top */
+@keyframes sb-cutflash { 0% { background: rgba(0,0,0,.45); } 70% { background: rgba(0,0,0,.35); } 100% { background: rgba(0,0,0,0); } }
+@keyframes sb-cutslash { to { transform: rotate(var(--ca, -24deg)) scaleX(1); } }
+/* the celebration: the boss's name, stamped DEFEATED */
+.sb-defeat { position: absolute; z-index: 6; left: 0; right: 0; top: 66cqh; display: grid; justify-items: center; gap: 1cqh; pointer-events: none; }
+.sb-defeat b { font: 700 calc(var(--k) * 7cqh)/1 var(--f-head); letter-spacing: .1em; color: #fff; text-transform: uppercase; text-shadow: 0 0 3cqh rgba(0,0,0,.9), 0 0 1cqh rgba(0,0,0,.9); }
+.sb-defeat span { font: 700 calc(var(--k) * 8cqh)/1 var(--f-head); letter-spacing: .12em; text-transform: uppercase; color: #ff4d5e; border: .6cqh solid #ff4d5e; padding: .6cqh 3cqh .9cqh; transform: rotate(-5deg); background: rgba(10,0,2,.55); text-shadow: 0 0 2cqh rgba(255,77,94,.6); }
+.sb-defeat.on b { animation: sb-banner 500ms cubic-bezier(.2,1.2,.4,1); }
+.sb-defeat.on span { animation: sb-stamp 420ms .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes sb-stamp { from { transform: rotate(-5deg) scale(2.4); opacity: 0; } 60% { opacity: 1; } }
+.sb-result:not([hidden]) ~ .sb-defeat { display: none; }
+.sb-skip { position: absolute; z-index: 7; right: 3cqh; bottom: 11cqh; font: 500 calc(var(--k) * 2cqh)/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sb-cutin.on, .sb-cutin.on::after, .sb-defeat.on b, .sb-defeat.on span { animation: none; } .sb-cutin::after { transform: rotate(var(--ca, -24deg)); } }
