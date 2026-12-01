@@ -197,7 +197,7 @@ window.SuperCam = (() => {
       // the summary (Gid: "maybe for winstats bot is on the left. summary sheet on the right"): the camera glides on to
       // hold the bot in its victory pose in the middle of the left half of the clear part of the frame, the card on the right
       finResult: { fov: 40, glide: true, omega: 2.2, pose: (c, out) => {
-        const p = c.x || c.bot, k = o.inset ? Math.min(0.4, o.inset()) : 0, d = 11.5;
+        const p = c.x || c.bot, k = o.inset ? Math.min(0.4, o.inset()) : 0, d = 14;
         out.pos.set(p.x, p.y + 0.2, p.z + d); out.look.set(p.x, p.y - 0.15, p.z);
         const xb = 0.5 * (1 - k) - 1;   // the bot's place across the screen, -1 to 1: a quarter of the way across the clear part
         out.look.x -= xb * d * Math.tan(20 * D2R) * (camera.aspect || 1.6);
@@ -295,7 +295,7 @@ window.SuperCam = (() => {
       camera.updateMatrixWorld();
       botAt(kL).applyMatrix4(camera.matrixWorldInverse);
       const ty = Math.tan(camera.fov * D2R / 2), tx = ty * (camera.aspect || 1.6);
-      const ax = Math.atan2(kL.x, -kL.z), ay = Math.atan2(kL.y, Math.hypot(kL.x, kL.z));
+      const ax = Math.atan2(kL.x, -kL.z), ay = Math.atan2(kL.y, kL.z < -0.05 ? -kL.z : Math.hypot(kL.x, kL.z));
       const r = [Math.atan(lim[0] * tx), Math.atan(lim[1] * tx), Math.atan(lim[2] * ty), Math.atan(lim[3] * ty)];
       // the pan (yaw) and tilt (pitch) range that puts the bot inside the box
       return { x0: ax - r[1], x1: ax - r[0], y0: ay - r[3], y1: ay - r[2] };
