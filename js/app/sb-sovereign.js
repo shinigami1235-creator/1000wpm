@@ -859,6 +859,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         v4.copy(L).add(v1.set(0, -(c.rb || 0) * 0.35 + (c.sg || 0) * -0.25, (c.rb || 0) * 0.6 - c.kick * 0.4 + (c.sg || 0) * 0.35));
         pitch = 0.25 + (c.rb || 0) * 0.3;
         v3.copy(c.contact).sub(v4).normalize();
+        (c.lockDir = c.lockDir || new V()).copy(v3);
       }
       if (e < 0.7) v4.lerp(c.botFrom, 1 - ease(e / 0.7));
       v2.copy(v4);
@@ -893,12 +894,17 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (c.won) {
       // the bots' blade breaks his and sweeps on up, Art's bot stepping into it; the sweep throws a crescent of light that
       // flies through him, and the cut lands as it passes
-      const k = easeOut(u / 0.32);
-      v2.copy(c.endBot).add(v4.set(0, 0.8 * k, -1.4 * k));
-      const th = c.endTh + (2.05 - c.endTh) * k;
-      dirOf(th, v3); bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
+      // (Gid, 3 Dec 2026: "the follow through should follow the direction of the slash as it knocks the boss down"): the
+      // blade carries on round the same arc it rose on, from his sword on over to level on the far side, the bot still
+      // sliding forward behind it
+      const k = easeOut(u / 0.36);
+      v2.copy(c.endBot).add(v4.set(0, 0.6 * k, -1.8 * k));
+      if (c.lockDir) slerpDir(SLIDE_D0, c.lockDir, 1 + 0.4 * k, v3); else dirOf(c.endTh + (2.05 - c.endTh) * k, v3);
+      bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
+      // the slash's plane and its direction of travel where it crosses him, for the crescent and the cut
+      if (!c.slashN && c.lockDir) { c.slashN = new V().crossVectors(SLIDE_D0, c.lockDir).normalize(); c.slashT = new V().crossVectors(c.slashN, c.lockDir).normalize(); }
       if (u < 0.4) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
-      if (u < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: -0.4 * k });
+      if (u < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 + 0.35 * k });
       if (!c.waveFrom) { c.waveFrom = bladeG.localToWorld(new V(0, BLEN * 0.55, 0)); if (chest) chest.getWorldPosition(c.waveTo = new V()); else c.waveTo = new V(0, H * 0.6, c.endZ); }
       const w = (u - 0.06) / 0.26;
       wave.visible = w > 0 && w < 1.3;
@@ -906,11 +912,16 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         // from the blade through his chest and a little past; its front edge (4.6 out) is on him at w = 1
         v4.copy(c.waveFrom).lerp(v3.copy(c.waveTo).add(bv.set(0, 0, 4.6)), easeIn(Math.min(1, w)) * 1 + Math.max(0, w - 1) * 0.6);
         wave.position.copy(v4).setX(-1.2); wave.scale.setScalar(0.8 + 0.35 * Math.min(1, w));
-        wave.rotation.set(-0.35, 0, 0);
+        // the crescent lies in the slash's plane, bulging the way it travels (its local x is the plane's normal)
+        if (c.slashN) {
+          const tr = bv.copy(c.waveTo).sub(c.waveFrom); tr.addScaledVector(c.slashN, -tr.dot(c.slashN)).normalize();
+          const zl = v1.copy(tr).negate(), yl = v3.crossVectors(zl, c.slashN);
+          wave.quaternion.setFromRotationMatrix(mtx.makeBasis(c.slashN, yl, zl));
+        } else wave.rotation.set(-0.35, 0, 0);
         waveM.uniforms.uC.value.copy(bladeM.uniforms.uC.value);
         waveM.uniforms.uK.value = w < 1 ? Math.min(1, w * 5) * 1.3 : 1.3 * (1 - (w - 1) / 0.3);
       }
-      if (w >= 1 && cutAt < c.end) { cutAt = t; makeCut(); }
+      if (w >= 1 && cutAt < c.end) { cutAt = t; makeCut(c.slashT); }
       if (cutAt < c.end) { group.position.set(CL.boss.x, 0, c.endZ); }   // he holds where he is until it hits
       else {
       // he's thrown back to his spot and goes down onto one knee; the bots fly home
@@ -930,12 +941,13 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     cutFrame(t);
     if (u > 3.0) { clash = null; clashArm = false; clashW = 0; trail.clear(); }
   }
-  function makeCut() {
+  function makeCut(dir) {
     // a chord of the bots' sweep across his chest, on the camera's side of him, carried with his chest as he flies back
     if (!chest) return;
     chest.getWorldPosition(v1);
     cutOff.set(-1.4, 0, 0);
-    v2.set(0, 0.62, -0.78).normalize();                                // the sweep's direction where it crosses him
+    // the slash's direction of travel where it crosses him, seen from the side
+    if (dir) { v2.set(0, dir.y, dir.z); if (v2.lengthSq() < 1e-3) v2.set(0, 0.62, -0.78); v2.normalize(); } else v2.set(0, 0.62, -0.78).normalize();
     cut.position.copy(v1).add(cutOff);
     const y = v3.crossVectors(X1, v2);
     cut.quaternion.setFromRotationMatrix(mtx.makeBasis(v2, y, X1));
