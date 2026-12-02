@@ -247,7 +247,7 @@
       // body's nose meets the barrel's collar, and its antenna hangs below as a sensor mast. Its own units: a 1.9 long
       // model with the body inside |z| < 0.27 and the wings at y 0.09 to 0.17 beyond that
       const satU = { uHull: { value: hullTex } };
-      const satMat = mk(new THREE.MeshStandardMaterial({ normalMap: metalN, normalScale: new THREE.Vector2(0.4, 0.4), metalness: 0.7, roughness: 0.55, emissive: '#000000' }));
+      const satMat = mk(new THREE.MeshPhysicalMaterial({ normalMap: metalN, normalScale: new THREE.Vector2(0.85, 0.85), metalness: 0.88, roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.12, envMapIntensity: 0.5, emissive: '#000000' }));
       satMat.onBeforeCompile = sh => {
         sh.uniforms.uHull = satU.uHull;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; varying vec3 vLn;')
@@ -258,20 +258,28 @@
             float wingK = step(0.27, abs(vLp.z)) * step(0.085, vLp.y) * step(vLp.y, 0.172);
             vec2 huv = an.x > an.y && an.x > an.z ? vLp.zy : (an.y > an.z ? vLp.xz : vLp.xy);
             vec3 hullC = texture2D(uHull, huv * vec2(1.6, 3.2) + 0.5).rgb;
+            vec2 sq = abs(fract(huv * vec2(9.0, 12.0) + vec2(0.5, 0.25)) - 0.5);
+            float seam = (1.0 - smoothstep(0.455, 0.475, max(sq.x, sq.y))) ;
+            float groove = 1.0 - seam;
+            float wear = dot(hullC, vec3(0.33));
+            hullC = mix(hullC * vec3(0.58, 0.6, 0.64), vec3(0.03), groove * 0.85);
             float foilK = (1.0 - wingK) * smoothstep(0.06, -0.02, vLp.y) * step(abs(vLp.z), 0.27) * step(-0.12, vLp.y);
             vec3 foil = vec3(0.86, 0.6, 0.22) * (0.75 + 0.25 * sin(vLp.x * 90.0 + vLp.z * 60.0));
             vec2 cg = abs(fract(vec2(vLp.x * 52.0, vLp.z * 52.0)) - 0.5);
             float cell = 1.0 - smoothstep(0.40, 0.46, max(cg.x, cg.y));
             float frameK = max(step(0.155, abs(vLp.x - 0.008)), step(0.935, abs(vLp.z)));
-            vec3 wingC = mix(mix(vec3(0.42, 0.5, 0.62), vec3(0.03, 0.08, 0.2), cell), vec3(0.72, 0.75, 0.8), frameK);
+            vec3 wingC = mix(mix(vec3(0.3, 0.36, 0.45), vec3(0.02, 0.06, 0.17), cell), vec3(0.62, 0.65, 0.7), frameK);
             diffuseColor.rgb = mix(mix(hullC, foil, foilK), wingC, wingK);`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.32, foilK), mix(0.4, 0.3, frameK), wingK);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(clamp(roughnessFactor + 0.18 * (0.5 - wear) + 0.45 * groove, 0.12, 0.9), 0.22, foilK), mix(0.42, 0.22, frameK), wingK);')
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - 0.8 * wingK * (1.0 - frameK);')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(mix(metalnessFactor, 0.9, foilK), mix(0.15, 0.85, frameK), wingK);')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.2, 0.42, 0.9) * 0.3 * cell * (1.0 - frameK) * wingK + vec3(0.043, 0.063, 0.086) * (1.0 - wingK) * (1.0 - foilK);');
       };
       addRim(satMat, 'meshy');
-      Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
-        .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((window.BREACH_BASE || '') + 'assets/cine/satellite.glb'))
+      Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js')])
+        .then(([{ GLTFLoader }, { MeshoptDecoder }, { RoomEnvironment }]) => {
+          if (ctx.renderer) { const pm = new THREE.PMREMGenerator(ctx.renderer); satMat.envMap = mk(pm.fromScene(new RoomEnvironment(), 0.04).texture); pm.dispose(); satMat.needsUpdate = true; }
+          return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((window.BREACH_BASE || '') + 'assets/cine/satellite.glb'); })
         .then(g => {
           if (!sat.parent) return;   // the cutscene already ended
           const m = g.scene; m.traverse(o => { if (o.isMesh) { mk(o.geometry); if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = satMat; } });
