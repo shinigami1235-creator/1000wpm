@@ -42,6 +42,7 @@ if a.shots: os.makedirs(a.shots, exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
     ctx = b.new_context(viewport={'width': W, 'height': H})
+    ctx.add_init_script(os.environ.get('CINE_INIT', ''))   # extra page setup for a test, e.g. CINE_INIT="localStorage.setItem('cineSat','rebuilt')"
     ctx.add_init_script("for (const k of ['wpm-skip-intro','wpm-fell-in','wpm-boss-trained','buddy-met']) localStorage.setItem(k,'1'); window.__wbFull = true; window.__sbFull = true;"
                         "{ let s = 7; Math.random = () => ((s = Math.imul(s ^ (s >>> 15), 2654435761) >>> 0) / 4294967296); }")
     pg = ctx.new_page(); errs = []

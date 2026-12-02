@@ -62,7 +62,7 @@ print('panels', P, 'faces', nf)
 # ---------- paint per panel ----------
 # the satellite's own frame: body inside |z| < 0.27, wings at y 0.09-0.17 beyond it, antenna below y -0.1
 rng = np.random.default_rng(7)
-PAINT = {'plate': [(0.23, 0.25, 0.28), (0.36, 0.38, 0.42), (0.5, 0.52, 0.56)], 'white': (0.6, 0.61, 0.63), 'red': (0.62, 0.11, 0.13),
+PAINT = {'plate': [(0.22, 0.24, 0.27), (0.33, 0.35, 0.39), (0.4, 0.42, 0.46)], 'white': (0.4, 0.41, 0.43), 'red': (0.62, 0.11, 0.13),
          'metal': (0.62, 0.64, 0.68), 'dark': (0.11, 0.12, 0.14), 'foil': (0.86, 0.6, 0.22), 'cell': (0.05, 0.12, 0.3), 'frame': (0.66, 0.68, 0.72)}
 TYPE = {'plate': 0, 'white': 0, 'red': 0, 'dark': 0, 'metal': 1 / 3, 'foil': 2 / 3, 'cell': 1.0, 'frame': 1 / 3}
 body = (np.abs(pc[:, 2]) < 0.3) & (pc[:, 1] > -0.1)
@@ -108,13 +108,17 @@ for f in range(nf):
 nv = np.array(nv)
 pos = V[nv[:, 0]]
 nrm = np.zeros((len(nv), 3)); np.add.at(nrm, nidx.reshape(-1), np.repeat(fn * area[:, None], 3, axis=0)); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
+FLAT = float(sys.argv[sys.argv.index('--flat') + 1]) if '--flat' in sys.argv else 0.85
+nrm = (1 - FLAT) * nrm + FLAT * pn[nv[:, 1]]; nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
 col = base[nv[:, 1]].copy()
 c = cav[nv[:, 0]]
 col *= (1 - 0.55 * np.clip(c * 2.2, 0, 1))[:, None]                      # creases dark
 edge = np.clip(-c * 2.5, 0, 1)
 border = np.zeros(len(nv)); vb = np.bincount(nv[:, 0], minlength=len(V)) > 1; border[vb[nv[:, 0]]] = 1
-col = col + (0.16 * edge * border)[:, None]                              # a worn bright line on outer panel edges
+fold = edge * border
+col = col * (1 - fold[:, None]) + np.array(PAINT['metal'])[None, :] * (0.7 + 0.5 * fold[:, None]) * fold[:, None]
 t = typ[nv[:, 1]].copy()
+t = np.where((fold > 0.25) & (t < 0.2), 1 / 3, t)                           # bare metal along the outer folds
 rgba = np.c_[np.clip(col, 0, 1) ** 2.2, t]   # glTF vertex colours are linear; the palette above is written as sRGB
 out = trimesh.Trimesh(pos, nidx, vertex_normals=nrm, vertex_colors=(rgba * 255).round().astype(np.uint8), process=False)
 out.export(dst, include_normals=True)

@@ -250,7 +250,7 @@
       // into plates wherever the surface turns, with hard edges between them, each plate its own paint, creases dark and
       // outer edges worn bright. Vertex colour RGB is the paint and A the finish: 0 painted plate, 1/3 bare metal,
       // 2/3 gold foil, 1 solar cell
-      const satMat = mk(new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.45, clearcoat: 0.2, clearcoatRoughness: 0.25, envMapIntensity: 0.38, emissive: '#000000' }));
+      const satMat = mk(new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.45, clearcoat: 0.22, clearcoatRoughness: 0.12, envMapIntensity: 0.3, emissive: '#000000' }));
       satMat.onBeforeCompile = sh => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
@@ -267,22 +267,86 @@
             float cell = 1.0 - smoothstep(0.40, 0.46, max(cg.x, cg.y));
             paint = mix(paint, mix(vec3(0.3, 0.36, 0.45), vec3(0.02, 0.06, 0.17), cell), cellK);
             diffuseColor.rgb *= paint;`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(0.5 + 0.1 * gr, 0.26, bareK), 0.32, foilK), 0.42, cellK);')
-          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(mix(mix(0.55, 0.95, bareK), 0.9, foilK), 0.15, cellK);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(0.36 + 0.06 * gr, 0.22, bareK), 0.32, foilK), 0.42, cellK);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(mix(mix(0.7, 0.95, bareK), 0.9, foilK), 0.15, cellK);')
           .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= (1.0 - bareK) * (1.0 - 0.8 * cellK);')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.2, 0.42, 0.9) * 0.3 * cell * cellK;');
       };
       addRim(satMat, 'meshy');
+      // which satellite: 'meshy' (Gid's model, baked into plates) or 'rebuilt' (the same shape from clean blocks), for
+      // comparing the two (localStorage cineSat). The code hull stays if neither can load
+      const SAT_LOOK = (() => { try { return localStorage.getItem('cineSat') || 'meshy'; } catch (e) { return 'meshy'; } })();
+      const studioEnv = RoomEnvironment => { if (!ctx.renderer) return null; const pm = new THREE.PMREMGenerator(ctx.renderer); const t = mk(pm.fromScene(new RoomEnvironment(), 0.04).texture); pm.dispose(); return t; };
+      if (SAT_LOOK === 'rebuilt') {
+        Promise.all([import('three/addons/geometries/RoundedBoxGeometry.js'), import('three/addons/environments/RoomEnvironment.js')])
+          .then(([{ RoundedBoxGeometry: RB }, { RoomEnvironment }]) => { if (sat.parent) { buildRebuilt(RB, studioEnv(RoomEnvironment)); hull.visible = false; } }).catch(() => {});
+      } else {
       Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js')])
         .then(([{ GLTFLoader }, { MeshoptDecoder }, { RoomEnvironment }]) => {
-          if (ctx.renderer) { const pm = new THREE.PMREMGenerator(ctx.renderer); satMat.envMap = mk(pm.fromScene(new RoomEnvironment(), 0.04).texture); pm.dispose(); satMat.needsUpdate = true; }
+          const env = studioEnv(RoomEnvironment); if (env) { satMat.envMap = env; satMat.needsUpdate = true; }
           return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((window.BREACH_BASE || '') + 'assets/cine/satellite.glb'); })
         .then(g => {
           if (!sat.parent) return;   // the cutscene already ended
           const m = g.scene; m.traverse(o => { if (o.isMesh) { mk(o.geometry); if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = satMat; } });
           const S7 = 7; m.scale.setScalar(S7); m.rotation.y = Math.PI / 2; m.position.set(0, -0.18 * S7, 2.0 - 0.39 * S7);
           sat.add(m); hull.visible = false;
-        }).catch(() => {});   // the code hull stays if it can't load
+        }).catch(() => {});
+      }
+      // the rebuilt satellite: Gid's Meshy model's layout (a long body, radiator plates on top and sides, a dish and an
+      // antenna up top, a mast underneath, four thrusters at the back, two solar wings on struts) made from bevelled
+      // blocks, so every part is a separate, crisp piece of metal
+      function buildRebuilt(RB, env) {
+        const rb = new THREE.Group(); sat.add(rb);
+        const P = (c, o = {}) => { const m = mk(new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.75, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.1, envMapIntensity: 0.5, ...o })); if (env) m.envMap = env; addRim(m, 'rb' + c); return m; };
+        const gun = P('#3a3f47'), gun2 = P('#4d535c'), light = P('#7c838d', { roughness: 0.28 }), bare = P('#b9bfc7', { metalness: 1, roughness: 0.16, clearcoat: 0 }),
+          blk = P('#15171b', { metalness: 0.5, roughness: 0.42, clearcoat: 0.2 }), redP = P('#9e2329', { metalness: 0.4 }),
+          foil = P('#c58a2e', { metalness: 1, roughness: 0.3, clearcoat: 0, normalMap: metalN, normalScale: new THREE.Vector2(1.6, 1.6) });
+        const cells = panelMat.clone(); cells.metalness = 0.15; cells.roughness = 0.38; if (env) { cells.envMap = env; cells.envMapIntensity = 0.35; } mk(cells);
+        const box = (w, h, d, mat, x, y, z, r = 0.08) => { const m = new THREE.Mesh(mk(new RB(w, h, d, 3, Math.min(r, w / 2.2, h / 2.2, d / 2.2))), mat); m.position.set(x, y, z); rb.add(m); return m; };
+        const cyl = (r0, r1, l, mat, x, y, z, rx = 0, rz = 0, seg = 20, open = false) => { const m = new THREE.Mesh(mk(new THREE.CylinderGeometry(r0, r1, l, seg, 1, open)), mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); rb.add(m); return m; };
+        // body: a core with a chamfered deck on top and plates bolted on the sides
+        box(3.5, 3.0, 4.6, gun, 0, 0, -0.45, 0.16);
+        box(3.1, 0.42, 4.0, gun2, 0, 1.68, -0.55, 0.12);
+        for (const sx of [-1, 1]) {
+          box(0.14, 2.3, 1.9, light, sx * 1.82, 0.1, -1.55, 0.04);   // two radiator plates a side, a seam between them
+          box(0.14, 2.3, 1.9, light, sx * 1.82, 0.1, 0.45, 0.04);
+          box(0.2, 0.5, 0.7, blk, sx * 1.9, -1.05, 1.25, 0.05);       // avionics boxes low on the sides
+          box(0.2, 0.36, 0.5, gun2, sx * 1.9, -1.1, -2.1, 0.05);
+          cyl(0.035, 0.035, 3.6, bare, sx * 1.55, 1.98, -0.55, Math.PI / 2);   // handrails along the deck
+        }
+        box(3.62, 3.12, 0.22, redP, 0, 0, -2.25, 0.06);               // the red band near the back
+        box(3.62, 3.12, 0.08, bare, 0, 0, 1.78, 0.03);                // a bright rim where the barrel's collar sits
+        // on top: two equipment boxes, a dish, an antenna
+        box(1.1, 0.6, 1.3, light, -0.7, 2.18, -1.4, 0.07); box(0.9, 0.45, 0.9, blk, 0.75, 2.1, -1.6, 0.06);
+        cyl(0.08, 0.12, 0.5, bare, 0.7, 2.2, 0.6);
+        const dish = new THREE.Mesh(mk(new THREE.SphereGeometry(0.75, 24, 10, 0, Math.PI * 2, 0, 0.9)), bare); dish.position.set(0.7, 2.25, 0.6); dish.rotation.x = Math.PI; rb.add(dish);
+        cyl(0.03, 0.03, 0.55, blk, 0.7, 2.3, 0.6);
+        cyl(0.04, 0.05, 1.6, bare, -0.9, 2.65, 0.9); box(0.18, 0.18, 0.18, redP, -0.9, 3.45, 0.9, 0.04);
+        // underneath: gold foil and the mast with its joints and a small dish at the end
+        box(3.2, 0.24, 4.1, foil, 0, -1.6, -0.5, 0.06);
+        cyl(0.13, 0.13, 3.6, bare, 0, -3.45, -0.6); for (const y of [-2.3, -3.6, -4.9]) box(0.34, 0.24, 0.34, blk, 0, y, -0.6, 0.04);
+        const d2 = new THREE.Mesh(mk(new THREE.SphereGeometry(0.4, 18, 8, 0, Math.PI * 2, 0, 0.9)), bare); d2.position.set(0, -5.3, -0.6); rb.add(d2);
+        // the back: a thrust plate and four nozzles
+        box(2.6, 2.4, 0.3, blk, 0, 0, -2.85, 0.06);
+        for (const [x, y] of [[-0.62, -0.58], [0.62, -0.58], [-0.62, 0.58], [0.62, 0.58]]) {
+          cyl(0.24, 0.44, 0.75, bare, x, y, -3.35, Math.PI / 2, 0, 24, true);
+          cyl(0.25, 0.25, 0.12, gun, x, y, -3.0, Math.PI / 2);
+          const inner = new THREE.Mesh(mk(new THREE.CircleGeometry(0.4, 20)), blk); inner.position.set(x, y, -3.25); inner.rotation.y = Math.PI; rb.add(inner);
+        }
+        // the solar wings: a strut, a yoke, two panels a side in bright frames
+        for (const sx of [-1, 1]) {
+          cyl(0.1, 0.1, 1.5, bare, sx * 2.5, -0.2, -0.5, 0, Math.PI / 2);
+          box(0.3, 0.3, 2.5, gun2, sx * 3.2, -0.2, -0.5, 0.05);
+          for (const k of [0, 1]) {
+            const cx = sx * (4.75 + k * 3.0);
+            box(2.86, 0.06, 2.3, cells, cx, -0.2, -0.5, 0.02);
+            box(2.94, 0.09, 0.08, bare, cx, -0.2, -0.5 + 1.17, 0.02); box(2.94, 0.09, 0.08, bare, cx, -0.2, -0.5 - 1.17, 0.02);
+            box(0.08, 0.09, 2.36, bare, cx + 1.45, -0.2, -0.5, 0.02); box(0.08, 0.09, 2.36, bare, cx - 1.45, -0.2, -0.5, 0.02);
+          }
+        }
+        // running lights where the old hull had them
+        for (const [x, y, z, c] of [[0, 1.95, -2.4, '#ff3040'], [1.95, 0.9, 1.4, '#3ec8ff'], [-1.95, 0.9, 1.4, '#3ec8ff']]) { const l = new THREE.Mesh(mk(new THREE.SphereGeometry(0.09, 8, 6)), mk(new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), fog: false }))); l.position.set(x, y, z); rb.add(l); }
+      }
       // the satellite sits high above the raid's point, a little to one side so the beam comes down at a slant
       const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
       const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);

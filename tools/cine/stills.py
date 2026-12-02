@@ -2,7 +2,7 @@
   python3 tools/cine/stills.py doom out_dir 0.6,2.5,4.0 [--mode wb|sb|rush] [--size 1280x720]
 The cutscene runs on a held clock (Cine.manual) and is stepped to each time, so a still of a moment is the same
 every run. BASE defaults to http://localhost:8796/."""
-import sys, os, time, json, argparse
+import os, sys, os, time, json, argparse
 from playwright.sync_api import sync_playwright
 ap = argparse.ArgumentParser()
 ap.add_argument('plan', help='id=t,t,t[/id=t,t]'); ap.add_argument('out')
@@ -25,6 +25,7 @@ plan = [(x.split('=')[0], [float(t) for t in x.split('=')[1].split(',')]) for x 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
     ctx = b.new_context(viewport={'width': W, 'height': H})
+    ctx.add_init_script(os.environ.get('CINE_INIT', ''))   # extra page setup for a test, e.g. CINE_INIT="localStorage.setItem('cineSat','rebuilt')"
     ctx.add_init_script("for (const k of ['wpm-skip-intro','wpm-fell-in','wpm-boss-trained','buddy-met']) localStorage.setItem(k,'1'); window.__wbFull = true; window.__sbFull = true;"
                         "{ let s = 7; Math.random = () => ((s = Math.imul(s ^ (s >>> 15), 2654435761) >>> 0) / 4294967296); }")
     pg = ctx.new_page(); errs = []
