@@ -88,7 +88,9 @@
     }
     const offView = window.TypeOpts ? TypeOpts.on(id => { if (id === 'display' || id === 'reset') swapView(); }) : () => {};
     // everything below talks to the view through this, so a switch mid-fight never leaves a call on the old one
-    const view = new Proxy({}, { get: (o, k) => (scene ? (typeof scene[k] === 'function' ? scene[k].bind(scene) : scene[k]) : (k === 'anchor' || k === 'screenRect' || k === 'info' ? () => null : () => {})) });
+    // a call the current view doesn't have (Terminal mode has no finisher or result shot) does nothing
+    const none = () => null;
+    const view = new Proxy({}, { get: (o, k) => { if (!scene) return none; const v = scene[k]; return typeof v === 'function' ? v.bind(scene) : v !== undefined ? v : k === 'terminal' ? false : none; } });
     mountView();
     a('name').textContent = B.name;
 
