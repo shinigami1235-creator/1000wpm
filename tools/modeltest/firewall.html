@@ -82,11 +82,11 @@ gl.load('firewall-slim.glb', async g => {
     if (q.get('sb')) {
       window.__sbU = { uT: { value: 0 }, uTint: { value: PH === 2 ? new T.Color('#ff3a4a') : PH === 3 ? new T.Color('#3d7bff') : new T.Color('#ffffff') }, uGold: { value: PH === 3 ? 1 : 0 },
         // the phase 2 to 3 change (tx23.js): uGoldK 0 to 1 spreads the gold out from the chest, its front glowing; uTint2 is the colour before it
-        uGoldK: { value: 1 }, uTint2: { value: new T.Color('#ff3a4a') }, uChestY: { value: 0 }, uSpan: { value: 1 } };
+        uGoldK: { value: 1 }, uRedK: { value: 1 }, uSeamK: { value: 1 }, uTint2: { value: new T.Color('#ff3a4a') }, uChestY: { value: 0 }, uSpan: { value: 1 } };
       mat.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, window.__sbU);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSy = transformed.y; vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy; uniform float uT, uGold, uGoldK, uChestY, uSpan; uniform vec3 uTint, uTint2;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy; uniform float uT, uGold, uGoldK, uRedK, uSeamK, uChestY, uSpan; uniform vec3 uTint, uTint2;')
           // phase 3: the armour plates turn polished gold, the dark underlayer stays gunmetal
           .replace('#include <map_fragment>', `#include <map_fragment>
             float gD = abs(vWy - uChestY) / uSpan, gW = uGold * clamp(uGoldK * 1.8 - gD, 0.0, 1.0);
@@ -101,7 +101,11 @@ gl.load('firewall-slim.glb', async g => {
             float band = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.12, 0.34, ph));
             vec3 tintC = uGold > 0.5 ? mix(mix(uTint2, vec3(1.0, 0.62, 0.18), step(0.001, uGoldK) * clamp((uGoldK * 1.8 - gD + 0.12) * 8.0, 0.0, 1.0)), uTint, clamp(gW * 1.5, 0.0, 1.0)) : uTint;
             float seamL = dot(totalEmissiveRadiance, vec3(0.2, 0.5, 0.3));
-            totalEmissiveRadiance = ((uGold > 0.5 || tintC.g < 0.5) ? tintC * seamL * 1.6 : totalEmissiveRadiance) * (0.85 + 1.2 * band);
+            vec3 seamC = (uGold > 0.5 || tintC.g < 0.5) ? tintC * seamL * 1.6 : totalEmissiveRadiance;
+            float rW = clamp(uRedK * 1.8 - gD, 0.0, 1.0);
+            if (uGold < 0.5) seamC = mix(totalEmissiveRadiance * uSeamK, seamC, rW);   // phase 1's own cyan (dimmed by uSeamK) until the red reaches it
+            float rFront = (1.0 - uGold) * step(0.001, uRedK) * step(uRedK, 0.999) * (1.0 - smoothstep(0.0, 0.1, abs(uRedK * 1.8 - gD - 0.05)));
+            totalEmissiveRadiance = seamC * (0.85 + 1.2 * band) + vec3(1.0, 0.3, 0.22) * rFront * seamL * 2.2;
             // the gold front: the seams burn gold-white where it passes and the plates catch a little of it
             totalEmissiveRadiance += vec3(1.0, 0.72, 0.3) * gFront * (seamL * 2.2 + 0.05);`);
       };
@@ -232,6 +236,7 @@ gl.load('firewall-slim.glb', async g => {
   if (q.get('sb')) {
     if (window.__sbU) { const bH = botH * +(q.get('scale') || 3.2); window.__sbU.uChestY.value = bH * 0.62; window.__sbU.uSpan.value = bH; }
     const P2 = PH >= 2, CY = new T.Color(P2 ? '#ff3a4a' : '#3dfcff'), WH = new T.Color(P2 ? '#ffd0d0' : '#c8ffff');
+    window.__sbCol = { CY, WH };   // the phase 1 to 2 cutscene turns these from cyan to red
     const bossH = botH * +(q.get('scale') || 3.2);
     const panelM = new T.MeshStandardMaterial({ color: '#0c1418', roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.55 });
     panelM.onBeforeCompile = sh => {
@@ -247,7 +252,7 @@ gl.load('firewall-slim.glb', async g => {
     for (let i = 0; i < NP; i++) { const m = new T.Mesh(new T.BoxGeometry(pw, ph, pw * 0.06), panelM); m.frustumCulled = false; scene.add(m); panels.push(m); }
     let chest; boss.traverse(o => { if (o.isBone && /Spine2$/.test(o.name)) chest = o; });
     const core = new T.Mesh(new T.SphereGeometry(bossH * 0.035, 20, 14), new T.MeshBasicMaterial({ color: WH, transparent: true, opacity: 0.9 }));
-    const coreGlow = new T.PointLight(CY, 0, bossH * 0.6); scene.add(core); scene.add(coreGlow);
+    const coreGlow = new T.PointLight(CY, 0, bossH * 0.6); scene.add(core); scene.add(coreGlow); window.__sbCore = { core, coreGlow };
     // sword trail: last 10 samples of the blade's guard and tip, drawn as a fading ribbon
     const TN = 10, trailPos = new Float32Array(TN * 2 * 3), trailA = new Float32Array(TN * 2), hist = [];
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(trailPos, 3)); tg.setAttribute('a', new T.BufferAttribute(trailA, 1));
@@ -271,10 +276,14 @@ gl.load('firewall-slim.glb', async g => {
         const u = i / (NP - 1) - 0.5, bob = Math.sin(t * 1.1 + i * 1.7) * bossH * 0.015;
         let a = Math.PI + u * 3.6 + 0.22 * Math.sin(t * 0.35), r = bossH * (0.5 + 0.1 * roar), x = Math.sin(a) * r, z = Math.cos(a) * r, y = bob + bossH * (0.04 + 0.1 * Math.abs(u)) - bossH * 0.05;
         let rot = new T.Euler(0, a, 0);
-        if (P2) { const side = u < 0 ? -1 : 1, k = Math.abs(u) * 2; x = side * bossH * (0.14 + 0.3 * k); z = -bossH * (0.12 + 0.04 * k); y = bossH * (0.1 + 0.2 * k) + bob * 0.5;
-          rot = new T.Euler(0, side * 0.35, side * (0.25 + 0.55 * k)); }
-        const off = new T.Vector3(x, y, z).applyQuaternion(fq);
-        m.position.set(c.x + off.x, c.y + off.y, c.z + off.z); m.quaternion.copy(fq).multiply(new T.Quaternion().setFromEuler(rot));
+        const wk = window.__p12 != null ? window.__p12 : (P2 ? 1 : 0);
+        const qa = new T.Quaternion().setFromEuler(rot), pa = new T.Vector3(x, y, z);
+        { const side = u < 0 ? -1 : 1, k = Math.abs(u) * 2;
+          const pw = new T.Vector3(side * bossH * (0.14 + 0.3 * k), bossH * (0.1 + 0.2 * k) + bob * 0.5, -bossH * (0.12 + 0.04 * k));
+          const qw = new T.Quaternion().setFromEuler(new T.Euler(0, side * 0.35, side * (0.25 + 0.55 * k)));
+          pa.lerp(pw, wk); qa.slerp(qw, wk); }
+        const off = pa.applyQuaternion(fq);
+        m.position.set(c.x + off.x, c.y + off.y, c.z + off.z); m.quaternion.copy(fq).multiply(qa);
       });
       if (window.__panK) window.__panK.value = 1 + 0.8 * roar;
       // chest core: a slow heartbeat, brighter in the roar and the big swings
@@ -299,6 +308,7 @@ gl.load('firewall-slim.glb', async g => {
       const base = window.__sbUpdate; window.__sbUpdate = t => { base(t); p3.update(t, window.__curAnim || q.get('anim')); };
       if (q.get('tx')) { const { setupTx } = await import('./tx23.js'); setupTx({ T, scene, boss, bossH, mixer, anims: g.animations, cam, comp, p3, sbU: window.__sbU, makeSwordMat }); }
     }
+    if (q.get('tx12')) { const { setupTx12 } = await import('./tx12.js'); setupTx12({ T, scene, boss, bossH, mixer, anims: g.animations, cam, comp, sbU: window.__sbU, makeSwordMat }); }
     window.__sbUpdate(0);
   }
   // reel mode: play every clip in turn for a review video (tools/modeltest/reel.py)
