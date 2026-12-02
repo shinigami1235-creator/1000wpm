@@ -41,6 +41,32 @@ bots[1].group.updateMatrixWorld(true); const bb = new T.Box3(); bots[1].group.tr
 const cam = new T.PerspectiveCamera(36, W / H, 0.1, 400);
 const comp = new EffectComposer(r); comp.addPass(new RenderPass(scene, cam));
 comp.addPass(new UnrealBloomPass(new T.Vector2(W, H), 0.55, 0.18, 0.8)); comp.addPass(new OutputPass());
+// the Cyberblade's glow, painted from the mesh's own axis: red for phase 2 and up, gold hilt with blue trim for phase 3
+const makeSwordMat = (red, gold) => {
+  const m = new T.MeshStandardMaterial({ color: '#141c22', roughness: 0.35, metalness: 0.75 });
+      m.onBeforeCompile = sh => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; const float uRed = ' + (red ? '1.0' : '0.0') + '; const float uGoldH = ' + (gold ? '1.0' : '0.0') + ';').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float y = vLp.y, x = abs(vLp.x);
+          float hw = y < 0.72 ? mix(0.095, 0.078, clamp(y / 0.72, 0.0, 1.0)) : mix(0.078, 0.0, clamp((y - 0.72) / 0.23, 0.0, 1.0));
+          float blade = step(-0.12, y);
+          float seg = smoothstep(0.057, 0.062, abs(fract((y + 0.05) / 0.13) - 0.5) * 0.13);
+          float core = 1.0 - smoothstep(0.01, 0.018, x);
+          float edge = smoothstep(hw - 0.022, hw - 0.008, x);
+          float trim = (1.0 - smoothstep(0.004, 0.01, abs(y + 0.41))) * step(0.12, x);
+          vec3 cyan = vec3(0.24, 0.99, 1.0), white = vec3(0.78, 1.0, 1.0);
+          if (uRed > 0.5) { cyan = vec3(1.0, 0.23, 0.29); white = vec3(1.0, 0.82, 0.82); }
+          vec3 trimC = uGoldH > 0.5 ? vec3(0.29, 0.55, 1.0) : cyan;
+          totalEmissiveRadiance += blade * (cyan * (0.08 + 0.45 * edge) + white * max(core, seg) * 0.75) + trimC * trim * 0.8;
+          if (uGoldH > 0.5) totalEmissiveRadiance += (1.0 - blade) * vec3(0.29, 0.55, 1.0) * 0.35 * (1.0 - smoothstep(0.006, 0.012, abs(fract(y * 14.0) - 0.5) * 0.07));`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          if (uGoldH > 0.5 && vLp.y < -0.12) diffuseColor.rgb = vec3(1.0, 0.72, 0.3);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          if (uGoldH > 0.5 && vLp.y < -0.12) roughnessFactor = 0.25;`);
+      };
+  return m;
+};
+window.__swordMat = makeSwordMat;
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 gl.load('firewall-slim.glb', async g => {
   const boss = g.scene; scene.add(boss);
@@ -103,27 +129,7 @@ gl.load('firewall-slim.glb', async g => {
     if (q.get('sword') !== 'code') {
       const sg = await new GLTFLoader().loadAsync('sword-meshy.glb');
       sw.clear();
-      const m = new T.MeshStandardMaterial({ color: '#141c22', roughness: 0.35, metalness: 0.75 });
-      m.onBeforeCompile = sh => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; const float uRed = ' + (PH >= 2 ? '1.0' : '0.0') + '; const float uGoldH = ' + (PH === 3 ? '1.0' : '0.0') + ';').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float y = vLp.y, x = abs(vLp.x);
-          float hw = y < 0.72 ? mix(0.095, 0.078, clamp(y / 0.72, 0.0, 1.0)) : mix(0.078, 0.0, clamp((y - 0.72) / 0.23, 0.0, 1.0));
-          float blade = step(-0.12, y);
-          float seg = smoothstep(0.057, 0.062, abs(fract((y + 0.05) / 0.13) - 0.5) * 0.13);
-          float core = 1.0 - smoothstep(0.01, 0.018, x);
-          float edge = smoothstep(hw - 0.022, hw - 0.008, x);
-          float trim = (1.0 - smoothstep(0.004, 0.01, abs(y + 0.41))) * step(0.12, x);
-          vec3 cyan = vec3(0.24, 0.99, 1.0), white = vec3(0.78, 1.0, 1.0);
-          if (uRed > 0.5) { cyan = vec3(1.0, 0.23, 0.29); white = vec3(1.0, 0.82, 0.82); }
-          vec3 trimC = uGoldH > 0.5 ? vec3(0.29, 0.55, 1.0) : cyan;
-          totalEmissiveRadiance += blade * (cyan * (0.08 + 0.45 * edge) + white * max(core, seg) * 0.75) + trimC * trim * 0.8;
-          if (uGoldH > 0.5) totalEmissiveRadiance += (1.0 - blade) * vec3(0.29, 0.55, 1.0) * 0.35 * (1.0 - smoothstep(0.006, 0.012, abs(fract(y * 14.0) - 0.5) * 0.07));`)
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          if (uGoldH > 0.5 && vLp.y < -0.12) diffuseColor.rgb = vec3(1.0, 0.72, 0.3);`)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          if (uGoldH > 0.5 && vLp.y < -0.12) roughnessFactor = 0.25;`);
-      };
+      const m = makeSwordMat(PH >= 2, PH === 3);
       sg.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = m; o.frustumCulled = false; } });
       const inner = new T.Group(); window.__inner = inner; inner.add(sg.scene); const ks = 1.4 / 1.81;
       inner.scale.setScalar(ks); inner.position.y = -0.03 + 0.68 * ks; sw.add(inner);
@@ -275,11 +281,12 @@ gl.load('firewall-slim.glb', async g => {
     };
     if (PH === 3) {
       panels.forEach(m => m.visible = false);
+      rim.color.set('#b8ccff'); rim.intensity = 1.4;
       const env = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
       boss.traverse(o => { if (o.isMesh) { o.material.envMap = env; o.material.envMapIntensity = 0.55; o.material.needsUpdate = true; } });
       if (window.__inner) window.__inner.traverse(o => { if (o.isMesh) { o.material.envMap = env; o.material.needsUpdate = true; } });
       const { setupPhase3 } = await import('./phase3.js');
-      const p3 = await setupPhase3({ T, scene, boss, bossH, bots, q, loader: new GLTFLoader() });
+      const p3 = await setupPhase3({ T, scene, boss, bossH, bots, q, loader: new GLTFLoader(), swordMat: makeSwordMat });
       const base = window.__sbUpdate; window.__sbUpdate = t => { base(t); p3.update(t, window.__curAnim || q.get('anim')); };
     }
     window.__sbUpdate(0);

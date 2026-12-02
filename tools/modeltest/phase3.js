@@ -1,9 +1,9 @@
 // Firewall phase 3 (Gid, 2 Dec 2026): the final form. Gold armour with blue seams (done in firewall.html's boss
 // shader), a red cape, and the old panels re-made in gold and red as a mandala wheel turning behind his back.
 // Attacks (atk=1): segments of the wheel fly off at the party and come back, and gold magic circles open over the
-// stage and shoot weapons down at the bots. The weapons are placeholders (the Meshy sword in gold and red) until
-// Gid's textured swords are in; add more to WEAPONS.
-export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
+// stage and shoot weapons down at the bots. The weapons are the Cyberblade of Aetherlight in its three looks (cyan
+// grid, red, red with the gold hilt); add more models to WEAPONS as they come.
+export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swordMat }) {
   const B = {}; boss.traverse(o => { if (o.isBone) { const m = o.name.match(/(Hips|Spine2|Spine1|Spine|Neck|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg|LeftFoot|RightFoot)$/); if (m && !B[m[1]]) B[m[1]] = o; } });
   const P = n => B[n].getWorldPosition(new T.Vector3());
   const RED = new T.Color('#ff2a3a'), GOLD = new T.Color('#ffc15a'), BLUE = new T.Color('#4a8cff');
@@ -35,11 +35,11 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
   let restW = 0;
   const pin = f => {   // pin points: a shallow arc across the back of the shoulders
     const out = []; for (let x = 0; x < NX; x++) { const u = x / (NX - 1) - 0.5;
-      const p = f.ls.clone().lerp(f.rs, 0.5).addScaledVector(f.right, u * f.sw * 1.25).addScaledVector(f.back, bossH * (0.06 + 0.03 * (1 - 4 * u * u))).addScaledVector(f.up, bossH * 0.01);
+      const p = f.ls.clone().lerp(f.rs, 0.5).addScaledVector(f.right, u * f.sw * 1.25).addScaledVector(f.back, bossH * (0.1 + 0.03 * (1 - 4 * u * u))).addScaledVector(f.up, bossH * 0.01);
       out.push(p); } return out; };
   const colliders = () => {
     const c = []; const cap = (a, b, r) => c.push([P(a), P(b), r * bossH]);
-    cap('Hips', 'Neck', 0.13); cap('LeftUpLeg', 'LeftLeg', 0.075); cap('RightUpLeg', 'RightLeg', 0.075); cap('LeftLeg', 'LeftFoot', 0.06); cap('RightLeg', 'RightFoot', 0.06);
+    cap('Hips', 'Spine2', 0.085); cap('LeftUpLeg', 'LeftLeg', 0.075); cap('RightUpLeg', 'RightLeg', 0.075); cap('LeftLeg', 'LeftFoot', 0.06); cap('RightLeg', 'RightFoot', 0.06);
     return c; };
   const resetCloth = () => {
     boss.updateMatrixWorld(true); const f = frame(), pins = pin(f);
@@ -58,7 +58,10 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
     const g = -2.4 * bossH * dt * dt, wind = bossH * 0.12 * dt * dt;
     for (let i = NX; i < N; i++) { const k = i * 3, y = Math.floor(i / NX);
       const w = wind * (0.6 + 0.4 * Math.sin(t * 2.3 + y * 0.5 + (i % NX) * 0.7)) * (y / NY);
-      for (let a = 0; a < 3; a++) { const v = (pos[k + a] - prev[k + a]) * 0.985; prev[k + a] = pos[k + a]; pos[k + a] += v + (a === 1 ? g : 0) + back.getComponent(a) * w; } }
+      let vx = (pos[k] - prev[k]) * 0.985, vy = (pos[k + 1] - prev[k + 1]) * 0.985, vz = (pos[k + 2] - prev[k + 2]) * 0.985;
+      const sp = Math.hypot(vx, vy, vz), cap = bossH * 2.2 * dt; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; vz *= cap / sp; }
+      prev[k] = pos[k]; prev[k + 1] = pos[k + 1]; prev[k + 2] = pos[k + 2];
+      pos[k] += vx + back.x * w; pos[k + 1] += vy + g + back.y * w; pos[k + 2] += vz + back.z * w; }
     for (let x = 0; x < NX; x++) { pins[x].toArray(pos, id(x, 0) * 3); pins[x].toArray(prev, id(x, 0) * 3); }
     for (let it = 0; it < 8; it++) {
       for (const [i, j, d] of cons) { va.fromArray(pos, i * 3); vb.fromArray(pos, j * 3); seg.subVectors(vb, va); const L = seg.length() || 1e-6, diff = (L - d) / L;
@@ -108,13 +111,17 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
         vec3 c = uC * (l + ticks * 0.8 + star * 0.7) + uR * core;
         gl_FragColor = vec4(c * uK * step(r, 1.0), 1.0); }` });
   const sg = await loader.loadAsync('sword-meshy.glb');
-  const wpnM = new T.MeshStandardMaterial({ color: '#2a0a0c', roughness: 0.3, metalness: 0.8, emissive: '#ff2a3a', emissiveIntensity: 0.35 });
-  const WEAPONS = [sg.scene];   // Gid's textured swords go here
+  const LOOKS = [swordMat(false, false), swordMat(true, false), swordMat(true, true)];
+  const WEAPONS = [sg.scene];   // more weapon models go here
   const casts = bots.map((b, i) => {
-    const c = new T.Mesh(new T.PlaneGeometry(bossH * 0.24, bossH * 0.24), circleM()); c.frustumCulled = false; scene.add(c);
-    const w = WEAPONS[i % WEAPONS.length].clone(true); w.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = wpnM; o.frustumCulled = false; } });
-    const wg = new T.Group(); wg.add(w); w.position.y = -0.68; w.scale.setScalar(1.0); wg.scale.setScalar(bossH * 0.14); scene.add(wg);
-    return { c, wg, b }; });
+    const c = new T.Mesh(new T.PlaneGeometry(bossH * 0.34, bossH * 0.34), circleM()); c.frustumCulled = false; scene.add(c);
+    const w = WEAPONS[i % WEAPONS.length].clone(true), look = LOOKS[i % LOOKS.length];
+    w.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = look; o.frustumCulled = false; } });
+    const wg = new T.Group(); wg.add(w); scene.add(wg);
+    // a short streak behind it while it flies
+    const st = new T.Mesh(new T.CylinderGeometry(0.02, 0.0, 1, 6, 1, true), new T.MeshBasicMaterial({ color: i % 3 === 0 ? '#3dfcff' : '#ff3a4a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+    st.frustumCulled = false; scene.add(st);
+    return { c, wg, b, st }; });
   // attack test: the party stands out in front of him, where a real fight would put them
   if (q.get('atk')) bots.forEach((b, i) => { const a = (i - 1) * 0.6; b.group.position.set(Math.sin(a) * bossH * 1.15, 0, Math.cos(a) * bossH * 1.15); b.group.rotation.y = Math.PI + a; });
   const flash = [];
@@ -122,14 +129,18 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
     m.position.copy(p).setY(0.05); m.rotation.x = -Math.PI / 2; scene.add(m); flash.push({ m, t0: null }); };
 
   const ease = x => x * x * (3 - 2 * x), cl = x => Math.max(0, Math.min(1, x));
-  const botPos = b => b.group.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, bossH * 0.09, 0));
-  let lastClip = '', lastT = null, simT = 0;
+  const botPos = b => b.group.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, bossH * 0.11, 0));
+  let lastClip = '', lastT = null, lastPins = null;
   const update = (t, clip) => {
     boss.updateMatrixWorld(true);
     const f = frame();
-    if (clip !== lastClip) { lastClip = clip; resetCloth(); const pins = pin(f), cols = colliders(); for (let i = 0; i < 48; i++) stepCloth(1 / 96, t - 0.5 + i / 96, pins, cols, f.back); lastT = t; }
+    if (clip !== lastClip) { lastClip = clip; lastPins = null; resetCloth(); const pins = pin(f), cols = colliders(); for (let i = 0; i < 48; i++) stepCloth(1 / 96, t - 0.5 + i / 96, pins, cols, f.back); lastT = t; }
     const dt = Math.min(1 / 12, Math.max(0, t - (lastT ?? t))); lastT = t;
-    if (dt > 0) { const pins = pin(f), cols = colliders(), n = Math.max(1, Math.round(dt * 96)); for (let i = 0; i < n; i++) stepCloth(dt / n, t, pins, cols, f.back); }
+    if (dt > 0) { const pins = pin(f), cols = colliders(), n = Math.max(1, Math.round(dt * 96));
+      if (lastPins) { const d = new T.Vector3(); for (let x = 0; x < NX; x++) d.add(pins[x]).sub(lastPins[x]); d.multiplyScalar(1 / NX);
+        if (d.length() > bossH * 0.03) for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) { const v = d.getComponent(a); pos[i * 3 + a] += v; prev[i * 3 + a] += v; } }
+      lastPins = pins.map(p => p.clone());
+      for (let i = 0; i < n; i++) stepCloth(dt / n, t, pins, cols, f.back); }
     drawCloth();
     // the wheel stands behind the cape, facing the same way he does
     wheel.position.copy(f.chest).addScaledVector(f.back, bossH * 0.2).addScaledVector(f.up, bossH * 0.06);
@@ -155,11 +166,11 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
     });
     inner.forEach(o => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); });
     // magic circles: open over each bot (2.2-2.6), a weapon forms (2.6-3.2), fires (3.2-3.4), sticks and fades (3.4-4.4)
-    casts.forEach(({ c, wg, b }, i) => {
-      const on = atk && b.group.visible; c.visible = wg.visible = on; if (!on) return;
+    casts.forEach(({ c, wg, b, st }, i) => {
+      const on = atk && b.group.visible; c.visible = wg.visible = on; if (!on) { st.visible = false; return; }
       const tc = cyc - 2.2 - i * 0.12, tgt = botPos(b);
       const toBoss = new T.Vector3(0, 0, 0).sub(tgt).setY(0).normalize();
-      const cp = tgt.clone().addScaledVector(toBoss, bossH * 0.12).add(new T.Vector3(0, bossH * 0.42, 0));
+      const cp = tgt.clone().addScaledVector(toBoss, -bossH * 0.28).add(new T.Vector3(0, bossH * 0.42, 0));
       c.position.copy(cp); c.lookAt(tgt);
       const op = ease(cl(tc / 0.4)) * (1 - ease(cl((tc - 1.6) / 0.5)));
       c.material.uniforms.uK.value = op; c.material.uniforms.uT.value = t; c.scale.setScalar(0.4 + 0.6 * ease(cl(tc / 0.4)));
@@ -167,11 +178,15 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader }) {
       const form = ease(cl((tc - 0.4) / 0.6)), fire = cl((tc - 1.0) / 0.2), fade = 1 - cl((tc - 1.4) / 0.8);
       wg.visible = form > 0.01 && fade > 0.01;
       const along = fire < 1 ? fire * fire : 1;
-      wg.position.copy(cp).addScaledVector(dir, (along * (cp.distanceTo(tgt) + bossH * 0.02)) - bossH * 0.02 * (1 - along));
-      wg.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), dir);
+      // forms point first in the circle's centre, flies tip first, and stops buried a third deep beside the bot
+      const L = bossH * 0.36, travel = cp.distanceTo(tgt) - L * 0.2;
+      wg.position.copy(cp).addScaledVector(dir, along * travel);
+      wg.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir);
       wg.rotateY(fire > 0 ? 0 : (1 - form) * 6);
-      wg.scale.setScalar(bossH * 0.14 * form * (fade < 1 ? 0.6 + 0.4 * fade : 1));
-      wpnM.emissiveIntensity = 0.35 + 0.8 * (fire > 0 && fire < 1 ? 1 : 0);
+      wg.scale.setScalar((L / 1.9) * form * (fade < 1 ? 0.6 + 0.4 * fade : 1));
+      const flying = fire > 0 && fire < 1;
+      st.visible = flying; if (flying) { const len = Math.min(along * travel, bossH * 0.5); st.scale.set(bossH * 0.6, len, bossH * 0.6);
+        st.position.copy(wg.position).addScaledVector(dir, -len / 2 - L * 0.4); st.quaternion.copy(wg.quaternion); st.material.opacity = 0.7; }
       if (tc >= 1.2 && tc - dt < 1.2 && dt > 0) { b.hit(dir.clone().setY(0).normalize(), 1.0); boom(tgt, RED); }
     });
     for (let i = flash.length - 1; i >= 0; i--) { const fl = flash[i]; if (fl.t0 == null) fl.t0 = t; const u = (t - fl.t0) / 0.5;
