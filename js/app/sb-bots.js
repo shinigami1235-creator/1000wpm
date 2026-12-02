@@ -167,7 +167,7 @@ window.SuperBots = (() => {
     }
     // a shot at the boss from wherever the bot is on its run (the typed words fire their own as well)
     function pathShot(k) {
-      if (!bot || !o.fx) return;
+      if (!bot || !o.fx || (o.quiet && o.quiet())) return;
       bot.attack(Math.min(2, Math.max(0, tier - 1)));
       const from = bot.muzzle(new V()), jit = new V(rnd(-1.2, 1.2), rnd(-0.8, 1.4), rnd(-1, 1));
       setTimeout(() => { if (o.fx) o.fx.shot(Math.max(1, Math.min(3, tier)), from, out => o.target(out, k).add(jit), at => K.fx.burst(at, 12, '#7ff0ff', { speed: 7, g: 4, life: 0.4, size: 0.26 }), { color: '#3ee6ff', flash: 0.5, dur: 0.22 }); }, 75);
@@ -816,7 +816,7 @@ window.SuperBots = (() => {
     let offStage = false;
     function event(n, d = {}, snap) {
       if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
-      if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever') {
+      if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever' && !(o.quiet && o.quiet())) {
         bot.attack(clamp((d.tier || 1) - 1, 0, 3)); keys = 0;
         // every word jinks the bot: a flit to the side, a little forward on big hits
         if (mode !== 'chase') { faceVecs(M.yaw); const s = Math.random() < 0.5 ? -1 : 1; jink(right.x * s * 3.2, right.z * s * 3.2 + (d.crit ? -1.5 : 0), rnd(-0.6, 1)); }
@@ -1055,7 +1055,7 @@ window.SuperBots = (() => {
           if (fight && t >= a.keyAt) { a.keyN++; f.key(clamp(a.keyN / 5, 0, 1)); a.keyAt = t + rnd(0.1, 0.2); }
           // (1 Dec 2026, Gid: a white streak over Art's bot read as its sword appearing and vanishing) no ally shots while the
           // finish phrase is typed: the next blade on screen is Art's, summoned once, in the finisher
-          if (fight && snap.status !== 'finish' && t >= a.shotAt) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
+          if (fight && snap.status !== 'finish' && t >= a.shotAt && !(o.quiet && o.quiet())) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
           if (t >= a.leaveAt || (snap && snap.status === 'lost')) leave(a);
         } else {
           // off and away: up and out the side it came in

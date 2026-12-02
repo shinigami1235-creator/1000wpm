@@ -478,7 +478,7 @@ window.SuperScene = (() => {
     const sup = SuperSupport.create(THREE, scene, K, { artPos, yaw: () => (bots ? bots.yaw() : Math.PI), glitch: (k, s2) => juice.glitch(k, s2), tint: (h, k) => juice.tint(h, k), now: () => clock.t });
     if (window.SuperBots) {
       try {
-        bots = SuperBots.create(THREE, scene, K, { three: { ...THREE, RoundedBoxGeometry: ext && ext.RoundedBox }, artPos, fx, host,
+        bots = SuperBots.create(THREE, scene, K, { three: { ...THREE, RoundedBoxGeometry: ext && ext.RoundedBox }, artPos, fx, host, quiet: () => !!(model && model.quiet && model.quiet()),
           focus: out => out.copy(model && model.focus ? model.focus : anchors.core),
           // a tall boss (the Compiler) has the bots fly higher, so the camera can look up at both
           lane: () => (model && model.botLane) || null,
@@ -807,7 +807,10 @@ window.SuperScene = (() => {
           if (big && canFlash()) flashAmt = 0.5;
           if (opts.onPop) { const p = proj(v1, {}); opts.onPop(d.amount, p.x, p.y, { crit, src: d.src, big }); }
         };
-        if (d.src === 'spell' || d.src === 'sever' || !fx) land();
+        // a boss can quiet the hits for a while (Sovereign Protocol's Clash, Gid: "stop with the laser pew pew during the
+        // clash"): no shots, no flare or shake, only the number
+        if (model && model.quiet && model.quiet()) { if (opts.onPop) { worldOf(d.at, v1); const p = proj(v1, {}); opts.onPop(d.amount, p.x, p.y, { crit: !!d.crit, src: d.src, big: false }); } }
+        else if (d.src === 'spell' || d.src === 'sever' || !fx) land();
         else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null }); }
       }
       if (n === 'cast' && fx && !d.cine) {   // a 100 special's cutscene already showed it (selector.js)

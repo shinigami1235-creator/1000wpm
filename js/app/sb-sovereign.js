@@ -581,8 +581,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const NB = 30, BLEN = 6.6, GRIP = 0.9, SW_IN = 1.1, TH0 = -2.75, THL = 0.75, XB = -0.35;   // XB: the bots' blade a little to the camera's side of his
   const BHOV = (window.BotKit && BotKit.HOVER) || 2.3;
   const X1 = new V(-1, 0, 0);
-  // the bots' blade while Art's bot waits for the slide: level, trailing back and out to the camera's side
-  const SLIDE_D0 = new V(-0.55, 0.05, 0.83).normalize();
+  // the bots' slash (Gid, 3 Dec 2026: "from pointing anterior and left it arcs to right and medial and follow through is
+  // right and posterior"): Art's bot faces him (-z), so its left is -x. The blade waits level, pointing forward and out to
+  // the left, sweeps in across the middle and up to his sword, and on a win carries on round the same circle to level,
+  // right and behind (-SLIDE_D0)
+  const SLIDE_D0 = new V(-0.7, 0.03, -0.7).normalize();
   // a direction turned toward another along the great circle between them (so a level blade sweeping up never dips)
   function slerpDir(a, b, k, out) { const om = Math.acos(clamp(a.dot(b), -1, 1)); if (om < 1e-3) return out.copy(b); const sn = Math.sin(om); return out.copy(a).multiplyScalar(Math.sin((1 - k) * om) / sn).addScaledVector(b, Math.sin(k * om) / sn); }   // the blade's flat faces the Clash shot's camera, on the -x side
   const dirOf = (th, out) => out.set(0, Math.sin(th), -Math.cos(th));
@@ -897,13 +900,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       // (Gid, 3 Dec 2026: "the follow through should follow the direction of the slash as it knocks the boss down"): the
       // blade carries on round the same arc it rose on, from his sword on over to level on the far side, the bot still
       // sliding forward behind it
-      const k = easeOut(u / 0.36);
+      const k = easeOut(u / 0.5);
       v2.copy(c.endBot).add(v4.set(0, 0.6 * k, -1.8 * k));
-      if (c.lockDir) slerpDir(SLIDE_D0, c.lockDir, 1 + 0.4 * k, v3); else dirOf(c.endTh + (2.05 - c.endTh) * k, v3);
+      if (c.lockDir) { const om = Math.acos(clamp(SLIDE_D0.dot(c.lockDir), -1, 1)); slerpDir(SLIDE_D0, c.lockDir, 1 + (Math.PI / Math.max(0.2, om) - 1) * k, v3); }
+      else dirOf(c.endTh + (2.05 - c.endTh) * k, v3);
       bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
       // the slash's plane and its direction of travel where it crosses him, for the crescent and the cut
       if (!c.slashN && c.lockDir) { c.slashN = new V().crossVectors(SLIDE_D0, c.lockDir).normalize(); c.slashT = new V().crossVectors(c.slashN, c.lockDir).normalize(); }
-      if (u < 0.4) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
+      if (u < 0.55) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
       if (u < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 + 0.35 * k });
       if (!c.waveFrom) { c.waveFrom = bladeG.localToWorld(new V(0, BLEN * 0.55, 0)); if (chest) chest.getWorldPosition(c.waveTo = new V()); else c.waveTo = new V(0, H * 0.6, c.endZ); }
       const w = (u - 0.06) / 0.26;
@@ -1274,6 +1278,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
+    // the Clash quiets the fight's shots: the blades are the only thing happening
+    quiet: () => !!clash,
     // for tools: one frame of the Clash's moving parts, to check the motion for pops (tools/superboss/sv_motion.py)
     trace: () => { if (!ready) return null; const r3 = v => v.toArray().map(x => +x.toFixed(3)); return { t: +tNow.toFixed(4), g: r3(group.position), hips: r3(bones.Hips.getWorldPosition(new V())), tip: r3(bladeAt(1, new V())), grip: r3(gp), btip: r3(bladeG.localToWorld(new V(0, BLEN, 0))), bot: r3(ctx.bot.at(new V())), cam: r3(ctx.camPos), clip: track.name, ct: acts[track.name] ? +acts[track.name].time.toFixed(3) : null, w: +clashW.toFixed(3), ph: clash ? (clash.end ? (clash.won ? 'won' : 'lost') : 'push') : null, sw: swarm ? swarm.mode : null }; },
     // for tools: where his sword hand and blade are in a clip at a time, standing at the Clash spot (relative to the floor under him)
