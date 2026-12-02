@@ -1,4 +1,4 @@
-// Sovereign Protocol, phase 1 to 2 (Gid, 2 Dec 2026): 4.8 s.
+// Sovereign Protocol, phase 1 to 2 (Gid, 2 Dec 2026): 7.0 s, the beats below on the first 4.8 s cut (see STRETCH).
 //   0.0-1.0  he raises the blade and drives it into the floor; a ring runs out from it (front, low)
 //   1.0-2.1  his cyan lines flicker and go out (close on his chest and head); slow dips, under 3 a second
 //   2.1-3.0  red floods out from his chest through every line and up the blade (pulling back)
@@ -7,7 +7,12 @@
 // firewall.html?sb=1&ph=2&tx12=1 loads it (phase 2's red sword and wings, run backwards to phase 1 at the start);
 // window.__txFrame(t, fromStart) poses, steps and draws one moment, as for tx23.js.
 export function setupTx12({ T, scene, boss, bossH, mixer, anims, cam, comp, sbU, makeSwordMat }) {
-  const LEN = 4.8;
+  // Gid, 2 Dec: "extend it a bit, happened too fast". Every beat below is written on the first 4.8 s cut; STRETCH maps
+  // the real clock onto it: the plant 1.0 to 1.3 s, the lines going out 1.1 to 1.7 s, the red 0.9 to 1.4 s, the roar 1.3 to 1.75 s.
+  const LEN = 7.0;
+  const STRETCH = [[0, 0], [1.3, 1.0], [3.0, 2.1], [4.4, 3.0], [5.0, 3.35], [5.25, 3.5], [7.0, 4.8]];
+  const remap = t => { for (let i = 1; i < STRETCH.length; i++) { const [a, oa] = STRETCH[i - 1], [b, ob] = STRETCH[i];
+    if (t <= b) return oa + (ob - oa) * cl((t - a) / (b - a)); } return 4.8; };
   if (window.__sbTrail) window.__sbTrail.visible = false;   // the swing trail lags behind the blade into the roar hold, so it stays off here
   const cl = x => Math.max(0, Math.min(1, x)), ease = x => x * x * (3 - 2 * x), k = (t, a, b) => cl((t - a) / (b - a));
   const back = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };   // a snap that overshoots a touch
@@ -72,7 +77,8 @@ export function setupTx12({ T, scene, boss, bossH, mixer, anims, cam, comp, sbU,
     cam.position.copy(s[2]).lerp(s[3], u); cam.fov = s[5]; cam.updateProjectionMatrix(); cam.lookAt(s[4]);
   };
   // ---------- one moment ----------
-  const apply = t => {
+  const apply = real => {
+    const t = remap(real);
     const [name, ct] = posAt(t); pose(name, ct);
     if (window.__placeSword) { window.__placeSword(); window.__applyGrip(); }
     if (chest) { boss.updateMatrixWorld(true); sbU.uChestY.value = chest.getWorldPosition(new T.Vector3()).y; }
@@ -81,7 +87,7 @@ export function setupTx12({ T, scene, boss, bossH, mixer, anims, cam, comp, sbU,
     sbU.uRedK.value = ease(k(t, 2.1, 3.0));
     window.__p12 = back(k(t, 3.0, 3.35));
     setCol(ease(k(t, 3.0, 3.35)));
-    window.__sbUpdate(t);
+    window.__sbUpdate(real);
     // the core light and the panels dim with the lines, so nothing cyan is left lit when they go out
     const dim = t < 2.1 ? sbU.uSeamK.value : Math.max(0.03, ease(k(t, 2.1, 2.5)));
     setCore(ease(k(t, 2.1, 2.4)), dim);
