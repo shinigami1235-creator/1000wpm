@@ -107,21 +107,23 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
         float l = ring(r, 0.95, 0.02) + ring(r, 0.8, 0.012) + ring(r, 0.42, 0.012);
         float ticks = ring(r, 0.875, 0.06) * step(0.6, fract((a + uT * 0.6) * 24.0 / 6.2832));
         float star = 0.0; for (int i = 0; i < 6; i++) { float th = float(i) * 1.0472 + uT * -0.4; vec2 d = vec2(cos(th), sin(th)); vec2 e = vec2(cos(th + 2.0944), sin(th + 2.0944)) * 0.8 - d * 0.8; vec2 p = vU - d * 0.8; float h = clamp(dot(p, e) / dot(e, e), 0.0, 1.0); star += 1.0 - smoothstep(0.006, 0.014, length(p - e * h)); }
-        float core = (1.0 - smoothstep(0.0, 0.25, r)) * 0.6;
+        float core = (1.0 - smoothstep(0.0, 0.25, r)) * 0.6 + (1.0 - smoothstep(0.55, 0.8, r)) * (0.18 + 0.14 * sin(a * 3.0 + r * 10.0 - uT * 4.0));
         vec3 c = uC * (l + ticks * 0.8 + star * 0.7) + uR * core;
         gl_FragColor = vec4(c * uK * step(r, 1.0), 1.0); }` });
   const sg = await loader.loadAsync('sword-meshy.glb');
-  const LOOKS = [swordMat(false, false), swordMat(true, false), swordMat(true, true)];
+  const LOOKS = [[false, false], [true, false], [true, true]];   // cyan grid, red, red with the gold hilt
   const WEAPONS = [sg.scene];   // more weapon models go here
   const casts = bots.map((b, i) => {
     const c = new T.Mesh(new T.PlaneGeometry(bossH * 0.34, bossH * 0.34), circleM()); c.frustumCulled = false; scene.add(c);
-    const w = WEAPONS[i % WEAPONS.length].clone(true), look = LOOKS[i % LOOKS.length];
+    // the circle is a portal: everything of the blade still behind its plane is cut away, so it only exists once through
+    const gate = new T.Plane();
+    const w = WEAPONS[i % WEAPONS.length].clone(true), look = swordMat(...LOOKS[i % LOOKS.length]); look.clippingPlanes = [gate];
     w.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = look; o.frustumCulled = false; } });
     const wg = new T.Group(); wg.add(w); scene.add(wg);
     // a short streak behind it while it flies
-    const st = new T.Mesh(new T.CylinderGeometry(0.02, 0.0, 1, 6, 1, true), new T.MeshBasicMaterial({ color: i % 3 === 0 ? '#3dfcff' : '#ff3a4a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+    const st = new T.Mesh(new T.CylinderGeometry(0.02, 0.0, 1, 6, 1, true), new T.MeshBasicMaterial({ color: i % 3 === 0 ? '#3dfcff' : '#ff3a4a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, clippingPlanes: [gate] }));
     st.frustumCulled = false; scene.add(st);
-    return { c, wg, b, st }; });
+    return { c, wg, b, st, gate }; });
   // attack test: the party stands out in front of him, where a real fight would put them
   if (q.get('atk')) bots.forEach((b, i) => { const a = (i - 1) * 0.6; b.group.position.set(Math.sin(a) * bossH * 1.15, 0, Math.cos(a) * bossH * 1.15); b.group.rotation.y = Math.PI + a; });
   const flash = [];
@@ -166,7 +168,7 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
     });
     inner.forEach(o => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); });
     // magic circles: open over each bot (2.2-2.6), a weapon forms (2.6-3.2), fires (3.2-3.4), sticks and fades (3.4-4.4)
-    casts.forEach(({ c, wg, b, st }, i) => {
+    casts.forEach(({ c, wg, b, st, gate }, i) => {
       const on = atk && b.group.visible; c.visible = wg.visible = on; if (!on) { st.visible = false; return; }
       const tc = cyc - 2.2 - i * 0.12, tgt = botPos(b);
       const toBoss = new T.Vector3(0, 0, 0).sub(tgt).setY(0).normalize();
@@ -175,18 +177,21 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
       const op = ease(cl(tc / 0.4)) * (1 - ease(cl((tc - 1.6) / 0.5)));
       c.material.uniforms.uK.value = op; c.material.uniforms.uT.value = t; c.scale.setScalar(0.4 + 0.6 * ease(cl(tc / 0.4)));
       const dir = tgt.clone().sub(cp).normalize();
+      gate.setFromNormalAndCoplanarPoint(dir, cp);
+      // the tip pushes out of the portal (0.4-1.0), then the blade fires through it and buries its tip beside the bot
       const form = ease(cl((tc - 0.4) / 0.6)), fire = cl((tc - 1.0) / 0.2), fade = 1 - cl((tc - 1.4) / 0.8);
-      wg.visible = form > 0.01 && fade > 0.01;
+      wg.visible = form > 0.001 && fade > 0.01;
       const along = fire < 1 ? fire * fire : 1;
-      // forms point first in the circle's centre, flies tip first, and stops buried a third deep beside the bot
-      const L = bossH * 0.36, travel = cp.distanceTo(tgt) - L * 0.2;
-      wg.position.copy(cp).addScaledVector(dir, along * travel);
+      const L = bossH * 0.36, dist = cp.distanceTo(tgt), out0 = L * 0.4;
+      const tip = form * out0 + along * (dist + L * 0.15 - out0);
+      wg.position.copy(cp).addScaledVector(dir, tip - L / 2);
       wg.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir);
-      wg.rotateY(fire > 0 ? 0 : (1 - form) * 6);
-      wg.scale.setScalar((L / 1.9) * form * (fade < 1 ? 0.6 + 0.4 * fade : 1));
+      wg.rotateY(fire > 0 ? 0 : form * 2.5);
+      wg.scale.setScalar((L / 1.9) * (fade < 1 ? 0.6 + 0.4 * fade : 1));
       const flying = fire > 0 && fire < 1;
-      st.visible = flying; if (flying) { const len = Math.min(along * travel, bossH * 0.5); st.scale.set(bossH * 0.6, len, bossH * 0.6);
-        st.position.copy(wg.position).addScaledVector(dir, -len / 2 - L * 0.4); st.quaternion.copy(wg.quaternion); st.material.opacity = 0.7; }
+      st.visible = flying; if (flying) { const len = Math.min(tip - L, bossH * 0.5); st.visible = len > 0.01;
+        st.scale.set(bossH * 0.6, Math.max(0.01, len), bossH * 0.6);
+        st.position.copy(cp).addScaledVector(dir, tip - L - len / 2); st.quaternion.copy(wg.quaternion); st.material.opacity = 0.7; }
       if (tc >= 1.2 && tc - dt < 1.2 && dt > 0) { b.hit(dir.clone().setY(0).normalize(), 1.0); boom(tgt, RED); }
     });
     for (let i = flash.length - 1; i >= 0; i--) { const fl = flash[i]; if (fl.t0 == null) fl.t0 = t; const u = (t - fl.t0) / 0.5;

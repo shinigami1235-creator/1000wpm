@@ -17,7 +17,7 @@ const q = new URLSearchParams(location.search);
 const PH = +(q.get('ph') || (q.get('p2') ? 2 : 1));   // Superboss phase: 1 cyan, 2 red, 3 gold (phase3.js)
 const W = 1280, H = 720;
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-r.setPixelRatio(1); r.setSize(W, H); r.toneMapping = T.ACESFilmicToneMapping; r.outputColorSpace = T.SRGBColorSpace;
+r.setPixelRatio(1); r.setSize(W, H); r.localClippingEnabled = true; r.toneMapping = T.ACESFilmicToneMapping; r.outputColorSpace = T.SRGBColorSpace;
 document.body.appendChild(r.domElement);
 const scene = new T.Scene(); scene.background = new T.Color('#05070a'); scene.fog = new T.FogExp2('#05070a', 0.018);
 scene.add(new T.HemisphereLight('#bfe6ff', '#120c18', 0.9));
