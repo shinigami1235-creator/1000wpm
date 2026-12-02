@@ -8,6 +8,7 @@
 // window.__txFrame(t, fromStart) poses, steps and draws one moment, as for tx23.js.
 export function setupTx12({ T, scene, boss, bossH, mixer, anims, cam, comp, sbU, makeSwordMat }) {
   const LEN = 4.8;
+  if (window.__sbTrail) window.__sbTrail.visible = false;   // the swing trail lags behind the blade into the roar hold, so it stays off here
   const cl = x => Math.max(0, Math.min(1, x)), ease = x => x * x * (3 - 2 * x), k = (t, a, b) => cl((t - a) / (b - a));
   const back = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };   // a snap that overshoots a touch
   let chest; boss.traverse(o => { if (o.isBone && /Spine2$/.test(o.name)) chest = o; });

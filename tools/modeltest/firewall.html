@@ -260,7 +260,7 @@ gl.load('firewall-slim.glb', async g => {
     const trail = new T.Mesh(tg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uC: { value: CY } },
       vertexShader: 'attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ gl_FragColor = vec4(uC * vA * 0.7, 1.0); }' }));
-    trail.frustumCulled = false; scene.add(trail);
+    trail.frustumCulled = false; scene.add(trail); window.__sbTrail = trail;
     let lastClip = '';
     window.__sbUpdate = t => {
       const clip = window.__curAnim || q.get('anim');

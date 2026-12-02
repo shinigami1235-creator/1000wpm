@@ -1,4 +1,5 @@
-"""Record the Sovereign Protocol phase 2 to 3 cutscene from firewall.html. Usage: python3 tx_rec.py OUT.mp4 [--fps 24]"""
+"""Record a Sovereign Protocol phase cutscene from firewall.html. Usage: python3 tx_rec.py OUT.mp4 [--fps 24] [--p12]
+--p12 records phase 1 to 2 (tx12.js); without it, phase 2 to 3 (tx23.js)."""
 import asyncio, io, pathlib, sys, shutil, subprocess, tempfile, mimetypes
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]; BASE = 'http://localhost:8797/'
@@ -13,7 +14,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route(BASE + '**', serve)
-        await pg.goto(f'{BASE}tools/modeltest/firewall.html?view=fit&nobots=1&anim=Idle&u=0&sb=1&ph=3&scale=4.5&tx=1')
+        await pg.goto(f'{BASE}tools/modeltest/firewall.html?view=fit&nobots=1&anim=Idle&u=0&sb=1&scale=4.5&' + ('ph=2&tx12=1' if '--p12' in sys.argv else 'ph=3&tx=1'))
         await pg.wait_for_function('window.__rendered >= 2 && !!window.__txFrame', timeout=240000)
         L = await pg.evaluate('window.__txLen'); n = int(round(L * FPS))
         for i in range(n):
