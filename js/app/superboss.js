@@ -669,6 +669,22 @@
         fallback: id => { if (sc.fx) sc.fx(id, r); } });
       return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (selHeld) arena.scene.pause(true); return x; });
     }
+    // Sovereign Protocol's phase cutscenes (2 Dec 2026): the fight's clock holds, keys do nothing and the HUD steps away (the
+    // finisher's letterbox) for as long as the model's cutscene runs; the phase banner comes up once it ends
+    let txOn = false, txT = 0;
+    function phaseTx(d) {
+      const m = arena.scene.model && arena.scene.model(), len = m && m.txLen ? m.txLen(d.n) : 0;
+      if (!len) return;
+      txOn = true; if (!holdAt) holdAt = performance.now();
+      const el = q('arena').querySelector('.sb-arena'); if (el) el.classList.add('fin-on', 'tx-on');
+      clearTimeout(txT);
+      txT = setTimeout(() => {
+        txOn = false;
+        if (el) el.classList.remove('fin-on', 'tx-on');
+        if (holdAt && !selHeld && !(GameGuard.paused && GameGuard.paused())) { held += performance.now() - holdAt; holdAt = 0; }
+        arena.banner(`Phase ${d.n}`, B.phases[d.n - 1], 'phase', 2600);
+      }, len * 1000);
+    }
     const offs = [];
 
     function newFight() {
@@ -685,6 +701,7 @@
       offs.push(fight.on('*', (n, d) => {
         arena.event(n, d);
         sound.event(n, d);
+        if (n === 'phase' && B.id === 'sovereign') phaseTx(d);
         if (n === 'support') { /* counted in the result */ }
         if (n === 'cast' && window.WPM) WPM.track('spell_cast', { spell: d.spell, mode: 'superboss' });
         if (n === 'win' || n === 'lose') end(d);
@@ -748,7 +765,7 @@
     // typing
     keys = TT.captureKeys(q('arena'), {
       label: 'Type the words to fight the boss. Press Enter to start.',
-      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } fight.char(ch); },
+      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } if (txOn) return; fight.char(ch); },
       onBack: whole => fight.back(whole),
       onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else if (fight.status === 'won') arena.skip(); else fight.char(' '); } },
     });
@@ -869,7 +886,7 @@
       bot: (wpm = 165) => {
         clearInterval(botT);
         if (!wpm) return;
-        const b = SuperBot.create({ state: () => fight.state(), char: c => fight.char(c), back: w => fight.back(w), now: () => performance.now() }, { wpm, acc: 0.985, react: 240 });
+        const b = SuperBot.create({ state: () => fight.state(), char: c => { if (!txOn) fight.char(c); }, back: w => fight.back(w), now: () => performance.now() }, { wpm, acc: 0.985, react: 240 });
         // it picks a special a second and a half after the cards come up
         let selT = 0;
         botT = setInterval(() => {

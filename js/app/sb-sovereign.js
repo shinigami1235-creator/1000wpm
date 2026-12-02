@@ -169,7 +169,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     const lineM = K.own(new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
     for (const [r, th] of [[0.23, 0.002], [0.355, 0.0025], [0.12, 0.0018]]) wheel.add(new THREE.Mesh(K.own(new THREE.TorusGeometry(H * r, H * th, 6, 128)), lineM));
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const s = new THREE.Mesh(K.own(new THREE.BoxGeometry(H * 0.0015, H * 0.11, H * 0.0015)), lineM); s.position.set(Math.sin(a) * H * 0.177, Math.cos(a) * H * 0.177, 0); s.rotation.z = -a; wheel.add(s); }
-    Object.assign(p3, { wheel, outerHome, innerHome, outer, inner, lineM });
+    Object.assign(p3, { wheel, outerHome, innerHome, outer, inner, lineM, edgeCol, assemble: null, lineK: 1, edgeK: 1, capeMode: 'on', gust: 0, bunch: false });
   }
   // magic circles: one pool, each with a blade clone clipped at the circle's plane (filled in once the sword loads)
   const circleM = () => K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -336,7 +336,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function resetCloth(f) {
     const P = pins(f), { NX, NY, id, pos, prev, cons, restH } = p3;
     p3.restW = P[0].distanceTo(P[NX - 1]) / (NX - 1);
-    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const p = P[x].clone().addScaledVector(f.back, y * restH * 0.25).addScaledVector(f.up, -y * restH * 0.95); p.toArray(pos, id(x, y) * 3); p.toArray(prev, id(x, y) * 3); }
+    const fold = p3.bunch ? 0.06 : 1;   // the cutscene's burst starts bunched at the shoulders and the cloth throws itself open
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const p = P[x].clone().addScaledVector(f.back, y * restH * (p3.bunch ? 0.05 : 0.25)).addScaledVector(f.up, -y * restH * 0.95 * fold); p.toArray(pos, id(x, y) * 3); p.toArray(prev, id(x, y) * 3); }
+    p3.bunch = false;
     cons.length = 0;
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
       if (x < NX - 1) cons.push([id(x, y), id(x + 1, y), p3.restW]);
@@ -346,23 +348,32 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     }
     p3.lastPins = null;
   }
+  // (Gid, 2 Dec: "the cape is weird") the cloth keeps behind him: a steady pull back along the ground (his back flattened, so a
+  // forward lean doesn't blow it upward), and a plane through his hips it may not pass to the front of
+  const hipsP = new V(), backH = new V();
   function stepCloth(dt, t, P, cols, back, gust) {
     const { NX, N, id, pos, prev, cons } = p3;
-    const g = -2.4 * H * dt * dt, wind = H * (0.12 + 3.2 * gust) * dt * dt;
+    backH.copy(back).setY(0); if (backH.lengthSq() < 1e-4) backH.set(0, 0, -1); backH.normalize();
+    bones.Hips.getWorldPosition(hipsP);
+    back = backH;
+    const g = -2.4 * H * dt * dt, wind = H * (0.9 + 3.2 * gust) * dt * dt, lift = H * 1.6 * gust * dt * dt;
     for (let i = NX; i < N; i++) { const k = i * 3, y = Math.floor(i / NX);
       const w = wind * (0.6 + 0.4 * Math.sin(t * 2.3 + y * 0.5 + (i % NX) * 0.7)) * (y / p3.NY);
       let vx = (pos[k] - prev[k]) * 0.985, vy = (pos[k + 1] - prev[k + 1]) * 0.985, vz = (pos[k + 2] - prev[k + 2]) * 0.985;
-      const sp = Math.hypot(vx, vy, vz), cap = H * 2.2 * dt; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; vz *= cap / sp; }
+      const sp = Math.hypot(vx, vy, vz), cap = H * (2.2 + 4 * gust) * dt; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; vz *= cap / sp; }
       prev[k] = pos[k]; prev[k + 1] = pos[k + 1]; prev[k + 2] = pos[k + 2];
-      pos[k] += vx + back.x * w; pos[k + 1] += vy + g + back.y * w; pos[k + 2] += vz + back.z * w; }
+      pos[k] += vx + back.x * w; pos[k + 1] += vy + g + lift * (y / p3.NY); pos[k + 2] += vz + back.z * w; }
     for (let x = 0; x < NX; x++) { P[x].toArray(pos, id(x, 0) * 3); P[x].toArray(prev, id(x, 0) * 3); }
-    for (let it = 0; it < 6; it++) {
+    for (let it = 0; it < 8; it++) {
       for (const [i, j, d] of cons) { va.fromArray(pos, i * 3); vb.fromArray(pos, j * 3); seg.subVectors(vb, va); const L = seg.length() || 1e-6, diff = (L - d) / L;
         const wi = i < NX ? 0 : 0.5, wj = j < NX ? 0 : 0.5, s = wi + wj; if (!s) continue;
         va.addScaledVector(seg, diff * wi / s); vb.addScaledVector(seg, -diff * wj / s); va.toArray(pos, i * 3); vb.toArray(pos, j * 3); }
       for (let i = NX; i < N; i++) { va.fromArray(pos, i * 3);
         for (const [a, b, r] of cols) { seg.subVectors(b, a); const tt = clamp(vc.subVectors(va, a).dot(seg) / seg.lengthSq(), 0, 1); vc.copy(a).addScaledVector(seg, tt);
           const d = va.distanceTo(vc); if (d < r) va.sub(vc).multiplyScalar(r / (d || 1e-6)).add(vc); }
+        // never in front of his hips: the cloth is pushed back behind a plane through them
+        const ahead = (va.x - hipsP.x) * backH.x + (va.z - hipsP.z) * backH.z, row = Math.floor(i / NX), need = H * 0.06 * Math.min(1, row / 4);
+        if (ahead < need) { va.x += backH.x * (need - ahead); va.z += backH.z * (need - ahead); }
         if (va.y < 0.02) va.y = 0.02; va.toArray(pos, i * 3); }
     }
   }
@@ -374,7 +385,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       if (p3.lastPins) { const d = new V(); for (let x = 0; x < p3.NX; x++) d.add(P[x]).sub(p3.lastPins[x]); d.multiplyScalar(1 / p3.NX);
         if (d.length() > H * 0.03) for (let i = 0; i < p3.N; i++) for (let a = 0; a < 3; a++) { const v = d.getComponent(a); p3.pos[i * 3 + a] += v; p3.prev[i * 3 + a] += v; } }
       p3.lastPins = P.map(p => p.clone());
-      for (let i = 0; i < n; i++) stepCloth(dt / n, t, P, cols, f.back, 0);
+      for (let i = 0; i < n; i++) stepCloth(dt / n, t, P, cols, f.back, p3.gust);
     }
     const a = p3.capeGeo.attributes.position; a.array.set(p3.pos); a.needsUpdate = true; p3.capeGeo.computeVertexNormals();
   }
@@ -567,20 +578,21 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     const u = t - c.end;
     if (c.won) {
       // knocked down: thrown back to his spot, onto one knee, up again when the knockdown ends
-      v1.copy(CL.boss).lerp(HOME, easeOut(u / 0.7)); group.position.copy(v1);
+      v1.copy(CL.boss).lerp(HOME, ease(u / 1.1)); group.position.copy(v1);
       if (u > 0.8) ctx.bot.hold(null);
     } else {
       group.position.copy(CL.boss).lerp(HOME, ease((u - 0.9) / 0.8));
       if (u > 0.25) ctx.bot.hold(null);
     }
-    if (u > 1.8) clash = null;
+    if (u > 2.2) clash = null;
   }
   function endClash(t, won) {
     if (!clash) return;
     clash.end = t; clash.won = won; clashAim = null;
     if (won) {
-      set('BeHit_FlyUp', tt => 0.1 + 1.0 * easeOut((tt - t) / 0.6), t, 0.08);
-      later(t + 0.65, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 0.8), tNow, 0.2); });
+      // (Gid: the fall and the get-up were too snappy) thrown back over a second, down to one knee over another, up over 1.6 s
+      set('BeHit_FlyUp', tt => 0.1 + 1.1 * ease((tt - t) / 1.05), t, 0.12);
+      later(t + 0.95, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 1.3), tNow, 0.35); });
       bladeAt(0.6, v2); K.fx.burst(v2, 60, '#ffffff', { speed: 16, g: 6, life: 0.6, size: 0.3 }); K.fx.light(v2, '#bff6ff', 40, 5); ctx.juice.stop(140); ctx.juice.shake(0.8); sfx('finImpact');
     } else {
       set('Attack', tt => 0.85 + 0.75 * easeIn((tt - t) / 0.3) + (tt - t > 0.3 ? 1.2 * k01(tt, t + 0.3, t + 1.5) : 0), t, 0.05);
@@ -588,6 +600,137 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       bladeAt(0.6, v2); K.fx.burst(v2, 40, looksHex(), { speed: 14, g: 7, life: 0.5, size: 0.3 }); ctx.juice.shake(0.6);
     }
     clearLodged();
+  }
+
+  // ---------- the phase cutscenes (Gid approved both, 2 Dec 2026; tools/modeltest/tx12.js and tx23.js) ----------
+  // The page holds the fight's clock and hides the HUD while one plays (superboss.js), and the camera plays shots.phase.
+  //   1 to 2 (7 s): he drives his sword into the floor, his cyan lines cut out three times and go dark, red floods out from
+  //                 his chest and up the blade, the panels snap into wings, and he roars
+  //   2 to 3 (8 s): he drops to his knees still red while the wing panels fly off his back into the mandala, rises, screams,
+  //                 and gold magic circles and a column of light close over him; as they fade he is gold, the cape bursts
+  //                 open and the blade has its gold hilt
+  const TX_LEN = { 2: 7.0, 3: 8.0 };
+  let tx = null;
+  // tx12 was cut at 4.8 s, then stretched to 7 (Gid: "happened too fast"): the real clock mapped onto the first cut's beats
+  const STRETCH = [[0, 0], [1.3, 1.0], [3.0, 2.1], [4.4, 3.0], [5.0, 3.35], [5.25, 3.5], [7.0, 4.8]];
+  const remap = e => { for (let i = 1; i < STRETCH.length; i++) { const [a, oa] = STRETCH[i - 1], [b, ob] = STRETCH[i]; if (e <= b) return oa + (ob - oa) * clamp((e - a) / (b - a), 0, 1); } return 4.8; };
+  const back3 = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  // the cutscene's own magic circles and column of light (2 to 3)
+  const txCircM = () => K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK, uT; varying vec2 vU;
+      float ring(float r, float c, float w){ return 1.0 - smoothstep(w * 0.5, w, abs(r - c)); }
+      void main(){ float r = length(vU), a = atan(vU.y, vU.x);
+        float l = ring(r, 0.95, 0.025) + ring(r, 0.78, 0.015) + ring(r, 0.5, 0.012);
+        float runes = ring(r, 0.865, 0.07) * step(0.55, fract((a + uT * 0.8) * 30.0 / 6.2832)) * step(0.3, fract((a + uT * 0.8) * 7.0 / 6.2832));
+        float star = 0.0; for (int i = 0; i < 8; i++) { float th = float(i) * 0.7854 - uT * 0.5; vec2 d = vec2(cos(th), sin(th)) * 0.78; vec2 e = vec2(cos(th + 2.356), sin(th + 2.356)) * 0.78 - d; vec2 p = vU - d; float h = clamp(dot(p, e) / dot(e, e), 0.0, 1.0); star += 1.0 - smoothstep(0.005, 0.012, length(p - e * h)); }
+        gl_FragColor = vec4(vec3(1.0, 0.72, 0.3) * (l + runes * 0.8 + star * 0.55) * uK * step(r, 1.0), 1.0); }` }));
+  const txCircGeo = K.own(new THREE.PlaneGeometry(H * 1.25, H * 1.25));
+  const txCircles = [0.06, 0.48, 0.92].map(h => { const m = new THREE.Mesh(txCircGeo, txCircM()); m.rotation.x = -Math.PI / 2; m.position.set(HOME.x, h * H, HOME.z); m.frustumCulled = false; m.renderOrder = 20; m.visible = false; props.add(m); return m; });
+  const txColM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK, uT; varying vec2 vU;
+      void main(){ float streak = 0.75 + 0.25 * sin(vU.x * 62.83 + uT * 6.0) * sin(vU.x * 25.13 - uT * 3.0);
+        float rise = 0.85 + 0.15 * sin(vU.y * 18.0 - uT * 9.0);
+        float a = uK * mix(1.0, streak * rise, 0.18) * (1.0 - smoothstep(0.82, 1.0, vU.y)) * (0.75 + 0.25 * smoothstep(0.0, 0.08, vU.y));
+        gl_FragColor = vec4(mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.86, 0.58), vU.y * 0.5) * 0.95, a); }` }));
+  const txColumn = new THREE.Mesh(K.own(new THREE.CylinderGeometry(H * 0.46, H * 0.52, H * 1.25, 48, 1, true)), txColM);
+  txColumn.position.set(HOME.x, H * 0.55, HOME.z); txColumn.frustumCulled = false; txColumn.renderOrder = 19; txColumn.visible = false; props.add(txColumn);
+  // the blade sweep: the old look clipped away from the hilt up while the new one is revealed (two copies, two planes)
+  const sweepA = new THREE.Plane(), sweepB = new THREE.Plane();
+  let sweepCopy = null;
+  function sweepStart(fromLook, toLook) {
+    if (!swordScene) return;
+    const mA = swordMat(fromLook >= 2, fromLook >= 3); mA.clippingPlanes = [sweepA];
+    const mB = swordMat(toLook >= 2, toLook >= 3); mB.clippingPlanes = [sweepB];
+    swordScene.traverse(o => { if (o.isMesh) o.material = mA; });
+    sweepCopy = swordScene.clone(true); sweepCopy.traverse(o => { if (o.isMesh) o.material = mB; });
+    inner0.add(sweepCopy);
+  }
+  function sweepSet(u) {
+    if (!sweepCopy) return;
+    swordScene.updateMatrixWorld(true);
+    const hilt = swordScene.localToWorld(v1.set(0, -1.0, 0)).clone(), tip = swordScene.localToWorld(v2.set(0, 1.0, 0));
+    const ax = v3.copy(tip).sub(hilt).normalize(), P = v4.copy(hilt).lerp(tip, u);
+    sweepB.setFromNormalAndCoplanarPoint(v2.copy(ax).negate(), P);   // the new look from the hilt up to P
+    sweepA.setFromNormalAndCoplanarPoint(ax, P);                     // the old one from P to the tip
+  }
+  function sweepEnd() { if (sweepCopy) { inner0.remove(sweepCopy); sweepCopy = null; } if (swordScene) swordScene.traverse(o => { if (o.isMesh) o.material = looksOf(look); }); }
+  // the camera, shot by shot (positions in boss heights from his feet, as in the test arena), played as shots.phase parts
+  const at3 = (a, out) => out.set(HOME.x + a[0] * H, a[1] * H, HOME.z + a[2] * H);
+  const shotsOf = list => ({ pri: 6, free: true, duringThreat: true, parts: list.map(([a, b, p0, p1, lk, fov]) => ({ len: b - a, cut: 1, fov, omega: 14,
+    pose: (c, o) => { const u = ease(c.u || 0); at3(p0, o.pos).lerp(at3(p1, v4), u); at3(lk, o.look); } })) });
+  // tx12's shots on the 7 s clock (the 4.8 s cut's times run through the stretch)
+  const S12 = [[0, 1.3, [0.42, 0.5, 2.1], [0.36, 0.47, 1.85], [0, 0.48, 0], 42], [1.3, 3.0, [0.2, 0.45, 0.95], [0.17, 0.46, 0.82], [0, 0.5, 0], 40],
+    [3.0, 4.4, [0.25, 0.42, 1.0], [0.35, 0.4, 1.4], [0, 0.45, 0], 42], [4.4, 5.25, [-0.55, 0.62, -0.95], [-0.5, 0.6, -1.02], [0, 0.6, 0], 46],
+    [5.25, 7.1, [0.18, 0.16, 1.85], [0.15, 0.17, 1.6], [0, 0.56, 0], 44]];
+  const S23 = [[0, 1.4, [0.3, 0.55, 1.7], [0.26, 0.5, 1.5], [0, 0.42, 0], 40], [1.4, 3.6, [-0.95, 0.55, -1.05], [-0.72, 0.6, -1.25], [0, 0.46, -0.1], 42],
+    [3.6, 4.6, [0.55, 0.46, -1.2], [0.47, 0.45, -1.08], [0, 0.55, 0], 46], [4.6, 8.1, [0.18, 0.16, 1.85], [0.15, 0.17, 1.6], [0, 0.56, 0], 44]];
+  const SHOT12 = shotsOf(S12), SHOT23 = shotsOf(S23);
+  function startTx(n, t) {
+    tx = { n, t0: t, len: TX_LEN[n], planted: false };
+    atk = null; volley = null; charge = null; queue = []; knock = null; backAt = 0;
+    if (clash) { clash = null; clashAim = null; ctx.bot.hold(null); }
+    for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
+    for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; }
+    group.position.copy(HOME);
+    const from = look;
+    setLook(n, false);
+    if (n === 2) { U.uRedK.value = 0; PCOL.c.copy(CYAN); PCOL.w.copy(CYAN_W); wingK = 0; sigilM.uniforms.uC.value.copy(CYAN); }
+    if (n === 3) { U.uGoldK.value = 0; p3.assemble = 0; p3.lineK = 0; p3.edgeK = 0; p3.capeMode = 'hidden'; p3.cape.visible = false; sigilM.uniforms.uC.value.copy(RED); coreM.color.copy(RED_W); coreLight.color.copy(RED); }
+    sweepStart(from, n);
+    camShots.phase = n === 2 ? SHOT12 : SHOT23;
+    ctx.bot.offStage(true);
+  }
+  const txClip = (name, ct) => { if (track.name !== name) { prevTrack = null; track = { name, f: () => ct, t0: tNow, fade: 0.01 }; } track.f = () => ct; };
+  function txPre(t) {
+    const e = t - tx.t0;
+    if (tx.n === 2) {
+      const u = remap(e);
+      if (u < 1.0) txClip('Attack', 0.6 + 0.8 * ease(k01(u, 0, 1.0)));
+      else if (u < 3.5) txClip('Attack', 1.4 + 0.08 * k01(u, 1.0, 3.5));
+      else txClip('Skill_01', u < 4.1 ? 0.55 * k01(u, 3.5, 4.1) : 0.55 + 0.05 * k01(u, 4.1, 4.8));
+      // the lines cut out and come back weaker three times (each state held at least 0.13 s), then stay out; the red floods in
+      let sk = 1; for (const [a2, to] of [[1.2, 0.03], [1.36, 0.65], [1.54, 0.03], [1.7, 0.3], [1.84, 0.02]]) sk += (to - sk) * clamp((u - a2) / 0.035, 0, 1);
+      U.uSeamK.value = u < 2.1 ? sk : 0.03;
+      U.uRedK.value = ease(k01(u, 2.1, 3.0));
+      tx.dim = u < 2.1 ? sk : Math.max(0.03, ease(k01(u, 2.1, 2.5)));
+      tx.wing = back3(k01(u, 3.0, 3.35));
+      const ck = ease(k01(u, 3.0, 3.35)); PCOL.c.copy(CYAN).lerp(RED, ck); PCOL.w.copy(CYAN_W).lerp(RED_W, ck);
+      const rk = ease(k01(u, 2.1, 2.4)); coreM.color.copy(CYAN_W).lerp(RED_W, rk); coreLight.color.copy(CYAN).lerp(RED, rk); sigilM.uniforms.uC.value.copy(CYAN).lerp(RED, rk);
+      tx.sweep = ease(k01(u, 2.35, 2.85));
+      // the blade bites the floor: a ring runs out from it
+      if (!tx.planted && u >= 0.95) { tx.planted = true; bladeAt(1, v1); v1.y = 0.1; K.fx.shock(v1, C('#3dfcff'), 0.4, 11, 0.8); K.fx.shock(v1, C('#3dfcff'), 0.3, 7, 0.9); K.fx.burst(v1, 40, '#bff6ff', { speed: 9, up: 3, g: 9, life: 0.6, size: 0.26, floor: 0.1 }); ctx.juice.shake(0.5); sfx('finImpact', 0.8); }
+      if (!tx.roared && u >= 3.5) { tx.roared = true; sfx('levRoar'); }
+    } else {
+      if (e < 1.4) txClip('Dead', 0.95 + 0.85 * ease(k01(e, 0, 1.4)));
+      else if (e < 3.6) txClip('Dead', 1.8);
+      else if (e < 4.6) txClip('Arise', 0.75 + 1.06 * ease(k01(e, 3.6, 4.6)));
+      else txClip('Skill_01', e < 5.2 ? 0.55 * k01(e, 4.6, 5.2) : e < 7.2 ? 0.55 : 0.55 + 0.5 * k01(e, 7.2, 8.0));
+      const SWAP = 5.8, changed = e >= SWAP - 0.1;
+      U.uGoldK.value = ease(k01(e, 5.4, 5.75));
+      p3.assemble = Math.max(0, e - 1.5); p3.edgeK = ease(k01(e, 1.5, 3.5)); p3.lineK = ease(k01(e, 3.0, 3.8));
+      if (changed && p3.capeMode === 'hidden') { p3.capeMode = 'on'; p3.bunch = true; p3.fresh = true; p3.cape.visible = true; }
+      p3.gust = changed ? 1 - ease(k01(e, SWAP - 0.1, SWAP + 1.1)) : 0;
+      tx.sweep = changed ? 1 : 0;
+      if (changed && !tx.gold) { tx.gold = true; coreM.color.copy(GOLD); coreLight.color.copy(GOLD); sigilM.uniforms.uC.value.copy(GOLD); }
+      const inK = ease(k01(e, 5.2, 5.7)), outK = 1 - ease(k01(e, SWAP + 0.05, SWAP + 0.85));
+      txCircles.forEach((m, i) => { const uu = m.material.uniforms; uu.uT.value = e; uu.uK.value = inK * outK * 0.9; m.scale.setScalar(1.7 - 0.75 * inK + 0.15 * (1 - outK)); m.rotation.z = e * (i % 2 ? -0.9 : 0.7); m.visible = uu.uK.value > 0.002; });
+      txColM.uniforms.uT.value = e; txColM.uniforms.uK.value = ease(k01(e, 5.35, 5.75)) * outK; txColumn.visible = txColM.uniforms.uK.value > 0.002;
+      txColumn.scale.set(1, 0.2 + 0.8 * ease(k01(e, 5.3, 5.7)), 1);
+      if (!tx.screamed && e >= 4.6) { tx.screamed = true; sfx('levRoar'); }
+      if (!tx.lit && e >= 5.2) { tx.lit = true; sfx('levSurface'); }
+    }
+  }
+  function txEnd() {
+    const n = tx.n; tx = null;
+    ctx.bot.offStage(false);
+    sweepEnd(); setLook(n, true);
+    p3.assemble = null; p3.lineK = 1; p3.edgeK = 1; p3.gust = 0; p3.capeMode = 'on';
+    if (n === 3) { p3.fresh = false; p3.cape.visible = true; }
+    txCircles.forEach(m => { m.visible = false; }); txColumn.visible = false;
+    idle(tNow);
   }
 
   // ---------- events ----------
@@ -608,12 +751,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       if (d.kind === 'clash') endClash(t, d.won);
     }
     if (n === 'hit') { U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5); }
-    if (n === 'phase') {
-      roarT = t; atk = null; volley = null; charge = null; queue = []; if (clash) { clash = null; clashAim = null; ctx.bot.hold(null); group.position.copy(HOME); }
-      set('Skill_01', tt => 1.07 * ease((tt - t) / 1.2), t, 0.2); thenIdle(t, 1.4);
-      later(t + 0.45, () => { setLook(d.n); K.fx.burst(bladeAt(0.5, v1), 60, looksHex(), { speed: 12, g: 2, life: 0.8, size: 0.3 }); });
-      sfx('levRoar');
-    }
+    if (n === 'phase') { roarT = t; if (ready && TX_LEN[d.n]) startTx(d.n, t); else later(t + 0.45, () => setLook(d.n)); }
     if (n === 'stagger') { atk = null; volley = null; charge = null; queue = []; set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
     if (n === 'win') { dead = true; deadT = 0; const c0 = acts.Dead ? acts.Dead.time : 1.6; set('Dead', tt => Math.max(c0, 1.6) + (2.97 - Math.max(c0, 1.6)) * ease((tt - t) / 1.4), t, 0.15); sfx('levDie'); }
     if (n === 'countdown') { idle(t); want('intro'); }
@@ -632,9 +770,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     for (const j of jobs.filter(x => t >= x.at)) { jobs.splice(jobs.indexOf(j), 1); j.fn(); }
     // the knockdown after a lost Clash: on one knee until the rules' 4 s run out, then up
     const kn = lastS && lastS.b ? lastS.b.knocked : 0;
-    if (knock && !kn && t - knock.t0 > 0.5) { const t0 = t; knock = null; set('Arise', tt => 0.75 + 1.08 * ease((tt - t0) / 1.0), t0, 0.2); thenIdle(t, 1.05); }
+    if (knock && !kn && t - knock.t0 > 1.4) { const t0 = t; knock = null; set('Arise', tt => 0.75 + 1.08 * ease((tt - t0) / 1.6), t0, 0.35); thenIdle(t, 1.7); }
     if (backAt && t >= backAt && !atk && !volley && !clash && !knock && !finishing && !dead) { backAt = 0; idle(t); }
     if (charge && t > charge.t0 + charge.ms + 0.3) charge = null;
+    if (tx && t - tx.t0 >= tx.len) txEnd();
+    if (tx) txPre(t);
     pose(t);
     // the scene's knock-back spring and recoil, on top of where he stands
     if (!clash) group.position.copy(HOME);
@@ -647,7 +787,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (chest) U.uChestY.value = chest.getWorldPosition(v1).y;
     const f = frame();
     // panels: an arc behind him, folded into wings from phase 2
-    wingK += ((look >= 2 ? 1 : 0) - wingK) * Math.min(1, dt * 6);
+    if (tx && tx.n === 2) wingK = tx.wing; else wingK += ((look >= 2 ? 1 : 0) - wingK) * Math.min(1, dt * 6);
     const fq = boss.getWorldQuaternion(q1), roar = track.name === 'Skill_01' ? 1 : 0;
     if (!p3.on) panels.forEach((o, i) => {
       if (o.fly) return;
@@ -662,26 +802,38 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       o.m.position.copy(f.chest).add(pa); o.m.quaternion.copy(fq).multiply(qa); o.m.scale.setScalar(1);
     });
     const chg = charge ? ease((t - charge.t0) / charge.ms) : 0;
-    PCOL.k.value = 1 + 0.8 * roar + 1.2 * chg;
+    PCOL.k.value = (1 + 0.8 * roar + 1.2 * chg) * (tx && tx.n === 2 && tx.dim < 1 ? Math.max(0.15, tx.dim) : 1);
     // the chest core: a slow heartbeat, blazing in a charge
     const beat = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 1.2);
     core.position.copy(f.chest).addScaledVector(f.back, -H * 0.05);
     core.scale.setScalar(0.85 + 0.25 * beat + 0.4 * roar + 1.2 * chg);
-    coreLight.position.copy(core.position); coreLight.intensity = (8 + 10 * beat + 30 * roar + 60 * chg) * (H / 8);
+    coreLight.position.copy(core.position); coreLight.intensity = (8 + 10 * beat + 30 * roar + 60 * chg) * (H / 8) * (tx && tx.n === 2 ? tx.dim : 1);
+    coreM.opacity = 0.9 * (tx && tx.n === 2 ? tx.dim : 1);
     if (charge && Math.random() < dt * 40) K.fx.suck(core.position, 6, 2, looksHex(), 0.5, 0.22);
     sigilM.uniforms.uT.value = t; sigilM.uniforms.uK.value = 0.45 + 0.4 * chg + (clash ? 0.3 : 0);
     // phase 3: the cape and the wheel
     if (p3.on) {
-      capeFrame(t, lastT == null ? 0 : Math.min(1 / 12, t - lastT), f);
+      if (p3.capeMode !== 'hidden') capeFrame(t, lastT == null ? 0 : Math.min(1 / 12, t - lastT), f);
       const W = p3.wheel;
       W.position.copy(f.chest).addScaledVector(f.back, H * 0.2).addScaledVector(f.up, H * 0.06);
       v1.copy(f.back).setY(0).normalize().negate(); v2.set(0, 1, 0); v3.crossVectors(v2, v1);
       W.quaternion.setFromRotationMatrix(mtx.makeBasis(v3, v2, v1));
       p3.outerHome.rotation.z = t * (0.22 + chg * 2); p3.innerHome.rotation.z = -t * (0.35 + chg * 2);
       W.updateMatrixWorld(true);
-      for (const o of p3.outer) { if (o.fly) continue; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(1); }
-      for (const o of p3.inner) { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); }
+      p3.lineM.opacity = 0.7 * p3.lineK; p3.edgeCol.copy(RED).lerp(GOLD, p3.edgeK);
+      // the cutscene's assembly: the first 8 segments fly off his back from where the wings were, the rest grow in place
+      const assembleAt = (o, idx, home, hq) => {
+        const side = idx % 2 ? 1 : -1, kk = Math.floor((idx % 8) / 2) / 3;
+        const start = v3.copy(f.chest).addScaledVector(f.right, -side * H * (0.12 + 0.22 * kk)).addScaledVector(f.back, H * (0.1 + 0.05 * kk)).addScaledVector(f.up, H * (0.12 - 0.14 * kk));
+        const pp = ease((p3.assemble - idx * 0.08) / 0.6);
+        o.m.position.copy(start).lerp(home, pp).addScaledVector(f.back, Math.sin(Math.PI * pp) * H * 0.12);
+        o.m.quaternion.copy(hq).multiply(q1.setFromEuler(new THREE.Euler(0, 0, (1 - pp) * 3.5)));
+        o.m.scale.setScalar(idx < 8 ? 1 : Math.max(0.001, pp));
+      };
+      p3.outer.forEach((o, i) => { if (o.fly) return; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(1); if (p3.assemble != null) assembleAt(o, i, o.m.position.clone(), o.m.quaternion.clone()); });
+      p3.inner.forEach((o, j) => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); if (p3.assemble != null) assembleAt(o, 12 + j, o.m.position.clone(), o.m.quaternion.clone()); });
     }
+    if (tx) sweepSet(tx.sweep || 0);
     volleyFrame(t);
     flyFrame(t, f);
     portalFrame(t, dt);
@@ -720,5 +872,5 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
-    loaded, info: () => ({ ready, look, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
+    loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
 };

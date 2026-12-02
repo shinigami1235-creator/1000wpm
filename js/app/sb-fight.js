@@ -1076,7 +1076,7 @@ window.SuperFight = (() => {
         if (won) { knocked = at + KNOCK_MS; F.deal(F.maxHp * 0.03, { src: 'clash', at: 'core', crit: true }); }
         else F.hurtArt(soft(F.phase >= 3 ? 11 : 9), 'clash');
         F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3) });
-        holdAll(at + (won ? KNOCK_MS : 2200));
+        holdAll(at + (won ? KNOCK_MS + 2000 : 2200));   // he gets up over about 2 s after the knockdown
         nextSpecial = at + SPECIAL_MS;
       }
       // ---------- regular attacks ----------

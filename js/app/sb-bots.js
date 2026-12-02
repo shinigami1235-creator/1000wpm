@@ -813,6 +813,7 @@ window.SuperBots = (() => {
     }
 
     // ---------- events ----------
+    let offStage = false;
     function event(n, d = {}, snap) {
       if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
       if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever') {
@@ -990,7 +991,10 @@ window.SuperBots = (() => {
         const pt = fin ? (fin.pitch || 0) : 0; bot.group.rotation.x = pt;
         if (pt) { const zf = -bodyH * Math.sin(pt); bot.group.position.x += Math.sin(M.yaw) * zf; bot.group.position.z += Math.cos(M.yaw) * zf; bot.group.position.y += bodyH * (1 - Math.cos(pt)); }
         bot.update(dt);
+        bot.group.visible = !offStage;
       }
+      for (const a2 of allies) a2.f.group.visible = !offStage;
+      for (const dp of drops) { dp.g.visible = !offStage; if (dp.beacon) dp.beacon.visible = !offStage; }
       bladeFrame(dt);
       bodyAt(v2);
       // the camera's subject trails the bot a little, so the frame breathes instead of locking on
@@ -1007,10 +1011,10 @@ window.SuperBots = (() => {
       aura.material.opacity = clamp(0.06 + pow * 0.13 + fl * 0.3, 0, 0.45) * (c.lost ? 0 : 1);
       aura.material.color.copy(C('#3ee6ff')).lerp(new THREE.Color(1, 1, 1), clamp(pow * 0.25 + fl * 0.3, 0, 1));
       aura.scale.setScalar(2.8 + pow * 1.5 + fl * 1.6 + Math.sin(t * 9) * 0.12 * pow);
-      aura.visible = aura.material.opacity > 0.01;
+      aura.visible = aura.material.opacity > 0.01 && !offStage;
       ringMat.opacity = clamp((pow - 0.3) * 1.2 + fl * 0.4, 0, 0.85);
       rings.forEach((r, i) => {
-        r.visible = ringMat.opacity > 0.01;
+        r.visible = ringMat.opacity > 0.01 && !offStage;
         if (!r.visible) return;
         r.position.copy(v2);
         r.rotation.set(Math.PI / 2 + Math.sin(t * 1.3 + i * 2) * 0.5, t * (i ? -2.1 : 1.7), Math.cos(t * 1.1 + i) * 0.4);
@@ -1125,6 +1129,8 @@ window.SuperBots = (() => {
         fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5);
       },
       weave: kind => { if (!fin) weaveQ = { at: t + 0.02, kind: kind || 'roll' }; },
+      // a boss cutscene mid-fight (Sovereign Protocol's phase changes): every bot and item off the stage until it ends
+      offStage: on => { offStage = !!on; },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
       info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),

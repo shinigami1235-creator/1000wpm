@@ -470,7 +470,7 @@ window.SuperScene = (() => {
       variant: (attack, v) => { if (bots) bots.variant(attack, v); },
       // a boss can send Art's bot on a path (sb-bots.js): bot.orbit({ dir, secs, radius, lift, arc, fire }) round the
       // boss, bot.goTo({ x, z, lift } | null) to a point; bot.at(out) is where the bot is
-      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)), hold: q => { if (bots && bots.hold) bots.hold(q); }, weave: k => { if (bots && bots.weave) bots.weave(k); } },
+      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)), hold: q => { if (bots && bots.hold) bots.hold(q); }, offStage: on => { if (bots && bots.offStage) bots.offStage(on); sup.hide(on); }, weave: k => { if (bots && bots.weave) bots.weave(k); } },
     };
     const sup = SuperSupport.create(THREE, scene, K, { artPos, yaw: () => (bots ? bots.yaw() : Math.PI), glitch: (k, s2) => juice.glitch(k, s2), tint: (h, k) => juice.tint(h, k), now: () => clock.t });
     if (window.SuperBots) {
