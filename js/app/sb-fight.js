@@ -46,7 +46,9 @@ window.SuperFight = (() => {
     const RULE = Combat.ruleOf ? Combat.ruleOf(o.rule) : 'strict';
     // opts.select: combo tiers open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials"). The page
     // holds the fight's clock while Art chooses and hands the pick back with f.pickCast(result)
-    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL && !o.select, select: !!o.select, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
+    // a boss module can hold the specials selector back for a while (mod.holdSelect, Sovereign Protocol's Clash)
+    let selHold = () => false;
+    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL && !o.select, select: !!o.select, holdSelect: () => selHold(), spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
     const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
     const ART_MAX = 100;
 
@@ -494,6 +496,7 @@ window.SuperFight = (() => {
       stunned: () => !!me.status('stunned-target'),
     };
     const mod = (MODS[B.id] || MODS.hydra)(F);
+    if (mod.holdSelect) selHold = mod.holdSelect;
     modRef = mod;
 
     // ---------- clock ----------
@@ -1009,13 +1012,13 @@ window.SuperFight = (() => {
       const { T } = F;
       const slowDial = T.wpm < 100;
       const soft = n => Math.round(n * (slowDial ? 0.7 : 1));
-      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 1200, KNOCK_MS = 4000;
+      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 2000, KNOCK_MS = 4000;
       const DMG = { slash: 11, sweep: 11, panels: 10 };
       // the Clash's scale: he pushes at 70% of the dial's letter rate (what a typist at the dial's speed keeps up mid-line, set
       // against the balance bots: one at 110% of the dial wins most Clashes, one at 70% loses them all)
       const letterRate = () => T.cps * ((typeof window !== 'undefined' && window.__clashK) || 0.7);
       let nextAtk = 0, nextBlades = Infinity, nextSpecial = 0, turn = 0, knocked = 0;
-      let volley = null, clash = null, charge = null;
+      let volley = null, clash = null, charge = null, selAfter = 0;
       const busy = () => !!(volley || clash || charge);
       const attackLive = () => F.targets.some(x => x.kind === 'block' || x.kind === 'packet');
       const holdAll = until => { nextAtk = Math.max(nextAtk, until); nextBlades = Math.max(nextBlades, until); };
@@ -1069,10 +1072,14 @@ window.SuperFight = (() => {
         // the boss pushes all the time: the dial's letter rate, over a 2 s span from the middle to his side
         const dt = Math.min(0.25, (at - c.last) / 1000); c.last = at;
         c.pos -= dt / 2 * bossK();
+        // test hook for clips: window.__clashPush = n adds Art's push at n per second, as if he were typing
+        if (typeof window !== 'undefined' && window.__clashPush) c.pos += dt * window.__clashPush;
         if (c.pos <= -1 || c.pos >= 1 || at >= c.due) endClash(at, c.pos >= 0);
       }
       function endClash(at, won) {
         const c = clash; clash = null;
+        // a combo point reached in the Clash opens its selector once the knockdown or the bots' fall has played
+        selAfter = at + 3000; F.later(3000, () => { if (F.me.releaseSelect) F.me.releaseSelect(); });
         if (won) { knocked = at + KNOCK_MS; F.deal(F.maxHp * 0.03, { src: 'clash', at: 'core', crit: true }); }
         else F.hurtArt(soft(F.phase >= 3 ? 11 : 9), 'clash');
         F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3) });
@@ -1099,6 +1106,7 @@ window.SuperFight = (() => {
 
       return {
         init() { const at = F.now(); nextAtk = at + F.gap(5000); nextSpecial = at + SPECIAL_MS; },
+        holdSelect: () => !!clash || F.now() < selAfter,
         key(good) {
           const c = clash;
           if (!c || F.now() < c.live) return;

@@ -281,8 +281,13 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     const x = fing.clone().sub(y.clone().multiplyScalar(fing.dot(y))).normalize(), z = new V().crossVectors(x, y);
     sw.quaternion.setFromRotationMatrix(mtx.makeBasis(x, y, z));
     sw.position.copy(gp).addScaledVector(y, 0.03 * H * 0.34).addScaledVector(y, -0.041 * H);
-    // the Clash: the blade pressed down from his raised hands onto the contact point, whatever the clip's own angle
-    if (clashAim) { const d = v2.copy(clashAim).sub(gp).normalize(), side = v3.crossVectors(d, v4.set(0, 1, 0)).normalize(); const zz = v4.crossVectors(side, d); sw.quaternion.setFromRotationMatrix(mtx.makeBasis(side, d, zz)); sw.position.copy(gp).addScaledVector(d, -0.041 * H + 0.03 * H * 0.34); sw.updateMatrixWorld(true); return; }
+    // the Clash: the blade turned from the clip's own angle onto the contact point (clashW eases it on and off)
+    if (clashAim && clashW > 0) {
+      const d = v2.copy(clashAim).sub(gp).normalize(), side = v3.crossVectors(d, v4.set(0, 1, 0)).normalize(), zz = v4.crossVectors(side, d);
+      q1.setFromRotationMatrix(mtx.makeBasis(side, d, zz)); sw.quaternion.slerp(q1, clashW);
+      sw.position.lerp(v1.copy(gp).addScaledVector(d, -0.041 * H + 0.03 * H * 0.34), clashW);
+      sw.updateMatrixWorld(true); return;
+    }
     const hg = HAND_GRIP[track.name];
     if (hg && (!prevTrack || tNow >= prevTrack.until)) {
       hand.updateMatrixWorld(true);
@@ -545,59 +550,326 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (x.j) { fire(x.j, t, d.hit); if (!d.hit) ctx.bot.weave(Math.random() < 0.5 ? 'roll' : 'duck'); }
   }
 
-  // the Clash: he leaps to a spot in front, the bot is held facing him at sword height with its blade up; the contact
-  // point moves with the push; the loser is knocked down
-  const CL = { boss: new V(0, 0, -2.5), bot: new V(0, 7.4, 8.8) };   // he lunges a few steps in; the bot comes to him, so the game shot sees it from behind
+  // ---------- the Clash ----------
+  // Gid, 2 Dec 2026: "the sword was frozen in the air ... it should be the weapons clashing. the bots bundle together to
+  // make a blade the same size and move in the counter direction to face the slash. if the slash works there's a cutting
+  // animation for the boss and he gets knocked back. if it fails, the bots take the slash and they're knocked back and
+  // recover." The rules give 2 s before the push (CLASH_IN), then up to 6 s of push:
+  //   0 to 1.1 s   he leaps in with the sword going up; bots stream in from round the arena and out of Art's bot and lock
+  //                together hilt first into a blade as long as his, held low and back in front of Art's bot
+  //   1.1 to 2 s   his overhead slash comes down as the bots' blade sweeps up from below to meet it
+  //   the push     the blades grind: the contact slides with the push, his arm presses down when he's winning, sparks run
+  //                off the edge, and a run of good keys kicks the bots' blade on
+  //   won          the bots' blade breaks through and carries on up through him: a cut across his body, he's thrown back and
+  //                goes down; the bots break formation and fly home
+  //   lost         his blade goes on down through theirs: the blade bursts apart, the bots and Art's bot are knocked back onto
+  //                the floor, lie there a beat, then get up and fly home
+  // he lands two steps in; his slash locks mid-swing (Attack at 1.045 s, his hands high and out in front), so the
+  // contact sits out in front of him at about head height of Art's bot
+  const CL = { boss: new V(0, 0, -4) }, LOCK_CT = 1.045;
+  const NB = 30, BLEN = 6.6, GRIP = 0.9, SW_IN = 1.1, TH0 = -2.75, THL = 0.75, XB = -0.35;   // XB: the bots' blade a little to the camera's side of his
+  const BHOV = (window.BotKit && BotKit.HOVER) || 2.3;
+  const X1 = new V(-1, 0, 0);   // the blade's flat faces the Clash shot's camera, on the -x side
+  const dirOf = (th, out) => out.set(0, Math.sin(th), -Math.cos(th));
+  // the contact point for a push (pos > 0: the bots are winning, it moves his way) and where Art's bot holds the hilt
+  function contactAt(pos, out) { return out.set(0.8, 9.0 - Math.max(0, -pos) * 1.5 + Math.max(0, pos) * 0.6, 9.5 + Math.max(0, -pos) * 1.5 - Math.max(0, pos) * 1.6); }
+  const lockTh = pos => THL - Math.max(0, -pos) * 0.35 + Math.max(0, pos) * 0.15;
+  function botAt(pos, out) { contactAt(pos, out); dirOf(lockTh(pos), v4); return out.addScaledVector(v4, -(GRIP + 4.4)).setX(out.x + XB); }
+
+  // the bots' blade: 30 crowd bots on slots along a blade (local y up the blade from the hilt, x across it, z out of its
+  // flat toward the side-on camera), with a light blade over them that fills from the hilt as they lock in
+  const SLOTS = [];
+  [-0.95, -0.5, 0.5, 0.95].forEach(x => SLOTS.push({ p: new V(x, 0.12, 0), s: 0.3 }));            // the guard
+  SLOTS.push({ p: new V(0, -0.5, 0), s: 0.3 });                                                     // the pommel
+  for (let r = 0; r < 12; r++) { const y = 0.7 + r * (5.4 / 11), w = 0.27 * (1 - 0.5 * y / BLEN); [-1, 1].forEach(sd => SLOTS.push({ p: new V(sd * w, y, 0), s: 0.27 * (1 - 0.35 * y / BLEN) })); }
+  SLOTS.push({ p: new V(0, 6.45, 0), s: 0.2 });                                                     // the tip
+  const bladeG = new THREE.Group(); props.add(bladeG);
+  const bladeGeo = (() => {
+    const N = 24, L = BLEN + 0.35, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, y = -0.2 + u * L, hw = 0.78 * Math.pow(1 - u, 0.6) + 0.01; pos.push(-hw, y, 0, hw, y, 0); uv.push(0, u, 1, u); if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return K.own(g);
+  })();
+  const bladeM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uC: { value: C('#39ff88') }, uK: { value: 0 }, uFill: { value: 0 }, uHot: { value: 0 }, uT: { value: 0 }, uCut: { value: 2 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uC; uniform float uK, uFill, uHot, uT, uCut; varying vec2 vU;
+      void main(){ float e = abs(vU.x * 2.0 - 1.0), edge = smoothstep(0.5, 1.0, e);
+        float flow = 0.85 + 0.15 * sin(vU.y * 28.0 - uT * 9.0);
+        float a = (0.32 + 1.25 * edge) * flow * (1.0 - smoothstep(uFill - 0.04, uFill, vU.y)) * (1.0 - smoothstep(uCut - 0.02, uCut + 0.02, vU.y) * step(uCut, 1.5)) * uK;
+        gl_FragColor = vec4(mix(uC, vec3(1.0), edge * 0.45 + uHot * 0.35) * a, 1.0); }` }));
+  const bladeE = new THREE.Mesh(bladeGeo, bladeM); bladeE.frustumCulled = false; bladeE.renderOrder = 7; bladeE.visible = false; bladeG.add(bladeE);
+  // a swing's trail: the last 28 spots of the tip and a point halfway down, fading out
+  function makeTrail(col) {
+    const N = 28, pos = new Float32Array(N * 6), al = new Float32Array(N * 2), idx = [];
+    for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = K.own(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('a', new THREE.BufferAttribute(al, 1)); g.setIndex(idx);
+    const m = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: col } },
+      vertexShader: 'attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ gl_FragColor = vec4(mix(uC, vec3(1.0), vA * 0.5) * vA * 0.9, 1.0); }' }));
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.visible = false; props.add(mesh);
+    const S = [];
+    return {
+      push(a, b, t) { S.unshift({ a: a.clone(), b: b.clone(), t }); if (S.length > N) S.pop(); },
+      frame(t, life) {
+        let any = false;
+        for (let i = 0; i < N; i++) {
+          const s = S[Math.min(i, S.length - 1)], k = s && S.length > 1 ? clamp(1 - (t - s.t) / life, 0, 1) * (1 - i / (N - 1)) : 0;
+          if (s) { pos.set([s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z], i * 6); }
+          al[i * 2] = k; al[i * 2 + 1] = k * 0.1; if (k > 0.01) any = true;
+        }
+        g.attributes.position.needsUpdate = true; g.attributes.a.needsUpdate = true; mesh.visible = any;
+      },
+      clear() { S.length = 0; mesh.visible = false; },
+    };
+  }
+  const trail = makeTrail(C('#39ff88'));
+  // the cut across him when the bots' blade goes through: a thin line of light on his body, carried with him as he flies back
+  const cutM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uK: { value: 0 }, uC: { value: C('#39ff88') } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK; uniform vec3 uC; varying vec2 vU;
+      void main(){ float d = (vU.y - 0.5) * 2.0, core = exp(-d * d * 30.0), glow = exp(-d * d * 4.0) * 0.35;
+        float ends = smoothstep(0.0, 0.2, vU.x) * smoothstep(1.0, 0.8, vU.x);
+        gl_FragColor = vec4(mix(uC, vec3(1.0), core) * (core + glow) * ends * uK, 1.0); }` }));
+  const cut = new THREE.Mesh(K.own(new THREE.PlaneGeometry(1, 1)), cutM); cut.frustumCulled = false; cut.renderOrder = 30; cut.visible = false; props.add(cut);
+  let cutAt = -9;
+  const cutOff = new V();   // where the cut sits from his chest, so it goes back with him
+
+  let swarm = null;   // { m, bots, mode: 'in' | 'lock' | 'won' | 'lost' | 'home', t0 }, kept on past the Clash while the bots go home
+  function swarmMake() {
+    if (swarm) return swarm;
+    if (!window.BotKit || !BotKit.crowd) return null;
+    const cr = BotKit.crowd(THREE, NB);
+    cr.meshes.forEach(m => { m.count = NB; m.visible = false; m.renderOrder = 5; props.add(m); });
+    swarm = { cr, bots: SLOTS.map((s, i) => ({ i, s, p: new V(), from: new V(), v: new V(), q: new Q(), spin: new V(), sc: 0, art: i % 5 === 2 })), mode: null, t0: 0 };
+    return swarm;
+  }
+  const m4 = new THREE.Matrix4(), sv = new V(), up1 = new V(0, 1, 0);
+  function botMatrix(b) {
+    // the crowd bot's mesh sits HOVER above its origin: put its middle on b.p
+    sv.copy(up1).applyQuaternion(b.q).multiplyScalar(-BHOV * b.s.s * b.sc);
+    m4.compose(v4.copy(b.p).add(sv), b.q, v3.setScalar(Math.max(1e-4, b.s.s * b.sc)));
+    swarm.cr.meshes.forEach(m => m.setMatrixAt(b.i, m4));
+  }
+  // the blade's frame: hilt at hp, pointing along d, its flat facing the side-on camera
+  const bfx = new V(), bfy = new V(), bfz = new V();
+  function bladeFrame(hp, d) {
+    bladeG.position.copy(hp);
+    bfy.copy(d); bfx.crossVectors(bfy, X1).normalize(); bfz.crossVectors(bfx, bfy);
+    bladeG.quaternion.setFromRotationMatrix(mtx.makeBasis(bfx, bfy, bfz));
+    bladeG.updateMatrixWorld(true);
+  }
+  const slotWorld = (b, out) => bladeG.localToWorld(out.copy(b.s.p));
+  function swarmStart(t) {
+    const S = swarmMake(); if (!S) return;
+    const col = C(ctx.pal && ctx.pal.a ? '#' + ctx.pal.a.getHexString() : '#39ff88');
+    bladeM.uniforms.uC.value.copy(col); trail.clear();
+    const glow = col.clone().multiplyScalar(2.2);
+    S.bots.forEach(b => S.cr.meshes[2].setColorAt(b.i, glow));
+    S.cr.meshes.forEach(m => { m.visible = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    S.mode = 'in'; S.t0 = t;
+    ctx.bot.at(v1);
+    // hilt first: the guard, then up the blade, so the blade grows toward the tip
+    S.bots.forEach(b => {
+      if (b.art) b.from.copy(v1);
+      else b.from.set(rnd(-9, 5), rnd(3, 16), rnd(-4, 16));
+      b.p.copy(b.from); b.q.identity(); b.sc = 0;
+      const rank = (b.s.p.y + 0.6) / (BLEN + 0.6);
+      b.ta = 0.35 + 0.65 * rank + rnd(-0.04, 0.04); b.fl = rnd(0.32, 0.45); b.in = false;
+      b.bend = new V(rnd(-2, 2), rnd(1, 3.5), rnd(-2.5, 2.5));
+    });
+    bladeM.uniforms.uK.value = 1; bladeM.uniforms.uFill.value = 0; bladeM.uniforms.uCut.value = 2; bladeM.uniforms.uHot.value = 0; bladeE.visible = true;
+  }
+  function swarmHome(t, from) {
+    if (!swarm) return;
+    swarm.mode = 'home'; swarm.t0 = t;
+    ctx.bot.at(v1);
+    swarm.bots.forEach(b => { b.from.copy(b.p); b.home = b.art ? v1.clone() : new V(rnd(-14, 8), rnd(14, 22), rnd(-14, 10)); b.ta = rnd(0, 0.35) + (from === 'floor' ? (b.s.p.y / BLEN) * 0.4 : 0); b.fl = rnd(0.6, 0.85); b.q0 = b.q.clone(); });
+  }
+  function swarmFrame(t, dt) {
+    const S = swarm; if (!S || !S.mode) return;
+    const e = t - S.t0, c = clash;
+    const fill = { y: -1 };
+    for (const b of S.bots) {
+      if (S.mode === 'in' || S.mode === 'lock') {
+        slotWorld(b, v2);
+        // a bot in the blade strains: it shakes a little, more while the push is close
+        if (b.in) { const st = c && c.contact && !c.end ? 0.03 + 0.06 * (1 - Math.abs(c.pos)) : 0.015; b.p.copy(v2).add(v3.set(Math.sin(t * 19 + b.i * 2.1), Math.sin(t * 23 + b.i * 1.3), Math.sin(t * 17 + b.i)).multiplyScalar(st)); b.q.copy(bladeG.quaternion); b.sc = 1; fill.y = Math.max(fill.y, b.s.p.y); }
+        else {
+          const u = (e - (b.ta - b.fl)) / b.fl;
+          if (u <= 0) { b.sc = 0; }
+          else if (u >= 1) { b.in = true; b.p.copy(v2); b.sc = 1; b.q.copy(bladeG.quaternion); K.fx.burst(v2, 3, bladeM.uniforms.uC.value, { speed: 3, g: 0, life: 0.25, size: 0.18 }); }
+          else {
+            const k = ease(u);
+            v3.copy(b.from).lerp(v2, 0.5).add(b.bend);
+            b.p.copy(b.from).multiplyScalar((1 - k) * (1 - k)).addScaledVector(v3, 2 * k * (1 - k)).addScaledVector(v2, k * k);
+            b.sc = b.art ? ease(u * 3) : Math.min(1, u * 4);
+            b.q.slerp(bladeG.quaternion, Math.min(1, dt * 8));
+          }
+        }
+      } else if (S.mode === 'lost') {
+        // thrown off the blade: tumbling under gravity, bouncing on the floor, then lying there until they go home
+        const r = b.s.s;
+        b.v.y -= 22 * dt; b.p.addScaledVector(b.v, dt);
+        if (b.p.y < r) { b.p.y = r; b.v.y *= -0.32; b.v.x *= 0.6; b.v.z *= 0.6; b.spin.multiplyScalar(0.55); }
+        b.v.multiplyScalar(Math.max(0, 1 - 0.6 * dt));
+        q1.setFromAxisAngle(v3.copy(b.spin).normalize(), b.spin.length() * dt); if (b.spin.lengthSq() > 1e-6) b.q.premultiply(q1);
+      } else if (S.mode === 'won') {
+        // still in the blade, held up high after the cut
+        slotWorld(b, b.p); b.q.copy(bladeG.quaternion);
+      } else if (S.mode === 'home') {
+        const u = (e - b.ta) / b.fl;
+        if (u > 0) {
+          const k = easeIn(u);
+          v3.copy(b.from).lerp(b.home, 0.5); v3.y += 3;
+          b.p.copy(b.from).multiplyScalar((1 - k) * (1 - k)).addScaledVector(v3, 2 * k * (1 - k)).addScaledVector(b.home, k * k);
+          b.q.slerp(q1.identity(), Math.min(1, dt * 5));
+          b.sc = 1 - ease((u - 0.55) / 0.45);
+        }
+      }
+      botMatrix(b);
+    }
+    S.cr.meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    if (S.mode === 'in' || S.mode === 'lock') bladeM.uniforms.uFill.value = fill.y < -0.9 ? 0 : clamp((fill.y + 0.6) / (BLEN + 0.2), 0, 1) + (fill.y > 6 ? 0.1 : 0);
+    if (S.mode === 'home') bladeM.uniforms.uK.value = Math.max(0, bladeM.uniforms.uK.value - dt * 3);
+    bladeM.uniforms.uT.value = t; bladeM.uniforms.uHot.value = Math.max(0, bladeM.uniforms.uHot.value - dt * 2.5);
+    bladeE.visible = bladeM.uniforms.uK.value > 0.01;
+    if (S.mode === 'home' && e > 1.6) { S.mode = null; S.cr.meshes.forEach(m => { m.visible = false; }); bladeE.visible = false; }
+  }
+  function swarmOff() { if (swarm) { swarm.mode = null; swarm.cr.meshes.forEach(m => { m.visible = false; }); } bladeE.visible = false; trail.clear(); cut.visible = false; }
+
+  let clashW = 0;   // how far his blade is turned onto the contact point
   function startClash(t, d) {
-    clash = { t0: t, inMs: d.ms / 1000, len: d.len / 1000, pos: d.lead || 0, end: 0, won: null, from: group.position.clone() };
-    // the leap with the sword up overhead; on landing the blade comes down onto the bot's (placeSword aims it at the contact)
-    set('Attack', tt => 0.3 + 0.62 * ease((tt - t) / clash.inMs), t, 0.15);
+    clash = { t0: t, inMs: d.ms / 1000, len: d.len / 1000, pos: d.lead || 0, end: 0, won: null, from: group.position.clone(), contact: contactAt(d.lead || 0, new V()), kick: 0, lastPos: d.lead || 0, botFrom: ctx.bot.at(new V()) };
+    set('Attack', tt => 0.3 + 0.62 * ease((tt - t) / SW_IN), t, 0.15);
+    swarmStart(t);
     sfx('levRush'); want('svClash');
   }
   function clashFrame(t, dt) {
     const c = clash; if (!c) return;
     const e = t - c.t0, inK = ease(e / c.inMs);
     if (!c.end) {
-      // he closes the gap in a leap, then leans into the push; pos > 0 drives him back, < 0 drives him in
-      v1.copy(c.from).lerp(CL.boss, inK); v1.y += Math.sin(Math.PI * inK) * 3.5;
-      v1.z -= c.pos * 1.6 * inK;
+      // he closes the gap in a leap; in the push he gives ground when the bots win and comes on when they lose
+      v1.copy(c.from).lerp(CL.boss, ease(e / SW_IN)); v1.y += Math.sin(Math.PI * clamp(e / SW_IN, 0, 1)) * 2.2;
+      if (e > c.inMs) v1.z -= c.pos * 1.4;
       group.position.copy(v1);
-      // the contact point, between him and the bot, pushed his way or the bot's; his blade comes down onto it from his raised
-      // hands and the bot's comes up into it from below and in front
-      c.contact = (c.contact || new V()).set(0, 8.6 - Math.max(0, -c.pos) * 1.2, 3.2 - c.pos * 1.8 * inK);
-      clashAim = e > c.inMs * 0.75 ? c.contact : null;
-      const shake = e > c.inMs ? Math.sin(t * 38) * 0.05 : 0;
-      ctx.bot.hold({ p: [c.contact.x + shake, c.contact.y - 3.0 - (e < c.inMs ? (1 - inK) * 2.5 : 0), c.contact.z + 3.2], yaw: Math.PI, blade: 1, bp: { hand: [0.85, 0.35, 0.35], dir: [0.72, 0.0, 0.7], k: 1 } });
+      // a run of good keys kicks the bots' blade on
+      const dp = c.pos - c.lastPos; c.lastPos = c.pos;
+      if (dp > 0.004) { c.kick = Math.min(1, c.kick + dp * 8); bladeM.uniforms.uHot.value = Math.min(1, bladeM.uniforms.uHot.value + dp * 6); }
+      c.kick = Math.max(0, c.kick - dt * 3);
+      const pos = e > c.inMs ? c.pos : (c.pos || 0);
+      contactAt(pos, c.contact);
+      c.contact.addScaledVector(v4.set(0, 0.55, 0.5).normalize(), Math.sin(t * 1.7) * 0.18 + c.kick * 0.25);
+      // the bots' blade: held low and back while it forms, the upward sweep, then locked on the contact
+      let th;
+      if (e < SW_IN) th = TH0;
+      else if (e < c.inMs) th = TH0 + (lockTh(pos) - TH0) * easeIn((e - SW_IN) / (c.inMs - SW_IN));
+      else th = lockTh(pos) + c.kick * 0.08 + Math.sin(t * 2.3) * 0.02;
+      botAt(pos, v2);
+      if (e < 0.7) v2.lerp(c.botFrom, 1 - ease(e / 0.7));
+      dirOf(th, v3);
+      // locked: the blade aims through the contact point, whatever the angle the push gives
+      if (e >= c.inMs) v3.copy(c.contact).sub(v2).normalize();
+      const hilt = v1.copy(v2).addScaledVector(v3, GRIP);
+      bladeFrame(hilt, v3);
+      if (e >= SW_IN && e < c.inMs + 0.05) { trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(v2.clone().set(0, BLEN * 0.45, 0)), t); }
+      ctx.bot.hold({ p: [botAt(pos, v4).x, v4.y, v4.z].map((x, i) => e < 0.7 ? x + (c.botFrom.getComponent(i) - x) * (1 - ease(e / 0.7)) : x), yaw: Math.PI, blade: 0, pitch: clamp(-th * 0.25, -0.5, 0.5) });
+      // his slash: the sword up and over in the leap, then down onto the bots' blade; in the push his arm presses down
+      // when he's winning and is forced up when he isn't
+      if (e > SW_IN && !c.swung) { c.swung = true; const t1 = t; set('Attack', tt => 0.92 + (LOCK_CT - 0.92) * easeIn((tt - t1) / (c.inMs - SW_IN)) + (tt - t1 > c.inMs - SW_IN ? Math.max(0, -c.pos) * 0.02 - Math.max(0, c.pos) * 0.012 + 0.003 * Math.sin(tt * 2.1) : 0), t1, 0.08); }
+      clashW = e < c.inMs - 0.45 ? 0 : ease((e - (c.inMs - 0.45)) / 0.4);
+      clashAim = clashW > 0 ? c.contact : null;
       if (e > c.inMs) {
-        if (!c.sparkAt || t > c.sparkAt) { c.sparkAt = t + 0.05; v2.copy(c.contact); K.fx.burst(v2, 6, Math.random() < 0.5 ? '#ffffff' : looksHex(), { speed: 9, g: 6, life: 0.3, size: 0.22 }); }
-        if (!c.lit) { c.lit = true; v2.copy(c.contact); K.fx.shock(v2, C('#ffffff'), 0.5, 5, 0.4, { flat: false, face: ctx.camPos, w: 0.22 }); ctx.juice.stop(90); ctx.juice.shake(0.4); sfx('levClang'); }
+        if (!c.sparkAt || t > c.sparkAt) {
+          c.sparkAt = t + 0.04;
+          // sparks off the grinding edge, along his blade both ways
+          v2.copy(c.contact).sub(sw.position).normalize();
+          K.fx.burst(c.contact, 4 + Math.round(c.kick * 6), Math.random() < 0.5 ? '#ffffff' : looksHex(), { speed: 9, g: 9, life: 0.35, size: 0.2, dir: v2, dirK: 0.6 });
+          if (c.kick > 0.2) K.fx.burst(c.contact, 3, bladeM.uniforms.uC.value, { speed: 7, g: 6, life: 0.3, size: 0.2 });
+        }
+        if (!c.lit) { c.lit = true; swarm && (swarm.mode = 'lock'); v2.copy(c.contact); K.fx.shock(v2, C('#ffffff'), 0.5, 5, 0.4, { flat: false, face: ctx.camPos, w: 0.22 }); K.fx.burst(v2, 40, '#ffffff', { speed: 14, g: 7, life: 0.45, size: 0.26 }); ctx.juice.stop(110); ctx.juice.shake(0.5); sfx('levClang'); }
       }
+      trail.frame(t, 0.22);
       return;
     }
-    // the end: the winner's blade goes through
+    // the end
     const u = t - c.end;
+    trail.frame(t, 0.3);
     if (c.won) {
-      // knocked down: thrown back to his spot, onto one knee, up again when the knockdown ends
-      v1.copy(CL.boss).lerp(HOME, ease(u / 1.1)); group.position.copy(v1);
-      if (u > 0.8) ctx.bot.hold(null);
+      // the bots' blade breaks through and carries on up through him, Art's bot lunging in behind it
+      const k = easeOut(u / 0.32);
+      v2.copy(c.endBot).lerp(v4.set(c.contact.x + XB, 3.0, c.endZ + 4.4), k);   // in under him, so the sweep goes through his chest
+      const th = c.endTh + (2.05 - c.endTh) * k;
+      dirOf(th, v3); bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
+      if (u < 0.4) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
+      if (u < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: -0.4 * k });
+      if (u > 0.13 && cutAt < c.end) { cutAt = t; makeCut(); }
+      // he's thrown back to his spot and goes down onto one knee; the bots fly home
+      v1.set(CL.boss.x, 0, c.endZ).lerp(HOME, ease((u - 0.16) / 1.1)); group.position.copy(v1);
+      // the clip throws him a long way up: keep him to about half its height so he stays in the shot
+      if (bones.Hips) { boss.updateMatrixWorld(true); const hy = bones.Hips.getWorldPosition(v4).y - group.position.y; if (c.hips0 == null) c.hips0 = Math.max(hy, H * 0.5); group.position.y = -Math.max(0, hy - c.hips0) * 0.55; }
+      if (u > 1.0 && !c.home) { c.home = true; ctx.bot.hold(null); swarmHome(t); }
     } else {
+      // his blade goes on down through theirs; Art's bot is thrown back across the floor
+      if (u < 0.7) { const k = easeOut(u / 0.55); v2.copy(c.endBot).add(v4.set(0, -c.endBot.y * 0.55 * k + Math.sin(Math.PI * k) * 1.2, 7 * k)); ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.6 * Math.sin(Math.PI * Math.min(1, u / 0.5)) }); }
+      else if (!c.freed) { c.freed = true; ctx.bot.hold(null); }
+      if (u > 1.5 && !c.home) { c.home = true; swarmHome(t, 'floor'); }
       group.position.copy(CL.boss).lerp(HOME, ease((u - 0.9) / 0.8));
-      if (u > 0.25) ctx.bot.hold(null);
     }
-    if (u > 2.2) clash = null;
+    cutFrame(t);
+    if (u > 3.0) { clash = null; trail.clear(); }
+  }
+  function makeCut() {
+    // a chord of the bots' sweep across his chest, on the camera's side of him, carried with his chest as he flies back
+    if (!chest) return;
+    chest.getWorldPosition(v1);
+    cutOff.set(-1.4, 0, 0);
+    v2.set(0, 0.62, -0.78).normalize();                                // the sweep's direction where it crosses him
+    cut.position.copy(v1).add(cutOff);
+    const y = v3.crossVectors(X1, v2);
+    cut.quaternion.setFromRotationMatrix(mtx.makeBasis(v2, y, X1));
+    cut.scale.set(H * 0.42, 0.9, 1); cut.visible = true;
+    v1.add(cutOff);
+    K.fx.burst(v1, 70, '#ffffff', { speed: 15, g: 6, life: 0.6, size: 0.3, dir: v2, dirK: 0.8 });
+    K.fx.burst(v1, 40, bladeM.uniforms.uC.value, { speed: 11, g: 5, life: 0.55, size: 0.26 });
+    K.fx.light(v1, '#d6ffe6', 30, 5);
+    ctx.juice.stop(140); ctx.juice.shake(0.85); sfx('finImpact');
+  }
+  function cutFrame(t) {
+    const a = t - cutAt;
+    cutM.uniforms.uK.value = a < 0 || a > 1.8 ? 0 : (a < 0.06 ? a / 0.06 : 1 - ease((a - 0.5) / 1.3)) * 1.4;
+    cut.visible = cutM.uniforms.uK.value > 0.01;
+    if (cut.visible && chest) cut.position.copy(chest.getWorldPosition(v1)).add(cutOff);
   }
   function endClash(t, won) {
     if (!clash) return;
-    clash.end = t; clash.won = won; clashAim = null;
+    const c = clash;
+    c.end = t; c.won = won; clashAim = null; clashW = 0;
+    c.endBot = botAt(c.pos, new V()); c.endTh = lockTh(c.pos); c.endZ = group.position.z;
     if (won) {
+      if (swarm) swarm.mode = 'won';
+      want('svClashWon');
       // (Gid: the fall and the get-up were too snappy) thrown back over a second, down to one knee over another, up over 1.6 s
-      set('BeHit_FlyUp', tt => 0.1 + 1.1 * ease((tt - t) / 1.05), t, 0.12);
-      later(t + 0.95, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 1.3), tNow, 0.35); });
-      bladeAt(0.6, v2); K.fx.burst(v2, 60, '#ffffff', { speed: 16, g: 6, life: 0.6, size: 0.3 }); K.fx.light(v2, '#bff6ff', 40, 5); ctx.juice.stop(140); ctx.juice.shake(0.8); sfx('finImpact');
+      set('BeHit_FlyUp', tt => 0.1 + 1.1 * ease((tt - t - 0.12) / 1.05), t, 0.12);
+      later(t + 1.07, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 1.3), tNow, 0.35); });
+      K.fx.burst(c.contact, 50, '#ffffff', { speed: 16, g: 6, life: 0.5, size: 0.3 }); ctx.juice.stop(90); ctx.juice.shake(0.6); sfx('levClang');
     } else {
-      set('Attack', tt => 0.85 + 0.75 * easeIn((tt - t) / 0.3) + (tt - t > 0.3 ? 1.2 * k01(tt, t + 0.3, t + 1.5) : 0), t, 0.05);
-      thenIdle(t, 1.5);
-      bladeAt(0.6, v2); K.fx.burst(v2, 40, looksHex(), { speed: 14, g: 7, life: 0.5, size: 0.3 }); ctx.juice.shake(0.6);
+      // his blade carries on down through the bots' blade, which bursts apart
+      const c0 = acts.Attack ? acts.Attack.time : 1.3;
+      set('Attack', tt => c0 + (2.6 - c0) * easeOut((tt - t) / 0.55), t, 0.05);
+      thenIdle(t, 1.6);
+      if (swarm) {
+        swarm.mode = 'lost';
+        swarm.bots.forEach(b => {
+          b.v.copy(b.p).sub(c.contact).setX(rnd(-1, 1)).normalize().multiplyScalar(rnd(6, 12)).add(v4.set(rnd(-2, 2), rnd(-1, 3), rnd(4, 9)));
+          b.spin.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(6, 14));
+        });
+      }
+      bladeM.uniforms.uHot.value = 1; bladeM.uniforms.uCut.value = clamp((c.contact.distanceTo(bladeG.position)) / (BLEN + 0.35), 0, 1);
+      later(t + 0.05, () => { bladeM.uniforms.uK.value = 0; });
+      K.fx.burst(c.contact, 70, bladeM.uniforms.uC.value, { speed: 15, g: 9, life: 0.6, size: 0.28 }); K.fx.burst(c.contact, 30, looksHex(), { speed: 13, g: 8, life: 0.5, size: 0.28 });
+      K.fx.shock(c.contact, C(looksHex()), 0.4, 4.5, 0.35, { flat: false, face: ctx.camPos, w: 0.2 });
+      ctx.juice.stop(120); ctx.juice.shake(0.8); sfx('finImpact');
     }
     clearLodged();
   }
@@ -671,7 +943,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function startTx(n, t) {
     tx = { n, t0: t, len: TX_LEN[n], planted: false };
     atk = null; volley = null; charge = null; queue = []; knock = null; backAt = 0;
-    if (clash) { clash = null; clashAim = null; ctx.bot.hold(null); }
+    if (clash) { clash = null; clashAim = null; clashW = 0; ctx.bot.hold(null); }
+    swarmOff();
     for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
     for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; }
     group.position.copy(HOME);
@@ -781,6 +1054,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     kb = S.kb || 0;
     group.position.z -= kb * 0.6 + (S.recoil || 0) * 0.5;
     if (dead) group.position.y = -Math.max(0, deadT - 1.6) * 2.2;
+    // the Clash moves him (the leap, the push, being thrown back) before the sword and panels are placed on him
+    clashFrame(t, dt);
     boss.updateMatrixWorld(true);
     placeSword();
     U.uT.value = t; U.uHit.value = Math.max(0, U.uHit.value - dt * 4);
@@ -837,7 +1112,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     volleyFrame(t);
     flyFrame(t, f);
     portalFrame(t, dt);
-    clashFrame(t, dt);
+    swarmFrame(t, dt);
+    if (!clash) cutFrame(t);
     lastT = t;
   }
   function apply(s) {
@@ -861,16 +1137,22 @@ SuperModels.sovereign = function (THREE, K, ctx) {
 
   // ---------- his own camera shots (sb-cam.js runs them through CamDirector) ----------
   const camShots = {
+    // the Clash won: a hard cut wider, the same side, to see him thrown up and back with the cut across him
+    svClashWon: { pri: 4, free: true, duringThreat: true, parts: [{ len: 2.6, cut: 1, fov: 42, omega: 5, pose: (c, o) => { const z = clash && clash.endZ != null ? clash.endZ : CL.boss.z; o.look.set(0, 9, z + 3.5); o.pos.copy(o.look).add(v3.set(-40, 6, 20)); } }] },
     // the charge: low and close on the core as it blazes
     svCharge: { pri: 2, fov: 40, len: 1.6, omega: 3, pose: (c, o) => { anchor('core', o.look); o.pos.copy(o.look).add(v4.set(5, -3, 11)); } },
     // the Clash: side on at the contact point, both blades in the frame
-    svClash: { pri: 3, free: true, fov: 40, len: 7.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : CL.bot; anchor('core', o.look); o.look.lerp(p, 0.5); o.look.y -= 1; o.pos.copy(o.look).add(v4.set(30, 1.5, 2)); } },
+    // the Clash: from Art's side and a little behind, low, so his blade comes down from the left and the bots' blade
+    // comes up from the right, clear of the typing box
+    svClash: { pri: 3, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 3)), 0.45); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.12 : 1)); } },
   };
 
-  function reset() { clashAim = null; dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
+  function reset() { clashAim = null; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
   function dispose() { if (ctx.clipping) ctx.clipping(false); ctx.bot.hold(null); clearLodged(); }
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
+    // for tools: where his sword hand and blade are in a clip at a time, standing at the Clash spot (relative to the floor under him)
+    probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const r = { grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
     loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
 };

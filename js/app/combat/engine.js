@@ -57,6 +57,9 @@ Combat.create = function create(opts = {}) {
   let keys = [], recent = [], statuses = {}, offer = null, lastWordAt = 0, earned = [], broke = false;
   const SEL = opts.select && Combat.Specials ? Combat.Specials : null;
   let pending = null;
+  // opts.holdSelect() true: a combo point reached now waits (Sovereign Protocol's Clash, 2 Dec 2026: the selector covered the
+  // blades); releaseSelect() opens the highest one held
+  let heldSel = 0;
 
   function acc() { return keys.length ? keys.reduce((a, b) => a + b, 0) / keys.length : 1; }
   function key(ok) {
@@ -158,6 +161,7 @@ Combat.create = function create(opts = {}) {
   // ---------- the specials selector ----------
   function openSelect(n, force) {
     if (pending) return null;
+    if (!force && opts.holdSelect && opts.holdSelect()) { heldSel = Math.max(heldSel, n); return null; }
     const tier = SEL.tierFor(n);
     if (!tier) return null;
     // a buff that's already running isn't offered again
@@ -292,7 +296,7 @@ Combat.create = function create(opts = {}) {
     if (offer && now() >= offer.until) closeOffer('time');
   }
   function reset() {
-    combo.reset(); keys = []; recent = []; offer = null; earned = []; broke = false; pending = null;
+    combo.reset(); keys = []; recent = []; offer = null; earned = []; broke = false; pending = null; heldSel = 0;
     for (const k in statuses) end(k);
     statuses = {};
   }
@@ -306,6 +310,7 @@ Combat.create = function create(opts = {}) {
     bus, on: bus.on, off: bus.off,
     key, word, miss, hurt, cast, matchOffer, tick, reset, state, pick, skip,
     selection: () => pending && { ...pending },
+    releaseSelect: () => { const n = heldSel; heldSel = 0; return n && SEL && !pending ? openSelect(n) : null; },
     status, consume, statuses: () => Object.keys(statuses).map(status).filter(Boolean), start, end,
     // a paused fight moves its timed statuses and the open spell offer on, so a pause doesn't eat them
     shift(ms) { for (const k in statuses) if (statuses[k].until) statuses[k].until += ms; if (offer) offer.until += ms; },
