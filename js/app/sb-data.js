@@ -108,7 +108,7 @@ window.SuperData = (() => {
         'Blades come through the portals and knock a letter out of the words ahead.',
       ],
       finish: ['revoke the sovereign', 'override the protocol', 'no crown for root'],
-      music: ['sb-leviathan-1', 'sb-leviathan-2', 'sb-leviathan-3'],   // stand-ins until his own theme is written (tools/music/superboss.py)
+      music: ['sb-sovereign-1', 'sb-sovereign-2', 'sb-sovereign-3'],
       pal: [
         // rim: the arena's back light on his metal (the default green tinted the armour and the gold)
         { bg: '#010508', a: '#3dfcff', b: '#13606e', c: '#c8ffff', rim: '#a8d8ff', bloom: 0.6 },
