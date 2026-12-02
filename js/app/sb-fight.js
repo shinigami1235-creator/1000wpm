@@ -1012,7 +1012,7 @@ window.SuperFight = (() => {
       const { T } = F;
       const slowDial = T.wpm < 100;
       const soft = n => Math.round(n * (slowDial ? 0.7 : 1));
-      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 2000, KNOCK_MS = 4000;
+      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 1600, KNOCK_MS = 4000;
       const DMG = { slash: 11, sweep: 11, panels: 10 };
       // the Clash's scale: he pushes at 70% of the dial's letter rate (what a typist at the dial's speed keeps up mid-line, set
       // against the balance bots: one at 110% of the dial wins most Clashes, one at 70% loses them all)
@@ -1079,7 +1079,8 @@ window.SuperFight = (() => {
       function endClash(at, won) {
         const c = clash; clash = null;
         // a combo point reached in the Clash opens its selector once the knockdown or the bots' fall has played
-        selAfter = at + 3000; F.later(3000, () => { if (F.me.releaseSelect) F.me.releaseSelect(); });
+        const hold = won ? 4200 : 3000;   // a won Clash: until his sword is back in his hand
+        selAfter = at + hold; F.later(hold, () => { if (F.me.releaseSelect) F.me.releaseSelect(); });
         if (won) { knocked = at + KNOCK_MS; F.deal(F.maxHp * 0.03, { src: 'clash', at: 'core', crit: true }); }
         else F.hurtArt(soft(F.phase >= 3 ? 11 : 9), 'clash');
         F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3) });

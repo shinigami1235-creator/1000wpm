@@ -269,37 +269,49 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // a won Clash knocks the sword out of his hand (Gid, 3 Dec 2026, in place of animating a deflection): it spins up and
   // away, sticks in the floor behind him, and flies back to his hand as he gets up. The cut on action hides the release
   let disarm = null;   // { t0, p0, q0, p1, q1, back }
+  let swTrail = null;   // a trail off the sword while it flies, so it reads at the size of the arena
   const DX = new V(1, 0, 0);
   function disarmStart(t) {
     if (!sw) return;
     sw.updateMatrixWorld(true);
     const tipLen = bladeAt(1, v4).distanceTo(sw.position);
-    const ax = new V(0.18, -0.93, -0.32).normalize();                         // tip down, leaning away from Art
-    const tip = new V(3.2, -1.2, HOME.z - 2.5);                              // 1.2 into the floor, behind him and to his side
+    // (Gid, 3 Dec 2026: "the sword looks like it's going to the body flying off"): it used to land behind him, on the line he's
+    // thrown along. It goes the way the bots' slash carries it now, up and off to his left (the screen's right in the wide shot),
+    // clear of his fall, and sticks in the floor beside where he stood
+    const ax = new V(0.42, -0.9, 0.1).normalize();                            // tip down, leaning the way it flew
+    const tip = new V(19, -1.2, CL.boss.z + 5);                               // 1.2 into the floor, more than a body length off to his side (he's 15 tall)
     const x = new V(1, 0, 0).addScaledVector(ax, -ax.x).normalize(), z = new V().crossVectors(x, ax);
     disarm = { t0: t, p0: sw.position.clone(), q0: sw.quaternion.clone(), p1: tip.clone().addScaledVector(ax, -tipLen),
-      q1: new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, ax, z)), back: 0, landed: false };
+      q1: new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, ax, z)), back: t + 2.2, landed: false };   // called back while he's down on one knee, inside the wide shot
   }
   const dq = new Q(), dq2 = new Q();
   function disarmApply() {
     const d = disarm, t = tNow;
-    if (d.back) {
-      // back to his hand: sw already holds where the hand would put it
-      const k = ease((t - d.back) / 0.6);
-      v1.copy(d.p1).lerp(sw.position, k); v1.y += Math.sin(Math.PI * k) * 2.5;
-      dq.copy(d.q1).slerp(sw.quaternion, k);
+    if (t >= d.back) {
+      // back to his hand (Gid, 3 Dec 2026: "the arising doesn't show the sword flying to the body. it just suddenly appears";
+      // it was hidden behind him and came back in 0.6 s): it tugs itself out of the floor for 0.3 s, then flies to his hand
+      // over 0.8 s, slow off the floor and fast into the catch. sw already holds where the hand would put it
+      const tb = t - d.back;
+      if (!d.pulled) { d.pulled = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 18, looksHex(), { speed: 6, g: 10, life: 0.45, size: 0.22, up: 1 }); sfx('levClang', 0.35); }
+      const up = 1.6 * ease(tb / 0.3), j = tb < 0.3 ? 0.05 : 0;
+      d.pu = d.pu || new V(); d.pu.copy(d.p1).add(v2.set(Math.sin(t * 71) * j, up, Math.sin(t * 59) * j));
+      const k = Math.pow(clamp((tb - 0.3) / 0.8, 0, 1), 1.8);
+      v1.copy(d.pu).lerp(sw.position, k); v1.y += Math.sin(Math.PI * k) * 2.5;
+      dq.copy(d.q1).slerp(sw.quaternion, ease((tb - 0.3) / 0.8));
       sw.position.copy(v1); sw.quaternion.copy(dq); sw.updateMatrixWorld(true);
-      if (k >= 1) disarm = null;
+      if (tb > 0.3 && swTrail) swTrail.push(bladeAt(1, v2), bladeAt(0.45, v4), t);
+      if (k >= 1) { disarm = null; K.fx.burst(gp, 16, '#ffffff', { speed: 7, g: 4, life: 0.3, size: 0.2 }); sfx('levClang', 0.4); }
       return;
     }
     const k = clamp((t - d.t0) / 1.0, 0, 1);
-    v1.copy(d.p0).lerp(d.p1, k); v1.y += Math.sin(Math.PI * k) * 5;
+    v1.copy(d.p0).lerp(d.p1, easeOut(k)); v1.y += Math.sin(Math.PI * k) * 6;
     dq.copy(d.q0).multiply(dq2.setFromAxisAngle(DX, -Math.PI * 2 * 3.5 * easeOut(k)));
     dq.slerp(d.q1, ease((k - 0.72) / 0.28));
     sw.position.copy(v1); sw.quaternion.copy(dq); sw.updateMatrixWorld(true);
+    if (k < 1 && swTrail) swTrail.push(bladeAt(1, v2), bladeAt(0.45, v4), t);
     if (k >= 1 && !d.landed) { d.landed = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 26, looksHex(), { speed: 8, g: 10, life: 0.5, size: 0.24, up: 1 }); ctx.juice.shake(0.25); sfx('levClang', 0.5); }
   }
-  function placeSword() { placeSword0(); if (disarm && sw) disarmApply(); }
+  function placeSword() { placeSword0(); if (disarm && sw) disarmApply(); if (swTrail) swTrail.frame(tNow, 0.25); }
   function placeSword0() {
     if (!sw || !hand) return;
     boss.updateMatrixWorld(true);
@@ -651,7 +663,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     for (let i = 1; i < tab.length; i++) if (a <= tab[i][1]) { const [c0, a0] = tab[i - 1], [c1, a1] = tab[i]; return c0 + (c1 - c0) * (a1 > a0 ? (a - a0) / (a1 - a0) : 1); }
     return tab[tab.length - 1][0];
   }
-  const swingK = u => Math.pow(clamp(u, 0, 1), 1.7);   // the slash's speed curve, his and the bots' alike
+  const swingK = u => Math.pow(clamp(u, 0, 1), 2.6);   // the slash's speed curve, his and the bots' alike: slow off the top, fast into the hit (Gid, 3 Dec 2026)
   // where the blades will meet: his pose at the lock, worked out before the leap so the bots form up in the right place
   function predictContact(out) {
     if (!ready || !acts.Attack || !bones.RightArm) return out.set(0.8, 7, 9.6);
@@ -713,6 +725,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     };
   }
   const trail = makeTrail(C('#39ff88'));
+  swTrail = makeTrail(C('#bfefff'));
   // the cut across him when the bots' blade goes through: a thin line of light on his body, carried with him as he flies back
   const cutM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uK: { value: 0 }, uC: { value: C('#39ff88') } },
@@ -1324,7 +1337,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // over the breaking point and the snap; then wide as the crescent hits him, the sword already spinning out of his hand
     svClashCut: { pri: 5, free: true, duringThreat: true, now: true, parts: [
       { len: BRK + 0.3, cut: 1, fov: 34, omega: 9, pose: (c, o) => { ctx.bot.at(v4); o.look.copy(v4).add(v3.set(0, 1.1, -1.0)); o.pos.copy(v4).add(v3.set(-8.6, 0.9, -7.0)); } },   // tight on the bot and the hilt: the contact and his sword are above the frame
-      { len: 2.8, cut: 1, fov: 40, omega: 2.5, pose: (c, o) => clashWide(o, clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2)) },
+      // held on until the sword is back in his hand, and looking partway to the sword so the frame holds both him and it
+      { len: 3.2, cut: 1, fov: 40, omega: 2.5, pose: (c, o) => { clashWide(o, clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2)); if (sw) { o.look.lerp(v2.copy(sw.position).setY(Math.max(4, sw.position.y)), 0.4); o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(1.4)); } } },
     ] },
     // the charge: low and close on the core as it blazes
     svCharge: { pri: 2, fov: 40, len: 1.6, omega: 3, pose: (c, o) => { anchor('core', o.look); o.pos.copy(o.look).add(v4.set(5, -3, 11)); } },
@@ -1342,7 +1356,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // the Clash quiets the fight's shots: the blades are the only thing happening
     quiet: () => !!clash,
     // for tools: one frame of the Clash's moving parts, to check the motion for pops (tools/superboss/sv_motion.py)
-    trace: () => { if (!ready) return null; const r3 = v => v.toArray().map(x => +x.toFixed(3)); return { t: +tNow.toFixed(4), g: r3(group.position), hips: r3(bones.Hips.getWorldPosition(new V())), tip: r3(bladeAt(1, new V())), grip: r3(gp), btip: r3(bladeG.localToWorld(new V(0, BLEN, 0))), bot: r3(ctx.bot.at(new V())), cam: r3(ctx.camPos), clip: track.name, ct: acts[track.name] ? +acts[track.name].time.toFixed(3) : null, w: +clashW.toFixed(3), ph: clash ? (clash.end ? (clash.won ? 'won' : 'lost') : 'push') : null, sw: swarm ? swarm.mode : null }; },
+    trace: () => { if (!ready) return null; const r3 = v => v.toArray().map(x => +x.toFixed(3)); return { t: +tNow.toFixed(4), g: r3(group.position), hips: r3(bones.Hips.getWorldPosition(new V())), tip: r3(bladeAt(1, new V())), grip: r3(gp), btip: r3(bladeG.localToWorld(new V(0, BLEN, 0))), bot: r3(ctx.bot.at(new V())), cam: r3(ctx.camPos), clip: track.name, ct: acts[track.name] ? +acts[track.name].time.toFixed(3) : null, w: +clashW.toFixed(3), dis: disarm ? (disarm.back ? (tNow < disarm.back ? 'wait' : 'back') : 'fly') : null, ph: clash ? (clash.end ? (clash.won ? 'won' : 'lost') : 'push') : null, sw: swarm ? swarm.mode : null }; },
     // for tools: where his sword hand and blade are in a clip at a time, standing at the Clash spot (relative to the floor under him)
     probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const sh = bones.RightArm.getWorldPosition(new V()), hd = bones.RightHand.getWorldPosition(new V()); const r = { arm: +Math.atan2(hd.z - sh.z, hd.y - sh.y).toFixed(3), sh: sh.toArray().map(x => +x.toFixed(2)), grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
     loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
