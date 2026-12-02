@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "../../lib/three/build/three.module.min.js", "three/addons/": "../../lib/three/examples/jsm/" } }</script>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script src="../../js/app/propkit.js"></script>
+<script type="module">
+// PropKit test: ?view=line (all props in a row), dock (dock + cables), sat (satellite rings), &t= time, &c= charge 0..1
+import * as T from 'three';
+const q = new URLSearchParams(location.search), view = q.get('view') || 'line', t = +(q.get('t') || 1), c = +(q.get('c') ?? 1);
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1280, 720); r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+r.toneMapping = T.ACESFilmicToneMapping;
+const scene = new T.Scene(); scene.background = new T.Color('#05070a');
+scene.add(new T.HemisphereLight('#9fc8ff', '#101418', 0.9)); const sun = new T.DirectionalLight('#ffffff', 2); sun.position.set(3, 6, 4); sun.castShadow = true; scene.add(sun);
+const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: '#0b1116', roughness: 0.8, metalness: 0.3 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const grid = new T.GridHelper(30, 60, '#123038', '#0d1c22'); grid.position.y = 0.002; scene.add(grid);
+const cam = new T.PerspectiveCamera(35, 16 / 9, 0.01, 100);
+const base = '../../assets/props/';
+if (view === 'line') {
+  const list = [['pillar', { height: 2.4 }], ['tower', { height: 2.6 }], ['low-cover', { height: 1.0 }], ['dock', { length: 1.2 }], ['floor-chunk', { length: 2.2 }]];
+  let x = -4.6;
+  for (const [n, o] of list) { const p = await PropKit.load(T, n, { ...o, base }); p.group.position.x = x + p.size.x / 2; scene.add(p.group); x += p.size.x + 0.5; }
+  cam.position.set(0, 3, 11); cam.lookAt(0, 0.9, 0);
+} else if (view === 'dock') {
+  const d = await PropKit.load(T, 'dock', { length: 1.2, base }); scene.add(d.group);
+  const cb = PropKit.dockCables(T, d); d.group.add(cb.group); cb.update(t, c);
+  const dv = q.get('dv') === 'back' ? [-1.2, 1.0, -2.1] : [0.9, 1.0, 2.2]; cam.position.set(...dv); cam.lookAt(0, 0.12, 0);
+} else {
+  const s = await PropKit.load(T, 'satellite', { length: 3, base }); s.group.position.y = 3; scene.add(s.group);
+  const rg = PropKit.satelliteRings(T, s); s.group.add(rg.group); rg.update(t, c);
+  cam.position.set(3.2, 2.2, 5.5); cam.lookAt(0, 2.2, 0);
+}
+r.render(scene, cam); r.render(scene, cam); window.__done = true;
+</script></body></html>

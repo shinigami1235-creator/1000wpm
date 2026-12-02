@@ -1,0 +1,288 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Firewall test</title>
+<script type="importmap">{ "imports": { "three": "../../lib/three/build/three.module.min.js", "three/addons/": "../../lib/three/examples/jsm/" } }</script>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script src="../../js/app/botkit.js"></script><script src="../../js/app/bot-fighter.js"></script>
+<script type="module">
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const THREE = { ...T, RoundedBoxGeometry };
+const q = new URLSearchParams(location.search);
+const W = 1280, H = 720;
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(W, H); r.toneMapping = T.ACESFilmicToneMapping; r.outputColorSpace = T.SRGBColorSpace;
+document.body.appendChild(r.domElement);
+const scene = new T.Scene(); scene.background = new T.Color('#05070a'); scene.fog = new T.FogExp2('#05070a', 0.018);
+scene.add(new T.HemisphereLight('#bfe6ff', '#120c18', 0.9));
+const key = new T.DirectionalLight('#ffffff', 2.2); key.position.set(-6, 10, 8); scene.add(key);
+const rim = new T.DirectionalLight('#3dfcff', 2.0); rim.position.set(6, 6, -8); scene.add(rim);
+const rim2 = new T.DirectionalLight('#7a5cff', 0.35); rim2.position.set(-8, 4, -6); scene.add(rim2);
+const floor = new T.Mesh(new T.CircleGeometry(40, 64), new T.MeshStandardMaterial({ color: '#0b0f14', roughness: 0.85, metalness: 0.05 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new T.PolarGridHelper(24, 12, 8, 64, '#14424a', '#0e2a30'); grid.position.y = 0.01; scene.add(grid);
+const ring = new T.Mesh(new T.RingGeometry(5.6, 5.75, 96), new T.MeshBasicMaterial({ color: '#3dfcff', transparent: true, opacity: 0.6 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
+// three bots facing the boss
+const COLOR = { orbit: '#5cc8ff', pixel: '#8cff58', nova: '#ff7a3d' };
+const bots = [];
+[['pixel', -4.6, 4.2], ['orbit', -1.4, 5.6], ['nova', 3.8, 4.6]].forEach(([id, x, z]) => {
+  const f = BotFighter.create(THREE, id, { color: COLOR[id], arm: 'none' }, { gap: 12 });
+  if (q.get('nobots')) f.group.visible = false;
+  f.group.position.set(x, 0, z); f.group.rotation.y = Math.atan2(x, z); scene.add(f.group); f.pose('ready', 0); bots.push(f);
+});
+bots[1].group.updateMatrixWorld(true); const bb = new T.Box3(); bots[1].group.traverse(o => { if (o.isMesh && o.geometry && !o.material.transparent) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); bb.union(b); } }); const botH = Math.min(bb.max.y - Math.max(0, bb.min.y), 6) || 3.2;
+const cam = new T.PerspectiveCamera(36, W / H, 0.1, 400);
+const comp = new EffectComposer(r); comp.addPass(new RenderPass(scene, cam));
+comp.addPass(new UnrealBloomPass(new T.Vector2(W, H), 0.55, 0.18, 0.8)); comp.addPass(new OutputPass());
+const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+gl.load('firewall-slim.glb', async g => {
+  const boss = g.scene; scene.add(boss);
+  let mat;
+  boss.traverse(o => { if (o.isMesh) { o.frustumCulled = false; mat = o.material; mat.side = T.FrontSide; } });
+  // glow mask from the cyan seams of the base colour
+  if (q.get('glow') !== '0') {
+    const img = mat.map.image; const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height); const p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const R = p[i], G = p[i+1], B = p[i+2]; const on = G > 120 && B > 120 && R < 0.55 * Math.min(G, B); const k = on ? 1 : 0; p[i] = 61 * k; p[i+1] = 252 * k; p[i+2] = 255 * k; }
+    x.putImageData(d, 0, 0); const em = new T.CanvasTexture(c); em.flipY = false; em.colorSpace = T.SRGBColorSpace;
+    mat.emissiveMap = em; mat.emissive = new T.Color('#ffffff'); mat.emissiveIntensity = 1.6;
+    if (q.get('sb')) {
+      window.__sbU = { uT: { value: 0 }, uTint: { value: q.get('p2') ? new T.Color('#ff3a4a') : new T.Color('#ffffff') } };
+      mat.onBeforeCompile = sh => {
+        sh.uniforms.uT = window.__sbU.uT; sh.uniforms.uTint = window.__sbU.uTint;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSy = transformed.y;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; uniform float uT; uniform vec3 uTint;')
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            // energy rising through the seams: two soft bands a cycle, one cycle every 1.6 s
+            float ph = fract(vSy * 0.9 - uT / 1.6);
+            float band = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.12, 0.34, ph));
+            totalEmissiveRadiance = (uTint.g < 0.5 ? uTint * dot(totalEmissiveRadiance, vec3(0.2, 0.5, 0.3)) * 1.6 : totalEmissiveRadiance) * (0.85 + 1.2 * band);`);
+      };
+      mat.needsUpdate = true;
+    }
+  }
+  const mixer = new T.AnimationMixer(boss);
+  const idle = T.AnimationClip.findByName(g.animations, 'Idle');
+  const ia = mixer.clipAction(idle); ia.play(); mixer.setTime(0); boss.updateMatrixWorld(true);
+  const b0 = new T.Box3().setFromObject(boss, true); const h0 = b0.max.y - b0.min.y;
+  const s = (botH * +(q.get('scale') || 3.2)) / h0; boss.scale.setScalar(s);
+  ia.stop(); mixer.uncacheAction(idle);
+  const clip = T.AnimationClip.findByName(g.animations, q.get('anim') || 'Idle') || g.animations[0];
+  const act = mixer.clipAction(clip); act.play(); mixer.setTime(+(q.get('u') || 0.3) * clip.duration);
+  boss.updateMatrixWorld(true); const b1 = new T.Box3().setFromObject(boss, true); boss.position.y -= Math.min(0, b1.min.y) * (q.get('anim') === 'BeHit_FlyUp' ? 0 : 1);
+  // digital sword in the right hand, so it follows every animation
+  if (q.get('sword') !== '0') {
+    let hand; boss.traverse(o => { if (o.isBone && /RightHand$/.test(o.name)) hand = o; });
+    const bossH = botH * +(q.get('scale') || 3.2);
+    const sw = new T.Group();
+    const bladeM = new T.MeshStandardMaterial({ color: '#0d1a20', emissive: '#3dfcff', emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.6 });
+    const coreM = new T.MeshBasicMaterial({ color: '#c8ffff' });
+    const darkM = new T.MeshStandardMaterial({ color: '#1a2228', roughness: 0.5, metalness: 0.8 });
+    const L = 1.0, Wd = 0.11, Th = 0.022;
+    const blade = new T.Mesh(new T.BoxGeometry(Wd, L, Th), bladeM); blade.position.y = 0.1 + L / 2; sw.add(blade);
+    const core = new T.Mesh(new T.BoxGeometry(Wd * 0.22, L * 0.96, Th * 1.4), coreM); core.position.y = 0.1 + L / 2; sw.add(core);
+    for (let i = 0; i < 7; i++) { const seg = new T.Mesh(new T.BoxGeometry(Wd * 1.25, 0.012, Th * 1.6), coreM); seg.position.y = 0.18 + i * 0.13; sw.add(seg); }
+    const tip = new T.Mesh(new T.ConeGeometry(Wd * 0.72, 0.16, 4), bladeM); tip.rotation.y = Math.PI / 4; tip.scale.z = 0.25; tip.position.y = 0.1 + L + 0.08; sw.add(tip);
+    const guard = new T.Mesh(new T.BoxGeometry(0.26, 0.04, 0.06), darkM); guard.position.y = 0.08; sw.add(guard);
+    const gl2 = new T.Mesh(new T.BoxGeometry(0.27, 0.012, 0.065), coreM); gl2.position.y = 0.08; sw.add(gl2);
+    const grip = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 0.2, 8), darkM); grip.position.y = -0.03; sw.add(grip);
+    // Meshy sword (untextured): same glowing grid as the code sword, painted in a shader from the mesh's own axis
+    if (q.get('sword') !== 'code') {
+      const sg = await new GLTFLoader().loadAsync('sword-meshy.glb');
+      sw.clear();
+      const m = new T.MeshStandardMaterial({ color: '#141c22', roughness: 0.35, metalness: 0.75 });
+      m.onBeforeCompile = sh => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; const float uRed = ' + (q.get('p2') ? '1.0' : '0.0') + ';').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float y = vLp.y, x = abs(vLp.x);
+          float hw = y < 0.72 ? mix(0.095, 0.078, clamp(y / 0.72, 0.0, 1.0)) : mix(0.078, 0.0, clamp((y - 0.72) / 0.23, 0.0, 1.0));
+          float blade = step(-0.12, y);
+          float seg = smoothstep(0.057, 0.062, abs(fract((y + 0.05) / 0.13) - 0.5) * 0.13);
+          float core = 1.0 - smoothstep(0.01, 0.018, x);
+          float edge = smoothstep(hw - 0.022, hw - 0.008, x);
+          float trim = (1.0 - smoothstep(0.004, 0.01, abs(y + 0.41))) * step(0.12, x);
+          vec3 cyan = vec3(0.24, 0.99, 1.0), white = vec3(0.78, 1.0, 1.0);
+          if (uRed > 0.5) { cyan = vec3(1.0, 0.23, 0.29); white = vec3(1.0, 0.82, 0.82); }
+          totalEmissiveRadiance += blade * (cyan * (0.08 + 0.45 * edge) + white * max(core, seg) * 0.75) + cyan * trim * 0.8;`);
+      };
+      sg.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = m; o.frustumCulled = false; } });
+      const inner = new T.Group(); window.__inner = inner; inner.add(sg.scene); const ks = 1.4 / 1.81;
+      inner.scale.setScalar(ks); inner.position.y = -0.03 + 0.68 * ks; sw.add(inner);
+    }
+    // grip placed from the hand's own bones each frame: through the fist, blade out of the thumb side
+    const bone = n => { let f; boss.traverse(o => { if (o.isBone && o.name.endsWith(n)) f = o; }); return f; };
+    const B = ['Index1','Middle1','Ring1','Pinky1','Index2','Middle2','Ring2','Pinky2'].reduce((m, n) => (m[n] = bone('RightHand' + n), m), {});
+    sw.scale.setScalar(bossH * 0.34); scene.add(sw);
+    const lean = +(q.get('lean') ?? 0);
+    let skin; boss.traverse(o => { if (o.isSkinnedMesh) skin = o; });
+    const palmBones = new Set(['RightHand', 'RightHandIndex1', 'RightHandMiddle1', 'RightHandRing1', 'RightHandPinky1'].map(n => skin.skeleton.bones.findIndex(b => b.name.endsWith(n))));
+    const palmIdx = []; { const si = skin.geometry.attributes.skinIndex, sw2 = skin.geometry.attributes.skinWeight;
+      for (let i = 0; i < si.count; i++) { let best = 0, bi = -1; for (let c = 0; c < 4; c++) { const w = sw2.getComponent(i, c); if (w > best) { best = w; bi = si.getComponent(i, c); } } if (palmBones.has(bi)) palmIdx.push(i); } }
+    window.__placeSword = () => {
+      boss.updateMatrixWorld(true);
+      const W = n => B[n].getWorldPosition(new T.Vector3());
+      const k1 = W('Index1').add(W('Middle1')).add(W('Ring1')).add(W('Pinky1')).multiplyScalar(0.25);
+      const k2 = W('Index2').add(W('Middle2')).add(W('Ring2')).add(W('Pinky2')).multiplyScalar(0.25);
+      // grip = centre of the hand's own skin: the vertices driven by the hand and the knuckle bones, posed this frame
+      const P = new T.Vector3(), tv = new T.Vector3(), hb = new T.Box3();
+      const pts = []; for (const i of palmIdx) { skin.getVertexPosition(i, tv); tv.applyMatrix4(skin.matrixWorld); P.add(tv); hb.expandByPoint(tv); pts.push(tv.clone()); } window.__palmPts = pts;
+      P.multiplyScalar(1 / palmIdx.length);
+      window.__gripP = P.clone(); if (q.get('dbg')) { if (!window.__dot) { window.__dot = new T.Mesh(new T.SphereGeometry(0.06, 12, 8), new T.MeshBasicMaterial({ color: '#ff2040', depthTest: false })); window.__dot.renderOrder = 99; scene.add(window.__dot); } window.__dot.position.copy(P); } window.__grip = { inside: hb.containsPoint(P), size: hb.getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)), n: palmIdx.length };
+      const hp = hand.getWorldPosition(new T.Vector3());
+      const fing = k1.clone().sub(hp).normalize();
+      let y = W('Index1').sub(W('Pinky1')).normalize();
+      // per-clip outward lean (deg): tip the blade away from the body so it clears the legs (Walking, Gid 2 Dec)
+      const OUT = { Walking: 30, BeHit_FlyUp: 20, Arise: 20, ...(q.get('out') ? { [q.get('anim')]: +q.get('out') } : {}) }, outDeg = OUT[window.__curAnim || q.get('anim')] || 0;
+      if (outDeg) { const hips = bone('Hips') || boss; const hp2 = hips.getWorldPosition(new T.Vector3()); const handP = hand.getWorldPosition(new T.Vector3());
+        const outV = handP.sub(hp2).setY(0).normalize(); const axis = new T.Vector3().crossVectors(y, outV).normalize();
+        if (axis.lengthSq() > 0.5) y.applyAxisAngle(axis, outDeg * Math.PI / 180); }
+      if (lean) y.lerp(fing, lean).normalize();
+      const x = fing.clone().sub(y.clone().multiplyScalar(fing.dot(y))).normalize();
+      const z = new T.Vector3().crossVectors(x, y);
+      sw.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
+      sw.position.copy(P).sub(y.clone().multiplyScalar(-0.03 * bossH * 0.34));
+      sw.position.addScaledVector(y, q.get('ga') != null ? +q.get('ga') : -0.041 * bossH).addScaledVector(z, +(q.get('gn') ?? 0)).addScaledVector(x, +(q.get('gx') ?? 0));
+    };
+    window.__placeSword();
+    // per-clip grips Gid set by eye, stored in the hand bone's frame so they follow the hand
+    const HAND_GRIP = window.__HAND_GRIP || { Skill_01: { p: [-0.0123, 0.1017, -0.0322], q: [0.016, 0.1266, 0.3953, 0.9097] } };
+    window.__applyGrip = () => { const hg = HAND_GRIP[window.__curAnim || q.get('anim')];
+    if (hg && !q.get('calib')) { hand.updateMatrixWorld(true); const m = new T.Matrix4().compose(new T.Vector3(...hg.p), new T.Quaternion(...hg.q), new T.Vector3(1, 1, 1));
+      const w = hand.matrixWorld.clone().multiply(m); const ps = new T.Vector3(), qs = new T.Quaternion(), ss = new T.Vector3(); w.decompose(ps, qs, ss);
+      sw.position.copy(ps); sw.quaternion.copy(qs); } };
+    window.__applyGrip();
+    window.__swHand = hand; window.__sw = sw; window.__swS = bossH * 0.34;
+    sw.updateMatrixWorld(true); if (window.__inner) { const gp = window.__inner.children[0].localToWorld(new T.Vector3(0, -0.68, 0)); window.__grip.gripDist = +gp.distanceTo(window.__gripP).toFixed(3); window.__grip.sw = sw.scale.x.toFixed(2); } { const bb = new T.Box3().setFromObject(sw); window.__swInfo = { min: bb.min.toArray().map(v => +v.toFixed(2)), max: bb.max.toArray().map(v => +v.toFixed(2)), cam: null }; }
+  }
+  const v = q.get('view') || 'wide';
+  const bh = botH * +(q.get('scale') || 3.2);
+  if (v === 'wide') { cam.position.set(22, 5, 9); cam.lookAt(0, bh * 0.4, 3); }
+  if (v === 'low') { cam.position.set(12, 1.3, 15); cam.lookAt(0, bh * 0.5, 1.5); }
+  if (v === 'close') { cam.position.set(bh * 0.55, bh * 0.62, bh * 1.05); cam.lookAt(0, bh * 0.55, 0); }
+  if (v === 'fit') { boss.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(boss, true); if (window.__sw) bb.expandByObject(window.__sw); const c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), r = Math.max(sz.x, sz.y, sz.z) * 0.62;
+    const d = new T.Vector3(0.55, 0.22, 1).normalize(); cam.fov = 40; cam.updateProjectionMatrix(); cam.position.copy(c).addScaledVector(d, r / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(c); }
+  if (v === 'hand' && window.__gripP) { const P = window.__gripP; cam.position.set(P.x - 1.2, P.y + 0.5, P.z + 2.4); cam.lookAt(P); cam.fov = 30; cam.updateProjectionMatrix(); }
+  if (v === 'hand2' && window.__gripP) { const P = window.__gripP; cam.position.set(P.x - 2.6, P.y + 0.3, P.z - 0.4); cam.lookAt(P); cam.fov = 30; cam.updateProjectionMatrix(); }
+  if (v === 'side') { cam.position.set(24, 4, 8); cam.lookAt(0, bh * 0.42, 3); }
+  if (q.get('calib') && window.__sw) {
+    const [bx, by, tx, ty] = q.get('calib').split(',').map(Number), sw = window.__sw, hand = window.__swHand;
+    cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); const ndc = (x, y) => new T.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1);
+    const rc = new T.Raycaster(); rc.setFromCamera(ndc(bx, by), cam);
+    let skinM; boss.traverse(o => { if (o.isSkinnedMesh) skinM = o; });
+    let hit = rc.intersectObject(skinM, false)[0];
+    if (!hit && window.__palmPts) { let best = null, bd = 1e9; const v = new T.Vector3();
+      for (const pt of window.__palmPts) { v.copy(pt).project(cam); const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H; const dd = Math.hypot(sx - bx, sy - by);
+        if (dd < 8) { const dist = pt.distanceTo(cam.position); if (dist < bd) { bd = dist; best = pt; } } }
+      if (best) hit = { point: best.clone() }; }
+    const push = +(q.get('push') ?? 0.12);
+    const P = hit ? hit.point.clone().addScaledVector(rc.ray.direction, push) : null;
+    if (P) {
+      // blade direction: the screen line from base to tip, keeping the old axis's depth
+      const y0 = new T.Vector3(0, 1, 0).applyQuaternion(sw.quaternion);
+      const camR = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), camU = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), camF = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 2);
+      // blade toward the tip pixel, in the plane through the grip facing the camera
+      const rt = new T.Raycaster(); rt.setFromCamera(ndc(tx, ty), cam);
+      const plane = new T.Plane().setFromNormalAndCoplanarPoint(camF.clone(), P), Tp = new T.Vector3(); rt.ray.intersectPlane(plane, Tp);
+      const y1 = Tp.sub(P).normalize();
+      const x0 = new T.Vector3(1, 0, 0).applyQuaternion(sw.quaternion), x1 = x0.sub(y1.clone().multiplyScalar(x0.dot(y1))).normalize(), z1 = new T.Vector3().crossVectors(x1, y1);
+      sw.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x1, y1, z1));
+      sw.position.copy(P).sub(y1.clone().multiplyScalar(-0.03 * window.__swS));
+      sw.updateMatrixWorld(true); hand.updateMatrixWorld(true);
+      const local = hand.matrixWorld.clone().invert().multiply(new T.Matrix4().compose(sw.position, sw.quaternion, new T.Vector3(1, 1, 1)));
+      const lp = new T.Vector3(), lq = new T.Quaternion(), ls = new T.Vector3(); local.decompose(lp, lq, ls);
+      window.__calib = { hit: !!hit, p: lp.toArray().map(v => +v.toFixed(4)), q: lq.toArray().map(v => +v.toFixed(4)) };
+    } else window.__calib = { hit: false };
+  }
+  comp.render(); comp.render();
+  window.__info = { botH, h0, scale: s, bossH: h0 * s };
+  // ---------- Superboss layer (sb=1): orbiting firewall panels, chest core, sword trail; p2=1 is phase 2 ----------
+  if (q.get('sb')) {
+    const P2 = !!q.get('p2'), CY = new T.Color(P2 ? '#ff3a4a' : '#3dfcff'), WH = new T.Color(P2 ? '#ffd0d0' : '#c8ffff');
+    const bossH = botH * +(q.get('scale') || 3.2);
+    const panelM = new T.MeshStandardMaterial({ color: '#0c1418', roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.55 });
+    panelM.onBeforeCompile = sh => {
+      sh.uniforms.uC = { value: CY }; sh.uniforms.uW = { value: WH }; sh.uniforms.uK = window.__panK = { value: 1 };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvPu = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu; uniform vec3 uC; uniform vec3 uW; uniform float uK;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          vec2 gq = abs(fract(vPu * vec2(4.0, 6.0)) - 0.5); float grid = 1.0 - smoothstep(0.42, 0.47, max(gq.x, gq.y));
+          float edge = smoothstep(0.43, 0.49, max(abs(vPu.x - 0.5), abs(vPu.y - 0.5)));
+          totalEmissiveRadiance += uK * (uC * (0.03 + 0.32 * grid) + uW * edge * 0.75);`);
+    };
+    const NP = 8, panels = [], pw = bossH * 0.085, ph = bossH * 0.12;
+    for (let i = 0; i < NP; i++) { const m = new T.Mesh(new T.BoxGeometry(pw, ph, pw * 0.06), panelM); m.frustumCulled = false; scene.add(m); panels.push(m); }
+    let chest; boss.traverse(o => { if (o.isBone && /Spine2$/.test(o.name)) chest = o; });
+    const core = new T.Mesh(new T.SphereGeometry(bossH * 0.035, 20, 14), new T.MeshBasicMaterial({ color: WH, transparent: true, opacity: 0.9 }));
+    const coreGlow = new T.PointLight(CY, 0, bossH * 0.6); scene.add(core); scene.add(coreGlow);
+    // sword trail: last 10 samples of the blade's guard and tip, drawn as a fading ribbon
+    const TN = 10, trailPos = new Float32Array(TN * 2 * 3), trailA = new Float32Array(TN * 2), hist = [];
+    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(trailPos, 3)); tg.setAttribute('a', new T.BufferAttribute(trailA, 1));
+    const ti = []; for (let i = 0; i < TN - 1; i++) { const a = i * 2; ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } tg.setIndex(ti);
+    const trail = new T.Mesh(tg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uC: { value: CY } },
+      vertexShader: 'attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ gl_FragColor = vec4(uC * vA * 0.7, 1.0); }' }));
+    trail.frustumCulled = false; scene.add(trail);
+    let lastClip = '';
+    window.__sbUpdate = t => {
+      const clip = window.__curAnim || q.get('anim');
+      if (clip !== lastClip) { hist.length = 0; lastClip = clip; }
+      if (window.__sbU) window.__sbU.uT.value = t;
+      boss.updateMatrixWorld(true);
+      // panels: a slow ring at chest height; in the roar they flare out, in phase 2 they fold into wings behind the back
+      const c = (chest ? chest.getWorldPosition(new T.Vector3()) : new T.Vector3(0, bossH * 0.6, 0));
+      const roar = clip === 'Skill_01' ? 1 : 0, rot = t * 0.35;
+      // panels sit in an arc behind the boss (never in front of the torso) and sway slowly; phase 2 lifts them into wings
+      const fq = boss.getWorldQuaternion(new T.Quaternion());
+      panels.forEach((m, i) => {
+        const u = i / (NP - 1) - 0.5, bob = Math.sin(t * 1.1 + i * 1.7) * bossH * 0.015;
+        let a = Math.PI + u * 3.6 + 0.22 * Math.sin(t * 0.35), r = bossH * (0.5 + 0.1 * roar), x = Math.sin(a) * r, z = Math.cos(a) * r, y = bob + bossH * (0.04 + 0.1 * Math.abs(u)) - bossH * 0.05;
+        let rot = new T.Euler(0, a, 0);
+        if (P2) { const side = u < 0 ? -1 : 1, k = Math.abs(u) * 2; x = side * bossH * (0.14 + 0.3 * k); z = -bossH * (0.12 + 0.04 * k); y = bossH * (0.1 + 0.2 * k) + bob * 0.5;
+          rot = new T.Euler(0, side * 0.35, side * (0.25 + 0.55 * k)); }
+        const off = new T.Vector3(x, y, z).applyQuaternion(fq);
+        m.position.set(c.x + off.x, c.y + off.y, c.z + off.z); m.quaternion.copy(fq).multiply(new T.Quaternion().setFromEuler(rot));
+      });
+      if (window.__panK) window.__panK.value = 1 + 0.8 * roar;
+      // chest core: a slow heartbeat, brighter in the roar and the big swings
+      const big = /Attack|Skill/.test(clip) ? 1 : 0, beat = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 1.2);
+      core.position.copy(c).add(new T.Vector3(0, 0, bossH * 0.05).applyQuaternion(chest ? chest.getWorldQuaternion(new T.Quaternion()) : new T.Quaternion()));
+      core.scale.setScalar(0.85 + 0.25 * beat + 0.4 * (roar || big * 0.5)); coreGlow.position.copy(core.position); coreGlow.intensity = (8 + 10 * beat + 30 * (roar || big * 0.6)) * (bossH / 8);
+      // trail from the blade
+      if (window.__inner) { const s0 = window.__inner.children[0]; const g0 = s0.localToWorld(new T.Vector3(0, 0.35, 0)), g1 = s0.localToWorld(new T.Vector3(0, 0.92, 0));
+        hist.unshift([g0, g1]); if (hist.length > TN) hist.pop();
+        for (let i = 0; i < TN; i++) { const h = hist[Math.min(i, hist.length - 1)]; trailPos.set(h[0].toArray(), i * 6); trailPos.set(h[1].toArray(), i * 6 + 3);
+          const fa = hist.length > 1 ? (1 - i / (TN - 1)) : 0; const sp = i < hist.length - 1 ? Math.min(1, h[1].distanceTo(hist[i + 1][1]) / (bossH * 0.06)) : 0; trailA[i * 2] = 0; trailA[i * 2 + 1] = fa * sp * 0.4; }
+        tg.attributes.position.needsUpdate = true; tg.attributes.a.needsUpdate = true; }
+    };
+    window.__sbUpdate(0);
+  }
+  // reel mode: play every clip in turn for a review video (tools/modeltest/reel.py)
+  window.__clips = g.animations.map(a => ({ name: a.name, dur: a.duration }));
+  let reelAct = null;
+  window.__reelSet = name => {
+    window.__tOff = (window.__tOff || 0) + (window.__lastDur || 0); window.__curAnim = name; mixer.stopAllAction(); const c = T.AnimationClip.findByName(g.animations, name); reelAct = mixer.clipAction(c); reelAct.reset().play();
+    const bb = new T.Box3();
+    for (let i = 0; i <= 8; i++) { mixer.setTime(c.duration * i / 8); boss.updateMatrixWorld(true); bb.union(new T.Box3().setFromObject(boss, true)); }
+    const cc = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), r = Math.max(sz.x, sz.y * 1.1, sz.z) * 0.62 * (q.get('sb') ? 1.25 : 1);
+    const d = new T.Vector3(0.55, 0.22, 1).normalize(); cam.fov = 40; cam.updateProjectionMatrix(); cam.position.copy(cc).addScaledVector(d, r / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(cc);
+    window.__lastDur = c.duration; return c.duration; };
+  window.__clearance = (name, n = 24) => { let skinM; boss.traverse(o => { if (o.isSkinnedMesh) skinM = o; });
+    const bones = skinM.skeleton.bones, leg = new Set(['RightUpLeg', 'RightLeg', 'RightFoot', 'LeftUpLeg', 'LeftLeg', 'LeftFoot'].map(k => bones.findIndex(b => b.name.endsWith(k))));
+    const si = skinM.geometry.attributes.skinIndex, sw2 = skinM.geometry.attributes.skinWeight, idx = [];
+    for (let i = 0; i < si.count; i += 3) { let best = 0, bi = -1; for (let c = 0; c < 4; c++) { const w = sw2.getComponent(i, c); if (w > best) { best = w; bi = si.getComponent(i, c); } } if (leg.has(bi)) idx.push(i); }
+    const c = T.AnimationClip.findByName(g.animations, name); window.__curAnim = name; mixer.stopAllAction(); mixer.clipAction(c).reset().play();
+    const out = []; const v = new T.Vector3();
+    for (let f = 0; f < n; f++) { mixer.setTime(c.duration * f / n); window.__placeSword(); window.__applyGrip(); window.__sw.updateMatrixWorld(true);
+      const pts = []; for (let k = 0; k <= 12; k++) pts.push(window.__inner.children[0].localToWorld(new T.Vector3(0, -0.34 + k * 0.1, 0)));
+      let md = 1e9; for (const i of idx) { skinM.getVertexPosition(i, v); v.applyMatrix4(skinM.matrixWorld); for (const p of pts) { const d = v.distanceTo(p); if (d < md) md = d; } }
+      out.push(+md.toFixed(3)); }
+    return out; };
+  window.__reelFrame = t => { mixer.setTime(t); if (window.__placeSword) { window.__placeSword(); window.__applyGrip(); } if (window.__sbUpdate) window.__sbUpdate((window.__tOff || 0) + t); comp.render(); return true; };
+  window.__rendered = 2;
+});
+</script></body></html>

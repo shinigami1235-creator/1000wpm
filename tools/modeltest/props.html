@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "../../lib/three/build/three.module.min.js", "three/addons/": "../../lib/three/examples/jsm/" } }</script>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<script type="module">
+// Prop viewer for Meshy props: ?f=url of a GLB. Four views in one frame (front, side, three-quarter, top), grey clay so the shape reads.
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const q = new URLSearchParams(location.search), W = 1600, H = 400;
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setScissorTest(true); document.body.appendChild(r.domElement);
+const scene = new T.Scene(); scene.background = new T.Color('#11161c');
+scene.add(new T.HemisphereLight('#cfe8ff', '#202830', 1.4)); const sun = new T.DirectionalLight('#ffffff', 2.2); sun.position.set(2, 4, 3); scene.add(sun);
+const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(q.get('f'));
+g.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = new T.MeshStandardMaterial({ color: '#9aa4ad', roughness: 0.55, metalness: 0.2, flatShading: !!q.get('flat') }); } });
+scene.add(g.scene);
+const bb = new T.Box3().setFromObject(g.scene), c = bb.getCenter(new T.Vector3()), R = bb.getSize(new T.Vector3()).length() * 0.55;
+const grid = new T.GridHelper(4, 20, '#2a3a44', '#1c262e'); grid.position.y = bb.min.y; scene.add(grid);
+const cam = new T.PerspectiveCamera(30, (W / 4) / H, 0.01, 100);
+const dirs = [[0, 0.1, 1], [1, 0.1, 0], [0.8, 0.5, 0.9], [0.001, 1, 0.001]];
+dirs.forEach((d, i) => { const v = new T.Vector3(...d).normalize(); cam.position.copy(c).addScaledVector(v, R / Math.tan(15 * Math.PI / 180)); cam.lookAt(c);
+  r.setViewport(i * W / 4, 0, W / 4, H); r.setScissor(i * W / 4, 0, W / 4, H); r.render(scene, cam); });
+window.__done = true;
+</script></body></html>
