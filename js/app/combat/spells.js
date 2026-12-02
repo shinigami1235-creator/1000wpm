@@ -11,6 +11,9 @@
 //   color    the effect's main colour
 //   hits     [{ at: ms after the cast, power }]   power is damage before multipliers
 //   plan(c)  optional: builds the hits from the caster's state (echo pulse uses it)
+//   sel      optional: { hits, cast, strike } used in place of hits (and of the cast and hit sounds) when it's
+//            cast from the specials selector (specials.js), so the boss modes can be tuned without moving
+//            duels or party runs. A cast result carries the sounds to play as r.sound and r.strike.
 //   strike   the sound each hit plays
 //   effect   what the mode applies besides damage. Every key is optional:
 //            status: 'ward' | 'hyper' | 'root' | 'split' | 'purge'   a status on the caster
@@ -46,8 +49,10 @@ window.Combat = window.Combat || {};
       text: 'Deals the damage of your last eight words again.', hits: [],
       plan: c => (c.recent || []).slice(-8).map((p, i) => ({ at: 500 + i * 120, power: Math.max(1, p) })),
       effect: { echo: 8 } },
-    { id: 'glitch-blade', word: 'glitch blade', rarity: 1, label: 'Breaks firewalls', color: '#ff5cf0', strike: 'slice',
-      text: 'One big slash that deals triple damage to a firewall.', hits: [{ at: 230, power: 70 }],
+    // rebuilt as a Surge (25) special (Gid, 30 Nov 2026): the slash, then the crack it leaves blows up
+    { id: 'glitch-blade', word: 'glitch blade', rarity: 1, label: 'Breaks firewalls', color: '#b44dff', strike: 'slice',
+      text: 'A blade cuts space open and the crack blows up. Triple damage to a firewall.', hits: [{ at: 230, power: 70 }],
+      sel: { hits: [{ at: 620, power: 50 }, { at: 1950, power: 170 }], cast: 'rift', strike: null },
       effect: { vsShield: 3 } },
     { id: 'cryo-lock', word: 'cryo lock', rarity: 1, label: 'Freezes attack', color: '#bfefff', strike: 'ice',
       text: 'Freezes the target and adds 5 seconds to its next attack.', hits: [{ at: 600, power: 30 }],
@@ -69,14 +74,14 @@ window.Combat = window.Combat || {};
       effect: { cleanse: true, status: 'purge', ms: 6000 } },
     // Gid's power-ups (28 Nov 2026)
     { id: 'combo-shield', word: 'combo shield', rarity: 2, label: 'Typos keep combo', color: '#7dd8ff', strike: null,
-      text: "For 10 seconds a typo or a wrong word doesn't break your combo. It just adds nothing.", hits: [],
+      text: "For 10 seconds a typo or a wrong word adds nothing to your combo and doesn't break it.", hits: [],
       effect: { status: 'cshield', ms: 10000 } },
     { id: 'frenzy', word: 'frenzy mode', rarity: 2, label: 'x3, a miss ends it', color: '#ff7a3d', strike: null,
       text: 'For 8 seconds your hits deal triple damage and each clean word counts twice for your combo. One miss ends it.', hits: [],
       effect: { status: 'frenzy', ms: 8000, mult: 3 } },
     // epic, from combo 50
     { id: 'void-sphere', word: 'void sphere', rarity: 3, label: 'Black hole', color: '#b86bff', strike: 'thrum',
-      text: 'A black hole pulls the target in and collapses for big damage.',
+      text: 'A black hole hits the target 6 times as it pulls it in, then collapses in one big hit.',
       hits: [...seq(6, 1000, 260, 12), { at: 2900, power: 340 }], effect: { break: true } },
     { id: 'kernel-panic', word: 'kernel panic', rarity: 3, label: 'Stun', color: '#3d7bff', strike: 'crash',
       text: 'Stuns the target for 4 seconds. Its attacks miss you and your next 6 hits crit.', hits: [{ at: 380, power: 80 }],
@@ -104,8 +109,8 @@ window.Combat = window.Combat || {};
   SPELLS.forEach(registerSpell);
 
   // the hits for one cast: a plan built from the caster, or the fixed list
-  function hitsFor(s, caster = {}) {
-    const h = s.plan ? s.plan(caster) : s.hits;
+  function hitsFor(s, caster = {}, sel = false) {
+    const h = s.plan ? s.plan(caster) : sel && s.sel && s.sel.hits ? s.sel.hits : s.hits;
     return h.map(x => ({ at: x.at, power: x.power }));
   }
 

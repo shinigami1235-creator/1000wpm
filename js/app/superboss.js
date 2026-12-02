@@ -57,6 +57,11 @@
     const labels = new Map(), chips = new Map(), lineEls = new Map();
     // the one line (Gid, 27 Nov 2026): Art's words as a block of lines with every special in them
     let flow = null, lineWas = null, missed = false;
+    // word effects on Art's line (js/app/combat/wordfx.js), only on the streamer's own screen. Lit words and the
+    // Hydra's head words keep their own look; the boss moves in FX_MOVE bring their effect with them.
+    let lineBase = [], lineTags = null;
+    const wfx = mode === 'stream' && window.WordFX ? WordFX.create({ busy: i => { const g = lineTags && lineTags[i]; return !!(g && g.kind !== 'head'); } }) : null;
+    const FX_MOVE = { breath: ['fog', 3], overflow: ['scramble', 3], laser: ['flicker', 2], bomb: ['crossed', 2], breach: ['fog', 3], sweep: ['drift', 3] };
     // the Hydra's heads in their colours in the arena (sb-scene.js)
     const OWN = { fork: Theme.hex('accent'), root: '#3ee6ff', patch: '#f2c230' };
     let dpsWin = [], gauge = null;
@@ -84,6 +89,23 @@
       s = snap; rx = performance.now();
       scene.apply(snap);
       paint();
+      if (mode !== 'stream') watchSelect(snap);
+    }
+    // the specials selector as the viewers see it: Art's cards, read only, then the countdown back into the fight
+    let wsel = null, wselOn = 0;
+    function watchSelect(snap) {
+      const S2 = window.Combat && Combat.Specials, sel = snap.art && snap.art.select;
+      if (!S2 || !Combat.Selector) return;
+      if (sel && wselOn !== sel.combo) {
+        const tier = S2.tierFor(sel.combo);
+        wsel ||= Combat.Selector.create(root, { note: () => 'Art is picking a special.' });
+        wsel.watch({ combo: sel.combo, tier: tier.at, index: S2.tierIndex(tier), name: tier.name, color: tier.color, cards: sel.spells.map(id => S2.card(Combat.spell(id))) });
+        wselOn = sel.combo;
+      } else if (!sel && wselOn) {
+        const p = snap.art && snap.art.picked, sp = p && p.spell && Combat.spell(p.spell), tier = S2.tierFor(wselOn);
+        wselOn = 0;
+        wsel.countdown({ name: sp ? sp.word : '', color: tier.color, index: S2.tierIndex(tier) });
+      }
     }
     // the parts that change with a snapshot
     function paint() {
@@ -96,7 +118,8 @@
       root.dataset.phase = s.phase;
       root.classList.toggle('enraged', s.enraged);
       root.classList.toggle('fog', s.chaos.fog > 0);
-      root.classList.toggle('finishing', s.status === 'finish');
+      root.classList.toggle('finishing', s.status === 'finish' || s.status === 'stagger');
+      root.classList.toggle('staggered', s.status === 'stagger');
       a('enrage').innerHTML = s.enraged ? '<b>Enraged</b>' : `Enrage in <b>${clock(s.enrageIn)}</b>`;
       // Art
       const ah = s.art.hp / s.art.max;
@@ -143,7 +166,9 @@
         if (lineWas && lineWas.key !== key && lineWas.cur) { flow.push(lineWas.cur, lineWas.typed || lineWas.cur, !missed, lineWas.kind || false); missed = false; }
         lineWas = { key, cur: s.line.cur, typed: typed || (lineWas && lineWas.key === key ? lineWas.typed : ''), kind: s.line.head ? s.line.head.kind : null };
         const tags = s.line.tags.map(g => g && (g.kind === 'head' ? { ...g, color: OWN[g.own] } : g));
-        flow.render({ cur: s.line.cur, typed, mine: true, next: s.line.next, tags });
+        lineBase = [s.line.cur, ...s.line.next]; lineTags = s.line.tags;
+        if (wfx) wfx.tick(lineBase);
+        flow.render({ cur: s.line.cur, typed, mine: true, next: s.line.next, tags, fx: wfx ? wfx.view(lineBase) : null });
         if (a('next').innerHTML) { a('next').innerHTML = ''; a('next').dataset.h = ''; }
       }
       // attack row: blocks, packets, spells and the crowd spell
@@ -180,7 +205,7 @@
         lh = `<span class="sb-echo${tg ? '' : typed ? ' stray' : ''}">${typed ? esc(typed) : ''}<span class="at"></span></span>`;
         nh = B.id === 'hydra' ? '<span class="sb-hint">Type a head\'s word to hit it</span>' : '';
       }
-      if (!s.line && flow) { flow = null; line.dataset.h = ''; }
+      if (!s.line && flow) { flow = null; line.dataset.h = '\u0000'; }
       if (!s.line && line.dataset.h !== lh) { line.innerHTML = lh; line.dataset.h = lh; }
       if (!s.line && next.dataset.h !== nh) { next.innerHTML = nh; next.dataset.h = nh; }
       // labels pinned to the boss in 3D
@@ -255,14 +280,20 @@
       }
       if (s.finish) { const b = root.querySelector('[data-a="ftbar"]'); if (b) b.style.width = (100 * left(s.finish) / s.finish.total).toFixed(1) + '%'; }
       if (B.id === 'compiler') {
-        const r = scene.screenRect(), box = a('code');
-        if (r && r.w > 40) { box.style.left = r.x + 'px'; box.style.top = r.y + 'px'; box.style.width = r.w + 'px'; box.style.height = r.h + 'px'; }
+        const r = scene.screenRect(), box = a('code'), H = root.clientHeight || 1;
+        // on the screen in the game shot; docked under the HP bar when the camera is elsewhere (Gid, 30 Nov 2026: in the
+        // tube slam's chase the panel followed the screen up to the top of the frame as a dark box)
+        const follow = r && r.w > 40 && r.game !== false && r.y > -0.02 * H && r.y + r.h < H * 1.02;
+        if (follow) { box.style.left = r.x + 'px'; box.style.top = r.y + 'px'; box.style.width = r.w + 'px'; box.style.height = r.h + 'px'; }
+        box.classList.toggle('dock', !follow);
+        box.classList.toggle('empty', !follow && !box.querySelector('.sb-cl.live'));
         for (const [, e] of lineEls) { const lt = +e.dataset.left - (performance.now() - rx), tt = +e.dataset.total; const b = e.querySelector('.sb-tbar > i'); if (b && tt) b.style.width = (e.classList.contains('live') ? Math.max(0, 100 * lt / tt) : 0).toFixed(1) + '%'; }
       }
     }
 
     // ---------- events: ticker, popups, alerts, banners ----------
     function event(n, d) {
+      if (wfx && n === 'windup' && FX_MOVE[d.kind]) wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
       scene.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
@@ -275,7 +306,8 @@
         if (d.n > lastPhase) lastPhase = d.n;
       }
       if (n === 'enrage' && !enrageShown) { enrageShown = true; banner('Enraged', 'It attacks faster and hits 50% harder.', 'enrage', 2400); }
-      if (n === 'finish') banner('Finish it', 'Type the phrase before the bar runs out.', 'finish', 1400);
+      // the stagger (29 Nov 2026): a pause to reorient before the finish phrase, in Gid's words
+      if (n === 'stagger') banner("It's weakened!", 'Finish it off!', 'finish stagger', Math.max(1200, d.ms || 1500));
       if (n === 'finishFail') banner('Too slow', 'It healed to 12% HP.', 'enrage', 2000);
       if (n === 'neck' && d.on) banner('Neck open', 'Core words deal triple damage for 5 seconds.', 'phase', 1600);
       if (n === 'hype' && d.full) { const sp = Combat.spell(d.spell); banner('Hype train', `The crowd gave Art ${sp ? sp.word : 'a spell'}. Type it to cast it.`, 'hype', 2400); }
@@ -372,14 +404,38 @@
             <div><dt>Spells cast</dt><dd>${spells}</dd></div>
             <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} coins</small></dd></div>
           </dl>
+          ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc))}</p>` : ''}
           <div class="sb-top3"><h3>Top supporters</h3><ol>${top}</ol></div>
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>
           ${buttons || ''}
         </div>`;
+      // a win: the scene stays live behind the card, Art's bot in its victory pose on the left, the card on the right of the
+      // part of the frame the stream overlays leave clear (Gid, 29 Nov 2026)
+      const side = !!(r.won && scene.resultShot && scene.resultShot());
+      box.classList.toggle('side', side);
+      // the share of the width on the right the card keeps clear of: the streamer's chat and camera slot, or on the viewer
+      // page Art's camera in the corner of the arena
+      const pip = root.querySelector('.sb-pip'), rw = root.clientWidth || 1;
+      const ins = inset ? inset() : pip && pip.offsetWidth ? (root.getBoundingClientRect().right - pip.getBoundingClientRect().left) / rw : 0;
+      box.style.setProperty('--ins', Math.min(0.4, Math.max(0, ins)).toFixed(3));
       box.hidden = false;
     }
+    // the finisher (29 Nov 2026): the summary waits until it and the celebration have played (18 s at most). Once the
+    // streamer has seen a boss's finisher, a key or a click skips to the celebration
+    const SEEN = 'wpm-sb-fin-seen';
+    const seen = () => store(SEEN) || [];
+    function whenDone(fn, cap = window.__sbFinCap || 30000) {
+      let ran = false;
+      const go = () => { if (ran) return; ran = true; const f = scene.finisher(); if (f && f.over && !f.skipped && !seen().includes(B.id)) store(SEEN, [...seen(), B.id]); skipHint(false); fn(); };
+      const f = scene.finisher();
+      if (f && f.done) { f.done.then(go); setTimeout(go, cap); if (seen().includes(B.id)) skipHint(true); } else setTimeout(go, 1600);
+    }
+    function skipHint(on) { let h = root.querySelector('.sb-skip'); if (on && !h) { h = document.createElement('div'); h.className = 'sb-skip'; h.textContent = 'Any key skips'; root.append(h); } if (h) h.hidden = !on; }
+    function skip() { const f = scene.finisher(); if (!f || f.cel || !seen().includes(B.id)) return false; return scene.skip(); }
     function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
-    return { root, state, event, ready, result, dispose, scene, banner, setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    // the fight moved Art's line on one word: the bonus for the effect it had, if typed clean
+    const fxShift = clean => (wfx ? wfx.bonus(wfx.shift(), clean) : 1);
+    return { root, state, event, ready, result, dispose, scene, banner, whenDone, skip, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -422,7 +478,7 @@
     function event(n, d, snap) {
       switch (n) {
         case 'hit':
-          if (d.src === 'spell') { const sp = Combat.spell(d.spell); if (sp && sp.strike) c(sp.strike, d.amount); }
+          if (d.src === 'spell') { const sp = Combat.spell(d.spell), sk = 'strike' in d ? d.strike : sp && sp.strike; if (sk) c(sk, d.amount); }
           else if (d.src === 'sever') A.play('sever');
           else if (d.src === 'weak') A.play('weak');
           else if (d.src === 'packet') A.play('packet');
@@ -430,7 +486,7 @@
           else if (d.crit) A.play('crit');
           else { A.play('hit', d.tier || 0); if (d.tier >= 1) c('shot' + Math.min(4, d.tier)); }
           break;
-        case 'cast': c(d.spell); if (d.rarity >= 3) A.duck(0.5, d.rarity >= 4 ? 3.2 : 2.4); break;
+        case 'cast': if (!d.cine) c(d.sound || d.spell); if (d.tier) c('tierCast', Combat.Specials.tierIndex(d.tier)); if (d.rarity >= 3) A.duck(0.5, d.rarity >= 4 ? 3.2 : 2.4); break;
         case 'fizzle': c('fizzle'); break;
         case 'tier': c('tierUp', d.tier); break;
         case 'comboDrop': if (d.from >= 10) c('break'); break;
@@ -461,9 +517,9 @@
         case 'hype': if (d.full) A.play('hype'); break;
         case 'phase': A.play('phase'); A.bed(boss, d.n); break;
         case 'enrage': A.play('enrage'); A.enrage(); break;
+        case 'stagger': A.play('stagger'); A.duck(0.35, 1.6); break;
         case 'finish': A.play('finish'); break;
         case 'finishFail': A.play('hurt'); A.bed(boss, 3); break;
-        case 'win': A.victory(); break;
         case 'lose': A.defeat(); break;
         case 'miss': A.play('typo'); break;
         case 'go': A.play('count', true); A.bed(boss, 1); break;
@@ -476,8 +532,8 @@
       else lastCount = -1;
     }
     // joining mid-fight starts the bed for the phase in progress
-    function sync(s) { boss = s.boss; if (s.status === 'fight' || s.status === 'finish') { if (s.enraged) A.enrage(); else A.bed(s.boss, s.phase); } }
-    return { event, state, sync };
+    function sync(s) { boss = s.boss; if (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish') { if (s.enraged) A.enrage(); else A.bed(s.boss, s.phase); } }
+    return { event, state, sync, play: c };
   }
 
   // ---------- the lobby ----------
@@ -514,7 +570,7 @@
       el.querySelectorAll('[data-b]').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === o.boss));
       el.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-checked', b.dataset.d === o.dial));
       const d = SuperData.dial(o.dial), B = SuperData.boss(o.boss);
-      q('dialnote').textContent = `Timers give a ${d.wpm} wpm typist just enough time. The boss has ${fmt(Math.round(d.wpm * 26 * B.hpK))} HP.`;
+      q('dialnote').textContent = `Timers are set for a ${d.wpm} wpm typist. The boss has ${fmt(Math.round(d.wpm * 26 * B.hpK))} HP.`;
       q('look').textContent = B.look;
       q('stream').href = `#/superboss/stream/${o.boss}/${o.dial}`;
       q('watch').href = `#/superboss/watch/${o.boss}/${o.dial}`;
@@ -578,13 +634,34 @@
     // the fight's clock stops while the Esc menu is open (js/app/game-guard.js)
     let holdAt = 0, held = 0;
     const clockNow = () => (holdAt || performance.now()) - held;
+    let spx = null, selHeld = false;
+    function selHold(on) {
+      if (on) { selHeld = true; if (!holdAt) holdAt = performance.now(); arena.scene.pause(true); return; }
+      if (!selHeld) return;
+      selHeld = false;
+      if (holdAt) { held += performance.now() - holdAt; holdAt = 0; }
+      arena.scene.pause(false);
+    }
+    // a 100 special: its cutscene (js/app/combat/cine/) plays with the fight's clock still held
+    function playCine(r) {
+      arena.scene.pause(false);
+      const sc = arena.scene, C = Combat.Specials.cine();
+      const ctx = Object.assign({}, sc.cineCtx ? sc.cineCtx() : {}, { mode: 'superboss', spell: r.spell.id, hits: r.hits,
+        fallback: id => { if (sc.fx) sc.fx(id, r); } });
+      return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (selHeld) arena.scene.pause(true); return x; });
+    }
     const offs = [];
 
     function newFight() {
       if (host) host.close();
       offs.forEach(f => f()); offs.length = 0;
-      holdAt = 0;
-      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, inline: { flow: () => arena.flow } });
+      holdAt = 0; selHeld = false;
+      arena.fxClear();
+      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', inline: { flow: () => arena.flow }, onShift: arena.fxShift, select: true });
+      // the specials selector: the whole fight holds while Art chooses (js/app/combat/selector.js)
+      if (spx) spx.off();
+      spx = Combat.Selector ? Combat.Selector.flow({ me: fight.me, host: () => q('arena').querySelector('.sb-arena'), sfx: (n, x) => sound.play(n, x),
+        pause: on => selHold(on), cast: r => fight.pickCast(r), cine: r => playCine(r) }) : null;
       host = SuperStream.host([bc], { fight, name: 'Art', sim: true, onChat: m => side.chat(m), onViewers: n => side.watching(n) });
       offs.push(fight.on('*', (n, d) => {
         arena.event(n, d);
@@ -609,7 +686,7 @@
       recorded = true;
       const words = r.correct / 5, accF = Math.max(0, (r.acc - 50) / 50);
       const bonus = r.won ? ((SuperData.R().win || {})[T.id] || 0) : 0;
-      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, coins: Math.round(words / 2 * accF) + bonus });
+      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', scoreK: Combat.ruleScore ? Combat.ruleScore(Combat.myRule(), r.acc) : 1, coins: Math.round(words / 2 * accF) + bonus });
       if (r.won) WPM.track('superboss_win', { boss: B.id, dial: T.id, ms: r.ms, wpm: r.wpm, combo: r.bestCombo });
       if (r.bestCombo) WPM.track('combo', { n: r.bestCombo, mode: 'superboss' });
       return res;
@@ -620,15 +697,16 @@
       setTimeout(() => host && host.end(), 300);
       const res = save(r);
       const gain = res ? `<p class="sb-gain">${UI.coin()}<span><b>+${fmt(res.coins)}</b> coins and <b>+${fmt(res.xp)}</b> XP</span></p>` : '';
-      setTimeout(() => {
+      const show = () => {
         arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`);
         GameGuard.wire(q('arena'), shareText(r));
-      }, r.won ? 2200 : 1600);
+      };
+      if (r.won) arena.whenDone(show); else setTimeout(show, 1600);
     }
     // leaving mid-fight asks first, Esc pauses, and ending shows the result (Gid, 28 Nov 2026)
     GameGuard.start({
       name: 'fight',
-      live: () => !!(fight && ['countdown', 'fight', 'finish'].includes(fight.status) && fight.result().keys > 0),
+      live: () => !!(fight && ['countdown', 'fight', 'stagger', 'finish'].includes(fight.status) && fight.result().keys > 0),
       pause: on => {
         if (on) { if (!holdAt) holdAt = performance.now(); arena.scene.pause(true); return; }
         if (holdAt) { held += performance.now() - holdAt; holdAt = 0; }
@@ -646,14 +724,14 @@
       },
       after: () => { newFight(); if (keys) keys.focus(); },
     });
-    q('arena').addEventListener('click', e => { if (e.target.closest('[data-r="again"]')) { newFight(); if (keys) keys.focus(); } });
+    q('arena').addEventListener('click', e => { if (e.target.closest('[data-r="again"]')) { newFight(); if (keys) keys.focus(); return; } if (fight.status === 'won') arena.skip(); });
 
     // typing
     keys = TT.captureKeys(q('arena'), {
       label: 'Type the words to fight the boss. Press Enter to start.',
-      onChar: ch => { SuperAudio.unlock(); fight.char(ch); },
+      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } fight.char(ch); },
       onBack: whole => fight.back(whole),
-      onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else fight.char(' '); } },
+      onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else if (fight.status === 'won') arena.skip(); else fight.char(' '); } },
     });
     if (matchMedia('(pointer: fine)').matches) keys.focus();
     const forward = e => {
@@ -667,7 +745,7 @@
       keys.el.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
     };
     document.addEventListener('keydown', forward);
-    const exitKey = e => { if (e.key === 'F9' || (e.key === 'Escape' && document.documentElement.classList.contains('sb-streamer') && fight.status !== 'fight' && fight.status !== 'finish')) { streamerMode(!document.documentElement.classList.contains('sb-streamer')); } };
+    const exitKey = e => { if (e.key === 'F9' || (e.key === 'Escape' && document.documentElement.classList.contains('sb-streamer') && fight.status !== 'fight' && fight.status !== 'stagger' && fight.status !== 'finish')) { streamerMode(!document.documentElement.classList.contains('sb-streamer')); } };
     document.addEventListener('keydown', exitKey);
 
     // the loop
@@ -758,6 +836,11 @@
       phase: n => fight.debug.phase(n), hp: f => fight.debug.hp(f), finish: ms => fight.debug.finish(ms), enrage: () => fight.debug.enrage(),
       support: (id, buyer) => fight.support(id, buyer || 'nova_k'), combo: n => fight.debug.combo(n), offer: ids => fight.debug.offer(ids), crowd: () => fight.debug.crowd(),
       artHp: n => fight.debug.artHp(n), type: s => { for (const ch of s) fight.char(ch); },
+      // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
+      select: (n, ids) => fight.me.debug.select(n, ids), spx: () => spx && spx.sel,
+      special: id => { const r = fight.me.debug.special(id); if (r) fight.pickCast(r); return !!r; },
+      // hold(true) stops the fight's clock (like the Esc menu) so a slow screenshot can catch a short moment
+      hold: on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } },
       pause: on => arena.scene.pause(on), slow: k => arena.scene.slow(k), audio: () => SuperAudio.state(), render: (n, a2, s) => SuperAudio.render(n, a2, s), mix: t => SuperAudio.renderMix(t),
       camera: on => camera(on), streamer: on => streamerMode(on), slot: v => { q('slot').value = v; slot(v); },
       showChat: on => chatShow(on), showCam: on => camShow(on), inset: () => inset,
@@ -766,7 +849,13 @@
         clearInterval(botT);
         if (!wpm) return;
         const b = SuperBot.create({ state: () => fight.state(), char: c => fight.char(c), back: w => fight.back(w), now: () => performance.now() }, { wpm, acc: 0.985, react: 240 });
-        botT = setInterval(() => b.step(), 6);
+        // it picks a special a second and a half after the cards come up
+        let selT = 0;
+        botT = setInterval(() => {
+          const s = spx && spx.sel, p = fight.me.selection();
+          if (p && s && s.isOpen()) { if (!selT) selT = performance.now() + 1500; else if (performance.now() > selT) { selT = 0; s.type(Combat.spell(p.spells[Math.floor(Math.random() * p.spells.length)]).word); } return; }
+          selT = 0; b.step();
+        }, 6);
       },
     };
     return () => {
@@ -776,6 +865,7 @@
       document.removeEventListener('keydown', exitKey);
       removeEventListener('wpm-sound', snd);
       offs.forEach(f => f());
+      if (spx) { spx.off(); spx = null; }
       if (host) host.close();
       if (bc.close) bc.close();
       camera(false);
@@ -825,7 +915,7 @@
     const coins = () => { q('coins').textContent = fmt(WPM.coins()); paintShop(); };
     const offCoins = WPM.on('coins', coins);
     function paintShop() {
-      const c = WPM.coins(), live = snap && (snap.status === 'fight' || snap.status === 'finish' || snap.status === 'countdown');
+      const c = WPM.coins(), live = snap && (snap.status === 'fight' || snap.status === 'stagger' || snap.status === 'finish' || snap.status === 'countdown');
       el.querySelectorAll('[data-i]').forEach(b => {
         const it = SuperData.item(b.dataset.i), p = SuperData.price(it.id);
         b.disabled = busy || !live || c < p || (it.kind === 'chaos' && !!(snap && snap.chaos.block));
@@ -857,7 +947,7 @@
       boss: B.id, dial: T.id, name: () => WPM.profile().name,
       state: s => {
         snap = s;
-        if (!synced && (s.status === 'fight' || s.status === 'finish')) { synced = true; sound.sync(s); }
+        if (!synced && (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish')) { synced = true; sound.sync(s); }
         if (s.boss !== B.id || s.dial !== T.id) { B = SuperData.boss(s.boss); T = SuperData.dial(s.dial); q('title').textContent = `Art vs ${B.name}, ${T.name}`; }
         arena.state(s); sound.state(s); side.hype(s.hype);
         paintShop();
@@ -873,7 +963,7 @@
         q('title').textContent = `Art vs ${B.name}, ${T.name}`;
       },
       // the simulated stream starts the next fight 12 seconds after one ends
-      end: r => {
+      end: r => arena.whenDone(() => {
         arena.result(r, mode === 'sim' ? '<p class="sb-next">Next fight in 12 seconds</p>' : '');
         if (mode === 'sim') {
           clearTimeout(nextT);
@@ -885,7 +975,7 @@
             watch.restart(B.id, T.id);
           }, 12000);
         }
-      },
+      }, r.won ? (window.__sbFinCap || 30000) : 0),
     });
     const snd = e => SuperAudio.setOn(!!(e.detail && e.detail.on));
     addEventListener('wpm-sound', snd);

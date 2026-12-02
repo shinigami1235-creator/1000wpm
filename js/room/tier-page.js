@@ -367,7 +367,7 @@
   // ---------- achievements
   function paintAch() {
     const d = mine(), have = new Set(d.earned), T = RT.TIERS[view.tier], cap = (T.case || T.pins || []).length;
-    const n = ui('rm-sheet', `<button type="button" class="rm-x" data-x>Close</button><h2>Achievements</h2><p>Earned, never sold. The best ${cap} stand in your room's ${T.pins ? 'corkboard' : 'case'}; higher tiers have more room.</p>
+    const n = ui('rm-sheet', `<button type="button" class="rm-x" data-x>Close</button><h2>Achievements</h2><p>Earned, never sold. The best ${cap} stand in your room's ${T.pins ? 'corkboard' : 'case'} and higher tiers have more room.</p>
       <div class="rm-ach">${[...RT.TROPHIES].sort((a, b) => have.has(b.id) - have.has(a.id)).map(t => `<div class="rm-a${have.has(t.id) ? '' : ' no'}"><img src="assets/room/items/${t.art}.webp" alt="" loading="lazy"><div><b>${esc(t.name)}</b><span>${have.has(t.id) ? 'Earned' : esc(t.how)}</span></div></div>`).join('')}</div>`);
     n.querySelector('[data-x]').addEventListener('click', () => setMode('custom'));
   }

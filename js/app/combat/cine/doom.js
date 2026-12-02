@@ -17,7 +17,7 @@
   const DRAIN = [12.0, 12.4, 12.8, 13.2, 13.6, 14.0], IN0 = 14.4, IN1 = 16.4, PT = 17.6, TW = 18.1, BUILD = 18.4, BOOM = 19.9, LAND = 20.5, END = 23.0;
   const SHIELD_AT = [9.7, 10.35, 11.0], SUCK_AT = [11.7, 12.0, 12.3], SPIT_AT = [BOOM + 0.02, BOOM + 0.1, BOOM + 0.18], POP_AT = [LAND + 0.75, LAND + 0.95, LAND + 1.15];
   Cine.register('doom', {
-    name: 'Doom', word: 'doom', power: 2400, len: END * 1000, score: 'doom',
+    name: 'Doom', word: 'doom', ready: true, color: '#ff2a3c', line: 'A black hole swallows it, then blows it apart.', power: 2400, len: END * 1000, score: 'doom',
     // the drain grinds at it six times, then the explosion and the landing take the rest
     hits: [...DRAIN.map(t => ({ at: Math.round(t * 1000), power: 80 })), { at: Math.round(LAND * 1000), power: 1920 }],
     run(ctx, S) {

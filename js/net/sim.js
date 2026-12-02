@@ -380,7 +380,10 @@
       // CTRL divisions: yours from your profile, each bot's from its seed
       const DIVS = root.Combat && root.Combat.Perks ? root.Combat.Perks.DIVISIONS.map(d => d.id) : [];
       const divOf = p => (p.id === 'me' ? (root.Ops && root.Ops.perks()) || {} : DIVS.length ? { division: DIVS[Math.floor(root.NetCore.rng(seed + ':div:' + p.id)() * DIVS.length)], rank: 1 } : {});
-      const players = l.players.map(p => ({ id: p.id, name: p.name, role: p.role, bot: !!p.bot, ...divOf(p) }));
+      // your combo rule and word effects from the typing options (js/typeopts.js); bots play Strict with none
+      const mine = p => (p.id === 'me' ? { rule: root.Combat && root.Combat.myRule ? root.Combat.myRule() : 'strict',
+        fx: root.TypeOpts ? { ids: root.TypeOpts.fx(), rate: root.TypeOpts.fxRate() } : null } : {});
+      const players = l.players.map(p => ({ id: p.id, name: p.name, role: p.role, bot: !!p.bot, ...divOf(p), ...mine(p) }));
       const run = root.PartyRules.run({ seed, run: l.run, difficulty: l.difficulty, players, words, counters, foeWords, art, fights: T.partyFights, lit: ['me'], config: { ...(T.partyStartMs != null ? { startMs: T.partyStartMs } : {}), ...(T.clearMs != null ? { clearMs: T.clearMs } : {}), ...(T.teamHp ? { teamHp: T.teamHp } : {}) } });
       if (T.bossHp) { const orig = run.advance; let set = -1; run.advance = t => { orig(t); const st = run.state(); if (st.phase === 'fight' && st.fight !== set) { set = st.fight; run.debug.bossHp(T.bossHp); } }; }
       const bots = new Map(l.players.filter(p => p.bot).map(p => [p.id, root.NetBot.create({ wpm: T.partyBotWpm || (p.typing ? p.typing.wpm : L.wpm), acc: p.typing ? p.typing.acc : 0.94, seed: seed + p.id, spell: 0.6, guard: 0.82 })]));

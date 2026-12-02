@@ -10,8 +10,6 @@ remove sexual, violent, drug and swear words, slurs and brand names. The sexual 
 swear words and slurs are stored in ROT13 so they don't sit in the repo as plain text.
 """
 import codecs, json, os, re
-import wordfreq
-from english_words import get_english_words_set
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'js', 'wordbank-common.js')
@@ -72,6 +70,9 @@ CONTRACTIONS = set('dont cant wont didnt doesnt isnt arent wasnt werent hasnt ha
 TWO = set('of to in it is be as at so we he by or on do if me my up an go no am'.split())
 
 def main():
+    # imported here so tools/wordbank/check_bank.py can use the block lists without them installed
+    import wordfreq
+    from english_words import get_english_words_set
     dic = open('/usr/share/hunspell/en_US.dic', encoding='utf-8', errors='ignore').read().split('\n')[1:]
     low = {l.split('/')[0] for l in dic if l and l[0].islower()}
     cap = {l.split('/')[0].lower() for l in dic if l and l[0].isupper()}

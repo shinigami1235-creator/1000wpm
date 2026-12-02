@@ -149,7 +149,7 @@ Router.register('hangar', (() => {
       <div class="hg-bat-tests"><button type="button" class="btn out sm" data-bat-off aria-pressed="${Battery.off()}">Skip battery (test): ${Battery.off() ? 'on' : 'off'}</button><button type="button" class="btn out sm" data-bat-test>Test: refill all</button></div>`;
     const tag = el.querySelector('[data-reptag]');
     tag.hidden = !i.locked;
-    if (i.locked) tag.innerHTML = 'Undergoing repairs <span>// shield recharging</span>';
+    if (i.locked) tag.innerHTML = 'Under repair';
   }
 
   // a card: the part's picture, its name and its price or a tick when it's on
@@ -192,9 +192,9 @@ Router.register('hangar', (() => {
     } else if (tab === 'Back') {
       h += `<div class="hg-group"><span class="label">Back</span>${cards('back', BotKit.OPTIONS.back, L)}</div>`;
     } else if (tab === 'Armour') {
-      h += `<div class="hg-group"><span class="label">Armour set</span>${cards('armor', BotKit.OPTIONS.armor, L)}<p class="hg-hint">A set brings its own shell colour. Your glow stays.</p></div>`;
+      h += `<div class="hg-group"><span class="label">Armour set</span>${cards('armor', BotKit.OPTIONS.armor, L)}<p class="hg-hint">A set changes the shell colour and keeps your glow.</p></div>`;
     } else if (tab === 'Arm') {
-      h += `<div class="hg-group"><span class="label">Arm tool</span>${cards('arm', BotKit.OPTIONS.arm, L)}<p class="hg-hint">Looks only. It fires with your spells.</p></div>`;
+      h += `<div class="hg-group"><span class="label">Arm tool</span>${cards('arm', BotKit.OPTIONS.arm, L)}<p class="hg-hint">Changes the look only. It fires when you cast a spell.</p></div>`;
     } else if (tab === 'Orb') {
       h += `<div class="hg-group"><span class="label">Orb</span>${cards('orb', BotKit.OPTIONS.orb, L)}<p class="hg-hint">Your bot charges it as you type in Duel and Party, and it fires when you finish the word.</p></div>`;
     } else if (tab === 'Trail') {
@@ -204,7 +204,7 @@ Router.register('hangar', (() => {
       h += `<div class="hg-group"><span class="label">Victory pose</span>${cards('victory', BotKit.OPTIONS.victory, L)}<p class="hg-hint">Played when the boss goes down.</p></div>`;
     } else {
       h += `<div class="hg-group"><label class="label" for="hg-nm">Name</label><input id="hg-nm" class="field" data-nm type="text" maxlength="12" value="${esc(L.name)}" placeholder="${esc(B.name)}"></div>`;
-      h += `<div class="hg-group"><span class="label">Stickers</span>${Object.entries(BotKit.STICKERS).map(([k, n]) => `<label class="hg-stick"><input type="checkbox" data-stick="${k}" ${L.stickers.includes(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}<p class="hg-hint">One for each boss your bot helped repair. The CTRL tag is every operator's.</p></div>`;
+      h += `<div class="hg-group"><span class="label">Stickers</span>${Object.entries(BotKit.STICKERS).map(([k, n]) => `<label class="hg-stick"><input type="checkbox" data-stick="${k}" ${L.stickers.includes(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}<p class="hg-hint">Earned by beating bosses and win streaks. Every operator has the CTRL tag.</p></div>`;
       h += `<div class="hg-group"><label class="label" for="hg-wear">Battle wear</label><input id="hg-wear" data-wear type="range" min="0" max="100" value="${Math.round(L.wear * 100)}"></div>`;
     }
     q('[data-pane]').innerHTML = h;

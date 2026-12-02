@@ -20,7 +20,7 @@ ap.add_argument('--end', type=float, default=0, help='record only up to here (s)
 a = ap.parse_args()
 BASE = os.environ.get('BASE', 'http://localhost:8796/')
 W, H = map(int, a.size.split('x'))
-ROUTES = {'wb': '#/boss', 'sb': '#/superboss/stream/hydra/typemaster', 'rush': '#/rush'}
+ROUTES = {'wb': '#/boss', 'sb': '#/superboss/stream/hydra/typemaster', 'rush': '#/play/rush'}
 GET = {'wb': "window._wb && _wb.sceneCtl()", 'sb': "window._sb && _sb.arena().scene", 'rush': "window._rush && _rush.sceneCtl()"}[a.mode]
 keys = [float(x) for x in a.keys.split(',') if x]
 

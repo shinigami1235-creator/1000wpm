@@ -6,10 +6,6 @@
 
 The time zone to country table in the same file comes from the IANA time zone database `zone.tab`, which is also in the public domain.
 
-## Monkeytype word lists
-
-`js/words-mt.js` holds Monkeytype's English word lists, `english` (200 words, Monkeytype's default) and `english_1k` (1,000 words), copied on 24 Nov 2026 from github.com/monkeytypegame/monkeytype, `frontend/static/languages/`. The Monkeytype repository is under the GNU GPL 3.0. These lists are common English words in frequency order; credit goes to Monkeytype. The typing test, races and reel mode use them; the site's own lists stay as the Expanded word set.
-
 ## Anime.js
 
 `lib/anime/anime-lite.esm.min.js` is Anime.js 4.5.0 by Julian Garnier: only `animate`, `createAnimatable` and `scrambleText`, bundled with esbuild from the npm package (sha256 435466b04fe081c53b53a4076a2f481ef1b7ec96897c5a8b5fb2cf7985b75699) so no visitor loads it from a CDN and pages skip the 119 KB full bundle. MIT licence, in `lib/anime/LICENSE.md`. `js/app/motion.js` loads it after the page is up.

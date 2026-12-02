@@ -9,7 +9,9 @@ import build_common as B
 
 ROOT = B.ROOT
 # words that are blocked in the common bands for their other sense but fine in a pack
-ALLOW = {'beat', 'beats', 'drum', 'shot', 'fighter', 'bass', 'horn', 'shell', 'strip'}
+ALLOW = {'beat', 'beats', 'drum', 'shot', 'fighter', 'bass', 'horn', 'shell', 'strip',
+         # everyday words a school reading list has, added back to the bands in js/wordbank.js (1 Dec 2026)
+         'fight', 'war', 'soldier', 'die', 'dead', 'death'}
 NEED = {'common': 3000, 'quotes': 80}
 PACKS = 'cyber keyboards gaming nature food space city music science mythic verbs'.split()
 

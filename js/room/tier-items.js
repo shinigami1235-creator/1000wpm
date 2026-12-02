@@ -44,8 +44,10 @@
       pins: [[1042, 200], [1100, 196], [1158, 206]],
       pet: { sit: [612, 503, 158], hover: [585, 300, 170], roam: [905, 318, 160], desk: [1150, 470, 200, 0.22] },
       // added 28 Nov 2026 (My Room, more): neon sign, nameplate, rug, desk mat and keyboard
-      sign: [[1262, 112], [1360, 106], [1360, 286], [1262, 288]],
-      plate: [[16, 286], [80, 290], [80, 312], [16, 309]],
+      // the sign is on the right wall, which turns away hard to the left (vanishing point about (318, 351));
+      // the plate on the door follows the left wall's (2030, 351)
+      sign: [[1262, 124], [1360, 100], [1360, 283], [1262, 289]],
+      plate: [[16, 286], [80, 288], [80, 310.5], [16, 309]],
       rug: [[505, 612], [772, 612], [806, 702], [468, 702]],
       mat: { q: [[906, 442], [1108, 447], [1112, 473], [901, 469]], kb: [0.02, 0.06, 0.74, 0.94], mouse: [0.86, 0.55] },
     },
@@ -80,8 +82,10 @@
       desk: [[252, 497, 130], [690, 474, 120]],
       case: [...row([829, 861, 892], 296, 150), ...row([829, 861, 892], 344, 150), ...row([829, 861, 892], 391, 150)],
       pet: { sit: [1060, 500, 140], hover: [860, 160, 120], roam: [640, 250, 112], desk: [655, 476, 120, 0.3] },
-      sign: [[996, 165], [1166, 158], [1166, 226], [996, 229]],
-      plate: [[1032, 403], [1130, 400], [1130, 421], [1032, 424]],
+      // sign and plate on the bed wall, which turns away to the left (vanishing point about (-618, 386),
+      // from the TV and the beam above it); the sign sits on the wall between the beam and the TV
+      sign: [[1000, 192], [1160, 173], [1160, 225.5], [1000, 240]],
+      plate: [[1032, 403], [1130, 404], [1130, 426.3], [1032, 424]],
       rug: [[905, 655], [1190, 650], [1240, 735], [865, 740]],
       mat: { q: [[428, 474], [612, 466], [624, 485], [434, 501]], kb: [0.08, 0.1, 0.72, 0.85], mouse: [0.86, 0.45] },
     },
@@ -91,31 +95,46 @@
       screens: [{ q: [[832, 402], [901, 402], [901, 450], [832, 450]], glow: [870, 430, 220, 140] }, { q: [[906, 402], [958, 402], [958, 450], [906, 450]] }],
       lights: [{ name: 'Loft edge', zones: [[960, 300, 820, 120], [745, 600, 900, 190]] }, { name: 'Stairs', zones: [[1245, 480, 380, 640]] }],
       banner: { q: [[790, 256], [928, 256], [925, 366], [792, 368]], u: [0.3, 0.12, 0.7, 0.88] },
-      shelf: [[77, 104, 140], [77, 189, 140], [77, 351, 140], [77, 438, 140], [77, 525, 140]],
+      // the left wall's lit niches turn away to the right: each spot on its niche's floor (measured on
+      // t4.webp, 30 Nov 2026) and the cut-outs turned the other way (<id>-v.webp)
+      shelf: [[76, 101, 140], [76, 184, 140], [76, 351, 140], [76, 439, 140], [76, 530, 140]],
+      turn: { shelf: 'v' },
       desk: [[815, 467, 110], [966, 471, 110]],
       case: [[694, 412, 165], [694, 452, 165], [694, 493, 165], [1052, 415, 175], [1052, 467, 175], [1052, 519, 175]],
       pet: { sit: [226, 668, 175], hover: [640, 210, 120], roam: [990, 430, 118], desk: [905, 470, 110, 0.25] },
-      sign: [[946, 302], [1094, 296], [1094, 352], [946, 356]],
-      plate: [[670, 322], [780, 318], [780, 340], [670, 344]],
+      // the loft's front turns away to the left (vanishing point about (-430, 390), from its LED line)
+      sign: [[946, 302], [1094, 292.5], [1094, 352.3], [946, 356]],
+      plate: [[670, 322], [780, 315.2], [780, 339.4], [670, 344]],
       rug: [[625, 650], [990, 644], [1040, 728], [585, 734]],
     },
     5: { name: 'Command deck', level: 75, w: 1376, h: 768, size: [10, 8], focus: 0.55, dim: 0.85,
       glass: [94, 29, 733.5, 472.5],
-      posters: [[[1061, 160], [1129, 149], [1130, 261], [1061, 266]], [[1052, 352], [1110, 349], [1110, 458], [1053, 461]]],
+      // the right wall and the shelf wall both turn away to the left (vanishing point about (-697, 386)
+      // for the right wall, (-128, 386) for the shelf unit's face): the poster frames' inner edges, the
+      // nameplate and the neon sign follow those lines (measured on t5.webp, 30 Nov 2026)
+      posters: [[[1061.5, 160.5], [1128.5, 150.5], [1128.5, 260], [1061.5, 264.5]], [[1049.5, 352.5], [1108, 350.5], [1108, 454.5], [1049.5, 452.5]]],
       screens: [
         { q: [[246, 399], [298, 399], [298, 450], [246, 450]] },
         { q: [[301, 399], [366, 399], [366, 450], [301, 450]], glow: [400, 430, 420, 160] },
         { q: [[369, 399], [453, 399], [453, 450], [369, 450]] },
         { q: [[542, 399], [624, 399], [624, 450], [542, 450]] }],
       lights: [{ name: 'Ceiling', zones: [[650, 55, 900, 130], [1200, 45, 420, 90]] }, { name: 'Floor lines', zones: [[600, 585, 1000, 150], [1150, 705, 520, 120]] }],
-      banner: { q: [[1156, 70], [1338, 38], [1340, 300], [1156, 302]], u: [0.26, 0.2, 0.74, 0.62] },
-      shelf: [...row([943, 996], 345, 95), ...row([943, 996], 393, 95), ...row([943, 996], 445, 95)],
+      banner: { q: [[1155, 74], [1340, 34], [1344, 294], [1155, 305]], u: [0.26, 0.2, 0.74, 0.62] },
+      // The shelf niches and the achievement case are on walls seen at an angle: their floors slope
+      // down toward the near side and the niches grow toward it. Each spot is that niche's own floor,
+      // halfway in (measured on t5.webp, 30 Nov 2026), its ppm from the niche's own height, and
+      // turn: 'w' stands the turned cut-outs there (<id>-w.webp, tools/room-bake.py), so every item
+      // faces out of the wall instead of straight at the camera.
+      shelf: [[944, 348, 92], [1000, 346.5, 97], [944, 396, 92], [1000, 397.5, 97], [944, 444, 92], [1000, 446.5, 97]],
       desk: [[205, 482, 120], [598, 459, 105]],
-      case: [...row([1160, 1215, 1271, 1328], 383, 185), ...row([1160, 1215, 1271, 1328], 443, 185), ...row([1160, 1215, 1271, 1328], 503, 185)],
+      case: [[1165, 383.7, 175], [1217, 383.7, 180], [1273, 383.7, 186], [1334, 383.5, 195],
+        [1165, 445.5, 176], [1217, 447.5, 182], [1273, 450, 189], [1334, 451.5, 198],
+        [1165, 507, 175], [1217, 511.6, 183], [1273, 516, 192], [1334, 520, 202]],
+      turn: { shelf: 'w', case: 'w' },
       holo: { x: 740, y: 608, w: 220, h: 300 },
       pet: { sit: [212, 700, 190], hover: [880, 300, 130], roam: [600, 320, 122], desk: [480, 466, 110, 0.3] },
-      sign: [[880, 150], [1000, 146], [1000, 290], [880, 292]],
-      plate: [[1042, 478], [1120, 476], [1120, 496], [1042, 498]],
+      sign: [[880, 163], [1000, 137], [1000, 284.5], [880, 295.5]],
+      plate: [[1042, 478], [1120, 482], [1120, 503], [1042, 498]],
     },
   };
   const LEVELS = [1, 10, 25, 45, 75];
@@ -227,7 +246,7 @@
     ['led-gold', 'Gold', 300, { c: '#ffb020' }],
     ['led-orange', 'Sunset orange', 300, { c: '#ff7a2a' }],
     ['led-blue', 'Deep blue', 300, { c: '#3a6bff' }],
-    ['led-pulse', 'Red pulse', 700, { c: '#ff3b4f', anim: 'pulse', desc: 'Breathes slowly, like an alarm.' }],
+    ['led-pulse', 'Red pulse', 700, { c: '#ff3b4f', anim: 'pulse', desc: 'Pulses slowly, like an alarm.' }],
     ['led-streak', 'Streak light', 0, { bonus: 'roomlight', c: '#3ee6ff', desc: 'Your 60-day streak colour, set on the Profile page.' }],
     ['led-rainbow', 'Rainbow cycle', 900, { c: '#ff3b4f', anim: 'rainbow', sw: 'linear-gradient(90deg,#ff4d5e,#f2c230,#39ff88,#3ee6ff,#b45cff)', desc: 'Runs through every colour.' }],
   ]);
@@ -249,11 +268,11 @@
     ['monstera', 'Monstera', 700, { hm: 0.5, desk: true }],
     ['plasma-ball', 'Plasma ball', 800, { hm: 0.22, glow: '#b45cff' }],
     ['laptop', 'Laptop', 1200, { hm: 0.2, desk: true }],
-    ['arcade', 'Mini arcade', 1500, { hm: 0.34, glow: '#3ee6ff', desc: 'A desk-size arcade cabinet that really lights up.' }],
+    ['arcade', 'Mini arcade', 1500, { hm: 0.34, glow: '#3ee6ff', desc: 'A desk-size arcade cabinet with a lit screen.' }],
     ['pc-tower', 'Gaming PC', 2400, { hm: 0.44, desk: true, glow: '#39ff88' }],
     ['pc-white', 'White gaming PC', 2400, { hm: 0.44, desk: true, glow: '#3ee6ff' }],
     ['aquarium', 'Aquarium', 3500, { hm: 0.42, desk: true, glow: '#3ec8ff' }],
-    ['gift-crt', 'Green CRT terminal', 0, { hm: 0.24, gift: true, glow: '#39ff88', desc: 'An old terminal that still boots.' }],
+    ['gift-crt', 'Green CRT terminal', 0, { hm: 0.24, gift: true, glow: '#39ff88', desc: 'An old terminal with green code on the screen.' }],
     ['gift-trophy', 'Gold keycap trophy', 0, { hm: 0.18, gift: true, desc: 'A keycap cast in gold.' }],
   ]);
   add('holo', [
@@ -265,7 +284,7 @@
   ]);
   add('pet', [
     ['cat', 'Sleeping cat', 1500, { mode: 'sit', hm: 0.3, desc: 'A ginger tabby, asleep wherever you put it.' }],
-    ['pet-drone', 'Camera drone', 2500, { mode: 'hover', hm: 0.2, desc: 'Hovers and watches the room.' }],
+    ['pet-drone', 'Camera drone', 2500, { mode: 'hover', hm: 0.2, desc: 'Hovers over the room with its camera on.' }],
   ]);
   add('banner', [
     ['ban-ctrl', 'CTRL emblem', 0],
@@ -378,11 +397,11 @@
   ]);
   add('mood', [
     ['mood-night', 'Night', 0, { sw: 'linear-gradient(90deg,#0b1220,#1d2a3a)' }],
-    ['mood-late', 'Late night', 600, { sw: 'linear-gradient(90deg,#020305,#0b1014 60%,#2fe0c0)', desc: 'Darker, so the lights carry the room.' }],
+    ['mood-late', 'Late night', 600, { sw: 'linear-gradient(90deg,#020305,#0b1014 60%,#2fe0c0)', desc: 'Darker, with your LEDs as the main light.' }],
     ['mood-dusk', 'Golden hour', 900, { sw: 'linear-gradient(90deg,#3a1d0c,#ff9a3d)', desc: 'Warm low sun across the walls.' }],
     ['mood-blue', 'Blue hour', 900, { sw: 'linear-gradient(90deg,#0b1430,#4a7cff)', desc: 'Cold blue light after sunset.' }],
-    ['mood-haze', 'Neon haze', 1200, { sw: 'linear-gradient(90deg,#2a0a3a,#ff3fb8,#3ee6ff)', desc: 'A coloured haze that softens the dark.' }],
-    ['mood-alert', 'Red alert', 1500, { sw: 'linear-gradient(90deg,#2a0306,#ff3b4f)', desc: 'Emergency red that breathes.' }],
+    ['mood-haze', 'Neon haze', 1200, { sw: 'linear-gradient(90deg,#2a0a3a,#ff3fb8,#3ee6ff)', desc: 'A pink and cyan haze over the dark.' }],
+    ['mood-alert', 'Red alert', 1500, { sw: 'linear-gradient(90deg,#2a0306,#ff3b4f)', desc: 'Emergency red that pulses.' }],
     ['mood-storm', 'Thunderstorm', 2000, { sw: 'linear-gradient(90deg,#0a0e16,#c8d8ff)', desc: 'Dim and blue, with lightning outside now and then.' }],
   ]);
   add('poster', [
@@ -398,7 +417,7 @@
   ]);
   add('screen', [
     ['scr-ctrl', 'CTRL wing mark', 300, { desc: 'The wing mark with a slow cyan sweep.', glow: '#3ee6ff' }],
-    ['scr-clock', 'Clock', 350, { desc: 'The time, big.' }],
+    ['scr-clock', 'Clock', 350, { desc: 'The time in big numbers.' }],
     ['scr-type', 'Typing test', 450, { desc: 'A test running, with the wpm going up.' }],
     ['scr-viz', 'Music visualiser', 700, { desc: 'Bars that move to a beat.', glow: '#ff3fb8' }],
     ['scr-bot', 'Your bot', 800, { desc: 'Your division\'s bot and its stats.', glow: '#3ee6ff' }],

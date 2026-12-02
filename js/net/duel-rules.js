@@ -37,7 +37,7 @@
     'safe-mode': { hits: [], ward: true, text: 'Blocks the next shot or spell aimed at you.' },
     'binary-rain': { hits: [], heal: 30, text: 'Restores 30 of your HP.' },
     'echo-pulse': { hits: [], echo: 0.5, text: 'Sends half the damage of your last 8 words again.' },
-    'glitch-blade': { hits: [[230, 30]], wardBreak: true, corrupt: { ms: 6000, tick: 2 }, text: '30, goes through a shield and deals double when it breaks one. Then corrupts them: 2 a second for 6 seconds.' },
+    'glitch-blade': { hits: [[230, 30]], wardBreak: true, corrupt: { ms: 6000, tick: 2 }, text: '30 through a shield, double if it breaks one, then 2 a second for 6 seconds.' },
     'cryo-lock': { hits: [[600, 12]], freeze: 4000, text: '12 and halves their word damage for 4 seconds.' },
     'electro-storm': { hits: [[800, 5], [1180, 5], [1560, 5], [1940, 5], [2320, 5], [2700, 5], [3080, 5]], text: '7 hits of 5.' },
     'hyper-thread': { hits: [], hyper: { ms: 6000, mult: 1.5 }, text: 'Your words deal 1.5 times damage for 6 seconds.' },

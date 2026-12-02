@@ -29,10 +29,12 @@
 </script>
 <script src="../../js/app/combat/bus.js"></script>
 <script src="../../js/app/combat/spells.js"></script>
+<script src="../../js/app/combat/specials.js"></script>
 <script src="../../js/app/combat/combo.js"></script>
 <script src="../../js/app/combat/sfx.js"></script>
 <script src="../../js/app/combat/fx3d.js"></script>
 <script src="../../js/app/bosskit.js"></script>
+<script src="../../js/app/botkit.js"></script>
 <script type="module">
 // A test bench for the player's spells (js/app/combat/fx3d.js and sfx.js), framed like the World Boss:
 // the boss at the origin, you at z 16, the camera behind you. Time is stepped by hand so the same
@@ -65,9 +67,10 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.22, 0.
 const boss = BossKit.create(THREE, q.get('boss') || 'siege', { scale: 1.08 });
 scene.add(boss.group);
 const core = new THREE.Vector3(0, 8, 1.5), head = new THREE.Vector3(0, 14, 0);
-// you: a stand-in bot where your raid slot is
-const me = new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 16), new THREE.MeshStandardMaterial({ color: '#d8dce2', roughness: 0.4 }));
-me.position.set(0, 2.3, 16); scene.add(me);
+// you: your bot where your raid slot is (?bot=orbit|pixel|nova|kite|beep|raze), seen from behind
+const mybot = window.BotKit && !q.has('nobot') ? BotKit.create(THREE, q.get('bot') || 'nova', { color: '#8cff58', scale: 0.8 }) : null;
+const me = mybot ? mybot.group : new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 16), new THREE.MeshStandardMaterial({ color: '#d8dce2', roughness: 0.4 }));
+me.position.set(-2.6, 3.4, 15.5); if (mybot) me.rotation.y = Math.PI * 0.82; scene.add(me);
 
 let shake = 0, tintK = 0, tintCol = '#000', dimK = 0, dimUntil = 0, clock = 0;
 const veil = document.getElementById('veil');
@@ -91,8 +94,10 @@ function audio() {
 }
 function cast(id, live) {
   const sp = Combat.spell(id);
-  const hits = sp ? Combat.hitsFor(sp, { recent: [40, 22, 60, 35, 18, 50, 44, 30] }) : [];
-  fx.cast(id, { caster, target, hits, effect: sp ? sp.effect : {} });
+  const hits = sp ? Combat.hitsFor(sp, { recent: [40, 22, 60, 35, 18, 50, 44, 30] }, !q.has('offer')) : [];
+  // as the boss modes cast it from the selector: its tier dresses it up (?offer: as an old offer, no tier)
+  const tier = !q.has('offer') && Combat.Specials ? Combat.Specials.tierOf(id) : 0;
+  fx.cast(id, { caster, target, hits, effect: sp ? { ...sp.effect, tier } : {} });
   if (live) {
     const a = audio(); a.play(id);
     if (sp && sp.strike) hits.forEach(h => setTimeout(() => a.play(sp.strike, h.power), h.at));
@@ -103,7 +108,7 @@ addEventListener('resize', resize); resize();
 
 const rng = (() => { let s = 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2654435761) >>> 0) / 4294967296); })();
 function step(dt) {
-  clock += dt; fx.update(dt); boss.update && boss.update(clock, dt);
+  clock += dt; fx.update(dt); boss.update && boss.update(clock, dt); if (mybot) mybot.update(clock, dt);
   shake *= Math.exp(-dt * 6); tintK *= Math.exp(-dt * 3);
   const sx = shake * 0.6;
   camera.position.copy(CAM).add(new THREE.Vector3(Math.sin(clock * 47) * sx, Math.sin(clock * 53) * sx * 0.7, 0)); camera.lookAt(LOOK);
@@ -126,7 +131,7 @@ window.spellLab = {
     Math.random = rng;
     if (opt.fizzle) fx.fizzle(id, { caster, target, how: opt.fizzle }); else cast(id, false);
     const out = []; let t = 0;
-    for (const at of ts) { while (t < at - 1e-6) { step(1 / 60); t += 1 / 60; } draw(); out.push(renderer.domElement.toDataURL('image/jpeg', 0.9)); }
+    for (const at of ts) { while (t < at - 1e-6) { step(1 / 60); t += 1 / 60; } draw(); out.push(opt.png ? renderer.domElement.toDataURL('image/png') : renderer.domElement.toDataURL('image/jpeg', 0.9)); }
     return out;
   },
   // ms per fx.update over a scripted run of every spell, at 60 steps a second

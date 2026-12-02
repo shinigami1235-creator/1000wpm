@@ -4,7 +4,7 @@
    on Matrix or Amber keeps the look they picked. Everything here stays off the middle of the screen. */
 
 /* ---------- the logo in the top bar ---------- */
-.logo .logo-mark { width: auto; height: 40px; color: var(--ink-hi); filter: none; flex: none; }
+.logo .logo-mark { width: auto; height: 34px; color: var(--ink-hi); filter: none; flex: none; }
 .logo small { display: flex; align-items: center; gap: 6px; }
 .logo .logo-word { width: auto; height: 8px; color: var(--ink); opacity: .85; filter: none; }
 @media (max-width: 560px) { .logo .logo-mark { width: auto; height: 30px; } }
@@ -46,6 +46,7 @@
   background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 72%, transparent);
   box-shadow: 0 0 8px rgba(var(--accent-rgb),.55);
 }
+:root[data-theme^="ctrl"].top-fight .top-in::after { width: 150px; }
 
 /* panel corners as circuit traces: a line that bends 45 degrees and ends in a node, in place of the brackets */
 :root[data-theme^="ctrl"] .panel::after {
@@ -60,12 +61,12 @@
 
 /* glitch bars: two thin slices that jump across a nav link or a button for a moment on hover, and
    sit still under the page you're on */
-:root[data-theme^="ctrl"] .nav a[aria-current="page"]::after {
+:root[data-theme^="ctrl"] .quick a[aria-current="page"]::after {
   background: linear-gradient(90deg, var(--accent) 0 62%, transparent 62% 68%, var(--accent) 68% 80%, transparent 80% 86%, #fff 86%);
   box-shadow: 0 0 6px rgba(var(--accent-rgb),.6);
 }
-:root[data-theme^="ctrl"] .nav a[aria-current="page"] { text-shadow: none; color: var(--ink-hi); }
-:root[data-theme^="ctrl"] .nav a::before,
+:root[data-theme^="ctrl"] .quick a[aria-current="page"] { text-shadow: none; color: var(--ink-hi); }
+:root[data-theme^="ctrl"] .quick a::before,
 :root[data-theme^="ctrl"] .btn::before {
   content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 40%; pointer-events: none; opacity: 0;
   background:
@@ -73,7 +74,7 @@
     linear-gradient(#fff, #fff) 60% 100% / 22% 1px no-repeat;
 }
 :root[data-theme^="ctrl"] .btn { position: relative; }
-:root[data-theme^="ctrl"] .nav a:hover::before,
+:root[data-theme^="ctrl"] .quick a:hover::before,
 :root[data-theme^="ctrl"] .btn:hover::before { animation: ctrl-glitch 260ms steps(4) 1; }
 @keyframes ctrl-glitch {
   0% { opacity: 1; transform: translateX(-6px); }
@@ -82,7 +83,7 @@
   100% { opacity: 0; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme^="ctrl"] .nav a:hover::before, :root[data-theme^="ctrl"] .btn:hover::before { animation: none; }
+  :root[data-theme^="ctrl"] .quick a:hover::before, :root[data-theme^="ctrl"] .btn:hover::before { animation: none; }
 }
 
 /* =====================  the way in (js/app/entry.js)  =====================

@@ -531,7 +531,7 @@
         const g = spawnFoe('mimic', 'ahead', p); g.speed *= 0.9; g.revealAt = 4.5; boss.gifts.push(g);
       }
       boss.giftHit = hurtLog.length;
-      banner = { text: 'Free gifts', sub: 'None of them are power-ups.', col: C.red, t: 1.6 };
+      banner = { text: 'Free gifts', sub: 'They are mimics. Break all of them to stun it.', col: C.red, t: 1.6 };
       S.play('warn');
     }
     // The Signboard's own move: its sign shows a misspelled word to type spelled right.

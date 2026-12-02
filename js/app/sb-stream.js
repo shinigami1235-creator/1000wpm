@@ -10,7 +10,7 @@
 //   SuperStream.loopback()                         [hostLink, viewerLink] joined in memory
 window.SuperStream = (() => {
   const V = 1;
-  const FORWARD = new Set(['countdown', 'go', 'hit', 'hurt', 'phase', 'enrage', 'finish', 'finishFail', 'win', 'lose', 'cast', 'fizzle', 'sever', 'regrow', 'neck',
+  const FORWARD = new Set(['countdown', 'go', 'hit', 'hurt', 'phase', 'enrage', 'stagger', 'finish', 'finishFail', 'win', 'lose', 'cast', 'fizzle', 'sever', 'regrow', 'neck',
     'block', 'blockFail', 'windup', 'attack', 'cancel', 'compile', 'fix', 'order', 'line', 'weak', 'weakOpen', 'decoy', 'packet', 'support', 'drop', 'hype', 'shielded',
     'warded', 'tier', 'comboDrop', 'shuffle', 'cleanse', 'chaosEnd', 'offer', 'crowdGone', 'miss']);
   let seq = 0;
@@ -123,7 +123,7 @@ window.SuperStream = (() => {
       if (!sim) return;
       chat.tick(dt);
       const st = fight.status;
-      if (st === 'fight' || st === 'finish') {
+      if (st === 'fight' || st === 'stagger' || st === 'finish') {
         buyT -= dt;
         if (buyT <= 0) {
           buyT = 9 + rng() * 13;
@@ -176,7 +176,21 @@ window.SuperStream = (() => {
     function startSim(boss, dial) {
       const [hostLink, viewLink] = loopback();
       const t0 = performance.now();
-      simFight = SuperFight.create({ boss, dial, now: () => performance.now(), inline: { flow: () => null } });
+      // the simulated Art meets the specials selector too: his clock holds while he picks (1.5 s), then 3, 2, 1
+      let held = 0, holdAt = 0, pickAt = 0, picked = null, goAt = 0;
+      simFight = SuperFight.create({ boss, dial, now: () => (holdAt || performance.now()) - held, inline: { flow: () => null }, select: true });
+      const simSelect = () => {
+        const pn = performance.now(), p = simFight.me.selection();
+        if (p && !holdAt) { holdAt = pn; pickAt = pn + 1500; picked = null; }
+        if (!holdAt) return false;
+        if (!picked && pn >= pickAt) {
+          const sp = Combat.spell(p.spells[Math.floor(Math.random() * p.spells.length)]);
+          picked = simFight.me.pick(sp.word) || { none: true };
+          goAt = pn + 3 * 700 + 350;
+        }
+        if (picked && pn >= goAt) { held += pn - holdAt; holdAt = 0; if (!picked.none) simFight.pickCast(picked); picked = null; return false; }
+        return true;
+      };
       simBot = SuperBot.create({ state: simFight.state, char: simFight.char, back: simFight.back, now: () => performance.now() }, { wpm: SuperData.dial(dial).wpm + 20, acc: 0.985, react: 260 });
       simHost = host(hostLink, { fight: simFight, name: 'Art', sim: true });
       use(viewLink, 'sim');
@@ -187,7 +201,7 @@ window.SuperStream = (() => {
       const loop = t => {
         raf = requestAnimationFrame(loop);
         const dt = Math.min(0.25, (t - last) / 1000); last = t;
-        simFight.tick(); simBot.step(); simFight.tick();
+        if (!simSelect()) { simFight.tick(); simBot.step(); simFight.tick(); }
         simHost.update(dt);
       };
       raf = requestAnimationFrame(loop);

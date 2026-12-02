@@ -216,10 +216,10 @@ Router.register('party', (() => {
   const COLORS = ['#3ee6ff', '#f2b330', '#ff7ad9'];
   const colorOf = id => { if (id === 'me') return Theme.hex('accent'); const others = run.players.filter(p => p.id !== 'me'); return COLORS[Math.max(0, others.findIndex(p => p.id === id)) % COLORS.length]; };
   const HOW = {
-    hydra: 'Drop all three heads close together or they grow back.',
+    hydra: 'A cut head grows back after 15 s, so drop all three within 15 s of each other.',
     swarm: 'Type a lit word to pop a mite before it lands.',
     snake: 'Type lit words to cut cars off the tail.',
-    golem: 'When the core opens, everything does double damage.',
+    golem: 'When the core opens, every hit does double damage for 6 s.',
     twins: 'Drop both within 12 s of each other.',
   };
   HOW.mites = 'Type a lit word to pop a mite before it lands.';
@@ -295,6 +295,7 @@ Router.register('party', (() => {
     });
     flow = null;
     ty = NetTypist.create({
+      rule: Combat.myRule ? Combat.myRule() : 'strict',
       stream: () => { const st = lastState; if (!st || !words.length) return ''; const p = st.players.find(x => x.id === 'me'); return p ? words[p.idx % words.length] || '' : ''; },
       extras: () => [],
     });
@@ -500,7 +501,7 @@ Router.register('party', (() => {
           scene.clear();
           sfx('defeat');
           if (window.RushAudio) RushAudio.sting();
-          banner(ev.fight + 1 < (st ? st.of : 3) ? 'Cleared. Next fight soon.' : 'Run cleared', 'won', 3000);
+          banner(ev.fight + 1 < (st ? st.of : 3) ? 'Fight cleared. Next one in 6 s.' : 'Run cleared', 'won', 3000);
         }
         break;
       case 'hit': {
@@ -614,6 +615,31 @@ Router.register('party', (() => {
     b.classList.toggle('low', f < 0.3);
   }
   // what each extra looks like in the line (the World Boss's colours, wordflow.js)
+  // word effects placed by the rules (PartyRules players[i].fx, absolute stream positions) drawn the way
+  // js/app/combat/wordfx.js draws them; a new one plays its landing sound (one per burst)
+  const fxItems = new Map();
+  let fxSoundAt = -1e9;
+  function fxView(p, base, clock) {
+    const list = p.fx || [];
+    if (!list.length) { fxItems.clear(); return null; }
+    const keep = new Set();
+    const out = base.map((w, i) => {
+      const x = list.find(f => f.pos === p.idx + i);
+      if (!x) return null;
+      const k = x.pos + ':' + x.id; keep.add(k);
+      let it = fxItems.get(k);
+      if (!it) {
+        let g = ''; for (let j = 0; j < w.length; j++) g += '#%&@$?!<>/{}[]=+*01'[(x.pos * 7 + j * 5) % 19];
+        it = { word: w, glyphs: g, goAt: 0, openAt: 0 }; fxItems.set(k, it);
+        if (performance.now() - fxSoundAt > 400 && window.TypeOpts) { fxSoundAt = performance.now(); TypeOpts.fxSound(x.id); }
+      }
+      const el = Math.max(0, clock - x.at);
+      if (x.id === 'redacted' && i <= 1 && !it.openAt) it.openAt = performance.now();
+      return { id: x.id, el, open: !!it.openAt, oel: it.openAt ? performance.now() - it.openAt : 0, settled: i <= 2 || el > 500 + 90 * w.length, glyphs: it.glyphs, item: it };
+    });
+    for (const k of fxItems.keys()) if (!keep.has(k)) fxItems.delete(k);
+    return out;
+  }
   const LOOK = { counter: 'block', foe: 'add', revive: 'revive', heal: 'heal', shield: 'cover', buff: 'boost', spell: 'spell' };
   let litWas = null;
   function paintWords() {
@@ -627,7 +653,7 @@ Router.register('party', (() => {
       if (i >= 0 && i < tags.length) tags[i] = { kind: LOOK[m.kind] || 'add', first: j === 0, last: j === m.n - 1, label: j === 0 ? m.label : '', ms: m.kind === 'counter' && st.attack ? st.attack.land - st.attack.start : 0, el: m.kind === 'counter' && st.attack ? st.clock - st.attack.start : 0 };
     }
     if (!flow) { box.innerHTML = ''; flow = WordFlow.create(box, { lines: 3 }); }
-    flow.render({ cur: base[0], typed: ty.state().typed, mine: true, next: base.slice(1), tags });
+    flow.render({ cur: base[0], typed: ty.state().typed, mine: true, next: base.slice(1), tags, fx: fxView(p, base, st.clock) });
   }
   function letters(w, typed) {
     let out = '';
@@ -672,7 +698,8 @@ Router.register('party', (() => {
     let reward = null;
     if (S.keys) {
       const base = Math.round(S.chars / 10 * Math.max(0, (acc - 50) / 50)) + cleared * 25;
-      reward = WPM.record({ mode: 'party', wpm, acc, correct: S.chars, keys: S.keys, ms, won: false, cleared: false, score: S.dmg || 0, coins: Math.round(base * (st && st.art ? 1.5 : 1)) });
+      reward = WPM.record({ mode: 'party', wpm, acc, correct: S.chars, keys: S.keys, ms, won: false, cleared: false, score: S.dmg || 0, coins: Math.round(base * (st && st.art ? 1.5 : 1)),
+        rule: mine ? mine.rule : 'strict', scoreK: Combat.ruleScore ? Combat.ruleScore(mine ? mine.rule : 'strict', acc) : 1 });
     }
     WPM.track('party_run', { run: run.run, difficulty: run.difficulty, won: false, cleared, role: mine ? mine.role : '', dmg: S.dmg || 0, art: !!(st && st.art), left: true });
     Net.match.leave();
@@ -683,6 +710,7 @@ Router.register('party', (() => {
       sub: `You left ${st && st.boss ? `the fight with ${st.boss.name}` : 'the run'}.`,
       stats: [['Time played', UI.clock(Math.round(ms / 1000))], ['Damage dealt', S.dmg || 0], ['wpm', wpm], ['Accuracy', acc + '%'], ['Team combo', st ? st.teamCombo : 0]],
       xp: reward ? reward.xp : 0, coins: reward ? reward.coins : 0,
+      rule: mine && S.keys && window.TypeOpts ? TypeOpts.scoreLine(mine.rule, acc) : '',
       share: shareLine(cleared, of, S.dmg || 0, wpm, false),
     };
   }
@@ -701,8 +729,10 @@ Router.register('party', (() => {
     if (mine.keys) {
       const accF = Math.max(0, ((mine.acc || 0) - 50) / 50);
       const base = Math.round((mine.chars || 0) / 10 * accF) + r.cleared * 25 + (r.won ? 60 : 0);
+      const myRule = (lastState && (lastState.players.find(p => p.id === 'me') || {}).rule) || 'strict';
       reward = WPM.record({ mode: 'party', wpm: mine.wpm || 0, acc: mine.acc || 0, correct: mine.chars || 0, keys: mine.keys || 0, ms: r.ms || 0, won: !!r.won, cleared: !!r.won, score: mine.dmg || 0,
-        coins: Math.round(base * (r.art ? 1.5 : 1)) });
+        coins: Math.round(base * (r.art ? 1.5 : 1)), rule: myRule, scoreK: Combat.ruleScore ? Combat.ruleScore(myRule, mine.acc || 0) : 1 });
+      reward.ruleLine = window.TypeOpts ? TypeOpts.scoreLine(myRule, mine.acc || 0) : '';
     }
     WPM.track('party_run', { run: run.run, difficulty: run.difficulty, won: !!r.won, cleared: r.cleared, role: mine.role, dmg: mine.dmg || 0, art: !!r.art });
     const lostAt = !r.won && r.fights && r.fights.length ? r.fights[r.fights.length - 1] : null;
@@ -713,6 +743,7 @@ Router.register('party', (() => {
       <h2 id="pa-end-t" class="${r.won ? 'green' : 'red'}">${r.won ? 'Run cleared' : `The team went down in ${e(lostAt ? lostAt.area : 'the run')}`}</h2>
       <p class="dim">${r.cleared} of ${r.of} fights cleared in ${UI.clock(Math.round((r.ms || 0) / 1000))}. Best team combo ${r.teamBest}.${r.art ? ' Art joined the run and rewards were 1.5 times.' : ''}</p>
       ${reward ? `<p class="dim">You earned ${reward.coins} coins and ${reward.xp} XP.</p>` : ''}
+      ${reward && reward.ruleLine ? `<p class="gg-rule">${e(reward.ruleLine)}</p>` : ''}
       <div class="du-tw"><table class="du-sum pa-sum"><thead><tr><th scope="col">Operator</th><th scope="col">Role</th><th scope="col" class="r">Damage</th><th scope="col" class="r">wpm</th><th scope="col" class="r">Accuracy</th><th scope="col" class="r hide-sm">Healed</th><th scope="col" class="r hide-sm">Blocks</th><th scope="col" class="r hide-sm">Revives</th><th scope="col" class="r hide-sm">Downs</th><th scope="col" class="hide-sm">Spells</th></tr></thead>
         <tbody>${(r.players || []).slice().sort((a, b) => b.dmg - a.dmg).map(p => `<tr class="${p.id === 'me' ? 'is-me' : ''}"><td>${MultiUI.name(who(p.id))}</td><td>${e(R().ROLES[p.role].name)}</td>
           <td class="num r">${UI.fmt(p.dmg)}</td><td class="num r">${p.wpm}</td><td class="num r">${p.acc}%</td><td class="num r hide-sm">${p.healed || 0}</td><td class="num r hide-sm">${p.blocks}</td><td class="num r hide-sm">${p.revives || 0}</td><td class="num r hide-sm">${p.downs || 0}</td>

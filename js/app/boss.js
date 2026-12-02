@@ -20,12 +20,12 @@ Router.register('boss', (() => {
   const tipsFor = name => ({
     slam: 'Type the red lit word before its timer runs out to block.',
     phrase: 'Type both lit words to block.',
-    volley: 'Type the green lit word to send a packet back. Triple damage.',
+    volley: 'Type the green lit word to send a packet back for triple damage.',
     shield: 'Your hits go into the firewall until the raid breaks it. The kernel opens when it breaks.',
     adds: `Type the purple lit words to delete bugs before they heal ${name}.`,
     weak: 'The kernel is open and your hits deal double damage.',
     weak3: 'The kernel is open and your hits deal triple damage.',
-    stagger: `Type six words fast to stagger ${name}. Your next three hits crit.`,
+    stagger: `Six clean words within 4.5 s stagger ${name}, and your next 3 hits deal double damage.`,
     start: 'Type the highlighted word and press Space. Each word deals one damage per letter.',
     combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it to the last floor: 99 to 75, 30 to 25.',
     spell: 'Type a spell\'s lit words with no typo to cast it.',
@@ -75,6 +75,17 @@ Router.register('boss', (() => {
   let cps = 3, setN = 6, setCount = 0, threatOn = false, threatId = null, threatAt = 0, boomWant = false, livesKey = '', livesHp = -1;
   let me = null, cSnd = null, words = null, spellT = [], wordT0 = 0, grace = {}, frostMs = 0, castDmg = {}, avoid = new Set(), comboShown = false;
   const STACK_DIFF = [[1, 4], [2, 4], [2, 5], [3, 5], [3, 6]];
+  // word effects (js/app/combat/wordfx.js): which ones each phase leans to, and the attacks that bring
+  // their own (effect, words). Memory leak makes words vanish; the code rain scrambles them.
+  const FX_MOOD = [{}, { crossed: 3, flicker: 2 }, { vanish: 4, fog: 2 }, { scramble: 3, redacted: 2 }, { flicker: 3, redacted: 3, scramble: 2 }];
+  const FX_MOVE = { scan: ['fog', 3], rain: ['scramble', 3], grab: ['vanish', 2], quake: ['drift', 3], laser: ['flicker', 3], charge: ['redacted', 2] };
+  let wfx = null;
+  // a small +% over the word line when an effect word lands clean
+  function fxPop(k) {
+    const box = q('queue'); if (!box) return;
+    const b = document.createElement('b'); b.className = 'wfx-pop'; b.textContent = `+${Math.round((k - 1) * 100)}%`;
+    box.append(b); setTimeout(() => b.remove(), 900);
+  }
   const cSfx = (n, a) => { if (cSnd) cSnd.play(n, a); };
   const tr = (...a) => { if (window._wbLog) window._wbLog.push([Math.round(now() % 1e6), ...a]); };
   const later = (ms, fn) => { const id = setTimeout(() => { spellT = spellT.filter(x => x !== id); fn(); }, ms); spellT.push(id); };
@@ -125,7 +136,7 @@ Router.register('boss', (() => {
         if (scene) scene.act(opId(e.who), 'hit');
         if (!el || !e.who.you) return;
         if (e.dmg >= 12) smear();
-        if (e.shielded) pushFeed({ text: 'Your recruit shield saved you. You can go down from CL-02', cls: 'you' });
+        if (e.shielded) pushFeed({ text: 'Recruit shield: you stay up at 1 integrity until CL-02', cls: 'you' });
       }),
       squad.on('down', e => { if (scene) scene.act(opId(e.who), 'down'); if (!el) return; pushFeed({ text: e.who.you ? "You're down. Each word you type brings you back a second sooner" : `${e.who.name} is down. Type ${e.who.handle} to revive them`, cls: 'alert' }); if (e.who.you) { sfx('blockFail'); typed = ''; target = null; renderQueue(); } }),
       squad.on('revive', e => { if (scene) { scene.act(opId(e.who), 'up'); if (e.by) scene.act(opId(e.by), 'revive'); } if (!el) return; if (e.by && e.by.you) { sfx('blockOk'); pop('REVIVED', 'green'); } pushFeed({ text: `${e.by.you ? 'You' : e.by.name} revived ${name(e.who)}`, cls: e.by.you || e.who.you ? 'you' : '' }); }),
@@ -220,11 +231,16 @@ Router.register('boss', (() => {
     TIPS = tipsFor(NAME);
     if (window.Combat && Combat.create) {
       // CTRL division perks count here (js/app/ops.js); duels never pass them
-      me = Combat.create({ earn: true, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
+      // combo 10, 25, 50, 75 and 100 open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials")
+      me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('boss', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
       cSnd = Combat.Audio.create({ ctx: () => A.out().ac, out: () => A.out().bus, on: () => A.on });
       wireCombat();
+      wireSpecials();
     }
-    words = window.WordBank ? WordBank.stream({ theme: 'mix', difficulty: STACK_DIFF[0] }) : null;
+    // your own words come from the word lists in the typing options (Basic 200 unless you turn more on)
+    words = window.WordBank ? (window.TypeOpts ? TypeOpts.stream('boss', { difficulty: STACK_DIFF[0] }) : WordBank.stream({ theme: 'mix', difficulty: STACK_DIFF[0] })) : null;
+    wfx = window.WordFX ? WordFX.create({ busy: i => !!tags[i] }) : null;
+    if (wfx) wfx.mood(FX_MOOD[0]);
     resetFight();
     try { seenTips = new Set(training ? [] : JSON.parse(localStorage.getItem('wpm-boss-tips') || '[]')); } catch (e) { seenTips = new Set(); }
     stack = moreWords(80); tags = []; inLine = new Set(); runs = {}; assistN = {};
@@ -494,15 +510,18 @@ Router.register('boss', (() => {
     const t = now();
     syncTags();
     const word = stack.shift(), tag = tags.shift() || null;
-    const ok = typed === word, wasClean = clean;
-    if (tag) { tagged(word, tag, ok, wasClean, t); after(word, ok, tag.kind); return; }
+    // the combo rule from the typing options: under Forgiving a word sent right is clean
+    const ok = typed === word, wasClean = window.TypeOpts ? TypeOpts.clean(clean, ok) : clean;
+    // a word with an effect on it (js/app/combat/wordfx.js) typed clean hits harder
+    const fx = wfx ? wfx.shift() : null, fxK = wfx && ok ? wfx.bonus(fx, wasClean) : 1;
+    if (tag) { tagged(word, tag, ok, wasClean, t, fxK); after(word, ok, tag.kind); return; }
     if (ok && squad && squad.down()) {
       // down: clean words bring you back sooner and deal no damage
       sess.good++; sess.letters += word.length; sess.words++;
-      if (clean) squad.cleanWord();
+      if (wasClean) squad.cleanWord();
       TT.click(true);
     } else if (ok) {
-      hitWord(word, clean, t);
+      hitWord(word, wasClean, t, fxK);
     } else {
       sess.missed++;
       if (me) me.miss('wrong'); else combo = 0;
@@ -524,6 +543,7 @@ Router.register('boss', (() => {
     if (on) { foSaved = { stack: stack.slice(mid ? 1 : 0), tags: tags.slice(mid ? 1 : 0) }; foNext = 0; const w = foWords(foE, 30); stack = mid ? [mid, ...w] : w; tags = stack.map((x, i) => (mid && i === 0 ? null : foTag(i - (mid ? 1 : 0)))); }
     else { stack = mid ? [mid, ...foSaved.stack] : foSaved.stack; tags = mid ? [null, ...foSaved.tags] : foSaved.tags; foSaved = null; }
     if (!mid) { typed = ''; target = null; clean = true; }
+    if (wfx) wfx.clear();
     const box = q('queue'); if (box) box.innerHTML = '';
     flow = null; renderQueue();
   }
@@ -585,7 +605,7 @@ Router.register('boss', (() => {
     }
   }
   // a word typed right: its damage, the combo and the knock-back every set of words
-  function hitWord(word, clean, t) {
+  function hitWord(word, clean, t, fxK = 1) {
       sess.good++;
       sess.letters += word.length;
       sess.words++;
@@ -594,7 +614,8 @@ Router.register('boss', (() => {
         const w = me.word({ letters: word.length, clean, ms: performance.now() - wordT0, useCrit: critLeft <= 0 });
         const crit = critLeft > 0 ? (critLeft--, true) : w.crit;
         const col = me.status('hyper') ? '#ffb066' : me.status('root') ? '#ffc46b' : null;
-        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil, mult: w.mult, tier: w.tier, pierce: w.pierce, color: col });
+        WorldBossNet.sendDamage(word.length, { crit, jam: t < jamUntil, mult: w.mult * fxK, tier: w.tier, pierce: w.pierce, color: col });
+        if (fxK > 1) { wfx.addBonus(w.amount * (fxK - 1)); fxPop(fxK); }
         cSfx('blip');
         if (scene) scene.act('you', 'type');
       } else {
@@ -625,9 +646,9 @@ Router.register('boss', (() => {
   }
   // a tagged word. A spell or a block can be a few words: each one has to be right, and the last one
   // fires it (a typo anywhere fizzles the spell or breaks the block). The rest fire on their own word.
-  function tagged(word, tag, ok, wasClean, t) {
+  function tagged(word, tag, ok, wasClean, t, fxK = 1) {
     // a lit word is still one of your words: it hits like any other, then does its thing
-    const hit = () => { if (squad && squad.down()) { sess.good++; if (wasClean) squad.cleanWord(); } else hitWord(word, wasClean, t); };
+    const hit = () => { if (squad && squad.down()) { sess.good++; if (wasClean) squad.cleanWord(); } else hitWord(word, wasClean, t, fxK); };
     const m = tag.src ? mech.find(x => x.id === tag.src) : null;
     if (tag.of > 1) {
       const r = runs[tag.src] ||= { ok: true };
@@ -887,12 +908,17 @@ Router.register('boss', (() => {
       pushFeed({ text: `${sp.word} fizzled on a typo`, cls: 'alert' });
       return;
     }
+    runCast(sp, r);
+  }
+  // a spell goes off: from a spell word, or picked in the specials selector
+  function runCast(sp, r) {
     sess.good++; sess.casts++;
     if (window.WPM && WPM.track) WPM.track('spell_cast', { spell: sp.id, mode: 'boss' });
     const e = r.effect, t = now();
-    cSfx(sp.id);
+    if (!r.cineDone) cSfx(r.sound || sp.id);
+    if (r.tier && !r.cineDone) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
     if (sp.rarity >= 3) A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4);
-    if (scene) scene.cast(sp.id, { hits: r.hits, effect: e });
+    if (scene && !r.cineDone) scene.cast(sp.id, { hits: r.hits, effect: e });
     pop(sp.word, 'spell');
     if (sp.rarity >= 3) document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' }));
     if (e.cleanse) jamUntil = 0;
@@ -904,13 +930,88 @@ Router.register('boss', (() => {
     r.hits.forEach((h, i) => later(h.at, () => {
       if (!el || !st || st.defeatedAt) return;
       WorldBossNet.sendDamage(h.amount, { kind: 'spell', spell: sp.id, pierce: r.pierce, jam: now() < jamUntil });
-      if (sp.strike) cSfx(sp.strike, h.power);
+      if (r.strike) cSfx(r.strike, h.power);
       if (i === 0 && e.clearAdds) clearAdds();
       if (i === last) later(300, () => { if (el) pushFeed({ text: `Your ${sp.word} dealt ${fmt(castDmg[sp.id] || 0)}`, cls: 'you' }); });
     }));
     if (!r.hits.length) pushFeed({ text: `You cast ${sp.word}`, cls: 'you' });
     streak(t);
     paintMe(t);
+  }
+  // ---------- the specials selector (js/app/combat/selector.js) ----------
+  // Reaching a tier pauses only you (Gid, 30 Nov 2026): your line and your attack timers stop and
+  // nothing can hit you while you choose; the raid fights on. An attack winding up on you keeps the
+  // wind-up it had left, so the pause never dodges anything.
+  let spx = null, selAt = 0, selLast = 0, selQ = [];
+  function wireSpecials() {
+    if (!window.Combat || !Combat.Selector || !me) return;
+    spx = Combat.Selector.flow({
+      me, host: () => q('stage'), sfx: cSfx, shield: () => !!(st && st.shield),
+      note: () => 'Only you are paused. The raid fights on.',
+      pause: (on, info) => selPause(on, info),
+      cast: r => { if (el && st && !st.defeatedAt) runCast(r.spell, r); },
+      cine: r => playCine(r),
+    });
+  }
+  function selPause(on) {
+    if (on) { selAt = now(); selLast = selAt; selQ = []; if (A.duck) A.duck(0.55, 1.2); return; }
+    if (!selAt) return;
+    const t = now(), d = t - selAt;
+    if (st) for (const e of R.eventsAt(st, t, 60000)) {
+      if (e.type === 'slam' && !done.has(e.id) && e.hit + (grace[e.id] || 0) > selAt) grace[e.id] = (grace[e.id] || 0) + d;
+      if (e.type === 'volley') for (const x of e.shots) if (!done.has(x.id) && x.arrive + (grace[x.id] || 0) > selAt) grace[x.id] = (grace[x.id] || 0) + d;
+    }
+    if (me) me.shift(d);
+    if (jamUntil > selAt) jamUntil += d;
+    selQ.forEach(([ms, fn]) => later(ms, fn)); selQ = [];
+    selAt = 0;
+    lastKeyAt = performance.now();
+    tick(); renderQueue();
+  }
+  // while you choose, the squad goes on round you; a lock-on at you waits with you
+  function selHold(t) {
+    const dt = t - selLast; selLast = t;
+    const y = squad && squad.me && squad.me();
+    if (y && y.lockUntil) { y.lockAt += dt; y.lockUntil += dt; }
+    if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
+  }
+  // a 100 special: its cutscene (js/app/combat/cine/), then the countdown. The first one you cast in a phase
+  // holds the whole raid (WorldBossNet.sendCine, NET.md "cine"); a second one that phase plays for you alone
+  const COUNT_MS = 3 * 700 + 350;
+  async function playCine(r) {
+    const C = Combat.Specials.cine(), id = r.spell.id;
+    const meta = (C.list() || []).find(x => x.id === id) || {};
+    let g = { group: false };
+    try { g = await WorldBossNet.sendCine({ spell: id, ms: meta.len || 8000 }); } catch (e) {}
+    pushFeed({ text: g.group ? `You cast ${r.spell.word}. The raid holds for it` : `You cast ${r.spell.word}`, cls: 'you' });
+    const ctx = Object.assign({}, scene && scene.cineCtx ? scene.cineCtx() : {}, { mode: 'boss', spell: id, hits: r.hits, group: !!g.group,
+      fallback: x => { if (scene) scene.cast(x, { hits: r.hits, effect: r.effect }); } });
+    await Promise.resolve(C.play(id, ctx)).catch(() => null);
+    // a raid hold ends for everyone at once: wait for its countdown to start
+    if (g.group && g.until) { const wait = g.until - COUNT_MS - Date.now(); if (wait > 0) await new Promise(res => setTimeout(res, wait)); }
+  }
+  // another raider's cutscene holds the raid: your keys stop, you watch it, then 3, 2, 1 with everyone
+  let watching = null;
+  function watchCine(e) {
+    if (watching || !el) return;
+    const t0 = performance.now(), block = ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; ev.preventDefault(); ev.stopImmediatePropagation(); };
+    window.addEventListener('keydown', block, true);
+    const sp = Combat.spell(e.spell), name = sp ? sp.word : 'a special';
+    const cap = document.createElement('div'); cap.className = 'spx-watch';
+    cap.innerHTML = `<b>${esc(e.name || 'A raider')}</b> cast <em>${esc(name)}</em><span>The raid holds for it</span>`;
+    const host = q('stage'); if (host) host.appendChild(cap);
+    watching = { block, cap };
+    pushFeed({ text: `${e.name || 'A raider'} cast ${name}. The raid holds for it`, cls: 'mile' });
+    const C = Combat.Specials.cine();
+    if (!C.stub && scene && scene.cineCtx) Promise.resolve(C.play(e.spell, Object.assign({}, scene.cineCtx(), { mode: 'boss', spell: e.spell, spectate: true, by: e.name }))).catch(() => {});
+    const until = e.until || (Date.now() + (e.ms || 8000));
+    later(Math.max(0, until - COUNT_MS - Date.now()), () => { if (cap) cap.remove(); if (spx) spx.sel.countdown({ name: '', color: '#ffb020', index: 5 }); });
+    later(Math.max(0, until - Date.now()) + 50, () => {
+      window.removeEventListener('keydown', block, true);
+      if (cap) cap.remove();
+      if (me) me.shift(performance.now() - t0);
+      watching = null;
+    });
   }
   // cryo lock: the attack winding up now, or the next one, waits longer for you
   function freezeNext(ms) {
@@ -984,7 +1085,8 @@ Router.register('boss', (() => {
     // a word whose attack hasn't opened yet has no timer: it's coming, and you can already type it
     const tg = tags.slice(0, 51).map(g => g && { kind: g.kind, color: g.color, first: g.part === 0, last: g.part === g.of - 1, soon: !!g.soon, label: g.part === 0 ? g.label : '',
       ms: g.total && g.due && !g.soon ? g.total : 0, el: g.total && g.due && !g.soon ? Math.max(0, g.total - (g.due - t)) : 0 });
-    flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg });
+    if (wfx && !foSaved) wfx.tick(stack);
+    flow.render({ cur: stack[0], typed, mine: true, next: stack.slice(1, 51), tags: tg, fx: wfx && !foSaved ? wfx.view(stack) : null });
     if (me && q('track') && (!gauge || gauge.el.parentNode !== q('track'))) paintTrack(me.state());
     q('combo').textContent = combo;
     q('box').classList.toggle('locked', now() < lockUntil);
@@ -1036,6 +1138,8 @@ Router.register('boss', (() => {
     batTick();   // battery: drain, low warnings, the idle clock
     if (chg && performance.now() - chg.last > CHARGE_IDLE) releaseCharge();
     const t = now();
+    if (selAt) { selHold(t); return; }
+    if (watching) return;
     if (me) me.tick();
     if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
     const isDown = !!(squad && squad.down()) || !!batOut;   // battery: once your bot is out, nothing reaches you
@@ -1046,6 +1150,9 @@ Router.register('boss', (() => {
         sent.add(e.id);
         if (e.type === 'slam' && frostMs) { grace[e.id] = frostMs; frostMs = 0; if (scene) scene.freezeAttack(e.id); }
         if (scene) scene.event(e, t);
+        // some attacks bring a word effect with them, landing 3 words ahead of you
+        const mv = FX_MOVE[e.kind] || FX_MOVE[e.type];
+        if (mv && wfx && !isDown && !foSaved && e.start >= t - 400 && wfx.burst(mv[0], mv[1], stack)) renderQueue();
         if (e.type === 'charge' && !isDown) {
           sfx('charge', (e.hit - t) / 1000); tip('charge'); pop('BREAK IT', 'amber');
           const toHit = (e.hit - t) / 1000;
@@ -1105,9 +1212,10 @@ Router.register('boss', (() => {
         }
       } else if (e.type === 'volley') {
         for (const s of e.shots) {
-          if (t >= s.launch && t < s.arrive && !mine.has(s.id) && !isDown) list.push({ kind: 'return', id: s.id, word: s.word, due: s.arrive, total: s.arrive - s.launch });
+          const arrive = s.arrive + (grace[s.id] || 0);
+          if (t >= s.launch && t < arrive && !mine.has(s.id) && !isDown) list.push({ kind: 'return', id: s.id, word: s.word, due: arrive, total: arrive - s.launch });
           if (t >= s.launch && !sent.has('l:' + s.id)) { sent.add('l:' + s.id); if (t < s.launch + 600) sfx('launch'); }
-          if (t >= s.arrive && !done.has(s.id)) {
+          if (t >= arrive && !done.has(s.id)) {
             done.add(s.id);
             if (!mine.has(s.id) && !spared.has(s.id) && active() && !isDown) {
               const had = combo;
@@ -1361,6 +1469,7 @@ Router.register('boss', (() => {
       else { if (scene) scene.setPhase(ph, true); }
       if (!s.defeatedAt) A.phase(ph);
       if (words) words.set({ difficulty: STACK_DIFF[ph] || STACK_DIFF[0] });
+      if (wfx) wfx.mood(FX_MOOD[ph] || {});
       lastPhase = ph;
       sent = new Set(); done = new Set(); mine = new Set(); warned = {};
     }
@@ -1629,7 +1738,10 @@ Router.register('boss', (() => {
       pushFeed({ text: `${e.you ? 'You' : e.by} broke the ${R.ATTACK_NAME.charge}. Kernel open for ${R.WEAK_MS / 1000}s`, cls: e.you ? 'you' : 'shield' });
       card({ who: e.you ? 'You' : e.by, what: `broke the ${R.ATTACK_NAME.charge}`, color: '#3ee6ff' });
     }
+    if (e.type === 'cine' && !e.you) { watchCine(e); return; }
     if (e.type === 'impact' && e.kind === 'charge') {
+      // it lands on you once your pause is over, after the wind-up you had left
+      if (selAt) { selQ.push([now() - selAt, () => onEvent(e)]); return; }
       pushFeed({ text: `The ${R.ATTACK_NAME.charge} hit the raid`, cls: 'alert' });
       const t = now(), isDown = !!(squad && squad.down());
       const dmg = Math.round(CHARGE_DMG * R.teamGuard(st, t));
@@ -1953,7 +2065,7 @@ Router.register('boss', (() => {
     const res = q('result'), btn = q('over');
     if (!res || !btn) return;
     const head = document.querySelector('header.top');
-    const hb = head ? head.getBoundingClientRect().bottom : 0;
+    const hb = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;   // the fight strip scrolls away
     const top = res.getBoundingClientRect().top, bottom = btn.getBoundingClientRect().bottom;
     if (top >= hb && bottom <= innerHeight) return;
     const hp = Math.min(q('hpbox').getBoundingClientRect().top, q('stage').getBoundingClientRect().top);
@@ -1986,6 +2098,8 @@ Router.register('boss', (() => {
     const min = Math.max(sess.active, 1000) / 60000;
     const r = WPM.record({
       mode: training ? 'boss-training' : 'world-boss',
+      rule: me ? me.rule : 'strict', fxWords: wfx ? wfx.stats().clean : 0,
+      scoreK: Combat.ruleScore ? Combat.ruleScore(me ? me.rule : 'strict', sess.good / sess.keys) : 1,
       wpm: Math.round(((sess.letters + sess.words) / 5) / min),
       acc: Math.round(100 * sess.good / sess.keys),
       correct: sess.letters + sess.words,
@@ -2044,6 +2158,7 @@ Router.register('boss', (() => {
       ],
       xp: r ? r.xp + (r.bonusXp || 0) : 0,
       coins: r ? r.coins + (r.bonus || 0) : 0,
+      rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys) : '',
       share: shareLine(sess.dmg || sess.letters, false),
     };
   }
@@ -2073,24 +2188,26 @@ Router.register('boss', (() => {
       <ul class="gd-key">
         ${lit('t-block', 'block', 'An attack aimed at you. Type it before its timer runs out.')}
         ${lit('t-dodge', 'dodge', 'A lock-on. Type it to step out of the way.')}
-        ${lit('t-assist', 'cover', "Locks a teammate's part of the raid shield.")}
+        ${lit('t-assist', 'cover', "After you block, blocks the same attack for a teammate.")}
         ${lit('t-return', 'return', 'Sends a packet back for triple damage.')}
         ${lit('t-add', 'debug', `Deletes a bug before it heals ${esc(NAME)}.`)}
         ${lit('t-heal', 'heal', 'Heals, covers or revives a squadmate.')}
-        ${lit('t-spell', 'spell', 'A spell you earned. Type it with no typo to cast it.')}
       </ul>
-      <h3>Spells</h3>
-      <p>Combos of 10, 25, 50 and 100 earn spells, rarer the higher you go. A typo in a spell word fizzles it.</p>
+      <h3>Specials</h3>
+      <p>Combo 10, 25, 50, 75 and 100 stop your typing and show that tier's specials. Type a name to cast it, or press Esc to skip. You have 10 seconds. Only you are paused, the raid fights on, and an attack coming at you keeps the time it had left.</p>
       <ul>
-        <li><b>Combo shield</b>: for 10 seconds typos don't break your combo. They just add nothing.</li>
+        <li><b>10</b>: data spike, safe mode, binary rain, echo pulse, cryo lock.</li>
+        <li><b>25</b>: electro storm, glitch blade, packet storm, neon nova, hyper thread, system purge, combo shield, frenzy mode.</li>
+        <li><b>Combo shield</b>: for 10 seconds a typo adds nothing to your combo and doesn't break it.</li>
         <li><b>Frenzy mode</b>: for 8 seconds your hits deal triple damage and clean words count twice for your combo. One miss ends it.</li>
+        <li><b>100</b>: a cutscene that stops the whole raid, once each phase. Casting it puts your combo back to 0.</li>
       </ul>
       <h3>Play better</h3>
       <ul>
-        <li>Accuracy beats speed. One typo costs a whole combo level.</li>
-        <li>Red words first. A hit that lands takes a quarter of your integrity.</li>
-        <li>Six words in a row, fast, staggers ${esc(NAME)} and your next three hits crit.</li>
-        <li>When the kernel opens, push. Your hits deal double, and triple in the late phases.</li>
+        <li>Type accurately before you type fast, since one typo costs a whole combo level.</li>
+        <li>Type red words first, since a hit that lands takes a quarter of your integrity.</li>
+        <li>Six clean words within 4.5 s stagger ${esc(NAME)}, and your next 3 hits deal double damage.</li>
+        <li>While the kernel is open your hits deal double damage, or triple in Kernel panic.</li>
       </ul>
       <p class="gd-esc"><kbd>Esc</kbd> opens the menu, where you can end the raid. <kbd>Tab</kbd> opens the scoreboard.</p>
     </aside>`;
@@ -2181,7 +2298,7 @@ Router.register('boss', (() => {
       if (r && r.warn) batWarn(r.warn);
     }
     if (idleT) {
-      const d = q('drawer'), r = idleT.step(dt, live && !(d && d.classList.contains('open')), !!foE);
+      const d = q('drawer'), r = idleT.step(dt, live && !selAt && !(d && d.classList.contains('open')), !!foE);
       if (r === 'warn') idleWarn(true);
       else if (r === 'knock') { eject('idle'); return; }
       if (idleT.state() === 'warn') idlePaint();
@@ -2377,9 +2494,19 @@ Router.register('boss', (() => {
       misses: () => misses.slice(-20),
       combat: () => me && me.state(),
       setCombo: n => me && me.debug.setCombo(n),
+      // word effects: put effect id on word i of your line (stills and tests), or read the counts
+      wfx: (i, id) => { if (wfx) { while (i > 0 && tags[i]) i++; if (id) wfx.debugPut(i, id, stack); else wfx.clear(); renderQueue(); } return wfx && wfx.items().map(x => ({ pos: x.pos, id: x.id })); },
+      fxStats: () => wfx && wfx.stats(),
+      tagAt: i => !!tags[i],
+      type: str => { for (const c of str) onChar(c); },
       slip: () => me && me.miss('typo'),     // a typo: one combo floor down
       hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
       offer: ids => me && me.debug.offer(ids),
+      // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
+      select: (n, ids) => me && me.debug.select(n, ids),
+      special: id => { const r = me && me.debug.special(id); if (r) runCast(r.spell, r); return !!r; },
+      spx: () => spx && spx.sel,
+      paused: () => !!selAt,
       // casts a spell as if it had been offered and typed cleanly
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },
       // a fizzle of it, as if typed with a typo; how picks the block or dodge ('shield' | 'swat' | 'dodge')
@@ -2403,6 +2530,7 @@ Router.register('boss', (() => {
     record(!!(st && st.defeatedAt));
     payOwed();
     spellT.forEach(clearTimeout); spellT = [];
+    if (spx) { spx.off(); spx = null; } selAt = 0;
     if (me) me.bus.clear();
     me = null; cSnd = null; words = null; chg = null;
     squadOffs.forEach(f => f()); squadOffs = [];

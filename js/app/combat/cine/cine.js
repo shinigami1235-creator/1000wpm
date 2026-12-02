@@ -4,7 +4,7 @@
 // where it stopped.
 //
 //   Cine.register(id, { id, name, word, tier: 100, power, hits: [{ at, power }], len, run(ctx, S) })
-//   Cine.list()            -> [{ id, name, word, power, hits, len }]
+//   Cine.list()            -> [{ id, name, word, power, hits, len, ready }]   ready: approved for the game
 //   Cine.play(id, ctx)     -> Promise, resolves when the cutscene has ended and the camera and HUD are back
 //   Cine.active()          -> the id playing, or null
 //
@@ -35,8 +35,9 @@ window.Cine = (() => {
   // tests: Cine.manual = true holds the clock; Cine.step(secs) advances it in fixed steps of 1/60 s
   const dbg = { manual: false, queue: 0, last: null };
 
-  function register(id, def) { defs.set(id, { tier: 100, ...def, id }); }
-  function list() { return [...defs.values()].map(d => ({ id: d.id, name: d.name, word: d.word, power: d.power, hits: d.hits.map(h => ({ ...h })), len: d.len })); }
+  // ready: Gid has approved it for the game (2 Dec 2026: Doom). The 100 tier offers only ready ones; the tools see them all
+  function register(id, def) { defs.set(id, { tier: 100, ready: false, ...def, id }); }
+  function list() { return [...defs.values()].map(d => ({ id: d.id, name: d.name, word: d.word, power: d.power, hits: d.hits.map(h => ({ ...h })), len: d.len, ready: !!d.ready, line: d.line, color: d.color })); }
 
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };

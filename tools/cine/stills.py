@@ -19,7 +19,7 @@ def wait(pg, expr, timeout=120):
         except Exception: pass
         time.sleep(0.25)
     raise TimeoutError(expr)
-ROUTES = {'wb': '#/boss', 'sb': '#/superboss/stream/hydra/typemaster', 'rush': '#/rush'}
+ROUTES = {'wb': '#/boss', 'sb': '#/superboss/stream/hydra/typemaster', 'rush': '#/play/rush'}
 os.makedirs(a.out, exist_ok=True)
 plan = [(x.split('=')[0], [float(t) for t in x.split('=')[1].split(',')]) for x in a.plan.split('/')]
 with sync_playwright() as p:
