@@ -110,9 +110,10 @@ window.SuperData = (() => {
       finish: ['revoke the sovereign', 'override the protocol', 'no crown for root'],
       music: ['sb-leviathan-1', 'sb-leviathan-2', 'sb-leviathan-3'],   // stand-ins until his own theme is written (tools/music/superboss.py)
       pal: [
-        { bg: '#010508', a: '#3dfcff', b: '#13606e', c: '#c8ffff', bloom: 0.6 },
-        { bg: '#080204', a: '#ff3a4a', b: '#7a1620', c: '#ffd0d0', bloom: 0.66 },
-        { bg: '#07050a', a: '#f2c230', b: '#7a5d12', c: '#3d7bff', bloom: 0.7 },
+        // rim: the arena's back light on his metal (the default green tinted the armour and the gold)
+        { bg: '#010508', a: '#3dfcff', b: '#13606e', c: '#c8ffff', rim: '#a8d8ff', bloom: 0.6 },
+        { bg: '#080204', a: '#ff3a4a', b: '#7a1620', c: '#ffd0d0', rim: '#ffb0b0', bloom: 0.66 },
+        { bg: '#07050a', a: '#f2c230', b: '#7a5d12', c: '#3d7bff', rim: '#b8ccff', bloom: 0.7 },
       ],
     },
   ];

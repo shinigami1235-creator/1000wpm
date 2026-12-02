@@ -143,19 +143,21 @@ window.SuperScene = (() => {
     scene.fog = new THREE.FogExp2(Theme.hex('bg-0'), LOOK.fog);
     // light: a cool key from high front, a coloured rim from behind and a fill from the floor, so the
     // armour has a lit side, a dark side and an edge that reads against the dark
+    let rimL = null;
     const hemi = new THREE.HemisphereLight(0xa8b8c8, 0x06080a, 0.5); scene.add(hemi);
     const key = new THREE.DirectionalLight(0xe8f2ff, 2.4); key.position.set(-8, 22, 18); scene.add(key);
-    const rim = new THREE.DirectionalLight(0x39ff88, 1.5); rim.position.set(10, 12, -24); scene.add(rim);
+    const rim = new THREE.DirectionalLight(0x39ff88, 1.5); rim.position.set(10, 12, -24); scene.add(rim); rimL = rim;
     const K = SuperKit.create(THREE, scene, renderer, ext);
 
     // ---------- palette ----------
     let bossId = opts.boss || 'hydra', B = SuperData.boss(bossId);
-    const pal = { bg: C(Theme.hex('bg-0')), a: C(Theme.hex('accent')), b: C(Theme.hex('accent-dim')), c: C('#3ee6ff'), bloom: 0.6 };
+    const pal = { bg: C(Theme.hex('bg-0')), a: C(Theme.hex('accent')), b: C(Theme.hex('accent-dim')), c: C('#3ee6ff'), rim: C('#39ff88'), bloom: 0.6 };
     let palTo = null, palFrom = null, palT = 1;
     function palette(i, instant) {
       const p = B.pal[clamp(i, 0, 2)];
-      palFrom = { bg: pal.bg.clone(), a: pal.a.clone(), b: pal.b.clone(), c: pal.c.clone(), bloom: pal.bloom };
-      palTo = { bg: C(p.bg), a: C(p.a), b: C(p.b), c: C(p.c), bloom: p.bloom };
+      palFrom = { bg: pal.bg.clone(), a: pal.a.clone(), b: pal.b.clone(), c: pal.c.clone(), rim: pal.rim.clone(), bloom: pal.bloom };
+      // (2 Dec 2026, Gid: "what's with the green tint?") the rim light was the site's green for every boss; a phase can name its own
+      palTo = { bg: C(p.bg), a: C(p.a), b: C(p.b), c: C(p.c), rim: C(p.rim || '#39ff88'), bloom: p.bloom };
       palT = instant ? 1 : 0;
       if (instant) applyPal(1);
     }
@@ -163,6 +165,7 @@ window.SuperScene = (() => {
       pal.bg.lerpColors(palFrom.bg, palTo.bg, k); pal.a.lerpColors(palFrom.a, palTo.a, k);
       pal.b.lerpColors(palFrom.b, palTo.b, k); pal.c.lerpColors(palFrom.c, palTo.c, k);
       pal.bloom = palFrom.bloom + (palTo.bloom - palFrom.bloom) * k;
+      pal.rim.lerpColors(palFrom.rim, palTo.rim, k); if (rimL) rimL.color.copy(pal.rim);
     }
 
     // ---------- backdrop: a wall of code and a floor that differs per arena ----------
