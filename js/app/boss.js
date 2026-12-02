@@ -1003,7 +1003,7 @@ Router.register('boss', (() => {
     watching = { block, cap };
     pushFeed({ text: `${e.name || 'A raider'} cast ${name}. The raid holds for it`, cls: 'mile' });
     const C = Combat.Specials.cine();
-    if (!C.stub && scene && scene.cineCtx) Promise.resolve(C.play(e.spell, Object.assign({}, scene.cineCtx(), { mode: 'boss', spell: e.spell, spectate: true, by: e.name }))).catch(() => {});
+    if (!C.stub && scene && scene.cineCtx) Promise.resolve(C.play(e.spell, Object.assign({}, scene.cineCtx(e.by), { mode: 'boss', spell: e.spell, spectate: true, by: e.name }))).catch(() => {});
     const until = e.until || (Date.now() + (e.ms || 8000));
     later(Math.max(0, until - COUNT_MS - Date.now()), () => { if (cap) cap.remove(); if (spx) spx.sel.countdown({ name: '', color: '#ffb020', index: 5 }); });
     later(Math.max(0, until - Date.now()) + 50, () => {

@@ -102,7 +102,7 @@
         vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
         fragmentShader: `uniform vec3 uC; uniform float uK, uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
           float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
-          void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 2.2); float e = smoothstep(0.08, 0.0, hex(vec2(atan(vP.z, vP.x) * 3.0, vP.y * 3.2)));
+          void main(){ float fr = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.2); float e = smoothstep(0.08, 0.0, hex(vec2(atan(vP.z, vP.x) * 3.0, vP.y * 3.2)));
             gl_FragColor = vec4(uC * (0.03 + fr * 0.95 + e * 0.18 * fr + e * 0.06) * uK, 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
       const bubGeo = mk(new THREE.SphereGeometry(1, 32, 16));

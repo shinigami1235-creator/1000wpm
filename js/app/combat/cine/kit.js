@@ -283,7 +283,7 @@ window.CineKit = (() => {
           .replace('#include <color_fragment>', '#if defined( USE_INSTANCING_COLOR )\n diffuseColor.rgb *= min(vColor, vec3(1.0));\n#endif')
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           vec3 vdir = normalize(vViewPosition + vec3(1e-5));
-          float fr = pow(1.0 - clamp(abs(dot(vdir, normal)), 0.0, 1.0), 2.0);
+          float fr = pow(max(0.0, 1.0 - clamp(abs(dot(vdir, normal)), 0.0, 1.0)), 2.0);
           vec3 wr = inverseTransformDirection(reflect(-vdir, normal), viewMatrix);
           vec2 euv = vec2(atan(wr.z, wr.x) * 0.1591 + 0.5, asin(clamp(wr.y, -1.0, 1.0)) * 0.3183 + 0.5);
           totalEmissiveRadiance += texture2D(uSky, euv).rgb * (0.35 + fr * 0.9);
@@ -317,7 +317,7 @@ window.CineKit = (() => {
       fragmentShader: `uniform vec3 uC; uniform float uK, uT, uHit; varying vec3 vN; varying vec3 vV; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){
-          float fr = pow(1.0 - abs(dot(vN, vV)), 2.2);
+          float fr = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.2);
           vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 3.2);
           float e = smoothstep(0.08, 0.0, hex(uv));
           float sweep = smoothstep(0.9, 1.0, sin(vP.y * 4.0 - uT * 6.0));

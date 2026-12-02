@@ -89,7 +89,7 @@ window.BossScene = (() => {
       director: () => impl && impl.director && impl.director(),
       dbg: () => impl && impl.dbg(),
       aq: () => impl && impl.aq(),   // tests: the scene, camera, renderer and the dress
-      cineCtx: () => impl && impl.cineCtx(),   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
+      cineCtx: by => impl && impl.cineCtx(by),   // by: the raider who cast it, when you're watching someone else's   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
       raidInfo: () => impl && impl.raidInfo(),
       // with no scene (WebGL off or still loading) the release lands at once
       release: (tier, power, onLand) => { if (impl && impl.live()) impl.release(tier, power, onLand); else if (onLand) onLand(null, null); },
@@ -1013,6 +1013,7 @@ window.BossScene = (() => {
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.22, 0.78);
+    { const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);'); hp.needsUpdate = true; }   // one NaN pixel would blur into a black screen (Satellite v5/v6 frames)
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const post = new ShaderPass({
@@ -3721,8 +3722,11 @@ window.BossScene = (() => {
     // the raid's bots (cineAt: slot -> where it stands) and the boss's pose, and draws its effects before each frame
     let cine = null, cineT0 = 0;
     const cineAt = new Map();
-    function cineCtx() {
+    function cineCtx(by) {
       const you = crew.find(c => c.id === 'you');
+      // watching a squad mate's special: their bot casts it and yours stands with the others. A raider outside your
+      // squad has no bot of their own on screen (they're in the crowd), so yours stands in for them
+      const who = by && by !== 'you' ? crew.find(c => c.id === by && c.slot !== RAID) : null;
       const slots = [];
       for (let i = 0; i < Math.min(ONSCREEN, SHOWN); i++) if (!(flight && flight.isDown(i))) slots.push(i);
       const botAt = i => { const c = crew.find(x => x.slot === i); return c ? c.op : null; };
@@ -3735,8 +3739,8 @@ window.BossScene = (() => {
         boss: { group: root, height: bossH(), bones: kit ? kit.bones : null,
           pos: out => out.copy(anchorCore), top: out => out.copy(anchorHead), base: out => out.set(root.position.x, 0, root.position.z),
           pose: list => { if (kit) kit.mix(list); }, react },
-        caster: unit(RAID),
-        allies: slots.map(unit),
+        caster: unit(who ? who.slot : RAID),
+        allies: who ? slots.filter(i => i !== who.slot).map(unit).concat([unit(RAID)]) : slots.map(unit),
         // the raid steps out from under the boss for the cutscene (it stands right in its reach), and what was
         // in flight when the fight froze (shots, sparks, lightning) is put away
         stage: true,

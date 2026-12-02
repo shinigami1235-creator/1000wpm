@@ -88,7 +88,7 @@
             c = mix(c, digc, dig);
             float edgeB = smoothstep(0.03, 0.0, abs(bl + jit - thr - 0.012));
             c += vec3(0.3, 0.95, 1.0) * edgeB * 0.35;
-            float fr = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+            float fr = pow(max(0.0, 1.0 - max(0.0, dot(n, v))), 3.0);
             c += vec3(0.2, 0.55, 1.0) * pow(fr, 1.3) * (0.45 + 0.55 * smoothstep(-0.3, 0.4, ndl)) * 1.1;
             // the raid's point: a soft pulse, and a red reticle that tightens as it locks
             float hot = max(0.0, dot(vP, normalize(uHot)));
@@ -118,7 +118,7 @@
       }
       const atmo = new THREE.Mesh(mk(new THREE.SphereGeometry(RG * 1.035, 64, 32)), mk(new THREE.ShaderMaterial({
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.22, d) * pow(1.0 - d, 7.0) * 3.2; gl_FragColor = vec4(vec3(0.18, 0.55, 1.0) * f, 1.0); }',
+        fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float d = abs(dot(vN, vV)); float f = smoothstep(0.0, 0.22, d) * pow(max(0.0, 1.0 - d), 7.0) * 3.2; gl_FragColor = vec4(vec3(0.18, 0.55, 1.0) * f, 1.0); }',
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, fog: false })));
       world.add(atmo);
       // stars round it: three layers at different distances and sizes, a few tinted, so the dark has depth
@@ -173,7 +173,7 @@
       const addRim = (m, i) => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
         sh.uniforms.uPlanetV = rimU.uPlanetV; sh.uniforms.uRimK = rimU.uRimK;
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPlanetV; uniform float uRimK;')
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vViewPosition); float rf = pow(1.0 - max(dot(normal, vd), 0.0), 2.5); totalEmissiveRadiance += vec3(0.18, 0.5, 1.0) * rf * max(dot(normal, uPlanetV), 0.0) * uRimK; }'); }; m.customProgramCacheKey = () => 'satrim' + i; };
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vViewPosition); float rf = pow(max(0.0, 1.0 - max(dot(normal, vd), 0.0)), 2.5); totalEmissiveRadiance += vec3(0.18, 0.5, 1.0) * rf * max(dot(normal, uPlanetV), 0.0) * uRimK; }'); }; m.customProgramCacheKey = () => 'satrim' + i; };
       // the barrel heats from the back forward as it charges
       const heatU = { uFront: { value: -6 }, uK: { value: 0 } };
       const barrelMat = mk(new THREE.MeshStandardMaterial({ map: kit.tex('blue'), normalMap: kit.tex('blueN'), color: '#3a414c', metalness: 0.65, roughness: 0.45, emissive: '#05070a' }));
@@ -254,7 +254,7 @@
           vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vY = position.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
           fragmentShader: `uniform float uK, uT, uCore, uRim; varying vec3 vN; varying vec3 vV; varying float vY;
             void main(){ float f = abs(dot(normalize(vN), normalize(vV))); float fl = 0.88 + 0.12 * sin(vY * 50.0 - uT * 6.0);
-              vec3 c = vec3(1.0, 0.08, 0.1) * mix(pow(f, 1.6) * (uCore > 0.5 ? 1.1 : 0.32), 0.07 + 0.8 * pow(1.0 - f, 2.5), uRim) * fl + vec3(1.0, 0.9, 0.88) * pow(f, 9.0) * 1.15 * uCore;
+              vec3 c = vec3(1.0, 0.08, 0.1) * mix(pow(f, 1.6) * (uCore > 0.5 ? 1.1 : 0.32), 0.07 + 0.8 * pow(max(0.0, 1.0 - f), 2.5), uRim) * fl + vec3(1.0, 0.9, 0.88) * pow(f, 9.0) * 1.15 * uCore;
               gl_FragColor = vec4(c * uK, 1.0); }`,
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })));
         m.renderOrder = 7; m.visible = false; m.u = u; root.add(m); return m;
@@ -422,7 +422,7 @@
         // the beam's own red (its edge 1.0, 0.08, 0.1; its hot core toward white), a smooth surface: a deep red body, a
         // bright rim where it curves away, a soft ripple running up it; seen from inside it is a deep red tint, not a wash
         fragmentShader: `uniform float uK, uT; varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy;
-          void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 2.0);
+          void main(){ float fr = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.0);
             float rip = 0.5 + 0.5 * sin(vWy * 1.4 - uT * 7.0);
             vec3 c;
             if (gl_FrontFacing) c = vec3(0.22, 0.015, 0.02) * (0.6 + 0.4 * rip) + vec3(1.0, 0.08, 0.1) * fr * 0.7 + vec3(1.0, 0.75, 0.72) * pow(fr, 6.0) * 0.4;
@@ -486,7 +486,7 @@
           float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
           void main(){ vec2 p = (vUv - 0.5) * 2.0; float r = length(p);
             float crack = smoothstep(0.06, 0.0, abs(n(p * 6.0 + vec2(atan(p.y, p.x) * 2.0, 0.0)) - 0.5)) * smoothstep(1.0, 0.2, r);
-            float rim = exp(-pow((r - 0.55) * 7.0, 2.0));
+            float rim = exp(-pow(abs((r - 0.55) * 7.0), 2.0));
             vec3 c = vec3(1.0, 0.2, 0.08) * (crack * 1.4 + rim * 0.6) * (0.75 + 0.25 * sin(uT * 3.0 + r * 9.0));
             gl_FragColor = vec4(c * uK * smoothstep(1.0, 0.85, r), 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
@@ -495,7 +495,7 @@
       const bpool = new THREE.Mesh(mk(new THREE.PlaneGeometry(1, 1)), mk(new THREE.ShaderMaterial({ uniforms: poolU,
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform float uK, uT; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0;
-          float a = exp(-r * r * 9.0) * 1.1 + smoothstep(1.0, 0.55, r) * 0.28 + exp(-pow((r - 0.62 - 0.03 * sin(uT * 7.0)) * 16.0, 2.0)) * 0.55;
+          float a = exp(-r * r * 9.0) * 1.1 + smoothstep(1.0, 0.55, r) * 0.28 + exp(-pow(abs((r - 0.62 - 0.03 * sin(uT * 7.0)) * 16.0), 2.0)) * 0.55;
           vec3 c = mix(vec3(1.0, 0.1, 0.08), vec3(1.0, 0.55, 0.4), exp(-r * r * 16.0));
           gl_FragColor = vec4(c * a * uK * smoothstep(1.0, 0.9, r), 1.0); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));

@@ -373,6 +373,7 @@ window.SuperScene = (() => {
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6 * LOOK.bloomK, LOOK.bloomRadius, LOOK.bloomThreshold);
+    { const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);'); hp.needsUpdate = true; }   // one NaN pixel would blur into a black screen (Satellite v5/v6 frames)
     // a NaN or an overflowed (Inf) pixel in the half-float scene would spread through the bloom's blur and black out the
     // whole frame (seen as single black frames in the Compiler's break-up, 1 Dec 2026): the bloom reads finite light only
     { const m = bloom.materialHighPassFilter;

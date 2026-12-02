@@ -646,7 +646,9 @@
     function playCine(r) {
       arena.scene.pause(false);
       const sc = arena.scene, C = Combat.Specials.cine();
-      const ctx = Object.assign({}, sc.cineCtx ? sc.cineCtx() : {}, { mode: 'superboss', spell: r.spell.id, hits: r.hits,
+      // the stream's side column (camera, hype train, chat) steps away with the rest of the HUD while it plays
+      const side = [...document.querySelectorAll('#app .sb-side, .sb-side')].filter(e => e.offsetParent);
+      const ctx = Object.assign({}, sc.cineCtx ? sc.cineCtx() : {}, { mode: 'superboss', spell: r.spell.id, hits: r.hits, hudExtra: side,
         fallback: id => { if (sc.fx) sc.fx(id, r); } });
       return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (selHeld) arena.scene.pause(true); return x; });
     }
