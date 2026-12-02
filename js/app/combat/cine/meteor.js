@@ -769,11 +769,11 @@
         if (bg) {
           const look = k(t, 6.8, 7.5), pin = t >= LAND && t < DET ? 1 : 0, blown = t >= DET ? 1 : 0;
           const list = [];
-          if (look > 0 && t < LAND) list.push(['cineBrace', 0.55 * look]);
-          if (pin) list.push(['cineBrace', 0.55 + 0.45 * Math.min(1, k(t, LAND, LAND + 0.2)) * (0.93 + 0.07 * Math.sin(S2 * 10))]);
+          // Gid 2 Dec: idle while the strike lines up, then its usual hit reel once the beam lands (no brace here)
+          if (pin) list.push(['reel', Math.min(1, k(t, LAND, LAND + 0.15)) * (0.85 + 0.15 * Math.sin(S2 * 2 * Math.PI * 2.5))]);
           if (blown) list.push(['reel', (1 - 0.4 * k(t, 12, 15))]);
           if (list.length && boss.pose) boss.pose(list);
-          if (bones && bones.head && t < LAND) bones.head.rotation.x -= 0.55 * look;
+
           bg.position.copy(bossP);
           if (!measured) { measured = true; const bb = new THREE.Box3().setFromObject(bg), bc = bb.getCenter(new V());
             if (!bb.isEmpty() && isFinite(bc.x)) { IMPACT.set(bc.x, 0, bc.z); CLOUD.copy(IMPACT); HIT.set(bc.x, bb.max.y * 0.86, bc.z); cloud.position.copy(CLOUD); crater.position.copy(IMPACT).setY(0.06); floorU.uGP.value.set(bc.x, bc.z); } }
