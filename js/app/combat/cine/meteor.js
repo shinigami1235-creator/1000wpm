@@ -184,30 +184,33 @@
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat hb = uHK * smoothstep(uFront + 0.8, uFront - 0.8, vBz); totalEmissiveRadiance += mix(vec3(0.55, 0.05, 0.02), vec3(1.0, 0.35, 0.1), hb) * hb * 1.1;');
       };
       const add = (geo, mat, x, y, z, parent = sat) => { const m = new THREE.Mesh(mk(geo), mat); m.position.set(x, y, z); parent.add(m); return m; };
-      // the hull: an eight-sided drum in armour plates, a domed back, a collar where the barrel starts
-      add(new THREE.CylinderGeometry(1.6, 1.72, 4.2, 16).rotateX(Math.PI / 2), armour, 0, 0, -0.6);
+      // the hull, code-built: the stand-in until Gid's Meshy satellite (assets/cine/satellite.glb) has loaded and replaces
+      // it. The collar where the barrel starts stays with the barrel
+      const hull = new THREE.Group(); sat.add(hull);
+      const addH = (geo, mat, x, y, z) => add(geo, mat, x, y, z, hull);
+      addH(new THREE.CylinderGeometry(1.6, 1.72, 4.2, 16).rotateX(Math.PI / 2), armour, 0, 0, -0.6);
       for (let i = 0; i < 8; i++) {
-        const ang = i / 8 * Math.PI * 2 + 0.2, m = add(new THREE.BoxGeometry(0.34, 0.14, 3.0 - (i % 3) * 0.5), i % 2 ? dark : trim, Math.cos(ang) * 1.74, Math.sin(ang) * 1.74, -0.6 + (i % 3) * 0.2);
+        const ang = i / 8 * Math.PI * 2 + 0.2, m = addH(new THREE.BoxGeometry(0.34, 0.14, 3.0 - (i % 3) * 0.5), i % 2 ? dark : trim, Math.cos(ang) * 1.74, Math.sin(ang) * 1.74, -0.6 + (i % 3) * 0.2);
         m.rotation.z = ang + Math.PI / 2;
       }
-      add(new THREE.SphereGeometry(1.66, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), dark, 0, 0, -2.7);
+      addH(new THREE.SphereGeometry(1.66, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), dark, 0, 0, -2.7);
       add(new THREE.CylinderGeometry(1.15, 1.6, 0.9, 8).rotateX(Math.PI / 2), stripes, 0, 0, 1.8);
-      add(new THREE.CylinderGeometry(1.74, 1.74, 0.3, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), red, 0, 0, -2.2);
+      addH(new THREE.CylinderGeometry(1.74, 1.74, 0.3, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), red, 0, 0, -2.2);
       // greebles: boxes, pipes and vents scattered over the plates (seeded, the same every time)
       let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       for (let i = 0; i < 30; i++) {
         const ang = rnd() * Math.PI * 2, z = -2.4 + rnd() * 3.8, w = 0.15 + rnd() * 0.35, h = 0.1 + rnd() * 0.25, l = 0.2 + rnd() * 0.9;
-        const m = add(i % 4 === 0 ? new THREE.CylinderGeometry(0.07, 0.07, l * 2, 6).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, l), i % 3 ? dark : trim, Math.cos(ang) * 1.84, Math.sin(ang) * 1.84, z);
+        const m = addH(i % 4 === 0 ? new THREE.CylinderGeometry(0.07, 0.07, l * 2, 6).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, l), i % 3 ? dark : trim, Math.cos(ang) * 1.84, Math.sin(ang) * 1.84, z);
         m.rotation.z = ang + Math.PI / 2;
       }
       // running lights, a sensor dish
-      for (const [x, y, z, c] of [[0, 1.95, -1.6, '#ff3040'], [0, -1.95, -1.6, '#ff3040'], [1.95, 0, 0.6, '#3ec8ff'], [-1.95, 0, 0.6, '#3ec8ff']]) add(new THREE.SphereGeometry(0.09, 8, 6), mk(new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), fog: false })), x, y, z);
-      add(new THREE.ConeGeometry(0.75, 0.45, 18, 1, true), trim, 0, 2.15, -1.4);
+      for (const [x, y, z, c] of [[0, 1.95, -1.6, '#ff3040'], [0, -1.95, -1.6, '#ff3040'], [1.95, 0, 0.6, '#3ec8ff'], [-1.95, 0, 0.6, '#3ec8ff']]) addH(new THREE.SphereGeometry(0.09, 8, 6), mk(new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), fog: false })), x, y, z);
+      addH(new THREE.ConeGeometry(0.75, 0.45, 18, 1, true), trim, 0, 2.15, -1.4);
       // two solar wings on trusses
       for (const sx of [-1, 1]) {
-        add(new THREE.BoxGeometry(2.4, 0.16, 0.16), trim, sx * 2.9, 0, -0.6);
-        add(new THREE.BoxGeometry(0.12, 0.12, 2.2), dark, sx * 4.0, 0, -0.6);
-        for (const zz of [-1, 1]) add(new THREE.BoxGeometry(3.4, 0.07, 1.7), panelMat, sx * (5.8 + 3.55 * (zz > 0 ? 1 : 0)), 0, -0.6);
+        addH(new THREE.BoxGeometry(2.4, 0.16, 0.16), trim, sx * 2.9, 0, -0.6);
+        addH(new THREE.BoxGeometry(0.12, 0.12, 2.2), dark, sx * 4.0, 0, -0.6);
+        for (const zz of [-1, 1]) addH(new THREE.BoxGeometry(3.4, 0.07, 1.7), panelMat, sx * (5.8 + 3.55 * (zz > 0 ? 1 : 0)), 0, -0.6);
       }
       // the barrel: segmented, with a heavy collar every ring
       add(new THREE.CylinderGeometry(0.5, 0.62, 9.6, 16).rotateX(Math.PI / 2), barrelMat, 0, 0, 6.6);
@@ -238,6 +241,43 @@
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
       orb.visible = false; orb.renderOrder = 8; root.add(orb);
       [armour, dark, trim, gold, red, stripes, panelMat, barrelMat, muzzleMat].forEach(addRim);
+      // Gid's Meshy satellite (2 Dec 2026) in place of the code hull. It comes untextured, so it's painted here from its own
+      // shape: the hull plates (the same painted texture, mapped from whichever side a face looks), gold foil under the
+      // body, and the two long wings as blue solar cells in a silver frame. Turned so the wings run out to the sides, the
+      // body's nose meets the barrel's collar, and its antenna hangs below as a sensor mast. Its own units: a 1.9 long
+      // model with the body inside |z| < 0.27 and the wings at y 0.09 to 0.17 beyond that
+      const satU = { uHull: { value: hullTex } };
+      const satMat = mk(new THREE.MeshStandardMaterial({ normalMap: metalN, normalScale: new THREE.Vector2(0.4, 0.4), metalness: 0.7, roughness: 0.55, emissive: '#000000' }));
+      satMat.onBeforeCompile = sh => {
+        sh.uniforms.uHull = satU.uHull;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; varying vec3 vLn;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position; vLn = normal;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uHull; varying vec3 vLp; varying vec3 vLn;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 an = abs(vLn);
+            float wingK = step(0.27, abs(vLp.z)) * step(0.085, vLp.y) * step(vLp.y, 0.172);
+            vec2 huv = an.x > an.y && an.x > an.z ? vLp.zy : (an.y > an.z ? vLp.xz : vLp.xy);
+            vec3 hullC = texture2D(uHull, huv * vec2(1.6, 3.2) + 0.5).rgb;
+            float foilK = (1.0 - wingK) * smoothstep(0.06, -0.02, vLp.y) * step(abs(vLp.z), 0.27) * step(-0.12, vLp.y);
+            vec3 foil = vec3(0.86, 0.6, 0.22) * (0.75 + 0.25 * sin(vLp.x * 90.0 + vLp.z * 60.0));
+            vec2 cg = abs(fract(vec2(vLp.x * 52.0, vLp.z * 52.0)) - 0.5);
+            float cell = 1.0 - smoothstep(0.40, 0.46, max(cg.x, cg.y));
+            float frameK = max(step(0.155, abs(vLp.x - 0.008)), step(0.935, abs(vLp.z)));
+            vec3 wingC = mix(mix(vec3(0.42, 0.5, 0.62), vec3(0.03, 0.08, 0.2), cell), vec3(0.72, 0.75, 0.8), frameK);
+            diffuseColor.rgb = mix(mix(hullC, foil, foilK), wingC, wingK);`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.32, foilK), mix(0.4, 0.3, frameK), wingK);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(mix(metalnessFactor, 0.9, foilK), mix(0.15, 0.85, frameK), wingK);')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.2, 0.42, 0.9) * 0.3 * cell * (1.0 - frameK) * wingK + vec3(0.043, 0.063, 0.086) * (1.0 - wingK) * (1.0 - foilK);');
+      };
+      addRim(satMat, 'meshy');
+      Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
+        .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((window.BREACH_BASE || '') + 'assets/cine/satellite.glb'))
+        .then(g => {
+          if (!sat.parent) return;   // the cutscene already ended
+          const m = g.scene; m.traverse(o => { if (o.isMesh) { mk(o.geometry); if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = satMat; } });
+          const S7 = 7; m.scale.setScalar(S7); m.rotation.y = Math.PI / 2; m.position.set(0, -0.18 * S7, 2.0 - 0.39 * S7);
+          sat.add(m); hull.visible = false;
+        }).catch(() => {});   // the code hull stays if it can't load
       // the satellite sits high above the raid's point, a little to one side so the beam comes down at a slant
       const SIDE_S = new V().crossVectors(HOT_DIR, UP).normalize(), TZ = new V().crossVectors(SIDE_S, HOT_DIR).normalize();
       const P_HOT = new V().copy(GLOBE).addScaledVector(HOT_DIR, RG);
