@@ -157,7 +157,9 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
     drawCloth();
     // the wheel stands behind the cape, facing the same way he does
     wheel.position.copy(f.chest).addScaledVector(f.back, bossH * 0.2).addScaledVector(f.up, bossH * 0.06);
-    wheel.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(f.right.clone().negate(), f.up, f.back.clone().negate()));
+    // the wheel stands upright behind him whatever his torso does (bent over, it would lie flat on his back)
+    { const wz = f.back.clone().setY(0).normalize().negate(), wy = new T.Vector3(0, 1, 0), wx = new T.Vector3().crossVectors(wy, wz);
+      wheel.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(wx, wy, wz)); }
     outerHome.rotation.z = t * 0.22; innerHome.rotation.z = -t * 0.35;
     wheel.updateMatrixWorld(true);
     const atk = !!q.get('atk'), cyc = t % 5;

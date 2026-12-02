@@ -297,7 +297,7 @@ gl.load('firewall-slim.glb', async g => {
       const { setupPhase3 } = await import('./phase3.js');
       const p3 = await setupPhase3({ T, scene, boss, bossH, bots, q, loader: new GLTFLoader(), swordMat: makeSwordMat });
       const base = window.__sbUpdate; window.__sbUpdate = t => { base(t); p3.update(t, window.__curAnim || q.get('anim')); };
-      if (q.get('tx')) { const { setupTx } = await import('./tx23.js'); setupTx({ T, boss, bossH, mixer, anims: g.animations, cam, comp, p3, sbU: window.__sbU, makeSwordMat }); }
+      if (q.get('tx')) { const { setupTx } = await import('./tx23.js'); setupTx({ T, scene, boss, bossH, mixer, anims: g.animations, cam, comp, p3, sbU: window.__sbU, makeSwordMat }); }
     }
     window.__sbUpdate(0);
   }
