@@ -41,6 +41,7 @@
           <div class="sb-buffs" data-a="buffs"></div>
         </div>
         <div class="sb-type" data-a="type">
+          <div class="sb-clash" data-a="clash" hidden><span class="sb-clash-a">Art</span><div class="sb-clash-bar"><i data-a="clashfill"></i><b data-a="clashmark"></b></div><span class="sb-clash-b" data-a="clashboss"></span><div class="sb-clash-t"><i data-a="clasht"></i></div></div>
           <div class="sb-attacks" data-a="attacks"></div>
           <div class="sb-finish" data-a="finish" hidden></div>
           <div class="sb-line" data-a="line"></div>
@@ -279,6 +280,18 @@
         const e = chips.get(x.id);
         if (e && x.total) e.querySelector('.sb-tbar > i').style.width = (100 * left(x) / x.total).toFixed(1) + '%';
       }
+      // Sovereign Protocol's Clash (2 Dec 2026): the push over the word line, Art's side on the left, the boss's on the right
+      const cl = s.b && s.b.clash, cbox = a('clash');
+      if (cbox) {
+        cbox.hidden = !cl;
+        if (cl) {
+          const k = Math.max(0, Math.min(1, (cl.pos + 1) / 2));
+          a('clashfill').style.width = (k * 100).toFixed(1) + '%'; a('clashmark').style.left = (k * 100).toFixed(1) + '%';
+          a('clasht').style.width = (cl.live ? 100 * cl.left / cl.total : 100).toFixed(1) + '%';
+          cbox.classList.toggle('live', !!cl.live); cbox.classList.toggle('winning', cl.pos > 0);
+          if (a('clashboss').textContent !== B.name) a('clashboss').textContent = B.name;
+        }
+      }
       if (s.finish) { const b = root.querySelector('[data-a="ftbar"]'); if (b) b.style.width = (100 * left(s.finish) / s.finish.total).toFixed(1) + '%'; }
       if (B.id === 'compiler') {
         const r = scene.screenRect(), box = a('code'), H = root.clientHeight || 1;
@@ -294,7 +307,10 @@
 
     // ---------- events: ticker, popups, alerts, banners ----------
     function event(n, d) {
-      if (wfx && n === 'windup' && FX_MOVE[d.kind]) wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
+      // a boss move brings its word effect: named on the windup itself (Sovereign Protocol's Sliced and Knocked out, only his),
+      // or the old table for the first three bosses
+      if (wfx && n === 'windup' && d && d.fx) wfx.burst(d.fx, d.fxN || 2, lineBase, { cut: d.cut });
+      else if (wfx && n === 'windup' && FX_MOVE[d.kind] && boss !== 'sovereign') wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
       scene.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two

@@ -1,0 +1,724 @@
+// Sovereign Protocol (sb-scene.js mounts it; Gid, 2 Dec 2026): an armoured knight from Meshy (assets/bosses/sovereign.glb,
+// rigged with 11 clips) with the Cyberblade of Aetherlight in his right hand (assets/bosses/cyberblade.glb) and a ring of
+// firewall panels. It is the first Superboss loaded from a model file: until the files arrive the model is empty and the
+// scene runs on as normal.
+//   phase 1   cyan seams and a cyan blade; eight panels in an arc behind him
+//   phase 2   red seams and a red blade; the panels fold into wings
+//   phase 3   gold armour with blue seams, a red cape (verlet cloth), the blade red on a gold hilt, and the panels re-made as a
+//             gold and red mandala wheel turning behind his back; blades come through magic circles that act as portals
+// Moves (sb-fight.js sovereign): slash (Attack: the sword overhead, then down), sweep (Skill_03: across), panel strike (three
+// panels at Art's bot), the charge before a special (Skill_01, the core blazing), the panel volley (panels or wheel segments
+// one by one), blade rain and the portal blades (blades through circles; dodged ones stick in the floor), and the Clash: he
+// leaps in with an overhead slash, Art's bot meets it with its own blade, and the contact point moves with the push.
+// The poses come from the clips by time (pose(name, t)), so a held wind-up holds exactly; two clips cross-fade over 0.25 s.
+window.SuperModels = window.SuperModels || {};
+SuperModels.sovereign = function (THREE, K, ctx) {
+  const V = THREE.Vector3, Q = THREE.Quaternion;
+  const { C, clamp, rnd } = K;
+  const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const easeOut = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const easeIn = x => Math.pow(clamp(x, 0, 1), 2.2);
+  const k01 = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const sfx = (n, a) => ctx.sfx(n, a);
+  const want = (n, x) => { if (ctx.want) ctx.want(n, x); };
+  const group = new THREE.Group(), props = new THREE.Group();
+  const H = 15, HOME = new V(0, 0, -6);
+  const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), q1 = new Q();
+  const CYAN = new THREE.Color('#3dfcff'), CYAN_W = new THREE.Color('#c8ffff'), RED = new THREE.Color('#ff3a4a'), RED_W = new THREE.Color('#ffd0d0');
+  const GOLD = new THREE.Color('#ffc15a'), BLUE = new THREE.Color('#4a8cff');
+  let ready = false, boss = null, mixer = null, clips = {}, acts = {}, skin = null, bones = {}, tNow = 0;
+  let phaseN = 1, look = 1, dead = false, deadT = 0, finishing = false, lastS = null;
+
+  // ---------- the stage: a sigil under him and a wall of firewall gates behind ----------
+  const sigilM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color('#3dfcff') }, uT: { value: 0 }, uK: { value: 0.55 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uC; uniform float uT, uK; varying vec2 vU;
+      float ring(float r, float c, float w){ return 1.0 - smoothstep(w * 0.5, w, abs(r - c)); }
+      void main(){ float r = length(vU), a = atan(vU.y, vU.x);
+        float l = ring(r, 0.97, 0.012) + ring(r, 0.74, 0.01) * 0.8 + ring(r, 0.5, 0.008) * 0.6;
+        float ticks = ring(r, 0.86, 0.05) * step(0.75, fract((a + uT * 0.08) * 36.0 / 6.2832));
+        float spokes = (1.0 - smoothstep(0.004, 0.01, abs(fract(a * 8.0 / 6.2832 + 0.5) - 0.5) * r)) * step(0.5, r) * step(r, 0.74) * 0.35;
+        gl_FragColor = vec4(uC * (l + ticks * 0.6 + spokes) * uK * step(r, 1.0), 1.0); }` }));
+  const sigil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sigilM);
+  K.own(sigil.geometry); sigil.rotation.x = -Math.PI / 2; sigil.scale.setScalar(18); sigil.position.set(HOME.x, 0.04, HOME.z); props.add(sigil);
+  const gateM = K.armor({ color: '#10161b', seam: '#3dfcff', seamK: 0.9, rim: '#3dfcff', rimK: 0.4, metal: 0.8, rough: 0.4, scale: 1.2, density: 0.45 });
+  {
+    const parts = [];
+    for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.2, r = 30, h = 10 + (i % 3) * 4; parts.push([K.geo.cbox(3.2, h, 0.6, 0.15), [Math.sin(a) * r, h / 2, HOME.z - Math.cos(a) * r * 0.75], [0, -a, 0]]); }
+    props.add(new THREE.Mesh(K.geo.merge(parts), gateM));
+  }
+
+  // ---------- materials made once the model is in ----------
+  // the boss's seams and phase looks (from the test arena, tools/modeltest/firewall.html): uTint is the seam colour once
+  // recoloured, uGold the phase 3 gold, uRedK and uGoldK the cutscenes' floods out from the chest, uSeamK a dimmer
+  const U = { uT: { value: 0 }, uTint: { value: new THREE.Color('#ffffff') }, uTint2: { value: RED.clone() }, uGold: { value: 0 }, uGoldK: { value: 1 },
+    uRedK: { value: 1 }, uSeamK: { value: 1 }, uChestY: { value: H * 0.62 }, uSpan: { value: H }, uHit: { value: 0 } };
+  function bossShader(mat) {
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSy = transformed.y; vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy; uniform float uT, uGold, uGoldK, uRedK, uSeamK, uChestY, uSpan, uHit; uniform vec3 uTint, uTint2;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float gD = abs(vWy - uChestY) / uSpan, gW = uGold * clamp(uGoldK * 1.8 - gD, 0.0, 1.0);
+          float gFront = uGold * step(0.001, uGoldK) * step(uGoldK, 0.999) * (1.0 - smoothstep(0.0, 0.12, abs(uGoldK * 1.8 - gD - 0.06)));
+          float gLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), gM = gW * smoothstep(0.012, 0.04, gLum);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.025, 0.03, 0.045), vec3(0.85, 0.55, 0.16) * (0.42 + 1.4 * gLum), gM), gW);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.55, 0.28, gM), gW);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, mix(0.6, 1.0, gM), gW);')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float ph = fract(vSy * 0.9 - uT / 1.6);
+          float band = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.12, 0.34, ph));
+          vec3 tintC = uGold > 0.5 ? mix(mix(uTint2, vec3(1.0, 0.62, 0.18), step(0.001, uGoldK) * clamp((uGoldK * 1.8 - gD + 0.12) * 8.0, 0.0, 1.0)), uTint, clamp(gW * 1.5, 0.0, 1.0)) : uTint;
+          float seamL = dot(totalEmissiveRadiance, vec3(0.2, 0.5, 0.3));
+          vec3 seamC = (uGold > 0.5 || tintC.g < 0.5) ? tintC * seamL * 1.6 : totalEmissiveRadiance;
+          float rW = clamp(uRedK * 1.8 - gD, 0.0, 1.0);
+          if (uGold < 0.5) seamC = mix(totalEmissiveRadiance * uSeamK, seamC, rW);
+          float rFront = (1.0 - uGold) * step(0.001, uRedK) * step(uRedK, 0.999) * (1.0 - smoothstep(0.0, 0.1, abs(uRedK * 1.8 - gD - 0.05)));
+          totalEmissiveRadiance = seamC * (0.85 + 1.2 * band) + vec3(1.0, 0.3, 0.22) * rFront * seamL * 2.2;
+          totalEmissiveRadiance += vec3(1.0, 0.72, 0.3) * gFront * (seamL * 2.2 + 0.05);
+          totalEmissiveRadiance += vec3(1.0, 0.55, 0.5) * uHit * 0.35 * (0.3 + seamL);`);
+    };
+    mat.needsUpdate = true;
+  }
+  // the Cyberblade's glow, painted from the mesh's own axis: cyan, red, or red with a gold hilt and blue trim
+  function swordMat(red, gold) {
+    const m = K.own(new THREE.MeshStandardMaterial({ color: '#141c22', roughness: 0.35, metalness: 0.75 }));
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; const float uRed = ' + (red ? '1.0' : '0.0') + '; const float uGoldH = ' + (gold ? '1.0' : '0.0') + ';').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float y = vLp.y, x = abs(vLp.x);
+        float hw = y < 0.72 ? mix(0.095, 0.078, clamp(y / 0.72, 0.0, 1.0)) : mix(0.078, 0.0, clamp((y - 0.72) / 0.23, 0.0, 1.0));
+        float blade = step(-0.12, y);
+        float seg = smoothstep(0.057, 0.062, abs(fract((y + 0.05) / 0.13) - 0.5) * 0.13);
+        float core = 1.0 - smoothstep(0.01, 0.018, x);
+        float edge = smoothstep(hw - 0.022, hw - 0.008, x);
+        float trim = (1.0 - smoothstep(0.004, 0.01, abs(y + 0.41))) * step(0.12, x);
+        vec3 cyan = vec3(0.24, 0.99, 1.0), white = vec3(0.78, 1.0, 1.0);
+        if (uRed > 0.5) { cyan = vec3(1.0, 0.23, 0.29); white = vec3(1.0, 0.82, 0.82); }
+        vec3 trimC = uGoldH > 0.5 ? vec3(0.29, 0.55, 1.0) : cyan;
+        totalEmissiveRadiance += blade * (cyan * (0.08 + 0.45 * edge) + white * max(core, seg) * 0.75) + trimC * trim * 0.8;
+        if (uGoldH > 0.5) totalEmissiveRadiance += (1.0 - blade) * vec3(0.29, 0.55, 1.0) * 0.35 * (1.0 - smoothstep(0.006, 0.012, abs(fract(y * 14.0) - 0.5) * 0.07));`)
+        .replace('#include <map_fragment>', '#include <map_fragment>\nif (uGoldH > 0.5 && vLp.y < -0.12) diffuseColor.rgb = vec3(1.0, 0.72, 0.3);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (uGoldH > 0.5 && vLp.y < -0.12) roughnessFactor = 0.25;');
+    };
+    return m;
+  }
+  const SWORD = [swordMat(false, false), swordMat(true, false), swordMat(true, true)];
+  const looksOf = p => SWORD[clamp(p, 1, 3) - 1];
+
+  // ---------- panels (phases 1 and 2) ----------
+  const PCOL = { c: CYAN.clone(), w: CYAN_W.clone(), k: { value: 1 } };
+  const panelM = K.own(new THREE.MeshStandardMaterial({ color: '#0c1418', roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.6 }));
+  panelM.onBeforeCompile = sh => {
+    sh.uniforms.uC = { value: PCOL.c }; sh.uniforms.uW = { value: PCOL.w }; sh.uniforms.uK = PCOL.k;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvPu = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu; uniform vec3 uC; uniform vec3 uW; uniform float uK;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        vec2 gq = abs(fract(vPu * vec2(4.0, 6.0)) - 0.5); float grid = 1.0 - smoothstep(0.42, 0.47, max(gq.x, gq.y));
+        float edge = smoothstep(0.43, 0.49, max(abs(vPu.x - 0.5), abs(vPu.y - 0.5)));
+        totalEmissiveRadiance += uK * (uC * (0.03 + 0.32 * grid) + uW * edge * 0.75);`);
+  };
+  const NP = 8, panelGeo = K.own(new THREE.BoxGeometry(H * 0.085, H * 0.12, H * 0.005));
+  const panels = [];
+  for (let i = 0; i < NP; i++) { const m = new THREE.Mesh(panelGeo, panelM); m.frustumCulled = false; props.add(m); panels.push({ m, fly: null }); }
+  let wingK = 0;
+  const coreM = K.own(new THREE.MeshBasicMaterial({ color: CYAN_W.clone(), transparent: true, opacity: 0.9, toneMapped: false }));
+  const core = new THREE.Mesh(K.own(new THREE.SphereGeometry(H * 0.035, 20, 14)), coreM);
+  props.add(core);
+  const coreLight = new THREE.PointLight(CYAN.clone(), 0, H * 0.6); props.add(coreLight);
+
+  // ---------- phase 3: the cape, the wheel, the portals ----------
+  const p3 = { on: false };
+  {
+    const NX = 9, NY = 15, capeL = H * 0.62;
+    const capeGeo = K.own(new THREE.PlaneGeometry(1, 1, NX - 1, NY - 1));
+    const capeM = K.own(new THREE.MeshStandardMaterial({ color: '#8a0d18', roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide }));
+    capeM.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCu;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCu = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCu;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float tr = max(max(1.0 - smoothstep(0.03, 0.045, vCu.x), smoothstep(0.955, 0.97, vCu.x)), 1.0 - smoothstep(0.025, 0.04, vCu.y));
+          float tr2 = (1.0 - smoothstep(0.004, 0.008, abs(vCu.y - 0.075))) * step(0.06, vCu.x) * step(vCu.x, 0.94);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.62, 0.2), max(tr, tr2));`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.3, max(tr, tr2));')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, max(tr, tr2));');
+    };
+    const cape = new THREE.Mesh(capeGeo, capeM); cape.frustumCulled = false; cape.visible = false; props.add(cape);
+    const N = NX * NY, pos = new Float32Array(N * 3), prev = new Float32Array(N * 3), cons = [], id = (x, y) => y * NX + x, restH = capeL / (NY - 1);
+    let restW = 0, lastPins = null, fresh = true;
+    Object.assign(p3, { NX, NY, N, cape, capeGeo, pos, prev, cons, id, restH, get restW() { return restW; }, set restW(v) { restW = v; }, get lastPins() { return lastPins; }, set lastPins(v) { lastPins = v; }, get fresh() { return fresh; }, set fresh(v) { fresh = v; } });
+    // the wheel
+    const RED2 = new THREE.Color('#ff2a3a'), edgeCol = GOLD.clone();
+    const wheelM = K.own(new THREE.MeshStandardMaterial({ color: '#1a0c08', roughness: 0.3, metalness: 0.9, transparent: true, opacity: 0.8 }));
+    wheelM.onBeforeCompile = sh => {
+      sh.uniforms.uC = { value: RED2 }; sh.uniforms.uW = { value: edgeCol };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvPu = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu; uniform vec3 uC; uniform vec3 uW;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          vec2 gq = abs(fract(vPu * vec2(3.0, 6.0)) - 0.5); float grid = 1.0 - smoothstep(0.42, 0.47, max(gq.x, gq.y));
+          float edge = smoothstep(0.42, 0.48, max(abs(vPu.x - 0.5), abs(vPu.y - 0.5)));
+          totalEmissiveRadiance += uC * (0.05 + 0.4 * grid) * (1.0 - edge) + uW * edge * 0.9;`);
+    };
+    const wheel = new THREE.Group(); wheel.visible = false; props.add(wheel);
+    const outerHome = new THREE.Group(), innerHome = new THREE.Group(); wheel.add(outerHome, innerHome);
+    const outer = [], inner = [];
+    const segGeoO = K.own(new THREE.BoxGeometry(H * 0.04, H * 0.085, H * 0.006)), segGeoI = K.own(new THREE.BoxGeometry(H * 0.03, H * 0.055, H * 0.006));
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(segGeoO, wheelM); m.frustumCulled = false; m.visible = false; const slot = new THREE.Object3D(); outerHome.add(slot); const a = i / 12 * Math.PI * 2; slot.position.set(Math.sin(a) * H * 0.29, Math.cos(a) * H * 0.29, 0); slot.rotation.z = -a; props.add(m); outer.push({ m, slot, fly: null }); }
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(segGeoI, wheelM); m.frustumCulled = false; m.visible = false; const slot = new THREE.Object3D(); innerHome.add(slot); const a = (i + 0.5) / 8 * Math.PI * 2; slot.position.set(Math.sin(a) * H * 0.175, Math.cos(a) * H * 0.175, 0); slot.rotation.z = -a; props.add(m); inner.push({ m, slot }); }
+    const lineM = K.own(new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+    for (const [r, th] of [[0.23, 0.002], [0.355, 0.0025], [0.12, 0.0018]]) wheel.add(new THREE.Mesh(K.own(new THREE.TorusGeometry(H * r, H * th, 6, 128)), lineM));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const s = new THREE.Mesh(K.own(new THREE.BoxGeometry(H * 0.0015, H * 0.11, H * 0.0015)), lineM); s.position.set(Math.sin(a) * H * 0.177, Math.cos(a) * H * 0.177, 0); s.rotation.z = -a; wheel.add(s); }
+    Object.assign(p3, { wheel, outerHome, innerHome, outer, inner, lineM });
+  }
+  // magic circles: one pool, each with a blade clone clipped at the circle's plane (filled in once the sword loads)
+  const circleM = () => K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uK: { value: 0 }, uT: { value: 0 }, uC: { value: GOLD.clone() }, uR: { value: RED.clone() } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK, uT; uniform vec3 uC, uR; varying vec2 vU;
+      float ring(float r, float c, float w){ return 1.0 - smoothstep(w * 0.5, w, abs(r - c)); }
+      void main(){ float r = length(vU), a = atan(vU.y, vU.x);
+        float l = ring(r, 0.95, 0.02) + ring(r, 0.8, 0.012) + ring(r, 0.42, 0.012);
+        float ticks = ring(r, 0.875, 0.06) * step(0.6, fract((a + uT * 0.6) * 24.0 / 6.2832));
+        float star = 0.0; for (int i = 0; i < 6; i++) { float th = float(i) * 1.0472 + uT * -0.4; vec2 d = vec2(cos(th), sin(th)); vec2 e = vec2(cos(th + 2.0944), sin(th + 2.0944)) * 0.8 - d * 0.8; vec2 p = vU - d * 0.8; float h = clamp(dot(p, e) / dot(e, e), 0.0, 1.0); star += 1.0 - smoothstep(0.006, 0.014, length(p - e * h)); }
+        float core = (1.0 - smoothstep(0.0, 0.25, r)) * 0.6 + (1.0 - smoothstep(0.55, 0.8, r)) * (0.18 + 0.14 * sin(a * 3.0 + r * 10.0 - uT * 4.0));
+        gl_FragColor = vec4((uC * (l + ticks * 0.8 + star * 0.7) + uR * core) * uK * step(r, 1.0), 1.0); }` }));
+  const circleGeo = K.own(new THREE.PlaneGeometry(H * 0.3, H * 0.3));
+  const portals = [];   // { c, wg, gate, mat, st, job }
+  const shots = [];     // live portal blades: { p, i, t0, fire, res, from, dir, rain, lodge }
+  const lodged = [];    // blades stuck in the floor (blade rain), cleared after the Clash
+
+  // ---------- loading ----------
+  let swordScene = null, sw = null, inner0 = null, hand = null, chest = null, palmIdx = [], handB = {};
+  const loaded = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
+    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => { const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); return Promise.all([L.loadAsync('assets/bosses/sovereign.glb'), L.loadAsync('assets/bosses/cyberblade.glb')]); })
+    .then(([g, s]) => setup(g, s))
+    .catch(e => console.warn('Sovereign Protocol: the model did not load', e));
+  function setup(g, s) {
+    boss = g.scene; group.add(boss);
+    let mat = null;
+    boss.traverse(o => { if (o.isMesh) { o.frustumCulled = false; mat = o.material; mat.side = THREE.FrontSide; } if (o.isSkinnedMesh) skin = o; if (o.isBone) { const m = o.name.match(/(Hips|Spine2|Spine1|Spine|Neck|Head|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftHand|RightHand|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg|LeftFoot|RightFoot)$/); if (m && !bones[m[1]]) bones[m[1]] = o; } });
+    hand = bones.RightHand; chest = bones.Spine2;
+    // a glow map from the cyan seams painted on the base colour
+    try {
+      const img = mat.map.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) { const R = p[i], G = p[i + 1], B = p[i + 2], on = G > 120 && B > 120 && R < 0.55 * Math.min(G, B) ? 1 : 0; p[i] = 61 * on; p[i + 1] = 252 * on; p[i + 2] = 255 * on; }
+      x.putImageData(d, 0, 0); const em = K.own(new THREE.CanvasTexture(c)); em.flipY = false; em.colorSpace = THREE.SRGBColorSpace;
+      mat.emissiveMap = em; mat.emissive = new THREE.Color('#ffffff'); mat.emissiveIntensity = 1.6;
+    } catch (e) { /* no glow map: the armour still lights */ }
+    bossShader(mat);
+    mixer = new THREE.AnimationMixer(boss);
+    for (const a of g.animations) { clips[a.name] = a; const act = mixer.clipAction(a); act.play(); act.setEffectiveWeight(0); acts[a.name] = act; }
+    // standing height H from the idle pose, feet on the floor
+    acts.Idle.setEffectiveWeight(1); acts.Idle.time = 0; mixer.update(0); boss.updateMatrixWorld(true);
+    const b0 = new THREE.Box3().setFromObject(boss, true), sc = H / (b0.max.y - b0.min.y);
+    boss.scale.setScalar(sc); boss.updateMatrixWorld(true);
+    const b1 = new THREE.Box3().setFromObject(boss, true); boss.position.y = -b1.min.y;
+    // the sword: the Meshy blade, held through the fist
+    sw = new THREE.Group(); props.add(sw);
+    swordScene = s.scene;
+    swordScene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = looksOf(1); o.frustumCulled = false; } });
+    inner0 = new THREE.Group(); const ks = 1.4 / 1.81; inner0.add(swordScene); inner0.scale.setScalar(ks); inner0.position.y = -0.03 + 0.68 * ks; sw.add(inner0);
+    sw.scale.setScalar(H * 0.34);
+    for (const n of ['Index1', 'Middle1', 'Ring1', 'Pinky1', 'Index2', 'Middle2', 'Ring2', 'Pinky2']) boss.traverse(o => { if (o.isBone && o.name.endsWith('RightHand' + n)) handB[n] = o; });
+    const palm = new Set(['RightHand', 'RightHandIndex1', 'RightHandMiddle1', 'RightHandRing1', 'RightHandPinky1'].map(n => skin.skeleton.bones.findIndex(b => b.name.endsWith(n))));
+    const si = skin.geometry.attributes.skinIndex, swt = skin.geometry.attributes.skinWeight;
+    for (let i = 0; i < si.count; i++) { let best = 0, bi = -1; for (let c = 0; c < 4; c++) { const w = swt.getComponent(i, c); if (w > best) { best = w; bi = si.getComponent(i, c); } } if (palm.has(bi)) palmIdx.push(i); }
+    // the portals' blades: clones in each phase's look, cut at their circle
+    if (ctx.clipping) ctx.clipping(true);
+    for (let i = 0; i < 6; i++) {
+      const c = new THREE.Mesh(circleGeo, circleM()); c.frustumCulled = false; c.visible = false; props.add(c);
+      const gate = new THREE.Plane(), m = swordMat(true, i % 2 === 0); m.clippingPlanes = [gate];
+      const w = swordScene.clone(true); w.traverse(o => { if (o.isMesh) { o.material = m; o.frustumCulled = false; } });
+      const wg = new THREE.Group(); wg.add(w); wg.visible = false; props.add(wg);
+      const st = new THREE.Mesh(K.own(new THREE.CylinderGeometry(0.02, 0.0, 1, 6, 1, true)), K.own(new THREE.MeshBasicMaterial({ color: '#ff3a4a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [gate] })));
+      st.frustumCulled = false; st.visible = false; props.add(st);
+      portals.push({ c, wg, gate, st, job: null });
+    }
+    ready = true;
+    setLook(phaseN, true);
+  }
+
+  // ---------- poses from the clips ----------
+  // track: { name, f(t) -> clip time } now and the one before it, cross-faded over 0.25 s
+  let track = { name: 'Idle', f: t => (t * 0.9) % 4, t0: 0 }, prevTrack = null;
+  function set(name, f, t, fade = 0.25) { prevTrack = track; prevTrack.until = t + fade; track = { name, f, t0: t, fade }; }
+  function pose(t) {
+    for (const n in acts) acts[n].setEffectiveWeight(0);
+    const w = prevTrack && t < prevTrack.until ? ease((t - track.t0) / track.fade) : 1;
+    const a = acts[track.name];
+    if (a) { a.time = clamp(track.f(t), 0, clips[track.name].duration - 1e-3); a.setEffectiveWeight(w); }
+    if (w < 1 && prevTrack && acts[prevTrack.name]) {
+      const b = acts[prevTrack.name];
+      if (b === a) a.setEffectiveWeight(1);
+      else { b.time = clamp(prevTrack.f(t), 0, clips[prevTrack.name].duration - 1e-3); b.setEffectiveWeight(1 - w); }
+    }
+    mixer.update(0);
+  }
+  const idle = t0 => set('Idle', t => ((t - t0) * 0.9) % 4, t0);
+  // a one-shot that runs from a to b over len seconds, then holds b (until something else plays)
+  const once = (name, a, b, len, t0, fn = ease) => set(name, t => a + (b - a) * fn((t - t0) / len), t0);
+  // then: back to idle after a delay
+  let backAt = 0;
+  const thenIdle = (t, after) => { backAt = t + after; };
+
+  // ---------- the sword in the hand ----------
+  const HAND_GRIP = { Skill_01: { p: [-0.0123, 0.1017, -0.0322], q: [0.016, 0.1266, 0.3953, 0.9097] } };
+  const tv = new V(), gp = new V(), mtx = new THREE.Matrix4();
+  function placeSword() {
+    if (!sw || !hand) return;
+    boss.updateMatrixWorld(true);
+    const Wb = (n, out) => handB[n].getWorldPosition(out);
+    const k1 = new V();
+    for (const n of ['Index1', 'Middle1', 'Ring1', 'Pinky1']) k1.add(Wb(n, v4));
+    k1.multiplyScalar(0.25);
+    gp.set(0, 0, 0);
+    for (const i of palmIdx) { skin.getVertexPosition(i, tv); tv.applyMatrix4(skin.matrixWorld); gp.add(tv); }
+    gp.multiplyScalar(1 / Math.max(1, palmIdx.length));
+    const hp = hand.getWorldPosition(v1), fing = k1.clone().sub(hp).normalize();
+    const y = Wb('Index1', v2).sub(Wb('Pinky1', v3)).normalize().clone();
+    const x = fing.clone().sub(y.clone().multiplyScalar(fing.dot(y))).normalize(), z = new V().crossVectors(x, y);
+    sw.quaternion.setFromRotationMatrix(mtx.makeBasis(x, y, z));
+    sw.position.copy(gp).addScaledVector(y, 0.03 * H * 0.34).addScaledVector(y, -0.041 * H);
+    // the Clash: the blade pressed down from his raised hands onto the contact point, whatever the clip's own angle
+    if (clashAim) { const d = v2.copy(clashAim).sub(gp).normalize(), side = v3.crossVectors(d, v4.set(0, 1, 0)).normalize(); const zz = v4.crossVectors(side, d); sw.quaternion.setFromRotationMatrix(mtx.makeBasis(side, d, zz)); sw.position.copy(gp).addScaledVector(d, -0.041 * H + 0.03 * H * 0.34); sw.updateMatrixWorld(true); return; }
+    const hg = HAND_GRIP[track.name];
+    if (hg && (!prevTrack || tNow >= prevTrack.until)) {
+      hand.updateMatrixWorld(true);
+      mtx.compose(v1.set(...hg.p), q1.set(...hg.q), v2.set(1, 1, 1));
+      mtx.premultiply(hand.matrixWorld).decompose(sw.position, sw.quaternion, v3);
+    }
+    sw.updateMatrixWorld(true);
+  }
+  let clashAim = null;   // the Clash's contact point while the blades are locked
+  const bladeAt = (u, out) => (inner0 ? inner0.children[0].localToWorld(out.set(0, -0.68 + u * 1.63, 0)) : out.set(HOME.x, H * 0.8, HOME.z));
+
+  // ---------- the phase looks ----------
+  function setLook(p, now) {
+    look = p;
+    U.uTint.value.set(p === 2 ? '#ff3a4a' : p === 3 ? '#3d7bff' : '#ffffff');
+    U.uGold.value = p === 3 ? 1 : 0; U.uGoldK.value = 1; U.uRedK.value = 1; U.uSeamK.value = 1;
+    PCOL.c.copy(p >= 2 ? RED : CYAN); PCOL.w.copy(p >= 2 ? RED_W : CYAN_W);
+    coreM.color.copy(p === 3 ? GOLD : p === 2 ? RED_W : CYAN_W); coreLight.color.copy(p === 3 ? GOLD : p === 2 ? RED : CYAN);
+    sigilM.uniforms.uC.value.copy(p === 3 ? GOLD : p === 2 ? RED : CYAN);
+    if (swordScene) swordScene.traverse(o => { if (o.isMesh) o.material = looksOf(p); });
+    p3.on = p >= 3;
+    panels.forEach(o => { o.m.visible = !p3.on; });
+    p3.cape.visible = p3.wheel.visible = p3.on;
+    p3.outer.forEach(o => { o.m.visible = p3.on; }); p3.inner.forEach(o => { o.m.visible = p3.on; });
+    if (p3.on) p3.fresh = true;
+    if (now) wingK = p >= 2 ? 1 : 0;
+  }
+
+  // ---------- the body frame for the cape and the wheel ----------
+  const fr = { ls: new V(), rs: new V(), neck: new V(), chest: new V(), up: new V(), back: new V(), right: new V(), sw: 1 };
+  function frame() {
+    bones.LeftArm.getWorldPosition(fr.ls); bones.RightArm.getWorldPosition(fr.rs); bones.Neck.getWorldPosition(fr.neck); bones.Spine2.getWorldPosition(fr.chest);
+    bones.Spine1.getWorldPosition(v1);
+    fr.right.copy(fr.rs).sub(fr.ls); fr.sw = fr.right.length(); fr.right.normalize();
+    fr.up.copy(fr.neck).sub(v1).normalize();
+    fr.back.crossVectors(fr.right, fr.up).normalize();
+    return fr;
+  }
+  // ---------- the cape (verlet cloth pinned across the shoulders, kept off the body and legs) ----------
+  const va = new V(), vb = new V(), vc = new V(), seg = new V();
+  function pins(f) {
+    const out = [];
+    for (let x = 0; x < p3.NX; x++) { const u = x / (p3.NX - 1) - 0.5; out.push(f.ls.clone().lerp(f.rs, 0.5).addScaledVector(f.right, u * f.sw * 1.25).addScaledVector(f.back, H * (0.1 + 0.03 * (1 - 4 * u * u))).addScaledVector(f.up, H * 0.01)); }
+    return out;
+  }
+  function colliders() {
+    const c = [], cap = (a, b, r) => c.push([bones[a].getWorldPosition(new V()), bones[b].getWorldPosition(new V()), r * H]);
+    cap('Hips', 'Spine2', 0.085); cap('LeftUpLeg', 'LeftLeg', 0.075); cap('RightUpLeg', 'RightLeg', 0.075); cap('LeftLeg', 'LeftFoot', 0.06); cap('RightLeg', 'RightFoot', 0.06);
+    return c;
+  }
+  function resetCloth(f) {
+    const P = pins(f), { NX, NY, id, pos, prev, cons, restH } = p3;
+    p3.restW = P[0].distanceTo(P[NX - 1]) / (NX - 1);
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const p = P[x].clone().addScaledVector(f.back, y * restH * 0.25).addScaledVector(f.up, -y * restH * 0.95); p.toArray(pos, id(x, y) * 3); p.toArray(prev, id(x, y) * 3); }
+    cons.length = 0;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      if (x < NX - 1) cons.push([id(x, y), id(x + 1, y), p3.restW]);
+      if (y < NY - 1) cons.push([id(x, y), id(x, y + 1), restH]);
+      if (x < NX - 1 && y < NY - 1) { const d = Math.hypot(p3.restW, restH); cons.push([id(x, y), id(x + 1, y + 1), d], [id(x + 1, y), id(x, y + 1), d]); }
+      if (y < NY - 2) cons.push([id(x, y), id(x, y + 2), restH * 2]);
+    }
+    p3.lastPins = null;
+  }
+  function stepCloth(dt, t, P, cols, back, gust) {
+    const { NX, N, id, pos, prev, cons } = p3;
+    const g = -2.4 * H * dt * dt, wind = H * (0.12 + 3.2 * gust) * dt * dt;
+    for (let i = NX; i < N; i++) { const k = i * 3, y = Math.floor(i / NX);
+      const w = wind * (0.6 + 0.4 * Math.sin(t * 2.3 + y * 0.5 + (i % NX) * 0.7)) * (y / p3.NY);
+      let vx = (pos[k] - prev[k]) * 0.985, vy = (pos[k + 1] - prev[k + 1]) * 0.985, vz = (pos[k + 2] - prev[k + 2]) * 0.985;
+      const sp = Math.hypot(vx, vy, vz), cap = H * 2.2 * dt; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; vz *= cap / sp; }
+      prev[k] = pos[k]; prev[k + 1] = pos[k + 1]; prev[k + 2] = pos[k + 2];
+      pos[k] += vx + back.x * w; pos[k + 1] += vy + g + back.y * w; pos[k + 2] += vz + back.z * w; }
+    for (let x = 0; x < NX; x++) { P[x].toArray(pos, id(x, 0) * 3); P[x].toArray(prev, id(x, 0) * 3); }
+    for (let it = 0; it < 6; it++) {
+      for (const [i, j, d] of cons) { va.fromArray(pos, i * 3); vb.fromArray(pos, j * 3); seg.subVectors(vb, va); const L = seg.length() || 1e-6, diff = (L - d) / L;
+        const wi = i < NX ? 0 : 0.5, wj = j < NX ? 0 : 0.5, s = wi + wj; if (!s) continue;
+        va.addScaledVector(seg, diff * wi / s); vb.addScaledVector(seg, -diff * wj / s); va.toArray(pos, i * 3); vb.toArray(pos, j * 3); }
+      for (let i = NX; i < N; i++) { va.fromArray(pos, i * 3);
+        for (const [a, b, r] of cols) { seg.subVectors(b, a); const tt = clamp(vc.subVectors(va, a).dot(seg) / seg.lengthSq(), 0, 1); vc.copy(a).addScaledVector(seg, tt);
+          const d = va.distanceTo(vc); if (d < r) va.sub(vc).multiplyScalar(r / (d || 1e-6)).add(vc); }
+        if (va.y < 0.02) va.y = 0.02; va.toArray(pos, i * 3); }
+    }
+  }
+  function capeFrame(t, dt, f) {
+    if (p3.fresh) { resetCloth(f); const P = pins(f), cols = colliders(); for (let i = 0; i < 40; i++) stepCloth(1 / 96, t, P, cols, f.back, 0); p3.fresh = false; }
+    if (dt > 0) {
+      const P = pins(f), cols = colliders(), n = Math.max(1, Math.round(dt * 96));
+      // a pose that moved the shoulders a long way in one frame carries the cloth with it (no fling)
+      if (p3.lastPins) { const d = new V(); for (let x = 0; x < p3.NX; x++) d.add(P[x]).sub(p3.lastPins[x]); d.multiplyScalar(1 / p3.NX);
+        if (d.length() > H * 0.03) for (let i = 0; i < p3.N; i++) for (let a = 0; a < 3; a++) { const v = d.getComponent(a); p3.pos[i * 3 + a] += v; p3.prev[i * 3 + a] += v; } }
+      p3.lastPins = P.map(p => p.clone());
+      for (let i = 0; i < n; i++) stepCloth(dt / n, t, P, cols, f.back, 0);
+    }
+    const a = p3.capeGeo.attributes.position; a.array.set(p3.pos); a.needsUpdate = true; p3.capeGeo.computeVertexNormals();
+  }
+
+  // ---------- attacks ----------
+  let atk = null;          // { kind, t0, ms, resolved, how, t1 }
+  let charge = null, volley = null, clash = null, knockUntil = 0, knock = null, roarT = -9;
+  const artAim = out => ctx.artAim(out);
+  function startAtk(kind, ms, t, d) {
+    atk = { kind, t0: t, ms: ms / 1000, t1: 0, how: null };
+    if (kind === 'slash') { once('Attack', 0, 0.8, 0.55, t); set('Attack', tt => tt - t < 0.55 ? 0.8 * ease((tt - t) / 0.55) : 0.8 + 0.08 * k01(tt, t + 0.55, t + atk.ms), t); sfx('levRush', 0.6); }
+    if (kind === 'sweep') { set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('levRush', 0.6); }
+    if (kind === 'panels') {
+      set('Skill_01', tt => 0.4 * ease((tt - t) / 0.4), t);
+      // three panels (or wheel segments) lift off and hang aimed at the bot until the block or the hit
+      atk.fly = pickPanels(3).map((o, i) => launch(o, t + 0.15 * i, 'aim'));
+    }
+    if (d && d.fx === 'slice') want('dodge');
+  }
+  function resolve(how, t) {
+    if (!atk || atk.t1) return;
+    atk.t1 = t; atk.how = how;
+    const blocked = how === 'block';
+    if (atk.kind === 'slash') { const c = acts.Attack.time; set('Attack', tt => c + (1.6 - c) * easeIn((tt - t) / 0.28) + (tt - t > 0.28 ? (2.8 - 1.6) * k01(tt, t + 0.28, t + 1.4) : 0), t, 0.05); }
+    if (atk.kind === 'sweep') { const c = acts.Skill_03.time; set('Skill_03', tt => c + (1.63 - c) * easeOut((tt - t) / 0.45), t, 0.05); }
+    if (atk.kind === 'panels') { set('Skill_01', tt => 0.4 + 0.67 * ease((tt - t) / 0.5), t, 0.05); (atk.fly || []).forEach(j => fire(j, t, !blocked)); }
+    // the cut lands: on the barrier (blocked) or on the bot
+    if (atk.kind === 'slash' || atk.kind === 'sweep') {
+      const at = t + (atk.kind === 'slash' ? 0.26 : 0.3);
+      later(at, () => {
+        if (blocked) { ctx.shieldAt(v1); K.fx.burst(v1, 36, '#ffffff', { speed: 12, g: 6, life: 0.4, size: 0.26 }); K.fx.burst(v1, 24, looksHex(), { speed: 9, g: 5, life: 0.5, size: 0.3 }); K.fx.shock(v1, C(looksHex()), 0.4, 3, 0.35, { flat: false, face: ctx.camPos, w: 0.18 }); sfx('levClang'); }
+        else if (how === 'blockFail') { artAim(v1); K.fx.burst(v1, 44, looksHex(), { speed: 13, g: 8, life: 0.55, size: 0.32 }); ctx.juice.shake(0.5); sfx('finImpact'); }
+        // a slash wave runs over the floor from his blade toward the bot
+        bladeAt(0.9, v2); v2.y = 0.15; K.fx.shock(v2, C(looksHex()), 0.6, 9, 0.45);
+      });
+    }
+    thenIdle(t, atk.kind === 'slash' ? 1.4 : 1.0);
+    atk = null;
+  }
+  const looksHex = () => (look === 3 ? '#ffc15a' : look === 2 ? '#ff3a4a' : '#3dfcff');
+
+  // panels in flight: aim (hang in front, pointed at the bot), fire (into the bot, or past it into the floor), home
+  const flying = [];
+  function pickPanels(n) {
+    const pool = p3.on ? p3.outer : panels;
+    const free = pool.filter(o => !o.fly);
+    const out = [];
+    for (let i = 0; i < n && free.length; i++) out.push(free.splice(Math.floor(Math.random() * free.length), 1)[0]);
+    return out;
+  }
+  function launch(o, t, stage) { const j = { o, t0: t, stage, from: new V().copy(o.m.position), hang: new V(), fire: 0, hit: false, done: 0, dodgeSide: Math.random() < 0.5 ? -1 : 1 }; o.fly = j; flying.push(j); return j; }
+  function fire(j, t, hit) { if (!j || j.fire) return; j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V()); if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; } }
+  function flyFrame(t, f) {
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const j = flying[i], m = j.o.m;
+      if (!j.fire) {
+        // rise off the arc and hang between him and the bot, turning to point at it
+        const u = easeOut((t - j.t0) / 0.45);
+        artAim(v1); v2.copy(f.chest).lerp(v1, 0.32).add(v3.set((flying.indexOf(j) % 3 - 1) * 3.2, 2.5 + Math.sin(t * 3 + i) * 0.3, 0));
+        m.position.copy(j.from).lerp(v2, u);
+        m.lookAt(v1); m.rotateX(Math.PI / 2 * u);
+        m.scale.setScalar(1 + 1.4 * u);
+        continue;
+      }
+      const u = clamp((t - j.fire) / 0.28, 0, 1);
+      if (u < 1) { m.position.copy(j.from).lerp(j.to, u * u); m.lookAt(j.to); m.rotateX(Math.PI / 2); m.rotateY(t * 30); m.scale.setScalar(2.4); K.fx.burst(m.position, 3, looksHex(), { speed: 2, g: 0, life: 0.3, size: 0.3 }); continue; }
+      if (!j.done) {
+        j.done = t;
+        if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('finImpact', 0.6); }
+        else { K.fx.burst(j.to, 18, '#ffffff', { speed: 8, up: 2, g: 9, life: 0.45, size: 0.24, floor: 0.1 }); K.fx.shock(v1.copy(j.to).setY(0.12), C(looksHex()), 0.3, 3, 0.4); sfx('levClang', 0.7); }
+      }
+      // shattered: it flickers back to its slot after a beat
+      const back = clamp((t - j.done - 0.5) / 0.6, 0, 1);
+      m.visible = back > 0.05 || t - j.done < 0.12;
+      if (back >= 1) { j.o.fly = null; flying.splice(i, 1); m.visible = true; }
+      else if (back > 0) { m.scale.setScalar(ease(back)); }
+      else m.scale.setScalar(0.001);
+    }
+  }
+
+  // portal blades: a circle opens beside the bot, the tip pushes out, then on the word (dodged) or its end (hit) it fires;
+  // blade rain's dodged blades stick in the floor until the Clash is over
+  function portalOpen(t, i, rain) {
+    const P = portals.find(p => !p.job); if (!P) return null;
+    const side = i % 2 ? 1 : -1;
+    P.job = { t0: t, fire: 0, hit: false, rain, side, cp: new V(), to: new V(), dir: new V(), lodge: false, done: 0 };
+    P.c.visible = true; P.wg.visible = true;
+    return P;
+  }
+  function portalFire(P, t, hit) { if (!P || !P.job || P.job.fire) return; const J = P.job; J.fire = t; J.hit = hit; artAim(J.to); if (!hit) { J.to.x += J.side * -3.8; J.to.y = 0; J.lodge = J.rain; ctx.bot.weave('roll'); } }
+  function portalFrame(t, dt) {
+    for (const P of portals) {
+      const J = P.job;
+      if (!J) continue;
+      const tc = t - J.t0;
+      // the circle sits up and to one side of the bot, facing it
+      if (!J.fire) { artAim(v1); J.cp.copy(v1).add(v2.set(J.side * 5.5, 6.5, -3)); }
+      P.c.position.copy(J.cp); artAim(v1); P.c.lookAt(J.fire ? J.to : v1);
+      const fade = J.fire ? 1 - k01(t, J.fire + 0.6, J.fire + 1.1) : 1;
+      P.c.material.uniforms.uK.value = ease(tc / 0.35) * fade; P.c.material.uniforms.uT.value = t; P.c.scale.setScalar(0.4 + 0.6 * easeOut(tc / 0.35));
+      const dir = J.dir.copy(J.fire ? J.to : v1).sub(J.cp).normalize();
+      P.gate.setFromNormalAndCoplanarPoint(dir, J.cp);
+      const L = H * 0.3, dist = J.cp.distanceTo(J.fire ? J.to : v1), out0 = L * 0.38;
+      const form = easeOut((tc - 0.25) / 0.5), fl = J.fire ? clamp((t - J.fire) / 0.18, 0, 1) : 0;
+      const tip = form * out0 + fl * fl * (dist + L * (J.lodge ? 0.05 : 0.12) - out0);
+      if (!J.lodge || fl < 1) {
+        P.wg.position.copy(J.cp).addScaledVector(dir, tip - L / 2);
+        P.wg.quaternion.setFromUnitVectors(v2.set(0, 1, 0), dir);
+        if (!J.fire) P.wg.rotateY(form * 2.5);
+        P.wg.scale.setScalar(L / 1.9);
+      }
+      P.wg.visible = form > 0.01;
+      const flyingNow = J.fire && fl < 1;
+      P.st.visible = flyingNow; if (flyingNow) { const len = Math.min(Math.max(0.01, tip - L), H * 0.4); P.st.scale.set(H * 0.5, len, H * 0.5); P.st.position.copy(J.cp).addScaledVector(dir, tip - L - len / 2); P.st.quaternion.copy(P.wg.quaternion); P.st.material.opacity = 0.7; }
+      if (J.fire && fl >= 1 && !J.done) {
+        J.done = t;
+        if (J.hit) { K.fx.burst(J.to, 34, '#ff3a4a', { speed: 12, g: 8, life: 0.5, size: 0.3 }); K.fx.light(J.to, '#ff3a4a', 25, 6); sfx('finImpact', 0.6); }
+        else { K.fx.burst(J.to, 22, '#ffd27a', { speed: 9, up: 3, g: 9, life: 0.5, size: 0.26, floor: 0.1 }); K.fx.shock(v1.copy(J.to).setY(0.12), C('#ffc15a'), 0.3, 3.5, 0.4); sfx('levClang', 0.7); }
+      }
+      if (J.done && J.lodge && J.fire) {
+        // stuck in the floor: the circle closes, the blade stays (it becomes one of the Clash's lodged blades)
+        if (!J.kept) { J.kept = true; lodged.push({ wg: P.wg, at: J.to.clone(), mat: P.wg.children[0] }); P.c.visible = false; P.st.visible = false; P.gate.set(v2.set(0, 1, 0), 1e4); P.job = null; P.wg = makeBladeClone(P); }
+        continue;
+      }
+      if (J.done && t - J.done > 1.1) { P.job = null; P.c.visible = false; P.wg.visible = false; P.st.visible = false; }
+    }
+  }
+  // a portal whose blade stayed in the floor gets a new blade
+  function makeBladeClone(P) {
+    const m = swordMat(true, Math.random() < 0.5); m.clippingPlanes = [P.gate];
+    const w = swordScene.clone(true); w.traverse(o => { if (o.isMesh) { o.material = m; o.frustumCulled = false; } });
+    const wg = new THREE.Group(); wg.add(w); wg.visible = false; props.add(wg); return wg;
+  }
+  function clearLodged() { for (const L of lodged) { K.fx.burst(L.at, 14, '#ffc15a', { speed: 5, up: 2, g: 3, life: 0.5, size: 0.2 }); props.remove(L.wg); } lodged.length = 0; }
+
+  // the specials' queues: the volley's and the rain's projectiles in launch order, matched to the rules' attack events
+  let queue = [];
+  function startVolley(t, d, rain) {
+    volley = { t0: t, n: d.n, every: d.every / 1000, i: 0, rain };
+    queue = [];
+    set(rain ? 'Skill_01' : 'Alert', rain ? (tt => 0.3 + 0.1 * Math.sin((tt - t) * 2)) : (tt => ((tt - t) * 0.8) % 4), t);
+    ctx.bot.orbit({ dir: Math.random() < 0.5 ? -1 : 1, secs: 0.7 + d.n * d.every / 1000, radius: 14, arc: Math.PI * 0.55, fire: false });
+  }
+  function volleyFrame(t) {
+    const v = volley; if (!v) return;
+    const due = v.t0 + 0.7 + v.i * v.every - 0.25;
+    if (v.i < v.n && t >= due) {
+      if (v.rain) queue.push({ P: portalOpen(t, v.i, true) });
+      else { const o = pickPanels(1)[0]; queue.push({ j: o ? launch(o, t, 'aim') : null }); }
+      v.i++;
+    }
+  }
+  function volleyResolve(d, t) {
+    const x = queue.shift();
+    if (!x) return;
+    if (x.P) portalFire(x.P, t, d.hit);
+    if (x.j) { fire(x.j, t, d.hit); if (!d.hit) ctx.bot.weave(Math.random() < 0.5 ? 'roll' : 'duck'); }
+  }
+
+  // the Clash: he leaps to a spot in front, the bot is held facing him at sword height with its blade up; the contact
+  // point moves with the push; the loser is knocked down
+  const CL = { boss: new V(0, 0, -2.5), bot: new V(0, 7.4, 8.8) };   // he lunges a few steps in; the bot comes to him, so the game shot sees it from behind
+  function startClash(t, d) {
+    clash = { t0: t, inMs: d.ms / 1000, len: d.len / 1000, pos: d.lead || 0, end: 0, won: null, from: group.position.clone() };
+    // the leap with the sword up overhead; on landing the blade comes down onto the bot's (placeSword aims it at the contact)
+    set('Attack', tt => 0.3 + 0.62 * ease((tt - t) / clash.inMs), t, 0.15);
+    sfx('levRush'); want('svClash');
+  }
+  function clashFrame(t, dt) {
+    const c = clash; if (!c) return;
+    const e = t - c.t0, inK = ease(e / c.inMs);
+    if (!c.end) {
+      // he closes the gap in a leap, then leans into the push; pos > 0 drives him back, < 0 drives him in
+      v1.copy(c.from).lerp(CL.boss, inK); v1.y += Math.sin(Math.PI * inK) * 3.5;
+      v1.z -= c.pos * 1.6 * inK;
+      group.position.copy(v1);
+      // the contact point, between him and the bot, pushed his way or the bot's; his blade comes down onto it from his raised
+      // hands and the bot's comes up into it from below and in front
+      c.contact = (c.contact || new V()).set(0, 8.6 - Math.max(0, -c.pos) * 1.2, 3.2 - c.pos * 1.8 * inK);
+      clashAim = e > c.inMs * 0.75 ? c.contact : null;
+      const shake = e > c.inMs ? Math.sin(t * 38) * 0.05 : 0;
+      ctx.bot.hold({ p: [c.contact.x + shake, c.contact.y - 3.0 - (e < c.inMs ? (1 - inK) * 2.5 : 0), c.contact.z + 3.2], yaw: Math.PI, blade: 1, bp: { hand: [0.85, 0.35, 0.35], dir: [0.72, 0.0, 0.7], k: 1 } });
+      if (e > c.inMs) {
+        if (!c.sparkAt || t > c.sparkAt) { c.sparkAt = t + 0.05; v2.copy(c.contact); K.fx.burst(v2, 6, Math.random() < 0.5 ? '#ffffff' : looksHex(), { speed: 9, g: 6, life: 0.3, size: 0.22 }); }
+        if (!c.lit) { c.lit = true; v2.copy(c.contact); K.fx.shock(v2, C('#ffffff'), 0.5, 5, 0.4, { flat: false, face: ctx.camPos, w: 0.22 }); ctx.juice.stop(90); ctx.juice.shake(0.4); sfx('levClang'); }
+      }
+      return;
+    }
+    // the end: the winner's blade goes through
+    const u = t - c.end;
+    if (c.won) {
+      // knocked down: thrown back to his spot, onto one knee, up again when the knockdown ends
+      v1.copy(CL.boss).lerp(HOME, easeOut(u / 0.7)); group.position.copy(v1);
+      if (u > 0.8) ctx.bot.hold(null);
+    } else {
+      group.position.copy(CL.boss).lerp(HOME, ease((u - 0.9) / 0.8));
+      if (u > 0.25) ctx.bot.hold(null);
+    }
+    if (u > 1.8) clash = null;
+  }
+  function endClash(t, won) {
+    if (!clash) return;
+    clash.end = t; clash.won = won; clashAim = null;
+    if (won) {
+      set('BeHit_FlyUp', tt => 0.1 + 1.0 * easeOut((tt - t) / 0.6), t, 0.08);
+      later(t + 0.65, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 0.8), tNow, 0.2); });
+      bladeAt(0.6, v2); K.fx.burst(v2, 60, '#ffffff', { speed: 16, g: 6, life: 0.6, size: 0.3 }); K.fx.light(v2, '#bff6ff', 40, 5); ctx.juice.stop(140); ctx.juice.shake(0.8); sfx('finImpact');
+    } else {
+      set('Attack', tt => 0.85 + 0.75 * easeIn((tt - t) / 0.3) + (tt - t > 0.3 ? 1.2 * k01(tt, t + 0.3, t + 1.5) : 0), t, 0.05);
+      thenIdle(t, 1.5);
+      bladeAt(0.6, v2); K.fx.burst(v2, 40, looksHex(), { speed: 14, g: 7, life: 0.5, size: 0.3 }); ctx.juice.shake(0.6);
+    }
+    clearLodged();
+  }
+
+  // ---------- events ----------
+  const jobs = [];
+  function later(at, fn) { jobs.push({ at, fn }); }
+  function event(n, d = {}, t) {
+    if (n === 'windup') {
+      if (['slash', 'sweep', 'panels'].includes(d.kind)) startAtk(d.kind, d.ms, t, d);
+      if (d.kind === 'charge') { charge = { t0: t, ms: d.ms / 1000, kind: d.special }; set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t); sfx('levRoar', 0.7); want('svCharge'); }
+      if (d.kind === 'volley' || d.kind === 'rain') { charge = null; startVolley(t, d, d.kind === 'rain'); }
+      if (d.kind === 'portals') { for (let i = 0; i < (d.n || 2); i++) queue.push({ P: portalOpen(t + i * 0.1, i, false) }); }
+      if (d.kind === 'clash') { charge = null; startClash(t, d); }
+    }
+    if ((n === 'block' || n === 'blockFail' || n === 'cancel') && atk && ['slash', 'sweep', 'panels'].includes(d.attack)) resolve(n, t);
+    if (n === 'attack') {
+      if (d.kind === 'panel' || d.kind === 'blade') volleyResolve(d, t);
+      if (d.kind === 'volleyEnd' || d.kind === 'rainEnd') { volley = null; if (d.kind === 'volleyEnd') thenIdle(t, 0.4); }
+      if (d.kind === 'clash') endClash(t, d.won);
+    }
+    if (n === 'hit') { U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5); }
+    if (n === 'phase') {
+      roarT = t; atk = null; volley = null; charge = null; queue = []; if (clash) { clash = null; clashAim = null; ctx.bot.hold(null); group.position.copy(HOME); }
+      set('Skill_01', tt => 1.07 * ease((tt - t) / 1.2), t, 0.2); thenIdle(t, 1.4);
+      later(t + 0.45, () => { setLook(d.n); K.fx.burst(bladeAt(0.5, v1), 60, looksHex(), { speed: 12, g: 2, life: 0.8, size: 0.3 }); });
+      sfx('levRoar');
+    }
+    if (n === 'stagger') { atk = null; volley = null; charge = null; queue = []; set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
+    if (n === 'win') { dead = true; deadT = 0; const c0 = acts.Dead ? acts.Dead.time : 1.6; set('Dead', tt => Math.max(c0, 1.6) + (2.97 - Math.max(c0, 1.6)) * ease((tt - t) / 1.4), t, 0.15); sfx('levDie'); }
+    if (n === 'countdown') { idle(t); want('intro'); }
+  }
+
+  // ---------- the frame ----------
+  let lastT = null, kb = 0;
+  function update(t, dt, S) {
+    tNow = t;
+    if (!ready) return;
+    finishing = !!S.finishing;
+    if (S.phase !== phaseN) { phaseN = S.phase; }
+    if (!dead && S.dead) dead = true;
+    if (dead) deadT += dt;
+    // jobs due run in the order they were set (two phase breaks in a row must end on the second look)
+    for (const j of jobs.filter(x => t >= x.at)) { jobs.splice(jobs.indexOf(j), 1); j.fn(); }
+    // the knockdown after a lost Clash: on one knee until the rules' 4 s run out, then up
+    const kn = lastS && lastS.b ? lastS.b.knocked : 0;
+    if (knock && !kn && t - knock.t0 > 0.5) { const t0 = t; knock = null; set('Arise', tt => 0.75 + 1.08 * ease((tt - t0) / 1.0), t0, 0.2); thenIdle(t, 1.05); }
+    if (backAt && t >= backAt && !atk && !volley && !clash && !knock && !finishing && !dead) { backAt = 0; idle(t); }
+    if (charge && t > charge.t0 + charge.ms + 0.3) charge = null;
+    pose(t);
+    // the scene's knock-back spring and recoil, on top of where he stands
+    if (!clash) group.position.copy(HOME);
+    kb = S.kb || 0;
+    group.position.z -= kb * 0.6 + (S.recoil || 0) * 0.5;
+    if (dead) group.position.y = -Math.max(0, deadT - 1.6) * 2.2;
+    boss.updateMatrixWorld(true);
+    placeSword();
+    U.uT.value = t; U.uHit.value = Math.max(0, U.uHit.value - dt * 4);
+    if (chest) U.uChestY.value = chest.getWorldPosition(v1).y;
+    const f = frame();
+    // panels: an arc behind him, folded into wings from phase 2
+    wingK += ((look >= 2 ? 1 : 0) - wingK) * Math.min(1, dt * 6);
+    const fq = boss.getWorldQuaternion(q1), roar = track.name === 'Skill_01' ? 1 : 0;
+    if (!p3.on) panels.forEach((o, i) => {
+      if (o.fly) return;
+      const u = i / (NP - 1) - 0.5, bob = Math.sin(t * 1.1 + i * 1.7) * H * 0.015;
+      const a = Math.PI + u * 3.6 + 0.22 * Math.sin(t * 0.35), r = H * (0.5 + 0.1 * roar);
+      const pa = v2.set(Math.sin(a) * r, bob + H * (0.04 + 0.1 * Math.abs(u)) - H * 0.05, Math.cos(a) * r);
+      const qa = new Q().setFromEuler(new THREE.Euler(0, a, 0));
+      const side = u < 0 ? -1 : 1, kk = Math.abs(u) * 2;
+      pa.lerp(v3.set(side * H * (0.14 + 0.3 * kk), H * (0.1 + 0.2 * kk) + bob * 0.5, -H * (0.12 + 0.04 * kk)), wingK);
+      qa.slerp(new Q().setFromEuler(new THREE.Euler(0, side * 0.35, side * (0.25 + 0.55 * kk))), wingK);
+      pa.applyQuaternion(fq);
+      o.m.position.copy(f.chest).add(pa); o.m.quaternion.copy(fq).multiply(qa); o.m.scale.setScalar(1);
+    });
+    const chg = charge ? ease((t - charge.t0) / charge.ms) : 0;
+    PCOL.k.value = 1 + 0.8 * roar + 1.2 * chg;
+    // the chest core: a slow heartbeat, blazing in a charge
+    const beat = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 1.2);
+    core.position.copy(f.chest).addScaledVector(f.back, -H * 0.05);
+    core.scale.setScalar(0.85 + 0.25 * beat + 0.4 * roar + 1.2 * chg);
+    coreLight.position.copy(core.position); coreLight.intensity = (8 + 10 * beat + 30 * roar + 60 * chg) * (H / 8);
+    if (charge && Math.random() < dt * 40) K.fx.suck(core.position, 6, 2, looksHex(), 0.5, 0.22);
+    sigilM.uniforms.uT.value = t; sigilM.uniforms.uK.value = 0.45 + 0.4 * chg + (clash ? 0.3 : 0);
+    // phase 3: the cape and the wheel
+    if (p3.on) {
+      capeFrame(t, lastT == null ? 0 : Math.min(1 / 12, t - lastT), f);
+      const W = p3.wheel;
+      W.position.copy(f.chest).addScaledVector(f.back, H * 0.2).addScaledVector(f.up, H * 0.06);
+      v1.copy(f.back).setY(0).normalize().negate(); v2.set(0, 1, 0); v3.crossVectors(v2, v1);
+      W.quaternion.setFromRotationMatrix(mtx.makeBasis(v3, v2, v1));
+      p3.outerHome.rotation.z = t * (0.22 + chg * 2); p3.innerHome.rotation.z = -t * (0.35 + chg * 2);
+      W.updateMatrixWorld(true);
+      for (const o of p3.outer) { if (o.fly) continue; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(1); }
+      for (const o of p3.inner) { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); }
+    }
+    volleyFrame(t);
+    flyFrame(t, f);
+    portalFrame(t, dt);
+    clashFrame(t, dt);
+    lastT = t;
+  }
+  function apply(s) {
+    lastS = s;
+    // the Clash's push from the rules: the contact point follows it
+    if (clash && s.b && s.b.clash && !clash.end) clash.pos = s.b.clash.pos;
+  }
+
+  // ---------- anchors ----------
+  function anchor(key, out) {
+    if (!ready) { if (key === 'core' || key === 'body') return out.set(HOME.x, H * 0.6, HOME.z); if (key === 'head') return out.set(HOME.x, H, HOME.z); return null; }
+    if (key === 'core') return out.copy(core.position);
+    if (key === 'body') return bones.Hips.getWorldPosition(out);
+    if (key === 'head') return bones.Head.getWorldPosition(out).setY(out.y + 1.5);
+    return null;
+  }
+  function worldOf(at, out) { return anchor(at === 'head' ? 'head' : at === 'body' ? 'body' : 'core', out); }
+  function attacker(attack, owner, out) { if (!ready) return out.set(HOME.x, H * 0.7, HOME.z); return attack === 'panels' || attack === 'panel' ? out.copy(core.position) : bladeAt(0.8, out); }
+  const subjects = { core: new V(), head: new V(), body: new V() };
+  function subj() { anchor('core', subjects.core); anchor('head', subjects.head); anchor('body', subjects.body); return subjects; }
+
+  // ---------- his own camera shots (sb-cam.js runs them through CamDirector) ----------
+  const camShots = {
+    // the charge: low and close on the core as it blazes
+    svCharge: { pri: 2, fov: 40, len: 1.6, omega: 3, pose: (c, o) => { anchor('core', o.look); o.pos.copy(o.look).add(v4.set(5, -3, 11)); } },
+    // the Clash: side on at the contact point, both blades in the frame
+    svClash: { pri: 3, free: true, fov: 40, len: 7.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : CL.bot; anchor('core', o.look); o.look.lerp(p, 0.5); o.look.y -= 1; o.pos.copy(o.look).add(v4.set(30, 1.5, 2)); } },
+  };
+
+  function reset() { clashAim = null; dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
+  function dispose() { if (ctx.clipping) ctx.clipping(false); ctx.bot.hold(null); clearLodged(); }
+  group.position.copy(HOME);
+  return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
+    height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
+    loaded, info: () => ({ ready, look, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
+};

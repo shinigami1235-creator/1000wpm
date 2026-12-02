@@ -525,3 +525,16 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 .sb-result:not([hidden]) ~ .sb-defeat { display: none; }
 .sb-skip { position: absolute; z-index: 7; right: 3cqh; bottom: 11cqh; font: 500 calc(var(--k) * 2cqh)/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sb-cutin.on, .sb-cutin.on::after, .sb-defeat.on b, .sb-defeat.on span { animation: none; } .sb-cutin::after { transform: rotate(var(--ca, -24deg)); } }
+
+/* Sovereign Protocol's Clash (2 Dec 2026): the push over the word line. The fill is Art's share; the mark is the contact point */
+.sb-clash { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6cqh 1.6cqh; margin: 0 auto 1.2cqh; width: min(92%, 92cqh); padding: .9cqh 1.8cqh;
+  background: var(--scrim); font: 700 1.9cqh/1 var(--f-label); letter-spacing: .08em; text-transform: uppercase; }
+.sb-clash[hidden] { display: none; }
+.sb-clash-a { color: #3ee6ff; } .sb-clash-b { color: #ff4d5e; text-align: right; }
+.sb-clash-bar { position: relative; height: 1.6cqh; background: #3a0c12; box-shadow: inset 0 0 0 1px rgba(255,77,94,.6); }
+.sb-clash-bar > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1b8fa3, #3ee6ff); }
+.sb-clash-bar > b { position: absolute; top: -.6cqh; bottom: -.6cqh; width: .5cqh; margin-left: -.25cqh; background: #fff; box-shadow: 0 0 1cqh #fff; }
+.sb-clash-t { grid-column: 1 / -1; height: .5cqh; background: rgba(255,255,255,.12); }
+.sb-clash-t > i { display: block; height: 100%; background: rgba(255,255,255,.7); }
+.sb-clash:not(.live) .sb-clash-bar { opacity: .55; }
+.sb-clash.winning .sb-clash-a { text-shadow: 0 0 1cqh #3ee6ff; }

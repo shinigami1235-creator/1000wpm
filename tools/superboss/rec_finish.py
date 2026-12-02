@@ -5,6 +5,7 @@ time (at a tenth a 1280x720 frame of the finisher took about 52 ms of game time 
 
 python3 tools/superboss/rec_finish.py finish <boss> <out.mp4> [--port 8817] [--no-audio]   the stagger, the phrase, the finisher, the card
 python3 tools/superboss/rec_finish.py runs <boss> <out.mp4> [--port 8817] [--no-audio]     runs to the flank and behind, and a boss's orbit
+python3 tools/superboss/rec_finish.py moves <boss> <out.mp4> --plan "js:window.__sbForce='clash';wait:9"   a scripted stretch of the fight
 python3 tools/superboss/rec_finish.py glitch <boss> <out.mp4> [--hp 0.12] [--secs 7]          the fight with the boss weakened (the Compiler's
                                                                                           screen glitches harder the weaker it is)
   [--fin-secs 3]   finish: stop that many game seconds after the last key (a short clip)
@@ -26,6 +27,7 @@ p.add_argument('mode'); p.add_argument('boss'); p.add_argument('out')
 p.add_argument('--port', type=int, default=8817); p.add_argument('--slow', type=float, default=0.05)
 p.add_argument('--size', default='1280x720'); p.add_argument('--no-audio', action='store_true')
 p.add_argument('--dial', default='typemaster')
+p.add_argument('--plan', default=''); p.add_argument('--wpm', type=int, default=165);
 p.add_argument('--support', default=''); p.add_argument('--fin-secs', type=float, default=0); p.add_argument('--hp', type=float, default=0.12); p.add_argument('--secs', type=float, default=7)
 a = p.parse_args()
 S = a.slow
@@ -83,6 +85,17 @@ with sync_playwright() as pw:
         marks['start'] = now()
         time.sleep(real(a.secs))
         marks['end'] = now()
+    elif a.mode == 'moves':
+        # a scripted stretch of the fight (2 Dec 2026, Sovereign Protocol's moves): --plan "js:CODE;wait:SECS;mark:NAME;..." in game seconds
+        J(f'_sb.bot({a.wpm})'); time.sleep(real(2))
+        marks['start'] = now()
+        for st in [x for x in a.plan.split(';') if x]:
+            k, _, rest = st.partition(':')
+            if k == 'wait': time.sleep(real(float(rest)))
+            elif k == 'js': J(rest)
+            elif k == 'mark': marks[rest] = now()
+        marks['end'] = now()
+        marks['log'] = [x['what'] for x in J('_sb.arena().scene.cameraAt().log')][-12:]
     else:
         J('_sb.bot(165)'); time.sleep(real(5))
         marks['start'] = now()

@@ -1116,6 +1116,15 @@ window.SuperBots = (() => {
       // a held frame for storyboard stills (30 Nov 2026): { p: [x, y, z] the bot's middle, yaw, swing, blade 0..1, pitch,
       // bp (a blade pose, see bladeFrame), body: a BotFighter still ('move:duck', 'move:leap', ...) at u }; null lets go
       finPose: q2 => { if (!q2) { if (fin) fin.still = null; return; } if (!fin) finStart(); fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = bladeK = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5); },
+      // a boss's hold mid-fight (Sovereign Protocol's Clash, 2 Dec 2026): a held pose like finPose, but the viewers' bots and items
+      // stay, and hold(null) gives the bot back. weave(kind) dodges now, the way a blocked attack does ('roll', 'duck', 'leap', 'thread')
+      hold: q2 => {
+        if (!q2) { if (fin && fin.hold) { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; M.nextAt = t + 0.4; } return; }
+        if (!fin) { fin = { mv: null, yaw: M.yaw, hold: true }; path = null; mode = 'fin'; weaveQ = null; if (bot) { bot.group.rotation.order = 'YXZ'; bot.group.rotation.x = 0; bot.group.updateMatrixWorld(true); bodyH = bodyAt(v3).y - M.lift; } }
+        if (!fin.hold) return;
+        fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5);
+      },
+      weave: kind => { if (!fin) weaveQ = { at: t + 0.02, kind: kind || 'roll' }; },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
       info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),
