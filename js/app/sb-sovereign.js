@@ -594,6 +594,27 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // the angle of his sword arm, shoulder to hand, in the plane his slash runs in (0 straight up, positive toward him)
   const av = new V(), ah = new V();
   function armAngle() { bones.RightArm.getWorldPosition(av); bones.RightHand.getWorldPosition(ah); return Math.atan2(ah.z - av.z, ah.y - av.y); }
+  // his sword arm's angle through the slash, clip time against angle (Gid, 3 Dec 2026: "be sure where they would freeze
+  // that's when the 2 blades meet"): the clip drops his arm almost all at once in its last 0.05 s, so the slash is played
+  // by angle, not by clip time, and the bots' blade follows the same curve; both reach the contact on the same frame
+  function armTable() {
+    if (!ready || !acts.Attack || !bones.RightArm) return null;
+    const keep = group.position.clone(), tab = [];
+    group.position.copy(CL.boss);
+    for (const n in acts) acts[n].setEffectiveWeight(0);
+    acts.Attack.setEffectiveWeight(1);
+    for (let ct = 0.92; ct <= LOCK_CT + 1e-6; ct += 0.0025) { acts.Attack.time = ct; mixer.update(0); boss.updateMatrixWorld(true); tab.push([ct, armAngle()]); }
+    group.position.copy(keep); boss.updateMatrixWorld(true);
+    for (let i = 1; i < tab.length; i++) tab[i][1] = Math.max(tab[i][1], tab[i - 1][1]);   // keep it rising, so it can be read backwards
+    return tab;
+  }
+  function ctForAngle(tab, a) {
+    if (!tab || !tab.length) return LOCK_CT;
+    if (a <= tab[0][1]) return tab[0][0];
+    for (let i = 1; i < tab.length; i++) if (a <= tab[i][1]) { const [c0, a0] = tab[i - 1], [c1, a1] = tab[i]; return c0 + (c1 - c0) * (a1 > a0 ? (a - a0) / (a1 - a0) : 1); }
+    return tab[tab.length - 1][0];
+  }
+  const swingK = u => Math.pow(clamp(u, 0, 1), 1.7);   // the slash's speed curve, his and the bots' alike
   // where the blades will meet: his pose at the lock, worked out before the leap so the bots form up in the right place
   function predictContact(out) {
     if (!ready || !acts.Attack || !bones.RightArm) return out.set(0.8, 7, 9.6);
@@ -790,6 +811,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function startClash(t, d) {
     clash = { t0: t, inMs: d.ms / 1000, len: d.len / 1000, pos: d.lead || 0, end: 0, won: null, from: group.position.clone(), contact: predictContact(new V()), kick: 0, lastPos: d.lead || 0, botFrom: ctx.bot.at(new V()) };
     clash.pred = clash.contact.clone();
+    clash.armTab = armTable();
     set('Attack', tt => 0.3 + 0.62 * ease((tt - t) / SW_IN), t, 0.4);
     swarmStart(t);
     sfx('levRush'); want('svClash');
@@ -828,7 +850,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       let pitch;
       if (e < SW_IN) { v4.copy(W); pitch = 1.3 * ease(e / 0.6); v3.copy(SLIDE_D0); }
       else if (e < c.inMs) {
-        const u2 = (e - SW_IN) / (c.inMs - SW_IN), kp = ease(u2), kb = easeIn(u2);
+        const u2 = (e - SW_IN) / (c.inMs - SW_IN), kp = ease(u2), kb = swingK(u2);
         v4.copy(W).lerp(L, kp); v4.y += Math.sin(Math.PI * kp) * -0.4;
         pitch = 1.3 + (0.25 - 1.3) * ease((u2 - 0.35) / 0.65);
         slerpDir(SLIDE_D0, v1.copy(c.contact).sub(v4).normalize(), kb, v3);
@@ -847,7 +869,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch });
       // his slash: the sword up and over in the leap, then down onto the bots' blade; in the push his arm presses down
       // when he's winning and is forced up when he isn't
-      if (e > SW_IN && !c.swung) { c.swung = true; const t1 = t; set('Attack', tt => 0.92 + (LOCK_CT - 0.92) * easeIn((tt - t1) / (c.inMs - SW_IN)) + (tt - t1 > c.inMs - SW_IN ? Math.max(0, -c.pos) * 0.008 - Math.max(0, c.pos) * 0.006 + 0.0012 * Math.sin(tt * 2.1) - (c.rb || 0) * 0.005 + (c.sg || 0) * 0.004 : 0), t1, 0.08); }
+      if (e > SW_IN && !c.swung) { c.swung = true; const t1 = t; const tab = c.armTab, aA = tab ? tab[0][1] : 0, aB = tab ? tab[tab.length - 1][1] : 0; set('Attack', tt => (tt - t1 < c.inMs - SW_IN ? ctForAngle(tab, aA + (aB - aA) * swingK((tt - t1) / (c.inMs - SW_IN))) : LOCK_CT) + (tt - t1 > c.inMs - SW_IN ? Math.max(0, -c.pos) * 0.008 - Math.max(0, c.pos) * 0.006 + 0.0012 * Math.sin(tt * 2.1) - (c.rb || 0) * 0.005 + (c.sg || 0) * 0.004 : 0), t1, 0.08); }
       // his blade rides his sword arm at one angle, eased on over 0.7 s (faster, it whipped up from his side)
       clashW = ease(e / 0.7); clashArm = true; clashDir = null; clashAim = null;
       if (e > c.inMs) {
