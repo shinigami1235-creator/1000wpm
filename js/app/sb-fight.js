@@ -10,7 +10,11 @@
 //   f.state()                  a snapshot, the stream's fight.state message (SUPERBOSS.md)
 //   f.result()                 the numbers for the results card
 //   f.on(name, fn)             events, listed in SUPERBOSS.md
-//   f.debug                    test hooks: phase(n), hp(frac), finish(), enrage(), artHp(n), combo(n), offer(ids), crowd()
+//   f.debug                    test hooks: phase(n), hp(frac), finish(ms), enrage(), artHp(n), combo(n), offer(ids), crowd()
+//
+// At 0 HP the boss staggers (Gid, 29 Nov 2026: "give a 1 to 2 second pause like 'It's weakened! Finish it Off!' where typing
+// anything doesn't do anything"): status 'stagger' for STAGGER_MS, event stagger { ms }. Keys do nothing in it (no combo
+// change, no damage, no error, no progress). Then status 'finish' and event finish { phrase, ms } as before.
 //
 // opts.inline = {} turns on the one line (Gid, 27 Nov 2026; js/app/combat/inline.js): Art types only
 // his stack. Blocks, packets, weak points, bug fixes, the crowd spell and earned spells light up stack
@@ -24,6 +28,7 @@ window.SuperFight = (() => {
   const PRIO = { finish: 0, block: 1, packet: 2, decoy: 3, weak: 3, crowd: 4, fix: 5, spell: 6, head: 7, stack: 8 };
   const OK = /^[a-z]+$/;
   const BAD = new Set(['anal']);
+  const STAGGER_MS = 1500;
   const FALLBACK = 'signal vector kernel packet socket buffer thread router switch matrix binary cipher module script daemon portal'.split(' ');
 
   function create(o = {}) {
@@ -55,7 +60,7 @@ window.SuperFight = (() => {
     let drops = [], dropN = 0;   // support items on the arena floor, waiting for Art's bot
     const chaos = { fogUntil: 0, speedUntil: 0, lastEnd: -1e9, perPhase: [0, 0, 0, 0], live: '' };
     const hypeGoal = R.hypeGoal || 300, hypeK = R.hypeItemK || 3;
-    let hype = 0, finish = null, usedPhrases = [];
+    let hype = 0, finish = null, usedPhrases = [], stagger = null;
     const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, casts: 0, spells: [], blocks: 0, fails: 0, dmg: 0, taken: 0, support: [], chaos: 0, hits: 0, crits: 0 };
 
     const t = () => now();
@@ -280,7 +285,7 @@ window.SuperFight = (() => {
       if (info.crit) stats.crits++;
       emit('hit', { amount, ...info, hp, frac: hp / maxHp });
       checkPhase();
-      if (hp <= 0) startFinish();
+      if (hp <= 0) startStagger();
       return amount;
     }
     function heal(amount) { hp = Math.min(maxHp, hp + Math.round(amount)); }
@@ -317,14 +322,22 @@ window.SuperFight = (() => {
       if (mod.phase) mod.phase(n);
       emit('phase', { n, line: B.phases[n - 1] });
     }
-    function startFinish() {
-      status = 'finish'; phase = 3;
-      targets = []; cur = 'finish'; typed = ''; clean = true;
+    // the boss is down: a pause to reorient, then the finish phrase (finishMs: a test's own window for it)
+    function startStagger(finishMs) {
+      status = 'stagger'; phase = 3; hp = 0;
+      targets = []; cur = null; typed = ''; clean = true;
+      if (IL) IL.release();
       me.closeOffer('finish');
+      stagger = { due: t() + STAGGER_MS, total: STAGGER_MS, finishMs };
+      emit('stagger', { ms: STAGGER_MS });
+    }
+    function startFinish(msOver) {
+      status = 'finish'; phase = 3; stagger = null;
+      targets = []; cur = 'finish'; typed = ''; clean = true;
       const left = B.finish.filter(p => !usedPhrases.includes(p));
       const p = (left.length ? left : B.finish)[Math.floor(rng() * (left.length || B.finish.length))];
       usedPhrases.push(p);
-      const ms = T.ms(p.length, 1.7) + 1500;
+      const ms = msOver || T.ms(p.length, 1.7) + 1500;
       finish = { phrase: p, due: t() + ms, total: ms };
       emit('finish', { phrase: p, ms });
     }
@@ -339,13 +352,13 @@ window.SuperFight = (() => {
     function winFight() {
       flushDrops();
       status = 'won'; endAt = t(); hp = 0;
-      finish = null; typed = ''; targets = [];
+      finish = null; stagger = null; typed = ''; targets = [];
       emit('win', result());
     }
     function loseFight() {
       flushDrops();
       status = 'lost'; endAt = t();
-      finish = null; typed = ''; targets = [];
+      finish = null; stagger = null; typed = ''; targets = [];
       me.closeOffer('lost');
       emit('lose', result());
     }
@@ -391,7 +404,7 @@ window.SuperFight = (() => {
     // ---------- support and chaos ----------
     function chaosBlock() {
       const at = t();
-      if (status === 'finish') return 'Chaos is off during the finish.';
+      if (status === 'finish' || status === 'stagger') return 'Chaos is off during the finish.';
       if (status !== 'fight') return 'The fight is not running.';
       if (at - t0 < S.CHAOS.quietStartMs) return 'Chaos opens 8 seconds into the fight.';
       if (art.hp / art.max < S.CHAOS.minArtHp) return 'Art is under 30% HP.';
@@ -403,7 +416,7 @@ window.SuperFight = (() => {
     function support(id, buyer = 'viewer', opts = {}) {
       const it = S.item(id);
       if (!it) return { ok: false, reason: 'No such item.' };
-      if (status !== 'fight' && status !== 'finish' && status !== 'countdown') return { ok: false, reason: 'The fight is over.' };
+      if (status !== 'fight' && status !== 'finish' && status !== 'stagger' && status !== 'countdown') return { ok: false, reason: 'The fight is over.' };
       const at = t(), price = S.price(id);
       if (it.kind === 'chaos') {
         const why = chaosBlock();
@@ -428,7 +441,7 @@ window.SuperFight = (() => {
         sup.healAt = at;
       }
       const q = Math.min(1, wpmNow() / 160) * Math.pow(stats.keys ? stats.good / stats.keys : 1, 3);
-      const ms = status === 'fight' || status === 'finish' ? Math.round(4000 - 3000 * q) : 0;
+      const ms = status === 'fight' || status === 'finish' || status === 'stagger' ? Math.round(4000 - 3000 * q) : 0;
       const d = { n: ++dropN, id, kind: it.kind, buyer, price, you: !!opts.you, due: at + ms };
       drops.push(d);
       emit('drop', { drop: d.n, id, kind: it.kind, buyer, price, you: d.you, ms, spot: d.n % 6 });
@@ -476,6 +489,7 @@ window.SuperFight = (() => {
       get phase() { return phase; }, get hp() { return hp; }, maxHp, get targets() { return targets; }, get typed() { return typed; }, get cur() { return cur; },
       setStack(on) { if (IL) on = true; stackOn = on; if (on) { refill(); fixStack(); } else if (cur === 'stack') { cur = null; typed = ''; } },
       lead: () => (IL ? IL.reach(stack) : 0), inline: !!IL,
+      lit: id => (IL ? IL.has(id) : true),   // the one line: is this target's word still lit (false once it was typed wrong)
       stunned: () => !!me.status('stunned-target'),
     };
     const mod = (MODS[B.id] || MODS.hydra)(F);
@@ -494,8 +508,9 @@ window.SuperFight = (() => {
       lastTick = at;
       me.tick();
       if (status === 'countdown' && at >= t0) { status = 'fight'; if (mod.init) mod.init(); if (stackOn) { refill(); fixStack(); } emit('go', {}); }
+      if (status === 'stagger' && at >= stagger.due) startFinish(stagger.finishMs);
       if (status === 'finish' && finish && at >= finish.due) finishFail();
-      if (status === 'fight' || status === 'finish') for (const d of drops.filter(x => x.due <= at)) pickup(d);
+      if (status === 'fight' || status === 'finish' || status === 'stagger') for (const d of drops.filter(x => x.due <= at)) pickup(d);
       if (status !== 'fight') return;
       if (!enraged && at - t0 >= B.enrageS * 1000) { enraged = true; emit('enrage', {}); }
       if (chaos.live === 'fog' && at >= chaos.fogUntil) { chaos.live = ''; emit('chaosEnd', { id: 'fog' }); }
@@ -540,6 +555,7 @@ window.SuperFight = (() => {
         },
         typed, cur, stack: stackOn ? stack.slice(0, 6) : [], targets: tg, line: lineSnap(),
         finish: finish ? { phrase: finish.phrase, left: Math.max(0, Math.round(finish.due - at)), total: finish.total } : null,
+        stagger: stagger ? { left: Math.max(0, Math.round(stagger.due - at)), total: stagger.total } : null,
         chaos: { fog: Math.max(0, Math.round(chaos.fogUntil - at)), speed: Math.max(0, Math.round(chaos.speedUntil - at)), block: chaosBlock() },
         hype: { n: Math.round(hype), goal: hypeGoal },
         b: mod.snap ? mod.snap(at) : null,
@@ -569,7 +585,8 @@ window.SuperFight = (() => {
       debug: {
         phase: n => { if (status !== 'fight') return; const f = n === 2 ? 0.66 : n === 3 ? 0.33 : 1; hp = Math.floor(maxHp * f) - 1; checkPhase(); },
         hp: f => { hp = Math.max(1, Math.round(maxHp * f)); checkPhase(); },
-        finish: ms => { if (status === 'fight') { hp = 0; phase = 3; startFinish(); if (ms) { finish.due = t() + ms; finish.total = ms; } } },
+        // the boss to 0 HP: the stagger, then the finish phrase (ms: its window, for screenshots)
+        finish: ms => { if (status === 'fight') { hp = 0; phase = 3; startStagger(ms); } },
         enrage: () => { t0 = t() - B.enrageS * 1000; },
         artHp: n => { art.hp = n; },
         combo: n => me.debug.setCombo(n),
@@ -722,10 +739,26 @@ window.SuperFight = (() => {
 
     // The Compiler: writes code lines with a bug in each. Type the fixed word before the line
     // compiles. Fixing the oldest line first doubles the damage; any other order costs 3 HP.
+    // Gid, 29 Nov 2026: "it feels too slow. I want to see more dodging and more aggressive attacks". On top of the
+    // lines, the overflow, the segfault and the fork bomb (all on shorter gaps now) it has two pressure attacks:
+    //   tube slam (all phases)  the boss charges while coolant tubes drop round the arena one after another. Each tube
+    //                           is a DODGE word; typing it in time keeps Art's bot ahead of that tube, a late or
+    //                           mistyped one clips it for a small chip. The charge then lands as a block word.
+    //   wall trap (phase 2 on)  firewall walls rise round Art's bot and close in. A fixed number of BREAK words (the
+    //                           same on every dial) in a window sized for the dial's typist; every one typed hits the
+    //                           wall, the last breaks out with a counter hit. Out of time: the walls crush the bot.
+    // Both use packet targets, so they light words on the one line and the camera holds off while they run.
     compiler(F) {
       const { T, B } = F;
       const TWO = ['{w}.send({w2});', 'if ({w}) {w2}();', 'const {w} = {w2}(cfg);', 'return {w} + {w2};', '{w}.merge({w2});', 'emit({w}, {w2});'];
-      let lines = [], nextLine = 0, nextOverflow = 0, nextLaser = Infinity, nextBomb = Infinity, lid = 0;
+      const slowDial = T.wpm < 100;   // Casual and Normal hit softer, the same way the Hydra's slam does
+      const soft = n => Math.round(n * (slowDial ? 0.7 : 1));
+      let lines = [], nextLine = 0, nextOverflow = 0, nextLaser = Infinity, nextBomb = Infinity, nextTubes = Infinity, nextWall = Infinity, lid = 0;
+      let tubes = null, wall = null;
+      const busy = () => !!(tubes || wall);
+      const attackLive = () => F.targets.some(x => x.kind === 'block' || x.kind === 'packet');
+      // the other attacks wait until a pressure attack is over
+      const holdAll = until => { nextOverflow = Math.max(nextOverflow, until); nextLaser = Math.max(nextLaser, until); nextBomb = Math.max(nextBomb, until); nextLine = Math.max(nextLine, until - 1200); };
       function mutate(w) {
         for (let k = 0; k < 12; k++) {
           const r = F.rng(), n = w.length;
@@ -755,9 +788,103 @@ window.SuperFight = (() => {
       }
       function oldest() { return lines.filter(l => l.state === 'live').sort((a, b) => a.born - b.born)[0]; }
       function done(line, how) { line.state = how; line.endAt = F.now(); if (line.tid) F.drop(line.tid); line.tid = null; }
+
+      // ---------- tube slam ----------
+      // a tube every `every` ms: the time a typist at the dial's speed needs for a 6 letter word, with a little slack
+      function startTubes(at) {
+        const n = [0, 5, 6, 7][F.phase], every = F.win(6, 1.2);
+        tubes = { n, every, i: 0, nextAt: at + 900, crash: false, sides: [] };
+        F.emit('windup', { kind: 'tubes', ms: 900 + n * every, n, every });
+        holdAll(at + 900 + n * every + 2500);
+      }
+      function tubeTick(at) {
+        if (tubes.i < tubes.n && at >= tubes.nextAt) {
+          const w = F.pick(['common', 'cyber'], [3, 6]);
+          const side = F.rng() < 0.5 ? -1 : 1;
+          F.addTarget('packet', w, F.win(w.length, 1.6) + 300, { attack: 'tube', tag: 'DODGE', i: tubes.i, side });
+          tubes.i++; tubes.nextAt = at + tubes.every;
+        }
+        // the charge lands once the last tube is out: a block word
+        if (tubes.i >= tubes.n && !tubes.crash && at >= tubes.nextAt - tubes.every * 0.5) {
+          tubes.crash = true;
+          const w = F.phase >= 3 ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
+          const ms = F.win(w.length, 1.7) + 600;
+          F.addTarget('block', w, ms, { owner: 'tower', attack: 'crash', dmg: soft([0, 10, 12, 13][F.phase]) });
+          F.emit('windup', { kind: 'crash', owner: 'tower', ms });
+        }
+        if (tubes.crash && !F.targets.some(x => x.attack === 'tube' || x.attack === 'crash')) {
+          tubes = null;
+          holdAll(at + 1800);
+          nextTubes = at + F.gap([0, 24000, 22000, 19000][F.phase]);
+        }
+      }
+      function tubeDone(tg, hit) {
+        F.drop(tg.id);
+        F.emit('attack', { kind: 'tube', id: tg.id, i: tg.i, side: tg.side, hit });
+        if (hit) F.chip(soft([0, 3, 4, 4][F.phase]), 'tube');
+      }
+
+      // ---------- wall trap ----------
+      const NEED = [0, 0, 4, 5];
+      // the wall's clock: its bricks' (Slow mo and a freeze push them back together)
+      const wallDue = () => { let m = Infinity; for (const id of wall.bricks.keys()) { const x = F.get(id); if (x) m = Math.min(m, x.due); } return m === Infinity ? wall.due : m; };
+      function brick(w) {
+        const due = wall.bricks.size ? wallDue() : wall.due, total = wall.total + (due - wall.due);
+        const tg = F.addTarget('packet', w || F.pick(['common', 'cyber'], [4, 6]), Math.max(300, due - F.now()), { attack: 'wall', tag: 'BREAK' });
+        tg.due = due; tg.total = total;   // every brick shares the wall's clock (the one line adds its reach to each)
+        wall.bricks.set(tg.id, { seen: false });
+      }
+      function startWall(at) {
+        const need = NEED[F.phase];
+        // the window: react, then `need` words of 6 letters and a space at the dial's speed, times 1.5, and a
+        // moment to read each word
+        const ms = F.win(need * 7, 1.5) + need * 250 + F.lead();
+        wall = { need, left: need, due: at + ms, total: ms, bricks: new Map(), at };
+        for (let i = 0; i < need; i++) brick();
+        // the code stops while Art is trapped: live lines wait out the wall
+        for (const l of lines.filter(l => l.state === 'live')) { l.due += ms; const tg = l.tid && F.get(l.tid); if (tg) { tg.due += ms; tg.total += ms; } }
+        F.emit('windup', { kind: 'wall', ms, need });
+        holdAll(at + ms + 2200);
+      }
+      function endWall(how) {
+        for (const id of wall.bricks.keys()) F.drop(id);
+        const at = F.now();
+        F.emit('attack', { kind: 'wall', [how]: true, left: wall.left, need: wall.need });
+        if (how === 'broke') F.deal(F.maxHp * 0.02, { src: 'counter', at: 'core', crit: true });
+        if (how === 'crushed') F.hurtArt(soft([0, 0, 14, 16][F.phase]), 'wall');
+        wall = null;
+        holdAll(at + 1800);
+        nextWall = at + F.gap([0, 0, 20000, 17000][F.phase]);
+      }
+      function wallTick() {
+        // the one line: a brick typed wrong goes dark, so light another (Art never needs more than `left`)
+        if (!F.inline) return;
+        for (const [id, b] of wall.bricks) {
+          if (F.lit(id)) b.seen = true;
+          else if (b.seen) { F.drop(id); wall.bricks.delete(id); }
+        }
+        while (wall.bricks.size < wall.left) brick();
+      }
+
       return {
-        init() { const at = F.now(); nextLine = at + 1200; nextOverflow = at + F.gap(12000); },
+        init() { const at = F.now(); nextLine = at + 1200; nextOverflow = at + F.gap(9000); nextTubes = at + F.gap(20000); },
         typed(tg, text, ok) {
+          if (tg.kind === 'packet' && tg.attack === 'tube') {   // a tube: typed in time, the bot is clear of it
+            const x = F.wordHit(text.length, ok);
+            F.deal(x.amount * (x.crit ? 2 : 1), { src: 'tube', word: text, tier: x.tier, crit: x.crit, at: 'core' });
+            if (F.get(tg.id)) tubeDone(tg, false);
+            return;
+          }
+          if (tg.kind === 'packet' && tg.attack === 'wall') {   // a brick: the word hits the wall
+            if (!wall || !wall.bricks.has(tg.id)) { F.drop(tg.id); return; }
+            const x = F.wordHit(text.length, ok);
+            F.drop(tg.id); wall.bricks.delete(tg.id); wall.left--;
+            F.deal(x.amount * (x.crit ? 2 : 1), { src: 'wall', word: text, tier: x.tier, crit: x.crit, at: 'wall' });
+            if (!wall) return;   // the hit ended the phase or the fight
+            F.emit('attack', { kind: 'wall', brick: true, left: wall.left, need: wall.need });
+            if (wall.left <= 0) endWall('broke');
+            return;
+          }
           if (tg.kind === 'packet') {   // a fork bomb process: kill it before it reaches Art
             const x = F.wordHit(text.length, ok);
             F.drop(tg.id);
@@ -778,6 +905,8 @@ window.SuperFight = (() => {
           else { done(line, 'fixed'); F.emit('fix', { line: line.id, inOrder }); }
         },
         expire(x) {
+          if (x.kind === 'packet' && x.attack === 'tube') return tubeDone(x, true);
+          if (x.kind === 'packet' && x.attack === 'wall') { if (wall && wall.bricks.has(x.id)) endWall('crushed'); return; }
           if (x.kind === 'packet') { F.emit('packet', { returned: false, id: x.id }); F.chip(4, 'packet'); return; }
           if (x.kind !== 'fix') return;
           const line = lines.find(l => l.id === x.owner);
@@ -788,19 +917,28 @@ window.SuperFight = (() => {
         },
         tick(at) {
           lines = lines.filter(l => l.state === 'live' || at - l.endAt < 1400).slice(-8);
+          if (wall) wallTick();
+          if (tubes) tubeTick(at);
           if (F.stunned()) { nextLine = Math.max(nextLine, at + 400); return; }
-          if (at >= nextLine && lines.filter(l => l.state === 'live').length < 5) {
+          if (!wall && at >= nextLine && lines.filter(l => l.state === 'live').length < 5) {
             spawn();
             if (F.phase >= 3 && F.rng() < 0.3) spawn();
-            nextLine = at + F.gap([0, 4600, 4000, 3400][F.phase]);
+            nextLine = at + F.gap([0, 3900, 3400, 2900][F.phase]);
           }
+          // test hook for recordings: window.__sbForce = 'tubes' or 'wall' starts that attack as soon as it can
+          if (typeof window !== 'undefined' && window.__sbForce && !busy() && !attackLive()) { const k = window.__sbForce; window.__sbForce = null; if (k === 'wall' && F.phase >= 2) return startWall(at); if (k === 'tubes') return startTubes(at); }
+          if (busy()) return;
+          // the pressure attacks start only with nothing else at Art in the air
+          if (F.phase >= 2 && at >= nextWall && !attackLive()) return startWall(at);
+          if (at >= nextTubes && !attackLive()) return startTubes(at);
           if (at >= nextOverflow && !F.targets.some(x => x.attack === 'overflow')) {
             const w = F.phase >= 3 ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
             const ms = F.win(w.length, 1.7) + 400;
             F.addTarget('block', w, ms, { owner: 'tower', attack: 'overflow', dmg: [0, 14, 15, 16][F.phase] });
             F.emit('windup', { kind: 'overflow', ms });
-            nextOverflow = at + ms + F.gap([0, 13000, 11000, 9000][F.phase]);
-            nextLaser = Math.max(nextLaser, at + ms + 2500);
+            nextOverflow = at + ms + F.gap([0, 10500, 9000, 7500][F.phase]);
+            nextLaser = Math.max(nextLaser, at + ms + 2200);
+            nextTubes = Math.max(nextTubes, at + ms + 2500); nextWall = Math.max(nextWall, at + ms + 2500);
           }
           // segfault (phase 2 on): the eye sweeps a laser across the floor. Block it
           if (F.phase >= 2 && at >= nextLaser && !F.targets.some(x => x.kind === 'block')) {
@@ -808,21 +946,35 @@ window.SuperFight = (() => {
             const ms = F.win(w.length, 1.7) + 700;
             F.addTarget('block', w, ms, { owner: 'eye', attack: 'laser', dmg: [0, 10, 10, 12][F.phase] });
             F.emit('windup', { kind: 'laser', owner: 'eye', ms });
-            nextLaser = at + ms + F.gap([0, 14000, 14000, 11500][F.phase]);
-            nextOverflow = Math.max(nextOverflow, at + ms + 2500);
+            nextLaser = at + ms + F.gap([0, 11000, 11000, 9500][F.phase]);
+            nextOverflow = Math.max(nextOverflow, at + ms + 2200);
+            nextTubes = Math.max(nextTubes, at + ms + 2500); nextWall = Math.max(nextWall, at + ms + 2500);
           }
           // fork bomb (phase 3): two processes fly at Art. Type each one to kill it
           if (F.phase >= 3 && at >= nextBomb && !F.targets.some(x => x.kind === 'packet')) {
             for (let i = 0; i < 2; i++) { const w = F.pick(['common'], [3, 5]); F.addTarget('packet', w, F.win(w.length, 1.6) + 900 + i * 600, { i, attack: 'fork', tag: 'KILL' }); }
             F.emit('windup', { kind: 'bomb', n: 2 });
-            nextBomb = at + F.gap(12500);
+            nextBomb = at + F.gap(10500);
           }
         },
-        phase(n) { const at = F.now(); nextLine = Math.max(nextLine, at + 2500); nextOverflow = Math.max(nextOverflow, at + 4000); if (n >= 2) nextLaser = at + F.gap(n === 2 ? 7000 : 9000); if (n >= 3) nextBomb = at + F.gap(5000); },
-        resume() { const at = F.now(); lines = []; nextLine = at + 1200; nextOverflow = at + 4000; nextLaser = at + 8000; nextBomb = at + 6000; },
+        phase(n) {
+          const at = F.now();
+          // the phase break drops the targets of a running tube slam or wall trap (sb-fight.js setPhase)
+          tubes = null; wall = null;
+          nextLine = Math.max(nextLine, at + 2500); nextOverflow = Math.max(nextOverflow, at + 4000);
+          if (n >= 2) { nextLaser = at + F.gap(n === 2 ? 7000 : 9000); nextWall = at + F.gap(n === 2 ? 12000 : 8000); }
+          nextTubes = Math.max(nextTubes, at + F.gap(n === 2 ? 22000 : 15000));
+          if (n >= 3) nextBomb = at + F.gap(5000);
+        },
+        resume() { const at = F.now(); lines = []; tubes = null; wall = null; nextLine = at + 1200; nextOverflow = at + 4000; nextLaser = at + 8000; nextBomb = at + 6000; nextTubes = at + 10000; nextWall = at + 14000; },
         stackAt: () => 'core',
         spellAt: () => 'core',
-        clearAdds() { for (const l of lines.filter(l => l.state === 'live')) { done(l, 'fixed'); F.emit('fix', { line: l.id, inOrder: true, auto: true }); } for (const x of F.targets.filter(x => x.kind === 'packet')) { F.drop(x.id); F.emit('packet', { returned: true, id: x.id, auto: true }); } },
+        clearAdds() {
+          for (const l of lines.filter(l => l.state === 'live')) { done(l, 'fixed'); F.emit('fix', { line: l.id, inOrder: true, auto: true }); }
+          for (const x of F.targets.filter(x => x.kind === 'packet' && x.attack === 'tube')) tubeDone(x, false);
+          if (wall) endWall('broke');
+          for (const x of F.targets.filter(x => x.kind === 'packet')) { F.drop(x.id); F.emit('packet', { returned: true, id: x.id, auto: true }); }
+        },
         snap(at) {
           return {
             lines: lines.map(l => {
@@ -830,6 +982,8 @@ window.SuperFight = (() => {
               return { id: l.id, tpl: l.tpl, fixes: l.fixes.map(f => ({ bad: f.bad, good: T.hint ? f.good : null, done: f.done })), k: l.k, left: Math.max(0, Math.round(due - at)), total: tg ? tg.total : l.total, state: l.state, tid: l.tid };
             }),
             hint: T.hint,
+            wall: wall ? { need: wall.need, left: wall.left, ms: Math.max(0, Math.round(wallDue() - at)), total: Math.round(wall.total + wallDue() - wall.due) } : null,
+            tubes: tubes ? { i: tubes.i, n: tubes.n, every: tubes.every } : null,
           };
         },
       };
@@ -838,9 +992,13 @@ window.SuperFight = (() => {
     // Packet Leviathan: a weak point word shows on the segment facing you for a split second.
     // It lunges (block word), spits packets (send them back) and from phase 2 shows a red decoy.
     leviathan(F) {
-      let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0;
+      let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0, pend = null, burId = null, holdCut = 0;
+      const DMG = { lunge: 10, breach: 11, sweep: 11, coil: 11, burrow: 11 };
+      // the burrow strike (1 Dec 2026): it dives for BURROW_DIVE ms first, and its block word only comes up with the flash
+      // under Art's bot, so a fast typist can't block it before the tell and every dial gets the same window to react
+      const BURROW_DIVE = 1500;
       return {
-        init() { const at = F.now(); nextWeak = at + 1800; nextLunge = at + F.gap(10000); nextSpit = at + F.gap(6500); },
+        init() { const at = F.now(); nextWeak = at + 1800; nextLunge = at + F.gap(6500); nextSpit = at + F.gap(6500); },
         typed(tg, text, ok) {
           const x = F.wordHit(text.length, ok);
           if (tg.kind === 'weak') {
@@ -870,17 +1028,33 @@ window.SuperFight = (() => {
             F.emit('weakOpen', { id: weak.id, ms });
             nextWeak = at + ms + F.gap([0, 2300, 2000, 1700][F.phase]);
           }
-          if (at >= nextLunge && !F.targets.some(x => x.kind === 'block')) {
-            // from phase 2 some lunges are a breach instead: it dives and comes up under Art
-            const breach = F.phase >= 2 && F.rng() < (F.phase >= 3 ? 0.35 : 0.45);
-            const sweep = !breach && F.phase >= 3;
-            const w = sweep ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
-            const ms = F.win(w.length, 1.6) + (breach ? 1000 : 500);
-            const kind = breach ? 'breach' : sweep ? 'sweep' : 'lunge';
-            F.addTarget('block', w, ms, { owner: 'serpent', attack: kind, dmg: sweep ? 16 : breach ? 15 : 14 });
-            dive = at + ms;
-            F.emit('windup', { kind, ms });
-            nextLunge = at + ms + F.gap([0, 11000, 9000, 7500][F.phase]);
+          if (pend && at >= pend.at) { burId = F.addTarget('block', pend.w, pend.ms, { owner: 'serpent', attack: 'burrow', dmg: pend.dmg }).id; pend = null; }
+          // once it is answered (or not) the burst plays out in the game shot: no cutaway for 1.3 s
+          if (burId && !F.targets.some(x => x.id === burId)) { burId = null; holdCut = at + 1300; }
+          if (at >= nextLunge && !pend && !F.targets.some(x => x.kind === 'block')) {
+            // (29 Nov 2026, Gid: more intensity) it attacks more often and each hit is lighter, so the damage over a
+            // fight stays close to before. Phase 1: the strike. Phase 2 on: the breach, the tail sweep and the coil too;
+            // in phase 3 the sweep and the coil take a two-word block
+            const r = F.rng(), p = F.phase;
+            // (1 Dec 2026) from phase 2 the burrow strike takes a share as well
+            let kind = p < 2 ? 'lunge' : r < 0.22 ? 'breach' : r < 0.42 ? 'sweep' : r < 0.62 ? 'coil' : r < 0.82 ? 'burrow' : 'lunge';
+            // test hook for review clips: window.__levSeq = ['sweep', 'coil'] picks the next attacks in turn
+            const seq = typeof window !== 'undefined' && window.__levSeq;
+            if (seq && seq.length) kind = seq.shift();
+            const two = p >= 3 && (kind === 'sweep' || kind === 'coil');
+            const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
+            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'coil' || kind === 'burrow' ? 1000 : 500);
+            if (kind === 'burrow') {
+              pend = { at: at + BURROW_DIVE, w, ms, dmg: DMG.burrow };
+              dive = at + BURROW_DIVE + ms;
+              F.emit('windup', { kind, ms: BURROW_DIVE + ms, dive: BURROW_DIVE });
+              nextLunge = at + BURROW_DIVE + ms + F.gap([0, 7900, 6600, 5600][p]);
+            } else {
+              F.addTarget('block', w, ms, { owner: 'serpent', attack: kind, dmg: DMG[kind] + (two ? 1 : 0) });
+              dive = at + ms;
+              F.emit('windup', { kind, ms });
+              nextLunge = at + ms + F.gap([0, 7900, 6600, 5600][p]);
+            }
           }
           if (at >= nextSpit && !F.targets.some(x => x.kind === 'packet')) {
             const n = [0, 2, 3, 3][F.phase];
@@ -892,13 +1066,14 @@ window.SuperFight = (() => {
             nextSpit = at + F.gap([0, 9000, 8000, 7000][F.phase]);
           }
         },
-        phase() { const at = F.now(); nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
-        resume() { const at = F.now(); nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; },
+        phase() { const at = F.now(); pend = null; dive = 0; burId = null; nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
+        resume() { const at = F.now(); pend = null; nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; },
         spellAt: () => 'seg:front',
         stackAt: () => 'body',
         returnShots() { for (const x of F.targets.filter(x => x.kind === 'packet')) { F.drop(x.id); F.emit('packet', { returned: true, id: x.id, auto: true }); F.deal(30, { src: 'packet', at: 'head' }); } },
         clearAdds() { this.returnShots(); },
-        snap(at) { return { dive: dive > at ? Math.round(dive - at) : 0 }; },
+        // dive: ms to the burrow strike landing while it is still under, before its word is up (the camera holds off cutaways)
+        snap(at) { return { dive: pend && dive > at ? Math.round(dive - at) : holdCut > at ? Math.round(holdCut - at) : 0 }; },
       };
     },
   };

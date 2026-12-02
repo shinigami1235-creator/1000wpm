@@ -29,7 +29,7 @@ function fight(boss, dial, wpm, seed, acc = 0.985) {
   f.start();
   let phases = 1;
   f.on('phase', e => { phases = e.n; });
-  while (clock < 600000 && (f.status === 'countdown' || f.status === 'fight' || f.status === 'finish')) {
+  while (clock < 600000 && (f.status === 'countdown' || f.status === 'fight' || f.status === 'stagger' || f.status === 'finish')) {
     const sel = SELECT && f.me.selection();
     if (sel) { const r = f.me.pick(ctx.Combat.spell(sel.spells[Math.floor(rng() * sel.spells.length)]).word); if (r) f.pickCast(r); }
     clock += 10; f.tick(); bot.step();

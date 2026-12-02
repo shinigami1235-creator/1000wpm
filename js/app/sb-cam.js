@@ -12,6 +12,17 @@
 // A boss model can replace any of these with its own (model.shots[name], the same shape as below).
 //   const cam = SuperCam.create(THREE, camera, { reduce, model: () => model, art, setSlow(k) })
 //   cam.want(name, x)   cam.update(tReal, dt, threatAt, finishing, enraged)   cam.shot()   cam.log()
+//   cam.keep(dt, on, finishing)   after update or play: turns the camera just enough to keep Art's bot in the frame
+//   run      Art's bot on a run round the boss (sb-bots.js): from outside the ring on its side, the bot and the boss
+//   stagger  the boss buckles at 0 HP: a slow low look at it, then the wide
+// The finisher (29 Nov 2026) bypasses the director: no attack needs answering after the last key, so the script cuts
+// straight to its shots on the scene's clock (slow motion slows the camera too):
+//   cam.cut(name, x)   the next shot, a hard cut     cam.play(t, dt, c)   instead of update while the finisher plays
+//   cam.add(shots)     a boss's own finisher shots   cam.release()        back to the director
+//   A finisher shot is { pose(c, out), fov, parts, omega }: c = { e (seconds into the shot), u (0..1 of a part),
+//   t, x, bot (Art's bot, world), focus, at(key, out) (a point on the boss), aspect }. omega glides instead of cutting.
+// Every shot but the game shot is framed for the stream overlays: its look point shifts so the subject sits in the
+// middle of the part of the frame the chat and camera slot leave clear.
 window.SuperCam = (() => {
   function create(THREE, camera, o) {
     const V = THREE.Vector3;
@@ -153,6 +164,48 @@ window.SuperCam = (() => {
         out.look.copy(v2).setY(Math.max(1.6, B.y * 0.7));
       } },
     });
+    // ---------- runs, the stagger and the stock finisher shots (29 Nov 2026) ----------
+    const BA = new V(), FB = new V();
+    const botAt = out => (o.bot ? o.bot(out) : artBody(out));
+    Object.assign(shots, {
+      // a run: outside the ring on the bot's side, between it and the front, so the bot and the boss both read
+      run: { pri: 3, len: 3.5, fov: 52, omega: 3.2, pose: (c, out) => {
+        const f = M().focus; botAt(BA);
+        const aB = Math.atan2(BA.x - f.x, BA.z - f.z), side = c.x || Math.sign(aB) || 1;
+        // inside the arena and up over the racks round its edge, looking down across the boss at the bot
+        const aC = side * Math.max(0.5, Math.abs(aB) * 0.55), R = Math.hypot(BA.x - f.x, BA.z - f.z) + 8;
+        out.pos.set(f.x + Math.sin(aC) * R, Math.max(12.5, BA.y + 8), f.z + Math.cos(aC) * R);
+        out.look.copy(f).lerp(BA, 0.5); out.look.y = Math.max(3, (f.y + BA.y) * 0.5);
+      } },
+      // the stagger: hard cut low and close on the buckling boss in slow motion, then the wide with the bot in it
+      stagger: { pri: 4, free: true, parts: [
+        { len: 0.9, cut: 1, slow: 0.45, fov: 40, hand: 0.05, pose: (c, out) => { const p = sub(M().face || 'core') || M().focus, q = sub('core') || p; out.look.copy(p).lerp(q, 0.35); out.pos.set(out.look.x + 8 - c.u * 2, Math.max(1.2, out.look.y - 1.5), out.look.z + 19 - c.u * 2); } },
+        { len: 0.9, cut: 1, fov: 46, pose: (c, out) => { const f = M().focus, h = H(); out.look.set(f.x, f.y * 0.8, f.z); out.pos.set(f.x - 5 + c.u * 2, f.y * 0.6 + 2, f.z + fitD(h, 0.7, 46) + 6); } },
+      ] },
+    });
+    // the finisher's stock shots (a boss's script may use these or bring its own)
+    const finShots = {
+      // behind and right of Art's bot, the boss filling the frame
+      finWide: { fov: 44, pose: (c, out) => { FB.copy(c.bot).sub(c.focus).setY(0).normalize(); out.pos.copy(c.bot).addScaledVector(FB, 9 - Math.min(2, c.e)).add(v1.set(FB.z * 4, 3, -FB.x * 4)); out.look.copy(c.focus); } },
+      // the boss going down: wide and low, a slow orbit
+      finKill: { fov: 48, pose: (c, out) => { const f = c.focus, h = H(), a = -0.55 + c.e * 0.16, r = fitD(h, 0.75, 48) + 8; out.look.set(f.x, f.y * 0.6, f.z); out.pos.set(f.x + Math.sin(a) * r, 2.4 + c.e * 0.4, f.z + Math.cos(a) * r); } },
+      // the celebration: low in front of the bot, looking up at it with the arena behind
+      // the celebration: in front of the bot's spot (c.x), a little low, the bot in the upper half over the name and the stamp
+      // (29 Nov 2026, Gid: "ending camera looks not centered to the bot?"): square on to the bot, so it sits in the middle
+      // of the clear part of the frame (the overlay shift does the rest) with the stamp under it
+      finParty: { fov: 44, pose: (c, out) => { const p = c.x || c.bot; out.pos.set(p.x, p.y - 0.2, p.z + 12 - Math.min(1.2, c.e * 0.5)); out.look.set(p.x, p.y - 1.1, p.z); } },
+      // the summary (Gid: "maybe for winstats bot is on the left. summary sheet on the right"): the camera glides on to
+      // hold the bot in its victory pose in the middle of the left half of the clear part of the frame, the card on the right
+      finResult: { fov: 40, glide: true, omega: 2.2, pose: (c, out) => {
+        const p = c.x || c.bot, k = o.inset ? Math.min(0.4, o.inset()) : 0, d = 14;
+        out.pos.set(p.x, p.y + 0.2, p.z + d); out.look.set(p.x, p.y - 0.15, p.z);
+        const xb = 0.5 * (1 - k) - 1;   // the bot's place across the screen, -1 to 1: a quarter of the way across the clear part
+        out.look.x -= xb * d * Math.tan(20 * D2R) * (camera.aspect || 1.6);
+      } },
+    };
+    finShots.finResult.pose.__inset = true;   // framed for the overlays already
+    Object.assign(shots, finShots);
+
     // ---------- Art's spells (spell-fx, 28 Nov 2026) ----------
     // Gid: the spell shot follows the cast to the landing. Low behind Art's bot as the spell leaves it, then
     // a hard cut to three-quarters on the boss from the right as it lands. Sized from the spell's hits by
@@ -160,12 +213,32 @@ window.SuperCam = (() => {
     const artAt = out => (o.art ? o.art(out) : out.set(0, 0.9, 15));
     function spellShot(a, b) {
       const name = `spell_${a}_${b}`;
-      shots[name] ||= { pri: 3, parts: [
+      if (shots[name]) return name;
+      shots[name] = { pri: 3, parts: [
         { len: a, cut: 1, fov: 46, omega: 12, pose: (c, out) => { const at = artAt(v2), f = M().focus; out.pos.set(at.x + 2.4, at.y + 2.6 + c.u * 0.3, at.z + 6 - c.u * 0.8); out.look.copy(f).lerp(at, 0.22); } },
         { len: b, cut: 1, fov: 42, omega: 9, pose: (c, out) => { const p = sub('core') || M().focus, h = H(), d = fitD(h, 0.8, 42); out.look.copy(p); out.pos.set(p.x + d * 0.52, Math.max(1.5, p.y * 0.65) + c.u * 0.6, p.z + d * 0.86 - c.u * 1.2); } },
       ] };
+      wrap(shots[name]);
       return name;
     }
+    // the stream overlays (the chat and camera slot, o.inset: the share of the width they cover on the right): a cutaway
+    // shifts its look point right by half of that, so its subject sits in the middle of the clear part of the frame
+    function insetShift(out) {
+      const k = o.inset ? Math.min(0.4, o.inset()) : 0;
+      if (k < 0.02) return;
+      v1.copy(out.look).sub(out.pos); const d = v1.length(); v1.divideScalar(d || 1);
+      v2.set(-v1.z, 0, v1.x).normalize();   // the camera's right on the ground
+      const w = 2 * d * Math.tan((out.fov || 42) * D2R / 2) * (camera.aspect || 1.6);
+      out.look.addScaledVector(v2, w * k * 0.5);
+    }
+    const wrapped = new WeakSet();
+    function wrap(def) {
+      if (!def || typeof def !== 'object' || wrapped.has(def)) return def;
+      wrapped.add(def);
+      for (const pt of def.parts || [def]) { if (!pt.pose || pt.pose.__inset) continue; const f = pt.pose; pt.pose = (c, out) => { f(c, out); insetShift(out); }; pt.pose.__inset = true; }
+      return def;
+    }
+    for (const k in shots) if (k !== 'game') wrap(shots[k]);
     const dir = window.CamDirector ? CamDirector.create(THREE, camera, {
       reduce: o.reduce, gap: 4, budget: 3, lockBefore: 3.0, shots,
       onPart: (name, i, part) => o.setSlow(part.slow || 1, part.len || 1),
@@ -187,9 +260,74 @@ window.SuperCam = (() => {
       camera.position.copy(out.pos); camera.lookAt(out.look);
       return 'game';
     }
+    // ---------- the finisher's script camera ----------
+    let script = null;
+    const sp2 = { pos: new V(), look: new V(), fov: 42 }, tgt = { pos: new V(), look: new V(), fov: 42 };
+    function play(t, dt, c) {
+      if (!script) return;
+      const d = shots[script.name];
+      if (!d) return;
+      if (script.at == null) script.at = t;
+      const e = t - script.at;
+      let part = d, u = 0, idx = 0;
+      if (d.parts) { let acc = 0; for (let i = 0; i < d.parts.length; i++) { const pp = d.parts[i]; part = pp; idx = i; if (e < acc + pp.len || i === d.parts.length - 1) { u = Math.min(1, (e - acc) / pp.len); break; } acc += pp.len; } }
+      tgt.fov = part.fov || d.fov || 42;
+      part.pose({ ...c, e, u, t, x: script.x, aspect: camera.aspect }, tgt);
+      const first = script.idx !== idx || !script.started;
+      script.idx = idx; script.started = true;
+      const w = part.omega ?? (d.parts ? null : d.omega);
+      if (first && !(part.glide)) { sp2.pos.copy(tgt.pos); sp2.look.copy(tgt.look); sp2.fov = tgt.fov; }
+      else if (w) { const k = 1 - Math.exp(-w * dt); sp2.pos.lerp(tgt.pos, k); sp2.look.lerp(tgt.look, Math.min(1, k * 1.4)); sp2.fov += (tgt.fov - sp2.fov) * k; }
+      else { sp2.pos.copy(tgt.pos); sp2.look.copy(tgt.look); sp2.fov = tgt.fov; }
+      if (part.hand) { sp2.pos.x += Math.sin(t * 2.3) * part.hand; sp2.pos.y += Math.sin(t * 1.9 + 1) * part.hand * 0.8; }
+      camera.position.copy(sp2.pos); camera.lookAt(sp2.look);
+      if (Math.abs(camera.fov - sp2.fov) > 0.01) { camera.fov = sp2.fov; camera.updateProjectionMatrix(); }
+    }
+    // ---------- Art's bot stays in the frame (29 Nov 2026) ----------
+    // Gid: "camera lost track of the bot as it was travelling to the left". After the shot has placed the camera, keep()
+    // turns it (a pan and a tilt, never a move) just enough to keep Art's bot inside the frame: eased toward a box well
+    // inside it, and hard against an outer box (inside the screen and left of the chat and camera slot) so it is never
+    // lost, even on a fast run. The scene calls it on every frame where the bot must be seen: the game shot, the bot's
+    // own cutaways, runs and orbits, and every finisher shot.
+    const kL = new V(), kQ = new THREE.Quaternion(), kY = new V(0, 1, 0);
+    let kx = 0, ky = 0, kKey = '';
+    function needed(lim) {
+      camera.updateMatrixWorld();
+      botAt(kL).applyMatrix4(camera.matrixWorldInverse);
+      const ty = Math.tan(camera.fov * D2R / 2), tx = ty * (camera.aspect || 1.6);
+      const ax = Math.atan2(kL.x, -kL.z), ay = Math.atan2(kL.y, kL.z < -0.05 ? -kL.z : Math.hypot(kL.x, kL.z));
+      const r = [Math.atan(lim[0] * tx), Math.atan(lim[1] * tx), Math.atan(lim[2] * ty), Math.atan(lim[3] * ty)];
+      // the pan (yaw) and tilt (pitch) range that puts the bot inside the box
+      return { x0: ax - r[1], x1: ax - r[0], y0: ay - r[3], y1: ay - r[2] };
+    }
+    const turn = (x, y) => { if (x) camera.quaternion.premultiply(kQ.setFromAxisAngle(kY, -x)); if (y) camera.rotateX(y); };
+    function keep(dt, on, finishing) {
+      if (!on || !o.bot) { kx = ky = 0; kKey = ''; return; }
+      const key = script ? script.name + ':' + script.idx : (dir ? dir.shot() : 'game');
+      const k = o.inset ? Math.min(0.4, o.inset()) : 0, xr = Math.max(0.2, 1 - 2 * k - 0.08);
+      const outer = [-0.93, xr, -0.9, 0.88], inner = [-0.78, xr - 0.14, finishing ? -0.7 : -0.6, 0.72];
+      const nIn = needed(inner), nOut = needed(outer);
+      const tx = Math.min(Math.max(0, nIn.x0), nIn.x1), ty = Math.min(Math.max(0, nIn.y0), nIn.y1);
+      if (key !== kKey) { kx = tx; ky = ty; kKey = key; }
+      else { const e = 1 - Math.exp(-5 * dt); kx += (tx - kx) * e; ky += (ty - ky) * e; }
+      kx = Math.min(Math.max(kx, nOut.x0), nOut.x1); ky = Math.min(Math.max(ky, nOut.y0), nOut.y1);
+      turn(kx, ky);
+      // the tilt changes the pan a little (and the other way): a second, hard pass catches what's left
+      for (let i = 0; i < 2; i++) {
+        const n2 = needed(outer), x2 = Math.min(Math.max(0, n2.x0), n2.x1), y2 = Math.min(Math.max(0, n2.y0), n2.y1);
+        if (!x2 && !y2) break;
+        turn(x2, y2); kx += x2; ky += y2;
+      }
+      camera.updateMatrixWorld();
+    }
     return {
+      keep,
+      cut: (name, x) => { if (!shots[name]) return false; if (o.reduce) return false; script = { name, x, at: null, idx: -1, started: false }; return true; },
+      play, add: list => { for (const k in list) shots[k] = wrap(list[k]); },
+      release: () => { script = null; if (dir) dir.reset(); },
+      scripted: () => (script ? script.name : null),
       // a boss model may bring its own version of a shot (model.shots.intro, .phase, .kill): it plays in place of the stock one
-      want: (name, x, len) => { if (!dir) return false; const m = M(), own = m && m.shots && m.shots[name]; if (own) { shots['own:' + name] = own; name = 'own:' + name; } const w = x != null ? { x } : {}; if (len) w.len = len; return dir.want(name, w); },
+      want: (name, x, len) => { if (!dir) return false; const m = M(), own = m && m.shots && m.shots[name]; if (own) { shots['own:' + name] = wrap(own); name = 'own:' + name; } const w = x != null ? { x } : {}; if (len) w.len = len; return dir.want(name, w); },
       spell: (a, b, pri) => dir && dir.want(spellShot(a, b), { pri }),
       update, shot: () => (dir ? dir.shot() : 'game'), log: () => (dir ? dir.log() : []), reset: () => dir && dir.reset(),
     };

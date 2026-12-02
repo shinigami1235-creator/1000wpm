@@ -347,7 +347,10 @@ Counts: 200 basic words, 8000 common words in five bands (1000, 1500, 2000, 2000
 | Mirrored | reads backwards | +50% |
 | Upside down | flipped top to bottom | +50% |
 | Vanishing | a dotted line under it ahead, then it fades as you type it | +60% |
+| Sliced | a red cut line across it ahead at the swing's angle; on the word you're on the cut half slides off (top or bottom, or left or right), each letter whole again as you type it | +40% top or bottom, +60% left or right |
+| Knocked out | a small blade over one letter ahead; on the word you're on that letter is a red slot. Only a letter that leaves one word in the word bank fitting the gap is picked, never the first, so "th_t" can only be "that"; a wrong key shows in the slot, not the answer | +50% |
 
+- Sliced and Knocked out are Sovereign Protocol's (Gid, 2 Dec 2026): only its sword swings (`burst('slice', n, base, { cut: 'v' | 'h' })`, a downward swing or a sweep) and its portal blades (`burst('gap', n, base)`) bring them, never the random rolls (`boss: true` in TypeOpts.FX). `_sb.wfx(id, n, cut)` brings them in any Superboss fight for tests and clips.
 - How often: 1 word in 25 by default (Typing options: 1 in 40, 25 or 15), never two within 5 words, never on the word you're on or the next two, never on a lit word. A word lit for a special after its effect landed loses the effect.
 - Boss moves bring bursts of 2 or 3 words, at least 12 s apart. World Boss: the scan line fogs, the code rain scrambles, the memory grab makes words vanish, the segfault makes them drift, the kernel laser flickers them and the overflow punch redacts them; each phase leans the random ones (Corrupted: crossed out and flicker, Memory leak: vanishing and fog, Kernel exposed: scrambled and redacted, Kernel panic: flicker, redacted and scrambled). Superboss: the Hydra's breath fogs, the Compiler's overflow scrambles, its laser flickers and its bomb crosses out, the Leviathan's breach fogs and its sweep makes words drift. Boss Rush: each boss's wind-up brings its own (the Jackpot and the Announcer flicker, Siege and the Brute drift, the Warden fogs, the Colossus, Half-Compiled and Syntax Error scramble, the Kernel King redacts, the Press crosses out).
 - Each landing plays a short quiet sound (`TypeOpts.fxSound`): a hiss for fog, a pen scratch for crossed out, chirps for the glitch ones, a rising tone for the flips and drift, a shimmer for vanishing. A burst plays one.
@@ -379,3 +382,27 @@ A special never changes or adds a word. It lights up words already in your line,
 - Party: `PartyRules.run({ lit: ['me'] })` lights the player's stream words on the rules side (`players[i].marks`), so a server checks them the same way. Bots still type extras by name.
 - Spells are earned into the line from the combo in every mode.
 - Checks: `INLINE=1 node tools/superboss/balance.js`; test/nochange.py counts words that changed after showing (0 in every mode, 27 Nov).
+
+## 100-combo cutscenes (`js/app/combat/cine/`)
+
+Gid, 30 Nov 2026: "The 100th is the most special." A special cast at combo 100 plays as an 8 to 14 s cutscene in the fight's own scene, with its own camera, effects and music, then the fight carries on where it stopped.
+
+| File | What it holds |
+|---|---|
+| `cine.js` | `Cine`: the registry and the player (stage, camera shots, grade pass, faces, flash gate) |
+| `kit.js` | `CineKit`: pooled effects for one cutscene (particles, streaks, flares, rings, Poly Haven rocks, ice crystals, shield domes, a sky dome), disposed when it ends |
+| `score.js` | `CineScore`: each cutscene's music and sound, made in code, through one bus with a reverb, a glue compressor and a limiter (peaks about -2.7 dBFS offline) |
+| `doom.js`, `meteor.js` (Satellite Strike; the id stays `meteor`), `iceage.js`, `zeroday.js`, `forkbomb.js` | the specials |
+
+```js
+Cine.register(id, { name, word, tier: 100, power, hits: [{ at, power }], len, score, run(ctx, S) })
+Cine.list()            // [{ id, name, word, power, hits, len }]
+Cine.play(id, ctx)     // Promise, resolves when it has ended and the camera, lights and HUD are back
+Cine.active(), Cine.on(fn)   // fn('start' | 'end', id)
+```
+
+`ctx` comes from the mode's scene: `BossScene` (World Boss), `SuperScene` and `RushScene` each have `cineCtx()`. While a cutscene plays the scene's own clock stops (the boss, the bots and any spell in flight hold still) and the cutscene moves the camera and draws just before each frame. In the World Boss the raid steps out of the boss's reach for it and goes back to its posts after. The caller lands the damage at `hits[i].at`, like spell hits, and holds the rules: pass `ctx.pauseGame(on)` (the page's game-guard pause in Superboss and Boss Rush). The World Boss has no pause yet: its attack timers and the battery idle clock need to hold while `Cine.active()`.
+
+Only cutscenes registered with `ready: true` reach the game's 100 tier (Gid approves each one; Doom and Satellite Strike on 2 Dec 2026). The others stay in the lab and the recorder. `tools/cine/ingame_test.py wb|sb|rush out/` opens a mode, reaches 100, types the word and checks the fight carries on.
+
+Reduce flashing (the default) keeps every flash coloured and under half brightness, two a second at most; reduced motion cuts instead of gliding and keeps the shake at 15%. `tools/cine/index.html` plays them in the game; `tools/cine/stills.py doom=0.7,2.6 out/` renders stills on a held clock; `tools/cine/render_music.py doom 13 out.mp3` renders a cue.

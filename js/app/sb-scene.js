@@ -12,6 +12,47 @@
 //   sc.setBoss(id), sc.setReduce(on), sc.pause(on), sc.info(), sc.dispose()
 // Hitstop, flashes, shake and damage popups follow the action-juice ladder. Shake is moderate,
 // and Reduce shake (or reduced motion) cuts it to a quarter. Flashes go through one gate, 3 a second.
+//
+// ---------- the end of a fight: the stagger and the finisher (Gid, 29 Nov 2026) ----------
+// The boss models (sb-hydra.js, sb-compiler.js, sb-leviathan.js) plug into these through model.event(name, data, t)
+// and the optional model.finisher. A boss that does neither keeps its old death on 'win'.
+//
+//   stagger   event stagger { ms } at 0 HP: about 1.5 s where keys do nothing, then finish { phrase, ms } as before.
+//             ctx.finishing (model.update's third argument) is true through the stagger and the finish phrase, so a
+//             boss without its own weakened pose falls back to its finish pose. A boss with one starts it on 'stagger'
+//             and holds it through 'finish'; it also calls off anything it was still doing (a beam in flight).
+//
+//   finisher  on the last right key of the phrase the fight is won (rules unchanged) and the scene plays the boss's
+//             finisher, a scripted cinematic of about 8 to 12 s, then the celebration, then the page shows the summary.
+//     model.finisher(F) -> script     called once at the last key. F: { side, anchor(key, out), art(out), heads }
+//                                     (side: -1 or 1, the side of the arena Art's bot is on; heads: the Hydra's heads still up)
+//     script = {
+//       beats: [ { at, name, bot, cam, slow, stop, flash, shake, sfx, music, kill }, ... ],   in time order
+//       shots: { name: a CamDirector shot (sb-cam.js), ... },                                 the boss's own camera shots
+//       len,                                                                                   seconds to the celebration
+//     }
+//       at     seconds from the last key on the scene clock (slow motion stretches the real time)
+//       name   the beat; the model gets model.event('finisherBeat', { beat: name, i, at, len }, t) and animates its side
+//       bot    what Art's bot does (sb-bots.js finisher moves): { move, to, side, len, color }
+//                move: dash | tackle | blast | blade | ready | slash | behind | turn | land | strike | rise | victory | crouch | push
+//                to:   an anchor key ('head:fork', 'core', 'head', ...) or (out) => out, a world point
+//       cam    a shot name from shots or sb-cam.js (finWide, finClose, finCutIn, finBehind, finOrbit); the director plays
+//              it over everything, since no attack needs answering after the last key
+//       slow   [k, secs] slow motion; stop: hitstop ms; flash, shake: 0 to 1, through the scene's gates
+//       sfx    a SuperAudio sound for the beat; music: 'cue' cuts the battle bed to the finisher cue, 'end' the victory sting
+//       cutin  an anime cut-in over the frame (speed lines, a freeze and a flash): { ms, color, soft }
+//              soft: a short flash in the cut-in's colour instead of white, and no flash or desaturation with Reduce flashing
+//       kill   the kill: the model gets 'win' at this beat (not at the last key), and the scene's death effects play
+//     script.flash = { cap, calm } (optional): the most the whole frame may flash in the finisher (0 to 1), and with the
+//     site's Reduce flashing on (calm, default 0); a boss that leaves it out flashes as before. The flash is tinted
+//     (script.flash.color) instead of white. Viewers' items are off the stage for the whole finisher (sb-support.js
+//     hide, sb-bots.js finisher): their effects, bots, drops and the crowd.
+//     A beat's flashC tints the flash from that beat on; its bloom (0 to 1) scales the bloom from that beat on.
+//     The last beat is followed by the celebration: Art's bot's victory pose, a burst of light and confetti, the boss's
+//     name stamped DEFEATED. sc.finisher() -> { on, t, len, done } (done: a promise the page waits on before the
+//     summary); sc.skip() jumps to the celebration (the page allows it once the streamer has seen this boss's finisher).
+//     sc.resultShot() glides the camera to hold the bot on the left of the frame while the page shows the summary card on the right.
+//     A boss with no model.finisher gets the stock one: Art's bot dashes in and strikes, and the kill lands with it.
 window.SuperScene = (() => {
   let libs = null;
   function load() {
@@ -51,8 +92,13 @@ window.SuperScene = (() => {
       step: (s2, f) => impl && impl.step(s2, f),
       model: () => impl && impl.model(),
       artBot: () => impl && impl.artBot(),
+      bots: () => impl && impl.bots(),
+      finisher: () => (impl ? impl.finisher() : null),
+      skip: () => !!(impl && impl.skip()),
+      resultShot: () => !!(impl && impl.resultShot()),
       dispose: () => { gone = true; if (impl) impl.dispose(); },
       cameraAt: () => impl && impl.cameraAt(),
+      cineCtx: () => impl && impl.cineCtx(),   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
     };
     window.__sbLast = ctl;   // test hook: the newest arena, the lobby preview included
     return ctl;
@@ -61,6 +107,9 @@ window.SuperScene = (() => {
   function build(host, opts, THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, ext) {
     const V = THREE.Vector3;
     const motionOff = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // the site's Reduce flashing (on unless turned off, the same setting the bosses read) or reduced motion
+    let calmFlash = motionOff;
+    try { const s0 = JSON.parse(localStorage.getItem('wpm-breach-settings') || '{}'); calmFlash = calmFlash || s0.reduceFlash !== false; } catch (e) {}
     let reduceShake = !!opts.reduceShake;
     const shakeK = () => (motionOff ? 0.15 : reduceShake ? 0.25 : 1);
     const rnd = (a, b) => a + Math.random() * (b - a);
@@ -87,7 +136,11 @@ window.SuperScene = (() => {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(Theme.hex('bg-0'));
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 240);
-    scene.fog = new THREE.FogExp2(Theme.hex('bg-0'), 0.011);
+    // the look (Gid, 1 Dec 2026: "the glow around kinda removes the crisp clean look, like it's being seen through fog. I prefer
+    // crisper, more contrast colors"): bloom only on what is really bright (eyes, blade cores, molten metal), a tight
+    // radius, thinner fog, faint mist and light shafts, and a grade with deeper blacks and more saturation. All three bosses
+    const LOOK = { bloomK: 0.6, bloomRadius: 0.18, bloomThreshold: 0.8, fog: 0.0075, mist: 0.12, shafts: 0.045, sat: 1.16, contrast: 0.55, black: 0.018 };
+    scene.fog = new THREE.FogExp2(Theme.hex('bg-0'), LOOK.fog);
     // light: a cool key from high front, a coloured rim from behind and a fill from the floor, so the
     // armour has a lit side, a dark side and an edge that reads against the dark
     const hemi = new THREE.HemisphereLight(0xa8b8c8, 0x06080a, 0.5); scene.add(hemi);
@@ -188,7 +241,7 @@ window.SuperScene = (() => {
 
     // ---------- atmosphere: low mist, shafts of light from above and dust in the air ----------
     const mistMat = own(new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: 0.28 }, uFog: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: LOOK.mist }, uFog: { value: 0 } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; uniform float uFog; varying vec3 vW;
         float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -205,7 +258,7 @@ window.SuperScene = (() => {
     const mistGeo = own(new THREE.PlaneGeometry(90, 70));
     const mists = [1.2].map((y, i) => { const m = new THREE.Mesh(mistGeo, mistMat); m.rotation.x = -Math.PI / 2; m.position.set(0, y, -8 + i * 3); m.renderOrder = 2; scene.add(m); return m; });
     const shaftMat = own(new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: 0.13 } },
+      uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color() }, uA: { value: LOOK.shafts } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float uTime; uniform vec3 uC; uniform float uA; varying vec2 vUv;
         void main(){ float x = abs(vUv.x - 0.5) * 2.0; float a = (1.0 - x * x) * smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.6, vUv.y);
@@ -319,29 +372,36 @@ window.SuperScene = (() => {
     // ---------- post ----------
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.42, 0.52);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6 * LOOK.bloomK, LOOK.bloomRadius, LOOK.bloomThreshold);
+    { const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);'); hp.needsUpdate = true; }   // one NaN pixel would blur into a black screen (Satellite v5/v6 frames)
+    // a NaN or an overflowed (Inf) pixel in the half-float scene would spread through the bloom's blur and black out the
+    // whole frame (seen as single black frames in the Compiler's break-up, 1 Dec 2026): the bloom reads finite light only
+    { const m = bloom.materialHighPassFilter;
+      m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if ( !( texel.r + texel.g + texel.b < 3000.0 ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 64.0 ) );');
+      m.needsUpdate = true; }
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const post = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: C('#ff4d5e') }, uTintAmt: { value: 0 }, uGlitch: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: C('#ff4d5e') }, uTintAmt: { value: 0 }, uGlitch: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C('#ffffff') }, uSat: { value: LOOK.sat }, uCon: { value: LOOK.contrast }, uBlack: { value: LOOK.black } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; uniform float uTintAmt; uniform float uGlitch; uniform float uDim; uniform float uFlash; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; uniform float uTintAmt; uniform float uGlitch; uniform float uDim; uniform float uFlash; uniform vec3 uFlashC; uniform float uSat; uniform float uCon; uniform float uBlack; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
         void main(){
           vec2 uv = vUv; float row = floor(uv.y * 34.0);
-          if (h(vec2(row, floor(uTime * 10.0))) < uGlitch * 0.3) uv.x += (h(vec2(row, uTime)) - 0.5) * 0.03 * uGlitch;
+          if (h(vec2(row, floor(uTime * 4.0))) < uGlitch * 0.3) uv.x += (h(vec2(row, floor(uTime * 4.0))) - 0.5) * 0.03 * uGlitch;   // steps 4 a second, no per-frame jitter
           float ab = 0.0006 + uGlitch * 0.003;
           vec3 c = vec3(texture2D(tDiffuse, uv + vec2(ab, 0.0)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(ab, 0.0)).b);
           vec2 q = vUv - 0.5;
           c = mix(c, uTint, smoothstep(0.38, 0.8, length(q * vec2(1.0, 1.25))) * uTintAmt);
           c *= 1.0 - smoothstep(0.45, 0.95, length(q)) * 0.5;
           c *= 1.0 - uDim * (0.35 + 0.65 * smoothstep(0.05, 0.5, length(q)));
-          c += uFlash * 0.35;
-          // grade: a touch less saturation in the mids and more contrast, so colour is kept for light
+          c += uFlashC * uFlash * 0.35;
+          // grade: deeper blacks, more saturation and an S-curve for contrast (LOOK)
           c = clamp(c, 0.0, 1.0);
           float l = dot(c, vec3(0.299, 0.587, 0.114));
-          c = mix(vec3(l), c, 0.86 + 0.14 * smoothstep(0.5, 1.0, l));
-          c = c * c * (3.0 - 2.0 * c) * 0.32 + c * 0.68;
+          c = clamp(mix(vec3(l), c, uSat), 0.0, 1.0);
+          c = max(c - uBlack, 0.0) / (1.0 - uBlack);
+          c = c * c * (3.0 - 2.0 * c) * uCon + c * (1.0 - uCon);
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -376,7 +436,7 @@ window.SuperScene = (() => {
     const artFrom = out => (bots ? bots.muzzle(out) : out.copy(artPos).setY(artPos.y + 0.8));
     // ---------- the bosses ----------
     const clock = { t: 0 };
-    let snap = null, phase = 1, dead = false, deadT = 0, lost = false, finishing = false, enraged = false;
+    let snap = null, phase = 1, dead = false, deadT = 0, lost = false, finishing = false, enraged = false, lastStatus = null;
     const anchors = { core: new V(0, 7, -6), body: new V(0, 7, -6), head: new V(0, 8, 0) };
     const target = {
       size: 5,
@@ -405,6 +465,9 @@ window.SuperScene = (() => {
       want: (n, x) => cam.want(n, x),
       // a boss tells the bots which look an attack takes (a beam or a volley, a slam or a lunge), so the bot weaves to fit
       variant: (attack, v) => { if (bots) bots.variant(attack, v); },
+      // a boss can send Art's bot on a path (sb-bots.js): bot.orbit({ dir, secs, radius, lift, arc, fire }) round the
+      // boss, bot.goTo({ x, z, lift } | null) to a point; bot.at(out) is where the bot is
+      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)) },
     };
     const sup = SuperSupport.create(THREE, scene, K, { artPos, yaw: () => (bots ? bots.yaw() : Math.PI), glitch: (k, s2) => juice.glitch(k, s2), tint: (h, k) => juice.tint(h, k), now: () => clock.t });
     if (window.SuperBots) {
@@ -415,7 +478,17 @@ window.SuperScene = (() => {
           lane: () => (model && model.botLane) || null,
           liftK: () => Math.max(0, ((model && model.height) || 16) - 16) * 0.25,
           target: (out, i) => worldOf(i % 3 === 2 ? 'body' : 'core', out),
-          sfx: (n, a) => mctx.sfx(n, a) });
+          sfx: (n, a) => mctx.sfx(n, a),
+          // (1 Dec 2026) a finisher move's moment of contact (a kick lands, a stab goes in), told to the boss model
+          onHit: k => { if (model && model.event) model.event('botHit', { k }, clock.t); },
+          // runs round the boss (29 Nov 2026): the ring they fly on, whether this boss has them, the camera's say
+          ring: () => (model ? (model.ring || ((model.width || 38) * 0.5 + 3)) : 20),
+          runs: () => !(model && model.botRuns === false),
+          onRun: r => cam.want('run', r.side, r.len),
+          camShot: () => cam.shot(),
+          camPos: () => camera.position,
+          // kept clear of the stream overlays (the chat and camera slot float over the arena's right)
+          clear: () => (overlayHit ? overlayPush : null) });
         artBot = bots.art;
       } catch (e) { bots = null; }
     }
@@ -474,7 +547,7 @@ window.SuperScene = (() => {
       if (bossId !== 'compiler') return null;
       const { x, y, z, w, h } = TOWER;
       const a = proj(v1.set(x - w / 2 + 0.3, y + h / 2 - 0.3, z), {}), b = proj(v2.set(x + w / 2 - 0.3, y - h / 2 + 0.3, z), {});
-      return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+      return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, game: !!debugCam || (cam.shot() === 'game' && !(fin && fin.camOn)) };
     }
 
     // Packet Leviathan
@@ -551,7 +624,7 @@ window.SuperScene = (() => {
     // ---------- camera ----------
     // the broadcast camera: CamDirector plays the shots in sb-cam.js. dirSlow is the slow motion a shot asks for
     let dirSlow = 1, dirSlowUntil = 0, snapAt = 0, dirT = 0;
-    const cam = SuperCam.create(THREE, camera, { reduce: motionOff, model: () => model, inset: () => (opts.inset ? opts.inset() : 0), art: out => (bots ? bots.subject(out) : out.copy(artPos).setY(3.2)), chase: () => (bots ? bots.chase() : null), setSlow: (k, len) => { dirSlow = k; dirSlowUntil = dirT + len; } });
+    const cam = SuperCam.create(THREE, camera, { reduce: motionOff, model: () => model, inset: () => (opts.inset ? opts.inset() : 0), art: out => (bots ? bots.subject(out) : out.copy(artPos).setY(3.2)), bot: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), chase: () => (bots ? bots.chase() : null), setSlow: (k, len) => { dirSlow = k; dirSlowUntil = dirT + len; } });
     // the next moment an attack at Art lands, in real seconds: no cutaway may hide one
     const THREAT = new Set(['block', 'packet', 'weak', 'decoy', 'fix']);
     function threatAt(nowMs) {
@@ -560,6 +633,8 @@ window.SuperScene = (() => {
       for (const x of snap.targets) if (THREAT.has(x.kind) && x.left != null) m = Math.min(m, x.left - (nowMs - snapAt));
       // the streamer's page fights on one line (InlineLine): its specials are in line.tags, not in targets
       if (snap.line && snap.line.tags) for (const g of snap.line.tags) if (g && g.first && THREAT.has(g.kind) && g.ms) m = Math.min(m, g.ms - g.el - (nowMs - snapAt));
+      // an attack on its way before its word is up (the Leviathan's burrow strike dives first): b.dive is ms to it landing
+      if (snap.b && snap.b.dive > 0) m = Math.min(m, snap.b.dive - (nowMs - snapAt));
       return m === Infinity ? Infinity : dirT + Math.max(0, m) / 1000;
     }
     const threatIn = nowMs => { const a = threatAt(nowMs); return a === Infinity ? Infinity : a - dirT; };
@@ -609,9 +684,12 @@ window.SuperScene = (() => {
       snap = s; snapAt = performance.now();
       if (s.phase !== phase) { phase = s.phase; palette(phase - 1, false); }
       enraged = !!s.enraged;
-      finishing = s.status === 'finish';
-      if (s.status === 'won' && !dead) { dead = true; deadT = 0; }
-      if (s.status !== 'won' && dead && s.status !== 'lost') { dead = false; }
+      finishing = s.status === 'finish' || s.status === 'stagger';
+      // a win starts the finisher (event 'win' on the streamer's page; a viewer may get the snapshot first); a viewer who
+      // joins after the fight was won sees the boss dead
+      if (s.status === 'won' && !fin && !dead) { if (lastStatus === 'finish' || lastStatus === 'stagger') finStart({}); else { dead = true; deadT = 3; } }
+      if (s.status !== 'won' && s.status !== 'lost') { if (dead) dead = false; if (fin) finClear(); }
+      lastStatus = s.status;
       lost = s.status === 'lost';
       neckOpen = s.b && s.b.neck ? 1 : 0;
       if (model && model.apply) model.apply(s);
@@ -686,21 +764,27 @@ window.SuperScene = (() => {
 
     function event(n, d = {}) {
       const t = clock.t;   // the scene's own clock, which the rigs read
+      if (n === 'win') { finStart(d); sup.event(n, d); return; }
       if (model) model.event(n, d, t);
       sup.event(n, d);
       if (bots) bots.event(n, d, snap);
-      if (n === 'key' && d.finish && d.good && model) { model.anchor('core', v1); K.fx.beam(artFrom(v2), v1, '#ffffff', 0.18, 0.12, { grow: 0.06 }); K.fx.burst(v1, 8, '#ffffff', { speed: 6, g: 2, life: 0.35, size: 0.3 }); }
+      // the finish phrase: one steady stream of light from the bot into the core while the keys come (1 Dec 2026: a new
+      // white beam on every key flickered at the typing speed); each key only keeps it alive and sends a few sparks
+      if (n === 'key' && d.finish && d.good && model) {
+        if (!keyBeam || !keyBeam.g.visible) { model.anchor('core', v1); keyBeam = K.fx.beam(artFrom(v2), v1, '#bff6ff', 0.14, 0.6, { grow: 0.1, follow: (from, to) => { artFrom(from); if (model) model.anchor('core', to); } }); }
+        else keyBeam.t = Math.min(keyBeam.t, 0.12);
+        model.anchor('core', v1); K.fx.burst(v1, 4, '#bff6ff', { speed: 5, g: 2, life: 0.35, size: 0.24 });
+      }
       if (n === 'countdown') { cam.want('intro'); if (bots) bots.clear(); }
       if (n === 'phase') cam.want('phase', model && model.face ? model.face : 'core');
       if (n === 'sever') cam.want('sever', d.head);
       if (n === 'neck' && d.on) cam.want('neck');
       if (n === 'weak' && d.hit) cam.want('weak');
-      if (n === 'win') cam.want('kill');
       // the bots' shots: the weave past a blocked attack, a new combo tier, a big hit, the run to a dropped item
       if (n === 'block') cam.want('dodge');
       if (n === 'tier' && d.tier >= 2) cam.want('power');
       if (n === 'hit' && d.src !== 'spell' && ((d.crit && (d.tier || 0) >= 3) || d.src === 'counter')) cam.want('hero');
-      if (n === 'drop' && d.kind === 'support' && d.ms >= 1400) cam.want('chase', null, Math.min(2.6, d.ms / 1000 - 0.15));
+      if (n === 'drop' && !fin && d.kind === 'support' && d.ms >= 1400) cam.want('chase', null, Math.min(2.6, d.ms / 1000 - 0.15));
       if (n === 'hit') {
         const crit = !!d.crit, big = d.src === 'sever' || d.src === 'weak' || (d.src === 'spell' && d.last);
         const land = () => {
@@ -785,17 +869,226 @@ window.SuperScene = (() => {
         shed(anchors.core, 18, pal.a, 1.4, 0.8);
       }
       if (n === 'enrage') { juice.tint('#ff4d5e', 1); juice.glitch(0.6, 1); }
-      if (n === 'finish') { juice.dim(model ? 0.25 : 0.45, d.ms / 1000); juice.glitch(0.3, 0.5); }
+      // the stagger (29 Nov 2026): a held frame, a heavy shake and a flash as it buckles, the picture dims for the pause
+      if (n === 'stagger') { juice.stop(150); juice.shake(0.8); if (canFlash()) flashAmt = 0.7; juice.glitch(0.4, 0.4); juice.dim(model ? 0.2 : 0.4, (d.ms || 1500) / 1000 + 6); knock(2.6); recoil = 1; hitGlow = 1; shed(anchors.core, 30, pal.a, 1.6, 0.8); wave(v1.copy(anchors.core).setY(0.2), model ? C('#3ee6ff') : C('#ffffff'), 2, 22, 0.8); cam.want('stagger'); }
+      if (n === 'finish') { juice.glitch(0.3, 0.5); }
       if (n === 'finishFail') { juice.shake(0.5); juice.tint('#ff4d5e', 1); }
-      if (n === 'win') { dead = true; deadT = 0; juice.shake(0.9); juice.stop(160); if (canFlash()) flashAmt = 1; shed(anchors.core, 40, C('#ffffff'), 2, 1); juice.dim(0, 0.1); }
       if (n === 'lose') { juice.tint('#ff4d5e', 1); juice.glitch(1, 1.5); juice.dim(0.5, 3); }
-      if (n === 'support') { const c = d.kind === 'chaos' ? C('#ff4da6') : C('#f2c230'); wave(v1.copy(artPos).setY(0.2), c, 1, 9, 0.6); flare((bots ? bots.aim(v1) : v1.copy(artPos).setY(1.5)), c, 2, 0.25); }
+      if (n === 'support' && !fin) { const c = d.kind === 'chaos' ? C('#ff4da6') : C('#f2c230'); wave(v1.copy(artPos).setY(0.2), c, 1, 9, 0.6); flare((bots ? bots.aim(v1) : v1.copy(artPos).setY(1.5)), c, 2, 0.25); }
       if (n === 'decoy') { if (decoyI >= 0) segFlash[decoyI] = 1; juice.tint('#ff4d5e', 0.6); }
       if (n === 'weak' && !d.hit) weakI = -1;
       if (n === 'packet' && d.returned) { const pk = packets.get(d.id); if (pk) { pk.gone = clock.t; flare(pk.pos, C('#3ee6ff'), 3, 0.25); } }
       if (n === 'tier' && d.tier >= 3) { wave(v1.copy(artPos).setY(0.15), C(Theme.hex('ink-hi')), 1, 10, 0.6); }
     }
 
+    // ---------- the finisher (29 Nov 2026), the interface is at the top of this file ----------
+    let keyBeam = null;
+    let fin = null, finSlowK = 1, finSlowUntil = 0, winData = {}, finBloomK = 1;
+    const CEL = 2.3;   // the celebration, before the page shows the summary
+    const finCtx = { bot: new V(), focus: new V(), at: (k, out) => worldOf(k, out), sub: k => (model && model.subj ? model.subj()[k] : null) };
+    const cutEl = document.createElement('div'); cutEl.className = 'sb-cutin'; cutEl.hidden = true; cutEl.setAttribute('aria-hidden', 'true');
+    const stampEl = document.createElement('div'); stampEl.className = 'sb-defeat'; stampEl.hidden = true;
+    const cineEl = document.createElement('div'); cineEl.className = 'sb-cine'; cineEl.setAttribute('aria-hidden', 'true');
+    host.append(cineEl, cutEl, stampEl);
+    const pt = x => (x == null ? null : x.isVector3 ? x.clone() : typeof x === 'function' ? x(new V()) : worldOf(x, new V()));
+    const music = (fn, a, b, c2) => { if (opts.sfx === false || !window.SuperAudio) return; try { SuperAudio[fn](a, b, c2); } catch (e) {} };
+    // the stock finisher, for a boss without its own: Art's bot dashes in and strikes, and the old death plays
+    function stockScript() {
+      const deathS = model && model.deathSecs ? model.deathSecs : 3.4;
+      return { len: 0.75 + deathS, beats: [
+        { at: 0, name: 'dash', bot: { move: 'strike', to: 'core', len: 1.0, stand: 6 }, cam: 'finWide', music: 'cue' },
+        { at: 0.62, name: 'strike', kill: true, stop: 150, flash: 1, shake: 0.9, sfx: 'finImpact', cutin: { ms: 240 }, cam: 'finKill' },
+      ] };
+    }
+    function finStart(d) {
+      if (fin) return;
+      winData = d || {};
+      const f = model && model.focus ? model.focus : anchors.core;
+      const F = { side: bots ? (bots.aim(v1).x >= f.x ? 1 : -1) : 1, anchor: (k, out) => worldOf(k, out || new V()), art: out => (bots ? bots.aim(out) : out.copy(artPos)), focus: f.clone(), snap };
+      let sc = null;
+      try { sc = model && model.finisher ? model.finisher(F) : null; } catch (e) { sc = null; }
+      if (!sc || !sc.beats) sc = stockScript();
+      if (sc.shots) cam.add(sc.shots);
+      fin = { sc, t0: clock.t, i: 0, len: sc.len || 8, cel: 0, over: false, camOn: false, resolve: null, cue: sc.beats.some(b => b.music === 'cue'), end: sc.beats.some(b => b.music === 'end') };
+      fin.cap = sc.flash ? (calmFlash ? sc.flash.calm || 0 : sc.flash.cap ?? 1) : 1;
+      if (sc.flash && sc.flash.color) post.uniforms.uFlashC.value.set(sc.flash.color);
+      fin.done = new Promise(r => { fin.resolve = r; });
+      // the finisher has the stage to itself: the viewers' items, their bots, the drops and the crowd go
+      sup.hide(true);
+      if (keyBeam) { keyBeam.g.visible = false; keyBeam = null; }   // the phrase's stream ends on the cut to the finisher
+      if (bots) bots.finisher(true, { crowd: sc.crowd });   // script.crowd: false keeps the hype crowd away until the victory
+      host.classList.add('fin-on');
+      // the finisher cue lasts until the kill, slow motion, hitstops and cut-ins counted, so its last drum lands on it
+      const killB = sc.beats.find(b => b.kill);
+      let extra = 0;
+      for (const b of sc.beats) { if (killB && b.at > killB.at) break; if (b.slow) extra += b.slow[1] * (1 - b.slow[0]); extra += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
+      fin.cueSecs = killB ? Math.max(5, killB.at + extra + 0.6) : 9;
+      fin.marks = realMarks(sc.beats, fin.len);
+      // (1 Dec 2026) the Leviathan's finale follows its beats by a plain sum of the slow motion and freezes before each
+      // (its approved v3 was scored to these), with the length of the whole finisher in len
+      fin.sums = {}; let ex2 = 0;
+      for (const b of sc.beats) { if (fin.sums[b.name] == null) fin.sums[b.name] = +(b.at + ex2).toFixed(3); if (b.slow) ex2 += b.slow[1] * (1 - b.slow[0]); ex2 += (b.stop || 0) / 1000 + (b.cutin ? (b.cutin.ms || 380) / 1000 : 0); }
+      fin.sums.len = +(fin.len + ex2).toFixed(3);
+      if (!fin.cue) music('finisher', bossId, fin.cueSecs, fin.marks);
+      finCtxUpdate();
+    }
+    // the real seconds from the last key to each beat and to the celebration (cel), walking the script's slow motion,
+    // hitstops and cut-in freezes the way the frame loop plays them, so a finale score can turn on the beats (30 Nov 2026)
+    function realMarks(beats, len) {
+      const out = {}, dt = 0.002;
+      let st = 0, rt = 0, k = 1, slowEnd = -1, stopEnd = -1, i = 0;
+      while (rt < 40) {
+        while (i < beats.length && beats[i].at <= st + 1e-9) {
+          const b = beats[i++]; out[b.name] = +rt.toFixed(3);
+          if (b.slow) { k = b.slow[0]; slowEnd = rt + b.slow[1]; }
+          const p2 = Math.max(b.stop || 0, b.cutin ? b.cutin.ms || 380 : 0) / 1000; if (p2) stopEnd = Math.max(stopEnd, rt + p2);
+        }
+        if (st >= len) { out.cel = +rt.toFixed(3); break; }
+        if (rt >= stopEnd) st += dt * (rt < slowEnd ? k : 1);
+        rt += dt;
+      }
+      return out;
+    }
+    function finCtxUpdate() { if (bots) bots.aim(finCtx.bot); else finCtx.bot.copy(artPos); finCtx.focus.copy(model && model.focus ? model.focus : anchors.core); }
+    function finKill(t) {
+      if (dead) return;
+      dead = true; deadT = 0;
+      if (model) model.event('win', winData, t);
+      // a boss whose kill makes its own light can ask for less of the white flash and a coloured shed (model.killFlash,
+      // model.killShed; 1 and white by default; a script's flash.color tints the shed too)
+      const kf = model && model.killFlash != null ? model.killFlash : 1;
+      juice.shake(0.9); juice.stop(160); if (canFlash() && kf > 0) flashAmt = Math.max(flashAmt, kf); shed(anchors.core, 40, fin && fin.sc.flash ? C(fin.sc.flash.color || '#ffd9a0') : C((model && model.killShed) || '#ffffff'), 2, 1); juice.dim(0, 0.1);
+    }
+    // the shots where the camera keeps Art's bot in the frame (cam.keep), besides runs, orbits and the finisher
+    const BOT_SHOTS = new Set(['game', 'run', 'dodge', 'power', 'hero', 'chase', 'stagger']);
+    // a cut-in's slash of light can lie along a cut in the scene: c.line() -> { p, n }, the cut's point and its plane's
+    // normal. On the frame the cut-in starts, after the camera has moved, the slash goes through p on the screen, along the
+    // line where that plane meets the view (so it reads as the same cut the model shows)
+    let cutLine = null;
+    const cl1 = new V(), cl2 = new V(), cl3 = new V();
+    function resolveCutLine() {
+      const L = cutLine(); cutLine = null;
+      if (!L) return;
+      camera.updateMatrixWorld();
+      cl1.copy(L.p).sub(camera.position).normalize(); cl2.crossVectors(L.n, cl1).normalize();
+      const a = proj(cl3.copy(L.p).addScaledVector(cl2, 4), {}), b = proj(cl3.copy(L.p).addScaledVector(cl2, -4), {}), c0 = proj(L.p, {});
+      let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      cutEl.style.setProperty('--cx', c0.x.toFixed(1) + 'px'); cutEl.style.setProperty('--cy', c0.y.toFixed(1) + 'px');
+      cutEl.style.setProperty('--ca', ang.toFixed(1) + 'deg'); cutEl.style.setProperty('--cw', (host.clientWidth * 1.6).toFixed(0) + 'px');
+    }
+    function cutin(c) {
+      // the anime cut-in: the frame freezes and darkens, dark speed lines and the slash of light over it (no white-out)
+      const ms = (c && c.ms) || 380;
+      ['--cx', '--cy', '--ca', '--cw'].forEach(k => cutEl.style.removeProperty(k));
+      cutLine = c && c.line ? c.line : null;
+      juice.stop(ms);
+      cutEl.hidden = false; cutEl.classList.remove('on'); void cutEl.offsetWidth; cutEl.classList.add('on');
+      cutEl.style.setProperty('--cc', (c && c.color) || '#bff6ff');
+      const soft = !!(c && c.soft);
+      cutEl.classList.toggle('soft', soft); cutEl.classList.toggle('calm', soft && calmFlash);
+      renderer.domElement.style.filter = motionOff || (soft && calmFlash) ? '' : soft ? 'contrast(1.25) saturate(1.15)' : 'brightness(0.62) contrast(1.15) saturate(1.2)';
+      clearTimeout(cutin.t);
+      cutin.t = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove('on'); renderer.domElement.style.filter = ''; }, ms * (window.__sbHold || 1));
+    }
+    function fire(b, i, quiet) {
+      const t = clock.t;
+      if (model) model.event('finisherBeat', { beat: b.name, i, at: b.at, len: fin.len, skip: !!quiet }, t);
+      if (b.bot && bots && !quiet) bots.finMove({ ...b.bot, to: pt(b.bot.to), end: pt(b.bot.end) });
+      if (b.flashC && !quiet) post.uniforms.uFlashC.value.set(b.flashC);
+      if (b.bloom != null) finBloomK = b.bloom;   // a beat may turn the bloom down (the Compiler's crisp ending)
+      if (b.kill) finKill(t);
+      if (quiet) return;
+      if (b.cam && cam.cut(b.cam, b.camX)) fin.camOn = true;
+      if (b.slow) { finSlowK = b.slow[0]; finSlowUntil = performance.now() + b.slow[1] * 1000; }
+      if (b.stop) juice.stop(b.stop);
+      if (b.flash && canFlash()) flashAmt = Math.max(flashAmt, b.flash);
+      if (b.shake) juice.shake(b.shake);
+      if (b.sfx) [].concat(b.sfx).forEach(n => mctx.sfx(n));
+      // the cue's marks from its own beat: the Hydra's score reads realMarks, the Leviathan's finale the plain sums
+      if (b.music === 'cue') { const mks = bossId === 'leviathan' ? fin.sums : fin.marks, m0 = mks[b.name] || 0, mk = {}; for (const k in mks) mk[k] = mks[k] - m0; music('finisher', bossId, fin.cueSecs - m0, mk); }
+      if (b.music === 'end') music('victory');
+      if (b.cutin) cutin(b.cutin);
+    }
+    function celebrate() {
+      fin.cel = clock.t;
+      const f = model && model.focus ? model.focus : anchors.core;
+      const spot = new V(f.x * 0.3 + (model && model.botLane ? (model.botLane[0] + model.botLane[1]) / 2 : 0), 3.6, Math.max(f.z + 17, 11));
+      fin.spot = spot;
+      if (bots) bots.finMove({ move: 'victory', to: spot, len: 1.1, ...(fin.sc.victory || {}) });   // script.victory: { still } lands facing the camera without the victory flip
+      if (cam.cut(fin.sc.party || 'finParty', spot)) fin.camOn = true;   // script.party: a boss's own victory shot
+      finSlowK = 1;
+      if (!fin.end) music('victory');
+      mctx.sfx('cheer');
+      // confetti and light over the bot
+      const at = new V(spot.x, spot.y + 5, spot.z + 2);
+      const cols = ['#ffd84a', '#3ee6ff', '#39ff88', '#ff4da6', '#ffffff'];
+      // confetti and light: bursts over the bot's spot for a second and a half, falling slowly past the camera
+      for (let k = 0; k < 12; k++) after(k * 0.13, () => K.fx.burst(v4.copy(at).add(v1.set(rnd(-7, 7), rnd(-1, 3), rnd(-2, 4))), 40, cols[k % cols.length], { speed: 7, up: 4, g: 3, life: 2.6, size: 0.36, drag: 1.4 }));
+      if (canFlash()) flashAmt = Math.max(flashAmt, 0.5);
+      wave(v1.copy(at).setY(0.2), C('#ffd84a'), 1, 18, 0.9);
+      // the stamp sits under the bot, in the middle of the part of the frame the stream overlays leave clear
+      stampEl.style.right = ((opts.inset ? Math.min(0.4, opts.inset()) : 0) * 100).toFixed(1) + '%';
+      stampEl.innerHTML = `<b>${(B && B.name) || ''}</b><span>Defeated</span>`;
+      stampEl.hidden = false; stampEl.classList.remove('on'); void stampEl.offsetWidth; stampEl.classList.add('on');
+    }
+    function finStep(t) {
+      const e = t - fin.t0, bs = fin.sc.beats;
+      while (fin.i < bs.length && bs[fin.i].at <= e) { const i = fin.i++; fire(bs[i], i); }
+      if (!fin.cel && e >= fin.len) celebrate();
+      if (fin.cel && !fin.over && t - fin.cel >= CEL) { fin.over = true; fin.resolve(); }
+      finCtxUpdate();
+    }
+    // the streamer skips to the celebration (the page allows it once he has seen this boss's finisher)
+    function skip() {
+      if (!fin || fin.cel) return false;
+      fin.skipped = true;
+      const bs = fin.sc.beats;
+      while (fin.i < bs.length) { const i = fin.i++; fire(bs[i], i, true); }
+      if (!dead) finKill(clock.t);
+      cutEl.hidden = true; renderer.domElement.style.filter = '';
+      celebrate();
+      return true;
+    }
+    function finClear() {
+      fin = null; finSlowK = 1; finBloomK = 1;
+      sup.hide(false); post.uniforms.uFlashC.value.set('#ffffff');
+      if (bots) bots.finisher(false);
+      host.classList.remove('fin-on');
+      cam.release();
+      stampEl.hidden = true; cutEl.hidden = true; renderer.domElement.style.filter = '';
+    }
+
+    // ---------- the stream overlays: Art's bot is kept out from under the chat and the camera slot ----------
+    let overlayHit = false, ovAt = 0, ovRects = [];
+    const overlayPush = new V();
+    function overlays(nowMs) {
+      overlayHit = false;
+      if (fin || !bots) return;
+      if (nowMs - ovAt > 500) {
+        ovAt = nowMs;
+        const st = host.closest('.sb-stage'), r0 = host.getBoundingClientRect();
+        ovRects = st ? [...st.querySelectorAll('.sb-side .sb-cam, .sb-side .sb-hype, .sb-side .sb-chat')].map(e2 => e2.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
+          .map(r => ({ x0: r.left - r0.left, y0: r.top - r0.top, x1: r.right - r0.left, y1: r.bottom - r0.top })) : [];
+      }
+      if (!ovRects.length) return;
+      const p = proj(bots.aim(v1), {}), m = host.clientWidth * 0.05;
+      if (!ovRects.some(r => p.x > r.x0 - m && p.x < r.x1 + m && p.y > r.y0 - m && p.y < r.y1 + m)) return;
+      // push it toward the camera's left on the floor, out from under the overlay
+      camera.getWorldDirection(v2); overlayPush.set(v2.z, 0, -v2.x).normalize().multiplyScalar(14);
+      overlayHit = true;
+    }
+
+    // tests (tools/superboss/rec_finish.py): where Art's bot is on screen on every rendered frame, the shot, and whether
+    // it is off the screen or under the chat and camera slot (window.__sbTrack, an array the test sets)
+    function track() {
+      bots.aim(v1); v2.copy(v1).applyMatrix4(camera.matrixWorldInverse); v3.copy(v1).project(camera);
+      const on = v2.z < 0 && Math.abs(v3.x) <= 1 && Math.abs(v3.y) <= 1;
+      const w = host.clientWidth, h = host.clientHeight, px = (v3.x * 0.5 + 0.5) * w, py = (-v3.y * 0.5 + 0.5) * h;
+      const ov = on && ovRects.some(r => px > r.x0 && px < r.x1 && py > r.y0 && py < r.y1);
+      const pth = bots.path ? bots.path() : null;
+      window.__sbTrack.push({ t: performance.now(), on, ov, x: +v3.x.toFixed(3), y: +v3.y.toFixed(3), shot: fin && fin.camOn ? 'fin:' + cam.scripted() : cam.shot(), path: pth ? pth.kind : '' });
+    }
     // things that happen a moment later on the scene's clock (it slows and stops with the hit feel)
     const laters = [];
     const after = (secs, fn) => { if (secs <= 0) fn(); else laters.push({ at: clock.t + secs, fn }); };
@@ -810,19 +1103,21 @@ window.SuperScene = (() => {
       let dt = Math.min(0.05, rdt); lastT = nowMs;
       if (!visible || document.hidden) return;
       if (paused) dt = 0;
-      dt *= slowK * (nowMs < slowUntil ? 0.3 : 1) * (dirT < dirSlowUntil ? dirSlow : 1);
+      if (cine) dt *= cine.world;   // a 100-combo cutscene: the fight holds still while it plays
+      dt *= slowK * (nowMs < slowUntil ? 0.3 : 1) * (fin ? (nowMs < finSlowUntil ? finSlowK : 1) : (dirT < dirSlowUntil ? dirSlow : 1));
       const stopped = nowMs < stopUntil;
       const adt = stopped ? 0 : dt * (finishing ? 0.55 : 1);
       clock.t += adt;
       const t = clock.t;
       for (let i = laters.length - 1; i >= 0; i--) if (laters[i].at <= t) { const f = laters[i].fn; laters.splice(i, 1); f(); }
+      if (fin) finStep(t, rdt);
       if (palT < 1) { palT = Math.min(1, palT + dt / 1.6); applyPal(ease(palT)); }
       scene.background.copy(pal.bg); scene.fog.color.copy(pal.bg);
       wallMat.color.copy(pal.a); codeTex.offset.y -= adt * (0.05 + phase * 0.03);
       floorMat.uniforms.uTime.value = t; floorMat.uniforms.uA.value.copy(pal.a); floorMat.uniforms.uB.value.copy(pal.b); floorMat.uniforms.uBg.value.copy(pal.bg);
       floorMat.uniforms.uPulse.value = Math.max(0, floorMat.uniforms.uPulse.value - dt * 2);
       blockMat.uniforms.uTime.value = t; blockMat.uniforms.uFog.value.copy(pal.bg);
-      bloom.strength = pal.bloom + (enraged ? 0.12 : 0) + flashAmt * 0.4;
+      bloom.strength = ((pal.bloom + (enraged ? 0.12 : 0)) * LOOK.bloomK + flashAmt * (fin && fin.cap < 1 ? 0.2 : 0.3)) * (fin ? finBloomK : 1);
       hitGlow = Math.max(0, hitGlow - rdt * 4);
       blockMat.uniforms.uHit.value = hitGlow;
       recoil = Math.max(0, recoil - dt * 3);
@@ -860,10 +1155,16 @@ window.SuperScene = (() => {
       const sh = Math.min(SHAKE_MAX, shake) * shakeK();
       // the director picks the shot (sb-cam.js); shake goes on top of whatever it chose
       if (!paused) dirT += rdt;
-      cam.update(dirT, paused ? 0 : rdt, threatAt(nowMs), finishing);
+      if (fin && fin.camOn) cam.play(t, paused ? 0 : rdt, finCtx); else cam.update(dirT, paused ? 0 : rdt, threatAt(nowMs), finishing);
+      if (cutLine) resolveCutLine();
+      overlays(nowMs);
       camera.position.x += Math.sin(nowMs * 0.041) * sh;
       camera.position.y += Math.sin(nowMs * 0.037 + 1) * sh * 0.7 + kick * 0.15 * shakeK();
+      // Art's bot stays in the frame on the shots where it's the subject or out round the boss, and in the whole finisher
+      // (after the shake, so a shake never pushes it out)
+      if (bots && !debugCam) cam.keep(rdt, !!(fin && fin.camOn) || bots.away() || BOT_SHOTS.has(cam.shot()), finishing || !!fin);
       if (bots) { camera.updateMatrixWorld(); bots.labels(camera); }
+      if (window.__sbTrack && bots && !debugCam) track(nowMs);
       if (debugCam) { camera.position.copy(debugCam.p); camera.lookAt(debugCam.l); if (camera.fov !== debugCam.f) { camera.fov = debugCam.f; camera.updateProjectionMatrix(); } }
       // post
       tintAmt = Math.max(0, tintAmt - rdt * 1.6); post.uniforms.uTintAmt.value = Math.max(tintAmt, enraged ? 0.22 + Math.sin(nowMs / 300) * 0.06 : 0);
@@ -873,7 +1174,9 @@ window.SuperScene = (() => {
       post.uniforms.uGlitch.value = gl + (lost ? 0.3 : 0);
       dimCur += ((nowS() < dimUntil ? dimK : 0) - dimCur) * Math.min(1, dt * 3);
       post.uniforms.uDim.value = dimCur;
-      flashAmt = Math.max(0, flashAmt - rdt * 5);
+      // in a finisher that caps it, the flash is short and never takes the frame to white (script.flash)
+      if (fin && fin.cap < 1) flashAmt = Math.min(flashAmt, fin.cap);
+      flashAmt = Math.max(0, flashAmt - rdt * (fin && fin.cap < 1 ? 9 : 5));
       post.uniforms.uFlash.value = flashAmt;
       post.uniforms.uTime.value = nowMs / 1000;
       if (fx) fx.update(adt);
@@ -882,6 +1185,7 @@ window.SuperScene = (() => {
       atmosphere(t, pxK, snap && snap.chaos && snap.chaos.fog ? 0.8 : 0);
       floorMat.uniforms.uCam.value.copy(camera.position);
       hemi.intensity = 0.5 + (mctx.skyFlash || 0) * 1.6;
+      if (cine) cine.frame(rdt);
       composer.render();
       if (opts.onFrame) opts.onFrame();
     }
@@ -902,6 +1206,7 @@ window.SuperScene = (() => {
       floorMat.uniforms.uMode.value = id === 'hydra' ? 0 : id === 'compiler' ? 1 : 2;
       phase = snap && snap.boss === id ? snap.phase : 1;
       dead = false; deadT = 0; debris.length = 0; towerLost.clear(); packets.clear(); weakI = decoyI = -1;
+      if (fin) finClear();
       mountModel(id);
       if (bots) bots.clear();
       scene.environment = K.environment([B.pal[0].a, B.pal[0].c, B.pal[0].b]);
@@ -925,8 +1230,24 @@ window.SuperScene = (() => {
       bloom.dispose(); if (composer.dispose) composer.dispose();
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     }
+    // the 100-combo cutscenes (js/app/combat/cine/cine.js): the fight holds still, the cutscene moves the camera,
+    // Art's bot and the boss, and draws its effects just before each frame
+    let cine = null;
+    function cineCtx() {
+      const art = bots && bots.art;
+      const g = model && model.group;
+      return {
+        THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, reduce: motionOff, expand: false, mode: 'sb',
+        quality: () => (aq ? aq.state().scale : 1),
+        begin: h => { cine = h; }, end: () => { cine = null; },
+        boss: { group: g || null, height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
+        caster: { group: art ? art.group : null, bot: art, pos: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), place: () => {} },
+        allies: [],
+        audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,
+      };
+    }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
-    return { cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
+    return { cineCtx, cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, resultShot: () => { if (!fin || !fin.spot) return false; if (cam.cut('finResult', fin.spot)) fin.camOn = true; return true; }, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
   }
 
   return { mount };

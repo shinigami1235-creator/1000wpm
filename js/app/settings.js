@@ -14,7 +14,7 @@ Router.register('settings', (() => {
   // the score each rule pays (Combat.ruleScore): Forgiving rises with raw accuracy
   const RULE_SCORE = { forgiving: 'Score x0.80 to x0.95 by accuracy', strict: 'Score x1.00', perfect: 'Score x1.15' };
   // a sample word for each effect's card
-  const FX_WORD = { crossed: 'signal', fog: 'people', flicker: 'kernel', drift: 'before', scramble: 'thread', redacted: 'should', mirror: 'little', upside: 'number', vanish: 'around' };
+  const FX_WORD = { crossed: 'signal', fog: 'people', flicker: 'kernel', drift: 'before', scramble: 'thread', redacted: 'should', mirror: 'little', upside: 'number', vanish: 'around', slice: 'market', gap: 'answer' };
 
   function seg(o) {
     const v = O().get(o.id);
@@ -77,6 +77,11 @@ Router.register('settings', (() => {
       const g = '#%&@$?!<>/{}'; let s = '';
       for (let k = 0; k < w.length; k++) s += `<i class="sc" style="--k:${k}" data-g="${g[(k * 5 + 3) % g.length]}">${w[k]}</i>`;
       return `<span class="fw wfx wfx-scramble" style="--fxe:-60ms">${s}</span>`;
+    }
+    // Sliced and Knocked out as they look on the word you're on, a letter typed (the slid-off halves already gone)
+    if ((id === 'slice' || id === 'gap') && window.WordFlow && WordFlow.sample) {
+      const item = id === 'slice' ? { cut: 'h', side: 0, ang: -4, word: w } : { k: 3, word: w };
+      return WordFlow.sample(w, w[0], { id, el: 9000, open: true, oel: 9000, item });
     }
     if (id === 'vanish') return `<span class="fw cur wfx wfx-vanish wfx-go" style="--fxe:-9s;--fxv:-200ms"><i class="ok">a</i><i class="ok">r</i><i class="at">o</i><i>u</i><i>n</i><i>d</i></span>`;
     return `<span class="fw wfx wfx-${id}" style="--fxe:-9s">${w}</span>`;

@@ -10,7 +10,7 @@
 window.Lazy = (() => {
   const G = {
     words: { js: ['js/wordbank-common.js', 'js/wordbank.js'] },
-    combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector'].map(f => `js/app/combat/${f}.js`)] },
+    combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector'].map(f => `js/app/combat/${f}.js`), ...['cine', 'kit', 'score', 'doom', 'meteor', 'iceage', 'zeroday', 'forkbomb'].map(f => `js/app/combat/cine/${f}.js`)] },
     map: { css: ['css/map.css'], js: ['js/app/community.js', 'js/app/missions.js', 'js/app/worldmap.js', 'js/app/activity.js'] },
     kb: { js: ['js/keyboards.js', 'js/kb3d.js'] },
     race: { need: ['words'], css: ['css/modes.css'], js: ['js/race-audio.js', 'js/race.js', 'js/games.js'] },
@@ -52,7 +52,7 @@ window.Lazy = (() => {
     'page:leaderboard': { need: ['net'], js: ['js/app/leaderboard.js'] },
     'page:shop': { css: ['css/kbtry.css'], js: ['js/app/botkit.js', 'js/app/kb-shots.js', 'js/app/kb-try.js', 'js/app/shop.js'] },
     'page:room': { js: ['js/app/room.js'] },
-    'page:settings': { need: ['words'], css: ['css/settings.css', 'css/combat.css'], js: ['js/app/settings.js'] },
+    'page:settings': { need: ['words'], css: ['css/settings.css', 'css/combat.css'], js: ['js/app/wordflow.js', 'js/app/settings.js'] },
     'page:hangar': { css: ['css/hangar.css', 'css/battery.css'], js: ['js/app/idle-audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/battery.js', 'js/app/hangar.js'], pre: ['three'] },
     'page:lab': { css: ['css/lab.css'], js: ['js/app/idle-audio.js', 'js/app/combat/sfx.js', 'js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/lab.js'], pre: ['three', 'gltf', 'model-full'] },
     'page:profile': { need: ['net'], css: ['css/ops.css'], js: ['js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/profile.js'] },

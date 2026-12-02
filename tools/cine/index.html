@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutscene lab</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050807; color: #dfe8e2; font: 13px system-ui, sans-serif; }
+  #game { position: fixed; inset: 0 0 44px 0; width: 100%; height: calc(100% - 44px); border: 0; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; display: flex; gap: 6px; align-items: center; padding: 0 10px; background: #0b100d; border-top: 1px solid #1f2a24; }
+  #bar button, #bar select { background: #111714; color: inherit; border: 1px solid #1f2a24; border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+  #bar span { opacity: .6; margin-left: auto; }
+</style>
+</head>
+<body>
+<iframe id="game" title="The game"></iframe>
+<div id="bar"></div>
+<script src="../../js/app/combat/cine/score.js"></script>
+<script>
+// The cutscene lab (js/app/combat/cine/): the game in a frame, in the mode picked, and a button for each 100-combo
+// special. ?mode=wb|sb|rush picks the fight, ?nogame=1 loads only the music (tools/cine/render_music.py).
+// In the console: lab.play(id), lab.music(id) plays a cue alone, lab.win() is the game's window.
+const q = new URLSearchParams(location.search);
+const ROUTES = { wb: '#/boss', sb: '#/superboss/stream/hydra/typemaster', rush: '#/rush' };
+const mode = q.get('mode') || 'wb';
+const frame = document.getElementById('game'), bar = document.getElementById('bar');
+for (const k of ['wpm-skip-intro', 'wpm-fell-in', 'wpm-boss-trained', 'buddy-met']) localStorage.setItem(k, '1');
+if (!q.has('nogame')) frame.src = '../../index.html' + ROUTES[mode];
+const win = () => frame.contentWindow;
+// the scene of the fight in the frame, and its hold for a cutscene
+function sceneCtx() {
+  const w = win();
+  if (w._wb && w._wb.sceneCtl()) return w._wb.sceneCtl().cineCtx();
+  if (w._sb && w._sb.arena()) return w._sb.arena().scene.cineCtx();
+  if (w._rush && w._rush.sceneCtl()) return w._rush.sceneCtl().cineCtx();
+  return null;
+}
+let actx = null;
+window.lab = {
+  win, sceneCtx,
+  play: id => { const c = sceneCtx(); return c && win().Cine.play(id, c); },
+  list: () => win().Cine.list(),
+  music: id => { actx ||= new AudioContext(); const m = CineScore.open({ ac: () => actx, on: () => true }); m.cue(id); },
+};
+function buttons() {
+  bar.innerHTML = '';
+  const sel = document.createElement('select');
+  for (const k of Object.keys(ROUTES)) { const o = document.createElement('option'); o.value = k; o.textContent = { wb: 'World Boss', sb: 'Superboss', rush: 'Boss Rush' }[k]; o.selected = k === mode; sel.appendChild(o); }
+  sel.onchange = () => { location.search = '?mode=' + sel.value; };
+  bar.appendChild(sel);
+  const list = win() && win().Cine ? win().Cine.list() : Object.keys(CineScore.CUES).map(id => ({ id, name: id }));
+  for (const s of list) { const b = document.createElement('button'); b.textContent = s.name || s.id; b.onclick = () => (win() && win().Cine ? lab.play(s.id) : lab.music(s.id)); bar.appendChild(b); }
+  const note = document.createElement('span'); note.textContent = 'Start the fight in the frame first, then pick a special.'; bar.appendChild(note);
+}
+buttons();
+frame.addEventListener('load', () => setTimeout(buttons, 4000));
+</script>
+</body>
+</html>

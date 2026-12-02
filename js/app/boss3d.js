@@ -89,6 +89,7 @@ window.BossScene = (() => {
       director: () => impl && impl.director && impl.director(),
       dbg: () => impl && impl.dbg(),
       aq: () => impl && impl.aq(),   // tests: the scene, camera, renderer and the dress
+      cineCtx: by => impl && impl.cineCtx(by),   // by: the raider who cast it, when you're watching someone else's   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
       raidInfo: () => impl && impl.raidInfo(),
       // with no scene (WebGL off or still loading) the release lands at once
       release: (tier, power, onLand) => { if (impl && impl.live()) impl.release(tier, power, onLand); else if (onLand) onLand(null, null); },
@@ -1012,6 +1013,7 @@ window.BossScene = (() => {
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.22, 0.78);
+    { const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);'); hp.needsUpdate = true; }   // one NaN pixel would blur into a black screen (Satellite v5/v6 frames)
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const post = new ShaderPass({
@@ -2890,7 +2892,9 @@ window.BossScene = (() => {
       kit.fists[0].g.scale.setScalar(2 + gl * 2.2);
       // a charged punch: the fist's glow swells to the size of the boss's chest and pulses faster
       kit.fists[1].g.scale.setScalar(2 + gr * 2.2 + chargeK * (9 + Math.sin(t * (8 + 22 * chargeK)) * 1.5));
-      if (chargeK > 0.05 && Math.random() < chargeK * 0.6) { kit.fists[1].at.getWorldPosition(vF); burst(vF, 3, 4 + 6 * chargeK, Math.random() < 0.5 ? WHITE : RED, 0.4, 0); }
+      // a 100-combo cutscene poses the boss itself: the fist glows hold still and low (the fight's attack pose kept them pumping)
+      if (cine) for (const f of kit.fists) { f.g.material.opacity = calm ? 0.15 : 0.22; f.g.scale.setScalar(2.4); }
+      if (chargeK > 0.05 && !cine && Math.random() < chargeK * 0.6) { kit.fists[1].at.getWorldPosition(vF); burst(vF, 3, 4 + 6 * chargeK, Math.random() < 0.5 ? WHITE : RED, 0.4, 0); }
       kitBusy = busy;
       const calmK = 1 - busy * 0.7;
       Bn.chest.rotation.y += Math.sin(at * 0.3) * 0.1 * still * calmK + recoil * recoilSide * 0.4;
@@ -2944,7 +2948,7 @@ window.BossScene = (() => {
         if (Math.random() < 0.5) burst(vB, 6, 6, RED, 1, 6);
       }
       kit.glitchAt -= dt;
-      if (kit.glitchAt <= 0 && !reduce) {
+      if (kit.glitchAt <= 0 && !reduce && !cine) {
         kit.glitchAt = 0.07;
         const tip = kit.tips[Math.floor(Math.random() * kit.tips.length)];
         kit.tail.localToWorld(vA.copy(tip));
@@ -3097,9 +3101,13 @@ window.BossScene = (() => {
     if (aq) { aq.watch(renderer.domElement); aq.apply(); }
     renderer.setAnimationLoop(() => {
       if (aq && !paused && visible && !document.hidden) aq.frame(performance.now());
-      const t = nowS();
-      let dt = Math.min(0.05, t - last); last = t;
+      // while a 100-combo cutscene plays the scene runs on the cutscene's clock (the same pace live; stepped exactly in a
+      // recording, where real time between frames is irregular and every pulse here flickered)
+      const t = cine && cine.now ? cineT0 + cine.now() : nowS();
+      let dt = Math.min(0.05, Math.max(0, t - last)); last = t;
+      const cdt = dt;   // a 100-combo cutscene runs on real time while the fight holds still
       if (paused) dt = 0;
+      if (cine) dt *= cine.world;
       if (!visible || document.hidden) return;
       // hit-stop slows everything but the shared clock for a few frames
       const pnow = performance.now();
@@ -3197,6 +3205,7 @@ window.BossScene = (() => {
         flight.update(t, adt, { boss: root.position, aim, spin: orbit.w, lag: orbit.lag, calm: calm && !orbit.sw && !fk, form: fk > 0 ? { at: foAt.copy(homePos[RAID]).setY(0), toward: root.position, k: fk } : null,
           threat: sl && !sl.cut ? { id: sl.id, kind: sl.kind, h: sl.h, blocked: !!sl.blocked } : null,
           side: sx ? { id: sx.id, k: sx.side, kind: sx.kind, h: sx.h, at: sx.at, outcome: sx.outcome } : null }, raidPos);
+        if (cine) for (const [i, v] of cineAt) raidPos[i].copy(v);
         youRing.position.set(raidPos[RAID].x, 0.04, raidPos[RAID].z);
       }
       opsTick(t, adt);
@@ -3224,7 +3233,7 @@ window.BossScene = (() => {
         if (dead && b.mode === 0 && deadT > b.delay) knock(b, true, deadT > 1.3 ? 2.2 : 1);
         if (b.mode === 0) {
           attachPos(b, p);
-          if (glitchRate) {
+          if (glitchRate && !cine) {
             if (b.jt > 0) { b.jt -= adt; p.x += b.jx; }
             else if (Math.random() < glitchRate * adt * 4) { b.jt = rnd(0.06, 0.18); b.jx = rnd(-1, 1) * (0.3 + stage * 0.2); }
           }
@@ -3293,9 +3302,15 @@ window.BossScene = (() => {
         if (deadT > 1.6 && palTo !== 5) { palFrom = palTo; palTo = 5; palT = 0; palAt = t; }
       } else {
         deadBoom = false;
-        core.scale.setScalar(1 + (0.05 * Math.sin(at * 3) * pulseK) + critPulse + charge * 0.35);
-        glowMat.opacity = 0.3 + hitGlow * 0.2 + charge * 0.35 + weakK * 0.15;
-        glow.scale.setScalar((6.5 + charge * 5 + weakK * 1.5) * (kit ? 0.45 : 1));
+        if (cine) {
+          // a 100-combo cutscene: the core glow holds steady (the fight's hit and charge state kept changing under it
+          // and this big additive sprite pumped over the middle of the frame every render; Gid: "the flickering")
+          core.scale.setScalar(1); glowMat.opacity = 0.32; glow.scale.setScalar(6.5 * (kit ? 0.45 : 1));
+        } else {
+          core.scale.setScalar(1 + (0.05 * Math.sin(at * 3) * pulseK) + critPulse + charge * 0.35);
+          glowMat.opacity = 0.3 + hitGlow * 0.2 + charge * 0.35 + weakK * 0.15;
+          glow.scale.setScalar((6.5 + charge * 5 + weakK * 1.5) * (kit ? 0.45 : 1));
+        }
       }
       const coreBase = stage >= 3 ? coreRed : stage >= 2 ? coreAmber : coreGreen;
       coreMat.color.copy(coreBase).lerp(coreWeak, Math.max(weakK, charge * 0.7));
@@ -3608,10 +3623,11 @@ window.BossScene = (() => {
       if (stunned && !reduce) glitch += calm ? 0.15 : 0.3;
       dimCur += ((t < dimUntil ? dimK : 0) - dimCur) * Math.min(1, dt * (t < dimUntil ? 3 : 2));
       post.uniforms.uDim.value = dimCur * (reduce ? 0.6 : 1);
+      if (cine) glitch = 0;   // a 100-combo cutscene: no screen glitch (it stepped at 9 Hz and flickered the whole frame)
       post.uniforms.uGlitch.value = glitch;
       post.uniforms.uTime.value = t;
       { const age = t - waveAt; post.uniforms.uWave.value.z = age; post.uniforms.uWaveK.value = age < 0.9 ? waveK * (1 - age / 0.9) : 0; }
-      post.uniforms.uAb.value = calm ? 0 : sh * 0.002;
+      post.uniforms.uAb.value = calm || cine ? 0 : sh * 0.002;
       if (window.__camProbe) {   // camera test probe: tools/camera logs where the camera and the fighters are each frame
         const P2 = (v, n) => { v1.copy(v).project(camera); return [n, +v1.x.toFixed(3), +v1.y.toFixed(3), +v1.z.toFixed(3)]; };
         const feet = new V(root.position.x, 0, root.position.z);
@@ -3624,6 +3640,7 @@ window.BossScene = (() => {
                 P2(raidPos[0], 'm0'), P2(raidPos[3], 'fl1'), P2(raidPos[7], 'fl2')] });
       }
       if (fx) fx.update(adt);
+      if (cine) cine.frame(cdt);
       renderer.info.reset();
       composer.render();
       lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles;
@@ -3701,6 +3718,37 @@ window.BossScene = (() => {
     }
     // tests only: hold every animation still so a capture shows one exact moment
     let paused = false;
+    // the 100-combo cutscenes (js/app/combat/cine/cine.js): the fight holds still, the cutscene moves the camera,
+    // the raid's bots (cineAt: slot -> where it stands) and the boss's pose, and draws its effects before each frame
+    let cine = null, cineT0 = 0;
+    const cineAt = new Map();
+    function cineCtx(by) {
+      const you = crew.find(c => c.id === 'you');
+      // watching a squad mate's special: their bot casts it and yours stands with the others. A raider outside your
+      // squad has no bot of their own on screen (they're in the crowd), so yours stands in for them
+      const who = by && by !== 'you' ? crew.find(c => c.id === by && c.slot !== RAID) : null;
+      const slots = [];
+      for (let i = 0; i < Math.min(ONSCREEN, SHOWN); i++) if (!(flight && flight.isDown(i))) slots.push(i);
+      const botAt = i => { const c = crew.find(x => x.slot === i); return c ? c.op : null; };
+      const unit = i => { const op = botAt(i); return { slot: i, bot: op, group: op ? op.group : null, pos: out => out.copy(raidPos[i]), place: v => { if (v) cineAt.set(i, v.clone()); else cineAt.delete(i); } }; };
+      return {
+        THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, calm, reduce, expand: true, mode: 'wb',
+        quality: () => (aq ? aq.state().scale : 1),
+        begin: h => { cine = h; cineT0 = last; cineAt.clear(); },
+        end: () => { cine = null; last = nowS(); cineAt.clear(); },
+        boss: { group: root, height: bossH(), bones: kit ? kit.bones : null,
+          pos: out => out.copy(anchorCore), top: out => out.copy(anchorHead), base: out => out.set(root.position.x, 0, root.position.z),
+          pose: list => { if (kit) kit.mix(list); }, react },
+        caster: unit(who ? who.slot : RAID),
+        allies: who ? slots.filter(i => i !== who.slot).map(unit).concat([unit(RAID)]) : slots.map(unit),
+        // the raid steps out from under the boss for the cutscene (it stands right in its reach), and what was
+        // in flight when the fight froze (shots, sparks, lightning) is put away
+        stage: true,
+        quiet: () => { if (kit && kit.arcs) kit.arcs.tick(99); },
+        hide: [sparks, boltMesh, youRing, ...squadRings, ...scene.children.filter(o => o.isLine || o.isLineSegments || (o.geometry && (o.geometry.type === 'RingGeometry' || o.geometry.type === 'CircleGeometry')))],
+        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => BossAudio.duck(k, s2) } : null,
+      };
+    }
     function pause(on) { paused = !!on; }
     function info() { return { phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
 
@@ -3708,7 +3756,7 @@ window.BossScene = (() => {
     applyPal(1);
     // for tests: where the raid's bots are, the target zone's centre, who is down
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
-    return { eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
+    return { cineCtx, eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
       dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }

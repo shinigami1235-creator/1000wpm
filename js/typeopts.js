@@ -106,6 +106,9 @@ window.TypeOpts = (() => {
     { id: 'mirror', name: 'Mirrored', line: 'The word reads backwards.', bonus: 0.5 },
     { id: 'upside', name: 'Upside down', line: 'The word is flipped top to bottom.', bonus: 0.5 },
     { id: 'vanish', name: 'Vanishing', line: 'It fades out as you start typing it, so you finish from memory.', bonus: 0.6 },
+    // boss: only Sovereign Protocol's weapons bring these, never the random rolls (js/app/combat/wordfx.js)
+    { id: 'slice', name: 'Sliced', line: 'When you reach it, a sword cut takes off half the word: the top or bottom (+40%) or the left or right (+60%).', bonus: 0.6, boss: true },
+    { id: 'gap', name: 'Knocked out', line: 'A blade knocks one letter out, so you type the letter that fits.', bonus: 0.5, boss: true },
   ];
   const RATES = { rare: 1 / 40, normal: 1 / 25, often: 1 / 15 };
 
@@ -240,8 +243,8 @@ window.TypeOpts = (() => {
 
   // a word effect landing ahead in the line: short and quiet, one voice per family, on the site's sound switch
   //   fog: a low hiss swelling in    crossed: a pen scratch    scramble, flicker, redacted: digital chirps
-  //   drift, mirror, upside: a soft rising tone    vanish: a high shimmer
-  const FX_VOICE = { fog: 'hiss', crossed: 'scratch', scramble: 'chirp', flicker: 'chirp', redacted: 'chirp', drift: 'whoop', mirror: 'whoop', upside: 'whoop', vanish: 'shimmer' };
+  //   drift, mirror, upside: a soft rising tone    vanish: a high shimmer    slice: a blade swish    gap: a metal clink
+  const FX_VOICE = { fog: 'hiss', crossed: 'scratch', scramble: 'chirp', flicker: 'chirp', redacted: 'chirp', drift: 'whoop', mirror: 'whoop', upside: 'whoop', vanish: 'shimmer', slice: 'swish', gap: 'clink' };
   let noiseBuf = null;
   function fxSound(id) {
     if (!(window.TT && TT.soundOn && TT.soundOn())) return;
@@ -255,7 +258,18 @@ window.TypeOpts = (() => {
         if (!noiseBuf || noiseBuf.sampleRate !== ac.sampleRate) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
         const s = ac.createBufferSource(); s.buffer = noiseBuf; return s;
       };
-      if (v === 'hiss' || v === 'scratch') {
+      if (v === 'swish') {
+        const s = noise(), f = ac.createBiquadFilter(), g = ac.createGain();
+        f.type = 'bandpass'; f.Q.value = 2.2; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.18);
+        env(g, 0.02, 0.11, 0.17);
+        s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 0.3);
+      } else if (v === 'clink') {
+        for (const [fq, d, pk] of [[2350, 0.22, 0.05], [3720, 0.14, 0.03]]) {
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(fq, t); env(g, 0.004, pk, d);
+          o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
+        }
+      } else if (v === 'hiss' || v === 'scratch') {
         const s = noise(), f = ac.createBiquadFilter(), g = ac.createGain();
         f.type = v === 'hiss' ? 'lowpass' : 'bandpass';
         f.frequency.setValueAtTime(v === 'hiss' ? 500 : 2600, t); f.frequency.exponentialRampToValueAtTime(v === 'hiss' ? 1400 : 4200, t + 0.25); f.Q.value = v === 'hiss' ? 0.7 : 3;

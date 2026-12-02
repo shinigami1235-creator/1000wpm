@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutscene lab (standalone)</title>
+<script type="importmap">
+{ "imports": {
+  "three": "../../lib/three/build/three.module.min.js",
+  "three/addons/": "../../lib/three/examples/jsm/"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #050807; color: #dfe8e2; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #bar { position: fixed; left: 10px; bottom: 10px; display: flex; gap: 6px; z-index: 5; }
+  #bar button { background: #111714; color: inherit; border: 1px solid #1f2a24; border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="bar"></div>
+<script>
+  window.BREACH_BASE = '../../';   // textures (assets/cine) are found from the repo root
+  window.Theme = { hex: k => ({ accent: '#39ff88', 'accent-dim': '#1f7a45', 'bg-0': '#050807', 'ink-hi': '#e8fff0' }[k] || '#39ff88'), num: k => parseInt(Theme.hex(k).slice(1), 16) };
+</script>
+<script src="../../js/app/bosskit.js"></script>
+<script src="../../js/app/botkit.js"></script>
+<script src="../../js/app/combat/cine/cine.js"></script>
+<script src="../../js/app/combat/cine/kit.js"></script>
+<script src="../../js/app/combat/cine/score.js"></script>
+<script src="../../js/app/combat/cine/doom.js"></script>
+<script src="../../js/app/combat/cine/meteor.js"></script>
+<script src="../../js/app/combat/cine/iceage.js"></script>
+<script src="../../js/app/combat/cine/zeroday.js"></script>
+<script src="../../js/app/combat/cine/forkbomb.js"></script>
+<script type="module">
+// A small arena on its own (no game around it) for working on the cutscenes fast: a BossKit boss, your bot and a
+// squad, bloom and a grade like the World Boss. window.cineLab: play(id), ctx(), layers() to switch effects off.
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+const THREE = { ...T, RoundedBoxGeometry };
+const q = new URLSearchParams(location.search);
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); view.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#050807'); scene.fog = new THREE.Fog('#050807', 36, 95);
+scene.add(new THREE.HemisphereLight('#9fb4c8', '#0a0c0e', 0.9));
+const key = new THREE.DirectionalLight('#ffffff', 1.4); key.position.set(6, 14, 10); scene.add(key);
+const grid = new THREE.GridHelper(160, 80, '#1f7a45', '#0e2a1c'); scene.add(grid);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 220);
+camera.position.set(0, 6, 30); camera.lookAt(0, 8, 0);
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.4, 0.6); composer.addPass(bloom); composer.addPass(new OutputPass());
+const boss = BossKit.create(THREE, q.get('boss') || 'siege', { scale: 1.08 }); scene.add(boss.group);
+const mk = (id, seed) => { const b = seed ? BotKit.random(seed) : { id, look: {} }; const a = BotKit.actor(THREE, b.id, b.look, { scale: 0.78 }); a.group.rotation.y = Math.PI; scene.add(a.group); return a; };
+const you = mk('pixel'), mates = ['ana', 'bo', 'cy', 'di', 'ed'].map(s => mk(null, s));
+const youAt = new THREE.Vector3(0, BotKit.HOVER, 12);
+const mateAt = [[-3, 0, 10], [3, 0, 10], [0, 0, 8.5], [-10, 0, 4], [10, 0, 4]].map(([x, y, z]) => new THREE.Vector3(x, BotKit.HOVER, z));
+const over = new Map();
+let cine = null, last = performance.now(), t = 0;
+function place() {
+  you.group.position.copy(over.get(-1) || youAt).setY((over.get(-1) || youAt).y - BotKit.HOVER);
+  mates.forEach((m, i) => { const p = over.get(i) || mateAt[i]; m.group.position.set(p.x, p.y - BotKit.HOVER, p.z); });
+}
+const unit = (i, a) => ({ slot: i, bot: a, group: a.group, pos: out => out.copy(i < 0 ? youAt : mateAt[i]), place: v => { if (v) over.set(i, v.clone()); else over.delete(i); } });
+const box = new THREE.Box3().setFromObject(boss.group);
+function ctx() {
+  return { THREE, scene, camera, renderer, composer, ShaderPass, host: view, canvas: renderer.domElement, fx: null, mode: 'lab', stage: true, expand: false,
+    begin: h => { cine = h; }, end: () => { cine = null; over.clear(); },
+    boss: { group: boss.group, height: box.max.y, bones: boss.bones, pos: out => out.set(0, box.max.y * 0.55, 1), top: out => out.set(0, box.max.y, 0), base: out => out.set(0, 0, 0), pose: list => boss.mix && boss.mix(list), react: () => {} },
+    caster: unit(-1, you), allies: mates.map((m, i) => unit(i, m)), audio: null };
+}
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+// off: a comma list of layers to hide while a cutscene plays, to find what costs or breaks a frame
+const off = (q.get('off') || '').split(',').filter(Boolean);
+renderer.setAnimationLoop(() => {
+  const n = performance.now(), dt = Math.min(0.05, (n - last) / 1000); last = n;
+  if (!cine) t += dt;
+  you.update(cine ? 0 : dt); mates.forEach(m => m.update(cine ? 0 : dt));
+  if (boss.update) boss.update(t, cine ? 0 : dt);
+  place();
+  if (cine) cine.frame(dt);
+  if (window.__hideX) scene.traverse(o => { if (o.userData && o.userData.layer === 'x') o.visible = false; });
+  if (off.length) scene.traverse(o => { if (off.includes(o.name) || (o.userData && off.includes(o.userData.layer))) o.visible = false; });
+  composer.render();
+  window.__frames = (window.__frames || 0) + 1;
+});
+const bar = document.getElementById('bar');
+for (const s of Cine.list()) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => Cine.play(s.id, ctx()); bar.appendChild(b); }
+window.cineLab = { ctx, play: id => Cine.play(id, ctx()), scene, renderer,
+  // mean brightness of the canvas (a black frame from a NaN shows as 0)
+  mean() { const gl = renderer.getContext(), w = renderer.domElement.width, h = renderer.domElement.height, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); let s = 0; for (let i = 0; i < px.length; i += 4) s += px[i] + px[i + 1] + px[i + 2]; return s / (w * h * 3); } };
+window.ready = true;
+</script>
+</body>
+</html>

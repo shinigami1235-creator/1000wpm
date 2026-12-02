@@ -58,6 +58,7 @@ window.Combat = window.Combat || {};
     if (!Combat.registerSpell) return [];
     const out = [];
     for (const c of cine().list() || []) {
+      if (c.ready === false) continue;   // a cutscene Gid hasn't approved yet stays out of the game
       let s = Combat.spell(c.id);
       if (!s) {
         const hits = c.hits && c.hits.length ? c.hits.map(h => ({ at: h.at, power: h.power })) : [{ at: c.at || 2000, power: c.damage || 1500 }];
@@ -75,7 +76,7 @@ window.Combat = window.Combat || {};
   function choices(tier, o = {}) {
     if (tier === TOP || tier.cine) syncCine();
     const rng = o.rng || Math.random;
-    let list = tier.ids.map(id => Combat.spell(id)).filter(s => s && (!o.allowed || o.allowed.has(s.id)));
+    let list = tier.ids.map(id => Combat.spell(id)).filter(s => s && (s.cine || !o.allowed || o.allowed.has(s.id)));   // a mode's spell list predates the cutscenes, which register on first use
     if (o.skip) list = list.filter(s => !o.skip(s));
     if (list.length > RULES.show) {
       const keep = new Set();

@@ -56,7 +56,7 @@ window.RushScene = (() => {
     };
     for (const n of ['windup', 'windupEnd', 'slam', 'stun', 'enrage', 'gifts', 'giftGone', 'packet', 'returnShot', 'packetHit',
       'speakers', 'speakerOff', 'moveEnd', 'heat', 'cast', 'fizzle', 'aura', 'fxEvent', 'react', 'hurt', 'defeat', 'pause',
-      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment']) ctl[n] = (...a) => call(n, ...a);
+      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx']) ctl[n] = (...a) => call(n, ...a);
     return ctl;
   }
 
@@ -795,6 +795,7 @@ window.RushScene = (() => {
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), calm ? 0.5 : 0.6, 0.35, 0.3);
+    { const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);'); hp.needsUpdate = true; }   // one NaN pixel would blur into a black screen (Satellite v5/v6 frames)
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
     const vfx = document.createElement('div');
@@ -1203,7 +1204,9 @@ window.RushScene = (() => {
       if (window.__rushStep) vclock += window.__rushStep;
       const t = nowS();
       let dt = clamp(t - last, 0, 0.05); last = t;   // never negative (the review clock can start behind real time)
+      const cdt = dt;   // a 100-combo cutscene runs on real time while the fight holds still
       if (paused) dt = 0;
+      if (cine) dt *= cine.world;
       if (!visible || document.hidden) return;
       frames++;
       renderer.info.reset();
@@ -1342,6 +1345,7 @@ window.RushScene = (() => {
           wind: windOn || threatMs <= 0, threat: threatMs, dead: dying >= 0,
           pts: [P2(head.clone(), 'head'), P2(v2, 'core'), P2(new V(fig.root.position.x, 0, fig.root.position.z), 'feet'), P2(YOU, 'you')] });
       }
+      if (cine) cine.frame(cdt);
       composer.render();
       if (aq) { if (!aqLoaded) { aqLoaded = true; aq.loaded(); } if (!paused) aq.frame(performance.now()); }
     });
@@ -1383,7 +1387,19 @@ window.RushScene = (() => {
       vfx.remove();
     }
 
+    // the 100-combo cutscenes (js/app/combat/cine/cine.js): the fight holds still, the cutscene moves the camera,
+    // your bot and the boss, and draws its effects just before each frame
+    let cine = null;
     const api = {
+      cineCtx: () => ({
+        THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, calm, reduce, expand: true, mode: 'rush',
+        quality: () => (aq ? aq.state().scale : 1),
+        begin: h => { cine = h; }, end: () => { cine = null; },
+        boss: { group: fig ? fig.root : null, height: bossH(), pos: out => coreWorld(out), top: out => target.top(out), base: out => target.base(out), react },
+        caster: { group: bot ? bot.group : null, bot: bot ? bot.f : null, pos: out => out.copy(bot ? bot.at : YOU), place: () => {} },
+        allies: [],
+        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => (window.RushAudio ? RushAudio.duck(k, s2) : BossAudio.duck(k, s2)) } : null,
+      }),
       live: () => visible && !document.hidden,
       setBoss,
       entrance: () => enterMs,
