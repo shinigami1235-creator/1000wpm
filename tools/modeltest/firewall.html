@@ -11,8 +11,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const THREE = { ...T, RoundedBoxGeometry };
 const q = new URLSearchParams(location.search);
+const PH = +(q.get('ph') || (q.get('p2') ? 2 : 1));   // Superboss phase: 1 cyan, 2 red, 3 gold (phase3.js)
 const W = 1280, H = 720;
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(1); r.setSize(W, H); r.toneMapping = T.ACESFilmicToneMapping; r.outputColorSpace = T.SRGBColorSpace;
@@ -52,11 +54,17 @@ gl.load('firewall-slim.glb', async g => {
     x.putImageData(d, 0, 0); const em = new T.CanvasTexture(c); em.flipY = false; em.colorSpace = T.SRGBColorSpace;
     mat.emissiveMap = em; mat.emissive = new T.Color('#ffffff'); mat.emissiveIntensity = 1.6;
     if (q.get('sb')) {
-      window.__sbU = { uT: { value: 0 }, uTint: { value: q.get('p2') ? new T.Color('#ff3a4a') : new T.Color('#ffffff') } };
+      window.__sbU = { uT: { value: 0 }, uTint: { value: PH === 2 ? new T.Color('#ff3a4a') : PH === 3 ? new T.Color('#3d7bff') : new T.Color('#ffffff') }, uGold: { value: PH === 3 ? 1 : 0 } };
       mat.onBeforeCompile = sh => {
-        sh.uniforms.uT = window.__sbU.uT; sh.uniforms.uTint = window.__sbU.uTint;
+        sh.uniforms.uT = window.__sbU.uT; sh.uniforms.uTint = window.__sbU.uTint; sh.uniforms.uGold = window.__sbU.uGold;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSy = transformed.y;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; uniform float uT; uniform vec3 uTint;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; uniform float uT; uniform vec3 uTint; uniform float uGold;')
+          // phase 3: the armour plates turn polished gold, the dark underlayer stays gunmetal
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float gLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), gM = uGold * smoothstep(0.012, 0.04, gLum);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.025, 0.03, 0.045), vec3(0.85, 0.55, 0.16) * (0.42 + 1.4 * gLum), gM), uGold);`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.55, 0.28, gM), uGold);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, mix(0.6, 1.0, gM), uGold);')
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
             // energy rising through the seams: two soft bands a cycle, one cycle every 1.6 s
             float ph = fract(vSy * 0.9 - uT / 1.6);
@@ -98,7 +106,7 @@ gl.load('firewall-slim.glb', async g => {
       const m = new T.MeshStandardMaterial({ color: '#141c22', roughness: 0.35, metalness: 0.75 });
       m.onBeforeCompile = sh => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; const float uRed = ' + (q.get('p2') ? '1.0' : '0.0') + ';').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp; const float uRed = ' + (PH >= 2 ? '1.0' : '0.0') + '; const float uGoldH = ' + (PH === 3 ? '1.0' : '0.0') + ';').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float y = vLp.y, x = abs(vLp.x);
           float hw = y < 0.72 ? mix(0.095, 0.078, clamp(y / 0.72, 0.0, 1.0)) : mix(0.078, 0.0, clamp((y - 0.72) / 0.23, 0.0, 1.0));
           float blade = step(-0.12, y);
@@ -108,7 +116,13 @@ gl.load('firewall-slim.glb', async g => {
           float trim = (1.0 - smoothstep(0.004, 0.01, abs(y + 0.41))) * step(0.12, x);
           vec3 cyan = vec3(0.24, 0.99, 1.0), white = vec3(0.78, 1.0, 1.0);
           if (uRed > 0.5) { cyan = vec3(1.0, 0.23, 0.29); white = vec3(1.0, 0.82, 0.82); }
-          totalEmissiveRadiance += blade * (cyan * (0.08 + 0.45 * edge) + white * max(core, seg) * 0.75) + cyan * trim * 0.8;`);
+          vec3 trimC = uGoldH > 0.5 ? vec3(0.29, 0.55, 1.0) : cyan;
+          totalEmissiveRadiance += blade * (cyan * (0.08 + 0.45 * edge) + white * max(core, seg) * 0.75) + trimC * trim * 0.8;
+          if (uGoldH > 0.5) totalEmissiveRadiance += (1.0 - blade) * vec3(0.29, 0.55, 1.0) * 0.35 * (1.0 - smoothstep(0.006, 0.012, abs(fract(y * 14.0) - 0.5) * 0.07));`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          if (uGoldH > 0.5 && vLp.y < -0.12) diffuseColor.rgb = vec3(1.0, 0.72, 0.3);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          if (uGoldH > 0.5 && vLp.y < -0.12) roughnessFactor = 0.25;`);
       };
       sg.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = m; o.frustumCulled = false; } });
       const inner = new T.Group(); window.__inner = inner; inner.add(sg.scene); const ks = 1.4 / 1.81;
@@ -202,7 +216,7 @@ gl.load('firewall-slim.glb', async g => {
   window.__info = { botH, h0, scale: s, bossH: h0 * s };
   // ---------- Superboss layer (sb=1): orbiting firewall panels, chest core, sword trail; p2=1 is phase 2 ----------
   if (q.get('sb')) {
-    const P2 = !!q.get('p2'), CY = new T.Color(P2 ? '#ff3a4a' : '#3dfcff'), WH = new T.Color(P2 ? '#ffd0d0' : '#c8ffff');
+    const P2 = PH >= 2, CY = new T.Color(P2 ? '#ff3a4a' : '#3dfcff'), WH = new T.Color(P2 ? '#ffd0d0' : '#c8ffff');
     const bossH = botH * +(q.get('scale') || 3.2);
     const panelM = new T.MeshStandardMaterial({ color: '#0c1418', roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.55 });
     panelM.onBeforeCompile = sh => {
@@ -259,6 +273,15 @@ gl.load('firewall-slim.glb', async g => {
           const fa = hist.length > 1 ? (1 - i / (TN - 1)) : 0; const sp = i < hist.length - 1 ? Math.min(1, h[1].distanceTo(hist[i + 1][1]) / (bossH * 0.06)) : 0; trailA[i * 2] = 0; trailA[i * 2 + 1] = fa * sp * 0.4; }
         tg.attributes.position.needsUpdate = true; tg.attributes.a.needsUpdate = true; }
     };
+    if (PH === 3) {
+      panels.forEach(m => m.visible = false);
+      const env = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+      boss.traverse(o => { if (o.isMesh) { o.material.envMap = env; o.material.envMapIntensity = 0.55; o.material.needsUpdate = true; } });
+      if (window.__inner) window.__inner.traverse(o => { if (o.isMesh) { o.material.envMap = env; o.material.needsUpdate = true; } });
+      const { setupPhase3 } = await import('./phase3.js');
+      const p3 = await setupPhase3({ T, scene, boss, bossH, bots, q, loader: new GLTFLoader() });
+      const base = window.__sbUpdate; window.__sbUpdate = t => { base(t); p3.update(t, window.__curAnim || q.get('anim')); };
+    }
     window.__sbUpdate(0);
   }
   // reel mode: play every clip in turn for a review video (tools/modeltest/reel.py)
@@ -268,7 +291,8 @@ gl.load('firewall-slim.glb', async g => {
     window.__tOff = (window.__tOff || 0) + (window.__lastDur || 0); window.__curAnim = name; mixer.stopAllAction(); const c = T.AnimationClip.findByName(g.animations, name); reelAct = mixer.clipAction(c); reelAct.reset().play();
     const bb = new T.Box3();
     for (let i = 0; i <= 8; i++) { mixer.setTime(c.duration * i / 8); boss.updateMatrixWorld(true); bb.union(new T.Box3().setFromObject(boss, true)); }
-    const cc = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), r = Math.max(sz.x, sz.y * 1.1, sz.z) * 0.62 * (q.get('sb') ? 1.25 : 1);
+    const cc = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), r = Math.max(sz.x, sz.y * 1.1, sz.z) * 0.62 * (q.get('sb') ? (PH === 3 ? 1.4 : 1.25) : 1);
+    if (q.get('wide')) { const bh = botH * +(q.get('scale') || 3.2); cam.fov = 44; cam.updateProjectionMatrix(); cam.position.set(bh * 1.0, bh * 0.6, bh * 2.55); cam.lookAt(-bh * 0.05, bh * 0.36, bh * 0.45); window.__lastDur = c.duration; return c.duration; }
     const d = new T.Vector3(0.55, 0.22, 1).normalize(); cam.fov = 40; cam.updateProjectionMatrix(); cam.position.copy(cc).addScaledVector(d, r / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(cc);
     window.__lastDur = c.duration; return c.duration; };
   window.__clearance = (name, n = 24) => { let skinM; boss.traverse(o => { if (o.isSkinnedMesh) skinM = o; });

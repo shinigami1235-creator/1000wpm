@@ -38,7 +38,7 @@ async def main():
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route(BASE + '**', serve)
-        await pg.goto(f'{BASE}tools/modeltest/{a.page}?view=fit&nobots=1&anim=Idle&u=0' + ('&' + a.query if a.query else ''))
+        await pg.goto(f'{BASE}tools/modeltest/{a.page}?view=fit' + ('' if 'bots=1' in (a.query or '') else '&nobots=1') + '&anim=Idle&u=0' + ('&' + a.query if a.query else ''))
         await pg.wait_for_function('window.__rendered >= 2', timeout=240000)
         for name in a.clips.split(','):
             dur = await pg.evaluate(f'window.__reelSet({name!r})')
