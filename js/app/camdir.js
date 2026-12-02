@@ -67,6 +67,8 @@ window.CamDirector = (() => {
     function want(name, w = {}) {
       const s = def(name); if (!s) return false;
       const r = { name, len: s.parts ? lenOf(s) : (w.len ?? s.len ?? 1.5), pri: w.pri ?? s.pri ?? 1, x: w.x ?? null, at: null };
+      // a shot marked now (a cut on action, timed to the frame) skips the beat's wait
+      if (s.now) { r.at = -1e9; pending = r; return true; }
       if (!pending || r.pri >= pending.pri) { r.at = pending ? pending.at : null; pending = r; }
       return true;
     }

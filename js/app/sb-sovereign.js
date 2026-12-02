@@ -266,7 +266,41 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // ---------- the sword in the hand ----------
   const HAND_GRIP = { Skill_01: { p: [-0.0123, 0.1017, -0.0322], q: [0.016, 0.1266, 0.3953, 0.9097] } };
   const tv = new V(), gp = new V(), mtx = new THREE.Matrix4();
-  function placeSword() {
+  // a won Clash knocks the sword out of his hand (Gid, 3 Dec 2026, in place of animating a deflection): it spins up and
+  // away, sticks in the floor behind him, and flies back to his hand as he gets up. The cut on action hides the release
+  let disarm = null;   // { t0, p0, q0, p1, q1, back }
+  const DX = new V(1, 0, 0);
+  function disarmStart(t) {
+    if (!sw) return;
+    sw.updateMatrixWorld(true);
+    const tipLen = bladeAt(1, v4).distanceTo(sw.position);
+    const ax = new V(0.18, -0.93, -0.32).normalize();                         // tip down, leaning away from Art
+    const tip = new V(3.2, -1.2, HOME.z - 2.5);                              // 1.2 into the floor, behind him and to his side
+    const x = new V(1, 0, 0).addScaledVector(ax, -ax.x).normalize(), z = new V().crossVectors(x, ax);
+    disarm = { t0: t, p0: sw.position.clone(), q0: sw.quaternion.clone(), p1: tip.clone().addScaledVector(ax, -tipLen),
+      q1: new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, ax, z)), back: 0, landed: false };
+  }
+  const dq = new Q(), dq2 = new Q();
+  function disarmApply() {
+    const d = disarm, t = tNow;
+    if (d.back) {
+      // back to his hand: sw already holds where the hand would put it
+      const k = ease((t - d.back) / 0.6);
+      v1.copy(d.p1).lerp(sw.position, k); v1.y += Math.sin(Math.PI * k) * 2.5;
+      dq.copy(d.q1).slerp(sw.quaternion, k);
+      sw.position.copy(v1); sw.quaternion.copy(dq); sw.updateMatrixWorld(true);
+      if (k >= 1) disarm = null;
+      return;
+    }
+    const k = clamp((t - d.t0) / 1.0, 0, 1);
+    v1.copy(d.p0).lerp(d.p1, k); v1.y += Math.sin(Math.PI * k) * 5;
+    dq.copy(d.q0).multiply(dq2.setFromAxisAngle(DX, -Math.PI * 2 * 3.5 * easeOut(k)));
+    dq.slerp(d.q1, ease((k - 0.72) / 0.28));
+    sw.position.copy(v1); sw.quaternion.copy(dq); sw.updateMatrixWorld(true);
+    if (k >= 1 && !d.landed) { d.landed = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 26, looksHex(), { speed: 8, g: 10, life: 0.5, size: 0.24, up: 1 }); ctx.juice.shake(0.25); sfx('levClang', 0.5); }
+  }
+  function placeSword() { placeSword0(); if (disarm && sw) disarmApply(); }
+  function placeSword0() {
     if (!sw || !hand) return;
     boss.updateMatrixWorld(true);
     const Wb = (n, out) => handB[n].getWorldPosition(out);
@@ -577,7 +611,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // arcing down along with the body." The blade keeps one angle to his sword arm (ARM_OFF, from the raised frame he picked:
   // 32 degrees behind the line of the arm) and the arm brings it down. The slash stops where the arm points just below
   // level (Attack at 1.075 s) and the contact sits LC up his blade
-  const CL = { boss: new V(0, 0, -4) }, LOCK_CT = 1.075, ARM_OFF = -0.55, LC = 4.2;
+  const CL = { boss: new V(0, 0, -4) }, LOCK_CT = 1.075, ARM_OFF = -0.55, LC = 4.2, BRK = 0.28;   // BRK: the breaking point before a won Clash's snap
   const NB = 30, BLEN = 6.6, GRIP = 0.9, SW_IN = 1.1, TH0 = -2.75, THL = 0.75, XB = -0.35;   // XB: the bots' blade a little to the camera's side of his
   const BHOV = (window.BotKit && BotKit.HOVER) || 2.3;
   const X1 = new V(-1, 0, 0);
@@ -892,25 +926,42 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // the end
     const u = t - c.end;
     // his blade stays on his arm through the follow-through, then goes back to the clip's hold
-    clashW = 1 - ease((u - (c.won ? 1.7 : 1.2)) / 0.6); if (clashW <= 0) clashArm = false;
+    clashW = 1 - ease((u - (c.won ? 1.7 + BRK : 1.2)) / 0.6); if (clashW <= 0) clashArm = false;
     trail.frame(t, 0.3);
     if (c.won) {
-      // the bots' blade breaks his and sweeps on up, Art's bot stepping into it; the sweep throws a crescent of light that
-      // flies through him, and the cut lands as it passes
+      // the breaking point (BRK s): the blades shudder at the lock, sparks pouring off them, while the camera cuts in close
+      // on Art's bot; then the bots' blade snaps his and the slash goes on (the follow-through, the crescent, the cut)
+      if (u < BRK) {
+        const j = (1 - u / BRK) * 0.06 + 0.06;
+        v2.copy(c.endBot).add(v4.set(Math.sin(t * 61) * j, Math.sin(t * 47) * j, Math.sin(t * 53) * j - u * 0.8));
+        v3.copy(c.lockDir || dirOf(c.endTh, v3));
+        bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
+        ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 });
+        group.position.copy(c.endG).add(v4.set(Math.sin(t * 57) * 0.05, 0, Math.sin(t * 43) * 0.05));
+        bladeM.uniforms.uHot.value = Math.min(1, 0.4 + u / BRK);
+        if (!c.sparkAt || t > c.sparkAt) { c.sparkAt = t + 0.03; K.fx.burst(c.contact, 8, Math.random() < 0.5 ? '#ffffff' : bladeM.uniforms.uC.value, { speed: 12, g: 8, life: 0.35, size: 0.22 }); }
+        cutFrame(t);
+        return;
+      }
+      const ub = u - BRK;
+      if (!c.snapped) {
+        c.snapped = true; disarmStart(t);
+        K.fx.burst(c.contact, 60, '#ffffff', { speed: 17, g: 6, life: 0.5, size: 0.3 }); K.fx.burst(c.contact, 30, bladeM.uniforms.uC.value, { speed: 13, g: 6, life: 0.45, size: 0.26 });
+        ctx.juice.stop(80); ctx.juice.shake(0.6); sfx('levClang');
+      }
       // (Gid, 3 Dec 2026: "the follow through should follow the direction of the slash as it knocks the boss down"): the
-      // blade carries on round the same arc it rose on, from his sword on over to level on the far side, the bot still
-      // sliding forward behind it
-      const k = easeOut(u / 0.5);
+      // blade carries on round the same arc it rose on, to level, right and behind, the bot still sliding forward
+      const k = easeOut(ub / 0.5);
       v2.copy(c.endBot).add(v4.set(0, 0.6 * k, -1.8 * k));
       if (c.lockDir) { const om = Math.acos(clamp(SLIDE_D0.dot(c.lockDir), -1, 1)); slerpDir(SLIDE_D0, c.lockDir, 1 + (Math.PI / Math.max(0.2, om) - 1) * k, v3); }
       else dirOf(c.endTh + (2.05 - c.endTh) * k, v3);
       bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
       // the slash's plane and its direction of travel where it crosses him, for the crescent and the cut
       if (!c.slashN && c.lockDir) { c.slashN = new V().crossVectors(SLIDE_D0, c.lockDir).normalize(); c.slashT = new V().crossVectors(c.slashN, c.lockDir).normalize(); }
-      if (u < 0.55) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
-      if (u < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 + 0.35 * k });
+      if (ub < 0.55) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
+      if (ub < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 + 0.35 * k });
       if (!c.waveFrom) { c.waveFrom = bladeG.localToWorld(new V(0, BLEN * 0.55, 0)); if (chest) chest.getWorldPosition(c.waveTo = new V()); else c.waveTo = new V(0, H * 0.6, c.endZ); }
-      const w = (u - 0.06) / 0.26;
+      const w = (ub - 0.06) / 0.26;
       wave.visible = w > 0 && w < 1.3;
       if (wave.visible) {
         // from the blade through his chest and a little past; its front edge (4.6 out) is on him at w = 1
@@ -926,14 +977,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         waveM.uniforms.uK.value = w < 1 ? Math.min(1, w * 5) * 1.3 : 1.3 * (1 - (w - 1) / 0.3);
       }
       if (w >= 1 && cutAt < c.end) { cutAt = t; makeCut(c.slashT); }
-      if (cutAt < c.end) { group.position.set(CL.boss.x, 0, c.endZ); }   // he holds where he is until it hits
+      if (cutAt < c.end) { group.position.copy(c.endG); }   // he holds where he is until it hits
       else {
       // he's thrown back to his spot and goes down onto one knee; the bots fly home
-      v1.set(CL.boss.x, 0, c.endZ).lerp(HOME, easeOut((t - cutAt) / 1.7)); group.position.copy(v1);
+      v1.copy(c.endG).setY(0).lerp(HOME, easeOut((t - cutAt) / 1.7)); group.position.copy(v1);
       // the clip throws him 12 units up in a tenth of a second: most of that is taken out and an even 2.5 unit arc put in
       if (bones.Hips) { group.updateMatrixWorld(true); const hy = bones.Hips.getWorldPosition(v4).y - group.position.y; group.position.y = (-Math.max(0, hy - H * 0.5) * 0.8) * (1 - ease((t - cutAt - 1.2) / 1.0)) + 2.5 * Math.sin(Math.PI * clamp((t - cutAt) / 0.9, 0, 1)); }   // the hold-down fades out before the Clash ends, so he doesn't hop when it lets go
       }
-      if (u > 1.0 && !c.home) { c.home = true; ctx.bot.hold(null); swarmHome(t); }
+      if (ub > 1.0 && !c.home) { c.home = true; ctx.bot.hold(null); swarmHome(t); }
     } else {
       // his blade goes on down through theirs; Art's bot is thrown back across the floor
       // (to a spot inside the arena, where the bot is let go without a jump: the motion check caught a 4.4 unit snap)
@@ -943,7 +994,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       group.position.set(CL.boss.x, 0, c.endZ).lerp(HOME, ease((u - 0.9) / 0.9));
     }
     cutFrame(t);
-    if (u > 3.0) { clash = null; clashArm = false; clashW = 0; trail.clear(); }
+    if (u > 3.0 + (c.won ? BRK : 0)) { clash = null; clashArm = false; clashW = 0; trail.clear(); }
   }
   function makeCut(dir) {
     // a chord of the bots' sweep across his chest, on the camera's side of him, carried with his chest as he flies back
@@ -972,15 +1023,16 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (!clash) return;
     const c = clash;
     c.end = t; c.won = won; clashAim = null; clashDir = null;
-    c.endBot = c.botNow ? c.botNow.clone() : botAt(c.pos, new V()); c.endTh = lockTh(c.pos); c.endZ = group.position.z;
+    c.endBot = c.botNow ? c.botNow.clone() : botAt(c.pos, new V()); c.endTh = lockTh(c.pos); c.endZ = group.position.z; c.endG = group.position.clone();
     if (won) {
       if (swarm) swarm.mode = 'won';
+      want('svClashCut');
       // (Gid: the fall and the get-up were too snappy) thrown back over a second, down to one knee over another, up over 1.6 s
       // the clip's rise at about its own speed, its fall slowed to half (it dropped him 14 units in 0.16 s), then the landing
       const behit = x => (x <= 0 ? 0.1 : x < 0.5 ? 0.1 + 0.35 * easeOut(x / 0.5) : x < 1.1 ? 0.45 + 0.27 * ease((x - 0.5) / 0.6) : 0.72 + 0.63 * ease((x - 1.1) / 0.9));
-      set('BeHit_FlyUp', tt => behit(tt - t - 0.32), t + 0.3, 0.25);
-      later(t + 1.7, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 1.4), tNow, 0.5); });
-      K.fx.burst(c.contact, 50, '#ffffff', { speed: 16, g: 6, life: 0.5, size: 0.3 }); ctx.juice.shake(0.5); sfx('levClang');
+      set('BeHit_FlyUp', tt => behit(tt - t - BRK - 0.32), t + BRK + 0.3, 0.25);
+      later(t + BRK + 1.7, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 1.4), tNow, 0.5); });
+      ctx.juice.shake(0.3);
     } else {
       // his blade carries on down through the bots' blade, which bursts apart
       const c0 = acts.Attack ? acts.Attack.time : 1.3;
@@ -1072,6 +1124,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     tx = { n, t0: t, len: TX_LEN[n], planted: false };
     atk = null; volley = null; charge = null; queue = []; knock = null; backAt = 0;
     if (clash) { clash = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; ctx.bot.hold(null); }
+    if (disarm) disarm = null;
     swarmOff();
     for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
     for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; }
@@ -1171,7 +1224,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     for (const j of jobs.filter(x => t >= x.at)) { jobs.splice(jobs.indexOf(j), 1); j.fn(); }
     // the knockdown after a lost Clash: on one knee until the rules' 4 s run out, then up
     const kn = lastS && lastS.b ? lastS.b.knocked : 0;
-    if (knock && !kn && t - knock.t0 > 1.4) { const t0 = t; knock = null; set('Arise', tt => 0.75 + 1.08 * ease((tt - t0) / 1.6), t0, 0.35); thenIdle(t, 1.7); }
+    if (knock && !kn && t - knock.t0 > 1.4) { const t0 = t; knock = null; if (disarm && !disarm.back) disarm.back = t + 0.5; set('Arise', tt => 0.75 + 1.08 * ease((tt - t0) / 1.6), t0, 0.35); thenIdle(t, 1.7); }
     if (backAt && t >= backAt && !atk && !volley && !clash && !knock && !finishing && !dead) { backAt = 0; idle(t); }
     if (charge && t > charge.t0 + charge.ms + 0.3) charge = null;
     if (tx && t - tx.t0 >= tx.len) txEnd();
@@ -1264,7 +1317,15 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function subj() { anchor('core', subjects.core); anchor('head', subjects.head); anchor('body', subjects.body); return subjects; }
 
   // ---------- his own camera shots (sb-cam.js runs them through CamDirector) ----------
+  // the Clash's wide shot once it's over: pulled back, following him
+  const clashWide = (o, p) => { o.look.set(0, 6.2, p.z - 0.8); anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(1.3)); };
   const camShots = {
+    // a won Clash's cut on action (Gid picked it, 3 Dec 2026): close on Art's bot from in front, his sword out of the frame,
+    // over the breaking point and the snap; then wide as the crescent hits him, the sword already spinning out of his hand
+    svClashCut: { pri: 5, free: true, duringThreat: true, now: true, parts: [
+      { len: BRK + 0.3, cut: 1, fov: 34, omega: 9, pose: (c, o) => { ctx.bot.at(v4); o.look.copy(v4).add(v3.set(0, 1.1, -1.0)); o.pos.copy(v4).add(v3.set(-8.6, 0.9, -7.0)); } },   // tight on the bot and the hilt: the contact and his sword are above the frame
+      { len: 2.8, cut: 1, fov: 40, omega: 2.5, pose: (c, o) => clashWide(o, clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2)) },
+    ] },
     // the charge: low and close on the core as it blazes
     svCharge: { pri: 2, fov: 40, len: 1.6, omega: 3, pose: (c, o) => { anchor('core', o.look); o.pos.copy(o.look).add(v4.set(5, -3, 11)); } },
     // the Clash: side on at the contact point, both blades in the frame
@@ -1273,7 +1334,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     svClash: { pri: 3, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
   };
 
-  function reset() { clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
+  function reset() { disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
   function dispose() { if (ctx.clipping) ctx.clipping(false); ctx.bot.hold(null); clearLodged(); }
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
