@@ -7,6 +7,7 @@ import json, os, sys, time
 from playwright.sync_api import sync_playwright
 
 mode, out = sys.argv[1], sys.argv[2]
+WORD = sys.argv[3] if len(sys.argv) > 3 else 'doom'
 os.makedirs(out, exist_ok=True)
 BASE = os.environ.get('BASE', 'http://localhost:8799/')
 ROUTES = {'wb': '#/boss', 'sb': '#/superboss/stream/hydra/typemaster', 'rush': '#/play/rush'}
@@ -46,7 +47,7 @@ with sync_playwright() as p:
     rep['cards'] = pg.evaluate("[...document.querySelectorAll('.spx-card, [class*=spx] [data-id]')].map(e => e.dataset.id || e.textContent.trim().slice(0, 40))")
     # the software renderer here runs a frame every few seconds, so the cutscene's clock is held and stepped
     pg.evaluate("Cine.manual = true")
-    pg.evaluate(f"(() => {{ const s = {API}.spx(); if (s && s.type) s.type('doom'); }})()")
+    pg.evaluate(f"(() => {{ const s = {API}.spx(); if (s && s.type) s.type('{WORD}'); }})()")
     t0 = time.time(); seen = False; k = 0
     while time.time() - t0 < 400:
         act = pg.evaluate("Cine.active()")

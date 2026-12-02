@@ -23,7 +23,7 @@
   const old = s2 => s2 < DOME0 ? s2 : s2 < DOME1 ? DOME0 + (s2 - DOME0) * (DET - DOME0) / (DOME1 - DOME0) : s2 - SH;
   const FRONT = 13.3 + SH, BLOW = [13.5, 13.6, 13.55].map(x => x + SH), GETUP = [17.75, 18.05, 18.35].map(x => x + SH), END = 19.6 + SH;
   Cine.register('meteor', {
-    name: 'Satellite Strike', word: 'satellite', power: 2400, len: END * 1000, score: 'meteor',
+    name: 'Satellite Strike', word: 'satellite', ready: true, color: '#ff2a3c', line: 'A satellite in orbit fires a beam down on it, then it blows.', power: 2400, len: END * 1000, score: 'meteor',
     // the beam burns at it six times, then the detonation takes the rest
     hits: [...TICKS.map(t => ({ at: Math.round(real(t) * 1000), power: 100 })), { at: Math.round(real(DOME1) * 1000), power: 1800 }],
     run(ctx, S) {
