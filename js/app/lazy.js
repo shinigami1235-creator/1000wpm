@@ -45,7 +45,7 @@ window.Lazy = (() => {
     'page:leaderboard': { need: ['net'], js: ['js/app/leaderboard.js'] },
     'page:shop': { css: ['css/kbtry.css'], js: ['js/app/botkit.js', 'js/app/kb-shots.js', 'js/app/kb-try.js', 'js/app/shop.js'] },
     'page:room': { js: ['js/app/room.js'] },
-    'page:settings': { need: ['words'], css: ['css/settings.css', 'css/combat.css'], js: ['js/app/settings.js'] },
+    'page:settings': { need: ['words'], css: ['css/settings.css', 'css/combat.css'], js: ['js/app/wordflow.js', 'js/app/settings.js'] },
     'page:hangar': { css: ['css/hangar.css', 'css/battery.css'], js: ['js/app/idle-audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/battery.js', 'js/app/hangar.js'], pre: ['three'] },
     'page:lab': { css: ['css/lab.css'], js: ['js/app/idle-audio.js', 'js/app/combat/sfx.js', 'js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/lab.js'], pre: ['three', 'gltf', 'model-full'] },
     'page:profile': { need: ['net'], css: ['css/ops.css'], js: ['js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/profile.js'] },

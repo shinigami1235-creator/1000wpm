@@ -163,7 +163,8 @@
         if (!flow) { a('line').innerHTML = ''; flow = WordFlow.create(a('line'), { lines: 3 }); }
         // the front word changed: the old one stays on the line as typed, red if it was missed
         const key = s.line.cur + '|' + s.line.next.slice(0, 3).join(' ');
-        if (lineWas && lineWas.key !== key && lineWas.cur) { flow.push(lineWas.cur, lineWas.typed || lineWas.cur, !missed, lineWas.kind || false); missed = false; }
+        // a word sent clean was typed in full, even when its last letter and the space came between two frames
+        if (lineWas && lineWas.key !== key && lineWas.cur) { flow.push(lineWas.cur, missed ? lineWas.typed || lineWas.cur : lineWas.cur, !missed, lineWas.kind || false); missed = false; }
         lineWas = { key, cur: s.line.cur, typed: typed || (lineWas && lineWas.key === key ? lineWas.typed : ''), kind: s.line.head ? s.line.head.kind : null };
         const tags = s.line.tags.map(g => g && (g.kind === 'head' ? { ...g, color: OWN[g.own] } : g));
         lineBase = [s.line.cur, ...s.line.next]; lineTags = s.line.tags;
@@ -435,7 +436,7 @@
     function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
     // the fight moved Art's line on one word: the bonus for the effect it had, if typed clean
     const fxShift = clean => (wfx ? wfx.bonus(wfx.shift(), clean) : 1);
-    return { root, state, event, ready, result, dispose, scene, banner, whenDone, skip, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    return { root, state, event, ready, result, dispose, scene, banner, whenDone, skip, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), fxBurst: (id, n, o) => (wfx ? wfx.burst(id, n, lineBase, o) : 0), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -838,6 +839,8 @@
       phase: n => fight.debug.phase(n), hp: f => fight.debug.hp(f), finish: ms => fight.debug.finish(ms), enrage: () => fight.debug.enrage(),
       support: (id, buyer) => fight.support(id, buyer || 'nova_k'), combo: n => fight.debug.combo(n), offer: ids => fight.debug.offer(ids), crowd: () => fight.debug.crowd(),
       artHp: n => fight.debug.artHp(n), type: s => { for (const ch of s) fight.char(ch); },
+      // a boss move's word effect now, past the 12 s gap: wfx('slice', 3, 'v') or wfx('gap', 2) (Sovereign Protocol's, for clips)
+      wfx: (id, n = 3, cut) => arena.fxBurst(id, n, { cut, force: true }),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
       select: (n, ids) => fight.me.debug.select(n, ids), spx: () => spx && spx.sel,
       special: id => { const r = fight.me.debug.special(id); if (r) fight.pickCast(r); return !!r; },

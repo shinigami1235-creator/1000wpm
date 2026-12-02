@@ -29,11 +29,19 @@ window.WordFlow = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // a wrong letter carries the key you pressed in data-t, for the typing options' "Show what I typed"
-  function letters(word, typed, caret) {
+  // f: the word's effect once it has landed on the word you're on (Sliced and Knocked out change the letters you haven't typed)
+  function letters(word, typed, caret, f) {
     let s = '';
+    const n = word.length, cut = f && f.open && f.id === 'slice' ? f.item : null, gap = f && f.open && f.id === 'gap' ? f.item.k : -1;
     for (let i = 0; i < Math.max(word.length, typed.length); i++) {
       const a = typed[i], c = word[i];
-      if (a === undefined) s += `<i class="${caret && i === typed.length ? 'at' : ''}">${esc(c)}</i>`;
+      const at = caret && i === typed.length ? 'at' : '';
+      if (a === undefined && cut) s += cutLetter(c, i, n, cut, at);
+      else if (a === undefined && i === gap) s += `<i class="gap${at ? ' at' : ''}">${esc(c)}</i>`;
+      // a wrong guess in the gap shows the key you pressed, not the answer
+      else if (i === gap && a !== c) s += `<i class="bad gapw" data-t="${esc(a === ' ' ? '_' : a)}">${esc(a)}</i>`;
+      else if (i === gap) s += `<i class="ok gapf">${esc(c)}</i>`;
+      else if (a === undefined) s += `<i class="${at}">${esc(c)}</i>`;
       else if (c === undefined) s += `<i class="bad extra">${esc(a)}</i>`;
       else s += a === c ? `<i class="ok">${esc(c)}</i>` : `<i class="bad" data-t="${esc(a === ' ' ? '_' : a)}">${esc(c)}</i>`;
     }
@@ -41,15 +49,49 @@ window.WordFlow = (() => {
     return s;
   }
 
+  // Sliced, on the word you're on: a letter the cut crosses is drawn as the part that stays (kp) and the part that slides
+  // off (gh); the real letter stays in the line, invisible, so the caret and the word's width don't change. The cut is one
+  // straight line through the word at the swing's angle, so it splits the letters it crosses: a downward cut (v) runs
+  // through the middle letter, a sweep (h) through the middle of the x-height. Letter boxes in this font are 0.462 as wide
+  // as they are tall (JetBrains Mono's content area), which keeps the line straight from letter to letter.
+  const ASPECT = 0.462, XMID = 0.56;
+  const pc = v => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`;
+  function cutLetter(c, i, n, x, at) {
+    const t = Math.tan((x.ang || 0) * Math.PI / 180);
+    let kept, gone;
+    if (x.cut === 'h') {
+      const sl = t * ASPECT, yl = XMID + sl * (i - n / 2), yr = XMID + sl * (i + 1 - n / 2);
+      const top = `polygon(0 0,100% 0,100% ${pc(yr)},0 ${pc(yl)})`, bot = `polygon(0 ${pc(yl)},100% ${pc(yr)},100% 100%,0 100%)`;
+      kept = x.side ? top : bot; gone = x.side ? bot : top;
+    } else {
+      const cx = x.cx != null ? x.cx : n / 2, k = t / ASPECT;
+      const xt = cx - i - k * 0.5, xb = cx - i + k * 0.5;   // where the cut crosses this letter's top and bottom
+      const allLeft = Math.min(xt, xb) >= 1, allRight = Math.max(xt, xb) <= 0;   // the letter sits wholly left or right of it
+      if (x.side ? allLeft : allRight) return `<i class="${at}">${esc(c)}</i>`;
+      if (x.side ? allRight : allLeft) { kept = 'none'; gone = 'none'; }
+      else {
+        const L = `polygon(0 0,${pc(xt)} 0,${pc(xb)} 100%,0 100%)`, R = `polygon(${pc(xt)} 0,100% 0,100% 100%,${pc(xb)} 100%)`;
+        kept = x.side ? L : R; gone = x.side ? R : L;
+      }
+    }
+    const kp = kept === 'none' ? '' : `<b class="kp" style="clip-path:${kept}">${esc(c)}</b>`;
+    return `<i class="cut${at ? ' at' : ''}">${esc(c)}${kp}<b class="gh"${gone === 'none' ? '' : ` style="clip-path:${gone}"`}>${esc(c)}</b></i>`;
+  }
   // word effects: classes and the CSS clocks (negative delays, so a repaint carries on where it was)
   function fxCls(f, cur, typed) {
     if (!f) return '';
-    return ` wfx wfx-${f.id}${f.open ? ' wfx-open' : ''}${f.settled ? ' wfx-set' : ''}${cur && typed && f.id === 'vanish' ? ' wfx-go' : ''}`;
+    const x = f.item || {};
+    const extra = f.id === 'slice' ? ` wfx-cut-${x.cut} wfx-s${x.side}` : '';
+    return ` wfx wfx-${f.id}${extra}${f.open ? ' wfx-open' : ''}${f.settled ? ' wfx-set' : ''}${cur && typed && f.id === 'vanish' ? ' wfx-go' : ''}`;
   }
   function fxVars(f) {
     if (!f) return '';
-    const go = f.item && f.item.goAt ? performance.now() - f.item.goAt : 0;
-    return `--fxe:-${Math.round(f.el)}ms;--fxo:-${Math.round(f.oel || 0)}ms;--fxv:-${Math.round(go)}ms`;
+    const x = f.item || {};
+    const go = x.goAt ? performance.now() - x.goAt : 0;
+    let v = `--fxe:-${Math.round(f.el)}ms;--fxo:-${Math.round(f.oel || 0)}ms;--fxv:-${Math.round(go)}ms`;
+    if (f.id === 'slice') v += `;--fa:${x.cut === 'v' ? -(x.ang || 0) : x.ang || 0}deg;--cx:${x.word ? ((x.cx != null ? x.cx : x.word.length / 2) / x.word.length).toFixed(3) : 0.5}`;
+    if (f.id === 'gap' && x.word) v += `;--gk:${((x.k + 0.5) / x.word.length).toFixed(3)}`;
+    return v;
   }
   // a scrambled word: each letter shows a glyph, then turns into itself one after another
   function scrambled(w, f) {
@@ -85,7 +127,7 @@ window.WordFlow = (() => {
       const pen = i => (pens && pens[i] ? `<em class="fw-pen">${esc(pens[i])}</em>` : '');
       box.innerHTML = `<div class="fw-lines" style="--fw-lines:${lines}">` +
         done.map(d => `<span class="fw done${d.ok ? '' : ' miss'}${d.threat ? ' was-threat' : ''}${typeof d.threat === 'string' ? ' was-' + d.threat : ''}">${letters(d.word, d.typed, false)}</span>`).join('') +
-        `<span class="fw cur${mine ? '' : ' wait'}${pen(0) ? ' pen' : ''}${fg(0)}${th(0)}${fxCls(fx0, true, mine && typed)}" aria-current="${mine}"${thAttr(0)}>${pen(0)}${thFx(0)}${letters(cur, mine ? typed : '', mine)}</span>` +
+        `<span class="fw cur${mine ? '' : ' wait'}${pen(0) ? ' pen' : ''}${fg(0)}${th(0)}${fxCls(fx0, true, mine && typed)}" aria-current="${mine}"${thAttr(0)}>${pen(0)}${thFx(0)}${letters(cur, mine ? typed : '', mine, fx0)}</span>` +
         next.map((w, i) => {
           if (pen(i + 1)) return `<span class="fw pen">${pen(i + 1)}<s>${esc(w)}</s></span>`;
           const f = fxOf(i + 1);
@@ -131,5 +173,7 @@ window.WordFlow = (() => {
     };
   }
   const far = (flow, min = 3) => Math.max(min, (flow && flow.ahead ? flow.ahead() : 6) + 1);
-  return { create, far };
+  // the options page's samples: one word drawn as the word you're on, with effect f landed
+  const sample = (word, typed, f) => `<span class="fw cur${fxCls(f, true, typed)}" style="${fxVars(f)}">${letters(word, typed, true, f)}</span>`;
+  return { create, far, sample };
 })();
