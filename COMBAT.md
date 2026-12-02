@@ -400,4 +400,6 @@ Cine.active(), Cine.on(fn)   // fn('start' | 'end', id)
 
 `ctx` comes from the mode's scene: `BossScene` (World Boss), `SuperScene` and `RushScene` each have `cineCtx()`. While a cutscene plays the scene's own clock stops (the boss, the bots and any spell in flight hold still) and the cutscene moves the camera and draws just before each frame. In the World Boss the raid steps out of the boss's reach for it and goes back to its posts after. The caller lands the damage at `hits[i].at`, like spell hits, and holds the rules: pass `ctx.pauseGame(on)` (the page's game-guard pause in Superboss and Boss Rush). The World Boss has no pause yet: its attack timers and the battery idle clock need to hold while `Cine.active()`.
 
+Only cutscenes registered with `ready: true` reach the game's 100 tier (Gid approves each one; Doom on 2 Dec 2026). The others stay in the lab and the recorder. `tools/cine/ingame_test.py wb|sb|rush out/` opens a mode, reaches 100, types the word and checks the fight carries on.
+
 Reduce flashing (the default) keeps every flash coloured and under half brightness, two a second at most; reduced motion cuts instead of gliding and keeps the shake at 15%. `tools/cine/index.html` plays them in the game; `tools/cine/stills.py doom=0.7,2.6 out/` renders stills on a held clock; `tools/cine/render_music.py doom 13 out.mp3` renders a cue.
