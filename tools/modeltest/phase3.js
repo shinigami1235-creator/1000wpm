@@ -6,7 +6,7 @@
 export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swordMat }) {
   const B = {}; boss.traverse(o => { if (o.isBone) { const m = o.name.match(/(Hips|Spine2|Spine1|Spine|Neck|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg|LeftFoot|RightFoot)$/); if (m && !B[m[1]]) B[m[1]] = o; } });
   const P = n => B[n].getWorldPosition(new T.Vector3());
-  const RED = new T.Color('#ff2a3a'), GOLD = new T.Color('#ffc15a'), BLUE = new T.Color('#4a8cff');
+  const RED = new T.Color('#ff2a3a'), GOLD = new T.Color('#ffc15a'), BLUE = new T.Color('#4a8cff'), edgeCol = GOLD.clone();
   const frame = () => {
     const ls = P('LeftArm'), rs = P('RightArm'), neck = P('Neck'), sp = P('Spine1');
     const right = rs.clone().sub(ls), up = neck.clone().sub(sp).normalize();
@@ -29,6 +29,10 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, max(tr, tr2));');
   };
   const cape = new T.Mesh(capeGeo, capeM); cape.frustumCulled = false; scene.add(cape);
+  // the phase 2 to 3 cutscene (tx23.js) drives these: the cape hidden, then burst open; a gust; the wheel assembling from
+  // the phase 2 wings; its rings fading in; the panel edges going from red to gold
+  const ctl = { cape: 'on', gust: 0, assemble: null, lineK: 1, edgeK: 1, keep: false };   // keep: a clip change doesn't reset the cape
+  let burst = false, bunchNext = false;
   const N = NX * NY, pos = new Float32Array(N * 3), prev = new Float32Array(N * 3);
   const cons = []; const id = (x, y) => y * NX + x;
   const restH = capeL / (NY - 1);
@@ -44,7 +48,8 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
   const resetCloth = () => {
     boss.updateMatrixWorld(true); const f = frame(), pins = pin(f);
     restW = pins[0].distanceTo(pins[NX - 1]) / (NX - 1);
-    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const p = pins[x].clone().addScaledVector(f.back, y * restH * 0.25).addScaledVector(f.up, -y * restH * 0.95); p.toArray(pos, id(x, y) * 3); p.toArray(prev, id(x, y) * 3); }
+    const fold = bunchNext ? 0.06 : 1;   // a burst starts bunched up at the shoulders and the cloth throws itself open
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const p = pins[x].clone().addScaledVector(f.back, y * restH * (bunchNext ? 0.05 : 0.25)).addScaledVector(f.up, -y * restH * 0.95 * fold); p.toArray(pos, id(x, y) * 3); p.toArray(prev, id(x, y) * 3); }
     cons.length = 0;
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
       if (x < NX - 1) cons.push([id(x, y), id(x + 1, y), restW]);
@@ -55,13 +60,13 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
   };
   const va = new T.Vector3(), vb = new T.Vector3(), vc = new T.Vector3(), seg = new T.Vector3();
   const stepCloth = (dt, t, pins, cols, back) => {
-    const g = -2.4 * bossH * dt * dt, wind = bossH * 0.12 * dt * dt;
+    const g = -2.4 * bossH * dt * dt, wind = bossH * (0.12 + 3.2 * ctl.gust) * dt * dt, lift = bossH * 1.6 * ctl.gust * dt * dt;
     for (let i = NX; i < N; i++) { const k = i * 3, y = Math.floor(i / NX);
       const w = wind * (0.6 + 0.4 * Math.sin(t * 2.3 + y * 0.5 + (i % NX) * 0.7)) * (y / NY);
       let vx = (pos[k] - prev[k]) * 0.985, vy = (pos[k + 1] - prev[k + 1]) * 0.985, vz = (pos[k + 2] - prev[k + 2]) * 0.985;
-      const sp = Math.hypot(vx, vy, vz), cap = bossH * 2.2 * dt; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; vz *= cap / sp; }
+      const sp = Math.hypot(vx, vy, vz), cap = bossH * (2.2 + 4 * ctl.gust) * dt; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; vz *= cap / sp; }
       prev[k] = pos[k]; prev[k + 1] = pos[k + 1]; prev[k + 2] = pos[k + 2];
-      pos[k] += vx + back.x * w; pos[k + 1] += vy + g + back.y * w; pos[k + 2] += vz + back.z * w; }
+      pos[k] += vx + back.x * w; pos[k + 1] += vy + g + back.y * w + lift * (y / NY); pos[k + 2] += vz + back.z * w; }
     for (let x = 0; x < NX; x++) { pins[x].toArray(pos, id(x, 0) * 3); pins[x].toArray(prev, id(x, 0) * 3); }
     for (let it = 0; it < 8; it++) {
       for (const [i, j, d] of cons) { va.fromArray(pos, i * 3); vb.fromArray(pos, j * 3); seg.subVectors(vb, va); const L = seg.length() || 1e-6, diff = (L - d) / L;
@@ -78,7 +83,7 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
   // ---------- the mandala wheel ----------
   const panelM = new T.MeshStandardMaterial({ color: '#1a0c08', roughness: 0.3, metalness: 0.9, transparent: true, opacity: 0.78 });
   panelM.onBeforeCompile = sh => {
-    sh.uniforms.uC = { value: RED }; sh.uniforms.uW = { value: GOLD };
+    sh.uniforms.uC = { value: RED }; sh.uniforms.uW = { value: edgeCol };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvPu = uv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPu; uniform vec3 uC; uniform vec3 uW;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -136,7 +141,13 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
   const update = (t, clip) => {
     boss.updateMatrixWorld(true);
     const f = frame();
-    if (clip !== lastClip) { lastClip = clip; lastPins = null; resetCloth(); const pins = pin(f), cols = colliders(); for (let i = 0; i < 48; i++) stepCloth(1 / 96, t - 0.5 + i / 96, pins, cols, f.back); lastT = t; }
+    cape.visible = ctl.cape !== 'hidden';
+    if (ctl.cape === 'burst' && !burst) { burst = true; bunchNext = true; }
+    if (ctl.cape !== 'hidden' && (bunchNext || (clip !== lastClip && !(ctl.keep && lastClip)))) {
+      lastClip = clip; lastPins = null; resetCloth();
+      if (!bunchNext) { const pins = pin(f), cols = colliders(); for (let i = 0; i < 48; i++) stepCloth(1 / 96, t - 0.5 + i / 96, pins, cols, f.back); }
+      bunchNext = false; lastT = t; }
+    else if (ctl.keep) lastClip = clip;
     const dt = Math.min(1 / 12, Math.max(0, t - (lastT ?? t))); lastT = t;
     if (dt > 0) { const pins = pin(f), cols = colliders(), n = Math.max(1, Math.round(dt * 96));
       if (lastPins) { const d = new T.Vector3(); for (let x = 0; x < NX; x++) d.add(pins[x]).sub(lastPins[x]); d.multiplyScalar(1 / NX);
@@ -151,8 +162,20 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
     wheel.updateMatrixWorld(true);
     const atk = !!q.get('atk'), cyc = t % 5;
     // panel strike: three outer segments fly at the bots (0.3-1.0 s), hit, and fly home (1.2-2.0 s)
+    // the cutscene's assembly: the 8 wing panels fly off his back and take the first slots, the rest grow in place,
+    // one after another round the wheel
+    lineM.opacity = 0.7 * ctl.lineK; edgeCol.copy(RED).lerp(GOLD, ctl.edgeK);
+    const assemble = (o, idx, home, hq) => {
+      const side = idx % 2 ? 1 : -1, k = Math.floor((idx % 8) / 2) / 3;
+      const start = f.chest.clone().addScaledVector(f.right, -side * bossH * (0.12 + 0.22 * k)).addScaledVector(f.back, bossH * (0.1 + 0.05 * k)).addScaledVector(f.up, bossH * (0.12 - 0.14 * k));
+      const p = ease(cl((ctl.assemble - idx * 0.08) / 0.6));
+      o.m.position.copy(start).lerp(home, p).addScaledVector(f.back, Math.sin(Math.PI * p) * bossH * 0.12);
+      o.m.quaternion.copy(hq).multiply(new T.Quaternion().setFromEuler(new T.Euler(0, 0, (1 - p) * 3.5)));
+      o.m.scale.setScalar(idx < 8 ? 1 : Math.max(0.001, p));
+    };
     outer.forEach((o, i) => {
       const home = o.slot.getWorldPosition(new T.Vector3()), hq = o.slot.getWorldQuaternion(new T.Quaternion());
+      if (ctl.assemble != null) { assemble(o, i, home, hq); return; }
       const bi = [0, 4, 8].indexOf(i);
       if (atk && bi >= 0 && bots[bi] && bots[bi].group.visible) {
         const tgt = botPos(bots[bi]);
@@ -166,7 +189,8 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
         if (cyc >= 1.0 && cyc - dt < 1.0 && dt > 0) { bots[bi].hit(tgt.clone().sub(home).setY(0).normalize(), 0.8); boom(tgt, GOLD); }
       } else { o.m.position.copy(home); o.m.quaternion.copy(hq); o.m.scale.setScalar(1); }
     });
-    inner.forEach(o => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); });
+    inner.forEach((o, j) => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion);
+      if (ctl.assemble != null) assemble(o, 12 + j, o.m.position.clone(), o.m.quaternion.clone()); });
     // magic circles: open over each bot (2.2-2.6), a weapon forms (2.6-3.2), fires (3.2-3.4), sticks and fades (3.4-4.4)
     casts.forEach(({ c, wg, b, st, gate }, i) => {
       const on = atk && b.group.visible; c.visible = wg.visible = on; if (!on) { st.visible = false; return; }
@@ -198,5 +222,5 @@ export async function setupPhase3({ T, scene, boss, bossH, bots, q, loader, swor
       if (u >= 1 || u < 0) { scene.remove(fl.m); flash.splice(i, 1); continue; } fl.m.scale.setScalar(bossH * (0.04 + 0.12 * u)); fl.m.material.opacity = 0.9 * (1 - u); }
     if (atk) bots.forEach(b => b.group.visible && b.update(t, dt || 1 / 24));
   };
-  return { update };
+  return { update, ctl, cape };
 }

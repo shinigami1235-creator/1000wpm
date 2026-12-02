@@ -28,7 +28,7 @@ async def main():
         pg.on('pageerror', lambda e: print('pageerror', e))
         await pg.route(BASE + '**', serve)
         for f in files:
-            await pg.goto(f'{BASE}tools/modeltest/props.html?f={BASE}x{f}' + ('&flat=1' if flat else ''))
+            await pg.goto(f'{BASE}tools/modeltest/props.html?f={BASE}x{f}' + ('&flat=1' if flat else '') + ('&vc=1' if '--vc' in sys.argv else ''))
             await pg.wait_for_function('window.__done', timeout=180000)
             await pg.screenshot(path=str(out / (f.stem + '.png'))); print('saved', f.stem)
         await b.close()

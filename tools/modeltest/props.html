@@ -11,7 +11,7 @@ const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 const scene = new T.Scene(); scene.background = new T.Color('#11161c');
 scene.add(new T.HemisphereLight('#cfe8ff', '#202830', 1.4)); const sun = new T.DirectionalLight('#ffffff', 2.2); sun.position.set(2, 4, 3); scene.add(sun);
 const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(q.get('f'));
-g.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = new T.MeshStandardMaterial({ color: '#9aa4ad', roughness: 0.55, metalness: 0.2, flatShading: !!q.get('flat') }); } });
+g.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = q.get('vc') ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 }) : new T.MeshStandardMaterial({ color: '#9aa4ad', roughness: 0.55, metalness: 0.2, flatShading: !!q.get('flat') }); } });
 scene.add(g.scene);
 const bb = new T.Box3().setFromObject(g.scene), c = bb.getCenter(new T.Vector3()), R = bb.getSize(new T.Vector3()).length() * 0.55;
 const grid = new T.GridHelper(4, 20, '#2a3a44', '#1c262e'); grid.position.y = bb.min.y; scene.add(grid);

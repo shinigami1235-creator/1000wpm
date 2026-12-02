@@ -80,22 +80,30 @@ gl.load('firewall-slim.glb', async g => {
     x.putImageData(d, 0, 0); const em = new T.CanvasTexture(c); em.flipY = false; em.colorSpace = T.SRGBColorSpace;
     mat.emissiveMap = em; mat.emissive = new T.Color('#ffffff'); mat.emissiveIntensity = 1.6;
     if (q.get('sb')) {
-      window.__sbU = { uT: { value: 0 }, uTint: { value: PH === 2 ? new T.Color('#ff3a4a') : PH === 3 ? new T.Color('#3d7bff') : new T.Color('#ffffff') }, uGold: { value: PH === 3 ? 1 : 0 } };
+      window.__sbU = { uT: { value: 0 }, uTint: { value: PH === 2 ? new T.Color('#ff3a4a') : PH === 3 ? new T.Color('#3d7bff') : new T.Color('#ffffff') }, uGold: { value: PH === 3 ? 1 : 0 },
+        // the phase 2 to 3 change (tx23.js): uGoldK 0 to 1 spreads the gold out from the chest, its front glowing; uTint2 is the colour before it
+        uGoldK: { value: 1 }, uTint2: { value: new T.Color('#ff3a4a') }, uChestY: { value: 0 }, uSpan: { value: 1 } };
       mat.onBeforeCompile = sh => {
-        sh.uniforms.uT = window.__sbU.uT; sh.uniforms.uTint = window.__sbU.uTint; sh.uniforms.uGold = window.__sbU.uGold;
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSy = transformed.y;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; uniform float uT; uniform vec3 uTint; uniform float uGold;')
+        Object.assign(sh.uniforms, window.__sbU);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvSy = transformed.y; vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSy; varying float vWy; uniform float uT, uGold, uGoldK, uChestY, uSpan; uniform vec3 uTint, uTint2;')
           // phase 3: the armour plates turn polished gold, the dark underlayer stays gunmetal
           .replace('#include <map_fragment>', `#include <map_fragment>
-            float gLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), gM = uGold * smoothstep(0.012, 0.04, gLum);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.025, 0.03, 0.045), vec3(0.85, 0.55, 0.16) * (0.42 + 1.4 * gLum), gM), uGold);`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.55, 0.28, gM), uGold);')
-          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, mix(0.6, 1.0, gM), uGold);')
+            float gD = abs(vWy - uChestY) / uSpan, gW = uGold * clamp(uGoldK * 1.8 - gD, 0.0, 1.0);
+            float gFront = uGold * step(0.001, uGoldK) * step(uGoldK, 0.999) * (1.0 - smoothstep(0.0, 0.12, abs(uGoldK * 1.8 - gD - 0.06)));
+            float gLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), gM = gW * smoothstep(0.012, 0.04, gLum);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.025, 0.03, 0.045), vec3(0.85, 0.55, 0.16) * (0.42 + 1.4 * gLum), gM), gW);`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.55, 0.28, gM), gW);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, mix(0.6, 1.0, gM), gW);')
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
             // energy rising through the seams: two soft bands a cycle, one cycle every 1.6 s
             float ph = fract(vSy * 0.9 - uT / 1.6);
             float band = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.12, 0.34, ph));
-            totalEmissiveRadiance = (uTint.g < 0.5 ? uTint * dot(totalEmissiveRadiance, vec3(0.2, 0.5, 0.3)) * 1.6 : totalEmissiveRadiance) * (0.85 + 1.2 * band);`);
+            vec3 tintC = uGold > 0.5 ? mix(mix(uTint2, vec3(1.0, 0.62, 0.18), step(0.001, uGoldK) * clamp((uGoldK * 1.8 - gD + 0.12) * 8.0, 0.0, 1.0)), uTint, clamp(gW * 1.5, 0.0, 1.0)) : uTint;
+            float seamL = dot(totalEmissiveRadiance, vec3(0.2, 0.5, 0.3));
+            totalEmissiveRadiance = ((uGold > 0.5 || tintC.g < 0.5) ? tintC * seamL * 1.6 : totalEmissiveRadiance) * (0.85 + 1.2 * band);
+            // the gold front: the seams burn gold-white where it passes and the plates catch a little of it
+            totalEmissiveRadiance += vec3(1.0, 0.72, 0.3) * gFront * (seamL * 2.2 + 0.05);`);
       };
       mat.needsUpdate = true;
     }
@@ -222,6 +230,7 @@ gl.load('firewall-slim.glb', async g => {
   window.__info = { botH, h0, scale: s, bossH: h0 * s };
   // ---------- Superboss layer (sb=1): orbiting firewall panels, chest core, sword trail; p2=1 is phase 2 ----------
   if (q.get('sb')) {
+    if (window.__sbU) { const bH = botH * +(q.get('scale') || 3.2); window.__sbU.uChestY.value = bH * 0.62; window.__sbU.uSpan.value = bH; }
     const P2 = PH >= 2, CY = new T.Color(P2 ? '#ff3a4a' : '#3dfcff'), WH = new T.Color(P2 ? '#ffd0d0' : '#c8ffff');
     const bossH = botH * +(q.get('scale') || 3.2);
     const panelM = new T.MeshStandardMaterial({ color: '#0c1418', roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.55 });
@@ -288,6 +297,7 @@ gl.load('firewall-slim.glb', async g => {
       const { setupPhase3 } = await import('./phase3.js');
       const p3 = await setupPhase3({ T, scene, boss, bossH, bots, q, loader: new GLTFLoader(), swordMat: makeSwordMat });
       const base = window.__sbUpdate; window.__sbUpdate = t => { base(t); p3.update(t, window.__curAnim || q.get('anim')); };
+      if (q.get('tx')) { const { setupTx } = await import('./tx23.js'); setupTx({ T, boss, bossH, mixer, anims: g.animations, cam, comp, p3, sbU: window.__sbU, makeSwordMat }); }
     }
     window.__sbUpdate(0);
   }
