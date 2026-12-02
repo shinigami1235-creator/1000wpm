@@ -580,7 +580,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const CL = { boss: new V(0, 0, -4) }, LOCK_CT = 1.075, ARM_OFF = -0.55, LC = 4.2;
   const NB = 30, BLEN = 6.6, GRIP = 0.9, SW_IN = 1.1, TH0 = -2.75, THL = 0.75, XB = -0.35;   // XB: the bots' blade a little to the camera's side of his
   const BHOV = (window.BotKit && BotKit.HOVER) || 2.3;
-  const X1 = new V(-1, 0, 0);   // the blade's flat faces the Clash shot's camera, on the -x side
+  const X1 = new V(-1, 0, 0);
+  // the bots' blade while Art's bot waits for the slide: level, trailing back and out to the camera's side
+  const SLIDE_D0 = new V(-0.55, 0.05, 0.83).normalize();
+  // a direction turned toward another along the great circle between them (so a level blade sweeping up never dips)
+  function slerpDir(a, b, k, out) { const om = Math.acos(clamp(a.dot(b), -1, 1)); if (om < 1e-3) return out.copy(b); const sn = Math.sin(om); return out.copy(a).multiplyScalar(Math.sin((1 - k) * om) / sn).addScaledVector(b, Math.sin(k * om) / sn); }   // the blade's flat faces the Clash shot's camera, on the -x side
   const dirOf = (th, out) => out.set(0, Math.sin(th), -Math.cos(th));
   // the contact point for a push (pos > 0: the bots are winning, it moves his way) and where Art's bot holds the hilt
   const lockTh = pos => THL - Math.max(0, -pos) * 0.35 + Math.max(0, pos) * 0.15;
@@ -815,20 +819,32 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       const pos = e > c.inMs ? c.pos : (c.pos || 0);
       // where the blades meet: worked out ahead until they lock, then wherever his blade is (it moves with his arm in the push)
       if (e < c.inMs || !c.live) c.contact.copy(c.pred); else c.contact.lerp(c.live, Math.min(1, dt * 14));
-      // the bots' blade: held low and back while it forms, the upward sweep, then locked on the contact
-      let th;
-      if (e < SW_IN) th = TH0;
-      else if (e < c.inMs) th = TH0 + (lockTh(pos) - TH0) * easeIn((e - SW_IN) / (c.inMs - SW_IN));
-      else th = lockTh(pos) + c.kick * 0.1 + Math.sin(t * 2.3) * 0.03 - (c.rb || 0) * 0.16 - (c.sg || 0) * 0.07;
-      botAt(pos, v2);
-      if (e < 0.7) v2.lerp(c.botFrom, 1 - ease(e / 0.7));
-      dirOf(th, v3);
-      // locked: the blade aims through the contact point, whatever the angle the push gives
-      if (e >= c.inMs) v3.copy(c.contact).sub(v2).normalize();
+      // the bots' blade (Gid, 3 Dec 2026: "it's sweeping under the floor ... make it level with the body parallel with the floor
+      // then it slashes upward from the side ... like a slide slash moving to meet the enemy sword with its body"): Art's bot
+      // waits low and flat at the back with the blade held level out to its side while the bots form it, then slides in
+      // along the floor and slashes up from the side into his sword; the blade never points below level on the way
+      const L = botAt(pos, v2);
+      const W = bv.set(L.x, 4.2, Math.min(L.z + 4.5, 17.8));   // low, but clear of the Clash bar over the typing box
+      let pitch;
+      if (e < SW_IN) { v4.copy(W); pitch = 1.3 * ease(e / 0.6); v3.copy(SLIDE_D0); }
+      else if (e < c.inMs) {
+        const u2 = (e - SW_IN) / (c.inMs - SW_IN), kp = ease(u2), kb = easeIn(u2);
+        v4.copy(W).lerp(L, kp); v4.y += Math.sin(Math.PI * kp) * -0.4;
+        pitch = 1.3 + (0.25 - 1.3) * ease((u2 - 0.35) / 0.65);
+        slerpDir(SLIDE_D0, v1.copy(c.contact).sub(v4).normalize(), kb, v3);
+      } else {
+        // locked: the rebound and the shoves move the bot, and its blade stays through the contact point
+        v4.copy(L).add(v1.set(0, -(c.rb || 0) * 0.35 + (c.sg || 0) * -0.25, (c.rb || 0) * 0.6 - c.kick * 0.4 + (c.sg || 0) * 0.35));
+        pitch = 0.25 + (c.rb || 0) * 0.3;
+        v3.copy(c.contact).sub(v4).normalize();
+      }
+      if (e < 0.7) v4.lerp(c.botFrom, 1 - ease(e / 0.7));
+      v2.copy(v4);
       const hilt = v1.copy(v2).addScaledVector(v3, GRIP);
       bladeFrame(hilt, v3);
-      if (e >= SW_IN && e < c.inMs + 0.05) { trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(v2.clone().set(0, BLEN * 0.45, 0)), t); }
-      ctx.bot.hold({ p: [botAt(pos, v4).x, v4.y, v4.z].map((x, i) => e < 0.7 ? x + (c.botFrom.getComponent(i) - x) * (1 - ease(e / 0.7)) : x), yaw: Math.PI, blade: 0, pitch: clamp(-th * 0.25, -0.5, 0.5) });
+      (c.botNow = c.botNow || new V()).copy(v2);
+      if (e >= SW_IN && e < c.inMs + 0.05) { trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t); }
+      ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch });
       // his slash: the sword up and over in the leap, then down onto the bots' blade; in the push his arm presses down
       // when he's winning and is forced up when he isn't
       if (e > SW_IN && !c.swung) { c.swung = true; const t1 = t; set('Attack', tt => 0.92 + (LOCK_CT - 0.92) * easeIn((tt - t1) / (c.inMs - SW_IN)) + (tt - t1 > c.inMs - SW_IN ? Math.max(0, -c.pos) * 0.008 - Math.max(0, c.pos) * 0.006 + 0.0012 * Math.sin(tt * 2.1) - (c.rb || 0) * 0.005 + (c.sg || 0) * 0.004 : 0), t1, 0.08); }
@@ -918,7 +934,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (!clash) return;
     const c = clash;
     c.end = t; c.won = won; clashAim = null; clashDir = null;
-    c.endBot = botAt(c.pos, new V()); c.endTh = lockTh(c.pos); c.endZ = group.position.z;
+    c.endBot = c.botNow ? c.botNow.clone() : botAt(c.pos, new V()); c.endTh = lockTh(c.pos); c.endZ = group.position.z;
     if (won) {
       if (swarm) swarm.mode = 'won';
       // (Gid: the fall and the get-up were too snappy) thrown back over a second, down to one knee over another, up over 1.6 s
