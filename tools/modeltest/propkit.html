@@ -15,7 +15,7 @@ const grid = new T.GridHelper(30, 60, '#123038', '#0d1c22'); grid.position.y = 0
 const cam = new T.PerspectiveCamera(35, 16 / 9, 0.01, 100);
 const base = '../../assets/props/';
 if (view === 'line') {
-  const list = [['pillar', { height: 2.4 }], ['tower', { height: 2.6 }], ['low-cover', { height: 1.0 }], ['dock', { length: 1.2 }], ['floor-chunk', { length: 2.2 }]];
+  const list = [['pylon', { height: 2.4 }], ['tower', { height: 2.6 }], ['low-cover', { height: 1.0 }], ['dock', { length: 1.2 }], ['floor-chunk', { length: 2.2 }]];
   let x = -4.6;
   for (const [n, o] of list) { const p = await PropKit.load(T, n, { ...o, base }); p.group.position.x = x + p.size.x / 2; scene.add(p.group); x += p.size.x + 0.5; }
   cam.position.set(0, 3, 11); cam.lookAt(0, 0.9, 0);

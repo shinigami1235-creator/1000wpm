@@ -1,11 +1,11 @@
 // PropKit: the Meshy props (Gid, 2 Dec 2026), slimmed into assets/props/ (meshopt, creased normals,
 // about 15-30k triangles each). They come untextured, so the material is ours: gunmetal with a faint
 // cyan rim. The moving parts are built in code here.
-//   pylon        World Boss shield pylon the raid destroys (not in the folder yet)
+//   pylon        World Boss shield pylon the raid destroys (Meshy's Fractured Obelisk)
 //   satellite    Sunfall satellite strike; PropKit.satelliteRings() adds the charging rings
 //   low-cover    mid-height cover
 //   dock         was the hangar charging dock; now a ruins prop (load it with { ruin: true }); PropKit.dockCables() adds cables
-//   pillar, tower, floor-chunk   ruined arena set pieces
+//   tower, floor-chunk   ruined arena set pieces
 // Ground props stand on y = 0 and are centred in x and z. The satellite is centred on all three axes,
 // its panels run along z and its antenna points down (-y), which is where the beam comes out.
 //
@@ -13,7 +13,7 @@
 //   const c = PropKit.dockCables(THREE, p);  p.group.add(c.group);  c.update(t, charge 0..1)
 //   const r = PropKit.satelliteRings(THREE, s); s.group.add(r.group); r.update(t, charge 0..1)
 (function () {
-  const FILES = { satellite: 'satellite', 'low-cover': 'low-cover', dock: 'dock', pillar: 'pillar', tower: 'tower', 'floor-chunk': 'floor-chunk', pylon: 'pylon' };
+  const FILES = { satellite: 'satellite', 'low-cover': 'low-cover', dock: 'dock', tower: 'tower', 'floor-chunk': 'floor-chunk', pylon: 'pylon' };
   let loader;
   const getLoader = () => loader ||= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
     .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
