@@ -4,7 +4,7 @@
 //   pylon        World Boss shield pylon the raid destroys (not in the folder yet)
 //   satellite    Sunfall satellite strike; PropKit.satelliteRings() adds the charging rings
 //   low-cover    mid-height cover
-//   dock         hangar charging dock for the bot battery; PropKit.dockCables() runs cables into the floor
+//   dock         was the hangar charging dock; now a ruins prop (load it with { ruin: true }); PropKit.dockCables() adds cables
 //   pillar, tower, floor-chunk   ruined arena set pieces
 // Ground props stand on y = 0 and are centred in x and z. The satellite is centred on all three axes,
 // its panels run along z and its antenna points down (-y), which is where the beam comes out.
@@ -20,10 +20,22 @@
   const cache = {};
 
   // gunmetal clay with a thin cyan rim light from the view angle, so untextured shapes still read on a dark floor
-  function mat(T, { color = '#3a424c', rim = '#3dfcff', rimK = 0.12 } = {}) {
-    const m = new T.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.35 });
+  // ruin: true (Gid, 2 Dec 2026, the dock kept as a ruins prop): weathered, higher contrast. Up-facing surfaces catch
+  // dust and light, faces turned down and the base near the floor go dark, so the lumpy Meshy shape reads as wreckage
+  function mat(T, { color = '#3a424c', rim = '#3dfcff', rimK = 0.12, ruin = false } = {}) {
+    const m = new T.MeshStandardMaterial({ color: ruin ? '#5a5f66' : color, roughness: ruin ? 0.82 : 0.5, metalness: ruin ? 0.15 : 0.35 });
     m.onBeforeCompile = sh => {
-      sh.uniforms.uRim = { value: new T.Color(rim) }; sh.uniforms.uRimK = { value: rimK };
+      sh.uniforms.uRim = { value: new T.Color(rim) }; sh.uniforms.uRimK = { value: ruin ? 0.04 : rimK };
+      if (ruin) {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn; varying float vWy;')
+          .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWn = normalize(mat3(modelMatrix) * objectNormal); vWy = (modelMatrix * vec4(transformed, 1.0)).y;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWn; varying float vWy;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float up = clamp(vWn.y, -1.0, 1.0);
+            vec3 dust = vec3(0.48, 0.45, 0.4), grime = vec3(0.07, 0.075, 0.08);
+            diffuseColor.rgb = mix(diffuseColor.rgb, dust, smoothstep(0.45, 0.9, up) * 0.55);
+            diffuseColor.rgb = mix(diffuseColor.rgb, grime, max(smoothstep(-0.1, -0.7, up) * 0.85, (1.0 - smoothstep(0.0, 0.12, vWy)) * 0.6));`);
+      }
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uRimK;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 4.0);
@@ -33,11 +45,11 @@
   }
 
   // base: folder holding the GLBs, relative to the page (default for pages at the site root)
-  async function load(T, name, { height, length, base = 'assets/props/', material } = {}) {
+  async function load(T, name, { height, length, base = 'assets/props/', material, ruin = false } = {}) {
     if (!FILES[name]) throw new Error('PropKit: no prop called ' + name);
     const url = base + FILES[name] + '-meshy.glb';
     const g = await (cache[url] ||= getLoader().then(l => l.loadAsync(url)));
-    const src = g.scene.clone(true), m = material || mat(T);
+    const src = g.scene.clone(true), m = material || mat(T, { ruin });
     src.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); o.material = m; o.castShadow = o.receiveShadow = true; } });
     const size = new T.Box3().setFromObject(src).getSize(new T.Vector3());
     const k = height ? height / size.y : length ? length / Math.max(size.x, size.y, size.z) : 1;

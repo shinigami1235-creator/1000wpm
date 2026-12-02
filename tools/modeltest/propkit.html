@@ -20,7 +20,7 @@ if (view === 'line') {
   for (const [n, o] of list) { const p = await PropKit.load(T, n, { ...o, base }); p.group.position.x = x + p.size.x / 2; scene.add(p.group); x += p.size.x + 0.5; }
   cam.position.set(0, 3, 11); cam.lookAt(0, 0.9, 0);
 } else if (view === 'dock') {
-  const d = await PropKit.load(T, 'dock', { length: 1.2, base }); scene.add(d.group);
+  const d = await PropKit.load(T, 'dock', { length: 1.2, base, ruin: !!q.get('ruin') }); scene.add(d.group);
   const cb = PropKit.dockCables(T, d); d.group.add(cb.group); cb.update(t, c);
   const dv = q.get('dv') === 'back' ? [-1.2, 1.0, -2.1] : [0.9, 1.0, 2.2]; cam.position.set(...dv); cam.lookAt(0, 0.12, 0);
 } else {
