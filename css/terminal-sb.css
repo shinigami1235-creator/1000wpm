@@ -3,8 +3,7 @@
    and dresses the arena's own parts (words, code lines, banners, the result card) as console boxes.
    Sizes follow the arena's height (cqh), since the arena is captured at 1920x1080 for the stream. */
 .sb-arena.sbt {
-  --tg: #5cf28a; --tg-2: #3f9e62; --tg-3: #1f4a31; --tw: #e9fff1; --td: #8fb8a0; --tr: #ff4d5e; --ta: #ffb020; --tc2: #4fd8ff;
-  --tbg: #030605; --tp: #050b08; --side: 0px;
+  --side: 0px;
   display: grid; gap: 1cqh; padding: 1.6cqh;
   grid-template-columns: minmax(0, 1fr) var(--side);
   grid-template-rows: minmax(0, 1fr) auto auto;
@@ -33,7 +32,7 @@
 /* the targets panel: the Hydra's heads, the Leviathan's open segments, the Compiler's code */
 .sbt .sbt-tg { display: flex; flex-direction: column; }
 .sbt .sbt-tgs { flex: 1; min-height: 0; position: relative; }
-.sbt .sbt-heads li { grid-template-columns: 5.4em auto minmax(0, 1fr); grid-template-areas: "n b s" "n r s"; row-gap: 0; padding: .3cqh 0; border-bottom: 1px solid rgba(31,74,49,.6); }
+.sbt .sbt-heads li { grid-template-columns: 5.4em auto minmax(0, 1fr); grid-template-areas: "n b s" "n r s"; row-gap: 0; padding: .3cqh 0; border-bottom: 1px solid color-mix(in srgb, var(--tg-3) 60%, transparent); }
 .sbt .sbt-heads li b { grid-area: n; color: var(--tw); }
 .sbt .sbt-heads .wbt-hpt { grid-area: b; color: var(--tg); letter-spacing: -.02em; }
 .sbt .sbt-heads li em { grid-area: s; text-align: right; }
@@ -112,7 +111,7 @@
   font: 600 8cqh/1 var(--f-mono); color: var(--tg); text-shadow: none; animation: none !important; z-index: 9; }
 .sb-arena.sbt .sb-count[hidden] { display: none; }
 /* the result card */
-.sb-arena.sbt .sb-result { background: rgba(3,6,5,.88); z-index: 10; }
+.sb-arena.sbt .sb-result { background: color-mix(in srgb, var(--tbg) 88%, transparent); z-index: 10; }
 .sb-arena.sbt .sb-card { background: var(--tbg); border: 1px solid var(--tg); box-shadow: none; font-family: var(--f-mono); clip-path: none; }
 .sb-arena.sbt .sb-card :is(h2, h3, p, dt, dd, span, small, li, b) { font-family: var(--f-mono); text-shadow: none; }
 .sb-arena.sbt .sb-card h2 { color: var(--tw); }
@@ -121,12 +120,12 @@
 .sb-arena.sbt .sb-card dd { color: var(--tw); }
 .sb-arena.sbt .sb-card .btn { background: none; border: 1px solid var(--tg); color: var(--tg); box-shadow: none; clip-path: none; font-family: var(--f-mono); }
 /* the specials selector in green, as on the World Boss */
-.sbt .spx { font-family: var(--f-mono); --tc: #5cf28a !important; }
-.sbt .spx-veil { background: rgba(3,6,5,.94) !important; }
+.sbt .spx { font-family: var(--f-mono); --tc: var(--tg) !important; }
+.sbt .spx-veil { background: color-mix(in srgb, var(--tbg) 94%, transparent) !important; }
 .sbt .spx-panel { padding: 1cqh 1.2cqh 1.2cqh; border: 1px solid var(--tg); background: var(--tbg); }
 .sbt .spx-head { border-bottom: 1px solid var(--tg-3); }
 .sbt .spx-head > *, .sbt .spx-note { font-family: var(--f-mono) !important; }
-.sbt .spx-card { --sc: #5cf28a !important; background: var(--tp) !important; border: 1px solid var(--tg-3); border-radius: 0; box-shadow: none !important; animation: none !important; }
+.sbt .spx-card { --sc: var(--tg) !important; background: var(--tp) !important; border: 1px solid var(--tg-3); border-radius: 0; box-shadow: none !important; animation: none !important; }
 .sbt .spx-card::before, .sbt .spx-card::after { display: none; }
 .sbt .spx-ico { color: var(--tg); }
 .sbt .spx-ico svg * { animation: none !important; }
@@ -138,19 +137,19 @@
 /* lit words in console colours (the Hydra's head words keep a hint of their head) */
 .sbt .fw.tag { text-shadow: none; }
 .sbt .fw.t-block, .sbt .fw.t-dodge { --kc: #ff5d6c; }
-.sbt .fw.t-spell, .sbt .fw.t-crowd { --kc: #e9fff1; font-weight: 600; text-shadow: none; }
+.sbt .fw.t-spell, .sbt .fw.t-crowd { --kc: var(--tw); font-weight: 600; text-shadow: none; }
 .sbt .fw:is(.t-packet, .t-return) { --kc: #ffb020; }
 .sbt .fw-lbl { text-shadow: none; }
 /* the camera slot and chat beside a terminal arena: mono, thin lines, no glow */
-body.term-on .sb-stage .sb-cam { box-shadow: 0 0 0 1px #3f9e62; }
+body.term-on .sb-stage .sb-cam { box-shadow: 0 0 0 1px var(--tg-2); }
 body.term-on .sb-stage :is(.sb-msgs li, .sb-chat-h, .sb-hype) { font-family: var(--f-mono); text-shadow: none; }
-body.term-on .sb-stage .sb-msgs li { background: rgba(3,6,5,.9); border-left: 1px solid #1f4a31; }
-body.term-on .sb-stage .sb-hype { background: rgba(3,6,5,.9); border: 1px solid #1f4a31; }
+body.term-on .sb-stage .sb-msgs li { background: color-mix(in srgb, var(--tbg) 90%, transparent); border-left: 1px solid var(--tg-3); }
+body.term-on .sb-stage .sb-hype { background: color-mix(in srgb, var(--tbg) 90%, transparent); border: 1px solid var(--tg-3); }
 /* the lobby's picture of the boss */
-.sbt-preview { position: absolute; inset: 0; display: grid; place-items: center; background: #030605; padding: 12px; }
-.sbt-preview .wbt-pre { margin: 0; color: #9fd9b2; font-weight: 600; line-height: 1; white-space: pre; }
+.sbt-preview { position: absolute; inset: 0; display: grid; place-items: center; background: var(--tbg); padding: 12px; }
+.sbt-preview .wbt-pre { margin: 0; color: color-mix(in srgb, var(--tg) 55%, #fff); font-weight: 600; line-height: 1; white-space: pre; }
 .sbt-preview .wbt-pre b { font-weight: inherit; }
-.sbt-preview .wbt-pre b.r { color: #5cf28a; }
+.sbt-preview .wbt-pre b.r { color: var(--tg); }
 .sbt .wbt-pre b.r { color: var(--tg); }
 .sbt .wbt-pre b.w { color: var(--ta); }
 @media (prefers-reduced-motion: reduce) { .sbt .wbt-alert.hurt { animation: none; } }

@@ -59,6 +59,9 @@ window.TypeOpts = (() => {
     // Art, 1 Dec 2026: the World Boss as an ops console. Same fight, same rewards; only the look changes
     { id: 'display', group: 'look', name: 'Display mode', def: 'combat', values: [['combat', 'Combat'], ['terminal', 'Terminal']],
       line: 'Terminal shows the World Boss and the Superbosses as text panels, bars and a live log, with no 3D, camera moves or explosions. It runs on any laptop. F2 switches it in a fight.' },
+    // Gid, 3 Dec 2026: Terminal mode stayed green on a black theme. Theme follows the site colours; the rest pick one
+    { id: 'termColor', group: 'look', name: 'Terminal colour', def: 'theme', values: [['theme', 'Theme'], ['green', 'Green'], ['lime', 'Lime'], ['cyan', 'Cyan'], ['blue', 'Blue'], ['amber', 'Amber'], ['white', 'White'], ['purple', 'Purple']],
+      line: 'The text and line colour of Terminal mode. Theme uses the colour of your site theme.' },
     { id: 'clicks', group: 'sound', name: 'Key sounds', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'The click of your keyboard on every key.' },
     { id: 'errSound', group: 'sound', name: 'Sound on a wrong key', def: 'off', values: [['on', 'On'], ['off', 'Off']] },
@@ -209,8 +212,14 @@ window.TypeOpts = (() => {
 
   // ---------- display ----------
   const root = document.documentElement;
+  // Terminal mode's one colour (css/terminal.css mixes its lines, dim text and backgrounds from it)
+  const TERM = { green: '#39ff88', lime: '#8cff58', cyan: '#1ee0f0', blue: '#5cc8ff', amber: '#ffb000', white: '#e8f0f2', purple: '#b48cff' };
   function apply() {
     for (const id of ['backspace', 'typo', 'extra', 'typed', 'caret', 'size', 'font', 'errFlash', 'caps']) root.setAttribute('data-to-' + id.toLowerCase(), get(id));
+    const tc = TERM[get('termColor')];
+    if (tc) { root.style.setProperty('--term-acc', tc); root.style.setProperty('--term-acc-rgb', [1, 3, 5].map(i => parseInt(tc.slice(i, i + 2), 16)).join(',')); }
+    else { root.style.removeProperty('--term-acc'); root.style.removeProperty('--term-acc-rgb'); }
+    root.toggleAttribute('data-term-acc', !!tc);
     root.toggleAttribute('data-to-calm', calm());
   }
   const calm = () => calmSaved() || osCalm();

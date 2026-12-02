@@ -134,12 +134,16 @@ window.TermKit = (() => {
       g.clearRect(0, 0, W, H);
       const bw = 4, gap = 2, N = Math.floor(W / (bw + gap)), list = traffic.slice(-N);
       const peak = Math.max(1, ...traffic.map(x => x.all));
-      g.fillStyle = 'rgba(92,242,138,.10)';
+      // the console colour (the Terminal colour option, else the theme's accent), as r,g,b
+      const acc = (getComputedStyle(document.documentElement).getPropertyValue('--term-acc').trim() || (window.Theme ? Theme.hex('accent') : '#39ff88')).replace('#', '');
+      const rgb = [0, 2, 4].map(i => parseInt(acc.length === 3 ? acc[i / 2] + acc[i / 2] : acc.slice(i, i + 2), 16) || 0).join(',');
+      const hi = rgb.split(',').map(v => Math.round(+v + (255 - v) * 0.75)).join(',');
+      g.fillStyle = `rgba(${rgb},.10)`;
       for (let k = 1; k < 4; k++) g.fillRect(0, Math.round(H * k / 4), W, 1);
       for (let i = 0; i < list.length; i++) {
         const x = W - (list.length - i) * (bw + gap), h = Math.max(1, Math.round(H * list[i].all / peak)), hy = Math.round(H * list[i].mine / peak);
         // stacked cells, the way the mockup's graph reads
-        for (let y = 0; y < h; y += 3) { g.fillStyle = y < hy ? '#d9ffe6' : 'rgba(92,242,138,.62)'; g.fillRect(x, H - y - 2, bw, 2); }
+        for (let y = 0; y < h; y += 3) { g.fillStyle = y < hy ? `rgb(${hi})` : `rgba(${rgb},.62)`; g.fillRect(x, H - y - 2, bw, 2); }
       }
       if (label) {
         const cur = list.length ? list[list.length - 1].all : 0;
