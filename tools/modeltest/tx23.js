@@ -82,13 +82,13 @@ export function setupTx({ T, scene, boss, bossH, mixer, anims, cam, comp, p3, sb
   const apply = t => {
     const [name, ct] = posAt(t); pose(name, ct);
     if (window.__placeSword) { window.__placeSword(); window.__applyGrip(); }
-    const changed = t >= SWAP;   // everything flips while the light covers him
-    sbU.uGoldK.value = changed ? 1 : 0;
+    const changed = t >= SWAP - 0.1;   // the cape, the blade and the reflections flip while the light covers him
+    sbU.uGoldK.value = ease(k(t, 5.4, 5.75));   // the gold spreads out from his chest inside the rising light
     if (chest) { boss.updateMatrixWorld(true); sbU.uChestY.value = chest.getWorldPosition(new T.Vector3()).y; }
     boss.traverse(o => { if (o.isMesh && o.material.envMap) o.material.envMapIntensity = changed ? 0.42 : 0.08; });
     p3.ctl.assemble = Math.max(0, t - 1.5);
     p3.ctl.edgeK = ease(k(t, 1.5, 3.5)); p3.ctl.lineK = ease(k(t, 3.0, 3.8));
-    p3.ctl.cape = t < SWAP - 0.05 ? 'hidden' : 'burst'; p3.ctl.gust = t < SWAP ? 0 : 1 - ease(k(t, SWAP, SWAP + 1.2));
+    p3.ctl.cape = t < SWAP - 0.1 ? 'hidden' : 'burst'; p3.ctl.gust = t < SWAP - 0.1 ? 0 : 1 - ease(k(t, SWAP - 0.1, SWAP + 1.1));
     window.__sbUpdate(t);
     sweepBlade(changed ? 1 : 0);
     changeAt(t);
