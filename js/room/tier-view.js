@@ -4,7 +4,9 @@
 // light turns; shelf, desk and case items are cut-outs standing on their spots by their bottom
 // centre; the window view is a 2D canvas behind a glass mask (tools/room-glass.py).
 //
-//   const v = RoomView.create(host, { tier, equip, data, earned, interactive, onSlot, fit, still })
+//   const v = RoomView.create(host, { tier, equip, data, earned, interactive, onSlot, fit, still, op, onOp })
+//     op: the owner's operator preset (or a function that returns it, or a promise of it, once js/app/operator3d.js is in),
+//     stood on the tier's spot (RoomTiers.TIERS[n].op) with OpStage; onOp: clicking it
 //     fit: 'cover' (fills host), 'width' (host height follows), 'height' (host scrolls sideways)
 //     still: no animation and the small picture, for thumbnails and room lists
 //   v.set({ tier, equip, data, earned })   v.preview(slotId, itemId | undefined)   v.select(slotId)
@@ -307,6 +309,7 @@ window.RoomView = (() => {
       // parts of the picture that stand in front of a slot (a plant over a poster frame)
       for (const [src, x, y, w, h] of T.front || []) el('rv-front', `<img src="assets/room/tiers/${src}.webp" alt="" decoding="async">`, `left:${x}px;top:${y}px;width:${w}px;height:${h}px`);
       caseItems();
+      operator(look);
       if (opt.interactive) hits(slots);
       if (sel) select(sel);
       fit();
@@ -637,6 +640,77 @@ window.RoomView = (() => {
       room.querySelectorAll('.rv-hit').forEach(h => h.classList.toggle('on', !!id && (h.dataset.slot === id || h.dataset.kind === id || h.dataset.also === id)));
     }
 
+    // -------- the owner's operator (Gid, 4 Dec 2026): a lite body on OpStage's transparent canvas, its
+    // feet on the tier's spot (T.op) at the room's own scale, with a soft shadow under it. The stage is
+    // made once and kept across rebuilds; a new tier only moves it and changes the pose. Low graphics
+    // (Typing options) and reduced motion hold a still frame.
+    const OPA = 0.55;   // the stage's width to height, so its framing (and where() below) stays put
+    let op = null;      // { box, sh, hit, st, fr, key, h, busy }
+    const gfx = () => { try { return (window.TypeOpts && TypeOpts.gfx && TypeOpts.gfx()) || null; } catch (e) { return null; } };
+    const lowGfx = () => { const g = gfx(); return !!g && g.level === 'low'; };
+    // Auto graphics: if the page runs under 25 frames a second with the operator moving, it holds a still frame
+    function opWatch() {
+      if (gfx() || !op || !op.st) return;
+      const ts = [];
+      const f = n => {
+        if (disposed || !op || !op.st) return;
+        if (document.hidden) { ts.length = 0; op.raf = requestAnimationFrame(f); return; }
+        ts.push(n);
+        if (ts.length < 60) { op.raf = requestAnimationFrame(f); return; }
+        const d = ts.slice(1).map((v, i) => v - ts[i]).sort((a, b) => a - b);
+        if (d[d.length >> 1] > 40) op.st.pause(true);
+      };
+      op.raf = requestAnimationFrame(f);
+    }
+    function operator(look) {
+      const sp = T.op;
+      if (!opt.op || !sp || opt.still) { if (op) op.box.hidden = op.sh.hidden = true; return; }
+      if (!op) {
+        op = { box: document.createElement('div'), sh: document.createElement('div'), hit: null, st: null, fr: null, key: '', h: 1.75 };
+        op.box.className = 'rv-op'; op.sh.className = 'rv-opsh';
+        op.box.style.cssText = `width:${300 * OPA}px;height:300px;visibility:hidden`;
+        if (opt.onOp) { op.hit = document.createElement('button'); op.hit.type = 'button'; op.hit.className = 'rv-ophit'; op.hit.title = 'Operator'; op.hit.setAttribute('aria-label', 'Operator'); op.hit.addEventListener('click', () => opt.onOp()); }
+      }
+      op.box.hidden = op.sh.hidden = false;
+      op.box.classList.toggle('mood', !!look && !!look.mood && look.mood !== 'mood-night');   // the room's mood tints it like the cut-outs
+      room.append(op.sh, op.box);
+      if (op.hit) room.append(op.hit);
+      opPose();
+    }
+    async function opPose() {
+      const o = op, sp = T.op, key = `${sp.anim}:${sp.rot}`;
+      opPlace();
+      if (o.key === key || o.busy) return;
+      o.busy = true;
+      try {
+        if (!o.st) {
+          if (window.Lazy) await Lazy.need('operator');
+          if (disposed) return;
+          o.preset = await (typeof opt.op === 'function' ? opt.op() : opt.op);
+          if (disposed) return;
+          const st = await OpStage.mount(o.box, { ops: [{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }], light: 'room', yaw: 0, headroom: 0.1, fps: 30, exposure: 0.92, still: lowGfx() });
+          if (disposed) { st.dispose(); return; }
+          o.st = st;
+          setTimeout(opWatch, 1500);
+        } else await o.st.set([{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }]);
+        if (disposed) return;
+        o.key = key; o.fr = o.st.where(0); o.h = o.st.ops[0].height();
+        o.dpr = 0; fit(); opPlace();
+      } catch (e) { console.error(e); }
+      finally { o.busy = false; }
+      if (!disposed && T.op && `${T.op.anim}:${T.op.rot}` !== o.key) opPose();   // the tier changed while it loaded
+    }
+    // size and place the stage so the feet land on the spot and the body stands op.h metres tall there
+    function opPlace() {
+      const sp = T.op; if (!op || !sp) return;
+      const [x, y] = sp.at, k = sp.ppm, f = op.fr;
+      op.sh.style.cssText = `left:${x - 0.45 * k}px;top:${y - 0.075 * k}px;width:${0.9 * k}px;height:${0.17 * k}px`;
+      if (op.hit) op.hit.style.cssText = `left:${x - 0.2 * k}px;top:${y - op.h * k}px;width:${0.4 * k}px;height:${op.h * k}px`;
+      if (!f) return;
+      const H = op.h * k / (f.feet[1] - f.head[1]), W = H * OPA;
+      op.box.style.cssText = `left:${(x - f.feet[0] * W).toFixed(1)}px;top:${(y - f.feet[1] * H).toFixed(1)}px;width:${W.toFixed(1)}px;height:${H.toFixed(1)}px`;
+    }
+
     // -------- fitting the picture to the host, and the mouse parallax
     function fit() {
       if (!T) return;
@@ -645,6 +719,9 @@ window.RoomView = (() => {
       else if (opt.fit === 'height') { s = ch / T.h; box.style.width = Math.round(T.w * s) + 'px'; ox = 0; oy = 0; }
       else { s = Math.max(cw / T.w, ch / T.h); ox = (cw - T.w * s) * T.focus; oy = (ch - T.h * s) * 0.45; }
       if (!opt.still && bg.srcset) bg.sizes = Math.round(T.w * s) + 'px';
+      // the operator's canvas is drawn at the room's scale on screen, so it stays sharp when the room is enlarged
+      const od = Math.max(0.75, Math.min(2, s * (devicePixelRatio || 1)));
+      if (op && op.st && Math.abs(od - (op.dpr || 0)) > 0.05) { op.dpr = od; op.st.dpr(od); }
       place();
       if (glassCv) glassCv.paint();
     }
@@ -692,7 +769,7 @@ window.RoomView = (() => {
       select(id) { select(id); },
       fit,
       get tier() { return opt.tier; },
-      dispose() { disposed = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis); box.remove(); },
+      dispose() { disposed = true; if (op) { cancelAnimationFrame(op.raf); if (op.st) op.st.dispose(); } op = null; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis); box.remove(); },
     };
   }
 

@@ -16,6 +16,9 @@
 // span: half the width the camera keeps round each operator, in metres (0.45); smaller frames one person closer.
 // headroom: metres kept above the head in 'full' and 'waist' (0.32, for arms raised in a win pose).
 // fps: draw at most this often (a small panel next to a typing box doesn't need 60).
+// exposure: the renderer's tone-mapping exposure (1 by default; under 1 for a dim room picture).
+// where(i): where operator i's feet and the top of its head land, as fractions of the host ({ feet: [x, y], head: [x, y] }),
+// so a caller can stand it on a spot in a picture. dpr(v): render at v pixels per CSS pixel (a host inside a scaled layer).
 window.OpStage = (() => {
   let T = null;
   async function three() {
@@ -34,6 +37,7 @@ window.OpStage = (() => {
     renderer.setPixelRatio(Math.min(o.maxDpr || 1.5, devicePixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    if (o.exposure) renderer.toneMappingExposure = o.exposure;
     renderer.setClearColor(0x000000, 0);
     const cv = renderer.domElement; cv.className = 'op-stage-cv'; cv.setAttribute('aria-hidden', 'true');
     host.append(cv);
@@ -110,6 +114,12 @@ window.OpStage = (() => {
       // stop or start the motion (a still frame stays on screen)
       pause(on) { still = on; cancelAnimationFrame(raf); if (!on && !dead) { last = 0; raf = requestAnimationFrame(loop); } else draw(); },
       render: draw,
+      where(i = 0) {
+        const c = list[i]; if (!c) return null;
+        const pr = v => { v.project(camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; };
+        return { feet: pr(new THREE.Vector3(c.x, 0, c.z)), head: pr(new THREE.Vector3(c.x, c.op.height() * c.scale, c.z)) };
+      },
+      dpr(v) { renderer.setPixelRatio(v); fit(); draw(); },
       dispose() {
         dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); removeEventListener('wpm-theme', onTheme);
         for (const c of list) c.op.dispose(); list = [];
