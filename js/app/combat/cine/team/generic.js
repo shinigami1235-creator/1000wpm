@@ -18,12 +18,12 @@
       const core = D.core, back = new V(), v1 = new V(), v2 = new V(), mY = new V(), mM = new V();
       const muz = (a, out) => out.copy(a.p).addScaledVector(v2.subVectors(core, a.p).normalize(), 1.1);
       S.cam.shots([
-        { at: 0, len: 1.3, cut: 1, pose: (u, t, o) => { o.pos.copy(pairMid).addScaledVector(D.dir, -bs * 3.4 + u * 0.6).addScaledVector(D.up, bs * 0.5); o.look.copy(pairMid).setY(pairMid.y + 0.2); o.fov = 38; } },
+        { at: 0, len: 1.3, cut: 1, pose: (u, t, o) => { D.two(pairMid, 1 - u * 0.06, o); o.fov = 38; } },
         { at: 1.3, len: 1.3, cut: 1, pose: (u, t, o) => { D.at(R * 1.75 - u * 2, R * 0.15, H * 0.95, o.pos); o.look.copy(core).setY(core.y - H * 0.1); o.fov = 54; } },
         { at: 2.6, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.copy(you.p).addScaledVector(v1.subVectors(you.p, core).normalize(), bs * 2.6).addScaledVector(D.up, bs * 0.45).addScaledVector(D.side, -bs * 0.8); o.look.lerpVectors(you.p, core, 0.35); o.fov = 40; } },
         { at: 3.2, len: 0.6, cut: 1, pose: (u, t, o) => { o.pos.copy(mate.p).addScaledVector(v1.subVectors(mate.p, core).normalize(), bs * 2.6).addScaledVector(D.up, bs * 0.45).addScaledVector(D.side, bs * 0.8); o.look.lerpVectors(mate.p, core, 0.35); o.fov = 40; } },
         { at: 3.8, len: 2.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.25 + u * 1.5, 0, H * 0.32, o.pos); o.look.copy(core); o.fov = 50 + u * 4; } },
-        { at: 6.4, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(pairMid).addScaledVector(D.dir, -bs * 3.6 + u * 0.8).addScaledVector(D.up, bs * 0.6); o.look.copy(pairMid).lerp(core, 0.15); o.fov = 42; } },
+        { at: 6.4, len: 1.6, cut: 1, pose: (u, t, o) => { D.two(pairMid, 1.06 - u * 0.08, o, 0.6); } },
       ]);
       let burst = false;
       function update(t) {
@@ -93,7 +93,7 @@
       const exitP = new V(), hole = new V();
       let thrown = false, inHit = false;
       S.cam.shots([
-        { at: 0, len: 0.9, cut: 1, pose: (u, t, o) => { o.pos.copy(ctr).addScaledVector(D.dir, bs * 3.2).addScaledVector(D.side, -bs * 0.9).addScaledVector(D.up, bs * 0.45); o.look.copy(ctr); o.fov = 40; } },
+        { at: 0, len: 0.9, cut: 1, pose: (u, t, o) => { D.two(ctr, 0.95, o, 0.45); o.fov = 40; } },
         { at: 0.9, len: 1.7, cut: 1, pose: (u, t, o) => { const a = 0.6 + u * 0.9; o.pos.copy(ctr).addScaledVector(D.dir, Math.cos(a) * bs * 3.8).addScaledVector(D.side, Math.sin(a) * bs * 3.8).addScaledVector(D.up, bs * 0.6 + u * 2); o.look.copy(ctr).setY(ctr.y + u * 2.6); o.fov = 46; } },
         { at: 2.6, len: 0.75, cut: 1, pose: (u, t, o) => { v1.subVectors(core, you.p).normalize(); o.pos.copy(you.p).addScaledVector(v1, -bs * 2.4).addScaledVector(D.up, bs * 0.55); o.look.copy(core); o.fov = 52; } },
         { at: 3.35, len: 1.45, cut: 1, pose: (u, t, o) => { D.at(H * 0.5, H * 1.25, H * 0.55, o.pos); o.look.copy(core); o.fov = 56 - u * 4; } },

@@ -1134,6 +1134,8 @@ window.RushPage = (() => {
 
     // ---------- test hooks ----------
     window._rush = {
+      hold: on => holdRun(on),   // tests: hold the fight (no attacks come) while the scene is stepped for stills
+      team: () => team,   // team-ups in an Outbreak (js/app/combat/teamup.js): state(), force(id, helper), mateNow()
       view: () => view,
       start: () => { if (view !== 'fight') startRun(); },
       jump: n => { if (!run) startRun(); later.forEach(clearTimeout); later = []; run.n = n; nextFight(false); },

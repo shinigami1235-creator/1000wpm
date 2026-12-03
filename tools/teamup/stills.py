@@ -30,28 +30,34 @@ with sync_playwright() as pw:
     page.evaluate('_ob.clear(); _ob.wpm(90)')
     gid = page.evaluate(f"_ob.spawn('{a.boss}', null, {a.ops - 1}, 1)")
     page.evaluate(f"location.hash = '#/outbreak/' + encodeURIComponent({json.dumps(gid)})")
-    page.wait_for_function('window._ob && _ob.state() && window.__sbLast', timeout=90000)
+    page.wait_for_function('window._ob && _ob.state() && (window.__sbLast || (window._rush && _rush.state && _rush.state()))', timeout=90000)
     page.evaluate("document.querySelectorAll('.buddy').forEach(b => b.remove())")
+    RUSH = page.evaluate('_ob.state().kind') == 'rush'
+    SC = '_rush.sceneCtl()' if RUSH else '_ob.arena().scene'
+    MATES = f'{SC}.mateInfo().filter(m => !m.out)' if RUSH else f'{SC}.mates()'
     time.sleep(3)
-    page.evaluate('_ob.begin()'); time.sleep(4.5)
-    page.evaluate('_ob.bot(90)')
+    if not RUSH:
+        page.evaluate('_ob.begin()'); time.sleep(4.5)
+        page.evaluate('_ob.bot(90)')
     t0 = time.time()
     while time.time() - t0 < 40:
-        n = page.evaluate('(_ob.arena().scene.mates() || []).length')
+        n = page.evaluate(f'({MATES} || []).length')
         if n >= 2: break
         time.sleep(0.5)
-    print('mates', page.evaluate('_ob.arena().scene.mates()'))
+    print('mates', page.evaluate(MATES))
+    TEAM = '_rush.team()' if RUSH else '_ob.team()'
     if a.card:
-        page.evaluate("_ob.team().force(null)")
+        page.evaluate(f"{TEAM}.force(null)")
         time.sleep(2.2)
         page.screenshot(path=os.path.join(a.out, 'card.png'))
-        print('team', page.evaluate('_ob.team().state()'))
-        page.evaluate("_ob.team().dispose()")
-    page.evaluate('_ob.bot(0); _ob.hold(true)')
+        print('team', page.evaluate(f'{TEAM}.state()'))
+        page.evaluate(f"{TEAM}.dispose()")
+    if RUSH: page.evaluate("_rush.hold(true); _rush.sceneCtl().pause(false)")
+    else: page.evaluate('_ob.bot(0); _ob.hold(true)')
     time.sleep(1)
     keys = [float(x) for x in a.keys.split(',') if x]
     for tid in a.ids.split(','):
-        page.evaluate(f"""(() => {{ const sc = _ob.arena().scene, m = sc.mates()[0]; Cine.manual = true; window.__cd = false;
+        page.evaluate(f"""(() => {{ const sc = {SC}, m = ({MATES})[0]; Cine.manual = true; window.__cd = false;
             Cine.play('team:{tid}', Object.assign({{}}, sc.teamCtx(m && m.name), {{ mode: 'superboss' }})).then(() => window.__cd = true); }})()""")
         t = 0
         for kt in keys:
@@ -62,6 +68,7 @@ with sync_playwright() as pw:
                 time.sleep(0.05)
             page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
             page.screenshot(path=os.path.join(a.out, f'{tid}_{kt:04.1f}.png'))
+            if kt == keys[0]: print(tid, 'F', page.evaluate('Cine.state().F'), 'cam', page.evaluate('Cine.state().cam'))
         page.evaluate('Cine.step(30)'); time.sleep(1.5)
         page.evaluate('Cine.manual = false')
     print('errors', len(errs)); [print(' ', e[:300]) for e in errs[:12]]

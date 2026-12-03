@@ -95,7 +95,15 @@ window.Duo = (() => {
     // a point beside the boss: d along dir (toward you), s to the side, u up from the floor
     const at = (d, s, u, out = new V()) => S.at(F.B, d, s, u, out);
     const bs = Math.max(you.size, mate.size);   // the bots' size: close shots are this many times it away
-    return { you, mate, bs, put, fly, beam, charge, hit, trail, faces, mid, top, at, hideOthers, B: F.B, H: F.H, dir: F.dir, side: F.side, up: F.up, core: F.core, HI };
+    // a two-shot looking back at the pair from the boss's side; where the boss stands close behind it (Boss Rush) the camera
+    // can't go that far without ending up inside the boss, so it swings round to the side instead
+    const _m = new V();
+    function two(mid, k, o, up = 0.5) {
+      const want = bs * 3.4 * k, d = Math.min(want, F.dist * 0.42);
+      o.pos.copy(mid).addScaledVector(F.dir, -d).addScaledVector(F.side, (want - d) * 0.9).addScaledVector(F.up, bs * up);
+      o.look.copy(mid); o.fov = 42;
+    }
+    return { you, mate, bs, two, put, fly, beam, charge, hit, trail, faces, mid, top, at, hideOthers, B: F.B, H: F.H, dir: F.dir, side: F.side, up: F.up, core: F.core, HI };
   }
   return { cast, HI };
 })();

@@ -3,7 +3,7 @@
   if (!window.TeamUp || !window.Duo) return;
   const k = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   // a two-shot in front of the pair, looking back at them with the boss behind
-  const twoShot = (D, mid, dist, up, o) => { o.pos.copy(mid).addScaledVector(D.dir, dist).addScaledVector(D.up, up); o.look.copy(mid).lerp(D.core, 0.12); o.fov = 42; };
+  const twoShot = (D, mid, dist, up, o) => { D.two(mid, Math.abs(dist) / (D.bs * 3.4), o, up / D.bs); };
 
   // Pincer: 0 both draw blades; 1.0 they dash past the boss from opposite sides, crossing behind it; 1.6 they stop back
   // to back behind it; 2.4 a beat of quiet, blades flicked off; 3.2 both cuts open on it in an X; 5.0 they come round

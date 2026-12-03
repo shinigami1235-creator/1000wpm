@@ -523,3 +523,6 @@ html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 .wb-res-sp { margin: 0; font: 400 var(--t-s)/1.4 var(--f-head); color: var(--ink); }
 .wb-res-sp span { margin-right: 10px; font: 400 var(--t-xs)/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 .tu-bar.ok em { color: #071015; }
+.rush .tu-card, .ob-rushpage .tu-card { top: auto; bottom: 48px; left: auto; right: 16px; transform: translateY(8px); }
+.rush .tu-card.in, .ob-rushpage .tu-card.in { transform: none; }
+.rush .tu-card.go, .rush .tu-card.off { transform: translateY(-6px); }
