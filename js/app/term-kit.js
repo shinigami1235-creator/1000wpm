@@ -3,7 +3,11 @@
 // traffic graph and the combo tier row. Nothing here flashes more than twice a second or moves the screen.
 //   TermKit.art(preEl, data)        data from TermArt (term-art.js): { lines, red }
 //     .state                        { frac, phase, weak, dead, jolt (until, ms clock) }; change it, then paint
-//     .fx(kind, ms)  .paint(t)  .fit()  .set(data)
+//                                   and, for a boss that needs them (Sovereign Protocol): hide (a mask in the data, such
+//                                   as 'sword', whose cells go blank), drop (rows the picture sits lower: knocked down),
+//                                   hot (the glow cells in alert red), dim (the glow cells unlit), over ({ key, draw }:
+//                                   a drawing held over the picture until it is cleared, redrawn when key changes)
+//     .fx(kind, ms)  .paint(t)  .fit()  .set(data)   kind: a name below, or a function u -> cells
 //   TermKit.log(olEl)               .line(tag, text, cls, time)  .trim()
 //   TermKit.net(canvas, label)      .add(dmg, mine)  .paint()   damage a second, the last 90 s
 //   TermKit.tiers(el, state)        the five combo tiers from Combat.TIERS, state { combo, tier }
@@ -26,7 +30,7 @@ window.TermKit = (() => {
   function art(pre, data) {
     let ART, AH, AW, order;
     const GLYPH = '01#/\\<>{}[]=+*';
-    const st = { frac: 1, phase: 0, weak: false, dead: 0, jolt: 0 };
+    const st = { frac: 1, phase: 0, weak: false, dead: 0, jolt: 0, hide: null, drop: 0, hot: false, dim: false, over: null };
     let fxNow = null, key = '';
     function set(d) {
       ART = d || { lines: ['[ no portrait ]'], red: ['0'] };
@@ -49,6 +53,12 @@ window.TermKit = (() => {
       // each phase corrupts a few more cells into code
       const bad = Math.floor(order.length * 0.015 * st.phase);
       for (let i = 0; i < bad; i++) { const k = order[order.length - 1 - i], r = (k / AW) | 0, c = k % AW; if (g[r][c] !== ' ') g[r][c] = GLYPH[(k * 7) % GLYPH.length]; }
+      // a part taken away (Sovereign Protocol's sword when he is disarmed)
+      const m = st.hide && ART[st.hide];
+      if (m) for (let r = 0; r < AH; r++) for (let c = 0; c < AW; c++) if ((m[r] || '')[c] === '1') { g[r][c] = ' '; red[r][c] = false; }
+      // sitting lower (knocked down): the top rows empty, the bottom ones off the panel
+      const dn = Math.max(0, Math.min(AH - 1, st.drop | 0));
+      if (dn) { for (let r = AH - 1; r >= 0; r--) { g[r] = r >= dn ? g[r - dn] : Array(AW).fill(' '); red[r] = r >= dn ? red[r - dn] : Array(AW).fill(false); } }
       return { g, red };
     }
     // a special's short effect over the portrait: one drawing, about a second, at 8 frames a second
@@ -64,14 +74,16 @@ window.TermKit = (() => {
       // a finisher: a cross cut through the middle, then the halves part
       cross: u => { const o = []; for (let r = 0; r < AH; r++) { const c1 = Math.round((r / AH) * AW), c2 = AW - 1 - c1; if (u > r / AH * 0.6) { (o[r] ||= [])[c1] = '\\'; o[r][c2] = '/'; } } if (u > 0.6) for (let c = 0; c < AW; c++) if (c % 2) (o[Math.floor(AH / 2)] ||= [])[c] = '-'; return o; },
     };
-    function fx(kind, ms = 1100) { fxNow = { draw: FX[kind] || FX.scan, t0: performance.now(), ms }; }
+    function fx(kind, ms = 1100) { fxNow = { draw: typeof kind === 'function' ? kind : FX[kind] || FX.scan, t0: performance.now(), ms }; }
     function paint(t = performance.now()) {
       const { g, red } = grid();
       let hot = null;
-      if (fxNow) { const u = (t - fxNow.t0) / fxNow.ms; if (u >= 1) fxNow = null; else hot = fxNow.draw(u); }
+      if (fxNow) { const u = (t - fxNow.t0) / fxNow.ms; if (u >= 1) fxNow = null; else hot = fxNow.draw(u, AW, AH); }
+      // a held drawing under the short effect
+      if (st.over) { const o = st.over.cells || (st.over.cells = st.over.draw(AW, AH)); if (hot) for (const r in o) for (const c in o[r]) { hot[r] ||= []; if (hot[r][c] == null) hot[r][c] = o[r][c]; } else hot = o; }
       // a hit knocks it back: the whole picture shifts one cell for a moment
       const jolt = t < st.jolt ? 1 : 0;
-      const k = (hot ? 'fx' + Math.floor(t / 120) : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt;
+      const k = (fxNow ? 'fx' + Math.floor(t / 120) : '') + (st.over ? 'o' + st.over.key : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt + st.hide + st.drop + st.hot + st.dim;
       if (k === key) return;
       key = k;
       let html = '';
@@ -81,7 +93,7 @@ window.TermKit = (() => {
         for (let c = 0; c < AW; c++) {
           const cc = c - jolt, ch = cc >= 0 ? g[r][cc] : ' ';
           const h = hot && hot[r] && hot[r][c];
-          const kk = h ? 'x' : cc >= 0 && red[r][cc] ? (st.weak ? 'w' : 'r') : '';
+          const kk = h ? 'x' : cc >= 0 && red[r][cc] && !st.dim ? (st.hot ? 'h' : st.weak ? 'w' : 'r') : '';
           if (kk !== cls) { flush(); cls = kk; }
           run += h || ch;
         }
@@ -99,7 +111,7 @@ window.TermKit = (() => {
       key = '';
     }
     set(data);
-    return { state: st, fx, paint, fit, set };
+    return { state: st, fx, paint, fit, set, size: () => ({ w: AW, h: AH }) };
   }
 
   // ---------- the operation log: newest at the bottom, whole lines only ----------

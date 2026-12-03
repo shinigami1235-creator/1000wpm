@@ -157,3 +157,29 @@ body.term-on .sb-stage .sb-hype { background: color-mix(in srgb, var(--tbg) 90%,
 .sbt .sbt-tgs .sb-code ol { align-content: start; justify-content: flex-start; }
 /* the kill: one line over the portrait, held until the result card */
 .sbt .wbt-exec.sbt-kill { left: 50%; right: auto; top: 50%; transform: translate(-50%, -50%); padding: .6cqh 1.4cqh; font: 600 clamp(13px, 2cqh, 24px)/1.2 var(--f-mono); letter-spacing: .08em; color: var(--tr); border-color: var(--tr); background: var(--tbg); }
+
+/* ---------- Sovereign Protocol ---------- */
+/* his seams in his phase colour: cyan, then red, then gold; lit plain white while he charges a special */
+.sbt[data-boss="sovereign"] .wbt-pre b.r { color: var(--tc2); }
+.sbt[data-boss="sovereign"][data-sph="2"] .wbt-pre b.r { color: var(--tr); }
+.sbt[data-boss="sovereign"][data-sph="3"] .wbt-pre b.r { color: var(--ta); }
+.sbt .wbt-pre b.h { color: var(--tw); }
+.sbt .wbt-exec.red { color: var(--tr); border-color: var(--tr); }
+/* the KNIGHT panel and the push bar on the alert row */
+.sbt .sbt-sov li { grid-template-columns: 6em minmax(0, 1fr) auto; }
+.sbt .sbt-sov li span { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.sbt .sbt-sov li:not(.none) span { color: var(--tw); }
+.sbt .sbt-sov li.weak span { color: var(--tg); }
+.sbt .sbt-sov li.decoy span { color: var(--tr); }
+.sbt .sbt-sov li.warn span { color: var(--tr); }
+.sbt .sbt-sov li.packet span { color: var(--ta); }
+.sbt .wbt-alert .sbt-push { white-space: pre; color: var(--tw); letter-spacing: 0; }
+/* the arena's own Clash bar in the typing panel: console colours, no glow */
+.sbt .sb-clash { background: none; border: 1px solid var(--tr); font: 600 clamp(11px, 1.5cqh, 17px)/1 var(--f-mono); margin: 0 max(0px, calc(var(--side) - 2cqh)) .4cqh 0; width: auto; }
+.sbt .sb-clash-a { color: var(--tg); } .sbt .sb-clash-b { color: var(--tr); }
+.sbt .sb-clash-bar { background: color-mix(in srgb, var(--tr) 18%, var(--tbg)); box-shadow: inset 0 0 0 1px var(--tr); }
+.sbt .sb-clash-bar > i { background: var(--tg); }
+.sbt .sb-clash-bar > b { background: var(--tw); box-shadow: none; }
+.sbt .sb-clash-t { background: var(--tg-3); }
+.sbt .sb-clash-t > i { background: var(--td); }
+.sbt .sb-clash.winning .sb-clash-a { text-shadow: none; }
