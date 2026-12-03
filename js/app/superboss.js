@@ -212,6 +212,9 @@
       if (!s.line && next.dataset.h !== nh) { next.innerHTML = nh; next.dataset.h = nh; }
       // labels pinned to the boss in 3D
       const pinned = s.targets.filter(x => ['head', 'weak', 'decoy', 'packet'].includes(x.kind));
+      // the one line: a lit word marked pin goes beside its thing in the arena too (Gid, 3 Dec 2026: Sovereign Protocol's
+      // Crown, the word shown beside the sword); at 0 it is the word Art is on
+      if (s.line && s.line.tags) s.line.tags.forEach((g, i) => { if (g && g.first && g.pin) pinned.push({ id: g.id, kind: 'packet', word: lineBase[i] || '', left: Math.max(0, g.ms - g.el), total: g.ms, at: i }); });
       const keep = new Set(pinned.map(x => x.id));
       for (const [id, l] of labels) if (!keep.has(id)) { l.el.remove(); labels.delete(id); }
       for (const x of pinned) {
@@ -227,7 +230,7 @@
           labels.set(x.id, l);
         }
         l.x = x;
-        const on = s.cur === x.id;
+        const on = s.cur === x.id || x.at === 0;
         // in the one line a head's label shows its name and HP; its words are in the line
         const h = s.line && x.kind === 'head' ? '' : letters(x.word, typed, on);
         const w = l.el.querySelector('b');

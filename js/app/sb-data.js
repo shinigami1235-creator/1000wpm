@@ -105,7 +105,7 @@ window.SuperData = (() => {
       phases: [
         'Block his sword and panels. Every 30 seconds he charges a special.',
         'His sword cuts the words ahead in half, and his special can be a Clash: out-type him to knock him down.',
-        'Blades come through the portals and knock a letter out of the words ahead.',
+        'Blades come through the portals and knock a letter out of the words ahead. His panels become a crown of swords: type a sword\'s word to shoot it down.',
       ],
       finish: ['revoke the sovereign', 'override the protocol', 'no crown for root'],
       music: ['sb-sovereign-1', 'sb-sovereign-2', 'sb-sovereign-3'],

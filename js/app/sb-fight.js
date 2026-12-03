@@ -1002,7 +1002,9 @@ window.SuperFight = (() => {
     //                    Missed: 3 HP (4 from phase 2), the combo stays. 5, 6, then 6 panels.
     //     Blade rain     (phase 3) 5 blades through the portals, DODGE words, 4 HP each when missed. A dodged blade
     //                    sticks in the floor; the Clash comes straight after.
-    //     Clash          (phase 2 on) he comes down with an overhead slash and the bot meets it. For 6 s every right
+    //     Crown          (phase 3; Gid, 3 Dec 2026) the panels become a ring of 6 swords over his head and he throws them one
+    //                    at a time, each a SHOOT word: typed, Art's bot shoots it down; missed, 4 HP.
+    //     Clash         (phase 2 on) he comes down with an overhead slash and the bot meets it. For 6 s every right
     //                    letter Art types pushes the blades toward him and he pushes back at the dial's speed (15% faster
     //                    in phase 3; a wrong key gives him two letters). Each blade in the floor starts it 8% Art's way,
     //                    none starts it 10% his way. Art wins: 3% of his HP and he is down for 4 s, taking double from
@@ -1023,7 +1025,7 @@ window.SuperFight = (() => {
       const attackLive = () => F.targets.some(x => x.kind === 'block' || x.kind === 'packet');
       const holdAll = until => { nextAtk = Math.max(nextAtk, until); nextBlades = Math.max(nextBlades, until); };
       // the order of specials in each phase
-      const ORDER = [[], ['volley'], ['volley', 'clash'], ['volley', 'rain']];
+      const ORDER = [[], ['volley'], ['volley', 'clash'], ['volley', 'rain', 'crown']];
       function startCharge(at) {
         const list = ORDER[F.phase], kind = list[turn++ % list.length];
         charge = { kind, due: at + CHARGE_MS };
@@ -1052,11 +1054,44 @@ window.SuperFight = (() => {
         }
       }
       function dodged(tg, hit) {
+        if (tg.attack === 'crown') return crownDone(tg, hit);
         F.drop(tg.id);
         const blade = tg.attack === 'blade' || tg.attack === 'portal';
         if (volley) { if (hit) volley.hits++; else if (tg.attack === 'blade') volley.lodged++; }
         F.emit('attack', { kind: blade ? 'blade' : 'panel', id: tg.id, i: tg.i, side: tg.side, hit, rain: tg.attack === 'blade' });
         if (hit) F.chip(soft(blade ? 4 : [0, 3, 4, 4][F.phase]), blade ? 'blade' : 'panel');
+      }
+      // ---------- the Crown (phase 3) ----------
+      // Gid, 3 Dec 2026: his panels fly up and become a ring of swords over his head, then he throws them at Art's bot
+      // one at a time. Each sword is a SHOOT word: typed in time, the bot shoots it down; missed, it lands for 4 HP (3 on
+      // the slow dials). Set against Blade rain: 6 swords instead of 5 at the same spacing, and each window 200 ms
+      // longer, since the first half second of a throw is the sword leaving the ring. sb-sovereign-crown.js draws it.
+      const CROWN_N = 6, CROWN_FORM = 1700;
+      let crown = null;
+      function startCrown(at) {
+        const every = F.win(6, 1.3);
+        crown = { n: CROWN_N, every, i: 0, nextAt: at + CROWN_FORM, hits: 0 };
+        F.emit('windup', { kind: 'crown', ms: CROWN_FORM + CROWN_N * every, n: CROWN_N, every, form: CROWN_FORM });
+        holdAll(at + CROWN_FORM + CROWN_N * every + 2500);
+      }
+      function crownTick(at) {
+        const c = crown;
+        if (c.i < c.n && at >= c.nextAt) {
+          const w = F.pick(['common', 'cyber'], [3, 6]);
+          F.addTarget('packet', w, F.win(w.length, 1.6) + 500, { attack: 'crown', tag: 'SHOOT', i: c.i, pin: true });
+          c.i++; c.nextAt = at + c.every;
+        }
+        if (c.i >= c.n && !F.targets.some(x => x.attack === 'crown')) {
+          crown = null;
+          F.emit('attack', { kind: 'crownEnd', hits: c.hits });
+          holdAll(at + 1800); nextSpecial = at + SPECIAL_MS;
+        }
+      }
+      function crownDone(tg, hit) {
+        F.drop(tg.id);
+        if (crown && hit) crown.hits++;
+        F.emit('attack', { kind: 'crownSword', id: tg.id, i: tg.i, hit });
+        if (hit) F.chip(soft(4), 'crown');
       }
       // ---------- the Clash ----------
       function startClash(at, lodged = -1) {
@@ -1117,6 +1152,8 @@ window.SuperFight = (() => {
         typed(tg, text, ok) {
           if (tg.kind !== 'packet') return;
           const x = F.wordHit(text.length, ok);
+          // a Crown sword: the word's shot flies at the sword, not at him (sb-sovereign.js worldOf 'crown:<id>')
+          if (tg.attack === 'crown') { F.deal(x.amount * (x.crit ? 2 : 1), { src: 'dodge', word: text, tier: x.tier, crit: x.crit, at: 'crown:' + tg.id }); if (F.get(tg.id)) dodged(tg, false); return; }
           F.deal(x.amount * (x.crit ? 2 : 1), { src: 'dodge', word: text, tier: x.tier, crit: x.crit, at: 'core' });
           if (F.get(tg.id)) dodged(tg, false);
         },
@@ -1126,17 +1163,21 @@ window.SuperFight = (() => {
         tick(at) {
           if (clash) return clashTick(at);
           if (volley) return volleyTick(at);
+          if (crown) return crownTick(at);
           if (charge) {
             if (at < charge.due) return;
             const k = charge.kind; charge = null;
+            if (k === 'crown') return startCrown(at);
             if (k === 'volley') return startVolley(at, false);
             if (k === 'rain') return startVolley(at, true);
             return startClash(at);
           }
           if (at < knocked || F.stunned()) return;
           // test hook for clips: window.__sbForce = 'volley', 'rain' or 'clash' starts that special as soon as it can
+          // ('crown' too, in phase 3)
           if (typeof window !== 'undefined' && window.__sbForce && !attackLive()) {
             const k = window.__sbForce; window.__sbForce = null;
+            if (k === 'crown' && F.phase >= 3) return startCrown(at);
             if (k === 'volley') return startVolley(at, false);
             if (k === 'rain') return startVolley(at, true);
             if (k === 'clash') return startClash(at);
@@ -1148,11 +1189,12 @@ window.SuperFight = (() => {
         phase(n) {
           const at = F.now();
           volley = null; clash = null; charge = null; knocked = 0; turn = 0;
+          crown = null;
           nextAtk = Math.max(nextAtk, at + 3000);
           nextSpecial = Math.max(nextSpecial, at + 12000);
           if (n >= 3) nextBlades = at + F.gap(6000);
         },
-        resume() { const at = F.now(); volley = null; clash = null; charge = null; nextAtk = at + 3000; nextSpecial = Math.max(nextSpecial, at + 8000); if (F.phase >= 3) nextBlades = at + 6000; },
+        resume() { const at = F.now(); volley = null; clash = null; charge = null; crown = null; nextAtk = at + 3000; nextSpecial = Math.max(nextSpecial, at + 8000); if (F.phase >= 3) nextBlades = at + 6000; },
         stackAt: () => 'core',
         spellAt: () => 'core',
         clearAdds() { for (const x of F.targets.filter(x => x.kind === 'packet')) dodged(x, false); },

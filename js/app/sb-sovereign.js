@@ -580,6 +580,51 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   }
   function clearLodged() { for (const L of lodged) { K.fx.burst(L.at, 14, '#ffc15a', { speed: 5, up: 2, g: 3, life: 0.5, size: 0.2 }); props.remove(L.wg); } lodged.length = 0; }
 
+  // ---------- the Crown (phase 3; Gid, 3 Dec 2026) ----------
+  // His panels become a ring of swords over his head and he throws them at Art's bot one at a time; typed in time, the
+  // bot shoots each one down. js/app/sb-sovereign-crown.js draws it; the lines here feed it his sword, his head, the
+  // wheel's segments and the fight's events. The swords wear his phase 3 blade (red with the gold hilt).
+  // (the blade shader's look is fixed when it compiles and three.js shares one program between materials with the same
+  // onBeforeCompile code, so the crown's blade gets its own cache key; without it the swords came out in the cyan look)
+  let crownM = null;
+  const crown = window.SovereignCrown ? SovereignCrown(THREE, K, {
+    ready: () => ready && !!swordScene,
+    blade: () => { if (!crownM) { crownM = swordMat(true, true); crownM.customProgramCacheKey = () => 'svCrownBlade'; } const w = swordScene.clone(true); w.traverse(o => { if (o.isMesh) { o.material = crownM; o.frustumCulled = false; } }); w.position.y = -0.135; const g = new THREE.Group(); g.add(w); return g; },
+    head: out => bones.Head.getWorldPosition(out),
+    aim: out => artAim(out),
+    segs: p3.outer, hex: () => looksHex(), camPos: ctx.camPos, sfx,
+  }) : null;
+  if (crown) props.add(crown.group);
+  // the camera for the whole move: side on to the line from Art's bot to him (on the game shot's side of it) and far
+  // enough out that the ring over his head, the throws and the bot are all in the frame; above the bots' own cutaways
+  // (priority 4), since the throws are what Art has to answer
+  const crw = { b: new V(), h: new V(), f: new V(), r: new V(), m: new V() };
+  const crownShot = { pri: 4, duringThreat: true, fov: 50, len: 12, omega: 2.5, pose: (c, o) => {
+    ctx.bot.at(crw.b); anchor('head', crw.h);
+    crw.f.set(crw.h.x - crw.b.x, 0, crw.h.z - crw.b.z); const L = crw.f.length() || 1; crw.f.divideScalar(L); crw.r.set(-crw.f.z, 0, crw.f.x);
+    crw.m.copy(crw.b).lerp(crw.h, 0.5);
+    o.pos.copy(crw.m).addScaledVector(crw.r, Math.max(26, 0.9 * L + 11)).addScaledVector(crw.f, -0.3 * L).setY(7);
+    o.look.copy(crw.m).setY(10.2);
+  } };
+  function crownEvent(n, d, t) {
+    if (n === 'windup' && d.kind === 'crown') {
+      charge = null; backAt = 0; crown.start(t, d);   // (no earlier move's return to idle drops his raised arms mid-move)
+      set('Skill_01', tt => 0.3 + 0.1 * Math.sin((tt - t) * 2), t);
+      if (!camShots.svCrown) camShots.svCrown = crownShot;
+      crownShot.len = (d.ms || 9000) / 1000 + 2.6; want('svCrown');
+    }
+    if (n === 'target' && d.attack === 'crown') crown.target(t, d);
+    if (n === 'attack' && d.kind === 'crownSword') crown.end(t, d.id, d.hit);
+    if (n === 'attack' && d.kind === 'crownEnd') { crown.over(t); thenIdle(t, 0.4); }
+    if (n === 'stagger' || n === 'phase' || n === 'win' || n === 'countdown') crown.over(t, n === 'countdown');
+  }
+  // the words' times from the snapshot (a freeze or slow motion moves them): on the one line they are its pinned tags
+  function crownSync(s) {
+    if (!crown.live()) return;
+    if (s.line && s.line.tags) for (const g of s.line.tags) if (g && g.first && g.pin) crown.due(g.id, Math.max(0, g.ms - g.el), tNow);
+    for (const x of s.targets || []) if (x.attack === 'crown') crown.due(x.id, x.left, tNow);
+  }
+
   // the specials' queues: the volley's and the rain's projectiles in launch order, matched to the rules' attack events
   let queue = [];
   function startVolley(t, d, rain) {
@@ -1205,6 +1250,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const jobs = [];
   function later(at, fn) { jobs.push({ at, fn }); }
   function event(n, d = {}, t) {
+    if (crown) crownEvent(n, d, t);
     if (n === 'windup') {
       if (['slash', 'sweep', 'panels'].includes(d.kind)) startAtk(d.kind, d.ms, t, d);
       if (d.kind === 'charge') { charge = { t0: t, ms: d.ms / 1000, kind: d.special }; set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t); sfx('svCharge', d.ms); want('svCharge'); }
@@ -1307,12 +1353,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     volleyFrame(t);
     flyFrame(t, f);
     portalFrame(t, dt);
+    if (crown) crown.frame(t, dt);
     swarmFrame(t, dt);
     if (!clash) cutFrame(t);
     lastT = t;
   }
   function apply(s) {
     lastS = s;
+    if (crown) crownSync(s);
     // the Clash's push from the rules: the contact point follows it
     if (clash && s.b && s.b.clash && !clash.end) clash.pos = s.b.clash.pos;
   }
@@ -1320,12 +1368,13 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // ---------- anchors ----------
   function anchor(key, out) {
     if (!ready) { if (key === 'core' || key === 'body') return out.set(HOME.x, H * 0.6, HOME.z); if (key === 'head') return out.set(HOME.x, H, HOME.z); return null; }
+    if (crown && key.startsWith('packet:') && crown.at(key.slice(7), out)) return out.setY(out.y + 1.4);   // a Crown sword's word rides above it
     if (key === 'core') return out.copy(core.position);
     if (key === 'body') return bones.Hips.getWorldPosition(out);
     if (key === 'head') return bones.Head.getWorldPosition(out).setY(out.y + 1.5);
     return null;
   }
-  function worldOf(at, out) { return anchor(at === 'head' ? 'head' : at === 'body' ? 'body' : 'core', out); }
+  function worldOf(at, out) { if (crown && at && at.startsWith('crown:') && crown.at(at.slice(6), out)) return out; return anchor(at === 'head' ? 'head' : at === 'body' ? 'body' : 'core', out); }
   function attacker(attack, owner, out) { if (!ready) return out.set(HOME.x, H * 0.7, HOME.z); return attack === 'panels' || attack === 'panel' ? out.copy(core.position) : bladeAt(0.8, out); }
   const subjects = { core: new V(), head: new V(), body: new V() };
   function subj() { anchor('core', subjects.core); anchor('head', subjects.head); anchor('body', subjects.body); return subjects; }
