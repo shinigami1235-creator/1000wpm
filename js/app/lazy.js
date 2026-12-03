@@ -72,11 +72,17 @@ window.Lazy = (() => {
     three: [['modulepreload', 'lib/three/build/three.module.min.js']],
     gltf: [['modulepreload', 'lib/three/examples/jsm/loaders/GLTFLoader.js'], ['modulepreload', 'lib/three/examples/jsm/libs/meshopt_decoder.module.js'],
       ['modulepreload', 'lib/three/examples/jsm/utils/BufferGeometryUtils.js']],
-    'model-full': [['preload', 'assets/operators/male.glb', 'fetch'], ['preload', 'assets/operators/male-mask.png', 'image']],
-    'model-lite': [['preload', 'assets/operators/male-lite.glb', 'fetch']],
+    // the saved operator's own body (male, female or Catbyte), not always the male
+    'model-full': () => { const b = opBase(); return [['preload', `assets/operators/${b}.glb`, 'fetch'], ['preload', `assets/operators/${b}-mask.png`, 'image']]; },
+    'model-lite': () => [['preload', `assets/operators/${opBase()}-lite.glb`, 'fetch']],
   };
+  function opBase() {
+    let b = 'male';
+    try { const p = window.TT && TT.store ? TT.store.get('wpm-operator', null) : null; if (p && ['male', 'female', 'catbyte'].includes(p.base)) b = p.base; } catch (e) {}
+    return b;
+  }
   function preload(keys) {
-    for (const k of val(keys)) for (const [rel, f, as] of PRE[k] || []) {
+    for (const k of val(keys)) for (const [rel, f, as] of val(PRE[k])) {
       if (document.querySelector(`link[href="${f}"]`)) continue;
       const l = Object.assign(document.createElement('link'), { rel, href: f });
       if (as) l.as = as;

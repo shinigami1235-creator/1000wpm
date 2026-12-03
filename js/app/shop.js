@@ -142,6 +142,7 @@ Router.register('shop', (() => {
   // Stand-in pictures for operator gear until the generated models have their own renders
   function gearIcon(kind) {
     if (String(kind).startsWith('kb:') && window.KbShots) return KbShots.icon(kind.slice(3));   // keyboards from js/app/kb-shots.js
+    if (String(kind).startsWith('img:')) return kind.slice(4);   // a rendered picture (an operator body)
     if (String(kind).startsWith('bot:') && window.BotKit && BotKit.icon) { const it = (REWARDS.shop.bot || []).find(x => 'bot:' + x.id === kind); if (it) return BotKit.icon(it); }
     const c = (window.Theme && Theme.hex('accent')) || '#39ff88';
     // a battery cell: segments that fill to its size, and a bolt
@@ -190,7 +191,7 @@ Router.register('shop', (() => {
     for (const { item } of list) {
       const card = UI.el(`<article class="panel item${item.slot ? ' av-item' : ''}" data-id="${UI.esc(item.id)}"${item.desc ? ` title="${UI.esc(item.desc)}"` : ''}>
         <div class="thumb"><span class="ph-text">LOADING</span></div>
-        <div class="body"><h3>${UI.esc(item.name || item.id)}</h3>${item.kb && item.desc ? `<p class="item-desc">${UI.esc(item.desc)}</p>` : ''}<div class="row" data-row></div><p class="msg" data-msg></p></div>
+        <div class="body"><h3>${UI.esc(item.name || item.id)}</h3>${(item.kb || item.base) && item.desc ? `<p class="item-desc">${UI.esc(item.desc)}</p>` : ''}<div class="row" data-row></div><p class="msg" data-msg></p></div>
       </article>`);
       card._item = item;
       paintCard(card);

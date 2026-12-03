@@ -7,9 +7,10 @@
 //   op.at(name, t)   hold one moment of an animation, for stills and tests
 //   op.dispose()
 //
-// A base with a generated model (MODELS: Tripo via Higgsfield, rigged in Blender on this skeleton,
-// 2026-11-24) loads it in the background and swaps it in when it arrives; until then, and for bases
-// without one, the base is a stand-in mannequin built here. Bones follow the usual humanoid names
+// A base with a generated model loads it in the background and swaps it in when it arrives; until then
+// the base is a stand-in mannequin built here. The models (4 Dec 2026) are the Meshy operator bodies,
+// converted to this skeleton by tools/operators/gamerig.py (plain bone names, no rest rotation), with
+// the Head-bone hair beside them; Catbyte is a third body with her own hair, bought in the shop. Bones follow the usual humanoid names
 // (Hips, Spine, LeftArm...), the character faces +z and its left side is +x. Every bone's bind pose
 // has no rotation, so a pose means the same thing on the model and on the stand-in.
 // Poses are written in body terms (shoulder forward 40, elbow 80, in degrees) and turned into bone
@@ -40,16 +41,18 @@ window.Operator = (() => {
   const BASES = {
     male: { name: 'Operator M', hip: 0.96, shoulder: 0.19, hipW: 0.095, scale: 1, hairStyle: 'short' },
     female: { name: 'Operator F', hip: 0.93, shoulder: 0.17, hipW: 0.1, scale: 0.955, hairStyle: 'shag' },
+    // Art's Catbyte (4 Dec 2026): her own outfit and hair, sold in the shop (REWARDS.shop.gear, base)
+    catbyte: { name: 'Catbyte', hip: 0.9, shoulder: 0.165, hipW: 0.1, scale: 0.933, hairStyle: 'shag', shop: 'op-catbyte' },
   };
   function defaults(base = 'male') {
-    const f = base === 'female';
+    const f = base !== 'male', cat = base === 'catbyte';
     return {
       v: 1, base,
       colors: {
-        skin: f ? '#d9b39a' : '#c49477', hair: f ? '#d4b66e' : '#2b211b', jacket: '#1d2638', shirt: '#2f2b26',
-        pants: '#16181b', boots: '#2b2d31', gloves: '#1b1c1e', straps: '#4a4a32', beanie: '#3c3d2e', scarf: '#24232b', glow: 'theme',
+        skin: f ? '#d9b39a' : '#c49477', hair: f ? '#3a2a22' : '#2b211b', jacket: '#1d2638', shirt: '#2f2b26',
+        pants: '#16181b', boots: '#2b2d31', gloves: '#1b1c1e', straps: '#4a4a32', beanie: '#3c3d2e', scarf: '#24232b', glow: cat ? '#ff5ac8' : 'theme',
       },
-      acc: { beanie: !f, visor: true, scarf: true, mask: false, wrist: true, pouches: true, harness: true },
+      acc: { beanie: !f, visor: !cat, scarf: !cat, mask: false, wrist: !cat, pouches: !cat, harness: !cat },
       kb: { style: 'slab', color: 'theme' },
       tint: { color: '#3a5a8a', k: 0 },      // the generated body's outfit tint, 0 to 1 (strength)
       body: { height: 0, build: 0 },         // -1 to 1: ±4% height, ±6% across the chest and shoulders
@@ -73,44 +76,52 @@ window.Operator = (() => {
     return { v: 1, base, colors, acc, kb, tint, body };
   }
 
-  // generated bodies: full detail for you, lite for everyone else; the far crowd stays stand-ins
-  const MODELS = { male: { full: 'assets/operators/male.glb', lite: 'assets/operators/male-lite.glb' } };
-  // editor masks painted on each model's texture (R skin, G eyes, B outfit; see MODELS.md)
-  const MASKS = { male: 'assets/operators/male-mask.png' };
+  // generated bodies: full detail for you, lite for everyone else; the far crowd stays stand-ins.
+  // hair: the Head-bone hairstyle each body wears (assets/operators/hair-<base>.glb), recoloured by the Hair colour
+  const MODELS = {
+    male: { full: 'assets/operators/male.glb', lite: 'assets/operators/male-lite.glb', hair: 'assets/operators/hair-male.glb' },
+    female: { full: 'assets/operators/female.glb', lite: 'assets/operators/female-lite.glb', hair: 'assets/operators/hair-female.glb' },
+    catbyte: { full: 'assets/operators/catbyte.glb', lite: 'assets/operators/catbyte-lite.glb' },
+  };
+  // editor masks on each model's texture (R skin, G glowing details, B what the outfit tint may recolour; MODELS.md)
+  const MASKS = { male: 'assets/operators/male-mask.png', female: 'assets/operators/female-mask.png', catbyte: 'assets/operators/catbyte-mask.png' };
+  // the male and female glow cyan, found from the texture's colour; Catbyte's pink accents are in her mask's G
+  const CYAN = { male: 1, female: 1, catbyte: 0 };
   const maskTex = {};
-  // where shop gear sits on the generated male's Head bone: [height, forward, depth scale]
-  const MODEL_FIT = { mask: [-0.02, 0.07, 1] };
+  // where shop gear sits on each model's Head bone: [height, forward, depth scale]
+  const MODEL_FIT = { mask: { male: [0.035, 0.075, 1.05], female: [0.03, 0.08, 1], catbyte: [0.03, 0.08, 1] } };
   const tpl = {}, live = new Set();
-  let loading = null;
-  // the generated texture is dark (navy leather, black cargo pants) and the arenas are dim, so lift it:
-  // a brighter base colour, plus the texture glowing faintly so the shadow side keeps its detail
-  const LIFT = { color: 1.7, glow: 0.32, rough: 0.62 };
+  // the Meshy textures are lit evenly, so only a faint glow of their own keeps the shadow side readable in dim arenas
+  const LIFT = { glow: 0.12 };
   let THREE = null;
   function brighten(m) {
     if (!m || !m.map) return;
-    m.color.setScalar(LIFT.color);
-    m.emissiveMap = m.map; m.emissive.setScalar(1); m.emissiveIntensity = LIFT.glow;
-    m.roughness = LIFT.rough; m.metalness = 0;
+    m.emissive.setScalar(1); m.emissiveIntensity = 1;
     m.side = THREE.DoubleSide;   // a fold at the elbow turns a few faces round; draw their backs instead of a hole
     m.needsUpdate = true;
   }
   // Each detail level loads the first time something asks for it (Gid, 25 Nov 2026: pages were
   // fetching both the full and the lite model). The models are meshopt-compressed, so the loader
   // needs the decoder from lib/three.
-  let loader = null, masksLoading = null;
-  const lodLoading = {};
+  let loader = null;
+  const lodLoading = {}, maskLoading = {};
   function getLoader() {
     return loader ||= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
       .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
   }
-  function loadModels(T, lod = 'lite') {
+  // only the bodies asked for: a page with one male operator doesn't fetch the female or Catbyte
+  function loadModels(T, lod = 'lite', bases = ['male', 'female']) {
     if (T) THREE = T;
-    if (lodLoading[lod]) return lodLoading[lod];
-    masksLoading ||= Promise.all(Object.entries(MASKS).map(([base, url]) => new THREE.TextureLoader().loadAsync(url).then(t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; maskTex[base] = t; }).catch(e => console.warn('operator mask', url, e))));
-    lodLoading[lod] = getLoader().then(L => Promise.all([masksLoading, ...Object.entries(MODELS).filter(([, lods]) => lods[lod]).map(([base, lods]) =>
-      L.loadAsync(lods[lod]).then(g => { g.scene.traverse(o => o.isMesh && brighten(o.material)); tpl[base + ':' + lod] = g.scene; }).catch(e => console.warn('operator model', lods[lod], e)))]))
-      .then(() => { for (const op of live) op._upgrade(); });
-    return lodLoading[lod];
+    return Promise.all(bases.filter(b => MODELS[b]).map(base => {
+      const key = base + ':' + lod;
+      if (lodLoading[key]) return lodLoading[key];
+      const M = MODELS[base];
+      maskLoading[base] ||= new THREE.TextureLoader().loadAsync(MASKS[base]).then(t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; maskTex[base] = t; }).catch(e => console.warn('operator mask', MASKS[base], e));
+      return (lodLoading[key] = getLoader().then(L => Promise.all([maskLoading[base],
+        L.loadAsync(M[lod]).then(g => { g.scene.traverse(o => o.isMesh && brighten(o.material)); tpl[key] = g.scene; }).catch(e => console.warn('operator model', M[lod], e)),
+        M.hair && !tpl[base + ':hair'] ? L.loadAsync(M.hair).then(g => { tpl[base + ':hair'] = g.scene; }).catch(e => console.warn('operator hair', M.hair, e)) : null]))
+        .then(() => { for (const op of live) op._upgrade(); }));
+    }));
   }
 
   const R = Math.PI / 180;
@@ -303,47 +314,43 @@ window.Operator = (() => {
     const rbox = (w, h, d, r) => (THREE.RoundedBoxGeometry && !opts.tiny ? new THREE.RoundedBoxGeometry(w, h, d, lite ? 1 : 2, r) : box(w, h, d));
 
     // the generated body: a copy of the loaded model on its own bones (geometry and texture are shared).
-    // Its material is this operator's own, so the safe editors can change it: an outfit tint that keeps
-    // the texture's light and shade (mask B), and the glowing cyan details recoloured to the Glow colour.
-    // Eye colour and skin tone wait for the separate heads, since this texture gives the face ~50 px.
+    // Its material is this operator's own, so the safe editors can change it, using the base's mask
+    // (R skin, G glowing details, B what the tint may recolour): an outfit tint that keeps the texture's
+    // light and shade, and the glowing details recoloured to the Glow colour. The male and female glow
+    // cyan and are found from the texel; Catbyte's pink accents come from her mask.
     let mu = null;
     function modelMat(src) {
       const m = src.clone();
-      const u = mu = { uMask: { value: maskTex[P.base] || null }, uTint: { value: new THREE.Color() }, uTintK: { value: 0 }, uGlow: { value: new THREE.Color() } };
+      m.emissiveMap = null;
+      const u = mu = { uMask: { value: maskTex[P.base] || null }, uTint: { value: new THREE.Color() }, uTintK: { value: 0 }, uGlow: { value: new THREE.Color() },
+        uCyan: { value: CYAN[P.base] ?? 1 }, uLift: { value: LIFT.glow } };
       m.defines = { ...(m.defines || {}), OP_MASK: maskTex[P.base] ? 1 : 0 };
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, u);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            uniform sampler2D uMask; uniform vec3 uTint; uniform float uTintK; uniform vec3 uGlow;
-            // cyan glowing details, and warm skin the tint must leave alone (bare forearms, neck), from the texel in linear colour
-            float opGlowMask(vec3 c) { return clamp(((c.g + c.b) * 0.5 - c.r * 1.2 - 0.04) * 9.0, 0.0, 1.0) * smoothstep(0.1, 0.18, max(c.g, c.b)); }
-            float opSkin(vec3 c) { return smoothstep(1.05, 1.35, c.r / max(c.g, 1e-3)) * step(c.b, c.g) * smoothstep(0.03, 0.08, c.r); }`)
+            uniform sampler2D uMask; uniform vec3 uTint; uniform float uTintK; uniform vec3 uGlow; uniform float uCyan; uniform float uLift;
+            // cyan glowing details, from the texel in linear colour
+            float opGlowMask(vec3 c) { return clamp(((c.g + c.b) * 0.5 - c.r * 1.2 - 0.04) * 9.0, 0.0, 1.0) * smoothstep(0.1, 0.18, max(c.g, c.b)); }`)
           .replace('#include <map_fragment>', `#include <map_fragment>
+            vec3 opC = diffuseColor.rgb; float opG = 0.0;
             {
               vec3 c0 = diffuseColor.rgb / max(diffuse, vec3(1e-4));
-              float gm = opGlowMask(c0);
-              float l = dot(c0, vec3(0.299, 0.587, 0.114));
-              float cloth = 1.0;
+              vec4 mk = vec4(0.0, 0.0, 1.0, 0.0);
               #if OP_MASK
-                cloth = texture2D(uMask, vMapUv).b;
+                mk = texture2D(uMask, vMapUv);
               #endif
-              cloth *= 1.0 - opSkin(c0);
+              float gm = max(opGlowMask(c0) * uCyan, mk.g);
+              float l = dot(c0, vec3(0.299, 0.587, 0.114));
+              float cloth = mk.b * (1.0 - mk.r);
               vec3 c = mix(c0, uTint * clamp(l * 7.0, 0.0, 1.6), cloth * uTintK * (1.0 - gm));
               c = mix(c, uGlow * (0.35 + l * 1.4), gm);
+              opC = c; opG = gm;
               diffuseColor.rgb = c * diffuse;
             }`)
-          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-            { vec3 e0 = texture2D(emissiveMap, vEmissiveMapUv).rgb; float g2 = opGlowMask(e0);
-              float l2 = dot(e0, vec3(0.299, 0.587, 0.114));
-              float cl2 = 1.0 - opSkin(e0);
-              #if OP_MASK
-                cl2 *= texture2D(uMask, vEmissiveMapUv).b;
-              #endif
-              vec3 e = mix(e0, uTint * clamp(l2 * 7.0, 0.0, 1.6), cl2 * uTintK * (1.0 - g2));
-              totalEmissiveRadiance = (e * (1.0 - g2) + uGlow * g2 * 1.6) * emissive; }`);
+          .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance = opC * uLift + uGlow * opG * 1.6;`);
       };
-      m.customProgramCacheKey = () => 'op-model-' + m.defines.OP_MASK;
+      m.customProgramCacheKey = () => 'op-model2-' + m.defines.OP_MASK;
       return own(m);
     }
     function paintModel() {
@@ -363,12 +370,24 @@ window.Operator = (() => {
         o.frustumCulled = false; o.userData.zone = 'model';
         o.material = modelMat(o.material);
       });
+      // the hairstyle sits on the Head bone; its strands texture is grey, so the Hair colour sets its colour
+      const ht = tpl[P.base + ':hair'];
+      if (ht && B.Head) {
+        const hair = ht.clone(true); hair.name = 'hair';
+        hair.traverse(o => {
+          if (!o.isMesh) return;
+          const m = own(o.material.clone()); m.vertexColors = !!o.geometry.attributes.color; m.side = THREE.DoubleSide;
+          o.material = mats.hair = m; o.userData.zone = 'hair'; o.frustumCulled = false;
+        });
+        B.Head.add(hair);
+      }
       // shop gear that isn't part of the generated outfit hangs on the model's own bones
       mats.scarf = mat('scarf');
+      const fit = MODEL_FIT.mask[P.base] || MODEL_FIT.mask.male;
       if (B.Head) {
         const g = new THREE.Group(); g.name = 'acc-mask'; B.Head.add(g); accs.mask = g;
         const m = new THREE.Mesh(own(new THREE.CylinderGeometry(0.104, 0.094, 0.085, 32, 1, true, -Math.PI * 0.62, Math.PI * 1.24)), mats.scarf);
-        m.position.set(0, MODEL_FIT.mask[0], MODEL_FIT.mask[1]); m.scale.set(1, 1, MODEL_FIT.mask[2]); m.userData.zone = 'scarf'; g.add(m);
+        m.position.set(0, fit[0], fit[1]); m.scale.set(1, 1, fit[2]); m.userData.zone = 'scarf'; g.add(m);
       }
       return root;
     }
@@ -861,6 +880,7 @@ window.Operator = (() => {
       group, get bones() { return B; }, get preset() { return JSON.parse(JSON.stringify(P)); },
       height: () => 1.8 * BASES[P.base].scale * (1 + 0.04 * P.body.height),
       get model() { return isModel; },
+      get hasHair() { return !!(isModel && mats.hair); },
       // where shots leave from: the keyboard, its weapon
       kbWorld(out) { if (!kb || !kb.group.visible) return null; return kb.group.getWorldPosition(out); },
       play(name) { if (!A[name] || ONCE_LEN[name] || name === anim) return; prev = { name: anim, t }; anim = name; t = 0; blend = 0; },
@@ -889,7 +909,7 @@ window.Operator = (() => {
         const n = clean(next), rebuildNeeded = n.base !== P.base, kbChanged = n.kb.style !== P.kb.style || n.kb.color !== P.kb.color;
         P = n;
         if (rebuildNeeded || !isModel !== !model()) rebuild(); else { paint(); showAcc(); shape(); if (kbChanged) buildKb(); }
-        if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD); }
+        if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD, [P.base]); }
         frame();
       },
       repaint() { paint(); if (P.kb.color === 'theme') buildKb(); },
@@ -903,7 +923,7 @@ window.Operator = (() => {
       },
     };
     frame();
-    if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD); }
+    if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD, [P.base]); }
     return ctl;
   }
 
@@ -936,6 +956,8 @@ window.Operator = (() => {
     for (const g of G) {
       if (g.acc && P.acc[g.acc] && !has(g.id)) P.acc[g.acc] = false;
       if (g.kb && P.kb.style === g.kb && !has(g.id)) P.kb.style = 'slab';
+      // a body from the shop (Catbyte): until it's bought you fight as the female base, with your own board
+      if (g.base && P.base === g.base && !has(g.id)) { const d = defaults('female'); d.kb = P.kb; d.body = P.body; return locked(d); }
     }
     return P;
   }

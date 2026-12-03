@@ -28,7 +28,7 @@ Router.register('lab', (() => {
           <div class="lab-group">
             <span class="label">Base</span>
             <div class="seg" role="group" aria-label="Base" data-base>
-              ${Object.entries(Operator.BASES).map(([id, b]) => `<button type="button" data-v="${id}">${esc(b.name)}</button>`).join('')}
+              ${Object.entries(Operator.BASES).map(([id, b]) => `<button type="button" data-v="${id}">${esc(b.name)}<span data-baselock="${id}"></span></button>`).join('')}
             </div>
           </div>
           <div class="lab-group">
@@ -140,6 +140,7 @@ Router.register('lab', (() => {
     const out = [];
     for (const [a, name] of Operator.ACCESSORIES) if (P.acc[a] && lockedItem('acc', a)) out.push(name.toLowerCase());
     if (lockedItem('kb', P.kb.style)) out.push(`the ${P.kb.style} keyboard`);
+    const lb = lockedItem('base', P.base); if (lb) out.unshift(lb.name);
     return out;
   }
   function onTheme() { if (op) op.repaint(); }
@@ -165,9 +166,11 @@ Router.register('lab', (() => {
 
   function paintForm() {
     el.querySelectorAll('[data-base] [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === P.base)));
+    // a body sold in the shop shows its price until it's bought; you can still try it on here
+    el.querySelectorAll('[data-baselock]').forEach(t => { const g = lockedItem('base', t.dataset.baselock); t.innerHTML = g ? ` ${tag(g)}` : ''; });
     // the generated body takes an outfit tint and the glow colour; the code-built body takes every zone
     const isModel = !!(op && op.model);
-    const zones = isModel ? Operator.ZONES.filter(([z]) => z === 'glow') : Operator.ZONES;
+    const zones = isModel ? Operator.ZONES.filter(([z]) => z === 'glow' || (z === 'hair' && op.hasHair)) : Operator.ZONES;
     const tintRow = isModel ? `<label class="lab-color"><span>Outfit tint</span><input type="color" value="${P.tint.color}" data-tint="color" aria-label="Outfit tint colour"><code>${P.tint.color}</code></label>
       <label class="lab-slider"><span>Tint strength</span><input type="range" min="0" max="60" step="1" value="${Math.round(P.tint.k * 100)}" data-tint="k" aria-label="Tint strength"></label>` : '';
     el.querySelector('[data-body]').innerHTML = [['height', 'Height'], ['build', 'Build']].map(([k, n]) =>
