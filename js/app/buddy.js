@@ -84,7 +84,7 @@
     { route: 'boss', sel: '.boss-stage', at: 'out-r', dx: 18, dy: 0, face: 'left', bonus: 60 },
   ];
   // what it must never cover. Text is checked line by line on desktop.
-  const SOLID = 'a[href],button,input,select,textarea:not(.sr-input),[role=tab],.avc-stage,.avc-ctrl,.typebox,.breach-box,.boss-stage,.boss-type,.boss-hpbox,.wb-strip,.wb-demo,.wb-drawer,.race-panel,.rm-menu,.rm-dock,.rm-pop,.kb-picker,dialog';
+  const SOLID = 'a[href],button,input,select,textarea:not(.sr-input),[role=tab],.avc-stage,.avc-ctrl,.typebox,.breach-box,.boss-stage,.boss-type,.boss-hpbox,.wb-strip,.wb-demo,.wb-drawer,.race-panel,.rm-menu,.rm-dock,.rm-pop,.kb-picker,dialog,.tm';
   const TEXTY = /^(H1|H2|H3|H4|P|LI|DT|DD|LABEL|TH|TD|B|SPAN|SMALL|STRONG|EM|KBD|DIV)$/;
 
   // ---------- build ----------

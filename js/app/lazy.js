@@ -39,6 +39,8 @@ window.Lazy = (() => {
     breach: { js: ['js/breach/load.js'], ready: () => window.Breach && window.Breach.endlessScores },
     room: { js: ['js/room/load.js'], ready: () => window.Room && window.RoomItems },
     operator: { js: ['js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/op-stage.js'] },
+    // Art, the Typemaster, in his transmission panel; it loads 'operator' itself when it draws him in 3D
+    typemaster: { css: ['css/typemaster.css'], js: ['js/app/typemaster.js'] },
 
     // pages
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it
