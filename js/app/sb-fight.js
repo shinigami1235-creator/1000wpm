@@ -1012,7 +1012,7 @@ window.SuperFight = (() => {
       const { T } = F;
       const slowDial = T.wpm < 100;
       const soft = n => Math.round(n * (slowDial ? 0.7 : 1));
-      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 1600, KNOCK_MS = 4000;
+      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 1600, KNOCK_MS = 4000, CLASH2_IN = 1500, CLASH2_MS = 3500;
       const DMG = { slash: 11, sweep: 11, panels: 10 };
       // the Clash's scale: he pushes at 70% of the dial's letter rate (what a typist at the dial's speed keeps up mid-line, set
       // against the balance bots: one at 110% of the dial wins most Clashes, one at 70% loses them all)
@@ -1061,7 +1061,10 @@ window.SuperFight = (() => {
       // ---------- the Clash ----------
       function startClash(at, lodged = -1) {
         const lead = lodged < 0 ? 0 : lodged > 0 ? 0.08 * lodged : -0.1;
-        clash = { at, live: at + CLASH_IN, due: at + CLASH_IN + CLASH_MS, pos: lead, lodged: Math.max(0, lodged), last: at + CLASH_IN, over: false };
+        // phase 3 (Gid, 3 Dec 2026, the double Clash): out-type him once and he breaks off, drives his sword through a portal
+        // and it comes down at the bot from behind; a second, shorter lock to win (window.__clashDouble forces it, for clips)
+        const double = F.phase >= 3 || (typeof window !== 'undefined' && !!window.__clashDouble);
+        clash = { at, live: at + CLASH_IN, due: at + CLASH_IN + CLASH_MS, pos: lead, lodged: Math.max(0, lodged), last: at + CLASH_IN, over: false, stage: 1, double, total: CLASH_MS };
         F.emit('windup', { kind: 'clash', ms: CLASH_IN, len: CLASH_MS, lead, lodged: clash.lodged });
         holdAll(clash.due + 3000);
       }
@@ -1074,17 +1077,29 @@ window.SuperFight = (() => {
         c.pos -= dt / 2 * bossK();
         // test hook for clips: window.__clashPush = n adds Art's push at n per second, as if he were typing
         if (typeof window !== 'undefined' && window.__clashPush) c.pos += dt * window.__clashPush;
-        if (c.pos <= -1 || c.pos >= 1 || at >= c.due) endClash(at, c.pos >= 0);
+        if (c.pos <= -1 || c.pos >= 1 || at >= c.due) {
+          if (c.pos >= 0 && c.double && c.stage === 1) return turnClash(at);
+          endClash(at, c.pos >= 0);
+        }
+      }
+      // the second lock: he starts it a little ahead, and it's shorter
+      function turnClash(at) {
+        const c = clash;
+        c.stage = 2; c.live = at + CLASH2_IN; c.due = c.live + CLASH2_MS; c.last = c.live; c.pos = -0.2; c.total = CLASH2_MS;
+        F.emit('attack', { kind: 'clashTurn', ms: CLASH2_IN, len: CLASH2_MS, pos: c.pos });
+        holdAll(c.due + 3000);
       }
       function endClash(at, won) {
         const c = clash; clash = null;
         // a combo point reached in the Clash opens its selector once the knockdown or the bots' fall has played
         const hold = won ? 4200 : 3000;   // a won Clash: until his sword is back in his hand
         selAfter = at + hold; F.later(hold, () => { if (F.me.releaseSelect) F.me.releaseSelect(); });
-        if (won) { knocked = at + KNOCK_MS; F.deal(F.maxHp * 0.03, { src: 'clash', at: 'core', crit: true }); }
-        else F.hurtArt(soft(F.phase >= 3 ? 11 : 9), 'clash');
-        F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3) });
-        holdAll(at + (won ? KNOCK_MS + 2000 : 2200));   // he gets up over about 2 s after the knockdown
+        // winning both locks of the double Clash knocks him down for longer and hurts more; losing the second hurts more
+        const two = c.stage === 2, knockMs = KNOCK_MS * (two ? 1.5 : 1);
+        if (won) { knocked = at + knockMs; F.deal(F.maxHp * (two ? 0.05 : 0.03), { src: 'clash', at: 'core', crit: true }); }
+        else F.hurtArt(soft(two ? 14 : F.phase >= 3 ? 11 : 9), 'clash');
+        F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3), stage: c.stage });
+        holdAll(at + (won ? knockMs + 2000 : 2200));   // he gets up over about 2 s after the knockdown
         nextSpecial = at + SPECIAL_MS;
       }
       // ---------- regular attacks ----------
@@ -1159,7 +1174,7 @@ window.SuperFight = (() => {
         clearAdds() { for (const x of F.targets.filter(x => x.kind === 'packet')) dodged(x, false); },
         snap(at) {
           return {
-            clash: clash ? { pos: +clash.pos.toFixed(3), live: at >= clash.live, left: Math.max(0, Math.round(clash.due - at)), total: CLASH_MS, lodged: clash.lodged } : null,
+            clash: clash ? { pos: +clash.pos.toFixed(3), live: at >= clash.live, left: Math.max(0, Math.round(clash.due - at)), total: clash.total, lodged: clash.lodged, stage: clash.stage } : null,
             charge: charge ? { kind: charge.kind, left: Math.max(0, Math.round(charge.due - at)) } : null,
             volley: volley ? { rain: volley.rain, i: volley.i, n: volley.n, lodged: volley.lodged } : null,
             knocked: Math.max(0, Math.round(knocked - at)),
