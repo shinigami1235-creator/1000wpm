@@ -38,7 +38,7 @@ window.Lazy = (() => {
     // these loaders add their own files after themselves, so the group is ready when the globals are
     breach: { js: ['js/breach/load.js'], ready: () => window.Breach && window.Breach.endlessScores },
     room: { js: ['js/room/load.js'], ready: () => window.Room && window.RoomItems },
-    operator: { js: ['js/app/kb-shots.js', 'js/app/operator3d.js'] },
+    operator: { js: ['js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/op-stage.js'] },
 
     // pages
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it
@@ -92,7 +92,7 @@ window.Lazy = (() => {
   }
   // the group that defines each global other pages wait on
   const PROVIDES = { Breach: 'breach', Room: 'room', RoomItems: 'room', RushPage: 'rush', RushBoard: 'rushBoard',
-    MultiUI: 'net', Net: 'net', WordBank: 'words', LEARN: 'learn', Combat: 'combat', OutbreakNet: 'obCore' };
+    MultiUI: 'net', Net: 'net', Operator: 'operator', OpStage: 'operator', WordBank: 'words', LEARN: 'learn', Combat: 'combat', OutbreakNet: 'obCore' };
 
   const files = new Map(), groups = new Map();
   const url = f => new URL(f, document.baseURI).href;
