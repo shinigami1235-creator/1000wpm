@@ -455,7 +455,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const fwdA = new V(), leftA = new V(), dv = new V();
   const neutral = t => !atk && !charge && !clash && !tx && !knock && !disarm && !dead && !finishing && !backAt && t >= busyUntil && (!volley || !volley.rain);
   function footFrame(t, dt) {
-    if (!ready || !mx('MxStrafeL') || tx || dead) { svel.set(0, 0, 0); return; }   // a cutscene's shots are framed on where he stands
+    if (tx) { stand.lerp(HOME, Math.min(1, dt * 9)); svel.set(0, 0, 0); return; }   // a phase cutscene plays on his own spot, clear of the court's props: he's back on it in a third of a second, as the camera cuts in
+    if (!ready || !mx('MxStrafeL') || dead) { svel.set(0, 0, 0); return; }
     ctx.bot.at(v1); dv.set(v1.x - stand.x, 0, v1.z - stand.z);
     const d = dv.length() || 1; fwdA.copy(dv).multiplyScalar(1 / d); leftA.set(fwdA.z, 0, -fwdA.x);
     if (!foot.d0) foot.d0 = clamp(d, 14, 26);
@@ -1750,7 +1751,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     swarmOff();
     for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
     for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; }
-    txBase.copy(stand); svel.set(0, 0, 0); lunge = null; shove = 0;
+    txBase.copy(HOME); svel.set(0, 0, 0); lunge = null; shove = 0;
     txCircles.forEach(m => { m.position.x = txBase.x; m.position.z = txBase.z; }); txColumn.position.set(txBase.x, H * 0.55, txBase.z);
     const from = look;
     setLook(n, false);
