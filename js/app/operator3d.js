@@ -182,7 +182,8 @@ window.Operator = (() => {
   // arm/leg: { flex: forward, abd: out to its side, twist: + rolls it inward }; elbow and knee: bend; wrist: bend forward
   // shiftX/shiftZ move the hips over the floor (a dodge), lift raises them (a hop); footL/footR turn a foot
   // from level to lying along its shin, top down (kneeling), 0 to 1
-  const BLANK = () => ({ lean: 0, side: 0, twist: 0, nod: 0, turn: 0, tilt: 0, shiftX: 0, shiftZ: 0, lift: 0, footL: 0, footR: 0,
+  // fistL/fistR: 0 open hand to 1 a closed fist (the generated bodies' finger bones; the stand-in has none)
+  const BLANK = () => ({ lean: 0, side: 0, twist: 0, nod: 0, turn: 0, tilt: 0, shiftX: 0, shiftZ: 0, lift: 0, footL: 0, footR: 0, fistL: 0, fistR: 0,
     armL: { flex: 0, abd: 0, twist: 0 }, armR: { flex: 0, abd: 0, twist: 0 }, elbowL: 0, elbowR: 0, wristL: 0, wristR: 0, proL: 0, proR: 0,
     legL: { flex: 0, abd: 0 }, legR: { flex: 0, abd: 0 }, kneeL: 0, kneeR: 0 });
   function mixPose(a, b, w) {
@@ -220,7 +221,7 @@ window.Operator = (() => {
       p.lean = -6; p.nod = -16; p.turn = Math.sin(t * 2) * 6;
       // both fists up in a V, upper arms rolled so the forearms come in over the head (Gid's references)
       p.armL = { flex: 142, abd: 38, twist: 50 }; p.armR = { flex: 142, abd: 38, twist: 50 };
-      p.elbowL = p.elbowR = 28 + b * 8; p.wristL = p.wristR = 0;
+      p.elbowL = p.elbowR = 28 + b * 8; p.wristL = p.wristR = 0; p.fistL = p.fistR = 1;
       p.legL = { flex: 4 + b * 10, abd: 9 }; p.legR = { flex: 4 + b * 10, abd: 9 }; p.kneeL = p.kneeR = 6 + b * 22;
       return p;
     },
@@ -229,7 +230,7 @@ window.Operator = (() => {
       const p = BLANK(), ph = t * Math.PI * 2 * 1.6, b = (1 - Math.cos(ph)) / 2;
       p.lean = -4; p.nod = -12 + b * 3; p.turn = 6; p.twist = 4 * b;
       p.armR = { flex: 140 + b * 14, abd: 18, twist: 30 }; p.elbowR = 22 + (1 - b) * 52; p.wristR = 0;
-      p.armL = { flex: 50, abd: 25, twist: 20 }; p.elbowL = 112; p.wristL = 4;
+      p.armL = { flex: 50, abd: 25, twist: 20 }; p.elbowL = 112; p.wristL = 4; p.fistL = p.fistR = 1;
       p.legL = { flex: 4 + b * 6, abd: 8 }; p.legR = { flex: 4 + b * 6, abd: 8 }; p.kneeL = p.kneeR = 6 + b * 14;
       return p;
     },
@@ -646,6 +647,7 @@ window.Operator = (() => {
       group.add(built);
       paint(); showAcc();
       rest = {}; for (const n in B) rest[n] = B[n].position.clone();
+      curl = null;
       shape();
       // each limb's direction at rest, and the turn that straightens a rest bend in elbows and knees,
       // so 0 means a straight limb hanging down on both the stand-in and the model
@@ -809,6 +811,8 @@ window.Operator = (() => {
     const CHILD = { LeftArm: 'LeftForeArm', RightArm: 'RightForeArm', LeftForeArm: 'LeftHand', RightForeArm: 'RightHand',
       LeftUpLeg: 'LeftLeg', RightUpLeg: 'RightLeg', LeftLeg: 'LeftFoot', RightLeg: 'RightFoot' };
     let rest = {}, dirs = {}, straight = {}, legs = {};
+    let curl = null;
+    const FING = ['Index', 'Middle', 'Ring', 'Pinky'];
 
     // ---------- applying a pose ----------
     const qT = new THREE.Quaternion(), dir = new V(), q0 = new THREE.Quaternion(), qw = new THREE.Quaternion(), X = new V(1, 0, 0);
@@ -865,6 +869,37 @@ window.Operator = (() => {
         // kneeling: the foot lies back along the floor with its top down, instead of standing level
         const kf = s === 'Left' ? p.footL : p.footR;
         if (kf) ft.quaternion.multiply(qT.setFromAxisAngle(X, kf * 160 * R));
+      }
+      fists(p);
+    }
+    // fists: each finger curls toward the palm at all three knuckles, the thumb folds across. Bones have no rest
+    // rotation, so each finger's curl axis is worked out once from the rest pose: finger direction x palm normal.
+    function curlAxes() {
+      curl = {};
+      for (const s of ['Left', 'Right']) {
+        const i1 = rest[s + 'HandIndex1'], p1 = rest[s + 'HandPinky1'], i2 = rest[s + 'HandIndex2'];
+        if (!i1 || !p1 || !i2) continue;
+        const across = p1.clone().sub(i1), dI = i2.clone().normalize();
+        const n = s === 'Right' ? dI.clone().cross(across) : across.clone().cross(dI);
+        n.normalize();
+        const c = curl[s] = [];
+        for (const f of [...FING, 'Thumb']) {
+          const d = new THREE.Vector3();
+          for (const k of [2, 3, 4]) if (rest[s + 'Hand' + f + k]) d.add(rest[s + 'Hand' + f + k]);
+          if (d.lengthSq() < 1e-8) continue;
+          d.normalize();
+          // fingers curl about (direction x palm normal); the thumb folds across the front of the fingers about the
+          // palm normal itself, mirrored for the left hand so both fists match (checked on renders)
+          const ax = f === 'Thumb' ? n.clone().multiplyScalar(s === 'Right' ? 1 : -1) : d.clone().cross(n).normalize();
+          for (const k of [1, 2, 3]) { const b = B[s + 'Hand' + f + k]; if (b) c.push([b, ax, f === 'Thumb' ? (k === 1 ? 25 : 40) : (k === 1 ? 80 : k === 2 ? 95 : 60)]); }
+        }
+      }
+    }
+    function fists(p) {
+      if (!isModel || !B.RightHandIndex1) return;
+      if (!curl) curlAxes();
+      for (const [s, v] of [['Left', p.fistL || 0], ['Right', p.fistR || 0]]) {
+        for (const [b, ax, deg] of curl[s] || []) b.quaternion.setFromAxisAngle(ax, v * deg * R);
       }
     }
 

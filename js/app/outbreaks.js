@@ -262,7 +262,7 @@
   function leftSummary(r) {
     return { label: 'LEFT THE FIGHT', title: `You left ${r.name}`, sub: `${r.name} is still loose in ${r.place}. Your damage stays in the fight.`,
       stats: [['Time', shortClock(r.ms)], ['Your damage', Math.round(r.me.dmg)], ['Rank', `${r.me.rank} of ${r.pay.rows.length}`], ['wpm', r.sum ? r.sum.wpm : 0], ['Accuracy', (r.sum ? r.sum.acc : 0) + '%']],
-      coins: r.coins, xp: r.xp, share: shareText(r), op: 'lose' };
+      coins: r.coins, xp: r.xp, share: shareText(r), op: 'left' };
   }
 
   // the team panel: you and the others in the fight, by damage, the pace and the battery

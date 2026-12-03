@@ -332,7 +332,7 @@ Router.register('duel', (() => {
       end: leaving => {
         const st = lastState;
         Net.match.leave();
-        return leaving ? { label: 'CLASH', title: 'You left the duel', sub: `Counts as a loss against ${P[1 - me].name}.`, stats: [['Round', st ? Math.max(1, st.round) : 1], ['Damage', st ? UI.fmt(((st.sides[me] || {}).stats || {}).dmg || 0) : 0]], op: 'lose' } : null;
+        return leaving ? { label: 'CLASH', title: 'You left the duel', sub: `Counts as a loss against ${P[1 - me].name}.`, stats: [['Round', st ? Math.max(1, st.round) : 1], ['Damage', st ? UI.fmt(((st.sides[me] || {}).stats || {}).dmg || 0) : 0]], op: 'left' } : null;
       },
       after: () => {},
     });

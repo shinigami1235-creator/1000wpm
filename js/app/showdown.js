@@ -423,7 +423,7 @@ window.Showdown = (() => {
     function summary(winner, left) {
       const T = m.tot[me];
       return { label: 'SHOWDOWN', title: left ? 'You left the duel' : winner === me ? 'You won' : 'You lost', sub: `Counts as a loss against ${P[1 - me].name}.`,
-        op: winner === me && !left ? 'win' : 'lose', stats: [['Rounds', m.rounds.length], ['Words', T.words], ['Damage', T.dmg]], coins: m.result && m.result.reward ? m.result.reward.coins : 0, xp: m.result && m.result.reward ? m.result.reward.xp : 0 };
+        op: left ? 'left' : winner === me ? 'win' : 'lose', stats: [['Rounds', m.rounds.length], ['Words', T.words], ['Damage', T.dmg]], coins: m.result && m.result.reward ? m.result.reward.coins : 0, xp: m.result && m.result.reward ? m.result.reward.xp : 0 };
     }
     function paintEnd() {
       if (!alive) return;

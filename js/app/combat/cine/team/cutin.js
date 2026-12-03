@@ -54,6 +54,23 @@ window.TeamCutin = (() => {
     return s;
   }
 
+  // the cut-in's own sound (Gid, 4 Dec 2026: it was silent): an air whoosh as the panels slide in and a shorter,
+  // brighter one on the wipe into the film. Made here on the site's one AudioContext, at the Effects volume.
+  function whoosh(len, from, to, gain) {
+    try {
+      if (!window.WPMAudio || !window.TT || !TT.soundOn()) return;
+      const ac = WPMAudio.ctx(); if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime + 0.01, n = Math.ceil(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(from, t); bp.frequency.exponentialRampToValueAtTime(to, t + len);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + len * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(bp).connect(g).connect(WPMAudio.out(ac, 'fx'));
+      src.start(t); src.stop(t + len + 0.02);
+    } catch (e) {}
+  }
+
   async function play(def, raw, film) {
     const run = () => { try { return film(); } catch (e) { console.error(e); return Promise.resolve(false); } };
     const host = raw && raw.host;
@@ -81,12 +98,14 @@ window.TeamCutin = (() => {
       Object.assign(el.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
       document.body.append(el);
     } else host.append(el);
+    whoosh(0.42, 380, 2600, 0.5);
     TeamCutin.last = { at: performance.now(), you: !!you.url, mate: !!mate.url, name: def.name, mateName };
     await new Promise(r => { const tm = setTimeout(r, TeamCutin.HOLD); wake = () => { clearTimeout(tm); r(); }; });   // (tests lengthen it for stills)
     wake = null;
     if (!host.isConnected) { el.remove(); return false; }
     // the film sets up first (a heavy, blocking step), then the wipe runs over its first frames
     const p = run();
+    whoosh(0.26, 1800, 500, 0.35);
     requestAnimationFrame(() => { el.classList.add('out'); setTimeout(() => el.remove(), TeamCutin.WIPE + 80); });
     return p;
   }

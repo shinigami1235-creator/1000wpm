@@ -495,8 +495,8 @@
   function typemaster() {
     if (store.get('wpm-tm-home') || !window.Lazy) return;
     setTimeout(() => Lazy.need('typemaster').then(() => Typemaster.show('home', [
-      { text: "Welcome to Keyspace, operator. I'm Art, the Typemaster.", anim: 'proud' },
-      { text: 'Typos broke this world. Every word you type right repairs its code.', anim: 'idle', once: 'cast' },
+      { text: "Welcome to Keyspace, operator. I'm Art, the Typemaster, and I'll be your guide while you're in here.", anim: 'proud' },
+      { text: "Typos are breaking this world apart, and every word you type right repairs a piece of its code, so keep typing.", anim: 'idle', once: 'cast' },
     ])).catch(() => {}), 900);
   }
   function skip() { if (run && !run.ending) finish(true); }

@@ -20,7 +20,8 @@
 //   GameGuard.shareHtml(text) + GameGuard.wire(root, text)   share buttons for a page's own result screen
 //   GameGuard.opHtml(won, cls) + GameGuard.operator(root)    your operator on a page's own result screen
 //
-// summary: { label, title, sub, stats: [[name, value]], xp, coins, share, op: 'win' | 'lose' (optional, your operator) }
+// summary: { label, title, sub, stats: [[name, value]], xp, coins, share, op: 'win' | 'lose' | 'left' (optional, your operator;
+//   'left' is for leaving a fight that's still going: standing, not kneeling) }
 window.GameGuard = (() => {
   let g = null, dlg = null, mode = '', paused = false;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -137,7 +138,7 @@ window.GameGuard = (() => {
   // ---------- the result ----------
   function result(s) {
     const rows = (s.stats || []).filter(r => r && r[1] !== undefined && r[1] !== null);
-    show('result', `${s.op ? opHtml(s.op === 'win', 'gg-op') : ''}
+    show('result', `${s.op ? opHtml(s.op === 'left' ? 'left' : s.op === 'win', 'gg-op') : ''}
       <span class="gg-label"><svg class="gg-mark" viewBox="0 0 2001 2428" aria-hidden="true"><use href="#i-ctrl"/></svg>// ${esc(s.label || 'RESULT')}</span>
       <h2 id="gg-h">${esc(s.title || 'Fight over')}</h2>
       ${s.sub ? `<p class="gg-sub">${esc(s.sub)}</p>` : ''}
@@ -157,7 +158,7 @@ window.GameGuard = (() => {
   // shows in Terminal mode. One at a time: it goes when its result is hidden or removed.
   let opCur = null, opT = 0;
   // frame: 'waist' for a small box (the win pose from the hips up); a loss always shows the whole body on its knees
-  const opHtml = (won, cls = '', frame = '') => `<div class="res-op ${cls}" data-res-op="${won ? 'win' : 'lose'}"${frame ? ` data-frame="${frame}"` : ''} aria-hidden="true"></div>`;
+  const opHtml = (won, cls = '', frame = '') => `<div class="res-op ${cls}" data-res-op="${won === 'left' ? 'left' : won ? 'win' : 'lose'}"${frame ? ` data-frame="${frame}"` : ''} aria-hidden="true"></div>`;
   const shown = n => n.isConnected && n.getClientRects().length > 0;
   function opDrop() {
     clearInterval(opT); opT = 0;
@@ -171,14 +172,14 @@ window.GameGuard = (() => {
     if (window.TypeOpts && TypeOpts.get('display') === 'terminal') { host.remove(); return; }
     if (!shown(host) || !window.Lazy) return;   // hidden on a narrow screen
     opDrop();
-    const won = host.dataset.resOp === 'win';
+    const won = host.dataset.resOp === 'win', left = host.dataset.resOp === 'left';
     const g = window.TypeOpts && TypeOpts.gfx ? TypeOpts.gfx() : null;
     const p = (async () => {
       await Lazy.need('operator');
       if (!host.isConnected) return null;
       const st = await OpStage.mount(host, {
-        ops: [{ preset: Operator.mine(), anim: won ? 'celebrate' : 'defeat', rot: won ? -0.25 : -0.45, t: 0.5 }],
-        frame: won ? host.dataset.frame || 'full' : 'kneel', shadow: true, still: !!(g && g.level === 'low'), fps: 30, maxDpr: 1.25,
+        ops: [{ preset: Operator.mine(), anim: won ? 'celebrate' : left ? 'idle' : 'defeat', rot: won || left ? -0.25 : -0.45, t: 0.5 }],
+        frame: won || left ? host.dataset.frame || 'full' : 'kneel', shadow: true, still: !!(g && g.level === 'low'), fps: 30, maxDpr: 1.25,
       });
       if (!host.isConnected) { st.dispose(); return null; }
       requestAnimationFrame(() => host.classList.add('on'));

@@ -260,7 +260,7 @@ window.LearnPage = (() => {
       fk.light(null);
       showResult({ st, acc, wpm, coins: coins + bonus, prev, allNow });
       // Art cheers a pass while his panel is still up (lesson 1, below)
-      if (window.Typemaster) Typemaster.react(st ? 'cheer' : 'idle', st ? `Passed. Lesson ${i + 2} is open.` : null, { hold: st ? 6000 : 8000 });
+      if (window.Typemaster) Typemaster.react(st ? 'cheer' : 'idle', st ? `Nice, you passed. Lesson ${i + 2} is open whenever you're ready.` : null, { hold: st ? 6000 : 8000 });
     }
 
     function showResult({ st, acc, wpm, coins, prev, allNow }) {
@@ -309,7 +309,7 @@ window.LearnPage = (() => {
     try { tmOff = !!localStorage.getItem('wpm-tm-academy'); } catch (e) { tmOff = true; }
     if (i === 0 && !tmOff) {
       const guide = el.querySelector('[data-guide]');
-      Lazy.need('typemaster').then(() => { if (guide.isConnected) Typemaster.show('academy', [{ text: 'Every typist starts here. Hands first, speed comes later.', anim: 'idle', once: 'cast' }], { hold: Infinity, at: el.querySelector('.lx-lesson') }); }).catch(() => {});
+      Lazy.need('typemaster').then(() => { if (guide.isConnected) Typemaster.show('academy', [{ text: "Everyone starts with this lesson, me included. Get your hands in the right place first, since the speed comes on its own after that.", anim: 'idle', once: 'cast' }], { hold: Infinity, at: el.querySelector('.lx-lesson') }); }).catch(() => {});
       stops.push(() => window.Typemaster && Typemaster.hide());
     }
   }

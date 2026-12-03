@@ -813,7 +813,7 @@
           label: 'FIGHT ENDED', title: `You left ${r.bossName}`, sub: `${r.dialName} difficulty, phase ${r.phase} of 3`,
           stats: [['Time played', clock(r.ms)], ['Damage dealt', Math.round(r.dmg)], ['Words typed right', r.words],
             ['wpm', r.wpm], ['Accuracy', r.acc + '%'], ['Best combo', r.bestCombo], ['Blocks', r.blocks], ['Spells cast', r.casts], ['Support received', r.support]],
-          xp: res ? res.xp : 0, coins: res ? res.coins : 0, share: shareText(r), op: 'lose',
+          xp: res ? res.xp : 0, coins: res ? res.coins : 0, share: shareText(r), op: 'left',
         };
       },
       after: () => { newFight(); if (keys) keys.focus(); },

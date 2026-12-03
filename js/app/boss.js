@@ -233,8 +233,8 @@ Router.register('boss', (() => {
     if (!tmOff && window.Lazy) {
       const cov = el.querySelector('.wb-cover');
       Lazy.need('typemaster').then(() => { if (cov.isConnected && !started) Typemaster.show('boss', [
-        { text: `${NAME} is every typo nobody fixed, grown into one boss.`, anim: 'idle', once: 'cast' },
-        { text: 'Red words are its attacks. Type them first.', anim: 'proud' },
+        { text: `That's ${NAME}. It grew out of every typo nobody fixed, and it's the reason CTRL needs operators like you.`, anim: 'idle', once: 'cast' },
+        { text: "When it winds up an attack, a word in your line lights up red. Type it before the timer runs out and your bot blocks the hit.", anim: 'proud' },
       ], { hold: 30000, phoneTop: true }); }).catch(() => {});
     }
     // the arena's files load while the cover is up, so Enter goes straight in
@@ -2266,7 +2266,7 @@ Router.register('boss', (() => {
       coins: r ? r.coins + (r.bonus || 0) : 0,
       rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys, me.hitBreak) : '',
       share: shareLine(sess.dmg || sess.letters, false),
-      op: 'lose',   // the boss is still up: your operator on its knees
+      op: 'left',   // you left with the boss still up: your operator standing, not beaten
     };
   }
 

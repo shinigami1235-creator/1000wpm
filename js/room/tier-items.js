@@ -70,7 +70,8 @@
       mat: { q: [[699, 446], [827, 446], [828, 465], [697, 465]], kb: [0.05, 0.1, 0.8, 0.9], mouse: [0.92, 0.5] },
     },
     3: { name: 'Ops den', level: 25, w: 1376, h: 768, size: [5, 4.5], focus: 0.45, dim: 0.85,
-      op: { at: [958, 738], ppm: 255, rot: -0.55, anim: 'idle' },
+      // at the desk, typing with its back half to us: by the bed it covered the wall screen and the trophy case
+      op: { at: [540, 744], ppm: 212, rot: 3.45, anim: 'type' },
       glass: [506, 132, 222.5, 309.5],
       posters: [[[54, 121], [234, 148], [236, 402], [54, 404]], [[1192, 240], [1299, 231], [1300, 388], [1192, 389]]],
       // the plant hanging in front of the left frame, cut out of the picture (tools/room-front.py) and
