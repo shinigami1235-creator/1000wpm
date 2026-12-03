@@ -12,10 +12,10 @@
 window.Avatar = (() => {
   const RENDER_ON = ['profile', 'u', 'duel', 'party', 'lab', 'boss', 'leaderboard'];
   const mem = new Map();
-  // v5: operator portraits; older cached pictures are dropped
-  const LS = 'wpm-avatar-thumbs-v5', LS_MAX = 24;
+  // v6: the Meshy operator bodies (4 Dec 2026); older cached pictures are dropped
+  const LS = 'wpm-avatar-thumbs-v6', LS_MAX = 24;
   let store = {};
-  try { for (const k of ['wpm-avatar-thumbs', 'wpm-avatar-thumbs-v3', 'wpm-avatar-thumbs-v4']) localStorage.removeItem(k); store = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { store = {}; }
+  try { for (const k of ['wpm-avatar-thumbs', 'wpm-avatar-thumbs-v3', 'wpm-avatar-thumbs-v4', 'wpm-avatar-thumbs-v5']) localStorage.removeItem(k); store = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { store = {}; }
   for (const [k, v] of Object.entries(store)) mem.set(k, v);
 
   let mod = null, loading = null, started = false;
@@ -35,7 +35,7 @@ window.Avatar = (() => {
   function mine() {
     let p = null;
     try { p = window.TT && TT.store ? TT.store.get('wpm-operator', null) : null; } catch (e) { p = null; }
-    const owned = window.WPM ? ['op-mask', 'kb-compact', 'kb-split', 'kb-arc'].filter(id => WPM.owns(id)) : [];
+    const owned = window.WPM ? ['op-mask', 'op-catbyte', 'kb-compact', 'kb-split', 'kb-arc'].filter(id => WPM.owns(id)) : [];
     return { me: p, owned };
   }
   // simulated players get an operator from their name, the same one every time
@@ -48,7 +48,6 @@ window.Avatar = (() => {
     const [T, RB] = await Promise.all([import('three'), import('three/addons/geometries/RoundedBoxGeometry.js'),
       window.Lazy ? Lazy.need('operator') : Promise.resolve()]);
     const THREE = { ...T, RoundedBoxGeometry: RB.RoundedBoxGeometry };
-    await Operator.loadModels(THREE, 'lite');   // portraits are small; a big one swaps in the full model when it loads
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -71,13 +70,16 @@ window.Avatar = (() => {
       async thumb(look, size) {
         rim.color.set(window.Theme ? Theme.hex('accent') : '#39ff88');
         renderer.setPixelRatio(1); renderer.setSize(size, size, false);
-        const op = Operator.create(THREE, preset(look), { lite: size <= 320 });
+        const pr = preset(look);
+        await Operator.loadModels(THREE, 'lite', [pr.base]);   // this body only, so a portrait never shows the stand-in
+        const op = Operator.create(THREE, pr, { lite: size <= 320 });
         scene.add(op.group);
         op.at('idle', 0.4);
         op.group.updateMatrixWorld(true);
         const head = op.bones.Head.getWorldPosition(at);
-        camera.position.set(head.x + 0.16, head.y + 0.05, head.z + 1.05);
-        camera.lookAt(head.x, head.y - 0.04, head.z);
+        // the Head bone sits where the head meets the neck, so the face is about 9 cm above it
+        camera.position.set(head.x + 0.16, head.y + 0.1, head.z + 1.05);
+        camera.lookAt(head.x, head.y + 0.02, head.z);
         renderer.render(scene, camera);
         let url = canvas.toDataURL('image/webp', 0.88);
         if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/png');

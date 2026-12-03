@@ -29,6 +29,8 @@ window.REWARDS = {
     //   { id: 'kb-frost', name: 'Frost keyboard', price: 6000, kb: 'frost', from: '2026-12-15', until: '2027-01-05' }
     gear: [
       { id: 'op-mask', name: 'Face mask', price: 1200, acc: 'mask', icon: 'mask' },
+      // a whole operator body (base: js/app/operator3d.js BASES). Art's Catbyte, priced at the US$9.99 coin pack (4 Dec 2026)
+      { id: 'op-catbyte', name: 'Catbyte', price: 14000, base: 'catbyte', icon: 'img:assets/operators/catbyte-card.webp', desc: 'Art\'s operator: crop top, cargo pants, headphones and long hair with pink streaks. Her pink details glow.' },
       { id: 'kb-compact', name: 'Compact keyboard', price: 1800, kb: 'compact', icon: 'kb-compact', desc: 'Needles: your shots fly as three thin bolts at once.' },
       { id: 'kb-split', name: 'Split keyboard', price: 2500, kb: 'split', icon: 'kb-split', desc: 'Twin: your shots leave from both halves and cross on the target.' },
       { id: 'kb-arc', name: 'Arc keyboard', price: 3500, kb: 'arc', icon: 'kb-arc', desc: 'Storm: your shots fly as forked lightning.' },
