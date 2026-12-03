@@ -506,7 +506,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const artAim = out => ctx.artAim(out);
   function startAtk(kind, ms, t, d) {
     atk = { kind, t0: t, ms: ms / 1000, t1: 0, how: null };
-    if (kind === 'slash') { once('Attack', 0, 0.8, 0.55, t); set('Attack', tt => tt - t < 0.55 ? 0.8 * ease((tt - t) / 0.55) : 0.8 + 0.08 * k01(tt, t + 0.55, t + atk.ms), t); sfx('svSwing'); }
+    // the slash: the Meshy overhead, or (2 in 5) the sword-and-shield cut with the panels locked on his arm as a shield
+    if (kind === 'slash' && mx('MxShSlash') && (Math.random() < 0.4 || (typeof window !== 'undefined' && window.__svShield))) {   // window.__svShield: always, for stills
+      atk.sh = true; shieldUp(t, atk.ms + 1.6);
+      set('MxShSlash', tt => tt - t < 0.45 ? 0.36 * ease((tt - t) / 0.45) : 0.36 + 0.04 * k01(tt, t + 0.45, t + atk.ms), t); sfx('svSwing');
+    } else if (kind === 'slash') { once('Attack', 0, 0.8, 0.55, t); set('Attack', tt => tt - t < 0.55 ? 0.8 * ease((tt - t) / 0.55) : 0.8 + 0.08 * k01(tt, t + 0.55, t + atk.ms), t); sfx('svSwing'); }
     // the sweep: the blade drawn back (MxSweep 0 to 0.42 s), held while the block word is typed, then swung through on the block or the hit
     if (kind === 'sweep') { if (mx('MxSweep')) set('MxSweep', tt => tt - t < 0.5 ? 0.42 * ease((tt - t) / 0.5) : 0.42 + 0.06 * k01(tt, t + 0.5, t + atk.ms), t); else set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('svSwing'); }
     if (kind === 'panels') {
@@ -524,7 +528,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (!atk || atk.t1) return;
     atk.t1 = t; atk.how = how;
     const blocked = how === 'block';
-    if (atk.kind === 'slash') { const c = acts.Attack.time; set('Attack', tt => c + (1.6 - c) * easeIn((tt - t) / 0.28) + (tt - t > 0.28 ? (2.8 - 1.6) * k01(tt, t + 0.28, t + 1.4) : 0), t, 0.05); }
+    if (atk.kind === 'slash' && atk.sh && track.name === 'MxShSlash') { const c = acts.MxShSlash.time; set('MxShSlash', tt => c + (0.8 - c) * easeIn(Math.min(1, (tt - t) / 0.28)) + (tt - t > 0.28 ? 0.48 * k01(tt, t + 0.28, t + 1.0) : 0), t, 0.05); if (shield) shield.end = Math.min(shield.end, t + 0.9); }
+    else if (atk.kind === 'slash') { const c = acts.Attack.time; set('Attack', tt => c + (1.6 - c) * easeIn((tt - t) / 0.28) + (tt - t > 0.28 ? (2.8 - 1.6) * k01(tt, t + 0.28, t + 1.4) : 0), t, 0.05); }
     if (atk.kind === 'sweep') {
       // through the swing (0.67 to 1.0 s) fast, then the follow-through and back to guard
       if (track.name === 'MxSweep') { const c = acts.MxSweep.time; set('MxSweep', tt => tt - t < 0.32 ? c + (1.05 - c) * easeIn((tt - t) / 0.32) : 1.05 + 0.9 * easeOut(k01(tt, t + 0.32, t + 1.2)), t, 0.05); }
@@ -555,10 +560,58 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const flying = [];
   function pickPanels(n) {
     const pool = p3.on ? p3.outer : panels;
-    const free = pool.filter(o => !o.fly);
+    const free = pool.filter(o => !o.fly && !o.sh);
     const out = [];
     for (let i = 0; i < n && free.length; i++) out.push(free.splice(Math.floor(Math.random() * free.length), 1)[0]);
     return out;
+  }
+  // ---------- the panel shield ----------
+  // (Gid, 3 Dec 2026: "our sword is one handed but it works 2 handed when gripped. so to balance the one handed with
+  // shield. lets make the panels into shields during those actions"): for the sword-and-shield moves (MxBlock, MxShSlash)
+  // three panels (wheel segments in phase 3) fly off his back and lock edge to edge on his left forearm as a shield,
+  // curved a little, facing out; when the move is done they spread apart and go back to their places
+  let shield = null;   // { t0, end, outT, set }
+  const shP = new V(), shUp = new V(), shN = new V(), shR = new V(), shM = new THREE.Matrix4(), shQ = new Q(), shO = new V(), shQ2 = new Q(), shQ3 = new Q();
+  function shieldUp(t, hold) {
+    if (shield && !shield.outT) { shield.end = Math.max(shield.end, t + hold); return; }
+    if (shield) for (const o of shield.set) o.sh = false;
+    const set = pickPanels(3);
+    if (set.length < 3) { for (const o of set) o.sh = false; shield = null; return; }
+    for (const o of set) o.sh = true;
+    shield = { t0: t, end: t + hold, outT: 0, set };
+    sfx('svPanel');
+  }
+  function shieldDown(t, now) {
+    if (!shield) return;
+    if (now) { for (const o of shield.set) o.sh = false; shield = null; return; }
+    if (!shield.outT) shield.outT = t;
+  }
+  // where the shield sits this frame: on the left forearm, facing out from his chest; and how far in it is (0 to 1)
+  function shieldFrame(t, f) {
+    if (!shield) return 0;
+    if (!shield.outT && t >= shield.end) shield.outT = t;
+    const kin = ease((t - shield.t0) / 0.3), kout = shield.outT ? 1 - ease((t - shield.outT) / 0.45) : 1;
+    if (shield.outT && t - shield.outT >= 0.45) { shieldDown(t, true); return 0; }
+    const el = bones.LeftForeArm.getWorldPosition(v1), hd = bones.LeftHand.getWorldPosition(v2);
+    shUp.copy(hd).sub(el).normalize();
+    shN.copy(f.back).negate(); shN.addScaledVector(shUp, -shN.dot(shUp)).normalize();
+    shR.crossVectors(shUp, shN).normalize();
+    shM.makeBasis(shR, shUp, shN); shQ.setFromRotationMatrix(shM);
+    shP.copy(el).lerp(hd, 0.6).addScaledVector(shN, H * 0.06);
+    return Math.min(kin, kout);
+  }
+  // one piece of the shield: from where it would be (home) to its slot in the shield; on the way out they spread first
+  function shieldPlace(o, k) {
+    const i = shield.set.indexOf(o); if (i < 0 || k <= 0) return;
+    // the panels at 1.5 times their size, so the three read as one shield the width of his chest
+    const x = i - 1, w = (p3.on ? H * 0.1 : H * 0.083) * 1.5;
+    shO.set(x * w, 0, -Math.abs(x) * H * 0.014).applyQuaternion(shQ);
+    const spread = shield.outT ? (1 - k) * H * 0.18 : 0;
+    const to = v3.copy(shP).add(shO).addScaledVector(shO.normalize(), spread);
+    o.m.position.lerp(to, k);
+    shQ2.copy(shQ).multiply(shQ3.setFromEuler(new THREE.Euler(0, -x * 0.28, p3.on ? Math.PI / 2 : 0)));
+    o.m.quaternion.slerp(shQ2, k);
+    o.m.scale.setScalar(1 + 0.5 * k);
   }
   function launch(o, t, stage) { sfx('svPanel'); const j = { o, t0: t, stage, from: new V().copy(o.m.position), hang: new V(), fire: 0, hit: false, done: 0, dodgeSide: Math.random() < 0.5 ? -1 : 1 }; o.fly = j; flying.push(j); return j; }
   function fire(j, t, hit) {
@@ -1431,6 +1484,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     [3.6, 4.6, [0.55, 0.46, -1.2], [0.47, 0.45, -1.08], [0, 0.55, 0], 46], [4.6, 8.1, [0.18, 0.16, 1.85], [0.15, 0.17, 1.6], [0, 0.56, 0], 44]];
   const SHOT12 = shotsOf(S12), SHOT23 = shotsOf(S23);
   function startTx(n, t) {
+    shieldDown(t, true);
     tx = { n, t0: t, len: TX_LEN[n], planted: false };
     atk = null; volley = null; charge = null; queue = []; knock = null; backAt = 0;
     if (clash) { clash = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; ctx.bot.hold(null); }
@@ -1514,7 +1568,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       }
       if (d.kind === 'volley' || d.kind === 'rain') { charge = null; startVolley(t, d, d.kind === 'rain'); }
       if (d.kind === 'portals') { for (let i = 0; i < (d.n || 2); i++) queue.push({ P: portalOpen(t + i * 0.1, i, false) }); }
-      if (d.kind === 'clash') { charge = null; startClash(t, d); }
+      if (d.kind === 'clash') { charge = null; shieldDown(t); startClash(t, d); }
     }
     if ((n === 'block' || n === 'blockFail' || n === 'cancel') && atk && ['slash', 'sweep', 'panels'].includes(d.attack)) resolve(n, t);
     if (n === 'attack') {
@@ -1527,12 +1581,15 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5);
       // a crit or a landed special rocks him back (MxImpact) when he's standing in guard, at most every 2.5 s
       if ((d.crit || d.src === 'spell') && mx('MxImpact') && track.name === 'MxIdle' && !atk && !charge && !volley && !clash && !tx && !knock && !disarm && !dead && !finishing && t - flinchAt > 2.5) {
-        flinchAt = t; set('MxImpact', tt => Math.min(clips.MxImpact.duration - 0.05, (tt - t) * 1.1), t, 0.1); thenIdle(t, 1.05);
+        flinchAt = t;
+        // half the time he takes it on the panel shield (MxBlock), half the time it rocks him (MxImpact)
+        if (mx('MxBlock') && (Math.random() < 0.5 || (typeof window !== 'undefined' && window.__svShield))) { shieldUp(t, 1.25); set('MxBlock', tt => 0.42 * ease(Math.min(1, (tt - t) / 0.3)) + 0.12 * k01(tt, t + 0.95, t + 1.25), t, 0.1); thenIdle(t, 1.3); }
+        else { set('MxImpact', tt => Math.min(clips.MxImpact.duration - 0.05, (tt - t) * 1.1), t, 0.1); thenIdle(t, 1.05); }
       }
     }
     if (n === 'phase') { roarT = t; if (ready && TX_LEN[d.n]) startTx(d.n, t); else later(t + 0.45, () => setLook(d.n)); }
     // beaten (MxDeath): the stagger doubles him over (to 0.9 s, bent on his sword arm), the finish drops him on his face
-    if (n === 'stagger') { atk = null; volley = null; charge = null; queue = []; if (mx('MxDeath')) set('MxDeath', tt => 0.9 * ease((tt - t) / 1.0), t, 0.2); else set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
+    if (n === 'stagger') { shieldDown(t); atk = null; volley = null; charge = null; queue = []; if (mx('MxDeath')) set('MxDeath', tt => 0.9 * ease((tt - t) / 1.0), t, 0.2); else set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
     if (n === 'win') {
       dead = true; deadT = 0;
       if (track.name === 'MxDeath') { const c0 = Math.min(acts.MxDeath.time, 0.9); set('MxDeath', tt => c0 + (clips.MxDeath.duration - 0.02 - c0) * ease((tt - t) / 1.5), t, 0.1); }
@@ -1577,6 +1634,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // panels: an arc behind him, folded into wings from phase 2
     if (tx && tx.n === 2) wingK = tx.wing; else wingK += ((look >= 2 ? 1 : 0) - wingK) * Math.min(1, dt * 6);
     const fq = boss.getWorldQuaternion(q1), roar = track.name === 'Skill_01' ? 1 : 0;
+    const shK = shieldFrame(t, f);
     if (!p3.on) panels.forEach((o, i) => {
       if (o.fly) return;
       const u = i / (NP - 1) - 0.5, bob = Math.sin(t * 1.1 + i * 1.7) * H * 0.015;
@@ -1588,6 +1646,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       qa.slerp(new Q().setFromEuler(new THREE.Euler(0, side * 0.35, side * (0.25 + 0.55 * kk))), wingK);
       pa.applyQuaternion(fq);
       o.m.position.copy(f.chest).add(pa); o.m.quaternion.copy(fq).multiply(qa); o.m.scale.setScalar(1);
+      if (o.sh) shieldPlace(o, shK);
     });
     const chg = charge ? ease((t - charge.t0) / charge.ms) : 0;
     PCOL.k.value = (1 + 0.8 * roar + 1.2 * chg) * (tx && tx.n === 2 && tx.dim < 1 ? Math.max(0.15, tx.dim) : 1);
@@ -1618,7 +1677,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         o.m.quaternion.copy(hq).multiply(q1.setFromEuler(new THREE.Euler(0, 0, (1 - pp) * 3.5)));
         o.m.scale.setScalar(idx < 8 ? 1 : Math.max(0.001, pp));
       };
-      p3.outer.forEach((o, i) => { if (o.fly) return; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(1); if (p3.assemble != null) assembleAt(o, i, o.m.position.clone(), o.m.quaternion.clone()); });
+      p3.outer.forEach((o, i) => { if (o.fly) return; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(1); if (p3.assemble != null) assembleAt(o, i, o.m.position.clone(), o.m.quaternion.clone()); if (o.sh) shieldPlace(o, shK); });
       p3.inner.forEach((o, j) => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); if (p3.assemble != null) assembleAt(o, 12 + j, o.m.position.clone(), o.m.quaternion.clone()); });
     }
     if (tx) sweepSet(tx.sweep || 0);
@@ -1697,7 +1756,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     svClash: { pri: 3.6, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
   };
 
-  function reset() { clash2Off(); disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
+  function reset() { shieldDown(0, true); clash2Off(); disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
   function dispose() { if (ctx.clipping) ctx.clipping(false); ctx.bot.hold(null); clearLodged(); }
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
@@ -1721,5 +1780,5 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       const yawOf = (a, b) => { const l = bones[a].getWorldPosition(new V()), r = bones[b].getWorldPosition(new V()); return +(Math.atan2(-(r.z - l.z), r.x - l.x) * 180 / Math.PI).toFixed(1); };
       const r = { sh: yawOf('LeftArm', 'RightArm'), hip: yawOf('LeftUpLeg', 'RightUpLeg') }; group.position.copy(keep); return r; },
     probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const sh = bones.RightArm.getWorldPosition(new V()), hd = bones.RightHand.getWorldPosition(new V()); const r = { arm: +Math.atan2(hd.z - sh.z, hd.y - sh.y).toFixed(3), sh: sh.toArray().map(x => +x.toFixed(2)), grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
-    loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
+    loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, t: tNow, shield: !!shield, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
 };
