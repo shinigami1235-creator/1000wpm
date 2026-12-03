@@ -1265,9 +1265,10 @@ window.RushScene = (() => {
     // your spell (Gid, 28 Nov 2026: the shot follows the cast to the landing): low behind you as it leaves,
     // then a hard cut to three-quarters on the titan from the right as it lands. Sized from the spell's hits;
     // a fizzle gets the same two beats for the block or the dodge, a self buff a short look at you.
-    const CAST_OUT = SP((u, o, l) => { coreWorld(dB); if (bot) { botFrame(); o.copy(YOU).addScaledVector(fG, 4.6 - 0.5 * u).addScaledVector(fR, 2.3); o.y = YOU.y + 1.1 + 0.2 * u; } else o.set(YOU.x + 1.5, YOU.y + 1.3 + 0.2 * u, YOU.z + 3.4 - 0.5 * u); l.copy(dB).lerp(YOU, 0.25); }, { cut: 1, fov: 46, omega: 12, frame: bot ? ['bot', -0.4, -0.22] : null });
+    const CAST_OUT = SP((u, o, l) => { coreWorld(dB); if (bot) { botFrame(); o.copy(YOU).addScaledVector(fG, 6.4 - 0.6 * u).addScaledVector(fR, 3.6); o.y = YOU.y + 1.9 + 0.2 * u; } else o.set(YOU.x + 1.5, YOU.y + 1.3 + 0.2 * u, YOU.z + 3.4 - 0.5 * u); l.copy(dB).lerp(YOU, 0.3); }, { cut: 1, fov: 46, omega: 12, frame: bot ? ['bot', -0.48, -0.32] : null });
     const LANDS = SP((u, o, l) => { bossAt(dA); coreWorld(dB); const H = bossH(), d = fitD(H, 0.74, 42) * (1 - 0.05 * u); o.set(dA.x + d * 0.58, H * 0.36 + 0.4 * u, dA.z + d * 0.82); l.copy(dB); l.y -= H * 0.05; }, { cut: 1, fov: 42, omega: 10 });
-    const BUFF = SP((u, o, l) => { if (bot) { botFrame(); o.copy(YOU).addScaledVector(fG, -2.2).addScaledVector(fR, 2.0 - 0.3 * u); o.y = YOU.y + 0.5; } else o.set(YOU.x + 2.2 - 0.3 * u, YOU.y + 0.6, YOU.z - 2.4); l.copy(YOU); l.y += 0.3; }, { cut: 1, fov: 40, omega: 10 });
+    // (4 Dec 2026) back far enough for the buff's whole effect round the bot, not just its face
+    const BUFF = SP((u, o, l) => { if (bot) { botFrame(); o.copy(YOU).addScaledVector(fG, -1.6).addScaledVector(fR, 5.2 - 0.4 * u); o.y = YOU.y + 1.5; } else o.set(YOU.x + 4.6 - 0.4 * u, YOU.y + 1.5, YOU.z - 1.8); l.copy(YOU); l.y += 0.6; }, { cut: 1, fov: 44, omega: 10 });
     function spellCam(id, hits, fizz) {
       if (!director || !dirShots || reduce) return;
       const sp = window.Combat && Combat.spell(id);

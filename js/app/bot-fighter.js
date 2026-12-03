@@ -912,7 +912,7 @@ window.BotFighter = (() => {
         else if (act.kind === 'move') { act.M.body(u, P, act); face = act.name === 'duck' || act.name === 'leap' || act.name === 'parry' ? 'focus' : 'angry'; }
         else if (act.kind === 'spell') {
           const rise = env(u, 0, 0.45, 0.95), drive = snap(u, 0.62, 0.72, 1);
-          P.y += 1.2 * rise; P.orb += 2.2 * rise * (1 - drive); P.flash += 2.2 * snap(u, 0.6, 0.68, 0.9); P.rx += -0.45 * env(u, 0, 0.45, 0.65) + 0.55 * drive; P.z += 1.4 * drive - 0.4 * env(u, 0, 0.4, 0.65);
+          P.y += 1.2 * rise; P.orb += 1.0 * rise * (1 - drive); P.flash += 1.2 * snap(u, 0.6, 0.68, 0.9);   // (4 Dec 2026) the orb swelled to fill a close cutaway; now it stays the bot's size P.rx += -0.45 * env(u, 0, 0.45, 0.65) + 0.55 * drive; P.z += 1.4 * drive - 0.4 * env(u, 0, 0.4, 0.65);
           P.sx += 0.15 * rise; P.sy += 0.15 * rise; P.glow += 2.6 * rise + 1.5 * drive; P.halo += 1.2 * rise; P.ears += 1 * rise; P.legs -= 0.8 * rise; P.ant += rise; P.hat += 0.3 * rise;
           P.spinZ += id === 'nova' ? -TAU * 3 * sm(ramp(u, 0.1, 0.7)) : 0;
           face = 'angry';

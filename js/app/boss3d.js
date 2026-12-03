@@ -1215,6 +1215,13 @@ window.BossScene = (() => {
       const sd = (tB.z * (gamePos.x - y.x) - tB.x * (gamePos.z - y.z)) > 0 ? 1 : -1;
       o.copy(y).addScaledVector(tB, 1.5); o.x += tB.z * sd * (3.2 - 0.6 * ease(u)); o.z -= tB.x * sd * (3.2 - 0.6 * ease(u)); o.y = y.y + 0.5; l.copy(y); l.y += 0.3; },
       { len: 0.6, slow: 0.6, cut: 1, omega: 12, fov: 34, frame: ['face', -0.3, 0.05], face: 1 });   // the face a third in from the left
+    // a buff on your bot (4 Dec 2026): the same side-on look as CLOSE but back far enough for the buff's whole effect
+    // round the bot (the rain column, the flames, the shield plates), not just its face
+    const BUFF_W = P((u, o, l) => {
+      const y = raidPos[RAID]; toBoss(y);
+      const sd = (tB.z * (gamePos.x - y.x) - tB.x * (gamePos.z - y.z)) > 0 ? 1 : -1;
+      o.copy(y).addScaledVector(tB, 2.2); o.x += tB.z * sd * (6.4 - 0.6 * ease(u)); o.z -= tB.x * sd * (6.4 - 0.6 * ease(u)); o.y = y.y + 1.6; l.copy(y); l.y += 0.9; },
+      { len: 0.9, cut: 1, omega: 12, fov: 40, frame: ['face', -0.3, -0.05], face: 1 });
     const WIDE_HIT = P((u, o, l) => {                                  // side on to the boss as it's hit
       bossFrame(); const H = bossH(), d = fitD(H, 0.55, 40) * (1 - 0.12 * u), sd = bS.dot(tB.copy(gamePos).sub(root.position)) > 0 ? 1 : -1;
       o.copy(root.position).addScaledVector(bS, sd * d).addScaledVector(bF, d * 0.2); o.y = H * 0.35 + 1.2 * u; l.copy(anchorCore); },
@@ -1234,8 +1241,8 @@ window.BossScene = (() => {
       { len: 1, cut: 1, omega: 10, fov: 40 });
     const SHOULDER = P((u, o, l) => {                                  // over your bot's shoulder as the blast goes in
       const y = raidPos[RAID], b = root.position, H = bossH(); toBoss(y); const gap = Math.hypot(b.x - y.x, b.z - y.z);
-      const d = Math.max(gap + 3.2, fitD(H, 0.62, 44)) - 1.2 * u; dD.crossVectors(dY, tB);
-      o.set(b.x, 0, b.z).addScaledVector(tB, -d).addScaledVector(dD, 1.5); o.y = y.y + 2.2; l.copy(anchorCore).lerp(anchorHead, 0.4); },
+      const d = Math.max(gap + 4.6, fitD(H, 0.62, 44)) - 1.2 * u; dD.crossVectors(dY, tB);
+      o.set(b.x, 0, b.z).addScaledVector(tB, -d).addScaledVector(dD, 3.2); o.y = y.y + 2.8; l.copy(anchorCore).lerp(anchorHead, 0.4); },
       { len: 0.95, slow: 0.5, cut: 1, fov: 44, omega: 10 });
     const CLASH = P((u, o, l) => {                                     // low behind your barrier as the blow smashes into it
       o.copy(aim); o.x += 6; o.y = 2 + 0.8 * u; o.z += 9 - 1.5 * u; l.copy(aim); l.y = 5; l.z -= 5; },
@@ -1349,7 +1356,7 @@ window.BossScene = (() => {
     function spellCam(id, hits, fizz) {
       if (!director || !dirShots || reduce) return;
       const sp = window.Combat && Combat.spell(id);
-      if (!fizz && sp && !sp.strike) { dirShots.buffCam ||= { pri: 1, parts: [{ ...CLOSE, len: 0.9, slow: 0 }] }; play('buffCam'); return; }
+      if (!fizz && sp && !sp.strike) { dirShots.buffCam ||= { pri: 1, parts: [{ ...BUFF_W, len: 1.1, slow: 0 }] }; play('buffCam'); return; }
       const f = hits && hits.length ? hits[0].at / 1000 : 0.5, last = hits && hits.length ? hits[hits.length - 1].at / 1000 : f;
       const a = Math.round(clamp(f - 0.4, 0.2, 0.6) * 20) / 20;
       const b = Math.round(clamp(f - 0.25 - a + Math.min(1.6, last - f) + 0.85, 0.8, 2.6) * 20) / 20;
