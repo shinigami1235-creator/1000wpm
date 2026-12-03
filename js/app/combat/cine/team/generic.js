@@ -117,7 +117,7 @@
           rel.copy(you.home).addScaledVector(D.side, bs * 1.4);
           D.fly(mate, mateFrom, rel, u, 1.2, you.p);
           D.put(you, you.home, mate.p);
-          D.act(mate, 'move:dive', k(t, 0, 0.8)); if (t > 0.6) D.act(you, 'block', k(t, 0.6, 0.9));
+          D.act(mate, 'move:dive', k(t, 0, 0.8));
           if (t > 0.72) { v1.lerpVectors(you.p, mate.p, 0.5); kit.flare(v1, D.HI, 0.5 + 0.3 * Math.sin(t * 6), 0.06, 1); }
         } else if (t < 2.6) {
           // the spin: round their middle, faster and rising

@@ -304,7 +304,7 @@
           for (let j = 0; j < n; j++) { pt(tail + (head - tail) * j / n, v1); pt(tail + (head - tail) * (j + 1) / n, v2); kit.seg(v1, v2, 0.28, you.col, 0.9); kit.seg(v1, v2, 0.08, D.HI, 1); }
           if (!r.hit && u >= 1) { r.hit = true; landed++; kit.flare(r.land, you.col, H * 0.12, 0.35, 1.1); kit.ring(r.land, null, D.HI, 0.2, H * 0.15, 0.35, 0.1); S.shake(0.3); if (landed === N) D.hit(core, you.col, H * 0.5, { react: 'break', power: 1400, ring: true }); else if (landed === 3 && ctx.boss && ctx.boss.react) ctx.boss.react('flinch', 300); }
         }
-        if (t > 0.8 && t < 4.8) D.act(mate, 'block', Math.min(0.5, k(t, 0.8, 1.3) * 0.5));
+        if (t > 0.8 && t < 4.8) D.act(mate, 'move:parry', 0.5 * Math.min(1, k(t, 0.8, 1.3)));
         if (t > 0.6 && t < 1.6) D.act(you, 'charge', k(t, 0.6, 1.6));
         else if (t >= 1.6 && t < 3.2) D.act(you, 'move:beam', 0.35 + 0.3 * k(t, 1.6, 3.2));
         if (t > 6.3) { D.cheer(you); D.cheer(mate); }

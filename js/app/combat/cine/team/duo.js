@@ -131,10 +131,14 @@ window.Duo = (() => {
     const gMats = [], glows = [], halos = [];
     let gi = 0, hi = 0;
     const haloGeo = new THREE.PlaneGeometry(2, 2);
+    // its own soft round glow (a sprite with no map is a hard white square)
+    const gcv = document.createElement('canvas'); gcv.width = gcv.height = 64;
+    { const c2 = gcv.getContext('2d'), gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(0.6, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64); }
+    const glowMap = new THREE.CanvasTexture(gcv);
     const HALO_FS = 'uniform vec3 uC; uniform float uA; uniform float uW; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; float a = smoothstep(1.0 - uW, 1.0 - uW * 0.4, r) * smoothstep(1.0, 0.96, r) + smoothstep(1.0 - uW * 3.0, 1.0, r) * step(r, 1.0) * 0.25; gl_FragColor = vec4(uC * a * uA, 1.0); }';
     function glow(at, col, size, k = 1) {
       let s = glows[gi];
-      if (!s) { const m = new THREE.SpriteMaterial({ map: kit.glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); gMats.push(m); s = new THREE.Sprite(m); s.renderOrder = 8; root.add(s); glows.push(s); }
+      if (!s) { const m = new THREE.SpriteMaterial({ map: glowMap, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); gMats.push(m); s = new THREE.Sprite(m); s.renderOrder = 8; root.add(s); glows.push(s); }
       gi++; s.visible = true; s.position.copy(at); s.scale.setScalar(size); s.material.color.set(col).multiplyScalar(0.6 * k); return s;
     }
     function halo(at, nrm, col, r, w = 0.1, a = 0.9) {
@@ -173,8 +177,11 @@ window.Duo = (() => {
           update(t, dt);
           // a bot nobody posed this frame plays its own idle
           for (const a of [you, mate]) if (a.upd && !a.posed && dt > 0) try { a.upd(dt); } catch (e) {}
+          // after the bots drew themselves: shields down, and the thruster a steady flame (it flickers at 6 Hz in a fight)
+          for (const sh of shields) sh.visible = false;
+          for (const a of [you, mate]) { const ps = a.bot && a.bot.parts; if (ps && ps.exhaust) { ps.exhaust.scale.set(1, 0.95, 1); if (ps.exMat) ps.exMat.opacity = 0.36; } }
         },
-        dispose() { try { if (dispose) dispose(); } catch (e) {} for (const [o, key, f, own] of held) { if (own) o[key] = f; else delete o[key]; } kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); },
+        dispose() { try { if (dispose) dispose(); } catch (e) {} for (const [o, key, f, own] of held) { if (own) o[key] = f; else delete o[key]; } kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); glowMap.dispose(); },
       };
     }
     function fly(a, from, to, u, arc = 0, look = null, lean = 0.25) {
