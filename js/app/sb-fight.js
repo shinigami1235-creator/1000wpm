@@ -1028,8 +1028,8 @@ window.SuperFight = (() => {
       // against the balance bots: one at 110% of the dial wins most Clashes, one at 70% loses them all)
       const letterRate = () => T.cps * ((typeof window !== 'undefined' && window.__clashK) || 0.7);
       let nextAtk = 0, nextBlades = Infinity, nextSpecial = 0, turn = 0, knocked = 0;
-      let volley = null, clash = null, charge = null, selAfter = 0;
-      const busy = () => !!(volley || clash || charge);
+      let volley = null, clash = null, charge = null, crown = null, selAfter = 0;
+      const busy = () => !!(volley || clash || charge || crown);
       const attackLive = () => F.targets.some(x => x.kind === 'block' || x.kind === 'packet');
       const holdAll = until => { nextAtk = Math.max(nextAtk, until); nextBlades = Math.max(nextBlades, until); };
       // the order of specials in each phase
@@ -1075,7 +1075,6 @@ window.SuperFight = (() => {
       // the slow dials). Set against Blade rain: 6 swords instead of 5 at the same spacing, and each window 200 ms
       // longer, since the first half second of a throw is the sword leaving the ring. sb-sovereign-crown.js draws it.
       const CROWN_N = 6, CROWN_FORM = 1700;
-      let crown = null;
       function startCrown(at) {
         const every = F.win(6, 1.3);
         crown = { n: CROWN_N, every, i: 0, nextAt: at + CROWN_FORM, hits: 0 };
@@ -1092,7 +1091,7 @@ window.SuperFight = (() => {
         if (c.i >= c.n && !F.targets.some(x => x.attack === 'crown')) {
           crown = null;
           F.emit('attack', { kind: 'crownEnd', hits: c.hits });
-          holdAll(at + 1800); nextSpecial = at + SPECIAL_MS;
+          holdAll(at + 1800); nextSpecial = at + SPECIAL_MS; selAfter = Math.max(selAfter, at + 800);
         }
       }
       function crownDone(tg, hit) {
@@ -1167,7 +1166,8 @@ window.SuperFight = (() => {
       return {
         init() { const at = F.now(); nextAtk = at + F.gap(5000); nextSpecial = at + SPECIAL_MS; },
         // the specials cards wait through his big moves (Art via Gid, 3 Dec 2026): the charge, the volley or rain, the
-        // Clash and its knockdown, and the 1.5 s before a charge is due
+        // Crown from its forming to its last sword and 0.8 s after, the Clash and its knockdown, and the 1.5 s before a
+        // charge is due
         holdSelect: () => busy() || F.now() < selAfter || nextSpecial - F.now() < 1500,
         key(good) {
           const c = clash;
