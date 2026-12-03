@@ -40,7 +40,9 @@ window.Duo = (() => {
     // two of the same colour read as one: the helper's glow is pushed off yours if they're close
     {
       const h = c => { const x = {}; new THREE.Color(c).getHSL(x); return x.h * 360; }, d = Math.abs(h(mate.col) - h(you.col));
-      if (Math.min(d, 360 - d) < 45) mate.col = h(you.col) > 150 && h(you.col) < 260 ? '#ffb020' : '#3ee6ff';
+      const sat = c => { const x = {}; new THREE.Color(c).getHSL(x); return x.s; };
+      // a white or grey helper would draw white beams, which read as a white-out: it plays in a colour instead
+      if (Math.min(d, 360 - d) < 45 || sat(mate.col) < 0.35) mate.col = h(you.col) > 150 && h(you.col) < 260 ? '#ffb020' : '#3ee6ff';
     }
     // the others sit it out, put back when it ends
     const others = (ctx.others || []).concat((ctx.allies || []).map(a => a && a.group)).filter(g => g && g !== you.g && g !== mate.g);
@@ -49,7 +51,19 @@ window.Duo = (() => {
     // their hex shields down (a block frozen with the fight would hang a shield bubble on the bot all film long)
     const shields = [you, mate].map(a => a.u && a.u.bot && a.u.bot.shield).filter(Boolean);
     for (const sh of shields) S.hold(sh);
-    function hideOthers() { for (const g of others) g.visible = false; if (you.g) you.g.visible = true; if (mate.g) mate.g.visible = true; for (const sh of shields) sh.visible = false; }
+    // red warning marks the fight left on the floor or round a bot (a sight, a target ring frozen with the fight): a team-up
+    // only plays with no attack coming, so any still showing are stale
+    const stale = [];
+    {
+      const own = new Set(); for (const g of [you.g, mate.g, ctx.boss && ctx.boss.group]) if (g) g.traverse(o => own.add(o));
+      ctx.scene.traverse(o => {
+        if (own.has(o) || !(o.isMesh || o.isSprite) || !o.visible || !o.material || !o.material.color || o.name === 'cine') return;
+        const c = o.material.color; if (!(c.r > 0.7 && c.g < 0.45 && c.b < 0.5 && o.material.transparent)) return;
+        let p = o.parent, inCine = false; while (p) { if (p.name === 'cine') inCine = true; p = p.parent; } if (inCine) return;
+        S.hold(o); stale.push(o);
+      });
+    }
+    function hideOthers() { for (const o of stale) o.visible = false; for (const g of others) g.visible = false; if (you.g) you.g.visible = true; if (mate.g) mate.g.visible = true; for (const sh of shields) sh.visible = false; }
 
     function put(a, p, look, lean = 0) {
       a.p.copy(p);
