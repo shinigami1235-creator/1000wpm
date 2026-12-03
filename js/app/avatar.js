@@ -13,9 +13,9 @@ window.Avatar = (() => {
   const RENDER_ON = ['profile', 'u', 'duel', 'party', 'lab', 'boss', 'leaderboard'];
   const mem = new Map();
   // v6: the Meshy operator bodies (4 Dec 2026); older cached pictures are dropped
-  const LS = 'wpm-avatar-thumbs-v6', LS_MAX = 24;
+  const LS = 'wpm-avatar-thumbs-v7', LS_MAX = 24;
   let store = {};
-  try { for (const k of ['wpm-avatar-thumbs', 'wpm-avatar-thumbs-v3', 'wpm-avatar-thumbs-v4', 'wpm-avatar-thumbs-v5']) localStorage.removeItem(k); store = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { store = {}; }
+  try { for (const k of ['wpm-avatar-thumbs', 'wpm-avatar-thumbs-v3', 'wpm-avatar-thumbs-v4', 'wpm-avatar-thumbs-v5', 'wpm-avatar-thumbs-v6']) localStorage.removeItem(k); store = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { store = {}; }
   for (const [k, v] of Object.entries(store)) mem.set(k, v);
 
   let mod = null, loading = null, started = false;
@@ -71,7 +71,7 @@ window.Avatar = (() => {
         rim.color.set(window.Theme ? Theme.hex('accent') : '#39ff88');
         renderer.setPixelRatio(1); renderer.setSize(size, size, false);
         const pr = preset(look);
-        await Operator.loadModels(THREE, 'lite', [pr.base]);   // this body only, so a portrait never shows the stand-in
+        await Operator.loadModels(THREE, 'lite', [pr.base], pr.hair && pr.hair.style);   // this body and hairstyle only, so a portrait never shows the stand-in
         const op = Operator.create(THREE, pr, { lite: size <= 320 });
         scene.add(op.group);
         op.at('idle', 0.4);

@@ -6,12 +6,12 @@ Every place in the game where a 3D model goes. Each slot already has a code-buil
 
 - **Format:** GLB, Y up, metres, facing +Z, origin on the floor under the centre of the model.
 - **Textures:** baked into the GLB, 2048 px at most (1024 for anything that shows small), WebP where the exporter allows it.
-- **Size on the page:** the full model for what the player looks at, plus a `-lite` copy at about a third of the triangles for crowds and portraits. The operators are about 2 to 3 MB full (with 19 face sliders) and 0.6 to 0.75 MB lite.
+- **Size on the page:** the full model for what the player looks at, plus a `-lite` copy at about a third of the triangles for crowds and portraits. The operators are about 2 to 3 MB full and 0.75 to 0.95 MB lite, both with the 19 face shapes (so portraits and other players show them).
 - **Checks before a model goes in:** joint-check on every pose (elbows forward, knees back, feet on the floor), matched before-and-after screenshots at 1440 px and 390 px, and the fight's frame time against the stand-in.
 
 ## Operators (js/app/operator3d.js)
 
-One skeleton for every body, with Mixamo-style bone names: Hips, Spine, Spine1, Spine2, Neck, Head, Left/Right Shoulder, Arm, ForeArm, Hand, UpLeg, Leg, Foot (plus fingers and Meshy's face and hair bones, which the code leaves at rest). Since 4 Dec 2026 the bodies are the Meshy operators (made in Meshy, finished in Blender: skin, eyes, 19 face sliders, 43K triangles; see the project doc stormtyper-operators.md). `tools/operators/gamerig.py` turns one into this rig: bones renamed (no `mixamorig:`), every bone with no rest rotation (the pose code writes rotations in body terms on that assumption), scaled to its height, byte normals and weights, WebP textures (EXT_texture_webp). `gamehair.py` moves a Head-bone hairstyle into the new Head bone's space. The animations stay in code (idle, walk, typing, victory, defeat as a two-knee kneel, and the one-shots attack, cast, cover, heal, revive, dodge and hit), so a new body needs no new clips. Each one-shot except cast has its own light on the operator (hex shield, healing rings, gold column, afterimages, sparks) and calls `opts.onAct(kind)` so the page can play its sound (`Combat.Audio` 'op-<kind>'). All poses pass joint-check.
+One skeleton for every body, with Mixamo-style bone names: Hips, Spine, Spine1, Spine2, Neck, Head, Left/Right Shoulder, Arm, ForeArm, Hand, UpLeg, Leg, Foot (plus fingers and Meshy's face and hair bones, which the code leaves at rest). Since 4 Dec 2026 the bodies are the Meshy operators (made in Meshy, finished in Blender: skin, eyes, 19 face sliders, 43K triangles; see the project doc stormtyper-operators.md). `tools/operators/gamerig.py` turns one into this rig: bones renamed (no `mixamorig:`), every bone with no rest rotation (the pose code writes rotations in body terms on that assumption), scaled to its height, byte normals and weights, WebP textures (EXT_texture_webp). `gamehair.py` moves a Head-bone hairstyle into the new Head bone's space; `gamehair_skin.py` converts a long hairstyle skinned to the spine and head, which the game binds to the body's own bones by name. `fixparents.py` moves a standard bone out from under one of Meshy's helper bones: the female's feet sat under Bone_013 and Bone_009, which folded her shins up behind her thighs until 4 Dec (the pose code wants Foot straight under Leg). Run it on every new body. The animations stay in code (idle, walk, typing, victory, defeat as a two-knee kneel, and the one-shots attack, cast, cover, heal, revive, dodge and hit), so a new body needs no new clips. Each one-shot except cast has its own light on the operator (hex shield, healing rings, gold column, afterimages, sparks) and calls `opts.onAct(kind)` so the page can play its sound (`Combat.Audio` 'op-<kind>'). All poses pass joint-check.
 
 | Slot | File | Height | Stand-in now | Shows in |
 |---|---|---|---|---|
@@ -19,6 +19,7 @@ One skeleton for every body, with Mixamo-style bone names: Hips, Spine, Spine1, 
 | Female body | `assets/operators/female.glb` (43K, sliders), `female-lite.glb` (12K) | 1.72 m | Meshy female operator, 4 Dec | same |
 | Catbyte (shop, `op-catbyte`, 14,000 coins) | `assets/operators/catbyte.glb` (55K, sliders), `catbyte-lite.glb` (14K) | 1.68 m | Art's Catbyte with her own hair | same, once bought |
 | Hair for male and female | `assets/operators/hair-male.glb` (crop), `hair-female.glb` (shag) | on the Head bone | Meshy hair, 4 Dec | recoloured by the Hair colour |
+| Long hair for the female | `hair-female-wave.glb` (29K, with streaks), `hair-female-bun.glb` (28K, Art's half-up bun) | skinned to Hips to Head | 4 Dec | loads only when worn; others in a fight keep the shag |
 | Heads | `assets/operators/heads/<id>.glb` | fits the Neck bone | the body's own head | same |
 | Hair | `assets/operators/hair/<id>.glb` | on the Head bone | code-built short and shag | same; hidden under headgear |
 
@@ -28,11 +29,14 @@ These change the model without bending or stretching it, so a new body gets them
 
 - **Outfit tint:** a colour and a strength up to 60%, laid over the outfit while keeping the texture's light and shade. Skin is left alone.
 - **Glow:** the glowing details take the Glow colour: the theme colour by default, Catbyte's own pink `#ff5ac8` on her.
-- **Hair colour:** the male and female hairstyles take the Hair colour (Catbyte's hair is part of her body).
+- **Hair colour:** the male and female hairstyles take the Hair colour (Catbyte's hair is part of her body). The long wave's streaks take their own colour.
+- **Hairstyle:** crop for the male; shag, long wave or half-up bun for the female (`HAIRS` in operator3d.js).
+- **Skin tone:** eight swatches or any colour. Each base's own skin colour is measured once (the median under the mask's R, `SKIN_MED`), and the picked tone becomes a ratio per channel, so freckles, shading and lips stay. Eyes aren't in the mask and keep their colour.
+- **Face shape:** the 19 morph targets as sliders from -1 to 1, in four groups (jaw and chin, nose, mouth, eyes and brows). Opening them zooms the view on the face.
 - **Height** ±4% and **Build** ±6% across the chest and shoulders.
 - **Shop gear** that isn't part of the outfit (the face mask) sits on the model's Head bone (`MODEL_FIT` in operator3d.js).
 
-**Eye colour and skin tone** wait for the separate heads. The male body's texture gives the whole face about 50 px, so an eye is 2 or 3 px and a tint there would smear across the lids. A head generated on its own, with its own 1024 px texture, has eyes big enough to mask, and each head carries its own skin tone. Eye glow (cyber implants) comes with the same heads.
+**Eye colour** waits for the separate heads. The male body's texture gives the whole face about 50 px, so an eye is 2 or 3 px and a tint there would smear across the lids. A head generated on its own, with its own 1024 px texture, has eyes big enough to mask, Eye glow (cyber implants) comes with the same heads.
 
 ### Gear (bought in the shop, worn on bones)
 

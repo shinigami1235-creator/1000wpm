@@ -3,7 +3,7 @@
 // shop (REWARDS.shop.gear) can be tried on here and shows in fights once it's bought.
 Router.register('lab', (() => {
   const KEY = 'wpm-operator';
-  let el = null, stop = null, op = null, P = null, offTheme = null;
+  let el = null, stop = null, op = null, P = null, offTheme = null, zoom = null;
 
   const esc = s => UI.esc(String(s));
   const saved = () => Operator.clean(TT.store.get(KEY, null) || Operator.defaults('male'));
@@ -21,6 +21,7 @@ Router.register('lab', (() => {
             <button type="button" class="btn out sm" data-view="0">Front</button>
             <button type="button" class="btn out sm" data-view="1.5708">Side</button>
             <button type="button" class="btn out sm" data-view="3.1416">Back</button>
+            <button type="button" class="btn out sm" data-view="face">Face</button>
           </div>
         </section>
         <section class="panel lab-panel" aria-labelledby="lab-h">
@@ -31,6 +32,19 @@ Router.register('lab', (() => {
               ${Object.entries(Operator.BASES).map(([id, b]) => `<button type="button" data-v="${id}">${esc(b.name)}<span data-baselock="${id}"></span></button>`).join('')}
             </div>
           </div>
+          <div class="lab-group" data-modelonly>
+            <span class="label">Skin</span>
+            <div class="lab-skins" role="group" aria-label="Skin tone" data-skin></div>
+          </div>
+          <div class="lab-group" data-hairgroup>
+            <span class="label">Hair</span>
+            <div class="seg" role="group" aria-label="Hairstyle" data-hair></div>
+          </div>
+          <details class="lab-group lab-face" data-modelonly data-facebox>
+            <summary class="label">Face shape</summary>
+            <div class="lab-sliders" data-face></div>
+            <button type="button" class="btn out sm" data-facereset>Reset face</button>
+          </details>
           <div class="lab-group">
             <span class="label">Colours</span>
             <div class="lab-colors" data-colors></div>
@@ -71,11 +85,28 @@ Router.register('lab', (() => {
       // a new base starts from that base's outfit colours
       P = Operator.clean({ ...Operator.defaults(b.dataset.v) }); apply(); paintForm();
     });
+    el.querySelector('[data-skin]').addEventListener('click', e => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      P.skinTone = b.dataset.v; apply(); paintForm();
+    });
+    el.querySelector('[data-skin]').addEventListener('input', e => { if (e.target.type === 'color') { P.skinTone = e.target.value; apply(); paintSkin(); } });
+    el.querySelector('[data-hair]').addEventListener('click', e => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      P.hair.style = b.dataset.v; apply(); paintForm();
+    });
+    el.querySelector('[data-face]').addEventListener('input', e => {
+      const k = e.target.dataset.face; if (!k) return;
+      const v = +e.target.value / 100; if (v) P.face[k] = v; else delete P.face[k];
+      apply(); if (zoom) zoom(true);
+    });
+    el.querySelector('[data-facereset]').addEventListener('click', () => { P.face = {}; apply(); paintForm(); });
+    el.querySelector('[data-facebox]').addEventListener('toggle', e => { if (zoom) zoom(e.target.open); });
     el.querySelector('[data-body]').addEventListener('input', e => {
       const k = e.target.dataset.body; if (!k) return;
       P.body[k] = +e.target.value / 100; apply();
     });
     el.querySelector('[data-colors]').addEventListener('input', e => {
+      if (e.target.dataset.streak) { P.hair.streak = e.target.value; const code = e.target.parentElement.querySelector('code'); if (code) code.textContent = e.target.value; apply(); return; }
       if (e.target.dataset.tint) {
         if (e.target.dataset.tint === 'k') P.tint.k = +e.target.value / 100; else P.tint.color = e.target.value;
         const code = e.target.parentElement.querySelector('code'); if (code && e.target.type === 'color') code.textContent = e.target.value;
@@ -164,18 +195,36 @@ Router.register('lab', (() => {
     }).join('') + (more ? `<a class="lab-kb lab-kb-more" href="#/shop">${more} more in the shop</a>` : '');
   }
 
+  function paintSkin() {
+    const custom = P.skinTone && !Operator.SKIN_TONES.includes(P.skinTone);
+    el.querySelector('[data-skin]').innerHTML = `<button type="button" class="lab-skin lab-skin-own" data-v="" aria-pressed="${!P.skinTone}">As made</button>` +
+      Operator.SKIN_TONES.map(c => `<button type="button" class="lab-skin" data-v="${c}" aria-pressed="${P.skinTone === c}" style="--c:${c}" aria-label="Skin ${c}"></button>`).join('') +
+      `<label class="lab-skin lab-skin-pick${custom ? ' on' : ''}" title="Any colour"><input type="color" value="${P.skinTone || '#c48a63'}" aria-label="Any skin colour"></label>`;
+  }
   function paintForm() {
     el.querySelectorAll('[data-base] [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === P.base)));
     // a body sold in the shop shows its price until it's bought; you can still try it on here
     el.querySelectorAll('[data-baselock]').forEach(t => { const g = lockedItem('base', t.dataset.baselock); t.innerHTML = g ? ` ${tag(g)}` : ''; });
     // the generated body takes an outfit tint and the glow colour; the code-built body takes every zone
     const isModel = !!(op && op.model);
+    // skin, hair and face shapes are for the generated bodies; the stand-in shows while one loads
+    el.querySelectorAll('[data-modelonly]').forEach(g => { g.hidden = !isModel; });
+    const styles = Operator.HAIRS[P.base] || [];
+    el.querySelector('[data-hairgroup]').hidden = !isModel || styles.length < 2;
+    el.querySelector('[data-hair]').innerHTML = styles.map(([id, n]) => `<button type="button" data-v="${id}" aria-pressed="${id === P.hair.style}">${esc(n)}</button>`).join('');
+    paintSkin();
+    let grp = '';
+    el.querySelector('[data-face]').innerHTML = Operator.FACE.map(([k, n, g]) => {
+      const head = g !== grp ? `<span class="lab-sub">${esc((grp = g))}</span>` : '';
+      return head + `<label class="lab-slider"><span>${esc(n)}</span><input type="range" min="-100" max="100" step="5" value="${Math.round((P.face[k] || 0) * 100)}" data-face="${k}" aria-label="${esc(n)}"></label>`;
+    }).join('');
     const zones = isModel ? Operator.ZONES.filter(([z]) => z === 'glow' || (z === 'hair' && op.hasHair)) : Operator.ZONES;
     const tintRow = isModel ? `<label class="lab-color"><span>Outfit tint</span><input type="color" value="${P.tint.color}" data-tint="color" aria-label="Outfit tint colour"><code>${P.tint.color}</code></label>
       <label class="lab-slider"><span>Tint strength</span><input type="range" min="0" max="60" step="1" value="${Math.round(P.tint.k * 100)}" data-tint="k" aria-label="Tint strength"></label>` : '';
     el.querySelector('[data-body]').innerHTML = [['height', 'Height'], ['build', 'Build']].map(([k, n]) =>
       `<label class="lab-slider"><span>${n}</span><input type="range" min="-100" max="100" step="5" value="${Math.round(P.body[k] * 100)}" data-body="${k}" aria-label="${n}"></label>`).join('');
-    el.querySelector('[data-colors]').innerHTML = tintRow + zones.map(([z, name]) => {
+    const streakRow = isModel && op.hasStreak ? `<label class="lab-color"><span>Hair streaks</span><input type="color" value="${P.hair.streak}" data-streak="1" aria-label="Hair streak colour"><code>${P.hair.streak}</code></label>` : '';
+    el.querySelector('[data-colors]').innerHTML = tintRow + streakRow + zones.map(([z, name]) => {
       const v = P.colors[z], theme = v === 'theme';
       const hex = theme ? Theme.hex('accent') : v;
       return `<label class="lab-color"><span>${esc(name)}</span>
@@ -217,7 +266,7 @@ Router.register('lab', (() => {
     const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
     camera.position.set(0.9, 1.25, 4.2);
     const ctl = new Orbit(camera, renderer.domElement);
-    ctl.target.set(0, 0.95, 0); ctl.enablePan = false; ctl.minDistance = 1.6; ctl.maxDistance = 6.5;
+    ctl.target.set(0, 0.95, 0); ctl.enablePan = false; ctl.minDistance = 0.45; ctl.maxDistance = 6.5;
     ctl.minPolarAngle = 0.35; ctl.maxPolarAngle = 1.62; ctl.enableDamping = true;
     scene.add(new THREE.HemisphereLight('#c9d3da', '#08090a', 0.9));
     const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(-2, 4, 3); scene.add(key);
@@ -243,7 +292,18 @@ Router.register('lab', (() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce) op.at('idle', 0);
 
+    // Face: close on the head, a little to the side, so the face shapes can be seen as they change
+    zoom = on => {
+      if (!op) return;
+      if (on) {
+        const y = op.headY() + 0.07;
+        if (Math.abs(ctl.target.y - y) < 0.01 && camera.position.distanceTo(ctl.target) < 1) return;
+        ctl.target.set(0, y, 0); camera.position.set(0.28, y + 0.04, 0.85);
+      } else { ctl.target.set(0, 0.95, 0); camera.position.set(0.9, 1.25, 4.2); }
+    };
     el.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.view === 'face') { zoom(true); return; }
+      if (ctl.target.y > 1.2) zoom(false);
       const a = +b.dataset.view, d = camera.position.distanceTo(ctl.target);
       camera.position.set(ctl.target.x + Math.sin(a) * d, 1.25, ctl.target.z + Math.cos(a) * d);
     }));
@@ -266,7 +326,7 @@ Router.register('lab', (() => {
       op.dispose(); op = null; if (ac) ac.close(); ac = null;
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
-      delete window._lab;
+      delete window._lab; zoom = null;
     };
   }
 
