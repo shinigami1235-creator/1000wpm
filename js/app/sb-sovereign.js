@@ -273,6 +273,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const DX = new V(1, 0, 0);
   function disarmStart(t) {
     if (!sw) return;
+    sfx('svSpin', 1.0);
     sw.updateMatrixWorld(true);
     const tipLen = bladeAt(1, v4).distanceTo(sw.position);
     // (Gid, 3 Dec 2026: "the sword looks like it's going to the body flying off"): it used to land behind him, on the line he's
@@ -292,7 +293,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       // it was hidden behind him and came back in 0.6 s): it tugs itself out of the floor for 0.3 s, then flies to his hand
       // over 0.8 s, slow off the floor and fast into the catch. sw already holds where the hand would put it
       const tb = t - d.back;
-      if (!d.pulled) { d.pulled = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 18, looksHex(), { speed: 6, g: 10, life: 0.45, size: 0.22, up: 1 }); sfx('levClang', 0.35); }
+      if (!d.pulled) { d.pulled = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 18, looksHex(), { speed: 6, g: 10, life: 0.45, size: 0.22, up: 1 }); sfx('svClang', 0.4); later(t + 0.3, () => sfx('svSpin', 0.8)); }
       const up = 1.6 * ease(tb / 0.3), j = tb < 0.3 ? 0.05 : 0;
       d.pu = d.pu || new V(); d.pu.copy(d.p1).add(v2.set(Math.sin(t * 71) * j, up, Math.sin(t * 59) * j));
       const k = Math.pow(clamp((tb - 0.3) / 0.8, 0, 1), 1.8);
@@ -300,7 +301,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       dq.copy(d.q1).slerp(sw.quaternion, ease((tb - 0.3) / 0.8));
       sw.position.copy(v1); sw.quaternion.copy(dq); sw.updateMatrixWorld(true);
       if (tb > 0.3 && swTrail) swTrail.push(bladeAt(1, v2), bladeAt(0.45, v4), t);
-      if (k >= 1) { disarm = null; K.fx.burst(gp, 16, '#ffffff', { speed: 7, g: 4, life: 0.3, size: 0.2 }); sfx('levClang', 0.4); }
+      if (k >= 1) { disarm = null; K.fx.burst(gp, 16, '#ffffff', { speed: 7, g: 4, life: 0.3, size: 0.2 }); sfx('svCatch'); }
       return;
     }
     const k = clamp((t - d.t0) / 1.0, 0, 1);
@@ -309,7 +310,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     dq.slerp(d.q1, ease((k - 0.72) / 0.28));
     sw.position.copy(v1); sw.quaternion.copy(dq); sw.updateMatrixWorld(true);
     if (k < 1 && swTrail) swTrail.push(bladeAt(1, v2), bladeAt(0.45, v4), t);
-    if (k >= 1 && !d.landed) { d.landed = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 26, looksHex(), { speed: 8, g: 10, life: 0.5, size: 0.24, up: 1 }); ctx.juice.shake(0.25); sfx('levClang', 0.5); }
+    if (k >= 1 && !d.landed) { d.landed = true; bladeAt(0.25, v2); K.fx.burst(v2.setY(0.3), 26, looksHex(), { speed: 8, g: 10, life: 0.5, size: 0.24, up: 1 }); ctx.juice.shake(0.25); sfx('svClang', 0.6); sfx('svHit', 0.4); }
   }
   function placeSword() { placeSword0(); if (disarm && sw) disarmApply(); if (swTrail) swTrail.frame(tNow, 0.25); }
   function placeSword0() {
@@ -454,8 +455,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const artAim = out => ctx.artAim(out);
   function startAtk(kind, ms, t, d) {
     atk = { kind, t0: t, ms: ms / 1000, t1: 0, how: null };
-    if (kind === 'slash') { once('Attack', 0, 0.8, 0.55, t); set('Attack', tt => tt - t < 0.55 ? 0.8 * ease((tt - t) / 0.55) : 0.8 + 0.08 * k01(tt, t + 0.55, t + atk.ms), t); sfx('levRush', 0.6); }
-    if (kind === 'sweep') { set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('levRush', 0.6); }
+    if (kind === 'slash') { once('Attack', 0, 0.8, 0.55, t); set('Attack', tt => tt - t < 0.55 ? 0.8 * ease((tt - t) / 0.55) : 0.8 + 0.08 * k01(tt, t + 0.55, t + atk.ms), t); sfx('svSwing'); }
+    if (kind === 'sweep') { set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('svSwing'); }
     if (kind === 'panels') {
       set('Skill_01', tt => 0.4 * ease((tt - t) / 0.4), t);
       // three panels (or wheel segments) lift off and hang aimed at the bot until the block or the hit
@@ -474,8 +475,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (atk.kind === 'slash' || atk.kind === 'sweep') {
       const at = t + (atk.kind === 'slash' ? 0.26 : 0.3);
       later(at, () => {
-        if (blocked) { ctx.shieldAt(v1); K.fx.burst(v1, 36, '#ffffff', { speed: 12, g: 6, life: 0.4, size: 0.26 }); K.fx.burst(v1, 24, looksHex(), { speed: 9, g: 5, life: 0.5, size: 0.3 }); K.fx.shock(v1, C(looksHex()), 0.4, 3, 0.35, { flat: false, face: ctx.camPos, w: 0.18 }); sfx('levClang'); }
-        else if (how === 'blockFail') { artAim(v1); K.fx.burst(v1, 44, looksHex(), { speed: 13, g: 8, life: 0.55, size: 0.32 }); ctx.juice.shake(0.5); sfx('finImpact'); }
+        if (blocked) { ctx.shieldAt(v1); K.fx.burst(v1, 36, '#ffffff', { speed: 12, g: 6, life: 0.4, size: 0.26 }); K.fx.burst(v1, 24, looksHex(), { speed: 9, g: 5, life: 0.5, size: 0.3 }); K.fx.shock(v1, C(looksHex()), 0.4, 3, 0.35, { flat: false, face: ctx.camPos, w: 0.18 }); sfx('svClang', 1.0); }
+        else if (how === 'blockFail') { artAim(v1); K.fx.burst(v1, 44, looksHex(), { speed: 13, g: 8, life: 0.55, size: 0.32 }); ctx.juice.shake(0.5); sfx('svHit'); }
         // a slash wave runs over the floor from his blade toward the bot
         bladeAt(0.9, v2); v2.y = 0.15; K.fx.shock(v2, C(looksHex()), 0.6, 9, 0.45);
       });
@@ -494,8 +495,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     for (let i = 0; i < n && free.length; i++) out.push(free.splice(Math.floor(Math.random() * free.length), 1)[0]);
     return out;
   }
-  function launch(o, t, stage) { const j = { o, t0: t, stage, from: new V().copy(o.m.position), hang: new V(), fire: 0, hit: false, done: 0, dodgeSide: Math.random() < 0.5 ? -1 : 1 }; o.fly = j; flying.push(j); return j; }
-  function fire(j, t, hit) { if (!j || j.fire) return; j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V()); if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; } }
+  function launch(o, t, stage) { sfx('svPanel'); const j = { o, t0: t, stage, from: new V().copy(o.m.position), hang: new V(), fire: 0, hit: false, done: 0, dodgeSide: Math.random() < 0.5 ? -1 : 1 }; o.fly = j; flying.push(j); return j; }
+  function fire(j, t, hit) { if (!j || j.fire) return; sfx('svZap'); j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V()); if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; } }
   function flyFrame(t, f) {
     for (let i = flying.length - 1; i >= 0; i--) {
       const j = flying[i], m = j.o.m;
@@ -512,8 +513,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       if (u < 1) { m.position.copy(j.from).lerp(j.to, u * u); m.lookAt(j.to); m.rotateX(Math.PI / 2); m.rotateY(t * 30); m.scale.setScalar(2.4); K.fx.burst(m.position, 3, looksHex(), { speed: 2, g: 0, life: 0.3, size: 0.3 }); continue; }
       if (!j.done) {
         j.done = t;
-        if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('finImpact', 0.6); }
-        else { K.fx.burst(j.to, 18, '#ffffff', { speed: 8, up: 2, g: 9, life: 0.45, size: 0.24, floor: 0.1 }); K.fx.shock(v1.copy(j.to).setY(0.12), C(looksHex()), 0.3, 3, 0.4); sfx('levClang', 0.7); }
+        if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('svHit', 0.6); }
+        else { K.fx.burst(j.to, 18, '#ffffff', { speed: 8, up: 2, g: 9, life: 0.45, size: 0.24, floor: 0.1 }); K.fx.shock(v1.copy(j.to).setY(0.12), C(looksHex()), 0.3, 3, 0.4); sfx('svClang', 0.5); }
       }
       // shattered: it flickers back to its slot after a beat
       const back = clamp((t - j.done - 0.5) / 0.6, 0, 1);
@@ -529,11 +530,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function portalOpen(t, i, rain) {
     const P = portals.find(p => !p.job); if (!P) return null;
     const side = i % 2 ? 1 : -1;
-    P.job = { t0: t, fire: 0, hit: false, rain, side, cp: new V(), to: new V(), dir: new V(), lodge: false, done: 0 };
+    sfx('svPortal'); P.job = { t0: t, fire: 0, hit: false, rain, side, cp: new V(), to: new V(), dir: new V(), lodge: false, done: 0 };
     P.c.visible = true; P.wg.visible = true;
     return P;
   }
-  function portalFire(P, t, hit) { if (!P || !P.job || P.job.fire) return; const J = P.job; J.fire = t; J.hit = hit; artAim(J.to); if (!hit) { J.to.x += J.side * -3.8; J.to.y = 0; J.lodge = J.rain; ctx.bot.weave('roll'); } }
+  function portalFire(P, t, hit) { if (!P || !P.job || P.job.fire) return; sfx('svSwing', 0.7); const J = P.job; J.fire = t; J.hit = hit; artAim(J.to); if (!hit) { J.to.x += J.side * -3.8; J.to.y = 0; J.lodge = J.rain; ctx.bot.weave('roll'); } }
   function portalFrame(t, dt) {
     for (const P of portals) {
       const J = P.job;
@@ -560,8 +561,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       P.st.visible = flyingNow; if (flyingNow) { const len = Math.min(Math.max(0.01, tip - L), H * 0.4); P.st.scale.set(H * 0.5, len, H * 0.5); P.st.position.copy(J.cp).addScaledVector(dir, tip - L - len / 2); P.st.quaternion.copy(P.wg.quaternion); P.st.material.opacity = 0.7; }
       if (J.fire && fl >= 1 && !J.done) {
         J.done = t;
-        if (J.hit) { K.fx.burst(J.to, 34, '#ff3a4a', { speed: 12, g: 8, life: 0.5, size: 0.3 }); K.fx.light(J.to, '#ff3a4a', 25, 6); sfx('finImpact', 0.6); }
-        else { K.fx.burst(J.to, 22, '#ffd27a', { speed: 9, up: 3, g: 9, life: 0.5, size: 0.26, floor: 0.1 }); K.fx.shock(v1.copy(J.to).setY(0.12), C('#ffc15a'), 0.3, 3.5, 0.4); sfx('levClang', 0.7); }
+        if (J.hit) { K.fx.burst(J.to, 34, '#ff3a4a', { speed: 12, g: 8, life: 0.5, size: 0.3 }); K.fx.light(J.to, '#ff3a4a', 25, 6); sfx('svHit', 0.6); }
+        else { K.fx.burst(J.to, 22, '#ffd27a', { speed: 9, up: 3, g: 9, life: 0.5, size: 0.26, floor: 0.1 }); K.fx.shock(v1.copy(J.to).setY(0.12), C('#ffc15a'), 0.3, 3.5, 0.4); sfx('svClang', 0.5); }
       }
       if (J.done && J.lodge && J.fire) {
         // stuck in the floor: the circle closes, the blade stays (it becomes one of the Clash's lodged blades)
@@ -864,7 +865,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     clash.armTab = armTable();
     set('Attack', tt => 0.3 + 0.62 * ease((tt - t) / SW_IN), t, 0.4);
     swarmStart(t);
-    sfx('levRush'); want('svClash');
+    sfx('svLeap'); want('svClash');
   }
   function clashFrame(t, dt) {
     const c = clash; if (!c) return;
@@ -931,7 +932,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
           K.fx.burst(c.contact, 4 + Math.round(c.kick * 6), Math.random() < 0.5 ? '#ffffff' : looksHex(), { speed: 9, g: 9, life: 0.35, size: 0.2, dir: v2, dirK: 0.6 });
           if (c.kick > 0.2) K.fx.burst(c.contact, 3, bladeM.uniforms.uC.value, { speed: 7, g: 6, life: 0.3, size: 0.2 });
         }
-        if (!c.lit) { c.lit = true; c.hitT = t; swarm && (swarm.mode = 'lock'); v2.copy(c.contact); K.fx.shock(v2, C('#ffffff'), 0.5, 5, 0.4, { flat: false, face: ctx.camPos, w: 0.22 }); K.fx.burst(v2, 40, '#ffffff', { speed: 14, g: 7, life: 0.45, size: 0.26 }); ctx.juice.stop(110); ctx.juice.shake(0.5); sfx('levClang'); }
+        if (!c.lit) { c.lit = true; c.hitT = t; swarm && (swarm.mode = 'lock'); v2.copy(c.contact); K.fx.shock(v2, C('#ffffff'), 0.5, 5, 0.4, { flat: false, face: ctx.camPos, w: 0.22 }); K.fx.burst(v2, 40, '#ffffff', { speed: 14, g: 7, life: 0.45, size: 0.26 }); ctx.juice.stop(110); ctx.juice.shake(0.5); sfx('svClang', 1.3); }
       }
       trail.frame(t, 0.22);
       return;
@@ -960,7 +961,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       if (!c.snapped) {
         c.snapped = true; disarmStart(t);
         K.fx.burst(c.contact, 60, '#ffffff', { speed: 17, g: 6, life: 0.5, size: 0.3 }); K.fx.burst(c.contact, 30, bladeM.uniforms.uC.value, { speed: 13, g: 6, life: 0.45, size: 0.26 });
-        ctx.juice.stop(80); ctx.juice.shake(0.6); sfx('levClang');
+        ctx.juice.stop(80); ctx.juice.shake(0.6); sfx('svClang', 1.3);
       }
       // (Gid, 3 Dec 2026: "the follow through should follow the direction of the slash as it knocks the boss down"): the
       // blade carries on round the same arc it rose on, to level, right and behind, the bot still sliding forward
@@ -1024,7 +1025,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     K.fx.burst(v1, 70, '#ffffff', { speed: 15, g: 6, life: 0.6, size: 0.3, dir: v2, dirK: 0.8 });
     K.fx.burst(v1, 40, bladeM.uniforms.uC.value, { speed: 11, g: 5, life: 0.55, size: 0.26 });
     K.fx.light(v1, '#d6ffe6', 30, 5);
-    ctx.juice.stop(140); ctx.juice.shake(0.85); sfx('finImpact');
+    ctx.juice.stop(140); ctx.juice.shake(0.85); sfx('svHit');
   }
   function cutFrame(t) {
     const a = t - cutAt;
@@ -1062,7 +1063,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       later(t + 0.05, () => { bladeM.uniforms.uK.value = 0; });
       K.fx.burst(c.contact, 70, bladeM.uniforms.uC.value, { speed: 15, g: 9, life: 0.6, size: 0.28 }); K.fx.burst(c.contact, 30, looksHex(), { speed: 13, g: 8, life: 0.5, size: 0.28 });
       K.fx.shock(c.contact, C(looksHex()), 0.4, 4.5, 0.35, { flat: false, face: ctx.camPos, w: 0.2 });
-      ctx.juice.stop(120); ctx.juice.shake(0.8); sfx('finImpact');
+      ctx.juice.stop(120); ctx.juice.shake(0.8); sfx('svHit');
     }
     clearLodged();
   }
@@ -1168,8 +1169,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       const rk = ease(k01(u, 2.1, 2.4)); coreM.color.copy(CYAN_W).lerp(RED_W, rk); coreLight.color.copy(CYAN).lerp(RED, rk); sigilM.uniforms.uC.value.copy(CYAN).lerp(RED, rk);
       tx.sweep = ease(k01(u, 2.35, 2.85));
       // the blade bites the floor: a ring runs out from it
-      if (!tx.planted && u >= 0.95) { tx.planted = true; bladeAt(1, v1); v1.y = 0.1; K.fx.shock(v1, C('#3dfcff'), 0.4, 11, 0.8); K.fx.shock(v1, C('#3dfcff'), 0.3, 7, 0.9); K.fx.burst(v1, 40, '#bff6ff', { speed: 9, up: 3, g: 9, life: 0.6, size: 0.26, floor: 0.1 }); ctx.juice.shake(0.5); sfx('finImpact', 0.8); }
-      if (!tx.roared && u >= 3.5) { tx.roared = true; sfx('levRoar'); }
+      if (!tx.planted && u >= 0.95) { tx.planted = true; bladeAt(1, v1); v1.y = 0.1; K.fx.shock(v1, C('#3dfcff'), 0.4, 11, 0.8); K.fx.shock(v1, C('#3dfcff'), 0.3, 7, 0.9); K.fx.burst(v1, 40, '#bff6ff', { speed: 9, up: 3, g: 9, life: 0.6, size: 0.26, floor: 0.1 }); ctx.juice.shake(0.5); sfx('svHit', 0.8); }
+      if (!tx.roared && u >= 3.5) { tx.roared = true; sfx('svRoar'); }
     } else {
       if (e < 1.4) txClip('Dead', 0.95 + 0.85 * ease(k01(e, 0, 1.4)));
       else if (e < 3.6) txClip('Dead', 1.8);
@@ -1186,8 +1187,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       txCircles.forEach((m, i) => { const uu = m.material.uniforms; uu.uT.value = e; uu.uK.value = inK * outK * 0.9; m.scale.setScalar(1.7 - 0.75 * inK + 0.15 * (1 - outK)); m.rotation.z = e * (i % 2 ? -0.9 : 0.7); m.visible = uu.uK.value > 0.002; });
       txColM.uniforms.uT.value = e; txColM.uniforms.uK.value = ease(k01(e, 5.35, 5.75)) * outK; txColumn.visible = txColM.uniforms.uK.value > 0.002;
       txColumn.scale.set(1, 0.2 + 0.8 * ease(k01(e, 5.3, 5.7)), 1);
-      if (!tx.screamed && e >= 4.6) { tx.screamed = true; sfx('levRoar'); }
-      if (!tx.lit && e >= 5.2) { tx.lit = true; sfx('levSurface'); }
+      if (!tx.screamed && e >= 4.6) { tx.screamed = true; sfx('svRoar'); }
+      if (!tx.lit && e >= 5.2) { tx.lit = true; sfx('svWake'); }
     }
   }
   function txEnd() {
@@ -1206,7 +1207,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function event(n, d = {}, t) {
     if (n === 'windup') {
       if (['slash', 'sweep', 'panels'].includes(d.kind)) startAtk(d.kind, d.ms, t, d);
-      if (d.kind === 'charge') { charge = { t0: t, ms: d.ms / 1000, kind: d.special }; set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t); sfx('levRoar', 0.7); want('svCharge'); }
+      if (d.kind === 'charge') { charge = { t0: t, ms: d.ms / 1000, kind: d.special }; set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t); sfx('svCharge', d.ms); want('svCharge'); }
       if (d.kind === 'volley' || d.kind === 'rain') { charge = null; startVolley(t, d, d.kind === 'rain'); }
       if (d.kind === 'portals') { for (let i = 0; i < (d.n || 2); i++) queue.push({ P: portalOpen(t + i * 0.1, i, false) }); }
       if (d.kind === 'clash') { charge = null; startClash(t, d); }
@@ -1220,7 +1221,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (n === 'hit') { U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5); }
     if (n === 'phase') { roarT = t; if (ready && TX_LEN[d.n]) startTx(d.n, t); else later(t + 0.45, () => setLook(d.n)); }
     if (n === 'stagger') { atk = null; volley = null; charge = null; queue = []; set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
-    if (n === 'win') { dead = true; deadT = 0; const c0 = acts.Dead ? acts.Dead.time : 1.6; set('Dead', tt => Math.max(c0, 1.6) + (2.97 - Math.max(c0, 1.6)) * ease((tt - t) / 1.4), t, 0.15); sfx('levDie'); }
+    if (n === 'win') { dead = true; deadT = 0; const c0 = acts.Dead ? acts.Dead.time : 1.6; set('Dead', tt => Math.max(c0, 1.6) + (2.97 - Math.max(c0, 1.6)) * ease((tt - t) / 1.4), t, 0.15); sfx('svDie'); }
     if (n === 'countdown') { idle(t); want('intro'); }
   }
 
@@ -1354,7 +1355,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
     // the Clash quiets the fight's shots: the blades are the only thing happening
-    quiet: () => !!clash,
+    quiet: () => !!clash && (!clash.end || tNow - clash.end < (clash.won ? BRK + 0.3 : 0.6)),   // no shots from the bots while the blades are locked; they open up again once it breaks
     // for tools: one frame of the Clash's moving parts, to check the motion for pops (tools/superboss/sv_motion.py)
     trace: () => { if (!ready) return null; const r3 = v => v.toArray().map(x => +x.toFixed(3)); return { t: +tNow.toFixed(4), g: r3(group.position), hips: r3(bones.Hips.getWorldPosition(new V())), tip: r3(bladeAt(1, new V())), grip: r3(gp), btip: r3(bladeG.localToWorld(new V(0, BLEN, 0))), bot: r3(ctx.bot.at(new V())), cam: r3(ctx.camPos), clip: track.name, ct: acts[track.name] ? +acts[track.name].time.toFixed(3) : null, w: +clashW.toFixed(3), dis: disarm ? (disarm.back ? (tNow < disarm.back ? 'wait' : 'back') : 'fly') : null, ph: clash ? (clash.end ? (clash.won ? 'won' : 'lost') : 'push') : null, sw: swarm ? swarm.mode : null }; },
     // for tools: where his sword hand and blade are in a clip at a time, standing at the Clash spot (relative to the floor under him)

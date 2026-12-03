@@ -487,7 +487,9 @@
   }
 
   // ---------- sound for both views ----------
-  function Sound() {
+  // quiet(): the boss model wants no shots for now (Sovereign Protocol's Clash, 3 Dec 2026: Gid heard shooting sounds with
+  // no shots on screen); the keys grind the blades instead
+  function Sound(quiet = () => false) {
     const A = window.SuperAudio;
     const cs = window.Combat && Combat.Audio ? Combat.Audio.create({ ctx: () => A.combat().ac, out: () => A.combat().bus, on: () => A.on }) : null;
     const c = (n, x) => { if (cs) cs.play(n, x); };
@@ -495,6 +497,7 @@
     function event(n, d, snap) {
       switch (n) {
         case 'hit':
+          if (d.src !== 'spell' && d.src !== 'clash' && quiet()) { A.play('svGrind'); break; }
           if (d.src === 'spell') { const sp = Combat.spell(d.spell), sk = 'strike' in d ? d.strike : sp && sp.strike; if (sk) c(sk, d.amount); }
           else if (d.src === 'sever') A.play('sever');
           else if (d.src === 'weak') A.play('weak');
@@ -646,7 +649,7 @@
     const arena = Arena(q('arena'), { mode: 'stream', boss: B.id, inset: () => inset });
     const side = Side(q('side'), { mode: 'stream' });
     const sro = new ResizeObserver(measure); sro.observe(stage);
-    const sound = Sound();
+    const sound = Sound(() => { try { const m = arena.scene.model(); return !!(m && m.quiet && m.quiet()); } catch (e) { return false; } });
     let fight, host, bc = SuperStream.broadcast(), raf = 0, last = 0, keys = null, recorded = false, camStream = null, micStream = null, botT = 0;
     // the fight's clock stops while the Esc menu is open (js/app/game-guard.js)
     let holdAt = 0, held = 0;
@@ -944,7 +947,7 @@
     const q = k => el.querySelector(`[data-k="${k}"]`);
     const arena = Arena(q('arena'), { mode: 'watch', boss: B.id });
     const side = Side(q('side'), { mode: 'watch', onSay: v => watch.say(WPM.profile().name, v) });
-    const sound = Sound();
+    const sound = Sound(() => { try { const m = arena.scene.model(); return !!(m && m.quiet && m.quiet()); } catch (e) { return false; } });
     let snap = null, mode = 'wait', synced = false, nextT = 0, busy = false;
     const items = SuperData.ITEMS;
     function itemBtn(it) { return `<button type="button" class="sb-item ${it.kind}" data-i="${it.id}" title="${esc(it.text)}"><span class="sb-ig">${esc(ITEM_GLYPH[it.id])}</span><span class="sb-it"><b>${esc(it.name)}</b><small>${esc(it.text)}</small></span><span class="sb-ip">${UI.coin()}${SuperData.price(it.id)}</span></button>`; }
