@@ -1221,7 +1221,7 @@ window.BossScene = (() => {
     const BUFF_W = P((u, o, l) => {
       const y = raidPos[RAID]; toBoss(y);
       const sd = (tB.z * (gamePos.x - y.x) - tB.x * (gamePos.z - y.z)) > 0 ? 1 : -1;
-      o.copy(y).addScaledVector(tB, -(5.2 - 0.6 * ease(u))); o.x += tB.z * sd * 1.6; o.z -= tB.x * sd * 1.6; o.y = y.y + 3.4; l.copy(y).addScaledVector(tB, 3); l.y = y.y + 1.2; },
+      o.copy(y).addScaledVector(tB, -(4.8 - 0.6 * ease(u))); o.x += tB.z * sd * 1.4; o.z -= tB.x * sd * 1.4; o.y = y.y + 5.2; l.copy(y).addScaledVector(tB, 3.2); l.y = y.y + 0.6; },   // high, so the squad round it stays under the lens
       { len: 0.9, cut: 1, omega: 12, fov: 46, face: 1 });
     const WIDE_HIT = P((u, o, l) => {                                  // side on to the boss as it's hit
       bossFrame(); const H = bossH(), d = fitD(H, 0.55, 40) * (1 - 0.12 * u), sd = bS.dot(tB.copy(gamePos).sub(root.position)) > 0 ? 1 : -1;
