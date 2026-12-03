@@ -529,7 +529,7 @@ window.RaidHelp = (() => {
       const group = new THREE.Group(), body = new THREE.Object3D(); body.position.y = HOV; group.add(body); scene.add(group);
       const x = { i, col: new THREE.Color(col), s: scale, atk: -9, blk: -9, hitAt: -9, hurt: null, mv: null, roll: null, win: -9, ko: false, charge: 0, ph: Math.random() * 6 };
       const pr = {
-        group, bot: { body }, key, colour: '#' + x.col.getHexString(),
+        group, bot: { body }, key, colour: '#' + x.col.getHexString(), inst: true,   // inst: an instanced stand-in, not a full bot
         muzzle: out => { body.getWorldPosition(out); const a = group.rotation.y; return out.add(P.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(1.15 * x.s * group.scale.x)); },
         attack() { x.atk = t; x.charge = 0; return 75; },
         key(frac = 0) { x.charge = clamp01(frac); },

@@ -61,6 +61,7 @@ window.RushPage = (() => {
     let flow = null;
     // the one line (js/app/combat/inline.js): every special goes into your own words past the middle line
     let line = null, earned = [], liveCps = 0, lastWordAt = 0;
+    let team = null, teamLit = [], teamOn = false;   // team-ups in an Outbreak (js/app/combat/teamup.js)
     // word effects (js/app/combat/wordfx.js): lit words and red-pen words keep their own look; each boss's
     // wind-up brings the effect in FX_MOVE
     let wfx = null, fxBase = [];
@@ -221,6 +222,34 @@ window.RushPage = (() => {
         fallback: id => { if (scene) scene.cast(id, { hits: r.hits, effect: r.effect }); } });
       return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (scene && pausedAt) scene.pause(true); return x; });
     }
+    // a team-up's cutscene: the fight held, your bot, the helper who called it and the boss; the boss takes the hit after
+    function playTeam(c) {
+      if (!window.Cine || !scene || !scene.teamCtx || !f || f.phase !== 'fight') return Promise.resolve(null);
+      holdRun(true); scene.pause(false); teamOn = true;
+      const ctx = Object.assign({}, scene.teamCtx(c.helper.name), { mode: 'rush' });
+      return Promise.resolve(Cine.play(c.cine, ctx)).catch(() => null).then(x => {
+        teamOn = false; holdRun(false);
+        if (f) { const S = f.state(now()); const amt = f.teamUp(Math.round((S.max || 1000) * (c.def.share || 0.05)), now(), c.helper.name); if (amt) scene.hit({ amount: amt, tier: 3, crit: true, kind: 'word' }); }
+        return x;
+      });
+    }
+    function makeTeam() {
+      if (!ob || !window.TeamUp || team) return;
+      team = TeamUp.create({
+        boss: plan.boss.id, now,
+        helpers: () => (scene && scene.mateInfo ? scene.mateInfo() : []).filter(m => !m.out).map(m => ({ name: m.name, wpm: TeamUp.wpmOf(m.name) })),
+        free: () => {
+          if (!f || f.phase !== 'fight' || pausedAt || teamOn || (window.Cine && Cine.active()) || (me && me.selection && me.selection())) return false;
+          const S = f.state(now());
+          return !S.action && S.nextAttack > 9000 && !(S.timed && S.nextDue < 9000);
+        },
+        light: c => { const id = c.id + ':' + Math.round(now()); teamLit.push({ id, label: c.name.toUpperCase(), color: c.color, due: now() + c.ms, total: c.ms }); return id; },
+        dark: id => { teamLit = teamLit.filter(x => x.id !== id); },
+        play: c => playTeam(c),
+        host: () => q('stage') || host,
+        sfx: n => { const m = { teamCall: 'offer', teamYou: 'selKey', teamMate: 'selKey', teamGo: 'sting', teamMiss: 'fizzle' }[n]; if (m) cSfx(m); },
+      });
+    }
     // the first guess at the player's speed: their recent typing on this device
     function priorWpm() { try { const s = WPM.stats(); return s.avgWpm ? Math.max(15, s.avgWpm) : 35; } catch (e) { return 35; } }
     const debugLog = () => { try { return localStorage.getItem('wpm-rush-log') === '1'; } catch (e) { return false; } };
@@ -301,6 +330,7 @@ window.RushPage = (() => {
       const tl = TITAN_LABEL[plan.boss.id] || {};
       const out = list.map(c => ({ id: c.id, kind: LOOK[c.kind] || 'add', label: c.label || (reelNo[c.id] ? 'REEL ' + reelNo[c.id] : '') || tl[c.kind] || LABEL[c.kind] || '', due: c.due, total: c.total, chip: c.kind }));
       for (const sp of earned) out.push({ id: sp.key, kind: 'spell', n: sp.word.split(' ').length, label: sp.word.toUpperCase(), color: sp.color, spell: sp });
+      for (const x of teamLit) out.push({ id: x.id, kind: 'team', n: 1, label: x.label, color: x.color, due: x.due, total: x.total });
       return out;
     }
     function syncLine() {
@@ -352,7 +382,11 @@ window.RushPage = (() => {
         it.ok = it.ok && sent === word && (it.kind !== 'spell' || wasClean);
         if (h.last) {
           line.done(it.id);
-          if (it.kind === 'spell') {
+          if (it.kind === 'team') {
+            teamLit = teamLit.filter(x => x.id !== it.id);
+            r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t, fxK });
+            if (team) { if (it.ok) team.typed(it.id); else team.missed(it.id); }
+          } else if (it.kind === 'spell') {
             earned = earned.filter(x => x.key !== it.id);
             r = f.submit(sent, { clean: wasClean, ms: t - wordT0, t, fxK });
             castSpell(it.x.spell, it.ok);
@@ -705,6 +739,7 @@ window.RushPage = (() => {
       f.tick(t);
       if (!f) return;
       if (ob) { ob.tick(t, f, me); if (!f) return; }
+      if (ob) { makeTeam(); if (team && f.phase === 'fight') team.update(); }
       // the camera director keeps to the game shot while anything is coming at you (scene.js, camdir.js)
       // a thrown word counts from when it lands, not from when it is thrown: its word is lit in your line with
       // its own timer, so a short cutaway may play while it falls and must end before it gets close (camdir's lock)

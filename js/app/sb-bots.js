@@ -1191,6 +1191,8 @@ window.SuperBots = (() => {
         if (!fin.hold) return;
         fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5);
       },
+      // a team-up's partner (js/app/combat/teamup.js): the helpers flying a full bot now
+      mates: () => allies.filter(a => a.item === 'mate' && a.state !== 'out' && a.f && a.f.group && !a.f.inst).map(a => ({ name: a.name, color: a.col, f: a.f })),
       weave: kind => { if (!fin) weaveQ = { at: t + 0.02, kind: kind || 'roll' }; },
       // a boss cutscene mid-fight (Sovereign Protocol's phase changes): every bot and item off the stage until it ends
       offStage: on => { offStage = !!on; },

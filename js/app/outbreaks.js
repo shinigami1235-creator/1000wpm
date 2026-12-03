@@ -423,7 +423,38 @@
       return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (selHeld) arena.scene.pause(true); return x; });
     }
     spx = Combat.Selector ? Combat.Selector.flow({ me: fight.me, host: () => arena.root, sfx: (n, x) => sound.play(n, x), pause: on => selHold(on), cast: r => fight.pickCast(r), cine: r => playCine(r) }) : null;
+    // team-ups (js/app/combat/teamup.js): a helper calls one, its word lights in your line, and when you've both typed
+    // it the fight holds for a cutscene of the two of you on the boss; the boss takes the hit after
+    let teamOn = false;
+    function playTeam(c) {
+      const sc = arena.scene;
+      if (!window.Cine || !sc.teamCtx || fight.status !== 'fight') return Promise.resolve(null);
+      selHold(true); arena.scene.pause(false); teamOn = true;
+      const ctx = Object.assign({}, sc.teamCtx(c.helper.name), { mode: 'superboss', hudExtra: [tb, leaveBtn] });
+      return Promise.resolve(Cine.play(c.cine, ctx)).catch(() => null).then(x => {
+        teamOn = false; selHold(false);
+        const st = fight.state();
+        fight.teamHit(Math.round(st.maxHp * (c.def.share || 0.05)), { team: c.id, by: c.helper.name });
+        return x;
+      });
+    }
+    const team = window.TeamUp ? TeamUp.create({
+      boss: row.boss, now: clockNow,
+      helpers: () => (arena.scene.mates ? arena.scene.mates() : []).filter(m => L.present.includes(m.name)).map(m => ({ ...m, wpm: TeamUp.wpmOf(m.name) })),
+      free: () => {
+        const st = fight.state();
+        if (st.status !== 'fight' || st.art.select || selHeld || teamOn || (window.Cine && Cine.active())) return false;
+        return !(st.targets || []).some(x => x.kind === 'block' && x.left != null && x.left < 9000);
+      },
+      light: c => { const tg = fight.teamCall(c.word, c.ms, { tag: c.name.toUpperCase(), color: c.color }); return tg ? tg.id : null; },
+      dark: id => fight.teamDrop(id),
+      play: c => playTeam(c),
+      host: () => arena.root,
+      sfx: n => { const m = { teamCall: ['offer'], teamYou: ['selKey'], teamMate: ['selKey'], teamGo: ['sting'], teamMiss: ['fizzle'] }[n]; if (m) sound.play(...m); },
+    }) : null;
     const off = fight.on('*', (n, d) => {
+      if (team && n === 'teamTyped') team.typed(d.id);
+      if (team && n === 'teamMiss') team.missed(d.id);
       arena.event(n, d);
       sound.event(n, d);
       if (n === 'hurt' && d.amount >= 8) { hits++; L.hit(); }
@@ -500,6 +531,7 @@
       }
       arena.state(st); sound.state(st);
       paintTeam();
+      if (team && st.status === 'fight' && !L.over) team.update();
     }
     raf = requestAnimationFrame(loop);
     const snd = e => SuperAudio.setOn(!!(e.detail && e.detail.on));
@@ -518,7 +550,7 @@
     };
     // tests: hold the fight's clock (no attacks come) while the scene is stepped for stills
     const hold = on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } };
-    hooks({ L, kind: 'sb', win, fight: () => fight, begin, arena, hold });
+    hooks({ L, kind: 'sb', win, fight: () => fight, begin, arena, hold, team: () => team });
     return () => {
       GameGuard.stop();
       if (!L.over) L.finish('left', sumOf(fight.result()));
@@ -526,6 +558,7 @@
       document.removeEventListener('keydown', forward);
       removeEventListener('wpm-sound', snd);
       off();
+      if (team) team.dispose();
       if (spx) { spx.off(); spx = null; }
       SuperAudio.stop();
       arena.dispose();
@@ -555,6 +588,8 @@
     // a Superboss outbreak's arena (scene, bench), and a SuperBot typing for you at wpm (0 stops it); it skips the specials
     arena: () => cur && cur.arena,
     hold: on => cur && cur.hold && cur.hold(on),
+    // team-ups (js/app/combat/teamup.js): the caller for this fight (state(), force(id, helper), mateNow())
+    team: () => cur && cur.team && cur.team(),
     bot: (wpm = 90) => {
       if (!cur || cur.kind !== 'sb') return false;
       if (cur.botIv) clearInterval(cur.botIv);

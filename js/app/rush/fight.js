@@ -702,6 +702,8 @@ window.RushFight = (() => {
 
     return {
       start, tick, chips, stack: () => stack.slice(), key, submit, fire, cast, state, summary, shift, bigSoon, team, grow,
+      // a team-up's hit once its cutscene has played (js/app/combat/teamup.js): yours, through the boss's guard
+      teamUp: (amount, t = now(), who = '') => (phase === 'fight' && amount > 0 ? hitBoss(amount, t, { kind: 'teamup', pierce: true, who }) : 0),
       marks: () => [...marks].map(([abs, fake]) => ({ i: abs - stackBase, fake })).filter(x => x.i >= 0),
       get phase() { return phase; }, plan,
       debug: {

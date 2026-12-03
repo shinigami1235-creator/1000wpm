@@ -58,7 +58,7 @@ window.RushScene = (() => {
     };
     for (const n of ['windup', 'windupEnd', 'slam', 'stun', 'enrage', 'gifts', 'giftGone', 'packet', 'returnShot', 'packetHit',
       'speakers', 'speakerOff', 'moveEnd', 'heat', 'cast', 'fizzle', 'aura', 'fxEvent', 'react', 'hurt', 'defeat', 'pause',
-      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx', 'mateShot', 'mateInfo', 'setInfo']) ctl[n] = (...a) => call(n, ...a);
+      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx', 'teamCtx', 'mateShot', 'mateInfo', 'setInfo']) ctl[n] = (...a) => call(n, ...a);
     return ctl;
   }
 
@@ -1703,6 +1703,14 @@ window.RushScene = (() => {
       cutaway: () => !!(director && director.shot() !== 'game'),
       setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
       setInfo: () => (fig && fig.P.set && fig.P.set.info ? fig.P.set.info() : null),   // tests: the set's falling pieces
+      // a team-up (js/app/combat/teamup.js): the 100 cutscene's hold, plus the helper who called it; the others sit it out
+      teamCtx: name => {
+        const c = api.cineCtx(), live = mateList.filter(m => !m.out && m.f && m.f.group && !m.f.inst), m = live.find(x => x.name === name) || live[0];
+        if (m) c.partner = { name: m.name, color: m.f.colour, group: m.f.group, bot: m.f, pos: out => out.copy(m.f.group.position), place: () => {} };
+        c.others = live.filter(x => x !== m).map(x => x.f.group);
+        c.quiet = () => { try { if (RH) RH.clear(); if (fx && fx.clear) fx.clear(); } catch (e) {} };
+        return c;
+      },
       mates, mateShot, mateInfo: () => mateList.map(m => ({ name: m.name, slot: m.slot, out: !!m.out, p: m.p.toArray().map(x => +x.toFixed(2)) })),
       windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); if (RH) RH.event('windup', { kind: atk || 'slam', ms }); },
       windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },

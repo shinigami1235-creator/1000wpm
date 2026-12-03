@@ -836,6 +836,7 @@ window.BotFighter = (() => {
     const start = (kind, extra = {}) => { act = { kind, at: t, len: LEN[kind] || 0.3, ...extra }; };
     const api = {
       group, bot, id, orb, colour: fxc,   // colour: the orb's own glow (the beam struggle's beam takes it)
+      shield,   // the hex shield's group (a cutscene puts it away)
       // a correct key: frac is how much of the word is typed
       key(frac = 0) { chargeTo = clamp(frac, 0, 1); kick = 1; lastKey = t; orb.launch(t); if (snd) snd.key(orb.style, frac); },
       // Showdown: a finished word adds a spark that stays, and the orb holds at frac (0..1) until attack()
