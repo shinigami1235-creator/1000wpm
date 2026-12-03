@@ -223,8 +223,12 @@ window.SuperCam = (() => {
       const name = `spell_${a}_${b}`;
       if (shots[name]) return name;
       shots[name] = { pri: 3, parts: [
-        { len: a, cut: 1, fov: 46, omega: 12, pose: (c, out) => { const at = artAt(v2), f = M().focus; out.pos.set(at.x + 2.4, at.y + 2.6 + c.u * 0.3, at.z + 6 - c.u * 0.8); out.look.copy(f).lerp(at, 0.22); } },
-        { len: b, cut: 1, fov: 42, omega: 9, pose: (c, out) => { const p = sub('core') || M().focus, h = H(), d = fitD(h, 0.8, 42); out.look.copy(p); out.pos.set(p.x + d * 0.52, Math.max(1.5, p.y * 0.65) + c.u * 0.6, p.z + d * 0.86 - c.u * 1.2); } },
+        { len: a, cut: 1, fov: 46, omega: 12, pose: (c, out) => { const at = artAt(v2), f = M().focus; out.pos.set(at.x + 3.4, at.y + 3.1 + c.u * 0.3, at.z + 7.4 - c.u * 0.8); out.look.copy(f).lerp(at, 0.22); } },
+        { len: b, cut: 1, fov: 42, omega: 9, pose: (c, out) => {
+          // (4 Dec 2026) on the far side from Art's bot when it has run out to the right, so its glowing face doesn't fill
+          // the left of the landing shot
+          const p = sub('core') || M().focus, h = H(), d = fitD(h, 0.8, 42), sd = artAt(v2).x > p.x + 1.5 ? -1 : 1;
+          out.look.copy(p); out.pos.set(p.x + sd * d * 0.52, Math.max(1.5, p.y * 0.65) + c.u * 0.6, p.z + d * 0.86 - c.u * 1.2); } },
       ] };
       wrap(shots[name]);
       return name;

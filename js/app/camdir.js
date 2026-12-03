@@ -75,6 +75,7 @@ window.CamDirector = (() => {
 
     function accept(t, c, r) {
       if (o.reduce) { log(t, r.name, 'no: reduce motion'); return false; }
+      if (window.__camForce && /^spell_|^buffCam/.test(r.name)) return true;   // stills of the specials (tools): their shot always plays
       if (!def(r.name).duringThreat && !clearFor(t, r.len, c)) { log(t, r.name, 'no: an attack at you lands too soon'); return false; }
       if (cur.name !== 'game' && r.pri <= cur.pri) { log(t, r.name, `no: ${cur.name} is playing`); return false; }
       if (r.pri < 3) {
