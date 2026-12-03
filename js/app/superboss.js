@@ -340,7 +340,7 @@
       if (n === 'go') { lastPhase = 1; enrageShown = false; }
       // big callouts on the moments that matter: a block, an interrupt, a hit on Art
       if (n === 'block') call('BLOCKED', 'block', 'art');
-      if (n === 'warded' || n === 'shielded') call(n === 'warded' ? 'WARDED' : 'SHIELDED', 'block', 'art');
+      if (n === 'warded' || n === 'shielded') call(n === 'warded' ? (d.reorient ? 'SAFE' : 'WARDED') : 'SHIELDED', 'block', 'art');
       if (n === 'cancel') call('INTERRUPTED', 'cut', d.attack === 'breath' ? 'head:root' : d.attack === 'mend' ? 'head:patch' : d.attack === 'lunge' || d.attack === 'sweep' ? 'head' : 'core');
       if (n === 'hurt') { call('-' + fmt(d.amount), d.amount >= 12 ? 'hurt big' : 'hurt', 'art'); jolt(d.amount >= 12); }
     }
@@ -429,7 +429,7 @@
             <div><dt>Spells cast</dt><dd>${spells}</dd></div>
             <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} coins</small></dd></div>
           </dl>
-          ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc))}</p>` : ''}
+          ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc, Combat.myHitBreak ? Combat.myHitBreak() : false))}</p>` : ''}
           <div class="sb-top3"><h3>Top supporters</h3><ol>${top}</ol></div>
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>
           ${buttons || ''}
@@ -686,7 +686,7 @@
       offs.forEach(f => f()); offs.length = 0;
       holdAt = 0; selHeld = false;
       arena.fxClear();
-      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', inline: { flow: () => arena.flow }, onShift: arena.fxShift, select: true });
+      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', hitBreak: Combat.myHitBreak ? Combat.myHitBreak() : true, inline: { flow: () => arena.flow }, onShift: arena.fxShift, select: true });
       // the specials selector: the whole fight holds while Art chooses (js/app/combat/selector.js)
       if (spx) spx.off();
       spx = Combat.Selector ? Combat.Selector.flow({ me: fight.me, host: () => q('arena').querySelector('.sb-arena'), sfx: (n, x) => sound.play(n, x),
@@ -715,7 +715,7 @@
       recorded = true;
       const words = r.correct / 5, accF = Math.max(0, (r.acc - 50) / 50);
       const bonus = r.won ? ((SuperData.R().win || {})[T.id] || 0) : 0;
-      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', scoreK: Combat.ruleScore ? Combat.ruleScore(Combat.myRule(), r.acc) : 1, coins: Math.round(words / 2 * accF) + bonus });
+      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', scoreK: (Combat.ruleScore ? Combat.ruleScore(Combat.myRule(), r.acc) : 1) * (Combat.hitScore && fight ? Combat.hitScore(fight.me.hitBreak) : 1), coins: Math.round(words / 2 * accF) + bonus });
       if (r.won) WPM.track('superboss_win', { boss: B.id, dial: T.id, ms: r.ms, wpm: r.wpm, combo: r.bestCombo });
       if (r.bestCombo) WPM.track('combo', { n: r.bestCombo, mode: 'superboss' });
       return res;
@@ -869,6 +869,7 @@
       wfx: (id, n = 3, cut) => arena.fxBurst(id, n, { cut, force: true }),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
       select: (n, ids) => fight.me.debug.select(n, ids), spx: () => spx && spx.sel,
+      leadIn: (n, ms) => fight.me.debug.soon(n, ms),   // combo n through the lead-in (ms: a longer one for stills)
       special: id => { const r = fight.me.debug.special(id); if (r) fight.pickCast(r); return !!r; },
       // hold(true) stops the fight's clock (like the Esc menu) so a slow screenshot can catch a short moment
       hold: on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } },

@@ -27,7 +27,7 @@ Load order: `bus`, `spells`, `combo`, `damage`, `engine`, `specials`, `bank`, `s
 - Every correctly typed word is a basic attack: its letters times the multiplier below.
 - A clean word (no wrong key pressed while typing it) adds 1 to the combo.
 - Combo protection (Gid, 28 Nov 2026): a typo, a wrong word or a fizzled spell drops the combo to the floor below it. The floors are 0, 10, 25, 50, 75, 100, 150, 200 and every 100 after that (`Combat.COMBO_FLOORS`, one list in combo.js). 99 goes to 75, 75 to 50, 60 to 50, 30 to 25, 12 to 10, 10 to 0, 230 to 200. One slip never throws away a long run.
-- An attack that hits you and isn't blocked drops it two floors: 99 to 50, 75 to 25, 12 to 0.
+- An attack that hits you and isn't blocked keeps your combo and does `Combat.HIT_KEPT_DMG` (x1.5) its damage (Art via Gid, 3 Dec 2026). With **Hits drop your combo** on in Typing options (`hitBreak`, off by default) it drops two floors instead: 99 to 50, 75 to 25, 12 to 0, and the run's score, coins and XP get `Combat.HIT_BREAK_SCORE` (x1.10) on top of the rule's. World Boss, Boss Rush and the Superboss pass `hitBreak: Combat.myHitBreak()`; parties, duels and bots leave it out and keep the two-floor drop.
 - Sentinel's Unbreakable and the spells that keep the combo (quantum split, combo shield, safe mode) work as before. A Ghost's tiers come sooner but the floors stay where they are. A mode can pass its own list as `Combat.create({ floors })`; none does yet.
 - `node tools/net/combo-test.js` checks these.
 
@@ -41,7 +41,7 @@ Each player picks one in the typing options (`#/settings`, `js/typeopts.js`), sa
 | Strict | one floor down when sent | one floor down | x1.00 |
 | Perfect | the combo breaks to 0 on the key | 0 | x1.15 |
 
-Forgiving is the default for every player (Gid, 1 Dec 2026); Strict and Perfect are one click away in Typing options. Accuracy counts every wrong key under all three, fixed or not, so the accuracy part of the damage and the run's accuracy stay the same. Hits you don't block drop two floors under every rule.
+Forgiving is the default for every player (Gid, 1 Dec 2026); Strict and Perfect are one click away in Typing options. Accuracy counts every wrong key under all three, fixed or not, so the accuracy part of the damage and the run's accuracy stay the same. Hits you don't block follow the Hits drop your combo setting under every rule. Checked on `node tools/superboss/balance.js` against `KEEP=1` (hits keep the combo): win times within 5% on every boss and dial, and the losing bots still lose.
 
 **Same fight length.** Forgiving's combo tiers count for less, only the part over x1: a tier's multiplier becomes `1 + (mult - 1) * soft`, with `soft` per mode in `Combat.RULE_SOFT` (combo.js), passed to `Combat.create({ soft })`. Each number was matched on its mode's tool:
 - World Boss 0.55 (`node tools/net/combo-walk.js`): a raider with 95% clean words who fixes 80% of their typos holds x2.63 against Strict's x2.70 over 300 words. A sloppier typist still gains (x2.42 against x1.79 at 90%) and a cleaner one gives a little back (x2.72 against x3.26 at 97%).
@@ -140,6 +140,8 @@ Duels keep the spell offers and never pause. They get the new looks: Clash draws
 
 | Rule | What happens |
 |---|---|
+| Lead-in | When the combo reaches a tier the cards wait 1.2 s (`Combat.create({ selectLead })`) with a SPECIAL READY bar over the arena, so you can finish your word and look up (Art via Gid, 3 Dec 2026). The fight runs on, but nothing can hurt you: `me.hurt()` returns `{ blocked, reorient }` and each mode checks `me.reorienting()` for its own timers |
+| Big attacks | The lead-in and the cards wait while the boss's big attack is winding up or landing (`Combat.create({ holdSelect })`): the face-off, the charge and the laser in the World Boss, the signature move in Boss Rush, a wind-up of 1.5 s or more (and anything the boss module holds for) in the Superboss. The point opens on its own when the hold ends |
 | Time to choose | 10 seconds (`Combat.Specials.RULES.pickMs`). The bar turns red for the last 3 with a tick each second. When it runs out the pick is skipped and the combo stays |
 | A typo in the cards | Costs nothing: the pause is safe. A letter that doesn't start any name shakes the cards and isn't typed; Backspace works |
 | Esc | Skips. The combo stays, and Esc never opens the page's pause menu while the cards are up |

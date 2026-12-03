@@ -39,6 +39,9 @@ window.TypeOpts = (() => {
         perfect: 'The first wrong key breaks your combo to 0 straight away, with no floors to catch it.',
       },
       line: 'Every rule ranks on its own board. Duels always play Strict.' },
+    // Art via Gid, 3 Dec 2026: off by default; Combat.HIT_KEPT_DMG and Combat.HIT_BREAK_SCORE in combo.js
+    { id: 'hitBreak', group: 'rule', name: 'Hits drop your combo', def: 'off', values: [['off', 'Off'], ['on', 'On']],
+      line: 'On, a boss hit you didn\'t block drops your combo two floors and the run pays x1.10. Off, your combo stays and the hit does 50% more damage. World Boss, Boss Rush and Superboss.' },
     { id: 'fx', group: 'fx', name: 'Word effects', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'Now and then a word ahead is fogged, flipped or glitched, and typing it clean deals bonus damage.' },
     { id: 'fxRate', group: 'fx', name: 'How often', def: 'normal', values: [['rare', '1 in 40'], ['normal', '1 in 25'], ['often', '1 in 15']],
@@ -193,19 +196,23 @@ window.TypeOpts = (() => {
 
   // the line on a results card: the rule, the accuracy behind Forgiving's share and the multiplier
   const RULE_NAME = { forgiving: 'Forgiving', strict: 'Strict', perfect: 'Perfect' };
-  function scoreLine(r, acc) {
+  function scoreLine(r, acc, hb = false) {
     r = window.Combat && Combat.ruleOf ? Combat.ruleOf(r) : r;
     const k = window.Combat && Combat.ruleScore ? Combat.ruleScore(r, acc) : 1;
     const a = acc > 1 ? Math.round(acc) : Math.round(acc * 100);
-    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}: score, coins and XP x${k.toFixed(2)}`;
+    // hb: Hits drop your combo, for the modes that use it (left out: the player's own setting is not shown)
+    const h = hb && window.Combat && Combat.hitScore ? Combat.hitScore(true) : 1;
+    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}${h > 1 ? ', hits drop your combo' : ''}: score, coins and XP x${(k * h).toFixed(2)}`;
   }
 
   // ---------- effects ----------
-  function fxOn(id) { return !(S.fxOff && S.fxOff.includes(id)); }
+  // effects that start switched off (Art via Gid, 3 Dec 2026: Upside down); S.fxOn lists the ones a player turned on
+  const FX_DEF_OFF = new Set(['upside']);
+  function fxOn(id) { return FX_DEF_OFF.has(id) ? !!(S.fxOn && S.fxOn.includes(id)) : !(S.fxOff && S.fxOff.includes(id)); }
   function setFx(id, on) {
-    const off = new Set(S.fxOff || []);
-    if (on) off.delete(id); else off.add(id);
-    S.fxOff = [...off]; save(); emit('fxOne', id);
+    const key = FX_DEF_OFF.has(id) ? 'fxOn' : 'fxOff', list = new Set(S[key] || []);
+    if (on === (key === 'fxOn')) list.add(id); else list.delete(id);
+    S[key] = [...list]; save(); emit('fxOne', id);
   }
   const fx = () => (get('fx') === 'on' ? FX.filter(f => fxOn(f.id)).map(f => f.id) : []);
   const fxRate = () => RATES[get('fxRate')] || RATES.normal;

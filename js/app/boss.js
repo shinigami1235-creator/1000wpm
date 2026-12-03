@@ -44,6 +44,19 @@ Router.register('boss', (() => {
   // integrity shows as four pips of 25: an attack that reaches you takes one (half with the team
   // firewall at 50), a packet takes 8
   const slamDmg = () => 25, PACKET_DMG = 8;
+  // a hit that kept your combo (Hits drop your combo off) does Combat.HIT_KEPT_DMG times the damage
+  const keptK = r => (r && r.kept && window.Combat && Combat.HIT_KEPT_DMG) || 1;
+  // a hit in the lead-in to the specials selector misses you; the line says why
+  const safeLine = what => `Your special was coming up, so the ${what} missed you`;
+  // the selector waits through a big attack (Art via Gid, 3 Dec 2026): the face-off, the charge and the laser, from
+  // 1.5 s before one starts until 0.8 s after it lands
+  function bigSoon() {
+    if (!st || st.defeatedAt) return false;
+    if (foE) return true;
+    const t = now();
+    return R.eventsAt(st, t + 1500, 1000).some(e => (e.type === 'faceoff' || e.type === 'charge' || (e.type === 'slam' && e.kind === 'laser'))
+      && t <= (e.hit || e.end) + (grace[e.id] || 0) + 800);
+  }
   const STREAK_N = 6, STREAK_MS = 4500, STAGGER_CD = 8000, CRITS = 3, JAM_MS = 5000, ACTIVE_MS = 20000, LOCK_MS = 1200;
   const DMG_MILESTONES = [0.001, 0.0025, 0.005, 0.01, 0.02, 0.05];
   const BLOCK_MILESTONES = [1, 5, 10, 25, 50];
@@ -232,7 +245,8 @@ Router.register('boss', (() => {
     if (window.Combat && Combat.create) {
       // CTRL division perks count here (js/app/ops.js); duels never pass them
       // combo 10, 25, 50, 75 and 100 open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials")
-      me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('boss', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null) });
+      me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('boss', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => (st && st.maxHp ? st.hp / st.maxHp : null),
+        hitBreak: Combat.myHitBreak ? Combat.myHitBreak() : true, holdSelect: () => bigSoon() });
       cSnd = Combat.Audio.create({ ctx: () => A.out().ac, out: () => A.out().bus, on: () => A.on });
       wireCombat();
       wireSpecials();
@@ -642,8 +656,8 @@ Router.register('boss', (() => {
       if (squad) squad.raidHit(dmg, t);
       if (active() && !isDown) {
         const r = me ? me.hurt('slam') : { blocked: false };
-        if (r.blocked) { sfx('impact', true); pop('BLOCKED', 'cyan'); }
-        else { sess.fails++; if (squad) squad.hitMe(dmg, t); flashTint(); pop('HIT', 'red'); }
+        if (r.blocked) { sfx('impact', true); pop(r.reorient ? 'SAFE' : 'BLOCKED', 'cyan'); if (r.reorient) pushFeed({ text: safeLine('beam'), cls: 'you' }); }
+        else { sess.fails++; if (squad) squad.hitMe(Math.round(dmg * keptK(r)), t); flashTint(); pop('HIT', 'red'); }
       }
     }
   }
@@ -1238,13 +1252,13 @@ Router.register('boss', (() => {
             const r = me ? me.hurt('slam') : { blocked: false };
             if (r.blocked) {
               sfx('impact', true);
-              pop(stunned ? 'MISSED' : 'BLOCKED', 'cyan');
-              pushFeed({ text: stunned ? `The ${R.ATTACK_NAME[e.kind]} missed you during kernel panic` : `Safe mode blocked the ${R.ATTACK_NAME[e.kind]}`, cls: 'you' });
+              pop(r.reorient ? 'SAFE' : stunned ? 'MISSED' : 'BLOCKED', 'cyan');
+              pushFeed({ text: r.reorient ? safeLine(R.ATTACK_NAME[e.kind]) : stunned ? `The ${R.ATTACK_NAME[e.kind]} missed you during kernel panic` : `Safe mode blocked the ${R.ATTACK_NAME[e.kind]}`, cls: 'you' });
             } else {
               if (!(me && me.status('purge'))) jamUntil = t + JAM_MS;
               if (!me) combo = 0;
               sess.fails++; tr('hit', e.id, inLine.has(e.id), armed.has(e.id), stack.slice(0, 20).map((w, i) => tags[i] && tags[i].src === e.id ? i : -1).filter(i => i >= 0).join(','));
-              if (squad) squad.hitMe(Math.round(slamDmg(st.phase || 0) * R.teamGuard(st, now())), t);
+              if (squad) squad.hitMe(Math.round(slamDmg(st.phase || 0) * R.teamGuard(st, now()) * keptK(r)), t);
               if (scene) scene.hurt();
               flashTint();
               sfx('blockFail');
@@ -1263,9 +1277,10 @@ Router.register('boss', (() => {
             if (!mine.has(s.id) && !spared.has(s.id) && active() && !isDown) {
               const had = combo;
               const r = me ? me.hurt('packet') : { blocked: false };
+              if (r.reorient) pop('SAFE', 'cyan');
               if (!r.blocked) {
-                if (squad) squad.hitMe(Math.round(PACKET_DMG * R.teamGuard(st, now())), t);
-                if (had > 0) pushFeed({ text: 'A packet hit you and broke your combo', cls: 'alert' });
+                if (squad) squad.hitMe(Math.round(PACKET_DMG * R.teamGuard(st, now()) * keptK(r)), t);
+                if (had > 0 && !r.kept) pushFeed({ text: 'A packet hit you and broke your combo', cls: 'alert' });
                 if (!me) combo = 0;
                 if (scene) scene.hurt();
                 sfx('projHit');
@@ -1791,12 +1806,12 @@ Router.register('boss', (() => {
       if (squad) squad.raidHit(dmg, t);
       if (active() && !isDown) {
         const r = me ? me.hurt('slam') : { blocked: false };
-        if (r.blocked) { sfx('impact', true); pop('BLOCKED', 'cyan'); }
+        if (r.blocked) { sfx('impact', true); pop(r.reorient ? 'SAFE' : 'BLOCKED', 'cyan'); if (r.reorient) pushFeed({ text: safeLine(R.ATTACK_NAME.charge), cls: 'you' }); }
         else {
           if (!(me && me.status('purge'))) jamUntil = t + JAM_MS;
           if (!me) combo = 0;
           sess.fails++;
-          if (squad) squad.hitMe(dmg, t);
+          if (squad) squad.hitMe(Math.round(dmg * keptK(r)), t);
           if (scene) scene.hurt();
           flashTint(); sfx('blockFail'); sfx('impact', false); pop('HIT', 'red');
         }
@@ -2142,7 +2157,7 @@ Router.register('boss', (() => {
     const r = WPM.record({
       mode: training ? 'boss-training' : 'world-boss',
       rule: me ? me.rule : 'strict', fxWords: wfx ? wfx.stats().clean : 0,
-      scoreK: Combat.ruleScore ? Combat.ruleScore(me ? me.rule : 'strict', sess.good / sess.keys) : 1,
+      scoreK: (Combat.ruleScore ? Combat.ruleScore(me ? me.rule : 'strict', sess.good / sess.keys) : 1) * (Combat.hitScore && me ? Combat.hitScore(me.hitBreak) : 1),
       wpm: Math.round(((sess.letters + sess.words) / 5) / min),
       acc: Math.round(100 * sess.good / sess.keys),
       correct: sess.letters + sess.words,
@@ -2201,7 +2216,7 @@ Router.register('boss', (() => {
       ],
       xp: r ? r.xp + (r.bonusXp || 0) : 0,
       coins: r ? r.coins + (r.bonus || 0) : 0,
-      rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys) : '',
+      rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys, me.hitBreak) : '',
       share: shareLine(sess.dmg || sess.letters, false),
     };
   }
@@ -2223,7 +2238,7 @@ Router.register('boss', (() => {
       <h2>How to play <button class="wb-guide-x" type="button" data-k="guidex" aria-label="Close How to play">&times;</button></h2>
       <p>Type the highlighted word and press Space. Each word deals one damage per letter. Everyone online hits the same boss.</p>
       <h3>Combo</h3>
-      <p>Every word with no typo adds one to your combo. Higher combos multiply your damage. A typo or a wrong word drops it to the floor below: 0, 10, 25, 50, 75, 100, 150, 200. A hit you don't block drops it two floors.</p>
+      <p>Every word with no typo adds one to your combo. Higher combos multiply your damage. A typo or a wrong word drops it to the floor below: 0, 10, 25, 50, 75, 100, 150, 200. A hit you don't block keeps your combo but does 50% more damage, unless you turn on Hits drop your combo in Typing options: then it drops two floors and the run pays x1.10.</p>
       <ul class="gd-tiers">${(tiers || [[10, 'Pulse', 1.5], [25, 'Surge', 2], [50, 'Overdrive', 3], [100, 'Meltdown', 5], [200, 'Zero limit', 8]].map(x => ({ at: x[0], name: x[1], mult: x[2] })))
         .filter(t => t.at > 0).map(t => `<li><b>${t.at}</b><span>${esc(t.name)}</span><i>x${t.mult}</i></li>`).join('')}</ul>
       <h3>Lit words</h3>
@@ -2543,10 +2558,11 @@ Router.register('boss', (() => {
       tagAt: i => !!tags[i],
       type: str => { for (const c of str) onChar(c); },
       slip: () => me && me.miss('typo'),     // a typo: one combo floor down
-      hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down
+      hurtMe: () => me && me.hurt('test'),   // an unblocked hit: two floors down with Hits drop your combo on
       offer: ids => me && me.debug.offer(ids),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
       select: (n, ids) => me && me.debug.select(n, ids),
+      leadIn: (n, ms) => me && me.debug.soon(n, ms),   // combo n through the lead-in (ms: a longer one for stills)
       special: id => { const r = me && me.debug.special(id); if (r) runCast(r.spell, r); return !!r; },
       spx: () => spx && spx.sel,
       paused: () => !!selAt,

@@ -39,14 +39,20 @@ window.SuperFight = (() => {
     const T = S.tune(o.dial);
     const R = S.R();
     const bus = Combat.Bus();
-    const emit = (n, p = {}) => bus.emit(n, p);
+    // bigUntil: a long wind-up (1.5 s or more) and the second after it lands hold the specials selector back
+    let bigUntil = 0, selHold = null;
+    const emit = (n, p = {}) => { if (n === 'windup' && p.ms >= 1500) bigUntil = Math.max(bigUntil, now() + p.ms + 1000); return bus.emit(n, p); };
     // the streamer has no HP to heal here, so Binary rain stays out of the offers
     const IL = o.inline && window.InlineLine ? InlineLine.create({ flow: o.inline.flow, cps: () => Math.max(T.wpm * 0.8, wpmNow()) * 5 / 60 }) : null;
     // o.rule: the streamer's combo rule from the typing options (Combat.RULES), strict if none
     const RULE = Combat.ruleOf ? Combat.ruleOf(o.rule) : 'strict';
     // opts.select: combo tiers open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials"). The page
     // holds the fight's clock while Art chooses and hands the pick back with f.pickCast(result)
-    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL && !o.select, select: !!o.select, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain') });
+    // o.hitBreak: Hits drop your combo (typing options); the balance tools leave it out and keep the two-floor drop
+    const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL && !o.select, select: !!o.select, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain'),
+      hitBreak: o.hitBreak != null ? !!o.hitBreak : true,
+      // a boss module can hold the specials selector back too (mod.holdSelect)
+      holdSelect: () => now() < bigUntil || !!(selHold && selHold()) });
     const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
     const ART_MAX = 100;
 
@@ -294,12 +300,15 @@ window.SuperFight = (() => {
       if (status !== 'fight') return false;
       if (sup.shield > 0) { sup.shield--; emit('shielded', { src }); return false; }
       const r = me.hurt(src);
-      if (r.blocked) { emit('warded', { src }); return false; }
-      return chip(amount, src);
+      if (r.blocked) { emit('warded', { src, reorient: !!r.reorient }); return false; }
+      // the combo stayed (Hits drop your combo off), so the hit lands harder
+      return chip(r.kept && Combat.HIT_KEPT_DMG ? amount * Combat.HIT_KEPT_DMG : amount, src);
     }
     // damage that skips the shields and keeps the combo (packets, fixing out of order)
     function chip(amount, src) {
       if (status !== 'fight') return false;
+      // the lead-in to the specials selector: a boss's timer that runs out does nothing (fixing out of order is Art's own)
+      if (src !== 'order' && me.reorienting && me.reorienting()) { emit('warded', { src, reorient: true }); return false; }
       amount = Math.round(amount * (enraged ? 1.5 : 1));
       art.hp = Math.max(0, art.hp - amount);
       stats.taken += amount;
@@ -494,6 +503,7 @@ window.SuperFight = (() => {
     };
     const mod = (MODS[B.id] || MODS.hydra)(F);
     modRef = mod;
+    if (mod.holdSelect) selHold = mod.holdSelect;
 
     // ---------- clock ----------
     function start() {

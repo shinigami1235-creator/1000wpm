@@ -221,8 +221,26 @@ Combat.Selector = (() => {
       } catch (e) { console.error(e); sel.close(); o.pause(false, { ms: performance.now() - t0 }); }
       finally { busy = false; }
     }
-    const offSel = o.me.on('select', ev => { run(ev); });
-    return { sel, busy: () => busy, off: () => { offSel(); sel.dispose(); } };
+    // the lead-in (engine.js): a bar over the arena says a special is coming, so the player finishes the word
+    // and looks up; the cards replace it
+    let soon = null, soonT = 0;
+    const clearSoon = () => { clearTimeout(soonT); if (soon) soon.remove(); soon = null; };
+    const offSoon = o.me.on('selectSoon', e => {
+      clearSoon();
+      const host = typeof o.host === 'function' ? o.host() : o.host;
+      if (!host) return;
+      const tier = Combat.Specials && Combat.Specials.tierFor ? Combat.Specials.tierFor(e.combo) : null;
+      soon = document.createElement('div');
+      soon.className = 'spx-soon';
+      soon.setAttribute('role', 'status');
+      soon.style.setProperty('--tc', (tier && tier.color) || '#2fe07a');
+      soon.style.setProperty('--ms', e.ms + 'ms');
+      soon.innerHTML = `<b>${e.combo}</b><span>Special ready${tier && tier.name ? ` <i>${esc(tier.name)}</i>` : ''}</span><em aria-hidden="true"></em>`;
+      host.appendChild(soon);
+      soonT = setTimeout(clearSoon, e.ms + 3000);
+    });
+    const offSel = o.me.on('select', ev => { clearSoon(); run(ev); });
+    return { sel, busy: () => busy, off: () => { offSel(); offSoon(); clearSoon(); sel.dispose(); } };
   }
   return { create, flow, ICON };
 })();

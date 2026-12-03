@@ -40,6 +40,7 @@ Router.register('settings', (() => {
         </button>`).join('')}
       </div>
       <p class="to-note">${e(o.line)} Your accuracy counts every wrong key under all three.</p>
+      ${row(opt('hitBreak'))}
     </section>`;
   }
 

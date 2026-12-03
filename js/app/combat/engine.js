@@ -8,7 +8,10 @@
 //   me.word({ letters, clean, ms, useCrit })  a typed word that hit -> { amount, mult, tier, combo, pierce, crit }
 //                                       letters 0 counts a word toward the combo without damage (a block word)
 //   me.miss(reason)                     a wrong word or a typo -> one combo floor down (quantum split can save it)
-//   me.hurt(kind)                       an attack reached the player -> { blocked } (safe mode blocks it) or two floors down
+//   me.hurt(kind)                       an attack reached the player -> { blocked } (safe mode blocks it), then
+//                                       { kept: true } with hitBreak off (the mode deals Combat.HIT_KEPT_DMG times the damage)
+//                                       or two floors down; { blocked, reorient } in the lead-in to the selector
+//   hitBreak: false                     a hit leaves the combo alone (World Boss, Boss Rush, Superboss pass Combat.myHitBreak())
 //   me.cast(text, { clean, shield })    typed a spell word -> null if no such offer, { fizzled } on a typo, or a cast
 //   me.matchOffer(prefix)               the offered spell whose word starts with prefix
 //   me.tick(now)                        ends statuses and offers on time
@@ -21,6 +24,11 @@
 //   shows them (selector.js); me.pick(word) casts one (no fizzle: a typo there just needs retyping),
 //   me.skip(reason) closes it and keeps the combo. Casting a 100 special puts the combo back to 0.
 //   Events: select { combo, tier, name, color, spells, cards }, selectEnd { reason, spell }.
+//   The lead-in (Art via Gid, 3 Dec 2026): a combo point first gives SELECT_LEAD ms to finish the word and look up
+//   (selectSoon { combo, ms }). The fight runs on, but nothing can hurt the player: me.hurt() comes back
+//   { blocked, reorient } and me.reorienting() is true for the mode's own timers. Then the cards open.
+//   opts.holdSelect() true (a boss's big attack winding up or landing) keeps a point waiting; it opens
+//   through the lead-in the moment the hold ends (me.tick()), or with me.releaseSelect().
 //   rule: 'forgiving' | 'strict' | 'perfect' (Combat.RULES, combo.js), strict if left out. Forgiving
 //   counts every word that hit as clean; perfect breaks the combo to 0 on the first wrong key of a word.
 //   me.status(name), me.consume(name), me.statuses(), me.state(), me.reset(), me.debug
@@ -51,12 +59,17 @@ Combat.create = function create(opts = {}) {
   // the combo rule (Combat.RULES in combo.js): opts.rule, strict if none. Pages pass Combat.myRule()
   // for the player's own fighter; duels and bots leave it out.
   const rule = Combat.ruleOf(opts.rule);
+  const hitBreak = opts.hitBreak !== false;
   // soft: how much of the combo tier's multiplier over x1 counts (Combat.ruleSoft, 1 = all of it)
   const soft = opts.soft > 0 ? opts.soft : 1;
 
   let keys = [], recent = [], statuses = {}, offer = null, lastWordAt = 0, earned = [], broke = false;
   const SEL = opts.select && Combat.Specials ? Combat.Specials : null;
   let pending = null;
+  // heldSel: the highest combo point a hold kept back. lead: the lead-in running { n, until }
+  let heldSel = 0, lead = null;
+  const SELECT_LEAD = opts.selectLead != null ? opts.selectLead : 1200;
+  const held = () => !!(opts.holdSelect && opts.holdSelect());
 
   function acc() { return keys.length ? keys.reduce((a, b) => a + b, 0) / keys.length : 1; }
   function key(ok) {
@@ -156,8 +169,18 @@ Combat.create = function create(opts = {}) {
   }
 
   // ---------- the specials selector ----------
-  function openSelect(n, force) {
+  function openSelect(n, force, leadDone) {
     if (pending) return null;
+    if (!force && held()) { heldSel = Math.max(heldSel, n); lead = null; return null; }
+    // the lead-in first; a later point reached inside it joins it
+    if (!force && !leadDone && SELECT_LEAD > 0) {
+      if (lead) { lead.n = Math.max(lead.n, n); return null; }
+      if (!SEL.tierFor(n)) return null;
+      lead = { n, until: now() + SELECT_LEAD };
+      bus.emit('selectSoon', { combo: n, ms: SELECT_LEAD });
+      return null;
+    }
+    lead = null;
     const tier = SEL.tierFor(n);
     if (!tier) return null;
     // a buff that's already running isn't offered again
@@ -242,8 +265,10 @@ Combat.create = function create(opts = {}) {
   }
   function miss(reason = 'miss') { const st = slip(reason); broke = false; return st; }
   function hurt(kind = 'hit') {
+    if (lead) { bus.emit('reorient', { kind }); return { blocked: true, reorient: true }; }
     if (consume('ward')) { bus.emit('ward', { kind }); return { blocked: true }; }
     if (status('stunned-target')) return { blocked: true };
+    if (!hitBreak) return { blocked: false, kept: true };
     // an unblocked hit drops the combo two floors (99 -> 50), not to 0 (Gid, 28 Nov 2026)
     const r = combo.hit();
     after(r, 'hurt');
@@ -290,9 +315,19 @@ Combat.create = function create(opts = {}) {
   function tick() {
     for (const k in statuses) status(k);
     if (offer && now() >= offer.until) closeOffer('time');
+    if (SEL && !pending) {
+      if (lead && held()) { heldSel = Math.max(heldSel, lead.n); lead = null; }
+      if (lead && now() >= lead.until) openSelect(lead.n, false, true);
+      else if (heldSel && !lead && !held()) releaseSelect();
+    }
+  }
+  // opens the combo point a hold kept back, through the lead-in
+  function releaseSelect() {
+    const n = heldSel; heldSel = 0;
+    return n && !pending && !lead && SEL ? openSelect(n) : null;
   }
   function reset() {
-    combo.reset(); keys = []; recent = []; offer = null; earned = []; broke = false; pending = null;
+    combo.reset(); keys = []; recent = []; offer = null; earned = []; broke = false; pending = null; lead = null; heldSel = 0;
     for (const k in statuses) end(k);
     statuses = {};
   }
@@ -306,9 +341,12 @@ Combat.create = function create(opts = {}) {
     bus, on: bus.on, off: bus.off,
     key, word, miss, hurt, cast, matchOffer, tick, reset, state, pick, skip,
     selection: () => pending && { ...pending },
+    releaseSelect,
+    reorienting: () => !!lead,
+    hitBreak,
     status, consume, statuses: () => Object.keys(statuses).map(status).filter(Boolean), start, end,
     // a paused fight moves its timed statuses and the open spell offer on, so a pause doesn't eat them
-    shift(ms) { for (const k in statuses) if (statuses[k].until) statuses[k].until += ms; if (offer) offer.until += ms; },
+    shift(ms) { for (const k in statuses) if (statuses[k].until) statuses[k].until += ms; if (offer) offer.until += ms; if (lead) lead.until += ms; },
     offer: () => offer && { ...offer, left: Math.max(0, offer.until - now()) },
     earned: () => earned.slice(),
     closeOffer,
@@ -318,7 +356,9 @@ Combat.create = function create(opts = {}) {
     debug: {
       setCombo: n => after(combo.set(n), 'debug'),
       // opens the selector for combo n as if it had just been reached
-      select: (n, ids) => { combo.set(n); pending = null; return openSelect(n, ids); },
+      select: (n, ids) => { combo.set(n); pending = null; lead = null; return openSelect(n, ids, true); },
+      // the same through the lead-in, as a real combo point
+      soon: (n, ms) => { combo.set(n); pending = null; lead = null; openSelect(n); if (lead && ms) lead.until = now() + ms; return !!lead; },
       // casts a special as if it had just been picked from its tier's cards, with no pause
       special: id => { const s = Combat.spell(id); if (!s || !SEL) return null; pending = { combo: combo.state().combo, tier: SEL.tierOf(id) || 10, spells: [id], at: now() }; return pick(s.word); },
       offer: ids => { offer = { combo: combo.state().combo, at: now(), until: now() + OFFER_MS, spells: ids }; bus.emit('spellOffer', { ...offer, spells: ids.map(Combat.spell) }); },
