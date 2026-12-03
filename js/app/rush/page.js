@@ -558,7 +558,7 @@ window.RushPage = (() => {
       A.play('roar');
       typed = ''; target = null;
       renderQueue(); paintChips(true); paintStrip();
-      wait(900, () => lostScreen(rec));
+      wait(900, () => lostScreen(rec, sum));
     }
 
     // ---------- overlays ----------
@@ -598,24 +598,38 @@ window.RushPage = (() => {
         fastest: fast ? { ms: Math.round(fast.secs * 1000), n: fast.n, boss: fast.boss, title: fast.title } : null,
       };
     }
-    function breather(rec) {
+    // the fight recap (Gid, 4 Dec 2026) over the breather and the lost screen: this fight's damage, best combo, words and
+    // accuracy, blocks made and hits taken, and the specials by name
+    function recapHtml(sum) {
+      if (!sum) return '';
+      const sp = window.Combat && Combat.castLine ? Combat.castLine(sum.spells) : '';
+      return `<div class="wb-res-more ro-recap">
+          <span><b>${fmt(sum.dmg)}</b> damage</span><span><b>${sum.combo}</b> best combo</span>
+          <span><b>${fmt(sum.words)}</b> words at ${Math.round(sum.acc)}%</span><span><b>${sum.blocks}</b> blocked, <b>${sum.hurts}</b> missed</span>
+        </div>
+        <p class="wb-res-sp"><span>Specials</span>${sp ? esc(sp) : 'None cast'}</p>`;
+    }
+    function breather(rec, sum) {
       const T = runTotals();
       const nx = D().slot(run.n + 1);
       const tw = nx.mark > 1 && nx.i === 0 ? D().TWISTS.find(x => x.mark === nx.mark) : null;
       A.quiet(true);
       showOver(`<div class="ro-in">
           <p class="ro-head">Boss ${rec.n} down in ${secs(rec.secs * 1000)}<span>+${fmt(rec.score)} score</span></p>
+          ${recapHtml(sum)}
+          <p class="ro-run">This run</p>
           ${statsHtml([['Score', fmt(run.score)], ['Bosses beaten', T.beaten], ['wpm', T.avgWpm], ['Accuracy', T.acc + '%'], ['Best combo', T.combo], ['Spells cast', T.spells]])}
           <div class="ro-next" style="--c:${nx.boss.color}"><span>Next, boss ${nx.n}</span><b>${esc(nx.title)}</b><em>${esc(tw ? tw.text : D().SIG[nx.boss.id].text)}</em></div>
           <div class="ro-act"><button class="btn" type="button" data-act="next">Next boss <kbd>Enter</kbd></button><button class="btn out" type="button" data-act="end">End run</button></div>
         </div>`, 'next', 'end');
     }
-    function lostScreen(rec) {
+    function lostScreen(rec, sum) {
       const left = rec.left * 100;
       const can = !run.retryUsed;
       A.quiet(true);
       showOver(`<div class="ro-in lost">
           <p class="ro-head">${esc(rec.title)} beat you with ${left < 1 ? left.toFixed(1) : Math.round(left)}% of its HP left</p>
+          ${recapHtml(sum)}
           ${can ? '<p class="ro-sub">You have one retry this run.</p>' : '<p class="ro-sub">Your retry for this run is used.</p>'}
           <div class="ro-act">${can ? '<button class="btn" type="button" data-act="retry">Retry this boss <kbd>Enter</kbd></button><button class="btn out" type="button" data-act="end">End run</button>'
             : '<button class="btn" type="button" data-act="end">See the results <kbd>Enter</kbd></button>'}</div>

@@ -112,7 +112,7 @@ Router.register('boss', (() => {
   const sfx = (n, a) => A.play(n, a);
 
   function newSession() {
-    sess = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, first: 0, last: 0, active: 0, blocks: 0, fails: 0, returns: 0, adds: 0, dmg: 0, casts: 0, covers: 0, at: performance.now() };
+    sess = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, first: 0, last: 0, active: 0, blocks: 0, fails: 0, returns: 0, adds: 0, dmg: 0, casts: 0, spells: [], covers: 0, at: performance.now() };
     recorded = false;
   }
   // ---------- the squad (js/app/boss-squad.js) ----------
@@ -971,7 +971,7 @@ Router.register('boss', (() => {
   }
   // a spell goes off: from a spell word, or picked in the specials selector
   function runCast(sp, r) {
-    sess.good++; sess.casts++;
+    sess.good++; sess.casts++; sess.spells.push(sp.id);   // the recap names them
     if (window.WPM && WPM.track) WPM.track('spell_cast', { spell: sp.id, mode: 'boss' });
     const e = r.effect, t = now();
     if (!r.cineDone) cSfx(r.sound || sp.id);
@@ -2068,13 +2068,7 @@ Router.register('boss', (() => {
           ${r ? `<div><span>Coins</span><b class="gold">+${fmt(r.coins + bonus)}</b></div>
           <div><span>XP</span><b>+${fmt(r.xp + r.bonusXp)}</b></div>` : ''}
         </div>
-        <div class="wb-res-more">
-          <span><b>${sess.blocks}</b> blocked</span>
-          <span><b>${sess.returns}</b> sent back</span>
-          <span><b>${sess.adds}</b> bugs deleted</span>
-          <span><b>${best}</b> best combo</span>
-          <span><b>${sess.casts}</b> ${sess.casts === 1 ? 'spell' : 'spells'} cast</span>
-        </div>
+        ${recapHtml()}
         <div class="wb-res-share">${GameGuard.shareHtml(shareLine(mineR ? mineR.damage : sess.dmg, true))}</div>
         ${r && bonus ? `<p class="wb-bonus">Coins include ${[
           r.blockCoins ? `${r.blockCoins} for ${sess.blocks} ${sess.blocks === 1 ? 'block' : 'blocks'}` : '',
@@ -2089,6 +2083,20 @@ Router.register('boss', (() => {
     GameGuard.wire(box, shareLine(mineR ? mineR.damage : sess.dmg, true));
     if (instant) q('again').focus({ preventScroll: true });
     requestAnimationFrame(showWhole);
+  }
+  // the fight recap (Gid, 4 Dec 2026): words and accuracy, blocks made and missed, dodges, the specials by name
+  function recapHtml() {
+    const sq = squad ? squad.stats() : null, acc = sess.keys ? Math.min(100, Math.round(100 * sess.good / sess.keys)) : 100;
+    const sp = window.Combat && Combat.castLine ? Combat.castLine(sess.spells) : '';
+    return `<div class="wb-res-more">
+          <span><b>${fmt(sess.words)}</b> words at ${acc}%</span>
+          <span><b>${best}</b> best combo</span>
+          <span><b>${sess.blocks}</b> blocked, <b>${sess.fails}</b> missed</span>
+          ${sq ? `<span><b>${sq.dodges}</b> ${sq.dodges === 1 ? 'dodge' : 'dodges'}</span>` : ''}
+          <span><b>${sess.returns}</b> sent back</span>
+          <span><b>${sess.adds}</b> bugs deleted</span>
+        </div>
+        <p class="wb-res-sp"><span>Specials</span>${sp ? esc(sp) : 'None cast'}</p>`;
   }
   // After the training raid: the division the site suggests from how you typed, and where to pick it
   function trainedHtml() {

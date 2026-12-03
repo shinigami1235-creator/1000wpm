@@ -588,7 +588,8 @@ window.CineScore = (() => {
     let ac = null;
     try { ac = audio.ac(); } catch (e) { return null; }
     if (!ac || (audio.on && !audio.on())) return null;
-    const B = bus(ac, ac.destination), I = kit(ac, B);
+    // the cutscene score counts as music: the typing options' Music slider (WPMAudio.out, js/core.js)
+    const B = bus(ac, window.WPMAudio && WPMAudio.out ? WPMAudio.out(ac, 'music') : ac.destination), I = kit(ac, B);
     return {
       ac,
       cue(name, off = 0) { const f = CUES[name]; if (f) f(I, ac.currentTime + 0.05 - off); },

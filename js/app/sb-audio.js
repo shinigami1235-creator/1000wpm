@@ -2,9 +2,10 @@
 // boss, wb-enrage when the timer runs out, wb-win at the end). Every sound effect and stinger is
 // made in code with Web Audio, with small pitch variants on the ones that repeat.
 //
-// Buses:  music bed -> duck -> music (slider) -\
-//         sound effects -> sfx (slider) -> comp --> master -> limiter -> out (0.7) -> speakers
-//         stingers and alerts -> stinger -----------/
+// Buses:  music bed -> duck -> music (slider) -> site Music --------\
+//         sound effects -> sfx (slider) -> comp -> site Effects ---> master -> limiter -> out (0.7) -> speakers
+//         stingers and alerts -> stinger --------/                 /
+//         roars and cheers -> sfx (slider) -> comp -> site Voices -/
 // The duck lowers the music under stingers, alerts and big spells, and under the streamer's
 // voice when he turns on "Duck music under my mic" (the mic is measured, never played).
 //   SuperAudio.bed(bossId, phase)   SuperAudio.enrage()   SuperAudio.victory()   SuperAudio.defeat()
@@ -39,7 +40,7 @@ window.SuperAudio = (() => {
     svSwing: 1.1, svClang: 1.2, svHit: 1.1, svLeap: 1.0, svRoar: 0.9, svWake: 1.0, svDie: 0.95, svCharge: 0.9, svGrind: 1.8, svSpin: 1.1, svCatch: 1.2, svPanel: 1.0, svZap: 1.1, svPortal: 1.0,
   };
   const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count', 'stagger']);
-  let ac = null, master, limiter, outG, musicBus, duckG, sfxBus, stingBus;
+  let ac = null, master, limiter, outG, musicBus, duckG, sfxBus, stingBus, voiceBus;
   let on = true, want = null, cur = null, token = 0, live = null;
   let vol = { music: 0.8, sfx: 0.9 };
   try { vol = { ...vol, ...JSON.parse(localStorage.getItem('wpm-sb-mix') || '{}') }; } catch (e) {}
@@ -52,21 +53,30 @@ window.SuperAudio = (() => {
     lim.threshold.value = -9; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.15;
     const o = c.createGain(); o.gain.value = OUT;
     m.connect(lim).connect(o).connect(dest);
+    // the site's Music, Effects and Voices sliders (WPMAudio.knob, js/core.js) sit before the shared limiter, on top of the
+    // stream mixer's own music and sfx levels; an offline render gets plain gains at 1
+    const knob = k => (window.WPMAudio && WPMAudio.knob ? WPMAudio.knob(c, k) : c.createGain());
     const sfx = c.createGain(); sfx.gain.value = vol.sfx;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
-    sfx.connect(comp).connect(m);
-    const st = c.createGain(); st.gain.value = vol.sfx * STING; st.connect(m);
+    const fxK = knob('fx');
+    sfx.connect(comp).connect(fxK).connect(m);
+    const st = c.createGain(); st.gain.value = vol.sfx * STING; st.connect(fxK);
+    // the roars and the crowd's cheer (WPMAudio.kind): the same compression, their own slider
+    const vo = c.createGain(); vo.gain.value = vol.sfx;
+    const vcomp = c.createDynamicsCompressor();
+    vcomp.threshold.value = -18; vcomp.ratio.value = 4; vcomp.attack.value = 0.003; vcomp.release.value = 0.15;
+    vo.connect(vcomp).connect(knob('voice')).connect(m);
     const duck = c.createGain(); duck.gain.value = 1;
     const mus = c.createGain(); mus.gain.value = MUSIC_BASE * vol.music;
-    duck.connect(mus).connect(m);
-    return { m, lim, o, sfx, st, duck, mus };
+    duck.connect(mus).connect(knob('music')).connect(m);
+    return { m, lim, o, sfx, st, vo, duck, mus };
   }
   function ctx() {
     if (!ac) {
       ac = window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)();   // the site's one context (js/core.js)
       const g = chain(ac, ac.destination);
-      master = g.m; limiter = g.lim; outG = g.o; sfxBus = g.sfx; stingBus = g.st; duckG = g.duck; musicBus = g.mus;
+      master = g.m; limiter = g.lim; outG = g.o; sfxBus = g.sfx; stingBus = g.st; voiceBus = g.vo; duckG = g.duck; musicBus = g.mus;
     }
     if (ac.state === 'suspended' && on) ac.resume().catch(() => {});
     return ac;
@@ -972,7 +982,7 @@ window.SuperAudio = (() => {
       const st = STINGERS.has(name);
       // a gentle dip under a stinger (Gid, 4 Dec 2026: the music kept going low and back as viewers' items came in)
       if (st && name !== 'count') duck(name === 'support' || name === 'chaos' ? 0.85 : 0.65, name === 'hype' || name === 'win' ? 2.4 : 1.2);
-      live.set(st ? stingBus : sfxBus, name);
+      live.set(st ? stingBus : window.WPMAudio && WPMAudio.kind && WPMAudio.kind(name) === 'voice' ? voiceBus : sfxBus, name);
       live.voices[name](ac.currentTime + 0.005, arg);
     } catch (e) {}
   }
@@ -985,6 +995,7 @@ window.SuperAudio = (() => {
     const t = ac.currentTime;
     musicBus.gain.setTargetAtTime(MUSIC_BASE * vol.music, t, 0.05);
     sfxBus.gain.setTargetAtTime(vol.sfx, t, 0.05);
+    voiceBus.gain.setTargetAtTime(vol.sfx, t, 0.05);
     stingBus.gain.setTargetAtTime(vol.sfx * STING, t, 0.05);
   }
   function setOn(v) {

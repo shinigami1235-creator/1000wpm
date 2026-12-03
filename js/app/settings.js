@@ -21,7 +21,14 @@ Router.register('settings', (() => {
     return `<div class="seg to-seg" role="group" aria-label="${e(o.name)}">${o.values.map(([val, label]) =>
       `<button type="button" data-opt="${o.id}" data-v="${val}" aria-pressed="${v === val}">${e(label)}</button>`).join('')}</div>`;
   }
+  // a volume: a slider in 10s with its number beside it
+  function vol(o) {
+    const v = O().get(o.id);
+    return `<div class="to-vol"><input type="range" min="0" max="100" step="10" value="${e(v)}" data-vol="${o.id}" aria-label="${e(o.name)} volume" aria-valuetext="${e(v)}"><output class="num">${e(v)}</output></div>`;
+  }
   function row(o) {
+    if (o.range) return `<div class="to-row" data-search="${e((o.name + ' volume sound ' + (o.line || '')).toLowerCase())}">
+      <div class="to-txt"><b>${e(o.name)}</b>${o.line ? `<p>${e(o.line)}</p>` : ''}</div>${vol(o)}</div>`;
     return `<div class="to-row" data-search="${e((o.name + ' ' + (o.line || '') + ' ' + o.values.map(x => x[1]).join(' ')).toLowerCase())}">
       <div class="to-txt"><b>${e(o.name)}</b>${o.line ? `<p>${e(o.line)}</p>` : ''}</div>${seg(o)}</div>`;
   }
@@ -124,7 +131,7 @@ Router.register('settings', (() => {
     const G = T.GROUPS;
     el.innerHTML = `<div class="to-page">
       <header class="to-head">
-        <div><h1>Typing options</h1><p>Pick how your typing is judged, which words come up and how they look. Changes save on this device as you make them.</p></div>
+        <div><h1>Typing options</h1><p>Pick how your typing is judged, which words come up, how they look, the graphics and the sound. Changes save on this device as you make them.</p></div>
         <input class="field to-search" type="search" placeholder="Search options" aria-label="Search options" value="${e(q)}">
       </header>
       <nav class="to-nav" aria-label="Sections">${G.map(g => `<a href="#/settings" data-go="to-${g.id}">${e(g.name)}</a>`).join('')}
@@ -133,6 +140,7 @@ Router.register('settings', (() => {
         ${ruleSec()}${listsSec()}${fxSec()}
         ${groupSec(G.find(g => g.id === 'typing'))}
         ${groupSec(G.find(g => g.id === 'look'), preview())}
+        ${groupSec(G.find(g => g.id === 'graphics'))}
         ${groupSec(G.find(g => g.id === 'sound'))}
         <p class="to-none" hidden>No option matches that.</p>
       </div>
@@ -173,7 +181,18 @@ Router.register('settings', (() => {
     if (t.dataset.list) { O().setList(mode, t.dataset.list, t.checked); keepScroll(paint); }
     if (t.dataset.fx) { O().setFx(t.dataset.fx, t.checked); }
   }
-  function onInput(ev) { if (ev.target.classList.contains('to-search')) filter(ev.target.value); }
+  function onInput(ev) {
+    const t = ev.target;
+    if (t.classList.contains('to-search')) filter(t.value);
+    // a volume applies as the slider moves, without a repaint (that would drop the drag)
+    if (t.dataset.vol) {
+      O().set(t.dataset.vol, String(Math.round(+t.value / 10) * 10));
+      const out = t.nextElementSibling; if (out) out.textContent = t.value;
+      t.setAttribute('aria-valuetext', t.value);
+      // a click at the new Effects level, so you hear where it sits
+      if (t.dataset.vol === 'volFx' && window.TT) TT.click(true);
+    }
+  }
   function keepScroll(fn) {
     const y = scrollY, f = document.activeElement && document.activeElement.dataset ? { ...document.activeElement.dataset } : null;
     fn();
@@ -193,6 +212,9 @@ Router.register('settings', (() => {
       el.addEventListener('click', onClick);
       el.addEventListener('change', onChange);
       el.addEventListener('input', onInput);
+      // the speaker button in the menu flips the Sound row too
+      const snd = () => { if (el) keepScroll(paint); };
+      addEventListener('wpm-sound', snd); offs.push(() => removeEventListener('wpm-sound', snd));
       // the scramble, redacted and vanish samples play again every few seconds
       timers.push(setInterval(() => {
         if (!el || document.hidden) return;

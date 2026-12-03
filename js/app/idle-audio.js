@@ -16,7 +16,7 @@ window.IdleAudio = (() => {
   function ctx() {
     if (ac) return ac;
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
-    out = ac.createGain(); out.gain.value = 1; out.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = 1; out.connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(ac, 'music') : ac.destination);
     return ac;
   }
   // the browser may hold audio until the page gets a key or a click
