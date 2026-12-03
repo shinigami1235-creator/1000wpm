@@ -104,7 +104,7 @@
       D.shots([
         { at: 0, len: 0.9, cut: 1, pose: (u, t, o) => { D.two(ctr, 0.95, o, 0.45); o.fov = 40; } },
         { at: 0.9, len: 1.7, cut: 1, pose: (u, t, o) => { const a = 0.6 + u * 0.9; o.pos.copy(ctr).addScaledVector(D.dir, Math.cos(a) * bs * 3.8).addScaledVector(D.side, Math.sin(a) * bs * 3.8).addScaledVector(D.up, bs * 0.6 + u * 2); o.look.copy(ctr).setY(ctr.y + u * 2.6); o.fov = 46; } },
-        { at: 2.6, len: 0.75, cut: 1, pose: (u, t, o) => { v1.subVectors(core, you.p).normalize(); o.pos.copy(you.p).addScaledVector(v1, -bs * 2.4).addScaledVector(D.up, bs * 0.55); o.look.copy(core); o.fov = 52; } },
+        { at: 2.6, len: 0.75, cut: 1, push: 0.15, pose: (u, t, o) => { v1.subVectors(core, exitP).normalize(); o.pos.copy(exitP).addScaledVector(v1, -bs * 2.6).addScaledVector(D.up, bs * 0.9).addScaledVector(D.side, bs * 1.2); o.look.lerpVectors(you.p, core, 0.5); o.fov = 54; } },   // from where it was thrown, watching it go
         { at: 3.35, len: 1.45, cut: 1, pose: (u, t, o) => { D.at(H * 0.5, H * 1.25, H * 0.55, o.pos); o.look.copy(core); o.fov = 56 - u * 4; } },
         { at: 4.8, len: 2.8, cut: 1, pose: (u, t, o) => { v1.lerpVectors(mate.p, you.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4.2 + H * 0.4 * (1 - S.smooth(u * 1.6))).addScaledVector(D.up, bs * 0.5).addScaledVector(D.side, bs * 0.4); o.look.copy(v1); o.fov = 44; } },
       ]);
