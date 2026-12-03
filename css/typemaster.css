@@ -1,0 +1,65 @@
+/* Art, the Typemaster: the transmission panel (js/app/typemaster.js). Bottom-right, since Tilde waits bottom-left. */
+.tm {
+  position: fixed; right: 18px; bottom: 18px; z-index: 44; width: 440px; display: grid; grid-template-columns: 148px 1fr;
+  background: rgb(var(--bg-0-rgb)); border: 1px solid rgba(242,194,48,.45);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 10px 30px rgba(0,0,0,.55), 0 0 18px rgba(242,194,48,.12);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  opacity: 0; transform: translateY(10px); transition: opacity .22s ease, transform .22s cubic-bezier(.2,.7,.2,1);
+  pointer-events: auto;
+}
+.tm.on { opacity: 1; transform: none; }
+/* beside the text he goes with (the academy's first lesson), in the page instead of over it */
+.tm.at { position: absolute; top: 0; right: 0; bottom: auto; width: 390px; z-index: 2; }
+.tm.out { opacity: 0; transform: translateY(6px); }
+.tm.still { transition: none; }
+
+/* his picture: the 3D stage, or his portrait on Low graphics and reduced motion */
+.tm-view {
+  position: relative; overflow: hidden; min-height: 150px; border-right: 1px solid rgba(242,194,48,.28);
+  background: radial-gradient(120% 90% at 50% 100%, rgba(242,194,48,.16), transparent 60%), #050605;
+}
+.tm-view .op-stage-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tm-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.85) contrast(1.05); }
+/* the hologram: scanlines over him, and one brighter band that rolls down */
+.tm-scan {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(0,0,0,.34) 0 1px, transparent 1px 3px);
+}
+.tm-scan::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 34%; top: -34%;
+  background: linear-gradient(180deg, transparent, rgba(242,194,48,.09) 60%, rgba(255,255,255,.12) 62%, transparent 64%);
+  animation: tm-roll 3.6s linear infinite;
+}
+@keyframes tm-roll { to { top: 100%; } }
+.tm.on .tm-view.live { animation: tm-tune .5s steps(5) 1; }
+@keyframes tm-tune { 0% { opacity: 0; } 30% { opacity: .7; } 45% { opacity: .2; } 70% { opacity: .9; } 100% { opacity: 1; } }
+.tm.still .tm-scan::after { animation: none; display: none; }
+
+.tm-body { padding: 9px 12px 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tm-tag { font: 11px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.tm-tag::before { content: ""; width: 6px; height: 6px; background: var(--gold); box-shadow: 0 0 6px var(--gold); animation: tm-blink 1.2s steps(2) infinite; }
+.tm.still .tm-tag::before, .tm.done .tm-tag::before { animation: none; }
+@keyframes tm-blink { 50% { opacity: .2; } }
+.tm-x {
+  width: 26px; height: 26px; margin: -4px -6px -4px 0; padding: 0; border: 0; background: none; color: var(--ink-2);
+  font: 20px/1 var(--f-head); cursor: pointer;
+}
+.tm-x:hover, .tm-x:focus-visible { color: var(--ink-hi); }
+.tm-name { margin: 2px 0 0; display: flex; align-items: baseline; gap: 8px; }
+.tm-name b { font: 700 17px/1 var(--f-head); color: var(--ink-hi); letter-spacing: .02em; }
+.tm-name span { font: 11px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.tm-line { margin: 4px 0 0; font: 14px/1.45 var(--f-mono); color: var(--ink); min-height: 2.9em; }
+.tm-caret { display: inline-block; width: .55em; height: 1.05em; margin-left: 1px; vertical-align: -.15em; background: var(--gold); animation: tm-blink .9s steps(2) infinite; }
+.tm.done .tm-caret { opacity: .6; }
+
+@media (max-width: 759px) {
+  .tm { right: 10px; left: 10px; bottom: 10px; width: auto; grid-template-columns: 96px 1fr; }
+  .tm-view { min-height: 112px; }
+  .tm-line { font-size: 13px; }
+  .tm.ptop { top: 62px; bottom: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm { transition: none; }
+  .tm-scan::after, .tm-tag::before, .tm-caret, .tm.on .tm-view.live { animation: none; }
+}
