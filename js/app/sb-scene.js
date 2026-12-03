@@ -296,6 +296,7 @@ window.SuperScene = (() => {
       mists.forEach(m => { m.visible = d > 0.8; });
       shafts.forEach(m => { m.visible = d > 0.62; });
       dust.visible = d > 0.48;
+      try { if (model && model.detail) model.detail(d); } catch (e) { /* called before the model exists */ }
     }
     // the streamer view fills the window (29 Nov 2026), so the canvas caps its pixel count: about a 1920x1080 window at
     // 1.25, which a 2560x1440 or 3440x1440 window draws a little softer instead of costing twice the pixels

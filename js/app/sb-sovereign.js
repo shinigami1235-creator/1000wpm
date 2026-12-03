@@ -61,7 +61,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // special the nearest slabs lift off the floor round him and he hurls them at Art's bot as the special starts (looks
   // only; the special's own damage is the rules'). Free-plan Meshy props (LICENSES.md), slimmed with gltfpack; until
   // they load the old wall of gates stands in
-  const court = { on: false, mats: [], cover: [], pillars: [], slabs: [], held: [] };
+  const court = { on: false, mats: [], cover: [], pillars: [], slabs: [], held: [], sky: [], detail: 1, group: new THREE.Group() };
+  const courtDetail = d => { court.detail = d; court.sky.forEach(o => { o.g.visible = d > 0.7; }); };
+  props.add(court.group);
   const COVER_AT = [[-9, 2.5, 0.4], [9.5, 1.5, -0.6], [-14, -8, 1.2], [14.5, -9, 2.2]];
   const SLAB_AT = [[-13, -2, 0.7], [12.5, -4, 2.6], [-6, -15, 1.9], [7, -16, 0.2]];
   const PIL_A = [-1.2, -0.72, -0.28, 0.28, 0.72, 1.2];
@@ -69,21 +71,28 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     .then(([{ GLTFLoader }, { MeshoptDecoder }]) => { const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); return Promise.all(['pillar', 'monolith', 'spire', 'cover', 'chunk'].map(n => L.loadAsync(`assets/bosses/court/${n}.glb`))); })
     .then(gs => courtSetup(...gs.map(g => g.scene)))
     .catch(e => console.warn('Sovereign Protocol: the court did not load', e));
+  // (Gid, 3 Dec 2026: "is too much background a possibility to cause a drop in fps?") It was: at the first cut the props
+  // came to 212K triangles, 2.5 times the rest of the fight. They're slimmed to about 54K now (3K for a pillar or a
+  // rack, under 2K for a spire), each kind shares one material, and the skyline (spires and monoliths) goes on the
+  // lower detail levels of the adaptive quality
+  const matOf = new Map();
   function propOf(src, h, x, z, yaw, seamK, lie = 0) {
     const m = src.clone(true), b = new THREE.Box3().setFromObject(m), sz = b.getSize(new V()), c = b.getCenter(new V());
-    const k = h / sz.y, mat = K.armor({ color: '#0c1116', seam: looksHex(), seamK, rim: looksHex(), rimK: 0.22, metal: 0.82, rough: 0.42, scale: k / 3.2, density: 0.32 });   // seam cells about 3 units across
-    court.mats.push({ mat, k: seamK });
+    const k = h / sz.y;
+    let mat = matOf.get(src);
+    if (!mat) { mat = K.armor({ color: '#0c1116', seam: looksHex(), seamK, rim: looksHex(), rimK: 0.22, metal: 0.82, rough: 0.42, scale: k / 3.2, density: 0.32 }); matOf.set(src, mat); court.mats.push({ mat, k: seamK }); }   // seam cells about 3 units across
     m.traverse(o => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
     const inner = new THREE.Group(); inner.add(m); m.scale.setScalar(k); m.position.set(-c.x * k, -b.min.y * k, -c.z * k);
-    const g = new THREE.Group(); g.add(inner); g.position.set(x, 0, z); inner.rotation.y = yaw; props.add(g);
+    const g = new THREE.Group(); g.add(inner); g.position.set(x, 0, z); inner.rotation.y = yaw; court.group.add(g);
     if (lie) inner.rotation.z = lie;
     return { g, inner, h, r: Math.max(sz.x, sz.z) * k * 0.5, x, z, fall: null, home: [x, z, yaw] };
   }
   function courtSetup(pil, mono, spire, cover, chunk) {
     if (gates) gates.visible = false;
     PIL_A.forEach((a, i) => court.pillars.push(propOf(pil, 15 + (i % 3) * 2.5, Math.sin(a) * 27, HOME.z - Math.cos(a) * 21, a * 2 + i, 0.8)));
-    [-1, 1].forEach(sx => propOf(mono, 22, sx * 8.5, HOME.z - 26, sx * 0.3, 0.5));
-    [[-40, -52, 30], [43, -58, 36], [-62, -30, 26], [66, -26, 28]].forEach(([x, z, h], i) => propOf(spire, h, x, z, i * 1.7, 0.6));
+    [-1, 1].forEach(sx => court.sky.push(propOf(mono, 22, sx * 8.5, HOME.z - 26, sx * 0.3, 0.5)));
+    [[-40, -52, 30], [43, -58, 36], [-62, -30, 26], [66, -26, 28]].forEach(([x, z, h], i) => court.sky.push(propOf(spire, h, x, z, i * 1.7, 0.6)));
+    courtDetail(court.detail);
     COVER_AT.forEach(([x, z, y]) => court.cover.push(propOf(cover, 4.6, x, z, y, 1.0)));
     SLAB_AT.forEach(([x, z, y]) => { const o = propOf(chunk, 2.4, x, z, y, 1.0); o.inner.rotation.x = 0.06; court.slabs.push(o); });
     court.on = true;
@@ -453,9 +462,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const LOCO = ['MxWalkF', 'MxWalkB', 'MxStrafeL', 'MxStrafeR', 'MxDashL', 'MxDashR', 'MxRun'];
   const isLoco = n => LOCO.includes(n);
   const fwdA = new V(), leftA = new V(), dv = new V();
-  const neutral = t => !atk && !charge && !clash && !tx && !knock && !disarm && !dead && !finishing && !backAt && t >= busyUntil && (!volley || !volley.rain);
+  const neutral = t => (!lastS || lastS.status === 'fight') && !atk && !charge && !clash && !tx && !knock && !disarm && !dead && !finishing && !backAt && t >= busyUntil && (!volley || !volley.rain);
   function footFrame(t, dt) {
-    if (tx) { stand.lerp(HOME, Math.min(1, dt * 9)); svel.set(0, 0, 0); return; }   // a phase cutscene plays on his own spot, clear of the court's props: he's back on it in a third of a second, as the camera cuts in
+    if (tx) { stand.copy(HOME); svel.set(0, 0, 0); return; }   // a phase cutscene plays on his own spot, clear of the court's props
     if (!ready || !mx('MxStrafeL') || dead) { svel.set(0, 0, 0); return; }
     ctx.bot.at(v1); dv.set(v1.x - stand.x, 0, v1.z - stand.z);
     const d = dv.length() || 1; fwdA.copy(dv).multiplyScalar(1 / d); leftA.set(fwdA.z, 0, -fwdA.x);
@@ -771,7 +780,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     }
     // the cut lands: on the barrier (blocked) or on the bot
     if (atk.kind === 'slash' || atk.kind === 'sweep') {
-      lunge = { t0: t, len: 0.34, dist: H * (atk.kind === 'slash' ? 0.22 : 0.15) };   // he drives into the cut
+      lunge = { t0: t, len: 0.34, dist: H * (atk.kind === 'slash' && !atk.sh ? 0.08 : 0.15) };   // the Meshy overhead carries his hips in already   // he drives into the cut
       courtWave(t + 0.2, atk.kind === 'sweep');
       const at = t + (atk.kind === 'slash' ? 0.26 : 0.3);
       later(at, () => {
@@ -1728,14 +1737,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   let nearN = 0;
   const near = (key, d0, d1, lift = 0) => { const id = ++nearN; return (u, o) => { live(key, o.look); o.look.y += lift * H; bodyAt(o.look, d0, d1, u, o.pos, id); }; };
   const txClock = () => (tx ? tNow - tx.t0 : 99);   // the shots keep to the cutscene's own clock
-  const SHOT12 = { pri: 6, free: true, duringThreat: true, clock: txClock, parts: [
+  const SHOT12 = { pri: 6, free: true, duringThreat: true, now: true, clock: txClock, parts: [
     shot(1.3, 46, near('body', [0.48, 0.08, 1.55], [0.42, 0.1, 1.4])),                     // the sword driven into the floor
     shot(1.7, 42, near('core', [0.2, -0.12, 0.92], [0.17, -0.1, 0.82], 0.04)),                     // his lines cut out: on his chest
-    shot(1.4, 44, (u, o) => { live('core', o.look); bladeAt(0.35, v3); o.look.lerp(v3, 0.45); bodyAt(o.look, [0.5, -0.06, 0.95], [0.56, -0.04, 1.05], u, o.pos, 'blade'); }),   // the red runs up the blade
+    shot(1.4, 44, fixed([0.3, 0.3, 1.1], [0.38, 0.3, 1.35], [0, 0.4, 0])),                 // the red runs up the blade (a set shot: aimed between the core and the blade it could land on the floor)
     shot(0.85, 50, near('core', [-0.42, 0.26, -0.95], [-0.36, 0.28, -1.02], 0.05)),         // the wings open: behind his shoulder
     shot(1.9, 44, fixed([0.22, 0.14, 1.5], [0.18, 0.16, 1.32], [0, 0.55, 0])),             // the roar
   ] };
-  const SHOT23 = { pri: 6, free: true, duringThreat: true, clock: txClock, parts: [
+  const SHOT23 = { pri: 6, free: true, duringThreat: true, now: true, clock: txClock, parts: [
     shot(1.4, 44, fixed([0.5, 0.38, 1.25], [0.44, 0.36, 1.12], [0, 0.4, 0])),              // down on his knees
     shot(2.2, 42, fixed([-0.95, 0.55, -1.05], [-0.72, 0.6, -1.25], [0, 0.46, -0.1])),       // the wheel builds on his back
     shot(1.6, 46, fixed([0.42, 0.22, 1.2], [0.36, 0.24, 1.05], [0, 0.5, 0])),              // he rises with it behind him
@@ -1751,7 +1760,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     swarmOff();
     for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
     for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; }
-    txBase.copy(HOME); svel.set(0, 0, 0); lunge = null; shove = 0;
+    // he's put back on his spot on the cut into the cutscene (the shots are now: they cut on the same frame), so the
+    // move can't be seen (Gid, 3 Dec 2026: he slid to the left, snapped back and moved again at the phase changes)
+    txBase.copy(HOME); stand.copy(HOME); group.position.copy(HOME); sigilAt.copy(HOME); svel.set(0, 0, 0); lunge = null; shove = 0;
     txCircles.forEach(m => { m.position.x = txBase.x; m.position.z = txBase.z; }); txColumn.position.set(txBase.x, H * 0.55, txBase.z);
     const from = look;
     setLook(n, false);
@@ -2060,6 +2071,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       const yawOf = (a, b) => { const l = bones[a].getWorldPosition(new V()), r = bones[b].getWorldPosition(new V()); return +(Math.atan2(-(r.z - l.z), r.x - l.x) * 180 / Math.PI).toFixed(1); };
       const r = { sh: yawOf('LeftArm', 'RightArm'), hip: yawOf('LeftUpLeg', 'RightUpLeg') }; group.position.copy(keep); return r; },
     probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const sh = bones.RightArm.getWorldPosition(new V()), hd = bones.RightHand.getWorldPosition(new V()); const r = { arm: +Math.atan2(hd.z - sh.z, hd.y - sh.y).toFixed(3), sh: sh.toArray().map(x => +x.toFixed(2)), grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
+    courtShow: on => { court.group.visible = !!on; },
+    detail: d => courtDetail(d),   // the scene's adaptive quality (sb-scene.js setDetail)   // tools: the court off, to measure what it costs
     cineParts: () => [sw, core, p3.wheel, p3.cape, ...panels.map(o => o.m), ...p3.outer.map(o => o.m), ...p3.inner.map(o => o.m)].filter(Boolean),
     loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, t: tNow, shield: !!shield, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length, stand: stand.toArray().map(x => +x.toFixed(2)), txBase: txBase.toArray().map(x => +x.toFixed(1)), gpos: group.position.toArray().map(x => +x.toFixed(1)), yaw: +boss.rotation.y.toFixed(2), knock: knock ? { rise: !!knock.rise } : null, kn: lastS && lastS.b ? lastS.b.knocked : null, foot: foot.clip }) };
   return api;
