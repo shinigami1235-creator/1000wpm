@@ -2,6 +2,8 @@
 // the daily loop from js/app/progress-ui.js and the progress reset.
 Router.register('profile', (() => {
   let el, off = [], host = null, creator = false, jump = false, stats = null, pickOff = null;
+  // the 3D operator beside the Operator ID: one stage kept across repaints, moved into each new card
+  let opBox = null, opSt = null;
 
   function mount(root, params) {
     el = root; host = root;
@@ -24,7 +26,7 @@ Router.register('profile', (() => {
       <div class="prof">
         <div class="col">
           <section class="panel hot">
-            ${window.OpsUI ? OpsUI.card({ name: p.name, img: UI.meImg(280, 140, 'class="av" alt="Your operator"'), editBtn: `<button class="icon-btn" type="button" data-edit aria-label="Edit name">${UI.icon('edit')}</button>` }) : `
+            ${window.OpsUI ? OpsUI.card({ name: p.name, img: UI.meImg(280, 140, 'class="av" alt="Your operator"'), stage: '<div class="op-st-col"><div data-opst></div><a class="op-edit" href="#/lab">Edit operator</a></div>', editBtn: `<button class="icon-btn" type="button" data-edit aria-label="Edit name">${UI.icon('edit')}</button>` }) : `
             <div class="ph">// PROFILE</div>
             <div class="who-card">
               ${UI.meImg(280, 140, 'class="av" alt="Your operator"')}
@@ -50,9 +52,9 @@ Router.register('profile', (() => {
             <div><span class="label">Achievements</span><b class="mid">${got}</b></div>
           </section>
           <section class="panel">
-            <div class="ph">// OPERATOR</div>
-            <a class="btn out" href="#/lab" style="width:100%">Edit operator</a>
-            <a class="btn out" href="#/hangar" style="width:100%;margin-top:8px">Edit bot</a>
+            <div class="ph">// ${window.OpsUI ? 'BOT' : 'OPERATOR'}</div>
+            ${window.OpsUI ? '' : '<a class="btn out" href="#/lab" style="width:100%;margin-bottom:8px">Edit operator</a>'}
+            <a class="btn out" href="#/hangar" style="width:100%">Edit bot</a>
           </section>
         </div>
 
@@ -93,6 +95,7 @@ Router.register('profile', (() => {
       </dialog>`;
 
     el.querySelector('[data-edit]').addEventListener('click', editName);
+    operator(el.querySelector('[data-opst]'));
     const dlg = el.querySelector('[data-dialog]');
     el.querySelector('[data-reset]').addEventListener('click', () => dlg.showModal());
     const bt = el.querySelector('[data-buddy-toggle]');
@@ -110,6 +113,18 @@ Router.register('profile', (() => {
       Theme.set(b.dataset.themeId);
       location.reload();
     }));
+  }
+
+  // your operator, idling, in the Operator ID card; a still frame on Low graphics
+  function operator(slot) {
+    if (!slot) return;
+    if (opBox) { slot.replaceWith(opBox); return; }
+    opBox = UI.el(`<div class="op-st" aria-label="Your operator" role="img">${UI.meImg(280, 140, 'alt=""')}</div>`);
+    slot.replaceWith(opBox);
+    const box = opBox, still = !!(window.TypeOpts && TypeOpts.get('gfx') === 'low');
+    Lazy.need('operator').then(() => box === opBox && OpStage.mount(box, { ops: [{ preset: Operator.mine(), anim: 'idle', rot: -0.15 }], frame: 'full', headroom: 0.12, still }))
+      .then(st => { if (!st) return; if (box !== opBox) { st.dispose(); return; } opSt = st; box.classList.add('live'); })
+      .catch(err => console.warn(err));
   }
 
   // the Defeated collection: every boss that breaks out as an Outbreak, with your kills and fastest kill (OUTBREAKS.md)
@@ -144,6 +159,8 @@ Router.register('profile', (() => {
     off.forEach(f => f()); off = [];
     if (stats) { stats.destroy(); stats = null; }
     if (pickOff) { pickOff(); pickOff = null; }
+    if (opSt) opSt.dispose();
+    opSt = opBox = null;
     el = null;
   }
   // #/profile and #/profile/avatar share this page

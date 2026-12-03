@@ -3,7 +3,7 @@
 // Profiles come from Net.profiles (simulated players for now, the server later).
 Router.register('u', (() => {
   const e = s => UI.esc(s);
-  let el = null, viewer = null, roomOn = false, cancelRoom = null, seq = 0, stops = [];
+  let el = null, stage = null, roomOn = false, cancelRoom = null, seq = 0, stops = [];
 
   function mount(root, params) { el = root; show(params || []); }
   function update(params) { stop(); show(params || []); }
@@ -87,16 +87,22 @@ Router.register('u', (() => {
       </div>`;
     friendButton(p);
     roomPanel(p);
-    // the live 3D avatar replaces the picture once it loads; drag to turn it
-    if (!art && window.Avatar && Avatar.viewer) {
-      const host = el.querySelector('[data-av]');
-      const look = MultiUI.look(p);
-      Avatar.viewer(host, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }).then(v => {
-        if (!v || !el || !host.isConnected) { if (v) v.dispose(); return; }
-        viewer = v; v.set(look);
-        host.classList.add('live');
-      }).catch(() => {});
-    }
+    operator(p);
+  }
+
+  // their operator in 3D, idling beside the name and the Challenge button, over the portrait until it loads;
+  // their own preset when the data has one, else the same look as their portraits. A still frame on Low graphics.
+  function operator(p) {
+    const host = el.querySelector('[data-av]'), n = seq;
+    const still = !!(window.TypeOpts && TypeOpts.get('gfx') === 'low');
+    MultiUI.needs([p]).then(() => {
+      if (n !== seq || !host.isConnected) return null;
+      return OpStage.mount(host, { ops: [{ preset: MultiUI.preset(p), anim: 'idle', rot: 0.2 }], frame: 'full', headroom: 0.12, yaw: 0.12, still });
+    }).then(st => {
+      if (!st) return;
+      if (n !== seq || !host.isConnected) { st.dispose(); return; }
+      stage = st; host.classList.add('live');
+    }).catch(err => console.warn(err));
   }
 
   // the room in tiers (js/room/tier-page.js), full width, read only
@@ -124,7 +130,7 @@ Router.register('u', (() => {
   function stop() {
     seq++;
     stops.forEach(f => f()); stops = [];
-    if (viewer) { viewer.dispose(); viewer = null; }
+    if (stage) { stage.dispose(); stage = null; }
     if (cancelRoom) { cancelRoom(); cancelRoom = null; }
     if (roomOn && window.Room) { try { Room.unmount(); } catch (err) { console.error(err); } }
     roomOn = false;

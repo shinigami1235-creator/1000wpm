@@ -1,5 +1,6 @@
 // The profile's CTRL parts (CTRL.md): the Operator ID card and the division picker.
-//   OpsUI.card({ name, img, editBtn })   -> HTML for the Operator ID panel
+//   OpsUI.card({ name, img, editBtn, stage })   -> HTML for the Operator ID panel; stage: HTML for a tall 3D
+//                                          operator beside the name and stats, in place of the square img
 //   OpsUI.picker(host)                     renders the six divisions and handles picking
 //   OpsUI.patch(id, size)                  -> a division's patch as inline SVG
 window.OpsUI = (() => {
@@ -20,28 +21,30 @@ window.OpsUI = (() => {
       <g transform="translate(4 4)">${MARK[id] || ''}</g></svg>`;
   }
 
-  function card({ name, img, editBtn = '' }) {
+  function card({ name, img, editBtn = '', stage = '' }) {
     const st = WPM.stats(), lv = WPM.levelInfo(), cl = Ops.clearance(), d = Ops.division();
     const next = P().CLEARANCE[cl.i + 1];
     const targets = window.Progress && Progress.counter ? (Progress.counter('bossDmg') > 0 ? 1 : 0) : 0;
     const gold = cl.i >= 7;
+    const stats = `<div class="op-stats">
+          <div><span class="label">Top speed</span><b>${UI.fmt(st.bestWpm || 0)}</b><small>WPM</small></div>
+          <div><span class="label">Accuracy</span><b>${st.accuracy ? st.accuracy + '%' : '-'}</b></div>
+          <div><span class="label">Targets</span><b>${targets}/100</b></div>
+        </div>`;
     return `
       <div class="op-card${gold ? ' gold' : ''}">
         <div class="op-head"><span class="op-brand"><span class="ctrl-tag" aria-hidden="true"><svg viewBox="0 0 2001 2428"><use href="#i-ctrl"/></svg></span>CTRL // Operator ID</span><span class="op-live">Active</span></div>
-        <div class="op-who">
-          ${img}
+        <div class="op-who${stage ? ' op-who-st' : ''}">
+          ${stage || img}
           <div class="op-id">
             <span class="op-num">Operator ${e(Ops.number())}</span>
             <div class="name-row" data-name><h2>${e(name)}</h2>${editBtn}</div>
             <span class="op-div">${d ? `${cl.i >= 2 ? patch(d.id, 22) : ''}${e(d.name)} division` : 'No division yet'}</span>
             <span class="op-cl">${e(cl.cl)} / ${e(cl.name)}</span>
           </div>
+          ${stage ? stats : ''}
         </div>
-        <div class="op-stats">
-          <div><span class="label">Top speed</span><b>${UI.fmt(st.bestWpm || 0)}</b><small>WPM</small></div>
-          <div><span class="label">Accuracy</span><b>${st.accuracy ? st.accuracy + '%' : '-'}</b></div>
-          <div><span class="label">Targets</span><b>${targets}/100</b></div>
-        </div>
+        ${stage ? '' : stats}
         <div class="level">
           <div class="row"><span class="label">Level ${lv.level}</span><span class="dim">${UI.fmt(lv.into)} / ${UI.fmt(lv.next)} XP</span></div>
           <div class="xpbar"><i style="width:${Math.round(100 * lv.into / lv.next)}%"></i></div>

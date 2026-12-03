@@ -219,7 +219,7 @@ Router.register('boss', (() => {
           ${tr ? '<a class="wb-cover-alt" href="#/boss">Skip to the real raid</a>' : '<a class="wb-cover-alt" href="#/boss/training">First time? Try the training raid</a>'}
         </div>
       </section>`;
-    const go = () => { if (started || !el || !batCanJoin()) return; coverOff(); A.unlock(); begin(); };   // battery: a bot under repair can't join
+    const go = () => { if (started || !el || !batCanJoin()) return; coverOff(); if (window.Typemaster) Typemaster.hide(); A.unlock(); begin(); };   // battery: a bot under repair can't join
     const key = e => { if (e.key === 'Enter' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); go(); } };
     const btn = el.querySelector('[data-k="join"]');
     btn.addEventListener('click', go);
@@ -227,6 +227,16 @@ Router.register('boss', (() => {
     coverOff = () => document.removeEventListener('keydown', key);
     if (matchMedia('(pointer: fine)').matches) btn.focus({ preventScroll: true });
     if (!tr) batCoverWire();   // battery: the raid bot, its cell and the switcher
+    // the training cover, the first time: Art, the Typemaster, on what the boss is and what to type first (js/app/typemaster.js)
+    let tmOff = true;
+    try { tmOff = !tr || !!localStorage.getItem('wpm-tm-boss'); } catch (e) {}
+    if (!tmOff && window.Lazy) {
+      const cov = el.querySelector('.wb-cover');
+      Lazy.need('typemaster').then(() => { if (cov.isConnected && !started) Typemaster.show('boss', [
+        { text: `${NAME} is every typo nobody fixed, grown into one boss.`, anim: 'idle', once: 'cast' },
+        { text: 'Red words are its attacks. Type them first.', anim: 'proud' },
+      ], { hold: 30000, phoneTop: true }); }).catch(() => {});
+    }
     // the arena's files load while the cover is up, so Enter goes straight in
     if (window.Lazy && !(window.TypeOpts && TypeOpts.get('display') === 'terminal')) Lazy.need('boss').catch(() => {});
     // Art's attack state: when a fight is already running, the cover shows it live
@@ -2597,6 +2607,7 @@ Router.register('boss', (() => {
     batEnd();   // battery: the raid stops draining and the bot starts recharging
     GameGuard.stop();
     if (coverOff) { coverOff(); coverOff = null; }
+    if (window.Typemaster) Typemaster.hide();
     if (!started) { el = null; WorldBossNet.use(WorldBossNet.LocalDemo); return; }
     started = false;
     record(!!(st && st.defeatedAt));
