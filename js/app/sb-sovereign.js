@@ -191,8 +191,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // ---------- loading ----------
   let swordScene = null, sw = null, inner0 = null, hand = null, chest = null, palmIdx = [], handB = {};
   const loaded = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
-    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => { const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); return Promise.all([L.loadAsync('assets/bosses/sovereign.glb'), L.loadAsync('assets/bosses/cyberblade.glb')]); })
-    .then(([g, s]) => setup(g, s))
+    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => { const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); return Promise.all([L.loadAsync('assets/bosses/sovereign.glb'), L.loadAsync('assets/bosses/cyberblade.glb'),
+      fetch('assets/bosses/sovereign-mixamo.json').then(r => r.ok ? r.json() : null).catch(() => null)]); })
+    .then(([g, s, mx]) => { setup(g, s); if (mx && mx.clips) addClips(mx.clips); })
     .catch(e => console.warn('Sovereign Protocol: the model did not load', e));
   function setup(g, s) {
     boss = g.scene; group.add(boss);
@@ -244,8 +245,10 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // track: { name, f(t) -> clip time } now and the one before it, cross-faded over 0.25 s
   let track = { name: 'Idle', f: t => (t * 0.9) % 4, t0: 0 }, prevTrack = null;
   function set(name, f, t, fade = 0.25) { prevTrack = track; prevTrack.until = t + fade; track = { name, f, t0: t, fade }; }
+  let dbgHold = null;   // tools: { n, ct } holds one clip at one time (model.dbgHold)
   function pose(t) {
     for (const n in acts) acts[n].setEffectiveWeight(0);
+    if (dbgHold && acts[dbgHold.n]) { acts[dbgHold.n].time = dbgHold.ct; acts[dbgHold.n].setEffectiveWeight(1); mixer.update(0); return; }
     const w = prevTrack && t < prevTrack.until ? ease((t - track.t0) / track.fade) : 1;
     const a = acts[track.name];
     if (a) { a.time = clamp(track.f(t), 0, clips[track.name].duration - 1e-3); a.setEffectiveWeight(w); }
@@ -256,7 +259,28 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     }
     mixer.update(0);
   }
-  const idle = t0 => set('Idle', t => ((t - t0) * 0.9) % 4, t0);
+  // the Mixamo moves (Gid, 3 Dec 2026, from his Mixamo library: "wire the mixamo"): assets/bosses/sovereign-mixamo.json,
+  // retargeted to his rig (tools: /home/claude/mixamo, the world-space retarget). MxIdle the great sword idle, MxCast the
+  // panel strike's throw, MxPower the charge before a special, MxImpact a flinch on a big hit, MxSweep the horizontal
+  // sweep, MxDeath the fall when he's beaten, MxCry kept for the roars. The slash stays the Meshy Attack (the Clash is
+  // laid out on its arm angles), and so do the knockdown (Dead) and getting up (Arise). Until the file is in, the Meshy
+  // clips stand in
+  const mx = n => !!acts[n];
+  function addClips(list) {
+    if (!ready) return 0;
+    const hipRef = clips.Idle.tracks.find(tr => /Hips\.position$/.test(tr.name)); let n = 0;
+    for (const j of list) {
+      if (!j.tracks) continue;
+      const c = THREE.AnimationClip.parse(j); c.uuid = THREE.MathUtils.generateUUID();   // parse copies json.uuid, and one undefined uuid would share one action
+      const hp = c.tracks.find(tr => /Hips\.position$/.test(tr.name));
+      // his hips at his own standing height (the first frame stands), and the travel scaled with them
+      if (hp && hipRef) { const k = hipRef.values[1] / (hp.values[1] || 1); for (let i = 0; i < hp.values.length; i++) hp.values[i] *= k; }
+      clips[c.name] = c; const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); acts[c.name] = a; n++;
+    }
+    if (n && track.name === 'Idle') idle(tNow);
+    return n;
+  }
+  const idle = t0 => mx('MxIdle') ? set('MxIdle', t => (t - t0) % clips.MxIdle.duration, t0) : set('Idle', t => ((t - t0) * 0.9) % 4, t0);
   // a one-shot that runs from a to b over len seconds, then holds b (until something else plays)
   const once = (name, a, b, len, t0, fn = ease) => set(name, t => a + (b - a) * fn((t - t0) / len), t0);
   // ---------- facing Art ----------
@@ -478,14 +502,16 @@ SuperModels.sovereign = function (THREE, K, ctx) {
 
   // ---------- attacks ----------
   let atk = null;          // { kind, t0, ms, resolved, how, t1 }
-  let charge = null, volley = null, clash = null, knockUntil = 0, knock = null, roarT = -9;
+  let charge = null, volley = null, clash = null, knockUntil = 0, knock = null, roarT = -9, flinchAt = -9;
   const artAim = out => ctx.artAim(out);
   function startAtk(kind, ms, t, d) {
     atk = { kind, t0: t, ms: ms / 1000, t1: 0, how: null };
     if (kind === 'slash') { once('Attack', 0, 0.8, 0.55, t); set('Attack', tt => tt - t < 0.55 ? 0.8 * ease((tt - t) / 0.55) : 0.8 + 0.08 * k01(tt, t + 0.55, t + atk.ms), t); sfx('svSwing'); }
-    if (kind === 'sweep') { set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('svSwing'); }
+    // the sweep: the blade drawn back (MxSweep 0 to 0.42 s), held while the block word is typed, then swung through on the block or the hit
+    if (kind === 'sweep') { if (mx('MxSweep')) set('MxSweep', tt => tt - t < 0.5 ? 0.42 * ease((tt - t) / 0.5) : 0.42 + 0.06 * k01(tt, t + 0.5, t + atk.ms), t); else set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('svSwing'); }
     if (kind === 'panels') {
-      set('Skill_01', tt => 0.4 * ease((tt - t) / 0.4), t);
+      // the arm goes up as the panels lift off his back (MxCast to 1.2 s, the hand high), and stays up while they close in
+      if (mx('MxCast')) set('MxCast', tt => tt - t < 0.6 ? 1.2 * ease((tt - t) / 0.6) : 1.2 + 0.1 * k01(tt, t + 0.6, t + ms / 1000), t); else set('Skill_01', tt => 0.4 * ease((tt - t) / 0.4), t);
       // three panels (or wheel segments) fly out to the bot and stand round it as a firewall, closing in until the block
       // or the hit (Gid, 3 Dec 2026: the panels that hung in front of him "feel inconsequential. find a better place or use
       // for them"): blocked, the bot's shield bursts them apart; not blocked, they slam shut on it
@@ -499,8 +525,17 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     atk.t1 = t; atk.how = how;
     const blocked = how === 'block';
     if (atk.kind === 'slash') { const c = acts.Attack.time; set('Attack', tt => c + (1.6 - c) * easeIn((tt - t) / 0.28) + (tt - t > 0.28 ? (2.8 - 1.6) * k01(tt, t + 0.28, t + 1.4) : 0), t, 0.05); }
-    if (atk.kind === 'sweep') { const c = acts.Skill_03.time; set('Skill_03', tt => c + (1.63 - c) * easeOut((tt - t) / 0.45), t, 0.05); }
-    if (atk.kind === 'panels') { set('Skill_01', tt => 0.4 + 0.67 * ease((tt - t) / 0.5), t, 0.05); (atk.fly || []).forEach(j => fire(j, t, !blocked)); }
+    if (atk.kind === 'sweep') {
+      // through the swing (0.67 to 1.0 s) fast, then the follow-through and back to guard
+      if (track.name === 'MxSweep') { const c = acts.MxSweep.time; set('MxSweep', tt => tt - t < 0.32 ? c + (1.05 - c) * easeIn((tt - t) / 0.32) : 1.05 + 0.9 * easeOut(k01(tt, t + 0.32, t + 1.2)), t, 0.05); }
+      else { const c = acts.Skill_03.time; set('Skill_03', tt => c + (1.63 - c) * easeOut((tt - t) / 0.45), t, 0.05); }
+    }
+    if (atk.kind === 'panels') {
+      // the arm throws forward as the cage shuts (MxCast 1.3 to 1.9 s) and comes back down
+      if (track.name === 'MxCast') { const c = acts.MxCast.time; set('MxCast', tt => tt - t < 0.4 ? c + (1.9 - c) * easeOut((tt - t) / 0.4) : 1.9 + 0.9 * ease(k01(tt, t + 0.4, t + 1.2)), t, 0.05); }
+      else set('Skill_01', tt => 0.4 + 0.67 * ease((tt - t) / 0.5), t, 0.05);
+      (atk.fly || []).forEach(j => fire(j, t, !blocked));
+    }
     // the cut lands: on the barrier (blocked) or on the bot
     if (atk.kind === 'slash' || atk.kind === 'sweep') {
       const at = t + (atk.kind === 'slash' ? 0.26 : 0.3);
@@ -1470,7 +1505,13 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (crown) crownEvent(n, d, t);
     if (n === 'windup') {
       if (['slash', 'sweep', 'panels'].includes(d.kind)) startAtk(d.kind, d.ms, t, d);
-      if (d.kind === 'charge') { charge = { t0: t, ms: d.ms / 1000, kind: d.special }; set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t); sfx('svCharge', d.ms); want('svCharge'); }
+      if (d.kind === 'charge') {
+        charge = { t0: t, ms: d.ms / 1000, kind: d.special };
+        // the power-up runs over the whole charge, held at its peak (2.6 s) for the last of it
+        if (mx('MxPower')) { const len = Math.max(0.8, d.ms / 1000 - 0.2); set('MxPower', tt => 2.6 * ease(Math.min(1, (tt - t) / len)), t); }
+        else set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t);
+        sfx('svCharge', d.ms); want('svCharge');
+      }
       if (d.kind === 'volley' || d.kind === 'rain') { charge = null; startVolley(t, d, d.kind === 'rain'); }
       if (d.kind === 'portals') { for (let i = 0; i < (d.n || 2); i++) queue.push({ P: portalOpen(t + i * 0.1, i, false) }); }
       if (d.kind === 'clash') { charge = null; startClash(t, d); }
@@ -1482,10 +1523,22 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       if (d.kind === 'clashTurn') clashTurn(t, d);
       if (d.kind === 'clash') endClash(t, d.won);
     }
-    if (n === 'hit') { U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5); }
+    if (n === 'hit') {
+      U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5);
+      // a crit or a landed special rocks him back (MxImpact) when he's standing in guard, at most every 2.5 s
+      if ((d.crit || d.src === 'spell') && mx('MxImpact') && track.name === 'MxIdle' && !atk && !charge && !volley && !clash && !tx && !knock && !disarm && !dead && !finishing && t - flinchAt > 2.5) {
+        flinchAt = t; set('MxImpact', tt => Math.min(clips.MxImpact.duration - 0.05, (tt - t) * 1.1), t, 0.1); thenIdle(t, 1.05);
+      }
+    }
     if (n === 'phase') { roarT = t; if (ready && TX_LEN[d.n]) startTx(d.n, t); else later(t + 0.45, () => setLook(d.n)); }
-    if (n === 'stagger') { atk = null; volley = null; charge = null; queue = []; set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
-    if (n === 'win') { dead = true; deadT = 0; const c0 = acts.Dead ? acts.Dead.time : 1.6; set('Dead', tt => Math.max(c0, 1.6) + (2.97 - Math.max(c0, 1.6)) * ease((tt - t) / 1.4), t, 0.15); sfx('svDie'); }
+    // beaten (MxDeath): the stagger doubles him over (to 0.9 s, bent on his sword arm), the finish drops him on his face
+    if (n === 'stagger') { atk = null; volley = null; charge = null; queue = []; if (mx('MxDeath')) set('MxDeath', tt => 0.9 * ease((tt - t) / 1.0), t, 0.2); else set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
+    if (n === 'win') {
+      dead = true; deadT = 0;
+      if (track.name === 'MxDeath') { const c0 = Math.min(acts.MxDeath.time, 0.9); set('MxDeath', tt => c0 + (clips.MxDeath.duration - 0.02 - c0) * ease((tt - t) / 1.5), t, 0.1); }
+      else { const c0 = acts.Dead ? acts.Dead.time : 1.6; set('Dead', tt => Math.max(c0, 1.6) + (2.97 - Math.max(c0, 1.6)) * ease((tt - t) / 1.4), t, 0.15); }
+      sfx('svDie');
+    }
     if (n === 'countdown') { idle(t); want('intro'); }
   }
 
@@ -1661,6 +1714,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // for tools: which way his shoulders and hips face in a clip at a time (degrees off straight at Art, + turns his chest to
     // the camera's right), and the clip names and lengths
     clipList: () => Object.keys(clips).map(n => [n, +clips[n].duration.toFixed(2)]),
+    // tools: Mixamo clips (converted to keyframe JSON) added to his mixer, their hip travel scaled to his size, and a held pose
+    addClips,
+    dbgHold: (n, ct) => { dbgHold = n ? { n, ct } : null; },
     facing: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true);
       const yawOf = (a, b) => { const l = bones[a].getWorldPosition(new V()), r = bones[b].getWorldPosition(new V()); return +(Math.atan2(-(r.z - l.z), r.x - l.x) * 180 / Math.PI).toFixed(1); };
       const r = { sh: yawOf('LeftArm', 'RightArm'), hip: yawOf('LeftUpLeg', 'RightUpLeg') }; group.position.copy(keep); return r; },

@@ -88,8 +88,13 @@
 .sbt .wbt-flags .sb-buff { font: 400 clamp(10px, 1.25cqh, 14px)/1 var(--f-mono); padding: .4cqh .7cqh; background: none; border: 1px solid var(--tg-3); color: var(--tg); text-transform: uppercase; box-shadow: none; }
 .sbt .wbt-flags .sb-buff.gold { color: var(--ta); border-color: rgba(255,176,32,.5); }
 .sbt .wbt-flags .sb-buff.chaos { color: var(--tr); border-color: rgba(255,77,94,.5); }
-/* viewers' items: a console box over the portrait, clear of the HP bars and the words */
-.sb-arena.sbt .sb-alerts { top: 2cqh; left: 2cqh; right: auto; transform: none; width: min(46cqh, calc((100% - var(--side)) * 0.28)); z-index: 8; }
+/* viewers' items: a console box clear of the boss's portrait (Gid, 3 Dec 2026: they hid his reactions). With the camera
+   and chat column on, they sit at its top above the camera; without it, at the foot of the operation log */
+.sb-arena.sbt .sb-alerts { top: auto; bottom: 22cqh; left: 2cqh; right: auto; transform: none; width: min(56cqh, calc((100% - var(--side)) * 0.4)); z-index: 8; }
+.sb-stage:not(.nocam.nochat) .sb-arena.sbt .sb-alerts { top: 1cqh; bottom: auto; left: auto; right: var(--edge); width: var(--cam-w); }
+.sb-arena.sbt .sb-alert { min-width: 0; max-width: none; }
+.sb-arena.sbt .sb-alert > * { min-width: 0; }
+.sb-arena.sbt .sb-alert :is(p, small) { white-space: normal; overflow-wrap: anywhere; }
 .sb-arena.sbt .sb-alert { display: grid; grid-template-columns: auto 1fr auto; gap: 1.2cqh; align-items: center; padding: 1cqh 1.4cqh; background: var(--tbg); border: 1px solid var(--tg); box-shadow: none; font-family: var(--f-mono); animation: none; color: var(--tw); }
 .sb-arena.sbt .sb-alert p { margin: 0; font-size: clamp(11px, 1.6cqh, 18px); line-height: 1.25; }
 .sb-arena.sbt .sb-alert small { display: block; font-size: clamp(10px, 1.25cqh, 14px); line-height: 1.3; color: var(--td); }
