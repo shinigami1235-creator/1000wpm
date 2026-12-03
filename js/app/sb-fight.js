@@ -1090,7 +1090,8 @@ window.SuperFight = (() => {
       // ---------- regular attacks ----------
       function attack(at) {
         const p = F.phase, r = F.rng();
-        const kind = r < 0.38 ? 'slash' : r < 0.7 ? 'sweep' : 'panels';
+        // test hook for clips: window.__sbAtk = 'slash', 'sweep' or 'panels' picks his next attacks
+        const kind = (typeof window !== 'undefined' && window.__sbAtk) || (r < 0.38 ? 'slash' : r < 0.7 ? 'sweep' : 'panels');
         const two = p >= 3 && kind !== 'panels' && F.rng() < 0.5;
         const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
         const ms = F.win(w.length, 1.6) + (kind === 'panels' ? 700 : 450);

@@ -486,8 +486,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (kind === 'sweep') { set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('svSwing'); }
     if (kind === 'panels') {
       set('Skill_01', tt => 0.4 * ease((tt - t) / 0.4), t);
-      // three panels (or wheel segments) lift off and hang aimed at the bot until the block or the hit
-      atk.fly = pickPanels(3).map((o, i) => launch(o, t + 0.15 * i, 'aim'));
+      // three panels (or wheel segments) fly out to the bot and stand round it as a firewall, closing in until the block
+      // or the hit (Gid, 3 Dec 2026: the panels that hung in front of him "feel inconsequential. find a better place or use
+      // for them"): blocked, the bot's shield bursts them apart; not blocked, they slam shut on it
+      const a0 = Math.random() * Math.PI * 2;
+      atk.fly = pickPanels(3).map((o, i) => { const j = launch(o, t + 0.1 * i, 'cage'); j.k = i; j.a0 = a0; j.win = ms / 1000; return j; });
     }
     if (d && d.fx === 'slice') want('dodge');
   }
@@ -523,10 +526,64 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     return out;
   }
   function launch(o, t, stage) { sfx('svPanel'); const j = { o, t0: t, stage, from: new V().copy(o.m.position), hang: new V(), fire: 0, hit: false, done: 0, dodgeSide: Math.random() < 0.5 ? -1 : 1 }; o.fly = j; flying.push(j); return j; }
-  function fire(j, t, hit) { if (!j || j.fire) return; sfx('svZap'); j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V()); if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; } }
+  function fire(j, t, hit) {
+    if (!j || j.fire) return;
+    sfx('svZap'); j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V());
+    if (j.stage === 'cage' || j.stage === 'drop') return;   // these aim at the bot as it moves (flyFrame)
+    if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; }
+  }
+  // a panel bursting apart (blocked, or after it lands): shards in his colour and white, then it flickers back to its slot
+  function shatter(j, at, t, hit) {
+    j.done = t; j.to.copy(at);
+    K.fx.burst(at, 26, looksHex(), { speed: 10, g: 7, life: 0.55, size: 0.3 }); K.fx.burst(at, 14, '#ffffff', { speed: 7, g: 6, life: 0.4, size: 0.22 });
+    if (hit) { K.fx.light(at, looksHex(), 25, 6); sfx('svHit', 0.6); } else sfx('svClang', 0.6);
+  }
   function flyFrame(t, f) {
     for (let i = flying.length - 1; i >= 0; i--) {
       const j = flying[i], m = j.o.m;
+      if (j.stage === 'cage' && !j.done) {
+        artAim(v1);
+        if (!j.fire) {
+          // out to the bot, then standing round it facing in, closing over the wind-up
+          const u = easeOut((t - j.t0) / 0.45), close = ease(clamp((t - j.t0 - 0.45) / Math.max(0.3, j.win - 0.55), 0, 1));
+          const a = j.a0 + j.k * Math.PI * 2 / 3 + t * 0.4, r = 5.4 - 1.9 * close;
+          v2.set(v1.x + Math.sin(a) * r, v1.y + 0.4 + Math.sin(t * 3 + j.k) * 0.15, v1.z + Math.cos(a) * r);
+          m.position.copy(j.from).lerp(v2, u); m.scale.setScalar(1 + 0.7 * u);
+          m.lookAt(v3.set(v1.x, m.position.y, v1.z));
+          if (u >= 1 && Math.random() < 0.25) K.fx.burst(m.position, 1, looksHex(), { speed: 1, g: 0, life: 0.3, size: 0.18 });
+          continue;
+        }
+        if (j.hit) {
+          // slammed shut on the bot
+          const u = clamp((t - j.fire) / 0.14, 0, 1);
+          v2.copy(j.from).sub(v1).setY(0).normalize(); v3.copy(v1).addScaledVector(v2, 1.2).setY(v1.y + 0.4);
+          m.position.copy(j.from).lerp(v3, u * u); m.lookAt(v2.copy(v1).setY(m.position.y));
+          if (u >= 1) { shatter(j, m.position.clone(), t, true); if (j.k === 0) { ctx.juice.shake(0.45); sfx('svHit'); } }
+          continue;
+        }
+        // blocked: the shield throws them back a step and they burst
+        const u = clamp((t - j.fire) / 0.12, 0, 1);
+        v2.copy(j.from).sub(v1).setY(0).normalize();
+        m.position.copy(j.from).addScaledVector(v2, 1.4 * easeOut(u));
+        if (j.k === 0 && !j.pulsed) { j.pulsed = true; K.fx.shock(v3.copy(v1), C('#bff6ff'), 0.4, 6, 0.35, { flat: false, face: ctx.camPos, w: 0.2 }); }
+        if (u >= 1) shatter(j, m.position.clone(), t, false);
+        continue;
+      }
+      if (j.stage === 'drop' && !j.done) {
+        artAim(v1);
+        if (!j.fire) {
+          // up over the bot, edge down, turning slowly
+          const u = easeOut((t - j.t0) / 0.5);
+          v2.set(v1.x + Math.sin(j.k * 2.1) * 1.2, v1.y + 7 + Math.sin(t * 2.5) * 0.25, v1.z + Math.cos(j.k * 2.1) * 1.2);
+          m.position.copy(j.from).lerp(v2, u); m.rotation.set(0, t * 1.6, 0); m.scale.setScalar(1 + 0.8 * u);
+          continue;
+        }
+        // down on it: through to the bot, or stopped on top of the shield
+        const u = clamp((t - j.fire) / 0.2, 0, 1), endY = j.hit ? v1.y + 0.6 : v1.y + 2.6;
+        m.position.set(v1.x + (j.from.x - v1.x) * (1 - u), j.from.y + (endY - j.from.y) * u * u, v1.z + (j.from.z - v1.z) * (1 - u));
+        if (u >= 1) { if (!j.hit) K.fx.shock(v3.copy(v1).setY(endY), C('#bff6ff'), 0.4, 4, 0.3); shatter(j, m.position.clone(), t, j.hit); }
+        continue;
+      }
       if (!j.fire) {
         // rise off the arc and hang between him and the bot, turning to point at it
         const u = easeOut((t - j.t0) / 0.45);
@@ -537,10 +594,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         continue;
       }
       const u = clamp((t - j.fire) / 0.28, 0, 1);
-      if (u < 1) { m.position.copy(j.from).lerp(j.to, u * u); m.lookAt(j.to); m.rotateX(Math.PI / 2); m.rotateY(t * 30); m.scale.setScalar(2.4); K.fx.burst(m.position, 3, looksHex(), { speed: 2, g: 0, life: 0.3, size: 0.3 }); continue; }
+      if (u < 1 && !j.done) { m.position.copy(j.from).lerp(j.to, u * u); m.lookAt(j.to); m.rotateX(Math.PI / 2); m.rotateY(t * 30); m.scale.setScalar(2.4); K.fx.burst(m.position, 3, looksHex(), { speed: 2, g: 0, life: 0.3, size: 0.3 }); continue; }
       if (!j.done) {
         j.done = t;
-        if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('svHit', 0.6); }
+        if (j.stage === 'cage' || j.stage === 'drop') { /* already burst */ }
+        else if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('svHit', 0.6); }
         else { K.fx.burst(j.to, 18, '#ffffff', { speed: 8, up: 2, g: 9, life: 0.45, size: 0.24, floor: 0.1 }); K.fx.shock(v1.copy(j.to).setY(0.12), C(looksHex()), 0.3, 3, 0.4); sfx('svClang', 0.5); }
       }
       // shattered: it flickers back to its slot after a beat
@@ -620,7 +678,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     const due = v.t0 + 0.7 + v.i * v.every - 0.25;
     if (v.i < v.n && t >= due) {
       if (v.rain) queue.push({ P: portalOpen(t, v.i, true) });
-      else { const o = pickPanels(1)[0]; queue.push({ j: o ? launch(o, t, 'aim') : null }); }
+      else { const o = pickPanels(1)[0]; const j = o ? launch(o, t, 'drop') : null; if (j) j.k = v.i; queue.push({ j }); }   // up over the bot like a blade, then down on it
       v.i++;
     }
   }
@@ -1376,8 +1434,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // stays on the game shot's side of the line: a tighter look over the bot's right shoulder in slow motion, the bot at the
     // lower left and him in the middle with the blow coming down on it, then easing back out
     dodge: { pri: 3, parts: [
-      { len: 0.7, cut: 1, slow: 0.5, fov: 40, omega: 8, pose: (c, o) => lowPast(o, 10 + c.u, 9) },
-      { len: 0.6, fov: 42, omega: 4, pose: (c, o) => lowPast(o, 13 + 2 * c.u, 10) },
+      { len: 0.7, cut: 1, slow: 0.5, fov: 40, omega: 8, pose: (c, o) => lowPast(o, 16 + c.u, 11) },   // far enough back that the bot's shield bubble stays in the frame
+      { len: 0.6, fov: 42, omega: 4, pose: (c, o) => lowPast(o, 18 + 2 * c.u, 12) },
     ] },
     // a big hit (in place of the stock hero shot, which sat 4 units behind the bot and filled the frame with it and its
     // shield, Gid, 3 Dec 2026: "fix the views"): the same low look past the bot, a beat closer, as the shot lands on him
