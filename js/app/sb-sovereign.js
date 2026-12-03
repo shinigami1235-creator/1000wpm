@@ -1878,6 +1878,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
 
   // ---------- the frame ----------
   let lastT = null, kb = 0, partsOn = true;
+  const bX = new V(), bY = new V(), bZ = new V(), bQ = new Q(), bodyQ = new Q();
   function update(t, dt, S) {
     tNow = t;
     if (!ready) return;
@@ -1922,7 +1923,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     const f = frame();
     // panels: an arc behind him, folded into wings from phase 2
     if (tx && tx.n === 2) wingK = tx.wing; else wingK += ((look >= 2 ? 1 : 0) - wingK) * Math.min(1, dt * 6);
-    const fq = boss.getWorldQuaternion(q1), roar = track.name === 'Skill_01' ? 1 : 0;
+    // the panels ride his upper body, not just the way his feet point (Gid, 3 Dec 2026: "could the panels reposition on the
+    // boss as he moves"; when he leaned over the planted sword or twisted into a roar, one wing hung off to the side and
+    // the other cut through his shoulder): they turn with his chest, eased a little so they don't shake
+    const roar = track.name === 'Skill_01' ? 1 : 0;
+    bZ.copy(f.back).negate().setY(0).normalize(); bY.set(0, 1, 0); bX.crossVectors(bY, bZ).normalize();   // the way his chest faces, kept upright (bent over the sword, a full body frame tipped the wings forward)
+    bQ.setFromRotationMatrix(mtx.makeBasis(bX, bY, bZ));
+    if (!bodyQ.ready || tx && tx.t0 === tNow) { bodyQ.copy(bQ); bodyQ.ready = true; } else bodyQ.slerp(bQ, Math.min(1, fdt * 14));
+    const fq = bodyQ;
     const shK = shieldFrame(t, f);
     if (!p3.on) panels.forEach((o, i) => {
       if (o.fly) return;
