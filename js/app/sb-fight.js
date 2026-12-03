@@ -53,7 +53,8 @@ window.SuperFight = (() => {
     const me = Combat.create({ now, rng, rule: RULE, soft: Combat.ruleSoft ? Combat.ruleSoft('superboss', RULE) : 1, earn: !!IL && !o.select, select: !!o.select, spells: Combat.SPELLS().map(s => s.id).filter(id => id !== 'binary-rain'),
       hitBreak: o.hitBreak != null ? !!o.hitBreak : true,
       // a boss module can hold the specials selector back too (mod.holdSelect)
-      holdSelect: () => now() < bigUntil || !!(selHold && selHold()) });
+      // (a module's own hold replaces the wind-up rule: Sovereign Protocol's slashes run long but aren't his big moves)
+      holdSelect: () => (selHold ? !!selHold() : now() < bigUntil) });
     // An Outbreak (OUTBREAKS.md) sets the HP (o.maxHp, o.startHp; it grows as operators join), the enrage time and o.ref,
     // the HP of a usual fight, which every share-of-HP number (a cut head, a counter, the finish heal) is a share of
     let maxHp = o.maxHp ? Math.round(o.maxHp) : Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
@@ -102,7 +103,7 @@ window.SuperFight = (() => {
       const a = pick(['common', 'cyber'], [3, 6], avoid);
       return a + ' ' + pick(['common', 'cyber'], [3, 6], new Set());
     }
-    const STACK_THEME = B.id === 'compiler' ? ['cyber', 'common'] : B.id === 'hydra' ? ['cyber'] : ['mix'];
+    const STACK_THEME = B.id === 'compiler' ? ['cyber', 'common'] : B.id === 'hydra' ? ['cyber'] : B.id === 'sovereign' ? ['common', 'cyber'] : ['mix'];
     function refill() {
       while (stack.length < (IL ? 36 : 8)) {
         const avoid = stack.length && !IL ? new Set() : IL ? new Set() : first();
@@ -208,6 +209,7 @@ window.SuperFight = (() => {
       if (good) stats.good++; else clean = false;
       me.key(good);
       emit('key', { good });
+      if (mod.key) mod.key(good, ch);
     }
     function back(whole) {
       if (!typed) return;
@@ -519,8 +521,8 @@ window.SuperFight = (() => {
       stunned: () => !!me.status('stunned-target'),
     };
     const mod = (MODS[B.id] || MODS.hydra)(F);
-    modRef = mod;
     if (mod.holdSelect) selHold = mod.holdSelect;
+    modRef = mod;
 
     // ---------- clock ----------
     function start() {
@@ -1028,6 +1030,242 @@ window.SuperFight = (() => {
             hint: T.hint,
             wall: wall ? { need: wall.need, left: wall.left, ms: Math.max(0, Math.round(wallDue() - at)), total: Math.round(wall.total + wallDue() - wall.due) } : null,
             tubes: tubes ? { i: tubes.i, n: tubes.n, every: tubes.every } : null,
+          };
+        },
+      };
+    },
+
+    // Sovereign Protocol (Gid, 2 Dec 2026): an armoured knight with a sword and a ring of firewall panels.
+    //   regular attacks  block words: a downward slash, a sideways sweep and a panel strike (the panels fly in).
+    //                    From phase 2 the slash and the sweep cut 2 words ahead in half (Sliced, js/app/combat/wordfx.js);
+    //                    in phase 3 two blades come through portals as DODGE words and knock a letter out of 2 words.
+    //   specials         every 30 s he charges for 2 s, then (in turn):
+    //     Panel volley   panels (wheel segments in phase 3) fly at Art's bot one after another, each a DODGE word.
+    //                    Missed: 3 HP (4 from phase 2), the combo stays. 5, 6, then 6 panels.
+    //     Blade rain     (phase 3) 5 blades through the portals, DODGE words, 4 HP each when missed. A dodged blade
+    //                    sticks in the floor; the Clash comes straight after.
+    //     Crown          (phase 3; Gid, 3 Dec 2026) the panels become a ring of 6 swords over his head and he throws them one
+    //                    at a time, each a SHOOT word: typed, Art's bot shoots it down; missed, 4 HP.
+    //     Clash         (phase 2 on) he comes down with an overhead slash and the bot meets it. For 6 s every right
+    //                    letter Art types pushes the blades toward him and he pushes back at the dial's speed (15% faster
+    //                    in phase 3; a wrong key gives him two letters). Each blade in the floor starts it 8% Art's way,
+    //                    none starts it 10% his way. Art wins: 3% of his HP and he is down for 4 s, taking double from
+    //                    the line. He wins: Art's bot is knocked down for 9 HP (11 in phase 3) and the combo drops.
+    //   The windup events carry the word effect to bring (fx, fxN, cut), so only this boss brings Sliced and Knocked out.
+    sovereign(F) {
+      const { T } = F;
+      const slowDial = T.wpm < 100;
+      const soft = n => Math.round(n * (slowDial ? 0.7 : 1));
+      const SPECIAL_MS = 30000, CHARGE_MS = 2000, CLASH_MS = 6000, CLASH_IN = 1600, KNOCK_MS = 4000, CLASH2_IN = 1500, CLASH2_MS = 3500;
+      const DMG = { slash: 11, sweep: 11, panels: 10 };
+      // the Clash's scale: he pushes at 70% of the dial's letter rate (what a typist at the dial's speed keeps up mid-line, set
+      // against the balance bots: one at 110% of the dial wins most Clashes, one at 70% loses them all)
+      const letterRate = () => T.cps * ((typeof window !== 'undefined' && window.__clashK) || 0.7);
+      let nextAtk = 0, nextBlades = Infinity, nextSpecial = 0, turn = 0, knocked = 0;
+      let volley = null, clash = null, charge = null, crown = null, selAfter = 0;
+      const busy = () => !!(volley || clash || charge || crown);
+      const attackLive = () => F.targets.some(x => x.kind === 'block' || x.kind === 'packet');
+      const holdAll = until => { nextAtk = Math.max(nextAtk, until); nextBlades = Math.max(nextBlades, until); };
+      // the order of specials in each phase
+      const ORDER = [[], ['volley'], ['volley', 'clash'], ['volley', 'rain', 'crown']];
+      function startCharge(at) {
+        const list = ORDER[F.phase], kind = list[turn++ % list.length];
+        charge = { kind, due: at + CHARGE_MS };
+        F.emit('windup', { kind: 'charge', special: kind, ms: CHARGE_MS });
+        holdAll(at + CHARGE_MS + 1500);
+      }
+      function startVolley(at, rain) {
+        const n = rain ? 5 : [0, 5, 6, 6][F.phase], every = F.win(6, rain ? 1.3 : 1.2);
+        volley = { rain, n, every, i: 0, nextAt: at + 700, lodged: 0, hits: 0 };
+        F.emit('windup', rain ? { kind: 'rain', ms: 700 + n * every, n, every, fx: 'gap', fxN: 3 } : { kind: 'volley', ms: 700 + n * every, n, every, wheel: F.phase >= 3 });
+        holdAll(at + 700 + n * every + 2500);
+      }
+      function volleyTick(at) {
+        const v = volley;
+        if (v.i < v.n && at >= v.nextAt) {
+          const w = F.pick(['common', 'cyber'], [3, 6]);
+          const side = F.rng() < 0.5 ? -1 : 1;
+          F.addTarget('packet', w, F.win(w.length, 1.6) + 300, { attack: v.rain ? 'blade' : 'panel', tag: 'DODGE', i: v.i, side });
+          v.i++; v.nextAt = at + v.every;
+        }
+        if (v.i >= v.n && !F.targets.some(x => x.attack === 'panel' || x.attack === 'blade')) {
+          const was = v; volley = null;
+          F.emit('attack', { kind: was.rain ? 'rainEnd' : 'volleyEnd', lodged: was.lodged, hits: was.hits });
+          if (was.rain) startClash(F.now(), was.lodged);
+          else { holdAll(at + 1800); nextSpecial = at + SPECIAL_MS; selAfter = Math.max(selAfter, at + 800); }
+        }
+      }
+      function dodged(tg, hit) {
+        if (tg.attack === 'crown') return crownDone(tg, hit);
+        F.drop(tg.id);
+        const blade = tg.attack === 'blade' || tg.attack === 'portal';
+        if (volley) { if (hit) volley.hits++; else if (tg.attack === 'blade') volley.lodged++; }
+        F.emit('attack', { kind: blade ? 'blade' : 'panel', id: tg.id, i: tg.i, side: tg.side, hit, rain: tg.attack === 'blade' });
+        if (hit) F.chip(soft(blade ? 4 : [0, 3, 4, 4][F.phase]), blade ? 'blade' : 'panel');
+      }
+      // ---------- the Crown (phase 3) ----------
+      // Gid, 3 Dec 2026: his panels fly up and become a ring of swords over his head, then he throws them at Art's bot
+      // one at a time. Each sword is a SHOOT word: typed in time, the bot shoots it down; missed, it lands for 4 HP (3 on
+      // the slow dials). Set against Blade rain: 6 swords instead of 5 at the same spacing, and each window 200 ms
+      // longer, since the first half second of a throw is the sword leaving the ring. sb-sovereign-crown.js draws it.
+      const CROWN_N = 6, CROWN_FORM = 1700;
+      function startCrown(at) {
+        const every = F.win(6, 1.3);
+        crown = { n: CROWN_N, every, i: 0, nextAt: at + CROWN_FORM, hits: 0 };
+        F.emit('windup', { kind: 'crown', ms: CROWN_FORM + CROWN_N * every, n: CROWN_N, every, form: CROWN_FORM });
+        holdAll(at + CROWN_FORM + CROWN_N * every + 2500);
+      }
+      function crownTick(at) {
+        const c = crown;
+        if (c.i < c.n && at >= c.nextAt) {
+          const w = F.pick(['common', 'cyber'], [3, 6]);
+          F.addTarget('packet', w, F.win(w.length, 1.6) + 500, { attack: 'crown', tag: 'SHOOT', i: c.i, pin: true });
+          c.i++; c.nextAt = at + c.every;
+        }
+        if (c.i >= c.n && !F.targets.some(x => x.attack === 'crown')) {
+          crown = null;
+          F.emit('attack', { kind: 'crownEnd', hits: c.hits });
+          holdAll(at + 1800); nextSpecial = at + SPECIAL_MS; selAfter = Math.max(selAfter, at + 800);
+        }
+      }
+      function crownDone(tg, hit) {
+        F.drop(tg.id);
+        if (crown && hit) crown.hits++;
+        F.emit('attack', { kind: 'crownSword', id: tg.id, i: tg.i, hit });
+        if (hit) F.chip(soft(4), 'crown');
+      }
+      // ---------- the Clash ----------
+      function startClash(at, lodged = -1) {
+        const lead = lodged < 0 ? 0 : lodged > 0 ? 0.08 * lodged : -0.1;
+        // phase 3 (Gid, 3 Dec 2026, the double Clash): out-type him once and he breaks off, drives his sword through a portal
+        // and it comes down at the bot from behind; a second, shorter lock to win (window.__clashDouble forces it, for clips)
+        const double = F.phase >= 3 || (typeof window !== 'undefined' && !!window.__clashDouble);
+        clash = { at, live: at + CLASH_IN, due: at + CLASH_IN + CLASH_MS, pos: lead, lodged: Math.max(0, lodged), last: at + CLASH_IN, over: false, stage: 1, double, total: CLASH_MS };
+        F.emit('windup', { kind: 'clash', ms: CLASH_IN, len: CLASH_MS, lead, lodged: clash.lodged });
+        holdAll(clash.due + 3000);
+      }
+      const bossK = () => (F.phase >= 3 ? 1.15 : 1);
+      function clashTick(at) {
+        const c = clash;
+        if (at < c.live) return;
+        // the boss pushes all the time: the dial's letter rate, over a 2 s span from the middle to his side
+        const dt = Math.min(0.25, (at - c.last) / 1000); c.last = at;
+        c.pos -= dt / 2 * bossK();
+        // test hook for clips: window.__clashPush = n adds Art's push at n per second, as if he were typing
+        if (typeof window !== 'undefined' && window.__clashPush) c.pos += dt * window.__clashPush;
+        if (c.pos <= -1 || c.pos >= 1 || at >= c.due) {
+          if (c.pos >= 0 && c.double && c.stage === 1) return turnClash(at);
+          endClash(at, c.pos >= 0);
+        }
+      }
+      // the second lock: he starts it a little ahead, and it's shorter
+      function turnClash(at) {
+        const c = clash;
+        c.stage = 2; c.live = at + CLASH2_IN; c.due = c.live + CLASH2_MS; c.last = c.live; c.pos = -0.2; c.total = CLASH2_MS;
+        F.emit('attack', { kind: 'clashTurn', ms: CLASH2_IN, len: CLASH2_MS, pos: c.pos });
+        holdAll(c.due + 3000);
+      }
+      function endClash(at, won) {
+        const c = clash; clash = null;
+        // a combo point reached in the Clash opens its selector once the knockdown or the bots' fall has played
+        const hold = won ? 4200 : 3000;   // a won Clash: until his sword is back in his hand
+        selAfter = at + hold; F.later(hold, () => { if (F.me.releaseSelect) F.me.releaseSelect(); });
+        // winning both locks of the double Clash knocks him down for longer and hurts more; losing the second hurts more
+        const two = c.stage === 2, knockMs = KNOCK_MS * (two ? 1.5 : 1);
+        if (won) { knocked = at + knockMs; F.deal(F.maxHp * (two ? 0.05 : 0.03), { src: 'clash', at: 'core', crit: true }); }
+        else F.hurtArt(soft(two ? 14 : F.phase >= 3 ? 11 : 9), 'clash');
+        F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3), stage: c.stage });
+        holdAll(at + (won ? knockMs + 2000 : 2200));   // he gets up over about 2 s after the knockdown
+        nextSpecial = at + SPECIAL_MS;
+      }
+      // ---------- regular attacks ----------
+      function attack(at) {
+        const p = F.phase, r = F.rng();
+        // test hook for clips: window.__sbAtk = 'slash', 'sweep' or 'panels' picks his next attacks
+        const kind = (typeof window !== 'undefined' && window.__sbAtk) || (r < 0.38 ? 'slash' : r < 0.7 ? 'sweep' : 'panels');
+        const two = p >= 3 && kind !== 'panels' && F.rng() < 0.5;
+        const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
+        const ms = F.win(w.length, 1.6) + (kind === 'panels' ? 700 : 450);
+        F.addTarget('block', w, ms, { owner: 'knight', attack: kind, dmg: soft(DMG[kind] + (p >= 3 ? 1 : 0)) });
+        const cuts = p >= 2 && kind !== 'panels';
+        F.emit('windup', { kind, ms, fx: cuts ? 'slice' : null, fxN: 2, cut: kind === 'slash' ? 'v' : 'h' });
+        nextAtk = at + ms + F.gap([0, 6800, 5900, 5200][p]);
+      }
+      function blades(at) {
+        for (let i = 0; i < 2; i++) { const w = F.pick(['common'], [3, 5]); F.addTarget('packet', w, F.win(w.length, 1.6) + 800 + i * 600, { i, attack: 'portal', tag: 'DODGE' }); }
+        F.emit('windup', { kind: 'portals', n: 2, fx: 'gap', fxN: 2 });
+        nextBlades = at + F.gap(11000);
+      }
+
+      return {
+        init() { const at = F.now(); nextAtk = at + F.gap(5000); nextSpecial = at + SPECIAL_MS; },
+        // the specials cards wait through his big moves (Art via Gid, 3 Dec 2026): the charge, the volley or rain, the
+        // Crown from its forming to its last sword and 0.8 s after, the Clash and its knockdown, and the 1.5 s before a
+        // charge is due
+        holdSelect: () => busy() || F.now() < selAfter || nextSpecial - F.now() < 1500,
+        key(good) {
+          const c = clash;
+          if (!c || F.now() < c.live) return;
+          c.pos += good ? 1 / (letterRate() * 2) : -2 / (letterRate() * 2);
+          // the double Clash turns at the first lock's win instead of ending (the timed path in clashTick does the same)
+          if (c.pos >= 1) { if (c.double && c.stage === 1) turnClash(F.now()); else endClash(F.now(), true); }
+        },
+        typed(tg, text, ok) {
+          if (tg.kind !== 'packet') return;
+          const x = F.wordHit(text.length, ok);
+          // a Crown sword: the word's shot flies at the sword, not at him (sb-sovereign.js worldOf 'crown:<id>')
+          if (tg.attack === 'crown') { F.deal(x.amount * (x.crit ? 2 : 1), { src: 'dodge', word: text, tier: x.tier, crit: x.crit, at: 'crown:' + tg.id }); if (F.get(tg.id)) dodged(tg, false); return; }
+          F.deal(x.amount * (x.crit ? 2 : 1), { src: 'dodge', word: text, tier: x.tier, crit: x.crit, at: 'core' });
+          if (F.get(tg.id)) dodged(tg, false);
+        },
+        expire(x) { if (x.kind === 'packet') dodged(x, true); },
+        // on his knees after a lost Clash, the line hits him twice as hard
+        stackK: () => (F.now() < knocked ? 2 : 1),
+        tick(at) {
+          if (clash) return clashTick(at);
+          if (volley) return volleyTick(at);
+          if (crown) return crownTick(at);
+          if (charge) {
+            if (at < charge.due) return;
+            const k = charge.kind; charge = null;
+            if (k === 'crown') return startCrown(at);
+            if (k === 'volley') return startVolley(at, false);
+            if (k === 'rain') return startVolley(at, true);
+            return startClash(at);
+          }
+          if (at < knocked || F.stunned()) return;
+          // test hook for clips: window.__sbForce = 'volley', 'rain', 'clash' or 'charge' starts that special as soon as it can
+          // ('crown' too, in phase 3)
+          if (typeof window !== 'undefined' && window.__sbForce && !attackLive()) {
+            const k = window.__sbForce; window.__sbForce = null;
+            if (k === 'crown' && F.phase >= 3) return startCrown(at);
+            if (k === 'volley') return startVolley(at, false);
+            if (k === 'rain') return startVolley(at, true);
+            if (k === 'clash') return startClash(at);
+            if (k === 'charge') return startCharge(at);   // the charge into whichever special comes next
+          }
+          if (at >= nextSpecial && !attackLive()) return startCharge(at);
+          if (at >= nextAtk && !F.targets.some(x => x.kind === 'block')) attack(at);
+          if (F.phase >= 3 && at >= nextBlades && !F.targets.some(x => x.kind === 'packet')) blades(at);
+        },
+        phase(n) {
+          const at = F.now();
+          volley = null; clash = null; charge = null; knocked = 0; turn = 0;
+          crown = null;
+          nextAtk = Math.max(nextAtk, at + 3000);
+          nextSpecial = Math.max(nextSpecial, at + 12000);
+          if (n >= 3) nextBlades = at + F.gap(6000);
+        },
+        resume() { const at = F.now(); volley = null; clash = null; charge = null; crown = null; nextAtk = at + 3000; nextSpecial = Math.max(nextSpecial, at + 8000); if (F.phase >= 3) nextBlades = at + 6000; },
+        stackAt: () => 'core',
+        spellAt: () => 'core',
+        clearAdds() { for (const x of F.targets.filter(x => x.kind === 'packet')) dodged(x, false); },
+        snap(at) {
+          return {
+            clash: clash ? { pos: +clash.pos.toFixed(3), live: at >= clash.live, left: Math.max(0, Math.round(clash.due - at)), total: clash.total, lodged: clash.lodged, stage: clash.stage } : null,
+            charge: charge ? { kind: charge.kind, left: Math.max(0, Math.round(charge.due - at)) } : null,
+            volley: volley ? { rain: volley.rain, i: volley.i, n: volley.n, lodged: volley.lodged } : null,
+            knocked: Math.max(0, Math.round(knocked - at)),
           };
         },
       };

@@ -144,19 +144,21 @@ window.SuperScene = (() => {
     scene.fog = new THREE.FogExp2(Theme.hex('bg-0'), LOOK.fog);
     // light: a cool key from high front, a coloured rim from behind and a fill from the floor, so the
     // armour has a lit side, a dark side and an edge that reads against the dark
+    let rimL = null;
     const hemi = new THREE.HemisphereLight(0xa8b8c8, 0x06080a, 0.5); scene.add(hemi);
     const key = new THREE.DirectionalLight(0xe8f2ff, 2.4); key.position.set(-8, 22, 18); scene.add(key);
-    const rim = new THREE.DirectionalLight(0x39ff88, 1.5); rim.position.set(10, 12, -24); scene.add(rim);
+    const rim = new THREE.DirectionalLight(0x39ff88, 1.5); rim.position.set(10, 12, -24); scene.add(rim); rimL = rim;
     const K = SuperKit.create(THREE, scene, renderer, ext);
 
     // ---------- palette ----------
     let bossId = opts.boss || 'hydra', B = SuperData.boss(bossId);
-    const pal = { bg: C(Theme.hex('bg-0')), a: C(Theme.hex('accent')), b: C(Theme.hex('accent-dim')), c: C('#3ee6ff'), bloom: 0.6 };
+    const pal = { bg: C(Theme.hex('bg-0')), a: C(Theme.hex('accent')), b: C(Theme.hex('accent-dim')), c: C('#3ee6ff'), rim: C('#39ff88'), bloom: 0.6 };
     let palTo = null, palFrom = null, palT = 1;
     function palette(i, instant) {
       const p = B.pal[clamp(i, 0, 2)];
-      palFrom = { bg: pal.bg.clone(), a: pal.a.clone(), b: pal.b.clone(), c: pal.c.clone(), bloom: pal.bloom };
-      palTo = { bg: C(p.bg), a: C(p.a), b: C(p.b), c: C(p.c), bloom: p.bloom };
+      palFrom = { bg: pal.bg.clone(), a: pal.a.clone(), b: pal.b.clone(), c: pal.c.clone(), rim: pal.rim.clone(), bloom: pal.bloom };
+      // (2 Dec 2026, Gid: "what's with the green tint?") the rim light was the site's green for every boss; a phase can name its own
+      palTo = { bg: C(p.bg), a: C(p.a), b: C(p.b), c: C(p.c), rim: C(p.rim || '#39ff88'), bloom: p.bloom };
       palT = instant ? 1 : 0;
       if (instant) applyPal(1);
     }
@@ -164,6 +166,7 @@ window.SuperScene = (() => {
       pal.bg.lerpColors(palFrom.bg, palTo.bg, k); pal.a.lerpColors(palFrom.a, palTo.a, k);
       pal.b.lerpColors(palFrom.b, palTo.b, k); pal.c.lerpColors(palFrom.c, palTo.c, k);
       pal.bloom = palFrom.bloom + (palTo.bloom - palFrom.bloom) * k;
+      pal.rim.lerpColors(palFrom.rim, palTo.rim, k); if (rimL) rimL.color.copy(pal.rim);
     }
 
     // ---------- backdrop: a wall of code and a floor that differs per arena ----------
@@ -294,6 +297,7 @@ window.SuperScene = (() => {
       mists.forEach(m => { m.visible = d > 0.8; });
       shafts.forEach(m => { m.visible = d > 0.62; });
       dust.visible = d > 0.48;
+      try { if (model && model.detail) model.detail(d); } catch (e) { /* called before the model exists */ }
     }
     // the streamer view fills the window (29 Nov 2026), so the canvas caps its pixel count: about a 1920x1080 window at
     // 1.25, which a 2560x1440 or 3440x1440 window draws a little softer instead of costing twice the pixels
@@ -453,6 +457,9 @@ window.SuperScene = (() => {
     let model = null, release = null, neckOpen = 0;
     const mctx = {
       artPos, pal, lightPool, camPos: camera.position,
+      // a boss whose blades come through portals cuts them with clipping planes (Sovereign Protocol)
+      clipping: on => { renderer.localClippingEnabled = !!on; },
+      renderer,
       juice: { shake: k => juice.shake(k), stop: ms => juice.stop(ms), flash: k => { if (canFlash()) flashAmt = Math.max(flashAmt, k); }, tint: (h, k) => juice.tint(h, k), glitch: (k, s2) => juice.glitch(k, s2) },
       shed: (at, n, c, p, sz) => shed(at, n, c, p, sz),
       put: (p, sx, sy, sz, rx, ry, rz, c, k) => put(p, sx, sy, sz, rx, ry, rz, c, k),
@@ -468,12 +475,12 @@ window.SuperScene = (() => {
       variant: (attack, v) => { if (bots) bots.variant(attack, v); },
       // a boss can send Art's bot on a path (sb-bots.js): bot.orbit({ dir, secs, radius, lift, arc, fire }) round the
       // boss, bot.goTo({ x, z, lift } | null) to a point; bot.at(out) is where the bot is
-      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)) },
+      bot: { orbit: p => (bots ? bots.orbit(p) : 0), goTo: p => { if (bots) bots.goTo(p); }, at: out => (bots ? bots.aim(out) : out.copy(artPos).setY(1.4)), bladeTip: out => (bots && bots.bladeTip ? bots.bladeTip(out) : out.copy(artPos)), hold: q => { if (bots && bots.hold) bots.hold(q); }, offStage: on => { if (bots && bots.offStage) bots.offStage(on); sup.hide(on); }, weave: k => { if (bots && bots.weave) bots.weave(k); } },
     };
     const sup = SuperSupport.create(THREE, scene, K, { artPos, yaw: () => (bots ? bots.yaw() : Math.PI), glitch: (k, s2) => juice.glitch(k, s2), tint: (h, k) => juice.tint(h, k), now: () => clock.t });
     if (window.SuperBots) {
       try {
-        bots = SuperBots.create(THREE, scene, K, { three: { ...THREE, RoundedBoxGeometry: ext && ext.RoundedBox }, artPos, fx, host,
+        bots = SuperBots.create(THREE, scene, K, { three: { ...THREE, RoundedBoxGeometry: ext && ext.RoundedBox }, artPos, fx, host, quiet: () => !!(model && model.quiet && model.quiet()),
           focus: out => out.copy(model && model.focus ? model.focus : anchors.core),
           // a tall boss (the Compiler) has the bots fly higher, so the camera can look up at both
           lane: () => (model && model.botLane) || null,
@@ -814,8 +821,11 @@ window.SuperScene = (() => {
           if (big && canFlash()) flashAmt = 0.5;
           if (opts.onPop) { const p = proj(v1, {}); opts.onPop(d.amount, p.x, p.y, { crit, src: d.src, big }); }
         };
-        if (d.src === 'spell' || d.src === 'sever' || !fx) land();
-        else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null }); }
+        // a boss can quiet the hits for a while (Sovereign Protocol's Clash, Gid: "stop with the laser pew pew during the
+        // clash"): no shots, no flare or shake, only the number
+        if (model && model.quiet && model.quiet()) { if (opts.onPop) { worldOf(d.at, v1); const p = proj(v1, {}); opts.onPop(d.amount, p.x, p.y, { crit: !!d.crit, src: d.src, big: false }); } }
+        else if (d.src === 'spell' || d.src === 'sever' || !fx) land();
+        else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null, scale: model && model.shotScale }); }
       }
       if (n === 'cast' && fx && !d.cine) {   // a 100 special's cutscene already showed it (selector.js)
         const tg = { ...target };
@@ -1256,7 +1266,7 @@ window.SuperScene = (() => {
         THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, reduce: motionOff, expand: false, mode: 'sb',
         quality: () => (aq ? aq.state().scale : 1),
         begin: h => { cine = h; }, end: () => { cine = null; },
-        boss: { group: g || null, height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
+        boss: { group: g || null, parts: model && model.cineParts ? model.cineParts() : [], height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
         caster: { group: art ? art.group : null, bot: art, pos: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), place: () => {} },
         allies: [],
         audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,

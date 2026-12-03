@@ -348,7 +348,8 @@ window.Cine = (() => {
     // it stays put away every frame and comes back when the cutscene ends
     const offSet = []; let setWalk = null, setCount = -1;
     S.stageSet = keep => {
-      const K = new Set(keep.filter(Boolean));
+      // a boss's parts that hang off its body but live outside its group (Sovereign's sword, wheel and cape) stay with it
+      const K = new Set(keep.concat(raw.boss && raw.boss.parts && keep.includes(raw.boss.group) ? raw.boss.parts : []).filter(Boolean));
       setWalk = () => { setCount = raw.scene.children.length; walk(raw.scene); };
       const holds = o => { let f = false; o.traverse(x => { if (!f && x !== o && (K.has(x) || x.isLight)) f = true; }); return f; };
       const walk = node => { for (const o of node.children) { if (K.has(o) || o.isLight || o.isCamera || o.name === 'cine' || offSet.includes(o)) continue; if (holds(o)) walk(o); else { S.hold(o); offSet.push(o); o.visible = false; } } };

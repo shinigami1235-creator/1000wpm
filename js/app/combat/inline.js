@@ -45,8 +45,10 @@ window.InlineLine = (() => {
       const tags = base.slice(0, 51).map((w, i) => {
         const it = at(i); if (!it) return null;
         const timed = it.total && it.due && isFinite(it.due);
+        // a special marked pin (Sovereign Protocol's Crown swords; Gid, 3 Dec 2026: the word shown beside the sword) carries
+        // its id, so the page can pin the lit word beside the thing in the arena
         return { kind: it.kind, color: it.color, first: i === it.pos, last: i === it.pos + it.n - 1, label: i === it.pos ? it.label : '',
-          ms: timed ? it.total : 0, el: timed ? Math.max(0, it.total - (it.due - t)) : 0 };
+          ms: timed ? it.total : 0, el: timed ? Math.max(0, it.total - (it.due - t)) : 0, ...(it.x && it.x.pin ? { id: it.id, pin: true } : null) };
       });
       const h = at(0);
       return { cur: base[0] || '', next: base.slice(1, 51), tags, head: h ? { item: h, part: -h.pos, last: -h.pos === h.n - 1 } : null };

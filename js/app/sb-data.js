@@ -1,4 +1,4 @@
-// Superboss data: the three bosses, the difficulty dial, the support and chaos items,
+// Superboss data: the bosses, the difficulty dial, the support and chaos items,
 // and the lines the simulated chat types. No DOM, no three.js and no sound here, so the
 // fight engine runs the same in a browser, a test in node and a future server.
 // Prices come from REWARDS.superboss in js/app/rewards-config.js. SUPERBOSS.md has the rules.
@@ -112,6 +112,25 @@ window.SuperData = (() => {
         { bg: '#010508', a: '#3ee6ff', b: '#0f5f6e', c: '#39ff88', bloom: 0.62 },
         { bg: '#01070a', a: '#39ffd2', b: '#0d6b5a', c: '#f2c230', bloom: 0.66 },
         { bg: '#08020a', a: '#ff4da6', b: '#7a1652', c: '#3ee6ff', bloom: 0.72 },
+      ],
+    },
+    {
+      // Gid, 2 Dec 2026: the Firewall knight, renamed for its final form. Model: Meshy (free plan, credited in LICENSES.md)
+      id: 'sovereign', name: 'Sovereign Protocol', n: 4, hpK: 0.88, enrageS: 285,
+      look: 'An armoured knight with a digital sword and a ring of firewall panels.',
+      core: 'Block his sword and panels. Every 30 seconds he charges a special.',
+      phases: [
+        'Block his sword and panels. Every 30 seconds he charges a special.',
+        'His sword cuts the words ahead in half, and his special can be a Clash: out-type him to knock him down.',
+        'Blades come through the portals and knock a letter out of the words ahead. His panels become a crown of swords: type a sword\'s word to shoot it down.',
+      ],
+      finish: ['revoke the sovereign', 'override the protocol', 'no crown for root'],
+      music: ['sb-sovereign-1', 'sb-sovereign-2', 'sb-sovereign-3'],
+      pal: [
+        // rim: the arena's back light on his metal (the default green tinted the armour and the gold)
+        { bg: '#010508', a: '#3dfcff', b: '#13606e', c: '#c8ffff', rim: '#a8d8ff', bloom: 0.6 },
+        { bg: '#080204', a: '#ff3a4a', b: '#7a1620', c: '#ffd0d0', rim: '#ffb0b0', bloom: 0.66 },
+        { bg: '#07050a', a: '#f2c230', b: '#7a5d12', c: '#3d7bff', rim: '#b8ccff', bloom: 0.7 },
       ],
     },
   ];

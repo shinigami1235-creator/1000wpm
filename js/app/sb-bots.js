@@ -167,7 +167,7 @@ window.SuperBots = (() => {
     }
     // a shot at the boss from wherever the bot is on its run (the typed words fire their own as well)
     function pathShot(k) {
-      if (!bot || !o.fx) return;
+      if (!bot || !o.fx || (o.quiet && o.quiet())) return;
       bot.attack(Math.min(2, Math.max(0, tier - 1)));
       const from = bot.muzzle(new V()), jit = new V(rnd(-1.2, 1.2), rnd(-0.8, 1.4), rnd(-1, 1));
       setTimeout(() => { if (o.fx) o.fx.shot(Math.max(1, Math.min(3, tier)), from, out => o.target(out, k).add(jit), at => K.fx.burst(at, 12, '#7ff0ff', { speed: 7, g: 4, life: 0.4, size: 0.26 }), { color: '#3ee6ff', flash: 0.5, dur: 0.22 }); }, 75);
@@ -857,6 +857,7 @@ window.SuperBots = (() => {
     }
 
     // ---------- events ----------
+    let offStage = false;
     function event(n, d = {}, snap) {
       if (n === 'mates' && !fin) syncMates(d.list || []);
       if (H && n !== 'key' && n !== 'mates') H.event(n, d);
@@ -864,7 +865,7 @@ window.SuperBots = (() => {
       if (H && ((n === 'neck' && d.on) || n === 'weakOpen')) H.event('opening');
       if (n === 'teamHit' && d.who && !fin) { const a = allies.find(x => x.mate && x.name === d.who && x.state === 'fight'); if (a && (!H || H.free(a.name))) allyShot(a); }
       if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
-      if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever') {
+      if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever' && !(o.quiet && o.quiet())) {
         bot.attack(clamp((d.tier || 1) - 1, 0, 3)); keys = 0;
         // every word jinks the bot: a flit to the side, a little forward on big hits
         if (mode !== 'chase') { faceVecs(M.yaw); const s = Math.random() < 0.5 ? -1 : 1; jink(right.x * s * 3.2, right.z * s * 3.2 + (d.crit ? -1.5 : 0), rnd(-0.6, 1)); }
@@ -1039,7 +1040,10 @@ window.SuperBots = (() => {
         const pt = fin ? (fin.pitch || 0) : 0; bot.group.rotation.x = pt;
         if (pt) { const zf = -bodyH * Math.sin(pt); bot.group.position.x += Math.sin(M.yaw) * zf; bot.group.position.z += Math.cos(M.yaw) * zf; bot.group.position.y += bodyH * (1 - Math.cos(pt)); }
         bot.update(dt);
+        bot.group.visible = !offStage;
       }
+      for (const a2 of allies) a2.f.group.visible = !offStage;
+      for (const dp of drops) { dp.g.visible = !offStage; if (dp.beacon) dp.beacon.visible = !offStage; }
       bladeFrame(dt);
       bodyAt(v2);
       // the camera's subject trails the bot a little, so the frame breathes instead of locking on
@@ -1056,10 +1060,10 @@ window.SuperBots = (() => {
       aura.material.opacity = clamp(0.06 + pow * 0.13 + fl * 0.3, 0, 0.45) * (c.lost ? 0 : 1);
       aura.material.color.copy(C('#3ee6ff')).lerp(new THREE.Color(1, 1, 1), clamp(pow * 0.25 + fl * 0.3, 0, 1));
       aura.scale.setScalar(2.8 + pow * 1.5 + fl * 1.6 + Math.sin(t * 9) * 0.12 * pow);
-      aura.visible = aura.material.opacity > 0.01;
+      aura.visible = aura.material.opacity > 0.01 && !offStage;
       ringMat.opacity = clamp((pow - 0.3) * 1.2 + fl * 0.4, 0, 0.85);
       rings.forEach((r, i) => {
-        r.visible = ringMat.opacity > 0.01;
+        r.visible = ringMat.opacity > 0.01 && !offStage;
         if (!r.visible) return;
         r.position.copy(v2);
         r.rotation.set(Math.PI / 2 + Math.sin(t * 1.3 + i * 2) * 0.5, t * (i ? -2.1 : 1.7), Math.cos(t * 1.1 + i) * 0.4);
@@ -1105,7 +1109,7 @@ window.SuperBots = (() => {
           if (fight && t >= a.keyAt) { a.keyN++; f.key(clamp(a.keyN / 5, 0, 1)); a.keyAt = t + rnd(0.1, 0.2); }
           // (1 Dec 2026, Gid: a white streak over Art's bot read as its sword appearing and vanishing) no ally shots while the
           // finish phrase is typed: the next blade on screen is Art's, summoned once, in the finisher
-          if (fight && snap.status !== 'finish' && t >= a.shotAt) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
+          if (fight && snap.status !== 'finish' && t >= a.shotAt && !(o.quiet && o.quiet())) { allyShot(a); a.keyN = 0; a.shotAt = t + (a.item === 'overclock' ? rnd(0.7, 1.1) : rnd(1.1, 1.8)); a.keyAt = t + 0.3; }
           if (t >= a.leaveAt || (snap && snap.status === 'lost')) leave(a);
         } else {
           // off and away: up and out the side it came in
@@ -1179,6 +1183,17 @@ window.SuperBots = (() => {
       // a held frame for storyboard stills (30 Nov 2026): { p: [x, y, z] the bot's middle, yaw, swing, blade 0..1, pitch,
       // bp (a blade pose, see bladeFrame), body: a BotFighter still ('move:duck', 'move:leap', ...) at u }; null lets go
       finPose: q2 => { if (!q2) { if (fin) fin.still = null; return; } if (!fin) finStart(); fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = bladeK = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5); },
+      // a boss's hold mid-fight (Sovereign Protocol's Clash, 2 Dec 2026): a held pose like finPose, but the viewers' bots and items
+      // stay, and hold(null) gives the bot back. weave(kind) dodges now, the way a blocked attack does ('roll', 'duck', 'leap', 'thread')
+      hold: q2 => {
+        if (!q2) { if (fin && fin.hold) { fin = null; mode = 'flit'; bladeTo = 0; swing = 0; M.nextAt = t + 0.4; } return; }
+        if (!fin) { fin = { mv: null, yaw: M.yaw, hold: true }; path = null; mode = 'fin'; weaveQ = null; if (bot) { bot.group.rotation.order = 'YXZ'; bot.group.rotation.x = 0; bot.group.updateMatrixWorld(true); bodyH = bodyAt(v3).y - M.lift; } }
+        if (!fin.hold) return;
+        fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5);
+      },
+      weave: kind => { if (!fin) weaveQ = { at: t + 0.02, kind: kind || 'roll' }; },
+      // a boss cutscene mid-fight (Sovereign Protocol's phase changes): every bot and item off the stage until it ends
+      offStage: on => { offStage = !!on; },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
       info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), raid: H ? H.info() : null, drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),

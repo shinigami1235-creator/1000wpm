@@ -8,7 +8,7 @@ import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'boss'))
 from shotlib import *
 
-LOOPS = {'hydra': (32, 140), 'compiler': (32, 132), 'leviathan': (48, 174)}
+LOOPS = {'hydra': (32, 140), 'compiler': (32, 132), 'leviathan': (48, 174), 'sovereign': (32, 148)}
 ok_n = fail_n = 0
 def ok(c, name):
     global ok_n, fail_n

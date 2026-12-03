@@ -84,14 +84,17 @@ window.SuperCam = (() => {
       const back = Math.max(11, need - L + 2) - game.push * 5 + game.threat * 1.5;
       const t = c.t;
       // the camera takes half the bot's sideways moves, so its patch of the arena stays in the frame
-      out.pos.copy(Ag).addScaledVector(fw, -back).addScaledVector(rt, 3.2 + Math.sin(t * 0.21) * 0.4);
+      // m.camSide: how far off the bot's right shoulder; further out, the bot sits beside the boss on screen rather than in front of him
+      out.pos.copy(Ag).addScaledVector(fw, -back).addScaledVector(rt, ((m && m.camSide) || 3.2) + Math.sin(t * 0.21) * 0.4);
       out.pos.x -= A.x * 0.45;
       // about level with the bot, so the boss towers over it and the bot sits high enough to clear the word line
       out.pos.y = Math.max(2.4, A.y + 0.5) + game.threat * 0.8 - game.push * 0.6 + Math.sin(t * 0.17) * 0.2;
-      out.look.set(fx, f.y - game.push * 0.6, fz).lerp(A, 0.12);
+      // a boss may aim the game shot lower than its focus (m.gameY) and say where the bot sits on screen (m.botBox), so a
+      // man-sized boss keeps his head under the HP bar and the bot beside him instead of in front (Sovereign Protocol, 3 Dec 2026)
+      out.look.set(fx, (m && m.gameY != null ? m.gameY : f.y) - game.push * 0.6, fz).lerp(A, 0.12);
       out.fov = FOV - game.push * 3 + game.threat * 2;
       // the bot stays in the lower left third, above the word line (a boss may say where else: the Compiler's screen)
-      hold(out, A, [-0.55, 0.05, -0.06, 0.2], out.fov);
+      hold(out, A, (m && m.botBox) || [-0.55, 0.05, -0.06, 0.2], out.fov);
     }
     const H = () => (M() && M().height) || 16;
     const shots = {

@@ -19,7 +19,7 @@ window.SuperAudio = (() => {
   const LOOPS = { stage1: [0, 61.935], stage2: [0, 60], stage3: [0, 58.182], stage4: [0, 56.471], stage5: [0, 54.857], boss: [0, 51.892] };
   const WB = [0.5, 32 * 4 * 60 / 140];
   // each boss's own theme, one loop per phase (tools/music/superboss.py), and the World Boss enrage: loop plus its first second again
-  [['hydra', 32, 140], ['compiler', 32, 132], ['leviathan', 48, 174]].forEach(([b, bars, bpm]) => [1, 2, 3].forEach(p => { LOOPS[`sb-${b}-${p}`] = [0.5, bars * 240 / bpm]; }));
+  [['hydra', 32, 140], ['compiler', 32, 132], ['leviathan', 48, 174], ['sovereign', 32, 148]].forEach(([b, bars, bpm]) => [1, 2, 3].forEach(p => { LOOPS[`sb-${b}-${p}`] = [0.5, bars * 240 / bpm]; }));
   LOOPS['wb-enrage'] = [0.5, 32 * 240 / 150];
   const loopOf = n => LOOPS[n] || WB;
   const MUSIC_BASE = 0.34, STING = 0.8, OUT = 0.7;
@@ -36,6 +36,7 @@ window.SuperAudio = (() => {
     levCharge: 0.9, levStrike: 1.2, levCrunch: 1.3, levClang: 1.2, levBurst: 1.0, levSweep: 1.1, levRoar: 0.9, levDie: 0.9, levSurface: 1.0,
     levRush: 0.9, levCoil: 0.9, levSpike: 1.0, levUnzip: 1.0, levShock: 0.9,
     levBurrow: 1.0, levRumble: 1.1, levBurrowOut: 1.0, levFinale: 2.2, levSwipe: 1.1, levStab: 1.0, levFlick: 1.2, levBlast: 0.9, snapAir: 1.2,
+    svSwing: 1.1, svClang: 1.2, svHit: 1.1, svLeap: 1.0, svRoar: 0.9, svWake: 1.0, svDie: 0.95, svCharge: 0.9, svGrind: 1.8, svSpin: 1.1, svCatch: 1.2, svPanel: 1.0, svZap: 1.1, svPortal: 1.0,
   };
   const STINGERS = new Set(['support', 'chaos', 'hype', 'phase', 'enrage', 'finish', 'win', 'lose', 'count', 'stagger']);
   let ac = null, master, limiter, outG, musicBus, duckG, sfxBus, stingBus;
@@ -462,6 +463,40 @@ window.SuperAudio = (() => {
       levBurrowOut(t) { tone(t, 'sine', 58, 22, 1.3, 0.95); hiss(t, 0.8, 2400, 0.5, 0.65, 'lowpass', 0.002, 120); hiss(t, 0.18, 6500, 0.7, 0.35, 'highpass');
         for (let i = 0; i < 18; i++) { const w = t + 0.05 + Math.random() * 1.1; hiss(w, 0.05, 1200 + Math.random() * 3000, 3, 0.11, 'bandpass', 0.001); }
         tone(t + 0.04, 'sawtooth', 240, 90, 0.5, 0.12, 0.02); tone(t + 0.05, 'sawtooth', 247, 86, 0.5, 0.1, 0.02); },
+      // Sovereign Protocol's own set (3 Dec 2026, Gid: "fix the audio with proper bgm and sound effects"): a knight made of
+      // code, so his metal rings with a digital edge (inharmonic partials plus square blips) and his voice is a gated saw.
+      // An optional k scales a voice down for the smaller moments (0 to 1.4)
+      svSwing(t, k) { k = k == null ? 1 : k; const v = vary(); hiss(t, 0.22, 700, 1.1, 0.42 * k, 'bandpass', 0.07, 4800); hiss(t + 0.05, 0.16, 5200, 0.8, 0.14 * k, 'highpass', 0.02);
+        tone(t + 0.04, 'sawtooth', 1900 * v, 420, 0.16, 0.05 * k, 0.03); tone(t + 0.12, 'square', 2400 * v, 2400 * v, 0.03, 0.03 * k); },
+      svClang(t, k) { k = k == null ? 1 : k; const f = 520 * vary(); [[1, 0.9, 0.2], [2.76, 0.6, 0.11], [5.4, 0.35, 0.06], [8.9, 0.2, 0.03]].forEach(([r, d, v]) => tone(t, r < 2 ? 'triangle' : 'sine', f * r, f * r * 0.985, d * (0.6 + 0.4 * k), v * k));
+        hiss(t, 0.12, 5200, 0.9, 0.34 * k, 'bandpass', 0.001, 1800); tone(t, 'sine', 95, 38, 0.32, 0.5 * k);
+        [0.03, 0.07, 0.12].forEach((w, i) => tone(t + w, 'square', 3200 - i * 700, 3000 - i * 700, 0.02, 0.035 * k)); },
+      svHit(t, k) { k = k == null ? 1 : k; tone(t, 'sine', 72, 26, 0.6, 0.8 * k); hiss(t, 0.45, 2400, 0.6, 0.5 * k, 'lowpass', 0.002, 150); tone(t, 'square', 320, 70, 0.14, 0.16 * k);
+        for (let i = 0; i < 5; i++) hiss(t + 0.02 + i * 0.03, 0.04, 2200 + i * 600, 2, 0.16 * k, 'bandpass', 0.001); },
+      svLeap(t) { hiss(t, 0.9, 260, 0.8, 0.36, 'bandpass', 0.55, 2600); hiss(t + 0.3, 0.6, 3000, 0.7, 0.12, 'highpass', 0.3);
+        tone(t, 'sawtooth', 55, 118, 0.95, 0.12, 0.7); tone(t, 'sawtooth', 56.5, 121, 0.95, 0.1, 0.7); },
+      svRoar(t, k) { k = k == null ? 1 : k; const f = c.createBiquadFilter(), g = c.createGain(), gate = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+        f.type = 'bandpass'; f.Q.value = 2.6; f.frequency.setValueAtTime(320, t); f.frequency.exponentialRampToValueAtTime(1300, t + 0.6); f.frequency.exponentialRampToValueAtTime(330, t + 2.0);
+        lfo.type = 'square'; lfo.frequency.setValueAtTime(24, t); lfo.frequency.linearRampToValueAtTime(15, t + 2); lg.gain.value = 0.45; gate.gain.value = 0.55; lfo.connect(lg).connect(gate.gain);
+        env(g, t, 0.2, 0.42 * k, 1.9); f.connect(gate).connect(g).connect(out);
+        for (const [a2, b2] of [[73.4, 49], [74.6, 49.8], [110, 73.4]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a2, t); o.frequency.exponentialRampToValueAtTime(b2, t + 2.1); o.connect(f); o.start(t); o.stop(t + 2.3); }
+        lfo.start(t); lfo.stop(t + 2.3); tone(t, 'sine', 49, 31, 2.0, 0.42 * k, 0.15); hiss(t, 1.6, 1000, 0.6, 0.18 * k, 'lowpass', 0.25, 220); },
+      svWake(t) { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(140, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.9); env(g, t, 0.8, 0.22, 0.5); f.connect(g).connect(out);
+        for (const [a2, b2] of [[36.7, 146.8], [37.2, 148.5]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a2, t); o.frequency.exponentialRampToValueAtTime(b2, t + 0.9); o.connect(f); o.start(t); o.stop(t + 1.4); }
+        chord(t + 0.85, [293.7, 349.2, 440, 554.4], 'triangle', 1.1, 0.07, 0.05); hiss(t + 0.85, 0.5, 6000, 1, 0.08, 'highpass'); tone(t + 0.85, 'sine', 73, 36, 0.8, 0.5); },
+      svDie(t) { const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(140, t + 2.8); env(g, t, 0.1, 0.36, 2.8); f.connect(g).connect(out);
+        for (const [a2, b2] of [[110, 24], [111.5, 24.5], [165, 36]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(a2, t); o.frequency.exponentialRampToValueAtTime(b2, t + 3); o.connect(f); o.start(t); o.stop(t + 3.1); }
+        // the glitch as he shuts down: blips stepping down and spreading out
+        let w = 0.15, gap = 0.05; for (let i = 0; i < 16; i++) { tone(t + w, 'square', 1800 * Math.pow(0.9, i), 1700 * Math.pow(0.9, i), 0.03, 0.05); w += gap; gap *= 1.16; }
+        tone(t + 2.6, 'sine', 64, 28, 0.9, 0.55); hiss(t + 2.6, 0.6, 900, 0.6, 0.3, 'lowpass', 0.002, 120); },
+      svCharge(t, ms = 2000) { const len = Math.min(2.6, ms / 1000); tone(t, 'sawtooth', 55, 110, len, 0.12, len * 0.85); tone(t, 'sawtooth', 55.8, 111.6, len, 0.1, len * 0.85); hiss(t, len, 300, 0.8, 0.16, 'bandpass', len * 0.8, 3000);
+        let w = 0.05, gap = 0.28; while (w < len - 0.05) { tone(t + w, 'square', 880, 880, 0.035, 0.03 + 0.05 * w / len); w += gap; gap = Math.max(0.06, gap * 0.8); } },
+      svGrind(t) { const v = vary(); hiss(t, 0.1, 2700 * v, 3, 0.55, 'bandpass', 0.004); hiss(t, 0.08, 6500 * v, 1, 0.12, 'highpass', 0.002); tone(t, 'triangle', 980 * v, 940 * v, 0.07, 0.07); },
+      svSpin(t, len = 1) { for (let i = 0, w = 0; w < len; i++) { hiss(t + w, 0.08, 900 + 500 * Math.sin(i), 1.4, 0.2 * (1 - 0.6 * w / len), 'bandpass', 0.03); w += 0.1 + 0.03 * i / 8; } },
+      svCatch(t) { tone(t, 'triangle', 780 * vary(), 770, 0.35, 0.12); tone(t, 'sine', 2150, 2100, 0.2, 0.05); hiss(t, 0.05, 5200, 1, 0.2, 'bandpass', 0.001); tone(t, 'sine', 120, 60, 0.18, 0.35); tone(t + 0.06, 'square', 1760, 1760, 0.04, 0.03); },
+      svPanel(t) { tone(t, 'sawtooth', 110, 220, 0.4, 0.06, 0.3); tone(t, 'sine', 880, 1320, 0.35, 0.04, 0.25); hiss(t, 0.4, 1500, 1.2, 0.06, 'bandpass', 0.3, 3800); },
+      svZap(t) { const v = vary(); tone(t, 'square', 1500 * v, 300, 0.12, 0.13); hiss(t, 0.16, 3500, 0.9, 0.45, 'bandpass', 0.005, 900); tone(t, 'sine', 190, 90, 0.12, 0.2); },
+      svPortal(t) { hiss(t, 0.5, 4500, 1.5, 0.12, 'bandpass', 0.25, 1200); tone(t, 'sine', 330, 660, 0.45, 0.06, 0.3); tone(t, 'sine', 334, 668, 0.45, 0.05, 0.3); tone(t + 0.2, 'triangle', 1320, 1320, 0.25, 0.03); },
       levSurface(t) { hiss(t, 0.7, 250, 0.7, 0.3, 'lowpass', 0.25, 1400); tone(t, 'sine', 90, 60, 0.6, 0.15, 0.2); },
       key(t, k = 0) { const f = 520 * Math.pow(2, Math.min(24, k) / 12); tone(t, 'triangle', f, f, 0.05, 0.08); },
       count(t, go) { tone(t, 'square', go ? 1320 : 880, go ? 1320 : 880, go ? 0.35 : 0.12, 0.14); if (go) tone(t, 'sine', 110, 55, 0.4, 0.4); },
@@ -923,7 +958,7 @@ window.SuperAudio = (() => {
   }
   const CUES = { compiler: cxScore };
 
-  const GAP = { hatch: 60, tubeDrop: 50, tubeSlam: 50, wallHit: 40, ally: 90, whoosh: 120, hit: 28, typo: 40, packetHit: 60, block: 60, stackPush: 40, stackCrash: 70, shatter: 80 };
+  const GAP = { svPanel: 120, svZap: 60, svGrind: 75, svHit: 50, svClang: 50, svPortal: 150, hatch: 60, tubeDrop: 50, tubeSlam: 50, wallHit: 40, ally: 90, whoosh: 120, hit: 28, typo: 40, packetHit: 60, block: 60, stackPush: 40, stackCrash: 70, shatter: 80 };
   const lastAt = {};
   function play(name, arg) {
     if (!on) return;

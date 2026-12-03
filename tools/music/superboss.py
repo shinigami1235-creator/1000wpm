@@ -7,6 +7,8 @@ like a streamed main event (each loop: the groove, the theme, a breakdown that b
     Kernel Hydra      140 bpm, E Phrygian dominant (E F G# A B C D): a snake of a theme, three heads
                       biting in the riff (E E F E). Half time with rolling hats, then four on the floor,
                       then everything.
+    Sovereign Protocol 148 bpm, D harmonic minor: a knight's fanfare over a marching bass, landing on the
+                      raised seventh before each return home. Drive, drive, then blast.
     The Compiler      132 bpm, F# minor: a sequencer theme in 3+3+2 over a constant 16th arp, like
                       code scrolling. Four on the floor, then a broken beat, then blast.
     Packet Leviathan  174 bpm drum and bass, C minor: a long, slow theme that circles over a rolling
@@ -93,6 +95,29 @@ LV = dict(
     C=['i', 'i', 'v', 'v', 'VI', 'VI', 'V', 'V'],
 )
 
+# ---------------------------------------------------------------- Sovereign Protocol (2 Dec 2026)
+# 148 bpm, D harmonic minor: a knight's anthem. The theme climbs like a fanfare and lands on the raised
+# seventh (C#) before every return to D, so it always sounds like a crown being claimed. The bass marches.
+# semitones from D: E 2, F 3, G 5, A 7, Bb 8, C 10, C# 11, D' 12
+SV_THEME = [
+    (0, 12, 1.5), (1.5, 15, 0.5), (2, 19, 1), (3, 17, 1),                              # i    D F A G
+    (4, 20, 2), (6, 19, 1), (7, 15, 1),                                                # VI   Bb A F
+    (8, 17, 1.5), (9.5, 19, 0.5), (10, 22, 1), (11, 20, 1),                            # VII  G A C Bb
+    (12, 19, 3), (15, 23, 1),                                                          # V    A C#
+    (16, 24, 1.5), (17.5, 23, 0.5), (18, 20, 1), (19, 19, 1),                          # i    D' C# Bb A
+    (20, 20, 2), (22, 17, 1), (23, 15, 1),                                             # VI   Bb G F
+    (24, 17, 1), (25, 19, 1), (26, 20, 1), (27, 22, 1),                                # iv   G A Bb C
+    (28, 23, 2), (30, 24, 2),                                                          # V    C# D'
+]
+SV = dict(
+    theme=Theme(62, 148, {'theme': SV_THEME, 'head': [n for n in SV_THEME if n[0] < 16]},
+                [(0, 0, 1), (1, 0, 0.5), (1.5, 0, 0.5), (2, 12, 1), (3, 10, 0.5), (3.5, 7, 0.5)],
+                {}, kick_tune=50.0, name='Sovereign Protocol'),
+    A=['i', 'VI', 'VII', 'V', 'i', 'VI', 'iv', 'V'],
+    B=['i', 'i', 'VI', 'V'],
+    C=['i', 'i', 'VI', 'VI', 'iv', 'iv', 'V', 'V'],
+)
+
 # ---------------------------------------------------------------- the suspense arc
 # Gid, 29 Nov 2026: "The music from the superboss doesn't feel suspenseful enough." Each loop now runs a
 # threat arc: a heartbeat kick under a held low drone and a clock that ticks, a low ostinato with a
@@ -103,12 +128,14 @@ LV = dict(
 HY['D'] = ['I', 'bII', 'I', 'bIIm', 'I', 'bII', 'bV', 'bII']        # E F E Fm E F Bb F over an E pedal
 CO['D'] = ['i', 'bII', 'i', 'bv0', 'i', 'bII', 'VI', 'bV']          # F#m G F#m Cdim F#m G D C: Locrian colour
 LV['D'] = ['i', 'bII', 'i', 'bV', 'i', 'bII', 'iv', 'V']            # Cm Db Cm Gb Cm Db Fm G
+SV['D'] = ['i', 'bII', 'i', 'V', 'i', 'bII', 'bV', 'V']             # Dm Eb Dm A Dm Eb Ab A: the flat second against the crown's C#
 OST = {   # the ostinato, semitones from the tonic an octave down; the second is the tightened, tritone one
     'hydra': ([0, 1, 4, 1], [0, 1, 4, 1, 0, 1, 6, 1]),
     'compiler': ([0, 12, 1, 12, 0, 12, 6, 12], [0, 12, 1, 13, 0, 12, 6, 18]),
     'leviathan': ([0, 0, 1, 0, 7, 6], [0, 1, 0, 6, 0, 1, 7, 6]),
+    'sovereign': ([0, 7, 0, 11, 0, 7, 0, 8], [0, 1, 7, 11, 0, 1, 6, 11]),
 }
-GROOVE = {'hydra': ('trap', 'drive', 'blast'), 'compiler': ('drive', 'break', 'blast'), 'leviathan': ('dnb', 'dnb', 'dnb')}
+GROOVE = {'hydra': ('trap', 'drive', 'blast'), 'compiler': ('drive', 'break', 'blast'), 'leviathan': ('dnb', 'dnb', 'dnb'), 'sovereign': ('drive', 'drive', 'blast')}
 
 def arc(boss, p):
     D = BOSSES[boss][0]
@@ -157,12 +184,13 @@ def arc(boss, p):
 def hydra(p): return arc('hydra', p)
 def compiler(p): return arc('compiler', p)
 def leviathan(p): return arc('leviathan', p)
+def sovereign(p): return arc('sovereign', p)
 
-BOSSES = {'hydra': (HY, hydra), 'compiler': (CO, compiler), 'leviathan': (LV, leviathan)}
+BOSSES = {'hydra': (HY, hydra), 'compiler': (CO, compiler), 'leviathan': (LV, leviathan), 'sovereign': (SV, sovereign)}
 
 def build(boss, p, seed=None):
     D, fn = BOSSES[boss]
-    E.seed(seed or ({'hydra': 100, 'compiler': 200, 'leviathan': 300}[boss] + p))
+    E.seed(seed or ({'hydra': 100, 'compiler': 200, 'leviathan': 300, 'sovereign': 400}[boss] + p))
     secs = fn(p); bars = sum(s['bars'] for s in secs)
     T = D['theme']
     S = E.Song(T.bpm, bars)

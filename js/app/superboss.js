@@ -42,6 +42,7 @@
           <div class="sb-buffs" data-a="buffs"></div>
         </div>
         <div class="sb-type" data-a="type">
+          <div class="sb-clash" data-a="clash" hidden><span class="sb-clash-a">Art</span><div class="sb-clash-bar"><i data-a="clashfill"></i><b data-a="clashmark"></b></div><span class="sb-clash-b" data-a="clashboss"></span><div class="sb-clash-t"><i data-a="clasht"></i></div></div>
           <div class="sb-attacks" data-a="attacks"></div>
           <div class="sb-finish" data-a="finish" hidden></div>
           <div class="sb-line" data-a="line"></div>
@@ -236,6 +237,9 @@
       if (!s.line && next.dataset.h !== nh) { next.innerHTML = nh; next.dataset.h = nh; }
       // labels pinned to the boss in 3D
       const pinned = s.targets.filter(x => ['head', 'weak', 'decoy', 'packet'].includes(x.kind));
+      // the one line: a lit word marked pin goes beside its thing in the arena too (Gid, 3 Dec 2026: Sovereign Protocol's
+      // Crown, the word shown beside the sword); at 0 it is the word Art is on
+      if (s.line && s.line.tags) s.line.tags.forEach((g, i) => { if (g && g.first && g.pin) pinned.push({ id: g.id, kind: 'packet', word: lineBase[i] || '', left: Math.max(0, g.ms - g.el), total: g.ms, at: i }); });
       const keep = new Set(pinned.map(x => x.id));
       for (const [id, l] of labels) if (!keep.has(id)) { l.el.remove(); labels.delete(id); }
       for (const x of pinned) {
@@ -251,7 +255,7 @@
           labels.set(x.id, l);
         }
         l.x = x;
-        const on = s.cur === x.id;
+        const on = s.cur === x.id || x.at === 0;
         // in the one line a head's label shows its name and HP; its words are in the line
         const h = s.line && x.kind === 'head' ? '' : letters(x.word, typed, on);
         const w = l.el.querySelector('b');
@@ -304,6 +308,18 @@
         const e = chips.get(x.id);
         if (e && x.total) e.querySelector('.sb-tbar > i').style.width = (100 * left(x) / x.total).toFixed(1) + '%';
       }
+      // Sovereign Protocol's Clash (2 Dec 2026): the push over the word line, Art's side on the left, the boss's on the right
+      const cl = s.b && s.b.clash, cbox = a('clash');
+      if (cbox) {
+        cbox.hidden = !cl;
+        if (cl) {
+          const k = Math.max(0, Math.min(1, (cl.pos + 1) / 2));
+          a('clashfill').style.width = (k * 100).toFixed(1) + '%'; a('clashmark').style.left = (k * 100).toFixed(1) + '%';
+          a('clasht').style.width = (cl.live ? 100 * cl.left / cl.total : 100).toFixed(1) + '%';
+          cbox.classList.toggle('live', !!cl.live); cbox.classList.toggle('winning', cl.pos > 0);
+          if (a('clashboss').textContent !== B.name) a('clashboss').textContent = B.name;
+        }
+      }
       if (s.finish) { const b = root.querySelector('[data-a="ftbar"]'); if (b) b.style.width = (100 * left(s.finish) / s.finish.total).toFixed(1) + '%'; }
       if (B.id === 'compiler') {
         const r = view.screenRect(), box = a('code'), H = root.clientHeight || 1;
@@ -319,7 +335,10 @@
 
     // ---------- events: ticker, popups, alerts, banners ----------
     function event(n, d) {
-      if (wfx && n === 'windup' && FX_MOVE[d.kind]) wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
+      // a boss move brings its word effect: named on the windup itself (Sovereign Protocol's Sliced and Knocked out, only his),
+      // or the old table for the first three bosses
+      if (wfx && n === 'windup' && d && d.fx) wfx.burst(d.fx, d.fxN || 2, lineBase, { cut: d.cut });
+      else if (wfx && n === 'windup' && FX_MOVE[d.kind] && boss !== 'sovereign') wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
       view.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
@@ -498,7 +517,18 @@
   }
 
   // ---------- sound for both views ----------
-  function Sound() {
+  // quiet(): the boss model wants no shots for now (Sovereign Protocol's Clash, 3 Dec 2026: Gid heard shooting sounds with
+  // no shots on screen); the keys grind the blades instead
+  // Terminal mode has no model (its model() is null): there the Clash's own state says it, from the snapshot
+  function quietOf(arena) {
+    try {
+      const m = arena.scene.model();
+      if (m) return !!(m.quiet && m.quiet());
+      const s = arena.snap, c = s && s.b && s.b.clash;
+      return !!(c && c.live);
+    } catch (e) { return false; }
+  }
+  function Sound(quiet = () => false) {
     const A = window.SuperAudio;
     const cs = window.Combat && Combat.Audio ? Combat.Audio.create({ ctx: () => A.combat().ac, out: () => A.combat().bus, on: () => A.on }) : null;
     const c = (n, x) => { if (cs) cs.play(n, x); };
@@ -506,6 +536,7 @@
     function event(n, d, snap) {
       switch (n) {
         case 'hit':
+          if (d.src !== 'spell' && d.src !== 'clash' && quiet()) { A.play('svGrind'); break; }
           if (d.src === 'spell') { const sp = Combat.spell(d.spell), sk = 'strike' in d ? d.strike : sp && sp.strike; if (sk) c(sk, d.amount); }
           else if (d.src === 'sever') A.play('sever');
           else if (d.src === 'weak') A.play('weak');
@@ -659,7 +690,7 @@
     const arena = Arena(q('arena'), { mode: 'stream', boss: B.id, inset: () => inset });
     const side = Side(q('side'), { mode: 'stream' });
     const sro = new ResizeObserver(measure); sro.observe(stage);
-    const sound = Sound();
+    const sound = Sound(() => quietOf(arena));
     let fight, host, bc = SuperStream.broadcast(), raf = 0, last = 0, keys = null, recorded = false, camStream = null, micStream = null, botT = 0;
     // the fight's clock stops while the Esc menu is open (js/app/game-guard.js)
     let holdAt = 0, held = 0;
@@ -682,6 +713,28 @@
         fallback: id => { if (sc.fx) sc.fx(id, r); } });
       return Promise.resolve(C.play(r.spell.id, ctx)).catch(() => null).then(x => { if (selHeld) arena.scene.pause(true); return x; });
     }
+    // Sovereign Protocol's phase cutscenes (2 Dec 2026): the fight's clock holds, keys do nothing and the HUD steps away (the
+    // finisher's letterbox) for as long as the model's cutscene runs; the phase banner comes up once it ends
+    let txOn = false, txT = 0;
+    function phaseTx(d) {
+      const m = arena.scene.model && arena.scene.model(), len = m && m.txLen ? m.txLen(d.n) : 0;
+      if (!len) return;
+      txOn = true; if (!holdAt) holdAt = performance.now();
+      const el = q('arena').querySelector('.sb-arena'); if (el) el.classList.add('fin-on', 'tx-on');
+      clearTimeout(txT);
+      // the fight waits for the scene's own clock, not only the wall clock: on a slow machine the cutscene runs behind
+      // real time, and the fight must not start attacking while he's still transforming (capped at 3x its length)
+      const t0 = performance.now();
+      const done = () => {
+        const info = m.info && m.info();
+        if (info && info.tx && performance.now() - t0 < len * 3000) { txT = setTimeout(done, 150); return; }
+        txOn = false;
+        if (el) el.classList.remove('fin-on', 'tx-on');
+        if (holdAt && !selHeld && !(GameGuard.paused && GameGuard.paused())) { held += performance.now() - holdAt; holdAt = 0; }
+        arena.banner(`Phase ${d.n}`, B.phases[d.n - 1], 'phase', 2600);
+      };
+      txT = setTimeout(done, len * 1000);
+    }
     const offs = [];
 
     function newFight() {
@@ -698,6 +751,7 @@
       offs.push(fight.on('*', (n, d) => {
         arena.event(n, d);
         sound.event(n, d);
+        if (n === 'phase' && B.id === 'sovereign') phaseTx(d);
         if (n === 'support') { /* counted in the result */ }
         if (n === 'cast' && window.WPM) WPM.track('spell_cast', { spell: d.spell, mode: 'superboss' });
         if (n === 'win' || n === 'lose') end(d);
@@ -761,7 +815,7 @@
     // typing
     keys = TT.captureKeys(q('arena'), {
       label: 'Type the words to fight the boss. Press Enter to start.',
-      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } fight.char(ch); },
+      onChar: ch => { SuperAudio.unlock(); if (fight.status === 'won') { arena.skip(); return; } if (txOn) return; fight.char(ch); },
       onBack: whole => fight.back(whole),
       onKey: k => { if (k === 'Enter') { if (fight.status === 'ready') begin(); else if (fight.status === 'won') arena.skip(); else fight.char(' '); } },
     });
@@ -883,7 +937,7 @@
       bot: (wpm = 165) => {
         clearInterval(botT);
         if (!wpm) return;
-        const b = SuperBot.create({ state: () => fight.state(), char: c => fight.char(c), back: w => fight.back(w), now: () => performance.now() }, { wpm, acc: 0.985, react: 240 });
+        const b = SuperBot.create({ state: () => fight.state(), char: c => { if (!txOn) fight.char(c); }, back: w => fight.back(w), now: () => performance.now() }, { wpm, acc: 0.985, react: 240 });
         // it picks a special a second and a half after the cards come up
         let selT = 0;
         botT = setInterval(() => {
@@ -941,7 +995,7 @@
     const q = k => el.querySelector(`[data-k="${k}"]`);
     const arena = Arena(q('arena'), { mode: 'watch', boss: B.id });
     const side = Side(q('side'), { mode: 'watch', onSay: v => watch.say(WPM.profile().name, v) });
-    const sound = Sound();
+    const sound = Sound(() => quietOf(arena));
     let snap = null, mode = 'wait', synced = false, nextT = 0, busy = false;
     const items = SuperData.ITEMS;
     function itemBtn(it) { return `<button type="button" class="sb-item ${it.kind}" data-i="${it.id}" title="${esc(it.text)}"><span class="sb-ig">${esc(ITEM_GLYPH[it.id])}</span><span class="sb-it"><b>${esc(it.name)}</b><small>${esc(it.text)}</small></span><span class="sb-ip">${UI.coin()}${SuperData.price(it.id)}</span></button>`; }
