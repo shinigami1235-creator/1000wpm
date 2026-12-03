@@ -26,8 +26,8 @@
           const B = v2.copy(mate.p).addScaledVector(back.subVectors(mate.p, core).normalize(), bs * 3).addScaledVector(D.up, bs * 0.5).addScaledVector(D.side, bs * 0.9);
           o.pos.lerpVectors(A, B, w).addScaledVector(D.dir, Math.sin(Math.PI * w) * R * 0.45).addScaledVector(D.up, Math.sin(Math.PI * w) * H * 0.25);
           o.look.lerpVectors(v1.lerpVectors(you.p, core, 0.3), v2.lerpVectors(mate.p, core, 0.3), w); o.fov = 42 + 10 * Math.sin(Math.PI * w); } },
-        { at: 3.8, len: 2.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.25 + u * 1.5, 0, H * 0.32, o.pos); o.look.copy(core); o.fov = 50 + u * 4; } },
-        { at: 6.4, len: 1.6, cut: 1, pose: (u, t, o) => { D.two(pairMid, 1.1 - u * 0.08, o, 0.8); } },
+        { at: 3.8, len: 3.0, cut: 1, pose: (u, t, o) => { D.at(R * 1.25 + u * 1.5, 0, H * 0.32, o.pos); o.look.copy(core); o.fov = 50 + u * 4; } },
+        { at: 6.8, len: 1.2, cut: 1, pose: (u, t, o) => { D.two(pairMid, 1.1 - u * 0.06, o, 0.8); } },
       ]);
       let burst = false;
       function update(t) {
