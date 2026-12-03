@@ -38,6 +38,21 @@ These change the model without bending or stretching it, so a new body gets them
 
 **Eye colour** waits for the separate heads. The male body's texture gives the whole face about 50 px, so an eye is 2 or 3 px and a tint there would smear across the lids. A head generated on its own, with its own 1024 px texture, has eyes big enough to mask, Eye glow (cyber implants) comes with the same heads.
 
+### Where operators show outside the Operator page (4 Dec 2026)
+
+All of these use `OpStage` (js/app/op-stage.js): one renderer per stage, lite bodies, a transparent canvas, drawing only while visible, a still frame on Low graphics or reduced motion.
+
+| Place | File | What shows |
+|---|---|---|
+| Result screens | js/app/game-guard.js (`opHtml`, `operator`) | Your operator beside the stats: your win pose after a win, kneeling after a loss. Hidden under 900 px wide and in Terminal mode |
+| Win poses | operator3d.js `CELEBRATIONS` | Victory (free), Cheer (1,500 coins), Hands on hips (2,000), picked on the Operator page, preset field `celebrate` |
+| Pre-fight line-up | js/app/lineup.js | World Boss and Outbreaks: up to 4 operators with their bots, the camera pushes into yours (2.5 s). Clash and Showdown: a 2 s face-off. Skipped on Low graphics, reduced motion, Data Saver, Terminal, or if models aren't loaded |
+| Team-up cut-in | js/app/combat/cine/team/cutin.js | Both faces (`Avatar.thumb`) slide in with the move's name for 0.85 s before the two-bot cutscene |
+| My Room | js/room/tier-view.js, tier-items.js (`op` per tier) | The owner's operator on each tier picture's floor, idling or typing; click opens #/lab |
+| Profiles | profile.js, players.js, player-card.js | The operator beside name, rank and the Challenge button |
+| Leaderboard | leaderboard.js | Top three on a podium in their win poses |
+| Typemaster | js/app/typemaster.js (`Typemaster.PRESET`, `Typemaster.show(place, lines)`) | Art as a hologram panel, once each on the ops map, Academy lesson 1 and the World Boss training cover |
+
 ### Gear (bought in the shop, worn on bones)
 
 Each piece is a solid mesh parented to one bone, so it needs no rigging. Its origin sits on that bone's joint.
