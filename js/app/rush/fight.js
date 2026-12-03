@@ -47,7 +47,7 @@ window.RushFight = (() => {
     const boss = { hp: o.startHp ? Math.max(1, Math.min(max, Math.round(o.startHp))) : max, max, shield: null, shieldDone: false, stunUntil: 0, stunLong: false, panicUntil: 0, enraged: false, heat: 0, action: null, attackAt: 0, cycle: 0 };
     const player = { hp: D.PLAYER_HP, max: D.PLAYER_HP };
     let mech = [], stack = [], weak = null, weakAt = 0, boost = null, boostDone = false, queue = [], frost = 0;
-    const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, blocks: 0, hurts: 0, casts: 0, dmg: 0, reacts: [], moves: 0, movesDone: 0, boosts: 0, sigs: 0, sigsDone: 0, sigHits: 0 };
+    const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, blocks: 0, hurts: 0, casts: 0, spells: [], dmg: 0, reacts: [], moves: 0, movesDone: 0, boosts: 0, sigs: 0, sigsDone: 0, sigHits: 0 };
     // phases and the signature move
     const SG = D.SIG[B.id] || D.SIG.jackpot;
     const sigHit = Math.min(14, D.SIG_HIT + 2 * (plan.mark - 1));
@@ -621,7 +621,7 @@ window.RushFight = (() => {
     // a spell from the combat engine: damage scaled to this boss, with the effects
     function cast(r, t = now()) {
       if (!r || r.fizzled || phase !== 'fight') return null;
-      stats.casts++;
+      stats.casts++; stats.spells.push(r.spell.id);   // by name in the recap
       const scale = ref / D.SPELL_REF;
       const cap = ref * (r.spell.rarity >= 4 ? D.SPELL_CAP_ULT : D.SPELL_CAP);
       const raw = r.total * scale;
@@ -660,7 +660,7 @@ window.RushFight = (() => {
         wpm: Math.round(stats.letters / 5 / (secs / 60)),
         acc: stats.keys ? Math.round(1000 * stats.good / stats.keys) / 10 : 100,
         react: reacts.length ? Math.round(reacts.reduce((a, b) => a + b, 0) / reacts.length) : 0,
-        combo: fightBest, dmg: Math.round(stats.dmg), casts: stats.casts, blocks: stats.blocks, hurts: stats.hurts,
+        combo: fightBest, dmg: Math.round(stats.dmg), casts: stats.casts, spells: stats.spells.slice(), blocks: stats.blocks, hurts: stats.hurts,
         missed: stats.missed, words: stats.words, letters: stats.letters, keys: stats.keys, good: stats.good,
         moves: stats.moves, movesDone: stats.movesDone, boosts: stats.boosts, max, sizedSecs: K.T,
         sigs: stats.sigs, sigsDone: stats.sigsDone, sigHits: stats.sigHits, stage,
@@ -702,6 +702,8 @@ window.RushFight = (() => {
 
     return {
       start, tick, chips, stack: () => stack.slice(), key, submit, fire, cast, state, summary, shift, bigSoon, team, grow,
+      // a team-up's hit once its cutscene has played (js/app/combat/teamup.js): yours, through the boss's guard
+      teamUp: (amount, t = now(), who = '') => (phase === 'fight' && amount > 0 ? hitBoss(amount, t, { kind: 'teamup', pierce: true, who }) : 0),
       marks: () => [...marks].map(([abs, fake]) => ({ i: abs - stackBase, fake })).filter(x => x.i >= 0),
       get phase() { return phase; }, plan,
       debug: {

@@ -18,10 +18,12 @@ window.RushAudio = (() => {
   const ctx = () => (A() ? A().out().ac : null);
   const on = () => (A() ? A().on : false);
 
+  // the typing options' Music slider (WPMAudio.out in js/core.js): the boss tracks and the sting between bosses
+  const mOut = ac => (window.WPMAudio && WPMAudio.out ? WPMAudio.out(ac, 'music') : ac.destination);
   function out() {
     const ac = ctx();
     if (!ac) return null;
-    if (!bus || bus.context !== ac) { bus = ac.createGain(); bus.gain.value = MUSIC_VOL; bus.connect(ac.destination); }
+    if (!bus || bus.context !== ac) { bus = ac.createGain(); bus.gain.value = MUSIC_VOL; bus.connect(mOut(ac)); }
     return bus;
   }
   function load(name) {
@@ -86,7 +88,7 @@ window.RushAudio = (() => {
       const ac = ctx();
       const src = ac.createBufferSource(); src.buffer = buf;
       const g = ac.createGain(); g.gain.value = 0.85;
-      src.connect(g).connect(ac.destination);
+      src.connect(g).connect(mOut(ac));
       src.start(ac.currentTime + 0.25);
       // the sting is 8 s long; fade it out by 3.5 s so it ends before the breather does
       g.gain.setValueAtTime(0.85, ac.currentTime + 2.6);
@@ -247,10 +249,11 @@ window.RushAudio = (() => {
   function titan(name, arg) {
     if (!on() || !A()) return;
     try {
-      const { ac, bus } = A().out();
+      const { ac, bus, voice } = A().out();
       tk ||= tkit(ac);
       if (!tk[name]) return;
-      const g = ac.createGain(); g.gain.value = (TLEVEL[name] || 0.7) * (/Charge$|Build$/.test(name) ? CHARGE_K : 1); g.connect(bus);
+      // a titan's roar is a voice (the Voices slider); the rest are effects
+      const g = ac.createGain(); g.gain.value = (TLEVEL[name] || 0.7) * (/Charge$|Build$/.test(name) ? CHARGE_K : 1); g.connect(voice && window.WPMAudio && WPMAudio.kind(name) === 'voice' ? voice : bus);
       const t = ac.currentTime + 0.005;
       if (/Charge$|Build$/.test(name)) { stopCharge(true); charging = tk[name](g, t, arg); return; }
       if (!/^(titanRoar|materialize|assemble|rise|compile|charge|armourOff|overload|footstep|ratchet|coins|reelStop|reelSpin|flicker)$/.test(name)) stopCharge();

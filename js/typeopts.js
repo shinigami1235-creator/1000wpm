@@ -28,8 +28,10 @@ window.TypeOpts = (() => {
     { id: 'fx', name: 'Word effects' },
     { id: 'typing', name: 'Typing' },
     { id: 'look', name: 'Look' },
+    { id: 'graphics', name: 'Graphics' },
     { id: 'sound', name: 'Sound and flashing' },
   ];
+  const VOLS = Array.from({ length: 11 }, (_, i) => [String(i * 10), String(i * 10)]);   // 0 to 100 in 10s
   const OPTS = [
     { id: 'rule', group: 'rule', name: 'Combo rule', def: 'forgiving',
       values: [['forgiving', 'Forgiving'], ['strict', 'Strict'], ['perfect', 'Perfect']],
@@ -68,6 +70,15 @@ window.TypeOpts = (() => {
     // Gid, 3 Dec 2026: Terminal mode stayed green on a black theme. Theme follows the site colours; the rest pick one
     { id: 'termColor', group: 'look', name: 'Terminal colour', def: 'theme', values: [['theme', 'Theme'], ['green', 'Green'], ['lime', 'Lime'], ['cyan', 'Cyan'], ['blue', 'Blue'], ['amber', 'Amber'], ['white', 'White'], ['purple', 'Purple']],
       line: 'The text and line colour of Terminal mode. Theme uses the colour of your site theme.' },
+    // Gid, 4 Dec 2026: pin the 3D quality instead of letting it adapt. AdaptiveQuality (js/room/aq.js) reads gfx() below
+    { id: 'gfx', group: 'graphics', name: 'Graphics', def: 'auto', values: [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']],
+      line: 'Auto drops the resolution and the extras when frames run slow and brings them back when they don\'t. Low, Medium and High stay where you put them. Low suits a laptop with no graphics card.' },
+    // the site's sound switch (TT.soundOn, the speaker button in the menu), and a volume for each kind of sound (Gid, 4 Dec 2026)
+    { id: 'sound', group: 'sound', name: 'Sound', def: 'on', values: [['on', 'On'], ['off', 'Off']],
+      line: 'Every sound on the site. The speaker button in the menu does the same.' },
+    { id: 'volMusic', group: 'sound', name: 'Music', def: '100', range: true, values: VOLS, line: 'The fight music and the 100-combo cutscenes.' },
+    { id: 'volFx', group: 'sound', name: 'Effects', def: '100', range: true, values: VOLS, line: 'Shots, hits, spells, blocks, alerts and key clicks.' },
+    { id: 'volVoice', group: 'sound', name: 'Voices', def: '100', range: true, values: VOLS, line: 'Boss roars and the crowd.' },
     { id: 'clicks', group: 'sound', name: 'Key sounds', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'The click of your keyboard on every key.' },
     { id: 'errSound', group: 'sound', name: 'Sound on a wrong key', def: 'off', values: [['on', 'On'], ['off', 'Off']] },
@@ -129,6 +140,7 @@ window.TypeOpts = (() => {
   const valid = (id, v) => { const o = OPTS.find(x => x.id === id); return !o || o.values.some(x => x[0] === v); };
   function get(id) {
     if (id === 'calm') return calmSaved() ? 'on' : 'off';
+    if (id === 'sound') return !window.TT || TT.soundOn() ? 'on' : 'off';
     const v = S[id];
     return v !== undefined && valid(id, v) ? v : DEF[id];
   }
@@ -142,6 +154,11 @@ window.TypeOpts = (() => {
       try { b = JSON.parse(localStorage.getItem(CALM_KEY) || '{}') || {}; } catch (e) {}
       b.reduceFlash = v === 'on';
       try { localStorage.setItem(CALM_KEY, JSON.stringify(b)); } catch (e) {}
+    } else if (id === 'sound') {
+      // the same switch as the speaker button: TT keeps it, and every engine follows the event
+      if (!window.TT || (v !== 'on' && v !== 'off')) return;
+      TT.setSound(v === 'on');
+      dispatchEvent(new CustomEvent('wpm-sound', { detail: { on: v === 'on' } }));
     } else { if (!valid(id, v)) return; S[id] = v; save(); }
     apply(); emit(id, v);
   }
@@ -231,7 +248,12 @@ window.TypeOpts = (() => {
     else { root.style.removeProperty('--term-acc'); root.style.removeProperty('--term-acc-rgb'); }
     root.toggleAttribute('data-term-acc', !!tc);
     root.toggleAttribute('data-to-calm', calm());
+    if (window.WPMAudio && WPMAudio.mix) WPMAudio.mix({ music: get('volMusic'), fx: get('volFx'), voice: get('volVoice') });
+    if (window.AdaptiveQuality && AdaptiveQuality.repin) AdaptiveQuality.repin();
   }
+  // the Graphics setting as AdaptiveQuality takes it: null for Auto, else the resolution scale and detail it holds
+  const GFX = { low: { level: 'low', scale: 0.6, detail: 0.4 }, medium: { level: 'medium', scale: 0.8, detail: 0.65 }, high: { level: 'high', scale: 1, detail: 1 } };
+  const gfx = () => GFX[get('gfx')] || null;
   const calm = () => calmSaved() || osCalm();
 
   // a new wrong letter in a word line or a typing box
@@ -256,7 +278,7 @@ window.TypeOpts = (() => {
       o.type = 'square'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.09);
       f.type = 'lowpass'; f.frequency.value = 900;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
-      o.connect(f).connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.12);
+      o.connect(f).connect(g).connect(WPMAudio.out(ac, 'fx')); o.start(t); o.stop(t + 0.12);
     } catch (e) { /* no audio */ }
   }
 
@@ -271,7 +293,7 @@ window.TypeOpts = (() => {
       ac ||= (window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)());
       if (ac.state === 'suspended') ac.resume();
       const t = ac.currentTime, v = FX_VOICE[id] || 'chirp', out = ac.createGain();
-      out.gain.value = 0.55; out.connect(ac.destination);
+      out.gain.value = 0.55; out.connect(WPMAudio.out(ac, 'fx'));
       const env = (g, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
       const noise = () => {
         if (!noiseBuf || noiseBuf.sampleRate !== ac.sampleRate) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -329,7 +351,7 @@ window.TypeOpts = (() => {
     get, set, all: () => Object.fromEntries(OPTS.map(o => [o.id, get(o.id)])),
     rule, clean, scoreLine, lists, setList, themes, pick, stream,
     fx, fxOn, setFx, fxRate, fxInfo: id => FX.find(f => f.id === id),
-    calm, typo, apply, fxSound,
+    calm, typo, apply, fxSound, gfx, GFX,
     noBack: () => get('backspace') === 'off',
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
     reset() { S = {}; save(); set('calm', 'on'); apply(); emit('reset'); },

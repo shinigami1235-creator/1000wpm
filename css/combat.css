@@ -490,3 +490,39 @@ html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 @keyframes spx-soon-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 @keyframes spx-soon-bar { to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .spx-soon { animation: none; } }
+
+/* ---------- team-ups (js/app/combat/teamup.js; Gid, 4 Dec 2026) ----------
+   A helper calls one: a small card under the boss's bar names the helper and the move and shows how far each of you
+   got. The move's word lights orange in your line. */
+.fw.t-team { --kc: #ff8a3d; font-weight: 600; }
+.fw.done.was-team i.ok { color: #ffb27d; }
+.tu-card { position: absolute; top: 98px; left: 50%; z-index: 30; width: 260px; transform: translate(-50%, -8px); opacity: 0;
+  padding: 9px 12px 10px; border-radius: 8px; background: rgba(6, 10, 14, .86); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent), inset 3px 0 0 var(--tc);
+  font: 500 12px/1.3 var(--f-body, system-ui); color: var(--ink-2, #b9c6cf); pointer-events: none; transition: opacity .2s, transform .2s; }
+.tu-card.in { opacity: 1; transform: translate(-50%, 0); }
+.tu-card.go, .tu-card.off { opacity: 0; transform: translate(-50%, -6px); transition-delay: .9s; }
+.tu-card.go { transition-delay: 0s; }
+.tu-card p { margin: 0; }
+.tu-who { color: var(--hc); font-weight: 600; }
+.tu-move { margin-top: 2px !important; font: 700 19px/1.1 var(--f-head, system-ui); letter-spacing: .03em; color: var(--tc); text-transform: uppercase; }
+.tu-how { margin-top: 3px !important; color: var(--ink-3, #8796a1); }
+.tu-card.off .tu-how { color: #ff8a8a; }
+.tu-bars { display: grid; gap: 4px; margin-top: 8px; }
+.tu-bar { position: relative; display: block; height: 14px; border-radius: 3px; background: rgba(255,255,255,.06); overflow: hidden; }
+.tu-bar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: color-mix(in srgb, var(--tc) 55%, transparent); transition: transform .12s linear; }
+.tu-bar.mate i { background: color-mix(in srgb, var(--hc) 50%, transparent); }
+.tu-bar.ok i { background: var(--tc); }
+.tu-bar.mate.ok i { background: var(--hc); }
+.tu-bar em { position: relative; padding-left: 6px; font: 600 10px/14px var(--f-label, system-ui); letter-spacing: .05em; font-style: normal; color: #e9f2f6; text-transform: uppercase; }
+.tu-time { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; border-radius: 0 0 8px 8px; }
+.tu-time i { display: block; height: 100%; background: var(--tc); transform-origin: left; }
+.tu-card.both { box-shadow: inset 0 0 0 1px var(--tc), inset 3px 0 0 var(--tc), 0 0 0 1px color-mix(in srgb, var(--tc) 40%, transparent); }
+@media (prefers-reduced-motion: reduce) { .tu-card { transition: opacity .2s; transform: translate(-50%, 0); } }
+
+/* the fight recap's specials line on the World Boss and Boss Rush result screens (Gid, 4 Dec 2026) */
+.wb-res-sp { margin: 0; font: 400 var(--t-s)/1.4 var(--f-head); color: var(--ink); }
+.wb-res-sp span { margin-right: 10px; font: 400 var(--t-xs)/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.tu-bar.ok em { color: #071015; }
+.rush .tu-card, .ob-rushpage .tu-card { top: auto; bottom: 48px; left: auto; right: 16px; transform: translateY(8px); }
+.rush .tu-card.in, .ob-rushpage .tu-card.in { transform: none; }
+.rush .tu-card.go, .rush .tu-card.off { transform: translateY(-6px); }

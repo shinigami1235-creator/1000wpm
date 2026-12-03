@@ -100,6 +100,8 @@ window.SuperScene = (() => {
       dispose: () => { gone = true; if (impl) impl.dispose(); },
       cameraAt: () => impl && impl.cameraAt(),
       cineCtx: () => impl && impl.cineCtx(),   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
+      teamCtx: name => impl && impl.teamCtx(name),   // a team-up's cutscene: cineCtx plus the helper (js/app/combat/teamup.js)
+      mates: () => (impl ? impl.mates() : []),       // the helpers' bots in the fight now: [{ name, color }]
     };
     window.__sbLast = ctl;   // test hook: the newest arena, the lobby preview included
     return ctl;
@@ -1272,8 +1274,21 @@ window.SuperScene = (() => {
         audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,
       };
     }
+    // a team-up (js/app/combat/teamup.js): the 100 cutscene's hold, plus the helper who called it; the other helpers sit it out
+    function mateList() { return bots && bots.mates ? bots.mates() : []; }
+    function teamCtx(name) {
+      const c = cineCtx(), ms = mateList(), m = ms.find(x => x.name === name) || ms[0];
+      if (m) c.partner = { name: m.name, color: m.color, group: m.f.group, bot: m.f, pos: out => out.copy(m.f.group.position), place: () => {} };
+      c.others = ms.filter(x => x !== m).map(x => x.f.group).filter(Boolean);
+      // what was in flight when the fight froze (the helpers' moves, sights and strands, shots) is put away
+      // and the arena's bots, items and auras leave the stage (the cutscene shows its two bots itself) until it ends
+      c.quiet = () => { try { if (bots && bots.raid) bots.raid.clear(); if (fx && fx.clear) fx.clear(); if (bots && bots.offStage) bots.offStage(true); } catch (e) {} };
+      const end0 = c.end;
+      c.end = () => { if (bots && bots.offStage) bots.offStage(false); end0(); };
+      return c;
+    }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
-    return { setInfo: () => (aset ? aset.info() : null), cineCtx, cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, resultShot: () => { if (!fin || !fin.spot) return false; if (cam.cut('finResult', fin.spot)) fin.camOn = true; return true; }, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
+    return { setInfo: () => (aset ? aset.info() : null), cineCtx, teamCtx, mates: () => mateList().map(m => ({ name: m.name, color: m.color })), cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, resultShot: () => { if (!fin || !fin.spot) return false; if (cam.cut('finResult', fin.spot)) fin.camOn = true; return true; }, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
   }
 
   return { mount };

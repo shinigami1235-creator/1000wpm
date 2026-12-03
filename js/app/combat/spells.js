@@ -114,8 +114,17 @@ window.Combat = window.Combat || {};
     return h.map(x => ({ at: x.at, power: x.power }));
   }
 
+  // the specials a fight cast, by name, for the result screens' recap (Gid, 4 Dec 2026): ids in cast order ->
+  // 'Data Spike x2, Cryo Lock', most cast first; '' for none
+  function castLine(ids) {
+    const n = new Map();
+    for (const id of ids || []) { const s = byId.get(id); const w = s ? s.word : String(id).replace(/-/g, ' '); n.set(w, (n.get(w) || 0) + 1); }
+    return [...n].sort((a, b) => b[1] - a[1]).map(([w, k]) => w.replace(/\b\w/g, c => c.toUpperCase()) + (k > 1 ? ` x${k}` : '')).join(', ');
+  }
+
   Object.assign(Combat, {
     RARITY,
+    castLine,
     SPELLS: () => [...byId.values()],
     spell: id => byId.get(id) || null,
     spellByWord: w => byWord.get(w) || null,

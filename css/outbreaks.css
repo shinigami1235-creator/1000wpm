@@ -143,3 +143,9 @@
 /* ---------- the profile ---------- */
 .prof .obd { margin-top: 4px; }
 .prof-ob-sum { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+/* a helper's quick-chat line over its handle (raid-help.js, Gid 4 Dec 2026): the handle's tag, brighter, edged in its colour */
+.ob-mate3d.ob-say { color: #fff; font-weight: 700; background: rgba(3,12,11,.86); border-left: 2px solid var(--c, #9fd8ff); }
+.ob-mate3d.ob-say[hidden] { display: none; }
+.ob-say-in { animation: ob-say-in 160ms ease-out; }
+@keyframes ob-say-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ob-say-in { animation: none; } }

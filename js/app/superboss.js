@@ -439,18 +439,21 @@
       const box = a('result');
       if (!r) { box.hidden = true; return; }
       const top = r.top.length ? r.top.map((x, i) => `<li><span>${i + 1}</span><b>${esc(x.name)}${x.you ? ' <em>you</em>' : ''}</b><span>${fmt(x.coins)} coins</span></li>`).join('') : '<li class="none">No support this fight</li>';
-      const spells = r.casts ? `${r.casts}` : '0';
+      // the fight recap (Gid, 4 Dec 2026): damage, best combo, words and accuracy, blocks made and missed, dodges, specials by name
+      const sp = window.Combat && Combat.castLine ? Combat.castLine(r.spells) : '';
+      const miss = [`${r.fails || 0} missed`, r.dodges ? `${r.dodges} dodged` : ''].filter(Boolean).join(', ');
       box.innerHTML = `
         <div class="sb-card ${r.won ? 'won' : 'lost'}">
           <div class="sb-card-h"><span class="label">// ${r.won ? 'BOSS DOWN' : 'FIGHT LOST'}</span><h2>${r.won ? `${esc(r.bossName)} is down` : `Art lost to ${esc(r.bossName)}`}</h2><p>${esc(r.dialName)} difficulty, phase ${r.phase} of 3</p></div>
           <dl class="sb-stats">
-            <div><dt>Time</dt><dd>${clock(r.ms)}</dd></div>
-            <div><dt>wpm</dt><dd>${r.wpm}</dd></div>
-            <div><dt>Accuracy</dt><dd>${r.acc}%</dd></div>
+            <div><dt>Time</dt><dd>${clock(r.ms)}<small>${r.wpm} wpm</small></dd></div>
+            <div><dt>Damage</dt><dd>${fmt(Math.round(r.dmg))}</dd></div>
             <div><dt>Best combo</dt><dd>${r.bestCombo}</dd></div>
-            <div><dt>Spells cast</dt><dd>${spells}</dd></div>
+            <div><dt>Words</dt><dd>${fmt(r.words)}<small>${r.acc}% accuracy</small></dd></div>
+            <div><dt>Blocks</dt><dd>${r.blocks}<small>${miss}</small></dd></div>
             <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} coins</small></dd></div>
           </dl>
+          <p class="sb-specials"><span>Specials</span>${sp ? esc(sp) : 'None cast'}</p>
           ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc, Combat.myHitBreak ? Combat.myHitBreak() : false))}</p>` : ''}
           <div class="sb-top3"><h3>Top supporters</h3><ol>${top}</ol></div>
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>

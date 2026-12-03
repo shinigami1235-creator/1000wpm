@@ -25,7 +25,7 @@
 // Every typeable thing is a target: { id, kind, word, due }. Kinds, in the order a shared
 // first letter is matched: finish, block, packet, decoy, weak, crowd, fix, spell, head, stack.
 window.SuperFight = (() => {
-  const PRIO = { finish: 0, block: 1, packet: 2, decoy: 3, weak: 3, crowd: 4, fix: 5, spell: 6, head: 7, stack: 8 };
+  const PRIO = { finish: 0, block: 1, packet: 2, decoy: 3, weak: 3, crowd: 4, team: 4, fix: 5, spell: 6, head: 7, stack: 8 };
   const OK = /^[a-z]+$/;
   const BAD = new Set(['anal']);
   const STAGGER_MS = 1500;
@@ -72,7 +72,7 @@ window.SuperFight = (() => {
     const chaos = { fogUntil: 0, speedUntil: 0, lastEnd: -1e9, perPhase: [0, 0, 0, 0], live: '' };
     const hypeGoal = R.hypeGoal || 300, hypeK = R.hypeItemK || 3;
     let hype = 0, finish = null, usedPhrases = [], stagger = null;
-    const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, casts: 0, spells: [], blocks: 0, fails: 0, dmg: 0, taken: 0, support: [], chaos: 0, hits: 0, crits: 0 };
+    const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, casts: 0, spells: [], blocks: 0, fails: 0, dodges: 0, dmg: 0, taken: 0, support: [], chaos: 0, hits: 0, crits: 0 };
 
     const t = () => now();
     const fightMs = () => Math.max(0, (endAt || t()) - t0);
@@ -157,8 +157,8 @@ window.SuperFight = (() => {
       return of.spells.map(id => { const sp = Combat.spell(id); return { id: 'spell:' + id, kind: 'spell', word: sp.word, spell: id, due: of.until, total: of.until - of.at, born: of.at }; });
     }
     // the one line: what goes in it, in order
-    const LINE_KINDS = new Set(['block', 'packet', 'weak', 'fix', 'crowd']);
-    const LABEL = { block: 'BLOCK', packet: 'SEND BACK', weak: 'WEAK POINT', fix: 'FIX', crowd: 'CROWD SPELL' };
+    const LINE_KINDS = new Set(['block', 'packet', 'weak', 'fix', 'crowd', 'team']);
+    const LABEL = { block: 'BLOCK', packet: 'SEND BACK', weak: 'WEAK POINT', fix: 'FIX', crowd: 'CROWD SPELL', team: 'TEAM UP' };
     const lineList = () => [...targets.filter(x => LINE_KINDS.has(x.kind)).map(x => ({ ...x, n: x.word.split(' ').length, label: LABEL[x.kind] })),
       ...earned.map(e => ({ ...e, n: e.word.split(' ').length, label: e.word.toUpperCase() }))].map(x => (x.tag ? { ...x, label: x.tag } : x));
     function typeables() {
@@ -236,6 +236,7 @@ window.SuperFight = (() => {
             IL.done(it.id);
             if (it.ok) { stats.good++; return fireLit(it, text, wasClean); }
             if (it.kind === 'spell') earned = earned.filter(e => e.id !== it.id);
+            if (it.kind === 'team') { drop(it.id); emit('teamMiss', { id: it.id }); }
           }
         }
       }
@@ -260,6 +261,7 @@ window.SuperFight = (() => {
           if (mod.blocked) mod.blocked(tg);
           return;
         }
+        case 'team': { drop(tg.id); emit('teamTyped', { id: tg.id }); return; }
         case 'decoy': {
           drop(tg.id); if (tg.pair) drop(tg.pair);
           me.miss('decoy');
@@ -283,6 +285,7 @@ window.SuperFight = (() => {
       shiftStack();
       if (x.kind === 'block') { me.word({ letters: 0, clean: wasClean }); drop(x.id); stats.blocks++; emit('block', { id: x.id, attack: x.attack, owner: x.owner }); if (mod.blocked) mod.blocked(x); return; }
       if (x.kind === 'crowd') return castCrowd(x);
+      if (x.kind === 'team') { drop(x.id); emit('teamTyped', { id: x.id }); return; }
       return mod.typed && mod.typed(x, text, wasClean);
     }
     // damage for a typed word from the combat layer: tier, accuracy, speed and spell buffs
@@ -307,6 +310,7 @@ window.SuperFight = (() => {
       amount = Math.max(1, Math.round(amount));
       hp = Math.max(0, hp - amount);
       stats.dmg += amount; stats.hits++;
+      if (info.src === 'dodge') stats.dodges++;   // a DODGE word typed (the recap)
       if (info.crit) stats.crits++;
       emit('hit', { amount, ...info, hp, frac: hp / maxHp });
       checkPhase();
@@ -548,6 +552,7 @@ window.SuperFight = (() => {
         drop(x.id);
         if (x.kind === 'block') { emit('blockFail', { id: x.id, attack: x.attack, owner: x.owner }); hurtArt(x.dmg || 12, x.attack || 'attack'); }
         else if (x.kind === 'crowd') emit('crowdGone', {});
+        else if (x.kind === 'team') emit('teamMiss', { id: x.id });
         else if (mod.expire) mod.expire(x);
         if (status !== 'fight') return;
       }
@@ -602,7 +607,7 @@ window.SuperFight = (() => {
       return {
         boss: B.id, bossName: B.name, dial: T.id, dialName: T.name, won: status === 'won', ms: Math.round(fightMs()), phase,
         wpm: wpmNow(), acc: stats.keys ? Math.round(1000 * stats.good / stats.keys) / 10 : 0, keys: stats.keys, correct: stats.good,
-        bestCombo: me.state().best, words: stats.words, casts: stats.casts, spells: [...stats.spells], dmg: stats.dmg, taken: stats.taken, blocks: stats.blocks,
+        bestCombo: me.state().best, words: stats.words, casts: stats.casts, spells: [...stats.spells], dmg: stats.dmg, taken: stats.taken, blocks: stats.blocks, fails: stats.fails, dodges: stats.dodges,
         support: sup2.length, supportCoins: sup2.reduce((a, s) => a + s.price, 0), chaos: stats.chaos, top, hpLeft: hp,
       };
     }
@@ -626,6 +631,10 @@ window.SuperFight = (() => {
 
     return {
       start, tick, char, back, support, state, result, on: bus.on, off: bus.off, team, grow,
+      // a team-up (js/app/combat/teamup.js): its lit word, putting it out, and its hit once the cutscene has played
+      teamCall: (word, ms, extra) => (status === 'fight' ? addTarget('team', word, ms, extra) : null),
+      teamDrop: id => drop(id),
+      teamHit: (amount, info) => deal(amount, { src: 'team', crit: true, ...info }),
       pickCast: r => { if (r && (status === 'fight' || status === 'finish')) runCast(r.spell, r.hits, r.effect, false, r); },
       get status() { return status; }, boss: B, tune: T, me,
       debug: {

@@ -137,7 +137,7 @@ window.ArenaAudio = (() => {
         const comp = own.createDynamicsCompressor();
         comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.18;
         const master = own.createGain(); master.gain.value = 0.9;
-        comp.connect(master).connect(own.destination);
+        comp.connect(master).connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(own, 'fx') : own.destination);
         bus = own.createGain(); bus.connect(comp);
       }
       if (own.state === 'suspended') own.resume().catch(() => {});
