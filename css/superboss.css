@@ -541,3 +541,14 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 .sb-clash-t > i { display: block; height: 100%; background: rgba(255,255,255,.7); }
 .sb-clash:not(.live) .sb-clash-bar { opacity: .55; }
 .sb-clash.winning .sb-clash-a { text-shadow: 0 0 1cqh #3ee6ff; }
+
+/* the fight recap's specials on the results card (Gid, 4 Dec 2026) */
+.sb-specials { margin: 0; font: 400 2.1cqh/1.35 var(--f-head); color: var(--ink); }
+.sb-specials span { margin-right: 1.2cqh; font: 400 1.7cqh/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+
+/* a helper's quick-chat line over its name in an Outbreak (raid-help.js, Gid 4 Dec 2026): the name tag's look, brighter */
+.sb-ally.sb-say { color: var(--ink-hi); background: rgba(3, 7, 9, .82); border-left-color: var(--c); font-weight: 700; }
+.sb-ally.sb-say[hidden] { display: none; }
+.sb-say-in { animation: sb-say-in 160ms ease-out; }
+@keyframes sb-say-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sb-say-in { animation: none; } }

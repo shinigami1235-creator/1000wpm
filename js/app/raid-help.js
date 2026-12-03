@@ -40,6 +40,8 @@
 //   H.event(name, data)    windup { kind, ms }, block, blockFail, cancel, hit { src, tier }, tier { tier }, opening, stagger,
 //                          finish, win, lose, go
 //   H.force(move, x)       tests: 'swipe' | 'brace' | 'volley' | 'relay' | 'launch'; x { i, dodge } for a swipe
+//   H.line(key)            the quick-chat line a helper is saying now ('' for none), for the scene to show over its bot;
+//                          H.say(key, kind) makes one say a line now (tests)
 //   H.keepClear(camera, rects, w, h, dt)   after the camera moves: helpers off the HUD's rects (host pixels)
 //   H.info()  H.clear()  H.dispose()
 window.RaidHelp = (() => {
@@ -71,6 +73,27 @@ window.RaidHelp = (() => {
     return Math.max(3.2, rnd(T.every[0], T.every[1]) / k);
   }
   const GROUP_GAP = 9, BIG = 1500;
+  // quick chat (Gid, 4 Dec 2026): a short line over a helper's bot at a moment, plain gamer chat. Each helper takes the
+  // lines from its own place in each list and types in its own way (see style), so two helpers rarely say the same thing.
+  // A line shows for SAY_LEN s, and a helper says at most one every SAY_GAP s
+  const SAY_LEN = 1.5, SAY_GAP = 4.5;
+  const LINES = {
+    shield: ['Shield up', 'Shields up', 'Bracing', 'Got you', 'Holding', 'Block it'],
+    block: ['Blocked', 'Nice block', 'Saved', 'Clean block'],
+    ouch: ['Ow', 'Ouch', 'Took one', 'Oof', "I'm hit", 'That hurt'],
+    dodge: ['Missed me', 'Too slow', 'Nope', 'Close one'],
+    nice: ['Nice', 'Big hit', 'Huge', 'Clean', 'Nice one', 'Lets go'],
+    go: ['Go!', 'Send it', 'Light it up', 'Go go', 'Do it'],
+    low: ['Finish it', "It's low", 'Almost there', 'One more push', 'Burn it down'],
+    back: ['Back up', "I'm good", 'Back in', 'Still here'],
+  };
+  // how a helper types: as written, all lowercase with no punctuation, or with a ! on the end
+  function styled(line, st) {
+    if (st === 1) return line.toLowerCase().replace(/[!.']/g, '');
+    if (st === 2 && !/[!?]$/.test(line)) return line + '!';
+    return line;
+  }
+  const hashOf = k => { let h = 0; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
   // slots in your bot's frame: across (+ is its right), back (- is toward the boss), up. Helpers sit level with your bot
   // or ahead of it and higher, never between it and the camera, so they read smaller than it and it stays the star.
   // The squad fills them from the middle out
@@ -170,11 +193,32 @@ window.RaidHelp = (() => {
       if (members.some(m => m.key === key)) return;
       const used = new Set(members.map(x => x.post));
       let post = 0; while (used.has(post) && post < POSTS.length - 1) post++;
-      const m = { key, f, col: col || '#8fd4ff', p: f.group.position.clone(), v: new V(), st: 'post', at: t, until: 0, knockAt: -9, slot: null, mark: null, post, off: new V(), scr: null };
+      const h = hashOf(key);
+      const m = { key, f, col: col || '#8fd4ff', p: f.group.position.clone(), v: new V(), st: 'post', at: t, until: 0, knockAt: -9, slot: null, mark: null, post, off: new V(), scr: null,
+        voice: h % 7, style: (h >> 3) % 3, said: 0, saidAt: -99, line: '', lineUntil: 0 };
       members.push(m);
       return m;
     }
     function drop(key) { const i = members.findIndex(m => m.key === key); if (i < 0) return; const m = members[i]; if (m.mark) m.mark.off(); members.splice(i, 1); if (move && move.who) move.who = move.who.filter(x => x !== m); }
+
+    // ---------- quick chat ----------
+    let lowSaid = false, lastSay = -99;
+    function say(m, kind) {
+      const L = LINES[kind];
+      if (!m || !L || done || t - m.saidAt < SAY_GAP) return false;
+      const line = L[(m.voice + m.said) % L.length];
+      m.said++; m.saidAt = t; lastSay = t;
+      m.line = styled(line, m.style); m.lineUntil = t + SAY_LEN;
+      said[kind] = (said[kind] || 0) + 1;
+      return true;
+    }
+    // up to n of these helpers (the ones that spoke least recently first) say a line of this kind
+    function sayN(list, kind, n = 1) {
+      let k = 0;
+      for (const m of list.filter(x => t - x.saidAt >= SAY_GAP).sort((a, b) => a.saidAt - b.saidAt)) { if (k >= n) break; if (say(m, kind)) k++; }
+      return k;
+    }
+    const said = {};
 
     // ---------- the swipe: the boss turns on one helper ----------
     function pickTarget() {
@@ -206,8 +250,9 @@ window.RaidHelp = (() => {
       const from = o.from(P.kind, P.owner, new V()), spot = body(m, new V());
       const hitIt = at => {
         if (m.mark) { m.mark.off(); m.mark = null; }
-        if (P.dodge || !members.includes(m)) { o.burst(at, 10, RED, { speed: 6, g: 4, life: 0.4, size: 0.22 }); return; }
+        if (P.dodge || !members.includes(m)) { o.burst(at, 10, RED, { speed: 6, g: 4, life: 0.4, size: 0.22 }); if (P.dodge && Math.random() < 0.6) say(m, 'dodge'); return; }
         knock(m, from, 1);
+        say(m, 'ouch');
         o.burst(at, 22, RED, { speed: 10, g: 6, life: 0.5, size: 0.26 });
         o.burst(at, 8, '#ffffff', { speed: 12, g: 4, life: 0.25, size: 0.18 });
         if (o.sfx) o.sfx('helperHit');
@@ -326,19 +371,26 @@ window.RaidHelp = (() => {
 
     // ---------- events from the fight ----------
     function event(name, d = {}) {
-      if (name === 'countdown' || name === 'go') { endMove(); groupAt = t + 6; nextSwipe = t + 5; done = false; }
+      if (name === 'countdown' || name === 'go') { endMove(); groupAt = t + 6; nextSwipe = t + 5; done = false; lowSaid = false; }
       if (name === 'stagger' || name === 'finish' || name === 'win' || name === 'lose') {
         done = true; endMove();
+        for (const m of members) m.lineUntil = 0;
         for (const m of members) { if (m.mark) { m.mark.off(); m.mark = null; } m.plan = null; if (m.st === 'tell') m.st = 'post'; }
         return;
       }
       if (done) return;
+      // the quick chat: your block, your big hit, your special, the boss getting low, a revive
+      if (name === 'block' && !(move && move.kind === 'brace') && Math.random() < 0.5) sayN(members, 'block');
+      if (name === 'hit' && d.src !== 'spell' && d.src !== 'sever' && (d.crit || (d.tier || 0) >= 3) && t - lastSay > 2.5 && Math.random() < 0.6) sayN(members.filter(m => m.st === 'post' || m.st === 'form'), 'nice');
+      if (name === 'cast' && !d.crowd) sayN(members, 'go');
+      if (name === 'low' || (name === 'hit' && d.frac != null && d.frac < 0.15)) { if (!lowSaid) { lowSaid = true; sayN(members, 'low', 2); } }
+      if (name === 'revive') sayN(d.who ? members.filter(m => m.key === d.who) : members, 'back');
       if (name === 'windup' && d.ms >= BIG && d.kind !== 'mend' && canGroup(1)) brace(d.ms);
       if (name === 'block' || name === 'blockFail' || name === 'cancel') {
         const bracing = move && move.kind === 'brace' ? move : null;
         if (bracing) {
           if (name === 'block') for (const m of bracing.who) { m.f.block(); body(m, v1); o.burst(v1, 10, '#9fe8ff', { speed: 5, g: 1, life: 0.4, size: 0.22 }); }
-          if (name === 'blockFail') for (const m of bracing.who) { if (Math.random() < 0.6) knock(m, o.from(d.attack || 'slam', d.owner, v3).clone(), 0.8); else { m.f.move('leap', { len: 0.5 }); m.v.y += 5; } }
+          if (name === 'blockFail') for (const m of bracing.who) { if (Math.random() < 0.6) { knock(m, o.from(d.attack || 'slam', d.owner, v3).clone(), 0.8); if (Math.random() < 0.5) say(m, 'ouch'); } else { m.f.move('leap', { len: 0.5 }); m.v.y += 5; } }
           endMove();
           groupAt = t;   // a blocked face-off answers at once
         }
@@ -378,7 +430,7 @@ window.RaidHelp = (() => {
         else if (mv.kind === 'brace') {
           const left = mv.land - t;
           if (left < 1.0 && !mv.tied) { mv.tied = true; for (const m of mv.who) strand(out => body(m, out), out => o.art(out), m.col, 0.09, Math.max(0.6, left + 0.5), 0.8); }
-          if (left < 0.45 && !mv.shields) { mv.shields = true; for (const m of mv.who) m.f.block(); }
+          if (left < 0.45 && !mv.shields) { mv.shields = true; for (const m of mv.who) m.f.block(); sayN(mv.who, 'shield', 2); }
           if (left < -1.2) endMove();
         } else if (mv.kind === 'volley') {
           // the launch: the helper under your bot throws it up just before the counter goes in
@@ -403,7 +455,7 @@ window.RaidHelp = (() => {
         const e = t - m.at;
         if (m.st === 'dodge' && e >= 0.7) m.st = 'post';
         if (m.st === 'struck' && e >= 0.6) m.st = 'post';
-        if (m.st === 'knock' && e >= 1.4) { m.st = 'post'; m.f.rise(); }
+        if (m.st === 'knock' && e >= 1.4) { m.st = 'post'; m.f.rise(); if (Math.random() < 0.4) say(m, 'back'); }
         // where it wants to be: its formation slot, or its own post
         let w = 3.2;
         if (m.st === 'form' && m.slot && move && move.who.includes(m)) {
@@ -494,11 +546,14 @@ window.RaidHelp = (() => {
     }
     function info() {
       return { boss: bossOf(), n, live, threatIn: +Math.min(99, threatIn).toFixed(1), groupIn: +(groupAt - t).toFixed(1), hud: [hudHits, hudFrames], art: artScr, move: move ? move.kind : null, nextSwipe: +(nextSwipe - t).toFixed(1), swipes, moves: { ...moves },
-        members: members.map(m => ({ key: m.key, st: m.st, p: m.p.toArray().map(x => +x.toFixed(1)), scr: m.scr })) };
+        said: { ...said }, members: members.map(m => ({ key: m.key, st: m.st, p: m.p.toArray().map(x => +x.toFixed(1)), scr: m.scr, line: line(m.key) })) };
     }
-    function clear() { endMove(); timers.length = 0; for (const m of members) { if (m.mark) m.mark.off(); m.plan = null; m.st = 'post'; } strands.forEach(s => { s.m.visible = false; }); rings.forEach(r => { r.m.visible = false; }); }
+    function clear() { endMove(); timers.length = 0; for (const m of members) { if (m.mark) m.mark.off(); m.plan = null; m.st = 'post'; m.lineUntil = 0; } strands.forEach(s => { s.m.visible = false; }); rings.forEach(r => { r.m.visible = false; }); }
     function dispose() { clear(); members.length = 0; strands.forEach(s => scene.remove(s.m)); rings.forEach(r => scene.remove(r.m)); keep.forEach(x => x.dispose && x.dispose()); }
-    const api = { add, drop, keepClear, spheres, has: key => members.some(m => m.key === key), free: key => { const m = members.find(x => x.key === key); return !m || m.st === 'post'; }, update, event, force, info, clear, dispose, members: () => members };
+    // the line a helper is saying now, for the scene's label over its bot
+    function line(key) { const m = members.find(x => x.key === key); return m && t < m.lineUntil && !done ? m.line : ''; }
+    const api = { add, drop, keepClear, spheres, has: key => members.some(m => m.key === key), free: key => { const m = members.find(x => x.key === key); return !m || m.st === 'post'; }, update, event, force, info, clear, dispose, members: () => members,
+      line, say: (key, kind) => { const m = members.find(x => x.key === key); if (m) m.saidAt = -99; return say(m, kind); } };
     RaidHelp.last = api;
     return api;
   }

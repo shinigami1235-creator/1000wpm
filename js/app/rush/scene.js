@@ -1045,7 +1045,7 @@ window.RushScene = (() => {
         } catch (e) { console.warn('outbreak mate', e); }
       });
     }
-    function mateDrop(m) { if (RH) RH.drop(m.name); scene.remove(m.f.group); m.f.dispose(); m.el.remove(); mateList.splice(mateList.indexOf(m), 1); }
+    function mateDrop(m) { if (RH) RH.drop(m.name); scene.remove(m.f.group); m.f.dispose(); m.el.remove(); if (m.say) m.say.remove(); mateList.splice(mateList.indexOf(m), 1); }
     function mateShot(name, tier = 1) {
       const m = mateList.find(x => x.name === name && !x.out);
       if (!m || !fig || dying >= 0 || (RH && !RH.free(name))) return false;
@@ -1092,6 +1092,18 @@ window.RushScene = (() => {
         const x = (mw.x * 0.5 + 0.5) * host.clientWidth, y = (-mw.y * 0.5 + 0.5) * host.clientHeight;
         const off = mw.z > 1 || x < 30 || x > host.clientWidth - 30 || y < 40 || y > host.clientHeight - 20 || (director && director.shot() !== 'game');
         m.el.style.opacity = off ? 0 : ''; if (!off) m.el.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
+        // its quick-chat line (RaidHelp.line, Gid 4 Dec 2026) over the handle, in the same tag, never over the HUD
+        const txt = RH && !m.out ? RH.line(m.name) : '';
+        if (!txt) { if (m.say) m.say.hidden = true; }
+        else {
+          if (!m.say) { m.say = document.createElement('span'); m.say.className = 'ob-mate3d ob-say'; m.say.style.setProperty('--c', m.f.colour || '#9fd8ff'); mateLayer.append(m.say); }
+          if (m.say.textContent !== txt) { m.say.textContent = txt; m.say.classList.remove('ob-say-in'); void m.say.offsetWidth; m.say.classList.add('ob-say-in'); }
+          m.say.hidden = false;
+          const sy = y - (m.el.offsetHeight || 15) - 3, sw = (m.say.offsetWidth || 60) / 2, sh = m.say.offsetHeight || 16;
+          const hud = rhRects.some(r => x + sw > r.x0 && x - sw < r.x1 && sy > r.y0 && sy - sh < r.y1);
+          const soff = off || hud || sy - sh < 4 || x - sw < 0 || x + sw > host.clientWidth;
+          m.say.style.opacity = soff ? 0 : ''; if (!soff) m.say.style.transform = `translate(${x.toFixed(0)}px, ${sy.toFixed(0)}px) translate(-50%, -100%)`;
+        }
       }
     }
 
@@ -1462,7 +1474,7 @@ window.RushScene = (() => {
     }
     function fire(h) {
       if (!fig || dying >= 0) { if (opts.onImpact) opts.onImpact(h, null, null); return; }
-      if (RH) RH.event('hit', { src: h.kind, tier: h.tier || 1 });
+      if (RH) RH.event('hit', { src: h.kind, tier: h.tier || 1, crit: !!h.crit && h.kind !== 'weak' });
       const from = bot ? bot.muzzle(v2) : v2.copy(YOU).add(v1.set(rnd(-0.3, 0.3), 0.2, 0));
       const land = at => {
         react('flinch', h.amount / 10);
@@ -1701,7 +1713,7 @@ window.RushScene = (() => {
       setBoss,
       entrance: () => enterMs,
       cutaway: () => !!(director && director.shot() !== 'game'),
-      setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
+      setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); if (RH && f > 0 && f < 0.15) RH.event('low'); },
       setInfo: () => (fig && fig.P.set && fig.P.set.info ? fig.P.set.info() : null),   // tests: the set's falling pieces
       mates, mateShot, mateInfo: () => mateList.map(m => ({ name: m.name, slot: m.slot, out: !!m.out, p: m.p.toArray().map(x => +x.toFixed(2)) })),
       windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); if (RH) RH.event('windup', { kind: atk || 'slam', ms }); },
@@ -1731,7 +1743,7 @@ window.RushScene = (() => {
       speakerOff: order => { if (fig && fig.P.cones && fig.P.cones[order - 1]) fig.P.cones[order - 1].userData.on = false; },
       moveEnd: () => { moveOn = false; if (fig && fig.P.T && fig.P.T.reelsEnd) fig.P.T.reelsEnd(); pool.forEach(p => { if (p.kind === 'gift') drop(p.id); }); },
       hit,
-      cast: (id, c = {}) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.cast(id, { caster, target, hits: c.hits, effect: c.effect }); spellCam(id, c.hits, false); } },
+      cast: (id, c = {}) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.cast(id, { caster, target, hits: c.hits, effect: c.effect }); spellCam(id, c.hits, false); if (RH) RH.event('cast'); } },
       fizzle: (id, how) => { if (fx && fig && dying < 0) { if (bot) bot.spell(); fx.fizzle(id, { caster, target, how }); spellCam(id, null, true); } },
       aura: (name, on) => { if (fx) fx.aura(name, on, { caster, target }); },
       fxEvent: k => { if (fx) fx.event(k, { caster }); },

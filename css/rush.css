@@ -237,3 +237,7 @@
 /* the Jackpot's prize pop-ups: a red and gold ticket */
 .rush .rp.rp-jackpot { background: linear-gradient(#2a0712, #170409); box-shadow: 0 0 0 1px #ffc23d, 0 10px 30px rgba(0,0,0,.6); }
 .rush .rp-jackpot .rp-bar { background: linear-gradient(90deg, #c4123c, #ff3f7a, #c4123c); color: #fff6d8; letter-spacing: .08em; }
+
+/* the fight recap over the breather and the lost screen (Gid, 4 Dec 2026), then this run's totals */
+.ro-recap { gap: 6px 22px; }
+.ro-run { margin: 4px 0 -8px; font: 400 var(--t-xs)/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }

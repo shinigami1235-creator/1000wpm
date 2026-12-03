@@ -72,7 +72,7 @@ window.SuperFight = (() => {
     const chaos = { fogUntil: 0, speedUntil: 0, lastEnd: -1e9, perPhase: [0, 0, 0, 0], live: '' };
     const hypeGoal = R.hypeGoal || 300, hypeK = R.hypeItemK || 3;
     let hype = 0, finish = null, usedPhrases = [], stagger = null;
-    const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, casts: 0, spells: [], blocks: 0, fails: 0, dmg: 0, taken: 0, support: [], chaos: 0, hits: 0, crits: 0 };
+    const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, casts: 0, spells: [], blocks: 0, fails: 0, dodges: 0, dmg: 0, taken: 0, support: [], chaos: 0, hits: 0, crits: 0 };
 
     const t = () => now();
     const fightMs = () => Math.max(0, (endAt || t()) - t0);
@@ -307,6 +307,7 @@ window.SuperFight = (() => {
       amount = Math.max(1, Math.round(amount));
       hp = Math.max(0, hp - amount);
       stats.dmg += amount; stats.hits++;
+      if (info.src === 'dodge') stats.dodges++;   // a DODGE word typed (the recap)
       if (info.crit) stats.crits++;
       emit('hit', { amount, ...info, hp, frac: hp / maxHp });
       checkPhase();
@@ -602,7 +603,7 @@ window.SuperFight = (() => {
       return {
         boss: B.id, bossName: B.name, dial: T.id, dialName: T.name, won: status === 'won', ms: Math.round(fightMs()), phase,
         wpm: wpmNow(), acc: stats.keys ? Math.round(1000 * stats.good / stats.keys) / 10 : 0, keys: stats.keys, correct: stats.good,
-        bestCombo: me.state().best, words: stats.words, casts: stats.casts, spells: [...stats.spells], dmg: stats.dmg, taken: stats.taken, blocks: stats.blocks,
+        bestCombo: me.state().best, words: stats.words, casts: stats.casts, spells: [...stats.spells], dmg: stats.dmg, taken: stats.taken, blocks: stats.blocks, fails: stats.fails, dodges: stats.dodges,
         support: sup2.length, supportCoins: sup2.reduce((a, s) => a + s.price, 0), chaos: stats.chaos, top, hpLeft: hp,
       };
     }

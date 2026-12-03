@@ -732,7 +732,7 @@ window.SuperBots = (() => {
       allies.push(a);
       return a;
     }
-    function drop1(a) { if (H) H.drop(a.name); scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); allies.splice(allies.indexOf(a), 1); }
+    function drop1(a) { if (H) H.drop(a.name); scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); if (a.say) a.say.remove(); allies.splice(allies.indexOf(a), 1); }
     function leave(a) { if (a.state === 'out') return; if (H && a.mate) { H.drop(a.name); a.v.set(0, 0, 0); a.p.copy(a.f.group.position); } a.state = 'out'; a.at = t; }
     const postOf = (a, out) => {
       const P = POSTS[a.slot]; faceVecs(M.yaw);
@@ -802,10 +802,11 @@ window.SuperBots = (() => {
       return [...o.host.querySelectorAll('.sb-type, .sb-top, .sb-artbox, .sb-ticker, .sb-dps, .sb-alerts > *, .sb-banner:not([hidden]), .sb-code:not([hidden]), .ob-team, .ob-leave')]
         .map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ x0: r.left - r0.left - 6, y0: r.top - r0.top - 6, x1: r.right - r0.left + 6, y1: r.bottom - r0.top + 6 }));
     }
-    function place(el, world, cam3) {
+    // lift: pixels above that point (a helper's quick-chat line sits over its name)
+    function place(el, world, cam3, lift = 0) {
       if (!el || !o.host) return;
       v3.copy(world).project(cam3);
-      const w = o.host.clientWidth, h = o.host.clientHeight, x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
+      const w = o.host.clientWidth, h = o.host.clientHeight, x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h - lift;
       const lw = el.offsetWidth || 60, lh = el.offsetHeight || 18;
       const off = v3.z > 1 || x - lw / 2 < 0 || x + lw / 2 > w || y - lh < h * 0.13 || y > h || hud.some(r => x + lw / 2 > r.x0 && x - lw / 2 < r.x1 && y > r.y0 && y - lh < r.y1);
       el.style.opacity = off ? 0 : '';
@@ -1135,6 +1136,15 @@ window.SuperBots = (() => {
       if (t - hudAt > 0.5) { hud = hudRects(); hudAt = t; }
       for (const dp of drops) place(dp.label, v1.copy(dp.g.position).setY(dp.g.position.y + 1.4), cam3);
       for (const a of allies) place(a.label, a.f.bot.body.getWorldPosition(v1).setY(v1.y + 1.5), cam3);
+      // a helper's quick-chat line (RaidHelp.line, Gid 4 Dec 2026) over its name, in the same tag, never over the HUD
+      if (H) for (const a of allies) {
+        const txt = a.mate ? H.line(a.name) : '';
+        if (!txt) { if (a.say) a.say.hidden = true; continue; }
+        if (!a.say) { a.say = label('', a.col); a.say.classList.add('sb-say'); }
+        if (a.say.textContent !== txt) { a.say.textContent = txt; a.say.classList.remove('sb-say-in'); void a.say.offsetWidth; a.say.classList.add('sb-say-in'); }
+        a.say.hidden = false;
+        place(a.say, a.f.bot.body.getWorldPosition(v1).setY(v1.y + 1.5), cam3, (a.label && a.label.offsetHeight || 18) + 4);
+      }
       if (H && o.host) H.keepClear(cam3, hud, o.host.clientWidth, o.host.clientHeight, Math.min(0.1, t - (labelT || t))); labelT = t;
     }
     let labelT = 0;
@@ -1142,7 +1152,7 @@ window.SuperBots = (() => {
     function clear() {
       if (H) H.clear();
       for (const dp of drops.slice()) removeDrop(dp);
-      for (const a of allies.splice(0)) { scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); }
+      for (const a of allies.splice(0)) { scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); if (a.say) a.say.remove(); }
       chase = null; mode = 'flit'; weaveQ = null;
       path = null; goal2 = null; fin = null; bladeTo = 0; bladeK = 0; blade.g.visible = blade.rib.visible = blade.trail.mesh.visible = false; blade.trail.s.length = 0; swing = 0;
     }

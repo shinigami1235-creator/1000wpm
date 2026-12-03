@@ -490,3 +490,7 @@ html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 @keyframes spx-soon-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 @keyframes spx-soon-bar { to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .spx-soon { animation: none; } }
+
+/* the fight recap's specials line on the World Boss and Boss Rush result screens (Gid, 4 Dec 2026) */
+.wb-res-sp { margin: 0; font: 400 var(--t-s)/1.4 var(--f-head); color: var(--ink); }
+.wb-res-sp span { margin-right: 10px; font: 400 var(--t-xs)/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
