@@ -26,7 +26,7 @@ window.Lazy = (() => {
     // the World Boss is the fight (bossCore) plus a view: the 3D arena (boss) or Terminal mode (term), which
     // never loads three.js (Display mode in the typing options)
     bossCore: { need: ['words', 'combat'], css: ['css/battery.css'], js: ['js/app/battery.js', 'js/net/filter.js', 'js/net/chat-rules.js', 'js/app/boss-rules.js', 'js/app/boss-net.js', 'js/app/boss-squad.js', 'js/app/boss-audio.js', 'js/app/botkit.js', 'js/app/wordflow.js', 'js/app/faceoff-hud.js'] },
-    boss: { need: ['bossCore'], js: ['js/app/bosskit.js', 'js/app/operator3d.js', 'js/app/raid-flight.js', 'js/app/camdir.js', 'js/room/aq.js', 'js/app/warm3d.js', 'js/app/syntax-dress.js', 'js/app/cannonfx.js', 'js/app/tell-beams.js', 'js/app/faceoff3d.js', 'js/app/boss3d.js'] },
+    boss: { need: ['bossCore'], js: ['js/app/bosskit.js', 'js/app/operator3d.js', 'js/app/raid-flight.js', 'js/app/camdir.js', 'js/room/aq.js', 'js/app/warm3d.js', 'js/app/syntax-dress.js', 'js/app/cannonfx.js', 'js/app/tell-beams.js', 'js/app/faceoff3d.js', 'js/app/root-hall.js', 'js/app/boss3d.js'] },
     term: { css: ['css/terminal.css'], js: ['js/app/term-art.js', 'js/app/term-kit.js', 'js/app/term-boss.js'] },
     // the Superboss the same way: the fight (sbCore) plus the 3D arena (sb3d) or Terminal mode (termSB)
     sbCore: { need: ['words', 'combat'], css: ['css/superboss.css'], js: ['js/app/wordflow.js', 'js/app/sb-data.js', 'js/app/sb-fight.js', 'js/app/sb-bot.js', 'js/app/sb-stream.js', 'js/app/sb-audio.js'] },

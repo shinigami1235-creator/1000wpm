@@ -251,12 +251,18 @@ window.BossScene = (() => {
     // all the way round, past the camera's distance so none stand between it and the fight
     const pilData = Array.from({ length: PIL }, (_, i) => {
       const a = Math.PI * 2 * i / PIL + rnd(-0.06, 0.06);
-      const r = rnd(42, 52);
-      return { x: -Math.cos(a) * r, z: -Math.sin(a) * r, w: rnd(1.6, 3.2), h: rnd(6, 22), k: rnd(0.3, 1), s: rnd(0.2, 0.6) };
+      // the Root Server Hall's cooling towers stand at radius 47 (js/app/root-hall.js); pillars in line with one stand behind it
+      const x0 = -Math.cos(a), z0 = -Math.sin(a), ta = Math.atan2(x0, z0);
+      const byTower = window.RootHall && [0, 1, 2, 3, 4].some(i => { const d = ta - (i / 5 * Math.PI * 2 + 0.31); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.17; });
+      const r = byTower ? rnd(54, 56) : rnd(42, 52);
+      return { x: x0 * r, z: z0 * r, w: rnd(1.6, 3.2), h: rnd(6, 22), k: rnd(0.3, 1), s: rnd(0.2, 0.6) };
     });
     pillars.frustumCulled = false;
     env.add(pillars);
     let pilH = 0.35, pilHT = 0.35;
+    // the hall round the fight: server racks, cable trenches, cooling towers (js/app/root-hall.js)
+    const hall = window.RootHall && opts.hall !== false ? RootHall.create(THREE, { env, scene, pal, reduce, keep, camZ: () => camBase.z, pixelRatio: renderer.getPixelRatio(),
+      burst: (p, n, sp, col, up, grav) => burst(p, n, sp, col, up, grav) }) : null;
 
     // ---------- the body: blocks laid out on a grid in the shape of a giant ----------
     const S = 0.95;
@@ -1377,6 +1383,7 @@ window.BossScene = (() => {
       if (dress) dress.setDetail(d);
       dust.visible = d > 0.55;
       decals.visible = d > 0.45;
+      if (hall) hall.detail(d);
     }
     const aq = window.AdaptiveQuality && !window.__wbFull ? AdaptiveQuality.create({ key: 'wpm-wb', fps: 60, minScale: 0.6, minDetail: 0.4,
       onScale: s2 => { renderer.setPixelRatio(basePR * s2); fit(); }, onDetail: setDetail }) : null;
@@ -1479,6 +1486,7 @@ window.BossScene = (() => {
         shake = Math.max(shake, 0.9);
         wave(root.position, 2, 30, 1.6, pal.a, 0.8);
         scatter(70, 1.4);
+        if (hall) { hall.vent(1); hall.flash(1); }
       }
     }
     function applyPal(k) {
@@ -1514,6 +1522,13 @@ window.BossScene = (() => {
       if (ev.type === 'shield') x.u = off(ev.up);
       evs.push(x);
     }
+    const coverPts = [new V(), new V(), new V()];
+    function coverFor(at, until, gap, t) {
+      v1.copy(root.position).sub(at).setY(0).normalize();
+      v2.set(v1.z, 0, -v1.x);
+      coverPts.forEach((p, i) => p.copy(at).setY(0).addScaledVector(v1, gap).addScaledVector(v2, (i - 1) * 2.3));
+      hall.cover(coverPts, until, t);
+    }
     function freeShot() { return shots.find(s => !s.on) || shots[0]; }
     function runEvents(t) {
       for (let i = evs.length - 1; i >= 0; i--) {
@@ -1525,6 +1540,7 @@ window.BossScene = (() => {
         }
         // a new attack at your squad cuts short one on another squad still winding up
         if (x.type === 'slam' && !x.side && !x.cutSide) { x.cutSide = true; for (const z of evs) if (z.side && !z.cut && t < z.h && x.s < z.e) z.cut = t; }
+        if (hall && x.type === 'slam' && x.blocked && t >= x.blocked && !x.covered && !x.cut) { x.covered = true; coverFor(x.side ? x.at : aim, x.h + 0.9, x.side ? 3 : 2.4, t); }
         if (x.type === 'slam' && t >= x.h && !x.hitDone) { x.hitDone = true; if (!x.cut || !x.side) impact(x); }
         if (x.type === 'volley') for (const s of x.shots) if (!s.fired && t >= s.l) {
           s.fired = true;
@@ -1536,6 +1552,7 @@ window.BossScene = (() => {
           sh.to.copy(aim).add(v1.set((s.lane - 1.5) * 1.6, 1.6 + (s.lane % 2) * 0.8, 0.5));
           sh.g.visible = true; sh.pos.copy(sh.from);
           burst(sh.from, 8, 5, CYAN);
+          if (hall && phase >= 3 && s === x.shots[0]) hall.throwPlate(sh.from, sh.to, s.a - t, t);
         }
         if (x.type === 'adds') for (const a of x.adds) if (!a.done && t >= a.s) {
           a.done = true;
@@ -1588,6 +1605,13 @@ window.BossScene = (() => {
     }
     function sideImpact(x) {
       const t = nowS(), at = x.at, col = x.outcome === 'block' ? CYAN : RED;
+      if (hall) {
+        if (x.outcome === 'block') hall.coverHit(t);
+        else {
+          hall.topple(at, t);
+          if (x.kind === 'slam' || x.kind === 'quake' || x.outcome === 'dodge') hall.pop(at, x.kind === 'quake' ? 5 : 3, t);
+        }
+      }
       if (x.outcome === 'block') {
         // it smashes into their barrier and is thrown back
         sideHitAt = t;
@@ -1651,6 +1675,12 @@ window.BossScene = (() => {
         if (!reduce) slowUntil = Math.max(slowUntil, performance.now() + 260);
         setTimeout(() => { if (!dead) stagger(); }, 90);
         play('block');
+        if (hall) hall.coverHit(bt);
+      }
+      if (hall) {
+        const t = nowS(), heavy = x.kind === 'slam' || x.kind === 'quake' || x.kind === 'charge';
+        if (heavy || !you) hall.topple(aim, t);
+        if (heavy && !you) { hall.pop(v1.copy(aim).setZ(aim.z - 4), phase >= 2 ? 4 : 2, t); hall.flash(0.8); }
       }
       // the ones who didn't block it go flat
       { const t = nowS(), pk = (x.kind === 'charge' ? 0.8 : x.kind === 'slam' || x.kind === 'laser' ? 0.35 : 0.25) * (you ? 0.3 : 1);
@@ -2717,6 +2747,7 @@ window.BossScene = (() => {
       if (fx) fx.clear();
       frozen.clear(); stunUntil = freezeUntil = 0; breakAt = -9;
       dead = false; deadT = 0; frac = 1; stage = 0; deathStep = 0; kneelAt = -9; kneelW = 0;
+      if (hall) hall.reset();
       for (const b of blocks) { b.mode = 0; b.vel.set(0, 0, 0); b.rot.set(0, 0, 0); b.delay = 0; }
       rings.forEach(r => { r.visible = true; r.userData.fall = false; r.userData.gone = false; r.position.set(0, 0, 0); r.material.opacity = 0.85; });
       eyes.forEach(e => { e.visible = !kit; });
@@ -3098,7 +3129,8 @@ window.BossScene = (() => {
     // every shader compiled before the first frame, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
     let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
-    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    // the hall's models load first, so their shaders are in the warm-up too
+    if (window.Warm3D) Promise.resolve(hall && hall.ready).then(() => Warm3D.ready(renderer, scene, camera, { composer })).then(() => { warm = true; });
     else try { renderer.compile(scene, camera); } catch (e) {}
     if (aq) { aq.watch(renderer.domElement); aq.apply(); }
     renderer.setAnimationLoop(() => {
@@ -3204,6 +3236,7 @@ window.BossScene = (() => {
       if (kit) driveKit(t, at, adt);
       if (kit && kit.ghostFill) { kit.ghostFill.uniforms.uT.value = at; kit.ghostFill.uniforms.uK.value = phase >= 4 && !reduce && Math.random() < 0.08 ? 0.35 : 1; }
       const tauntK = men.kind === 'taunt' && !dead ? (menaceK(t) || { b: 0 }).b : 0;
+      if (hall) hall.frame(t, adt, { phase, charge: Math.max(chargeK, charge) });
       if (dress) dress.update(t, adt, { phase, stage, charge: Math.max(chargeK, charge), roar: Math.sin(clamp((t - roarAt) / 2.6, 0, 1) * Math.PI), mouth: tauntK, dead, deadT, weak: weakK > 0.5 });
       if (flight) {
         const sl = dead ? null : own(t), sx = dead ? null : evs.find(z => z.side && !z.cut && t >= z.s && t <= z.e);
@@ -3666,6 +3699,7 @@ window.BossScene = (() => {
 
     function dispose() {
       if (aq) aq.dispose();
+      if (hall) hall.dispose();
       renderer.setAnimationLoop(null);
       crew.forEach(c => c.op.dispose()); crew.length = 0;
       if (flight) flight.dispose();
@@ -3758,7 +3792,7 @@ window.BossScene = (() => {
     }
     function pause(on) { paused = !!on; }
     function stats() { return window.Warm3D ? Warm3D.stats(scene) : null; }
-    function info() { return { phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
+    function info() { return { hall: hall ? hall.info() : null, phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
 
     setFrac(1, true);
     applyPal(1);
