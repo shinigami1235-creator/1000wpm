@@ -44,6 +44,30 @@ window.Operator = (() => {
     // Art's Catbyte (4 Dec 2026): her own outfit and hair, sold in the shop (REWARDS.shop.gear, base)
     catbyte: { name: 'Catbyte', hip: 0.9, shoulder: 0.165, hipW: 0.1, scale: 0.933, hairStyle: 'shag', shop: 'op-catbyte' },
   };
+  // hairstyles per body, first is the default. Short ones sit on the Head bone; the long ones are skinned to the
+  // spine and head (tools/operators/gamehair_skin.py) so they move with the back. Catbyte's hair is part of her model.
+  const HAIRS = {
+    male: [['crop', 'Crop', 'assets/operators/hair-male.glb']],
+    female: [['shag', 'Shag', 'assets/operators/hair-female.glb'], ['wave', 'Long wave', 'assets/operators/hair-female-wave.glb'],
+      ['bun', 'Half-up bun', 'assets/operators/hair-female-bun.glb']],
+  };
+  // the face shapes in every generated body (its morph targets), grouped the way the Operator page shows them
+  const FACE = [
+    ['jawWidth', 'Jaw width', 'Jaw and chin'], ['jawSoft', 'Jaw softness', 'Jaw and chin'], ['chinLength', 'Chin length', 'Jaw and chin'],
+    ['chinWidth', 'Chin width', 'Jaw and chin'], ['chinProjection', 'Chin forward', 'Jaw and chin'], ['chinSoft', 'Chin softness', 'Jaw and chin'],
+    ['cheekbones', 'Cheekbones', 'Jaw and chin'],
+    ['noseWidth', 'Nose width', 'Nose'], ['noseLength', 'Nose length', 'Nose'], ['noseBridge', 'Nose bridge', 'Nose'], ['noseRound', 'Nose tip', 'Nose'],
+    ['lipFullness', 'Lip fullness', 'Mouth'], ['upperLip', 'Upper lip', 'Mouth'], ['lowerLip', 'Lower lip', 'Mouth'], ['mouthWidth', 'Mouth width', 'Mouth'],
+    ['eyeSize', 'Eye size', 'Eyes and brows'], ['eyeSpacing', 'Eye spacing', 'Eyes and brows'], ['eyeTilt', 'Eye tilt', 'Eyes and brows'],
+    ['browHeight', 'Brow height', 'Eyes and brows'],
+  ];
+  // skin swatches for the generated bodies, light to deep
+  // (texture colours: the lit model shows them a step lighter, so the lightest is still a warm fair, not white)
+  const SKIN_TONES = ['#e8c3ab', '#dbab90', '#c99579', '#b27e60', '#966549', '#774b35', '#583425', '#3c241a'];
+  // each model's own skin colour in linear light (the median of its texture under the mask's R), so a picked tone
+  // becomes a per-channel ratio and the freckles, shading and lips in the texture stay
+  const SKIN_MED = { male: [0.509, 0.275, 0.205], female: [0.76, 0.352, 0.22], catbyte: [0.807, 0.352, 0.235] };
+  const hairOf = P => (HAIRS[P.base] || []).find(([id]) => id === (P.hair && P.hair.style)) || (HAIRS[P.base] || [])[0] || null;
   function defaults(base = 'male') {
     const f = base !== 'male', cat = base === 'catbyte';
     return {
@@ -56,6 +80,9 @@ window.Operator = (() => {
       kb: { style: 'slab', color: 'theme' },
       tint: { color: '#3a5a8a', k: 0 },      // the generated body's outfit tint, 0 to 1 (strength)
       body: { height: 0, build: 0 },         // -1 to 1: ±4% height, ±6% across the chest and shoulders
+      face: {},                              // the generated body's face shapes, -1 to 1 each (FACE); missing ones are 0
+      skinTone: '',                          // '' keeps the model's own skin; a colour shifts it, keeping the texture's detail
+      hair: { style: (HAIRS[base] || [[null]])[0][0], streak: '#943061' },   // the hairstyle (HAIRS) and its streak colour
     };
   }
   // a saved or pasted preset with anything missing filled from the base's defaults
@@ -73,14 +100,19 @@ window.Operator = (() => {
     const t = (p && p.tint) || {}, b = (p && p.body) || {};
     const tint = { color: hex(t.color) && t.color !== 'theme' ? t.color : d.tint.color, k: num(t.k, 0, 0.6, d.tint.k) };
     const body = { height: num(b.height, -1, 1, 0), build: num(b.build, -1, 1, 0) };
-    return { v: 1, base, colors, acc, kb, tint, body };
+    const face = {}, f = (p && p.face) || {};
+    for (const [id] of FACE) { const v = num(f[id], -1, 1, 0); if (v) face[id] = Math.round(v * 100) / 100; }
+    const st = p && hex(p.skinTone) && p.skinTone !== 'theme' ? p.skinTone : '';
+    const h = (p && p.hair) || {}, styles = HAIRS[base] || [];
+    const hair = { style: styles.some(([id]) => id === h.style) ? h.style : d.hair.style, streak: hex(h.streak) && h.streak !== 'theme' ? h.streak : d.hair.streak };
+    return { v: 1, base, colors, acc, kb, tint, body, face, skinTone: st, hair };
   }
 
   // generated bodies: full detail for you, lite for everyone else; the far crowd stays stand-ins.
   // hair: the Head-bone hairstyle each body wears (assets/operators/hair-<base>.glb), recoloured by the Hair colour
   const MODELS = {
-    male: { full: 'assets/operators/male.glb', lite: 'assets/operators/male-lite.glb', hair: 'assets/operators/hair-male.glb' },
-    female: { full: 'assets/operators/female.glb', lite: 'assets/operators/female-lite.glb', hair: 'assets/operators/hair-female.glb' },
+    male: { full: 'assets/operators/male.glb', lite: 'assets/operators/male-lite.glb' },
+    female: { full: 'assets/operators/female.glb', lite: 'assets/operators/female-lite.glb' },
     catbyte: { full: 'assets/operators/catbyte.glb', lite: 'assets/operators/catbyte-lite.glb' },
   };
   // editor masks on each model's texture (R skin, G glowing details, B what the outfit tint may recolour; MODELS.md)
@@ -109,17 +141,27 @@ window.Operator = (() => {
     return loader ||= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
       .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
   }
-  // only the bodies asked for: a page with one male operator doesn't fetch the female or Catbyte
-  function loadModels(T, lod = 'lite', bases = ['male', 'female']) {
+  // a hairstyle loads the first time someone wears it
+  const hairLoading = {};
+  function loadHair(base, style) {
+    const h = (HAIRS[base] || []).find(([id]) => id === style) || (HAIRS[base] || [])[0];
+    if (!h) return Promise.resolve();
+    const key = base + ':hair:' + h[0];
+    return (hairLoading[key] ||= getLoader().then(L => L.loadAsync(h[2])).then(g => { tpl[key] = g.scene; })
+      .catch(e => console.warn('operator hair', h[2], e)).then(() => { for (const op of live) op._upgrade(); }));
+  }
+  // only the bodies asked for: a page with one male operator doesn't fetch the female or Catbyte.
+  // style: the hairstyle to fetch with them (each base's first one if not given)
+  function loadModels(T, lod = 'lite', bases = ['male', 'female'], style) {
     if (T) THREE = T;
     return Promise.all(bases.filter(b => MODELS[b]).map(base => {
+      const hp = loadHair(base, style);
       const key = base + ':' + lod;
-      if (lodLoading[key]) return lodLoading[key];
+      if (lodLoading[key]) return Promise.all([lodLoading[key], hp]);
       const M = MODELS[base];
       maskLoading[base] ||= new THREE.TextureLoader().loadAsync(MASKS[base]).then(t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; maskTex[base] = t; }).catch(e => console.warn('operator mask', MASKS[base], e));
       return (lodLoading[key] = getLoader().then(L => Promise.all([maskLoading[base],
-        L.loadAsync(M[lod]).then(g => { g.scene.traverse(o => o.isMesh && brighten(o.material)); tpl[key] = g.scene; }).catch(e => console.warn('operator model', M[lod], e)),
-        M.hair && !tpl[base + ':hair'] ? L.loadAsync(M.hair).then(g => { tpl[base + ':hair'] = g.scene; }).catch(e => console.warn('operator hair', M.hair, e)) : null]))
+        L.loadAsync(M[lod]).then(g => { g.scene.traverse(o => o.isMesh && brighten(o.material)); tpl[key] = g.scene; }).catch(e => console.warn('operator model', M[lod], e)), hp]))
         .then(() => { for (const op of live) op._upgrade(); }));
     }));
   }
@@ -323,13 +365,13 @@ window.Operator = (() => {
       const m = src.clone();
       m.emissiveMap = null;
       const u = mu = { uMask: { value: maskTex[P.base] || null }, uTint: { value: new THREE.Color() }, uTintK: { value: 0 }, uGlow: { value: new THREE.Color() },
-        uCyan: { value: CYAN[P.base] ?? 1 }, uLift: { value: LIFT.glow } };
+        uCyan: { value: CYAN[P.base] ?? 1 }, uLift: { value: LIFT.glow }, uSkin: { value: new THREE.Vector3(1, 1, 1) }, uSkinK: { value: 0 } };
       m.defines = { ...(m.defines || {}), OP_MASK: maskTex[P.base] ? 1 : 0 };
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, u);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            uniform sampler2D uMask; uniform vec3 uTint; uniform float uTintK; uniform vec3 uGlow; uniform float uCyan; uniform float uLift;
+            uniform sampler2D uMask; uniform vec3 uTint; uniform float uTintK; uniform vec3 uGlow; uniform float uCyan; uniform float uLift; uniform vec3 uSkin; uniform float uSkinK;
             // cyan glowing details, from the texel in linear colour
             float opGlowMask(vec3 c) { return clamp(((c.g + c.b) * 0.5 - c.r * 1.2 - 0.04) * 9.0, 0.0, 1.0) * smoothstep(0.1, 0.18, max(c.g, c.b)); }`)
           .replace('#include <map_fragment>', `#include <map_fragment>
@@ -344,19 +386,70 @@ window.Operator = (() => {
               float l = dot(c0, vec3(0.299, 0.587, 0.114));
               float cloth = mk.b * (1.0 - mk.r);
               vec3 c = mix(c0, uTint * clamp(l * 7.0, 0.0, 1.6), cloth * uTintK * (1.0 - gm));
+              c = mix(c, min(c * uSkin, vec3(1.0)), mk.r * uSkinK * (1.0 - gm));   // skin tone
               c = mix(c, uGlow * (0.35 + l * 1.4), gm);
               opC = c; opG = gm;
               diffuseColor.rgb = c * diffuse;
             }`)
           .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance = opC * uLift + uGlow * opG * 1.6;`);
       };
-      m.customProgramCacheKey = () => 'op-model2-' + m.defines.OP_MASK;
+      m.customProgramCacheKey = () => 'op-model3-' + m.defines.OP_MASK;
       return own(m);
     }
     function paintModel() {
       if (!mu) return;
       const glow = P.colors.glow === 'theme' ? (window.Theme ? Theme.hex('accent') : '#39ff88') : P.colors.glow;
       mu.uTint.value.set(P.tint.color); mu.uTintK.value = P.tint.k; mu.uGlow.value.set(glow);
+      const med = SKIN_MED[P.base];
+      if (P.skinTone && med) { const c = new THREE.Color(P.skinTone); mu.uSkin.value.set(c.r / med[0], c.g / med[1], c.b / med[2]); mu.uSkinK.value = 1; } else mu.uSkinK.value = 0;
+      if (hu) hu.uStreak.value.set(P.hair.streak);
+      face();
+    }
+    // the face shapes, as morph influences on the body
+    function face() {
+      if (!built) return;
+      built.traverse(o => {
+        const d = o.isMesh && o.userData.zone === 'model' && o.morphTargetDictionary;
+        if (!d) return;
+        for (const [id] of FACE) if (d[id] !== undefined) o.morphTargetInfluences[d[id]] = P.face[id] || 0;
+      });
+    }
+    // the hairstyle: a short one rides the Head bone; a long one is skinned and bound to the body's own bones.
+    // Its strands texture is grey, so the Hair colour sets its colour; the long wave's streaks take the streak colour.
+    let hairObj = null, hairKey = null, hu = null;
+    function wearHair(root) {
+      if (hairObj) { hairObj.removeFromParent(); hairObj = null; }
+      hairKey = null; hu = null; delete mats.hair;
+      const h = hairOf(P), ht = h && tpl[P.base + ':hair:' + h[0]];
+      if (!ht || !B.Head) return;
+      hairKey = h[0];
+      const g = new THREE.Group(); g.name = 'hair';
+      ht.traverse(o => {
+        if (!o.isMesh) return;
+        const mesh = o.clone();
+        const m = own(o.material.clone()); m.vertexColors = !!o.geometry.attributes.color; m.side = THREE.DoubleSide;
+        if (o.geometry.attributes._streak) {
+          const u = hu = { uStreak: { value: new THREE.Color(P.hair.streak) } };
+          m.onBeforeCompile = sh => {
+            Object.assign(sh.uniforms, u);
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float _streak; varying float vStreak;')
+              .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStreak = _streak;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uStreak; varying float vStreak;')
+              .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), uStreak / max(diffuse, vec3(1e-3)), vStreak);');
+          };
+          m.customProgramCacheKey = () => 'op-hair-streak';
+        }
+        mesh.material = mats.hair = m; mesh.userData.zone = 'hair'; mesh.frustumCulled = false;
+        if (o.isSkinnedMesh) {
+          const sk = o.skeleton;
+          mesh.bind(new THREE.Skeleton(sk.bones.map(b => B[b.name]), sk.boneInverses.map(x => x.clone())), o.bindMatrix);
+        }
+        g.add(mesh);
+      });
+      // a skinned style hangs off the body's root like the body mesh; a rigid one on the Head bone
+      const skinned = g.children.some(o => o.isSkinnedMesh);
+      (skinned ? root : B.Head).add(g);
+      hairObj = g;
     }
     function buildModel(t) {
       B = {}; mats = {}; accs = {}; mu = null;
@@ -370,17 +463,7 @@ window.Operator = (() => {
         o.frustumCulled = false; o.userData.zone = 'model';
         o.material = modelMat(o.material);
       });
-      // the hairstyle sits on the Head bone; its strands texture is grey, so the Hair colour sets its colour
-      const ht = tpl[P.base + ':hair'];
-      if (ht && B.Head) {
-        const hair = ht.clone(true); hair.name = 'hair';
-        hair.traverse(o => {
-          if (!o.isMesh) return;
-          const m = own(o.material.clone()); m.vertexColors = !!o.geometry.attributes.color; m.side = THREE.DoubleSide;
-          o.material = mats.hair = m; o.userData.zone = 'hair'; o.frustumCulled = false;
-        });
-        B.Head.add(hair);
-      }
+      hairObj = null; wearHair(root);
       // shop gear that isn't part of the generated outfit hangs on the model's own bones
       mats.scarf = mat('scarf');
       const fit = MODEL_FIT.mask[P.base] || MODEL_FIT.mask.male;
@@ -881,6 +964,9 @@ window.Operator = (() => {
       height: () => 1.8 * BASES[P.base].scale * (1 + 0.04 * P.body.height),
       get model() { return isModel; },
       get hasHair() { return !!(isModel && mats.hair); },
+      get hasStreak() { return !!(isModel && hu); },
+      // the head's height standing still (from the rest pose), for cameras that frame the face whatever the pose
+      headY() { let y = 0; for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) if (rest[n]) y += rest[n].y; return y * (built ? built.scale.y : 1); },
       // where shots leave from: the keyboard, its weapon
       kbWorld(out) { if (!kb || !kb.group.visible) return null; return kb.group.getWorldPosition(out); },
       play(name) { if (!A[name] || ONCE_LEN[name] || name === anim) return; prev = { name: anim, t }; anim = name; t = 0; blend = 0; },
@@ -908,8 +994,11 @@ window.Operator = (() => {
       set(next) {
         const n = clean(next), rebuildNeeded = n.base !== P.base, kbChanged = n.kb.style !== P.kb.style || n.kb.color !== P.kb.color;
         P = n;
-        if (rebuildNeeded || !isModel !== !model()) rebuild(); else { paint(); showAcc(); shape(); if (kbChanged) buildKb(); }
-        if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD, [P.base]); }
+        if (rebuildNeeded || !isModel !== !model()) rebuild(); else {
+          if (isModel && (hairOf(P) || [])[0] !== hairKey) { wearHair(built); if (opts.onModel) opts.onModel(); }
+          paint(); showAcc(); shape(); if (kbChanged) buildKb();
+        }
+        if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD, [P.base], P.hair.style); }
         frame();
       },
       repaint() { paint(); if (P.kb.color === 'theme') buildKb(); },
@@ -920,10 +1009,11 @@ window.Operator = (() => {
       _upgrade() {
         const want = tpl[P.base + ':' + LOD];
         if ((!isModel && model()) || (want && isModel && modelLod !== LOD)) { rebuild(); frame(); if (opts.onModel) opts.onModel(); }
+        else if (isModel && built && (hairOf(P) || [])[0] !== hairKey && tpl[P.base + ':hair:' + (hairOf(P) || [])[0]]) { wearHair(built); paint(); frame(); if (opts.onModel) opts.onModel(); }
       },
     };
     frame();
-    if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD, [P.base]); }
+    if (!opts.tiny && MODELS[P.base]) { live.add(ctl); loadModels(THREE, LOD, [P.base], P.hair.style); }
     return ctl;
   }
 
@@ -946,6 +1036,10 @@ window.Operator = (() => {
     p.colors.beanie = pick(['#3c3d2e', '#26282b', '#5a2b2b', '#2b3a4a']);
     p.kb = { style: pick(KB_STYLES)[0], color: r() < 0.5 ? 'theme' : pick(['#39ff88', '#4fd8ff', '#ff4fd8', '#ffb84f', '#b48cff', '#ff5a5a']) };
     p.acc.beanie = r() < 0.5; p.acc.visor = r() < 0.7; p.acc.mask = r() < 0.25; p.acc.harness = r() < 0.6; p.acc.pouches = r() < 0.7;
+    // on the generated bodies: a skin tone and a few face shapes nudged, so a crowd of helpers differ. They keep
+    // the default hairstyle, so a fight never fetches a second hair model halfway through.
+    p.skinTone = pick(['', ...SKIN_TONES]);
+    for (const [id] of FACE) if (r() < 0.4) p.face[id] = Math.round((r() * 1.2 - 0.6) * 20) / 20;
     return p;
   }
   // the player's own look from the Character Lab
@@ -957,7 +1051,7 @@ window.Operator = (() => {
       if (g.acc && P.acc[g.acc] && !has(g.id)) P.acc[g.acc] = false;
       if (g.kb && P.kb.style === g.kb && !has(g.id)) P.kb.style = 'slab';
       // a body from the shop (Catbyte): until it's bought you fight as the female base, with your own board
-      if (g.base && P.base === g.base && !has(g.id)) { const d = defaults('female'); d.kb = P.kb; d.body = P.body; return locked(d); }
+      if (g.base && P.base === g.base && !has(g.id)) { const d = defaults('female'); d.kb = P.kb; d.body = P.body; d.face = P.face; d.skinTone = P.skinTone; return locked(d); }
     }
     return P;
   }
@@ -996,5 +1090,5 @@ window.Operator = (() => {
     return { meshes, dispose() { parts.forEach(g => g.dispose()); mat.dispose(); meshes.forEach(m => m.dispose && m.dispose()); } };
   }
 
-  return { create, defaults, clean, random, mine, locked, crowd, loadModels, MODELS, KB_STYLES, KB_SIGS, ZONES, ACCESSORIES, ANIMS, ONCE, BASES, ONCE_LEN };
+  return { create, defaults, clean, random, mine, locked, crowd, loadModels, MODELS, HAIRS, FACE, SKIN_TONES, KB_STYLES, KB_SIGS, ZONES, ACCESSORIES, ANIMS, ONCE, BASES, ONCE_LEN };
 })();
