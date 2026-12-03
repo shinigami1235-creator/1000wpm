@@ -35,12 +35,16 @@ window.RushFight = (() => {
     const emit = o.emit || (() => {});
     const pick = o.pick || (opts => (window.WordBank ? WordBank.pick(opts) : []));
     const B = plan.boss, K = plan.knobs, tw = new Set(plan.twists);
-    const max = Math.round(K.hp * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('rush') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
+    // o.maxHp (an Outbreak, OUTBREAKS.md): the boss's HP comes from the outbreak, which grows as operators join (grow);
+    // o.ref is the HP of a usual rush fight for the same player, and every share-of-HP number (blocks, the weak point,
+    // the moves, spells) is a share of it, so a long fight's specials keep their usual weight
+    let max = o.maxHp ? Math.round(o.maxHp) : Math.round(K.hp * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('rush') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
+    const ref = o.ref || max;
     const rnd = (a, b) => a + rng() * (b - a);
     const leadOf = () => (o.lead ? Math.max(0, Math.min(15000, o.lead() || 0)) : 0);
 
     let phase = 'new', fightAt = 0, endAt = 0, idN = 0, lastCounter = '', fightBest = 0;
-    const boss = { hp: max, max, shield: null, shieldDone: false, stunUntil: 0, stunLong: false, panicUntil: 0, enraged: false, heat: 0, action: null, attackAt: 0, cycle: 0 };
+    const boss = { hp: o.startHp ? Math.max(1, Math.min(max, Math.round(o.startHp))) : max, max, shield: null, shieldDone: false, stunUntil: 0, stunLong: false, panicUntil: 0, enraged: false, heat: 0, action: null, attackAt: 0, cycle: 0 };
     const player = { hp: D.PLAYER_HP, max: D.PLAYER_HP };
     let mech = [], stack = [], weak = null, weakAt = 0, boost = null, boostDone = false, queue = [], frost = 0;
     const stats = { keys: 0, good: 0, letters: 0, words: 0, missed: 0, blocks: 0, hurts: 0, casts: 0, dmg: 0, reacts: [], moves: 0, movesDone: 0, boosts: 0, sigs: 0, sigsDone: 0, sigHits: 0 };
@@ -48,6 +52,8 @@ window.RushFight = (() => {
     const SG = D.SIG[B.id] || D.SIG.jackpot;
     const sigHit = Math.min(14, D.SIG_HIT + 2 * (plan.mark - 1));
     let stage = 1, stageUntil = 0, sigs = [], sigAt = 0, volume = 0, pageHeat = 0, pageHeatAt = 0, lastT = 0;
+    // joined part way down (an Outbreak): the phase that HP is in, with no banner
+    if (boss.hp < max) stage = boss.hp <= max * D.STAGES[1] ? 3 : boss.hp <= max * D.STAGES[0] ? 2 : 1;
     let stackBase = 0;
     const marks = new Map();   // absolute stack index -> the red pen's wrong word
     const nid = p => p + (++idN);
@@ -87,7 +93,7 @@ window.RushFight = (() => {
     function hitBoss(amount, t, o2 = {}) {
       if (phase !== 'fight' || amount <= 0) return 0;
       amount = Math.round(amount);
-      if (boss.shield && !o2.pierce) {
+      if (boss.shield && !o2.pierce && !o2.team) {
         boss.shield.hp -= amount;
         stats.dmg += amount;
         emit('damage', { amount, shield: true, kind: o2.kind, spell: o2.spell, crit: o2.crit, tier: o2.tier });
@@ -100,14 +106,14 @@ window.RushFight = (() => {
       }
       const dealt = Math.min(boss.hp, amount);
       boss.hp = Math.max(0, boss.hp - amount);
-      stats.dmg += dealt;
-      emit('damage', { amount, kind: o2.kind, spell: o2.spell, crit: o2.crit, tier: o2.tier, stunned: t < boss.stunUntil });
+      if (!o2.team) stats.dmg += dealt;
+      emit('damage', { amount, kind: o2.kind, spell: o2.spell, crit: o2.crit, tier: o2.tier, stunned: t < boss.stunUntil, who: o2.who });
       if (boss.hp <= 0) { finish(t, true); return dealt; }
       const want = boss.hp <= max * D.STAGES[1] ? 3 : boss.hp <= max * D.STAGES[0] ? 2 : 1;
       if (want > stage) setStage(t, want);
       if (tw.has('shield') && !boss.shieldDone && boss.hp <= max * 0.5) {
         boss.shieldDone = true;
-        boss.shield = { hp: Math.round(max * D.SHIELD_FRAC), max: Math.round(max * D.SHIELD_FRAC) };
+        boss.shield = { hp: Math.round(ref * D.SHIELD_FRAC), max: Math.round(ref * D.SHIELD_FRAC) };
         emit('shield', { hp: boss.shield.hp });
       }
       if (tw.has('enrage') && !boss.enraged && boss.hp <= max * 0.3) enrage();
@@ -354,7 +360,7 @@ window.RushFight = (() => {
     function blocked(t) {
       const a = boss.action;
       stats.blocks++;
-      hitBoss(max * 0.04, t, { kind: 'block' });
+      hitBoss(ref * 0.04, t, { kind: 'block' });
       if (phase !== 'fight') return;
       emit('block', { chain: a.chain, atk: a.atk && a.atk.id });
       if (B.move === 'press') {
@@ -368,7 +374,7 @@ window.RushFight = (() => {
     }
     function moveDone(t, frac) {
       stats.movesDone++;
-      if (frac) hitBoss(max * frac, t, { kind: 'move' });
+      if (frac) hitBoss(ref * frac, t, { kind: 'move' });
       if (phase !== 'fight') return;
       endAction(t);
       stun(t, D.LONG_STUN_MS, true);
@@ -560,7 +566,7 @@ window.RushFight = (() => {
         const w = me.word({ letters: c.word.length, clean, ms });
         track(w);
         weak = null; weakAt = t + 1200;
-        const amount = Math.round(max * D.WEAK_FRAC * w.mult * stunK(t) * (w.crit ? 2 : 1));
+        const amount = Math.round(ref * D.WEAK_FRAC * w.mult * stunK(t) * (w.crit ? 2 : 1));
         hitBoss(amount, t, { kind: 'weak', pierce: w.pierce, crit: w.crit, tier: w.tier });
         emit('weak', { amount });
         return { kind: 'weak', ok: true, amount, tier: w.tier, crit: w.crit };
@@ -575,14 +581,14 @@ window.RushFight = (() => {
       if (c.kind === 'gift') {
         gone();
         const w = me.word({ letters: c.word.length, clean, ms }); track(w);
-        hitBoss(max * 0.015 * w.mult, t, { kind: 'gift', tier: w.tier });
+        hitBoss(ref * 0.015 * w.mult, t, { kind: 'gift', tier: w.tier });
         if (phase === 'fight' && a && a.type === 'gifts' && !mech.some(x => a.ids.includes(x.id))) moveDone(t, 0);
         return { kind: 'gift', ok: true };
       }
       if (c.kind === 'speaker') {
         gone();
         const w = me.word({ letters: c.word.length, clean, ms }); track(w);
-        hitBoss(max * 0.015 * w.mult, t, { kind: 'speaker', tier: w.tier });
+        hitBoss(ref * 0.015 * w.mult, t, { kind: 'speaker', tier: w.tier });
         emit('speaker', { order: c.order });
         if (phase === 'fight' && a && a.type === 'speakers' && !mech.some(x => a.ids.includes(x.id))) moveDone(t, 0);
         return { kind: 'speaker', ok: true };
@@ -616,8 +622,8 @@ window.RushFight = (() => {
     function cast(r, t = now()) {
       if (!r || r.fizzled || phase !== 'fight') return null;
       stats.casts++;
-      const scale = max / D.SPELL_REF;
-      const cap = max * (r.spell.rarity >= 4 ? D.SPELL_CAP_ULT : D.SPELL_CAP);
+      const scale = ref / D.SPELL_REF;
+      const cap = ref * (r.spell.rarity >= 4 ? D.SPELL_CAP_ULT : D.SPELL_CAP);
       const raw = r.total * scale;
       const k = raw > cap ? cap / raw : 1;
       const hits = r.hits.map(h => ({ at: t + h.at, amount: Math.max(1, Math.round(h.amount * scale * k)), spell: r.spell.id, pierce: r.pierce }));
@@ -685,8 +691,17 @@ window.RushFight = (() => {
       queue.forEach(h => { h.at += ms; });
     }
 
+    // An Outbreak's other operators (OUTBREAKS.md): their damage lands on the same HP and never counts as yours,
+    // and each one who joins grows the HP by add, raising what's left by the same share so the bar holds still
+    function team(amount, t = now(), who = '') { return phase === 'fight' && amount > 0 ? hitBoss(amount, t, { kind: 'team', team: true, pierce: true, who }) : 0; }
+    function grow(add) {
+      if (!(add > 0) || phase === 'won' || phase === 'lost') return;
+      const k = boss.hp / max;
+      max += add; boss.max = max; boss.hp += add * k;
+    }
+
     return {
-      start, tick, chips, stack: () => stack.slice(), key, submit, fire, cast, state, summary, shift, bigSoon,
+      start, tick, chips, stack: () => stack.slice(), key, submit, fire, cast, state, summary, shift, bigSoon, team, grow,
       marks: () => [...marks].map(([abs, fake]) => ({ i: abs - stackBase, fake })).filter(x => x.i >= 0),
       get phase() { return phase; }, plan,
       debug: {

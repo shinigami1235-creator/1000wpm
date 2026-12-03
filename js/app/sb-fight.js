@@ -36,7 +36,8 @@ window.SuperFight = (() => {
     const now = o.now || (() => performance.now());
     const rng = o.rng || Math.random;
     const B = S.boss(o.boss);
-    const T = S.tune(o.dial);
+    // o.tune: a tune object in place of a dial's (SuperData.tuneLive, an Outbreak's pace that moves with the player)
+    const T = o.tune || S.tune(o.dial);
     const R = S.R();
     const bus = Combat.Bus();
     // bigUntil: a long wind-up (1.5 s or more) and the second after it lands hold the specials selector back
@@ -53,10 +54,13 @@ window.SuperFight = (() => {
       hitBreak: o.hitBreak != null ? !!o.hitBreak : true,
       // a boss module can hold the specials selector back too (mod.holdSelect)
       holdSelect: () => now() < bigUntil || !!(selHold && selHold()) });
-    const maxHp = Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
+    // An Outbreak (OUTBREAKS.md) sets the HP (o.maxHp, o.startHp; it grows as operators join), the enrage time and o.ref,
+    // the HP of a usual fight, which every share-of-HP number (a cut head, a counter, the finish heal) is a share of
+    let maxHp = o.maxHp ? Math.round(o.maxHp) : Math.round(T.wpm * 26 * B.hpK * (typeof Combat !== 'undefined' && Combat.hpScale ? Combat.hpScale('superboss') : 1));   // Combat.HP_SCALE: Art's combo levels hit harder
+    const ref = o.ref || maxHp, enrageS = o.enrageS || B.enrageS;
     const ART_MAX = 100;
 
-    let hp = maxHp, phase = 1, status = 'ready', t0 = 0, endAt = 0, enraged = false, lastTick = 0;
+    let hp = o.startHp ? Math.max(1, Math.min(maxHp, Math.round(o.startHp))) : maxHp, phase = 1, status = 'ready', t0 = 0, endAt = 0, enraged = false, lastTick = 0;
     const art = { hp: ART_MAX, max: ART_MAX };
     let targets = [], stack = [], stackOn = B.id !== 'hydra' || !!IL;
     let stackOwn = [], earned = [], modRef = null;   // the one line: which head owns each stack word (Hydra), spells earned into the line
@@ -124,6 +128,17 @@ window.SuperFight = (() => {
     // ---------- targets ----------
     function addTarget(kind, word, ms, extra = {}) {
       const at = t();
+      // an Outbreak's block words (o.blockExtra: more words with more operators, o.blockK: a tighter window alone)
+      if (kind === 'block' && isFinite(ms)) {
+        const n = o.blockExtra ? o.blockExtra() : 0;
+        if (n > 0) {
+          const more = [];
+          for (let i = 0; i < n; i++) more.push(pick(['common', 'cyber'], [3, 6], new Set([word[0], ...more.map(x => x[0])])));
+          word = word + ' ' + more.join(' ');
+          ms += win(more.join(' ').length + 1, 1.5);
+        }
+        if (o.blockK) ms = Math.round(ms * o.blockK());
+      }
       if (IL && isFinite(ms) && kind !== 'crowd' && kind !== 'head' && kind !== 'decoy' && kind !== 'fix') ms += IL.reach(stack);
       const tg = { id: kind[0] + (++idN), kind, word, born: at, due: ms === Infinity ? Infinity : at + ms, total: ms, ...extra };
       targets.push(tg);
@@ -352,7 +367,7 @@ window.SuperFight = (() => {
     }
     function finishFail() {
       status = 'fight';
-      hp = Math.round(maxHp * 0.12);
+      hp = Math.round(Math.min(maxHp, ref) * 0.12);
       finish = null; typed = ''; cur = null; clean = true;
       if (mod.resume) mod.resume();
       emit('finishFail', { hp });
@@ -495,7 +510,7 @@ window.SuperFight = (() => {
 
     // ---------- boss mechanics ----------
     const F = { T, B, me, rng, now: t, emit, addTarget, drop, get, deal, heal, hurtArt, chip, wordHit, pick, phrase, win, gap, later, first,
-      get phase() { return phase; }, get hp() { return hp; }, maxHp, get targets() { return targets; }, get typed() { return typed; }, get cur() { return cur; },
+      get phase() { return phase; }, get hp() { return hp; }, get maxHp() { return ref; }, get targets() { return targets; }, get typed() { return typed; }, get cur() { return cur; },
       setStack(on) { if (IL) on = true; stackOn = on; if (on) { refill(); fixStack(); } else if (cur === 'stack') { cur = null; typed = ''; } },
       lead: () => (IL ? IL.reach(stack) : 0), inline: !!IL,
       lit: id => (IL ? IL.has(id) : true),   // the one line: is this target's word still lit (false once it was typed wrong)
@@ -517,12 +532,12 @@ window.SuperFight = (() => {
       const dt = lastTick ? Math.min(0.25, (at - lastTick) / 1000) : 0;
       lastTick = at;
       me.tick();
-      if (status === 'countdown' && at >= t0) { status = 'fight'; if (mod.init) mod.init(); if (stackOn) { refill(); fixStack(); } emit('go', {}); }
+      if (status === 'countdown' && at >= t0) { status = 'fight'; if (mod.init) mod.init(); if (stackOn) { refill(); fixStack(); } emit('go', {}); if (hp < maxHp) checkPhase(); }
       if (status === 'stagger' && at >= stagger.due) startFinish(stagger.finishMs);
       if (status === 'finish' && finish && at >= finish.due) finishFail();
       if (status === 'fight' || status === 'finish' || status === 'stagger') for (const d of drops.filter(x => x.due <= at)) pickup(d);
       if (status !== 'fight') return;
-      if (!enraged && at - t0 >= B.enrageS * 1000) { enraged = true; emit('enrage', {}); }
+      if (!enraged && at - t0 >= enrageS * 1000) { enraged = true; emit('enrage', {}); }
       if (chaos.live === 'fog' && at >= chaos.fogUntil) { chaos.live = ''; emit('chaosEnd', { id: 'fog' }); }
       if (chaos.live === 'speed' && at >= chaos.speedUntil) { chaos.live = ''; emit('chaosEnd', { id: 'speed' }); }
       for (const x of targets.filter(x => x.due <= at)) {
@@ -552,7 +567,7 @@ window.SuperFight = (() => {
       const tg = typeables().filter(x => x.kind !== 'stack' && x.kind !== 'finish').map(pub);
       return {
         v: 1, t: Math.round(fightMs()), status, boss: B.id, dial: T.id, phase, hp, maxHp,
-        enrageIn: status === 'countdown' ? B.enrageS * 1000 : Math.round(B.enrageS * 1000 - fightMs()), enraged,
+        enrageIn: status === 'countdown' ? enrageS * 1000 : Math.round(enrageS * 1000 - fightMs()), enraged,
         countdown: status === 'countdown' ? Math.max(0, Math.round(t0 - at)) : 0,
         art: {
           hp: Math.round(art.hp), max: art.max, combo: c.combo, best: c.best, tier: c.tier, tierName: c.name, next: c.next, progress: +c.progress.toFixed(3),
@@ -588,8 +603,25 @@ window.SuperFight = (() => {
       };
     }
 
+    // An Outbreak's other operators (OUTBREAKS.md): their damage lands on the same HP and never counts as yours (event
+    // teamHit, not hit), and each one who joins grows the HP by add, raising what's left by the same share
+    function team(amount, who = '') {
+      if (status !== 'fight' || !(amount > 0)) return 0;
+      amount = Math.min(hp, Math.max(1, Math.round(amount)));
+      hp = Math.max(0, hp - amount);
+      emit('teamHit', { amount, who, hp, frac: hp / maxHp });
+      checkPhase();
+      if (hp <= 0) startStagger();
+      return amount;
+    }
+    function grow(add) {
+      if (!(add > 0) || status === 'won' || status === 'lost') return;
+      const k = hp / maxHp;
+      maxHp = Math.round(maxHp + add); hp = Math.round(hp + add * k);
+    }
+
     return {
-      start, tick, char, back, support, state, result, on: bus.on, off: bus.off,
+      start, tick, char, back, support, state, result, on: bus.on, off: bus.off, team, grow,
       pickCast: r => { if (r && (status === 'fight' || status === 'finish')) runCast(r.spell, r.hits, r.effect, false, r); },
       get status() { return status; }, boss: B, tune: T, me,
       debug: {
@@ -597,7 +629,7 @@ window.SuperFight = (() => {
         hp: f => { hp = Math.max(1, Math.round(maxHp * f)); checkPhase(); },
         // the boss to 0 HP: the stagger, then the finish phrase (ms: its window, for screenshots)
         finish: ms => { if (status === 'fight') { hp = 0; phase = 3; startStagger(ms); } },
-        enrage: () => { t0 = t() - B.enrageS * 1000; },
+        enrage: () => { t0 = t() - enrageS * 1000; },
         artHp: n => { art.hp = n; },
         combo: n => me.debug.setCombo(n),
         offer: ids => me.debug.offer(ids),

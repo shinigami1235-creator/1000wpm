@@ -32,6 +32,23 @@ window.SuperData = (() => {
     };
   }
 
+  // A tune whose speed moves during a fight (an Outbreak's dynamic pace, OUTBREAKS.md): base is the starting wpm and
+  // k() the multiplier now (1 or more, so it never drops under base). Every window and gap reads it when it is made.
+  // The Compiler's hints follow the starting speed, so they don't come and go mid-fight.
+  function tuneLive(base, k = () => 1, o = {}) {
+    const cur = () => Math.min(o.max || 200, base * Math.max(1, k() || 1));
+    const T = {
+      id: o.id || 'outbreak', name: o.name || 'Outbreak', base, hint: base <= 90, live: true,
+      get wpm() { return Math.round(cur()); },
+      get cps() { return cur() * 5 / 60; },
+      get react() { return clamp(1150 - cur() * 4.5, 340, 900); },
+      ms: (n, slack = 1.5) => Math.round(T.react + n / T.cps * 1000 * slack),
+      gap: ms => Math.round(ms * Math.sqrt(150 / cur())),
+      get diff() { const w = cur(); return w <= 70 ? [1, 3] : w <= 100 ? [2, 4] : w <= 130 ? [2, 5] : w <= 160 ? [3, 6] : [4, 7]; },
+    };
+    return T;
+  }
+
   // ---------- bosses ----------
   // hpK scales the boss's HP, which is the dial's wpm times 26 times hpK.
   const BOSSES = [
@@ -155,5 +172,5 @@ window.SuperData = (() => {
     miss: ['typo lol', 'he missed one', 'fingers slipped'],
   };
 
-  return { DIALS, dial, tune, BOSSES, boss, ITEMS, item, price, CHAOS, HANDLES, CHAT, R };
+  return { DIALS, dial, tune, tuneLive, BOSSES, boss, ITEMS, item, price, CHAOS, HANDLES, CHAT, R };
 })();
