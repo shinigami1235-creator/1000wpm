@@ -229,6 +229,8 @@ window.Cine = (() => {
     const def = defs.get(id);
     if (!def || !raw || !raw.THREE || !raw.scene) return Promise.resolve(false);
     if (active) return Promise.resolve(false);
+    // a team-up opens on its cut-in, the two operators' faces (team/cutin.js); the film starts under its wipe
+    if (def.tier === 'team' && window.TeamCutin && !raw.cutIn) { let went = false; active = id; return TeamCutin.play(def, raw, () => { went = true; active = null; return play(id, { ...raw, cutIn: true }); }).finally(() => { if (!went && active === id) active = null; }); }
     const THREE = raw.THREE;
     const calm = raw.calm ?? readCalm(), reduce = !!raw.reduce;
     const ctx = { ...raw, calm, reduce, quality: raw.quality || (() => 1) };

@@ -10,7 +10,7 @@
 window.Lazy = (() => {
   const G = {
     words: { js: ['js/wordbank-common.js', 'js/wordbank.js'] },
-    combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector', 'teamup'].map(f => `js/app/combat/${f}.js`), ...['cine', 'kit', 'score', 'doom', 'meteor', 'iceage', 'zeroday', 'forkbomb', 'team/duo', 'team/score-team', 'team/generic', 'team/generic2'].map(f => `js/app/combat/cine/${f}.js`)] },
+    combat: { css: ['css/combat.css', 'css/cutin.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector', 'teamup'].map(f => `js/app/combat/${f}.js`), ...['cine', 'kit', 'score', 'doom', 'meteor', 'iceage', 'zeroday', 'forkbomb', 'team/duo', 'team/score-team', 'team/generic', 'team/generic2', 'team/cutin'].map(f => `js/app/combat/cine/${f}.js`)] },
     // the Outbreak world (OUTBREAKS.md): the numbers, the simulation and the network seam; the home map and the
     // Outbreak pages both read it
     obCore: { js: ['js/app/sb-data.js', 'js/app/outbreak-data.js', 'js/net/outbreak-sim.js', 'js/net/outbreak-net.js'] },
