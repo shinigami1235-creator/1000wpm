@@ -136,6 +136,8 @@ window.SuperFight = (() => {
           for (let i = 0; i < n; i++) more.push(pick(['common', 'cyber'], [3, 6], new Set([word[0], ...more.map(x => x[0])])));
           word = word + ' ' + more.join(' ');
           ms += win(more.join(' ').length + 1, 1.5);
+          // (3 Dec 2026) the line says why it's longer: the squad blocks this one together (raid-help.js lines the bots up)
+          if (!extra.tag) extra = { ...extra, tag: 'SQUAD BLOCK' };
         }
         if (o.blockK) ms = Math.round(ms * o.blockK());
       }

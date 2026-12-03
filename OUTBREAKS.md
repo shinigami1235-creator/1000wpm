@@ -75,7 +75,7 @@ The world counts in solo HPs: a solo HP is what one operator clears alone in the
 
 Simulated until the server exists (`js/net/outbreak-sim.js`). One arrives every 3 minutes at 21:00 Bangkok time and every 10 at 09:00 (a medium outbreak a quarter more often), stays 5 to 15 minutes, and deals 0.5 to 1.1 solo HPs in the target time. Their handles come from `SuperData.HANDLES`. The map shows their count and the HP going down.
 
-In a fight they are teammates: their damage lands on the same HP every second (`f.team()`, never counted as yours), each one who joins grows the HP (`f.grow()`), and up to 3 of their bots (Boss Rush, on the boss's flanks) or 4 (Superboss, the ally posts) fly in the arena with their handles and fire when their damage lands. The team list shows everyone in the fight by damage: a row under the HP bars in Boss Rush, a panel under the HP bar in the Superboss arena (the Superboss ticker also shows their hits). While your fight is held (Esc, the specials cards, a cutscene) theirs is held too.
+In a fight they are teammates: their damage lands on the same HP every second (`f.team()`, never counted as yours), each one who joins grows the HP (`f.grow()`), and up to 3 of their bots (Boss Rush) or 4 (Superboss) fly in the arena with their handles and fire when their damage lands. Once in, `js/app/raid-help.js` moves them (RAID.md). The team list shows everyone in the fight by damage: a row under the HP bars in Boss Rush, a panel under the HP bar in the Superboss arena (the Superboss ticker also shows their hits). While your fight is held (Esc, the specials cards, a cutscene) theirs is held too.
 
 ## The dynamic pace
 
@@ -88,7 +88,8 @@ On by default; the Pace setting on `#/outbreaks` turns it to Fixed. The fight st
 
 ## Teamwork
 
-- **Block words**: one more for every 3 operators past the first (4 operators +1, 7 +2). Alone, a Boss Rush wind-up has one counter word fewer (at least one) and both engines give 10% less time per letter.
+- **Block words**: one more for every 3 operators past the first (4 operators +1, 7 +2). Alone, a Boss Rush wind-up has one counter word fewer (at least one) and both engines give 10% less time per letter. In the Superboss a longer block shows `SQUAD BLOCK` in the word line, and the helpers line up beside your bot with a strand of light each before it lands (RAID.md).
+- **The helpers' bots** take part (RAID.md, 3 Dec 2026): the boss turns on them, they dodge, get knocked back and fly home, and they face off, volley and team up with your bot. Your bot keeps its own shots, blocks and the finisher.
 - **Battery**: Outbreaks use your bot's World Boss battery (`js/app/battery.js`) at the World Boss rate, 30 minutes a full charge; with 3 or more operators in the fight it drains a quarter slower. A hit that reaches you costs the usual 0.5%. At 0% your bot leaves the fight ("Your battery ran out") and your damage stays. A bot under repair can't join.
 - **Group kills** pay more: the pool grows 15% for each other operator who did 5% or more, up to double.
 

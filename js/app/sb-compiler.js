@@ -1832,7 +1832,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     eye.getWorldPosition(v1);
     const lookAt = v2.copy(art).setY(2.2);
     if (t > nextGlance && !laser && !stack) { lookAway = { t0: t, at: new V(rnd(-18, 18), rnd(2, 14), rnd(-2, 10)) }; nextGlance = t + rnd(2.5, 5.5); }
-    if (lookAway && t - lookAway.t0 < 0.7) lookAt.lerp(lookAway.at, hump((t - lookAway.t0) / 0.7) * 0.9);
+    if (lookAway && t - lookAway.t0 < (lookAway.len || 0.7)) lookAt.lerp(lookAway.at, hump((t - lookAway.t0) / (lookAway.len || 0.7)) * 0.9);
     if (stack) lookAt.set(T.x + Math.sin(t * 2) * 12, 16, T.z + 6);   // it watches its columns grow
     let charge = 0;
     if (laser) {
@@ -2202,6 +2202,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     return eye.getWorldPosition(out);
   }
   // where Art's counter shot goes on a block: a column's top, or the low pointer screen (both beside the screen)
+  // raid-help.js: the eye looks at a helper (or along the squad's line) for secs
+  function glance(at, secs, t) { if (laser) return; lookAway = { t0: t, at: at.clone(), len: Math.max(0.5, secs) }; nextGlance = t + secs + 1.5; }
   function attacker(attack, owner, out) {
     if (attack === 'overflow') return out.set(T.x + (Math.random() < 0.5 ? -17 : 17), 16, T.z + 6);
     if (attack === 'laser' && laser) return out.copy(laser.R2);
@@ -2288,7 +2290,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // Art's bot keeps to a lane right of the tower (botLane, world x), so from the game shot the code laid over the
   // screen never hides it (sb-bots.js, sb-cam.js)
   const LANE = [9.5, 13];
-  return { group, props, update, event, apply, anchor, worldOf, attacker, subj, packets, reset, shots, dispose() {}, height: 27, width: 50, camY: 9, focus: new V(0, 12, -6), face: 'core',
+  return { group, props, update, event, apply, anchor, worldOf, attacker, glance, subj, packets, reset, shots, dispose() {}, height: 27, width: 50, camY: 9, focus: new V(0, 12, -6), face: 'core',
     finisher, finDebug: () => ({ FN, FT }),
     get botLane() { return laneOver || LANE; },
     // stills for review (the storyboard): pose({ tubes, wall, weak, lane }); pose(null) hands everything back

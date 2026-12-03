@@ -488,7 +488,10 @@ window.SuperScene = (() => {
           camShot: () => cam.shot(),
           camPos: () => camera.position,
           // kept clear of the stream overlays (the chat and camera slot float over the arena's right)
-          clear: () => (overlayHit ? overlayPush : null) });
+          clear: () => (overlayHit ? overlayPush : null),
+          // an Outbreak's helpers (raid-help.js): which boss, where its strikes leave, its phase, its look, the cutaways
+          boss: () => bossId, from: (k, ow, out) => attackerPos(k, ow, out), phase: () => phase,
+          glance: (at, secs) => { if (model && model.glance) model.glance(at, secs, clock.t); }, cam: (n2, x, len) => cam.want(n2, x, len) });
         artBot = bots.art;
       } catch (e) { bots = null; }
     }
@@ -624,7 +627,7 @@ window.SuperScene = (() => {
     // ---------- camera ----------
     // the broadcast camera: CamDirector plays the shots in sb-cam.js. dirSlow is the slow motion a shot asks for
     let dirSlow = 1, dirSlowUntil = 0, snapAt = 0, dirT = 0;
-    const cam = SuperCam.create(THREE, camera, { reduce: motionOff, model: () => model, inset: () => (opts.inset ? opts.inset() : 0), art: out => (bots ? bots.subject(out) : out.copy(artPos).setY(3.2)), bot: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), chase: () => (bots ? bots.chase() : null), setSlow: (k, len) => { dirSlow = k; dirSlowUntil = dirT + len; } });
+    const cam = SuperCam.create(THREE, camera, { reduce: motionOff, model: () => model, inset: () => (opts.inset ? opts.inset() : 0), art: out => (bots ? bots.subject(out) : out.copy(artPos).setY(3.2)), bot: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), chase: () => (bots ? bots.chase() : null), helpers: () => (bots && bots.raid ? bots.raid.spheres() : null), setSlow: (k, len) => { dirSlow = k; dirSlowUntil = dirT + len; } });
     // the next moment an attack at Art lands, in real seconds: no cutaway may hide one
     const THREAT = new Set(['block', 'packet', 'weak', 'decoy', 'fix']);
     function threatAt(nowMs) {

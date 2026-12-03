@@ -817,43 +817,79 @@ window.RushScene = (() => {
     // ---------- an Outbreak's other operators (OUTBREAKS.md) ----------
     // Up to 3 of their bots, the lite build, hold posts wide on the boss's flanks: past your bot on the left and out
     // to the right of the boss, never between the game shot's camera and the boss. Each fires a plain shot when its
-    // damage lands (mateShot) and its handle floats over it. They never take the boss's attacks: those aim at your bot.
+    // damage lands (mateShot) and its handle floats over it.
+    // The raid (3 Dec 2026, js/app/raid-help.js): once in, RaidHelp flies them at half the Superboss's scale. The titan
+    // turns on them now and then (a red sight, a bolt from its core; they roll out of it or are knocked back and fly
+    // home), they line up beside your bot before a wind-up, volley with your shots, and two of them pour beams into your
+    // bot when the titan is stunned. Your bot keeps its own shots, blocks and the kill.
     const MATE_POSTS = [[-1.3, 0.8, 2.5], [1.05, 0.72, 2.8], [1.45, 0.92, 3.4]];
+    let lost = false;
+    const RH = window.RaidHelp && bot && !window.__noRaid ? RaidHelp.create(THREE, scene, {   // window.__noRaid: the helpers as before (benches)
+      boss: 'titan', scale: 0.8, up: 0.3,
+      focus: out => coreWorld(out),
+      // each helper aims a little off the core, so a volley spreads over the titan's chest
+      target: (out, i) => { coreWorld(out); out.x += [-0.7, 0.7, -0.35, 0.45][i % 4]; out.y += [0.3, -0.2, 0.7, 0][i % 4]; return out; },
+      from: (k, ow, out) => coreWorld(out),
+      artBase: out => out.copy(bot.group.position),
+      art: out => out.copy(bot.at),
+      artMuzzle: out => bot.muzzle(out),
+      shot: (tier, from, to, land, opt) => { if (fx && fig && dying < 0) fx.shot(tier, from, to, land, { flash: 0.5, ...opt }); else land(to(new V())); },
+      burst: (at, n, c, x = {}) => { if (tfx) tfx.burst(at, Math.round(n * 0.7), { col: c, speed: (x.speed || 8) * 0.55, up: 1, life: x.life || 0.5, size: (x.size || 0.25) * 0.6 }); },
+      phase: () => stageN,
+      flare: () => { if (tfx) tfx.flash(bot.at, '#7ff0ff', 0.6); },
+    }) : null;
+    let RK = null;   // the helpers' instanced bots, made when the first one flies in (none in a Boss Rush run)
     const mateList = [];
     const mateLayer = document.createElement('div'); mateLayer.className = 'ob-mates3d'; mateLayer.setAttribute('aria-hidden', 'true'); host.append(mateLayer);
     function mates(list) {
       const want = (list || []).slice(0, 3);
-      for (const m of mateList.slice()) if (!want.some(w => w.name === m.name)) { m.out = nowS(); }
+      for (const m of mateList.slice()) if (!want.some(w => w.name === m.name) && !m.out) { m.out = nowS(); if (RH) { RH.drop(m.name); m.p.copy(m.f.group.position); m.v.set(0, 0, 0); } }
       want.forEach(w => {
         if (mateList.some(m => m.name === w.name && !m.out) || !window.BotFighter || !window.BotKit) return;
         const used = new Set(mateList.filter(m => !m.out).map(m => m.slot));
         let slot = 0; while (used.has(slot) && slot < MATE_POSTS.length - 1) slot++;
         try {
           const b = BotKit.random(w.name);
-          const f = BotFighter.create({ ...THREE, RoundedBoxGeometry: opts.RoundedBoxGeometry }, b.id, b.look, { gap: 7, scale: 1, lite: true, roam: true });
+          // RaidHelp's instanced stand-ins (4 draw calls for every helper, raid-help.js); a full bot when it isn't loaded
+          const f = RH && (RK ||= RaidHelp.kit(THREE, scene, 4)) ? RK.make(w.name, b.look.color || '#9fd8ff', 1) : BotFighter.create({ ...THREE, RoundedBoxGeometry: opts.RoundedBoxGeometry }, b.id, b.look, { gap: 7, scale: 1, lite: true, roam: true });
+          if (!f) return;
           f.group.scale.setScalar(0.66); f.group.position.set(MATE_POSTS[slot][0] * 14, 9, HOME.z - 2); scene.add(f.group);
           const el = document.createElement('span'); el.className = 'ob-mate3d'; el.textContent = w.name; mateLayer.append(el);
           mateList.push({ name: w.name, f, slot, el, born: nowS(), out: 0, p: f.group.position.clone(), v: new V() });
         } catch (e) { console.warn('outbreak mate', e); }
       });
     }
-    function mateDrop(m) { scene.remove(m.f.group); m.f.dispose(); m.el.remove(); mateList.splice(mateList.indexOf(m), 1); }
+    function mateDrop(m) { if (RH) RH.drop(m.name); scene.remove(m.f.group); m.f.dispose(); m.el.remove(); mateList.splice(mateList.indexOf(m), 1); }
     function mateShot(name, tier = 1) {
       const m = mateList.find(x => x.name === name && !x.out);
-      if (!m || !fig || dying >= 0) return false;
+      if (!m || !fig || dying >= 0 || (RH && !RH.free(name))) return false;
       m.f.attack(0);
       const from = m.f.muzzle(new V()), off = new V(rnd(-0.9, 0.9), rnd(-0.6, 0.9), 0);
       if (fx) setTimeout(() => { if (fig && dying < 0) fx.shot(Math.max(1, Math.min(2, tier)), from, out => coreWorld(out).add(off), () => react('flinch', 0.4), { color: '#9fd8ff' }); }, 75);
       return true;
     }
     const mv = new V(), mw = new V();
+    let rhRects = [], rhAt = -9;
     function mateFrame(t, dt) {
       if (!mateList.length) return;
+      // the raid moves the helpers that have flown in (their first 1.4 s are the swoop to the flank)
+      if (RH) {
+        for (const m of mateList) if (!m.out && t - m.born > 1.4 && !RH.has(m.name)) RH.add(m.name, m.f, m.f.colour || '#9fd8ff');
+        RH.update(t, dt, { fight: !!fig && dying < 0 && !lost, threatIn: windOn ? 0 : threatMs / 1000, n: mateList.filter(m => !m.out).length + 1, camPos: camera.position });
+        if (t - rhAt > 0.5) {
+          rhAt = t; const r0 = host.getBoundingClientRect();
+          rhRects = [...host.querySelectorAll('.wb-combo:not([hidden]), .wb-tip, .wb-banner:not([hidden]), .wb-status > *, .rush-over:not([hidden])')]
+            .map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0).map(r => ({ x0: r.left - r0.left - 6, y0: r.top - r0.top - 6, x1: r.right - r0.left + 6, y1: r.bottom - r0.top + 6 }));
+        }
+        RH.keepClear(camera, rhRects, host.clientWidth, host.clientHeight, dt);
+      }
+      if (RK) RK.frame(dt);
       bossAt(mv);
       const R = Math.hypot(HOME.x - mv.x, HOME.z - mv.z), d0 = Math.atan2(HOME.x - mv.x, HOME.z - mv.z);
       for (const m of mateList.slice()) {
         const P = MATE_POSTS[m.slot];
         if (m.out) { m.p.y += dt * 9; m.p.x += Math.sign(P[0]) * dt * 8; if (t - m.out > 1.2) { mateDrop(m); continue; } }
+        else if (RH && RH.has(m.name) && t - m.born > 1.4) { m.p.copy(m.f.group.position); }
         else {
           const a = d0 + P[0], r = R * P[1];
           mw.set(mv.x + Math.sin(a) * r, P[2] + Math.sin(t * 1.1 + m.slot * 2) * 0.3, mv.z + Math.cos(a) * r);
@@ -862,8 +898,8 @@ window.RushScene = (() => {
           m.v.addScaledVector(mw.sub(m.p), k * k * dt).multiplyScalar(Math.max(0, 1 - 2 * k * 0.8 * dt));
           m.p.addScaledVector(m.v, dt);
         }
-        m.f.group.position.copy(m.p);
-        coreWorld(mw); m.f.group.rotation.set(0, Math.atan2(mw.x - m.p.x, mw.z - m.p.z), 0);
+        const raid = RH && RH.has(m.name) && !m.out && t - m.born > 1.4;
+        if (!raid) { m.f.group.position.copy(m.p); coreWorld(mw); m.f.group.rotation.set(0, Math.atan2(mw.x - m.p.x, mw.z - m.p.z), 0); }
         m.f.update(dt);
         // the handle over it, kept off the edges
         mw.copy(m.p); mw.y += 1.6; mw.project(camera);
@@ -1114,7 +1150,7 @@ window.RushScene = (() => {
     let enterMs = 0;   // the entrance now playing, for the page to hold the count until it's done
     let introT = 1, dying = -1, enraged = false, moveOn = false, paused = false, heat = 0;
     function setBoss(s, instant) {
-      slotNow = s;
+      slotNow = s; lost = false; if (RH) RH.event('go');
       const b = s.boss;
       palTo.a.set(b.color); palTo.b.set(b.color).multiplyScalar(0.5); palTo.bg.set(b.base); palTo.fog.set(b.fog);
       palTo.b.lerp(new THREE.Color(b.color2), 0.35);
@@ -1189,6 +1225,7 @@ window.RushScene = (() => {
         windOn = false; atkT = 0; reelAt = nowS(); jolt = 0;
         // your block (extra.block, from the page): the bot's shield takes the blow; a spell's stagger is only the reel
         const mine = !!(extra && extra.block);
+        if (mine && RH) RH.event('block', { attack: 'slam' });
         if (bot && mine) { bot.brace(false); bot.block(); if (!fig.P.T) shieldFx(); }
         if (fig.P.T) fig.P.T.strike(false);
         if (mine) want('block');
@@ -1238,6 +1275,7 @@ window.RushScene = (() => {
     }
     function fire(h) {
       if (!fig || dying >= 0) { if (opts.onImpact) opts.onImpact(h, null, null); return; }
+      if (RH) RH.event('hit', { src: h.kind, tier: h.tier || 1 });
       const from = bot ? bot.muzzle(v2) : v2.copy(YOU).add(v1.set(rnd(-0.3, 0.3), 0.2, 0));
       const land = at => {
         react('flinch', h.amount / 10);
@@ -1382,6 +1420,8 @@ window.RushScene = (() => {
         dirCtx.threatAt = t + threatMs / 1000;
         // a boss that keeps its own keep-out spheres (the Jackpot's cabinet lunges at your bot): no cutaway puts the camera inside it
         dirCtx.occluders = fig && fig.P.T && fig.P.T.occ && dying < 0 ? fig.P.T.occ() : null;
+        // and the helpers' bots (raid-help.js): a cutaway near your bot swings clear of them
+        if (RH) { const hs = RH.spheres(); if (hs.length) dirCtx.occluders = (dirCtx.occluders || []).concat(hs); }
         // the titan's signature shot when the coast is clear: idle, nothing at you for the shot and the way back
         if (fig && fig.P.T && dying < 0 && !windOn && !reviewCam && /idle|strike/.test(fig.P.T.mode()) && director.shot() === 'game'
           && t > sigShotAt && threatMs > (SIG_LEN + 1.6) * 1000) { sigShotAt = t + 2; want('signature'); }
@@ -1432,6 +1472,8 @@ window.RushScene = (() => {
     }
     function dispose() {
       for (const m of mateList.slice()) mateDrop(m);
+      if (RH) RH.dispose();
+      if (RK) RK.dispose();
       mateLayer.remove();
       if (aq) aq.dispose();
       renderer.setAnimationLoop(null);
@@ -1470,16 +1512,16 @@ window.RushScene = (() => {
       cutaway: () => !!(director && director.shot() !== 'game'),
       setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
       mates, mateShot, mateInfo: () => mateList.map(m => ({ name: m.name, slot: m.slot, out: !!m.out, p: m.p.toArray().map(x => +x.toFixed(2)) })),
-      windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); },
+      windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); if (RH) RH.event('windup', { kind: atk || 'slam', ms }); },
       windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },
       // a titan's blow reaches the bot at contact (onYou below); the others' lunge lands at once
-      slam: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) { fig.P.T.strike(true); want('hit'); } else { atkT = 1; botHit(1); want('hit'); } shake = Math.max(shake, 0.8); tintAmt = Math.max(tintAmt, calm ? 0.5 : 0.8); tintHex = '#ff4d5e'; },
-      stun: ms => { stunUntil = nowS() + ms / 1000; windOn = false; if (bot) bot.brace(false); },
+      slam: () => { if (RH) RH.event('blockFail', { attack: 'slam' }); windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) { fig.P.T.strike(true); want('hit'); } else { atkT = 1; botHit(1); want('hit'); } shake = Math.max(shake, 0.8); tintAmt = Math.max(tintAmt, calm ? 0.5 : 0.8); tintHex = '#ff4d5e'; },
+      stun: ms => { stunUntil = nowS() + ms / 1000; windOn = false; if (bot) bot.brace(false); if (RH) RH.event('opening'); },
       // typing: each correct key charges the bot's orb (frac: share of the word typed), a wrong one glitches it
       key: (frac, wpm) => { if (bot) bot.key(frac, wpm); },
       typo: () => { if (bot) bot.typo(); },
       guard: () => { if (bot) bot.guard(); },
-      lose: () => { if (bot) { bot.ko(); want('down'); } },
+      lose: () => { lost = true; if (RH) RH.event('lose'); if (bot) { bot.ko(); want('down'); } },
       enrage: on => { enraged = !!on; if (on) { glitchK = 0.6; glitchUntil = nowS() + 0.5; } },
       setShield: f => { shieldF = f; },
       setSign: text => { if (fig && fig.P.setText) fig.P.setText(text || 'NODLES'); },
@@ -1511,6 +1553,7 @@ window.RushScene = (() => {
       },
       defeat: () => {
         if (!fig) return;
+        if (RH) RH.event('win');
         if (bot) { bot.brace(false); setTimeout(() => bot && bot.victory(), fig.P.T ? 2300 : 900); }
         setTimeout(() => mateList.forEach(m => m.f.victory()), fig.P.T ? 2300 : 900);
         if (fig.P.T) { threatMs = Infinity; fig.P.T.die(); want('kill'); juice.slow(0.7); }

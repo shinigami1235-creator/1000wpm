@@ -516,7 +516,9 @@
         else if (st.status !== 'stagger' || Date.now() - t0 > 15000) clearInterval(iv);
       }, 200);
     };
-    hooks({ L, kind: 'sb', win, fight: () => fight, begin, arena });
+    // tests: hold the fight's clock (no attacks come) while the scene is stepped for stills
+    const hold = on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } };
+    hooks({ L, kind: 'sb', win, fight: () => fight, begin, arena, hold });
     return () => {
       GameGuard.stop();
       if (!L.over) L.finish('left', sumOf(fight.result()));
@@ -550,6 +552,18 @@
     begin: () => cur && cur.begin && cur.begin(),
     level: v => { if (cur) { cur.L.dyn.set(v); if (cur.kind === 'rush' && cur.plan()) window.OutbreakFight.rushPace(cur.plan(), cur.L.s, cur.L.dyn.k(), cur.L.n); } return cur && cur.L.dyn.n(); },
     finish: () => cur && cur.win(),
+    // a Superboss outbreak's arena (scene, bench), and a SuperBot typing for you at wpm (0 stops it); it skips the specials
+    arena: () => cur && cur.arena,
+    hold: on => cur && cur.hold && cur.hold(on),
+    bot: (wpm = 90) => {
+      if (!cur || cur.kind !== 'sb') return false;
+      if (cur.botIv) clearInterval(cur.botIv);
+      cur.botIv = 0;
+      if (!wpm) return false;
+      const f = cur.fight(), b = SuperBot.create({ state: () => f.state(), char: c => f.char(c), back: w => f.back(w), now: () => performance.now() }, { wpm, acc: 0.985, react: 240 });
+      cur.botIv = setInterval(() => { if (f.me.selection && f.me.selection()) { f.me.skip('skip'); return; } if (f.state().status === 'fight' || f.state().status === 'finish') b.step(); }, 16);
+      return true;
+    },
     state: () => cur && { kind: cur.kind, n: cur.L.n, present: cur.L.present, my: Math.round(cur.L.my), level: cur.L.dyn.n(), solo: cur.L.s.solo, max: cur.L.s.max, start: cur.L.s.start, over: cur.L.over, result: cur.L.result && { how: cur.L.result.how, rank: cur.L.result.me.rank, coins: cur.L.result.coins } },
   };
 

@@ -922,6 +922,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
         if (u >= 1) s.act = null;
       }
       if (focus > 0) look.lerp(aimLook(id, fTo, v4), focus);
+      // (3 Dec 2026, raid-help.js) an idle head turns to look at a helper it's about to strike, or along the squad's line
+      // in a face-off, and leans a little toward it
+      if (glance && t < glance.until && !s.act && s.up) { const g = smooth(clamp((t - glance.t0) / 0.2, 0, 1)) * smooth(clamp((glance.until - t) / 0.2, 0, 1)); look.lerp(glance.at, 0.9 * g); v1.add(v4.copy(glance.at).sub(v1).setY(0).normalize().multiplyScalar(1.1 * g)); jaw = Math.max(jaw, 0.2 + 0.35 * g); eyeK = Math.max(eyeK, 1 + g); }
       // the roar at a phase change: every head rears back with its jaws open
       if (roarIn > 0 && s.up && (!s.act || s.act === 'reel')) {
         v1.add(v2.set(D.dir * 1.2 * roarIn, 2.6 * roarIn, -2 * roarIn)).add(v4.set(Math.sin(t * 38 + ph) * 0.12 * roarIn, Math.sin(t * 33) * 0.1 * roarIn, 0));
@@ -1158,6 +1161,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
     if (at === 'neck:root') return cutAt(out);
     return core.getWorldPosition(out);
   }
+  // raid-help.js: the heads look at a point for secs
+  let glance = null;
+  function glanceAt(at, secs, t) { glance = { at: at.clone(), t0: t, until: t + secs }; }
   function attacker(attack, owner, out) {
     if (attack === 'slam') return out.copy(BODY).setY(4);
     const s = st[owner] || (attack === 'breath' ? st.root : attack === 'mend' ? st.patch : st.fork);
@@ -1194,7 +1200,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const dm = new THREE.Matrix4(), dp = new V(), dq = new Q(), ds = new V();
   // (Root's neck: each vertebra where it is drawn, on the stump or on the part that slid off)
   const neckDbg = id => Array.from({ length: SEGS }, (_, i) => { if (id === 'root') dm.copy(dbgM[i]); else necks[id].v.getMatrixAt(i, dm); dm.decompose(dp, dq, ds); return [dp.x, dp.y, dp.z, dq.x, dq.y, dq.z, dq.w].map(x => +x.toFixed(4)); });
-  return { group, props, update, event, anchor, worldOf, attacker, subj, reset, dispose, finisher, neckDbg, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
+  return { group, props, update, event, anchor, worldOf, attacker, glance: glanceAt, subj, reset, dispose, finisher, neckDbg, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
     // for tests: where each head is, where its mouth is and which way its snout points
     heads: Object.fromEntries(Object.keys(st).map(k => { const g = heads[k].g, m = mouthWorld(k, new V()), f = new V(0, 0, 1).applyQuaternion(g.quaternion); return [k, { up: st[k].up, act: st[k].act, pos: g.position.toArray().map(x => +x.toFixed(2)), mouth: m.toArray().map(x => +x.toFixed(2)), fwd: f.toArray().map(x => +x.toFixed(3)), orb: st[k].orb ? st[k].orb.pos.toArray().map(x => +x.toFixed(2)) : null }]; })) }) };
 };

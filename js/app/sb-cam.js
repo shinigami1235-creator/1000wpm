@@ -156,6 +156,11 @@ window.SuperCam = (() => {
         { len: 0.55, cut: 1, slow: 0.45, fov: 50, omega: 10, pose: (c, out) => { pair(P); out.pos.copy(Bg).addScaledVector(fw, -4.2 + c.u * 0.8).addScaledVector(rt, 2.6); out.pos.y = Math.max(0.9, B.y - 2.2); out.look.copy(P).setY(P.y + 1.5); } },
         { len: 0.7, omega: 4, fov: 46, pose: (c, out) => { pair(P); out.pos.copy(Bg).addScaledVector(fw, -5 - c.u).addScaledVector(rt, 3.4); out.pos.y = Math.max(1.2, B.y - 1.6); out.look.copy(P).setY(P.y + 1); } },
       ] },
+      // the squad (3 Dec 2026, raid-help.js): low behind the line of bots, their backs across the frame and the boss over
+      // them; asked for by a face-off or a group attack in an Outbreak
+      squad: { pri: 2, parts: [
+        { len: 1.2, cut: 1, fov: 54, omega: 5, pose: (c, out) => { pair(P); out.pos.copy(Bg).addScaledVector(fw, -9.5 + c.u * 1.2).addScaledVector(rt, 1.2); out.pos.y = Math.max(1.4, B.y - 0.6); out.look.copy(P).lerp(B, 0.35); out.look.y = Math.max(B.y + 1.5, P.y * 0.75); } },
+      ] },
       // the drop chase: a tracking shot from the side that keeps the bot and the item in frame
       chase: { pri: 2, len: 2, fov: 44, omega: 5, pose: (c, out) => {
         pair(P); const ch = o.chase ? o.chase() : null, to = ch ? ch.to : Bg;
@@ -248,6 +253,8 @@ window.SuperCam = (() => {
     const ctx = { threatAt: Infinity, t: 0, dt: 0, finishing: false, occluders: [keepOut] };
     function update(t, dt, threatAt, finishing) {
       ctx.threatAt = threatAt; ctx.t = t; ctx.dt = dt; ctx.finishing = finishing; artBody(keepOut.c);
+      // an Outbreak's helpers (raid-help.js) are kept out of too
+      const hs = o.helpers ? o.helpers() : null; ctx.occluders = hs && hs.length ? [keepOut, ...hs] : [keepOut];
       if (dir) {
         // the director's springs are explicit: on a slow frame step them in small pieces so they never overshoot
         const n = Math.min(8, Math.max(1, Math.ceil(dt / (1 / 40))));

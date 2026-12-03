@@ -708,26 +708,31 @@ window.SuperBots = (() => {
     const allies = [];   // { f, name, item, col, slot, state, at, p, v, lift, shotAt, keyAt, keyN, leaveAt, label }
     function spawnAlly(name, item) {
       if (!window.BotFighter || !window.BotKit) return null;
-      const live = allies.filter(a => a.state !== 'out');
+      const live = allies.filter(a => a.state !== 'out' && (a.item === 'mate') === (item === 'mate'));
       if (live.length >= CAP) leave(live[0]);
       // never more than 6 bots in all: the oldest on its way out goes at once (items can come faster than bots fly off)
       while (allies.length >= CAP + 2) { const a = allies.find(x => x.state === 'out') || allies[0]; drop1(a); }
       const used = new Set(allies.filter(a => a.state !== 'out').map(a => a.slot));
       let slot = 0; while (used.has(slot) && slot < POSTS.length - 1) slot++;
       let f;
-      try { const b = BotKit.random(name); f = BotFighter.create(T3, b.id, { ...b.look, color: ITEM[item] || '#f2c230' }, { gap: 8, scale: 0.86, lite: true, roam: true }); } catch (e) { return null; }
+      // an Outbreak's helpers are RaidHelp's instanced stand-ins (4 draw calls for all of them, raid-help.js); a viewer's
+      // bot is a full BotFighter for its few seconds on stage
+      try {
+        if (item === 'mate' && H && (HK ||= RaidHelp.kit(THREE, scene, 6))) { f = HK.make(name, BotKit.random(name).look.color || ITEM.mate, 0.95); if (!f) return null; }
+        else { const b = BotKit.random(name); f = BotFighter.create(T3, b.id, { ...b.look, color: ITEM[item] || '#f2c230' }, { gap: 8, scale: 0.86, lite: true, roam: true }); }
+      } catch (e) { return null; }
       const sd = POSTS[slot][0] < 0 ? -1 : 1;
       faceVecs(M.yaw);
       // down out of the sky on its side of Art
       const p = new V().copy(M.p).addScaledVector(right, sd * 12).addScaledVector(fwd, 3); p.y = 17;
       f.group.position.copy(p);
       scene.add(f.group);
-      const a = { f, name, item, col: ITEM[item] || '#f2c230', slot, state: 'in', at: t, p, from: p.clone(), v: new V(), shotAt: t + 1.6, keyAt: t + 0.8, keyN: 0, leaveAt: t + 12, label: label(name, ITEM[item]) };
+      const a = { f, name, item, col: (item === 'mate' && f.colour) || ITEM[item] || '#f2c230', slot, state: 'in', at: t, p, from: p.clone(), v: new V(), shotAt: t + 1.6, keyAt: t + 0.8, keyN: 0, leaveAt: t + 12, label: label(name, ITEM[item]) };
       allies.push(a);
       return a;
     }
-    function drop1(a) { scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); allies.splice(allies.indexOf(a), 1); }
-    function leave(a) { if (a.state === 'out') return; a.state = 'out'; a.at = t; }
+    function drop1(a) { if (H) H.drop(a.name); scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); allies.splice(allies.indexOf(a), 1); }
+    function leave(a) { if (a.state === 'out') return; if (H && a.mate) { H.drop(a.name); a.v.set(0, 0, 0); a.p.copy(a.f.group.position); } a.state = 'out'; a.at = t; }
     const postOf = (a, out) => {
       const P = POSTS[a.slot]; faceVecs(M.yaw);
       out.copy(M.p).addScaledVector(right, P[0]).addScaledVector(fwd, -P[2]);
@@ -761,6 +766,30 @@ window.SuperBots = (() => {
       a.f.attack(0);
     }
 
+    // ---------- the raid (3 Dec 2026): an Outbreak's helpers take part (js/app/raid-help.js) ----------
+    // The boss turns on them, they dodge, take hits and fly back, brace in a line with Art's bot before a big attack,
+    // volley with its shots and team up with it. Art's bot keeps its own shots, blocks and the finisher.
+    let opsN = 1, boostUntil = 0;
+    const SND = { helperHit: 'hit', volley: 'ally', relay: 'powerup', whoosh: 'whoosh' };
+    const H = window.RaidHelp && !window.__noRaid ? RaidHelp.create(THREE, scene, {   // window.__noRaid: the helpers as before (benches)
+      boss: () => (o.boss ? o.boss() : 'titan'),
+      focus: out => o.focus(out),
+      target: (out, i) => o.target(out, i),
+      from: (kind, owner, out) => (o.from ? o.from(kind, owner, out) : o.focus(out)),
+      artBase: out => out.set(M.p.x, M.lift, M.p.z),
+      art: out => bodyAt(out),
+      artMuzzle: out => (bot ? bot.muzzle(out) : bodyAt(out)),
+      shot: (tier, from, to, land, opt) => { if (o.fx) o.fx.shot(tier, from, to, land, { flash: 0.5, ...opt }); else land(to(new V())); },
+      burst: (at, n, c, x) => K.fx.burst(at, n, c, x),
+      gather: (at, c) => K.fx.suck(at, 1.4, 6, c, 0.35, 0.16),
+      glance: o.glance, phase: o.phase, cam: o.cam,
+      sfx: n => { if (o.sfx && SND[n]) o.sfx(SND[n], n === 'relay' ? 3 : 1); },
+      // the launch: a helper throws Art's bot up, and it may fly higher than its patch for a moment
+      launch: k => { if (!bot || fin) return; boostUntil = t + 1.4; M.liftV += 13 * k; bot.move('leap', { len: 0.6 }); flareAt = t; },
+      flare: () => { flareAt = t; },
+    }) : null;
+    let HK = null;   // the helpers' instanced bots, made when the first one flies in (none in a stream)
+
     // ---------- names: small labels over the drops and the allies, kept off the HUD ----------
     const layer = document.createElement('div'); layer.className = 'sb-allies'; layer.setAttribute('aria-hidden', 'true');
     if (o.host) o.host.append(layer);
@@ -769,7 +798,7 @@ window.SuperBots = (() => {
     function hudRects() {
       if (!o.host) return [];
       const r0 = o.host.getBoundingClientRect();
-      return [...o.host.querySelectorAll('.sb-type, .sb-top, .sb-artbox, .sb-ticker, .sb-dps, .sb-alerts > *, .sb-banner:not([hidden]), .sb-code:not([hidden])')]
+      return [...o.host.querySelectorAll('.sb-type, .sb-top, .sb-artbox, .sb-ticker, .sb-dps, .sb-alerts > *, .sb-banner:not([hidden]), .sb-code:not([hidden]), .ob-team, .ob-leave')]
         .map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ x0: r.left - r0.left - 6, y0: r.top - r0.top - 6, x1: r.right - r0.left + 6, y1: r.bottom - r0.top + 6 }));
     }
     function place(el, world, cam3) {
@@ -816,6 +845,7 @@ window.SuperBots = (() => {
     // event mates { list: [{ name }] }: their bots hold the ally posts for as long as they're in the fight (4 at most);
     // event teamHit { who }: that one's damage landed, so it fires
     function syncMates(list) {
+      opsN = list.length + 1;
       const want = list.slice(0, CAP).map(x => x.name);
       for (const a of allies) if (a.mate && a.state !== 'out' && !want.includes(a.name)) leave(a);
       for (const name of want) {
@@ -828,7 +858,10 @@ window.SuperBots = (() => {
     // ---------- events ----------
     function event(n, d = {}, snap) {
       if (n === 'mates' && !fin) syncMates(d.list || []);
-      if (n === 'teamHit' && d.who && !fin) { const a = allies.find(x => x.mate && x.name === d.who && x.state === 'fight'); if (a) allyShot(a); }
+      if (H && n !== 'key' && n !== 'mates') H.event(n, d);
+      // the Hydra's open neck and the Leviathan's weak point are openings: a team-up beam
+      if (H && ((n === 'neck' && d.on) || n === 'weakOpen')) H.event('opening');
+      if (n === 'teamHit' && d.who && !fin) { const a = allies.find(x => x.mate && x.name === d.who && x.state === 'fight'); if (a && (!H || H.free(a.name))) allyShot(a); }
       if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
       if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever') {
         bot.attack(clamp((d.tier || 1) - 1, 0, 3)); keys = 0;
@@ -981,7 +1014,7 @@ window.SuperBots = (() => {
         if (pin || freeFly) { /* a pinned bot or one on a run may be anywhere */ }
         else if (M.p.z < ZONE.zNear) { M.p.z = ZONE.zNear; M.v.z = Math.abs(M.v.z) * 0.3; }
         if (!freeFly && M.p.z > ZONE.zFar) { M.p.z = ZONE.zFar; M.v.z = -Math.abs(M.v.z) * 0.3; }
-        if (!c.lost && !pin) M.lift = clamp(M.lift, ZONE.lo - (chase ? 0.4 : 0), ZONE.hi + (freeFly ? 4 : 1) + o.liftK());
+        if (!c.lost && !pin) M.lift = clamp(M.lift, ZONE.lo - (chase ? 0.4 : 0), ZONE.hi + (freeFly ? 4 : 1) + (t < boostUntil ? 5 : 0) + o.liftK());
       }
       art.set(M.p.x, 0.9, M.p.z);
       // it faces the boss, turning smoothly (the finisher may point it along its flight, at its target or away)
@@ -1047,6 +1080,7 @@ window.SuperBots = (() => {
       }
 
       // ---------- allies ----------
+      if (H) H.update(t, dt, { fight: !fin && snap && snap.status === 'fight', threatIn: c.threatIn, n: opsN, camPos: o.camPos && o.camPos() });
       for (const a of allies.slice()) {
         const f = a.f;
         if (a.state === 'in') {
@@ -1055,13 +1089,17 @@ window.SuperBots = (() => {
           postOf(a, v1); v3.copy(a.p);
           a.p.lerpVectors(a.from, v1, e); a.p.y += Math.sin(u * Math.PI) * 2.5;
           a.v.copy(a.p).sub(v3).divideScalar(Math.max(1e-3, dt));
-          if (u >= 1) { a.state = 'fight'; a.v.set(0, 0, 0); }
+          if (u >= 1) { a.state = 'fight'; a.v.set(0, 0, 0); if (H && a.mate) { a.f.group.position.copy(a.p); H.add(a.name, f, a.col); } }
           f.group.position.copy(a.p);
         } else if (a.state === 'fight') {
-          postOf(a, v1);
-          a.v.addScaledVector(v3.copy(v1).sub(a.p), 9 * dt).multiplyScalar(Math.max(0, 1 - 4 * dt));
-          a.p.addScaledVector(a.v, dt);
-          f.group.position.copy(a.p);
+          // a helper in the raid is moved by RaidHelp (its post, its dodges, knocks and the group moves)
+          if (H && H.has(a.name)) a.p.copy(f.group.position);
+          else {
+            postOf(a, v1);
+            a.v.addScaledVector(v3.copy(v1).sub(a.p), 9 * dt).multiplyScalar(Math.max(0, 1 - 4 * dt));
+            a.p.addScaledVector(a.v, dt);
+            f.group.position.copy(a.p);
+          }
           // it types too: its orb fills, then a shot
           if (fight && t >= a.keyAt) { a.keyN++; f.key(clamp(a.keyN / 5, 0, 1)); a.keyAt = t + rnd(0.1, 0.2); }
           // (1 Dec 2026, Gid: a white streak over Art's bot read as its sword appearing and vanishing) no ally shots while the
@@ -1077,21 +1115,27 @@ window.SuperBots = (() => {
           if (u >= 1) { drop1(a); continue; }
         }
         // allies face the boss when fighting, their way of travel otherwise
-        const ay = a.state === 'fight' ? Math.atan2(foc.x - a.p.x, foc.z - a.p.z) : Math.atan2(a.v.x, a.v.z) || M.yaw;
-        let dd = ay - f.group.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
-        f.group.rotation.y += dd * Math.min(1, dt * 5);
+        if (!(H && H.has(a.name))) {
+          const ay = a.state === 'fight' ? Math.atan2(foc.x - a.p.x, foc.z - a.p.z) : Math.atan2(a.v.x, a.v.z) || M.yaw;
+          let dd = ay - f.group.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+          f.group.rotation.y += dd * Math.min(1, dt * 5);
+        }
         f.update(dt);
       }
       updateCrowd(snap);
+      if (HK) HK.frame(dt);
     }
     // labels need the camera after it moves for the frame
     function labels(cam3) {
       if (t - hudAt > 0.5) { hud = hudRects(); hudAt = t; }
       for (const dp of drops) place(dp.label, v1.copy(dp.g.position).setY(dp.g.position.y + 1.4), cam3);
       for (const a of allies) place(a.label, a.f.bot.body.getWorldPosition(v1).setY(v1.y + 1.5), cam3);
+      if (H && o.host) H.keepClear(cam3, hud, o.host.clientWidth, o.host.clientHeight, Math.min(0.1, t - (labelT || t))); labelT = t;
     }
+    let labelT = 0;
 
     function clear() {
+      if (H) H.clear();
       for (const dp of drops.slice()) removeDrop(dp);
       for (const a of allies.splice(0)) { scene.remove(a.f.group); a.f.dispose(); if (a.label) a.label.remove(); }
       chase = null; mode = 'flit'; weaveQ = null;
@@ -1103,10 +1147,13 @@ window.SuperBots = (() => {
       scene.remove(aura, ...rings, blade.g, blade.rib, blade.trail.mesh);
       if (crowd) { crowd.meshes.forEach(m => scene.remove(m)); crowd.dispose(); }
       layer.remove();
+      if (H) H.dispose();
+      if (HK) HK.dispose();
       keep.forEach(x => x.dispose && x.dispose());
     }
     return {
       get art() { return bot; },
+      raid: H,
       aim: out => bodyAt(out),
       // a blocked attack stops a little in front of the bot, toward the boss
       shieldAt: out => { bodyAt(out); faceVecs(M.yaw); return out.addScaledVector(fwd, 3.2).setY(out.y - 0.4); },
@@ -1133,7 +1180,7 @@ window.SuperBots = (() => {
       finPose: q2 => { if (!q2) { if (fin) fin.still = null; return; } if (!fin) finStart(); fin.still = q2; fin.pitch = q2.pitch || 0; fin.bp = q2.bp || null; bladeTo = bladeK = q2.blade ?? 1; if (q2.swing != null) swing = q2.swing; if (bot && q2.body) bot.pose(q2.body, q2.u ?? 0.5); },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },
       event, update, labels, clear, dispose, variant: (attack, v) => { variants[attack] = v; },
-      info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),
+      info: () => ({ variants: { ...variants }, mode, path: path ? path.kind + (path.side ? (path.side > 0 ? '+' : '-') + (path.deep || 0).toFixed(1) : '') : null, fin: fin && fin.mv ? fin.mv.move : null, p: [+M.p.x.toFixed(2), +M.lift.toFixed(2), +M.p.z.toFixed(2)], pow: +pow.toFixed(2), allies: allies.map(a => ({ name: a.name, item: a.item, state: a.state })), raid: H ? H.info() : null, drops: drops.map(d => d.item), crowd: Math.round(crowdN) }),
     };
   }
   return { create, ITEM };
