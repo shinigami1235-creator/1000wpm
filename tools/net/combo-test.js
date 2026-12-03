@@ -2,7 +2,7 @@
 // drops you to, the two-floor drop from an unblocked hit, and the perks and spells that change them.
 // node tools/net/combo-test.js
 const load = require('./load');
-const { Combat } = load();
+const { Combat } = load(['js/app/combat/specials.js']);
 let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL', msg); } };
 const eq = (a, b, msg) => ok(a === b, `${msg}: got ${a}, want ${b}`);
@@ -163,6 +163,40 @@ function eng(extra = {}) { let t = 0; const me = Combat.create({ now: () => t, r
   eq(me.rule, 'forgiving', 'party: the player keeps their rule'); eq(st.players.find(p => p.id === 'b').rule, 'strict', 'party: a bot plays strict');
   ok(seenPos.size > 5, `party: effects placed (${seenPos.size})`); eq(close, 0, 'party: no effect lands closer than 3 words');
   ok((run.result() || { players: [] }).players.find(p => p.id === 'me').fxWords > 0, 'party: effect words typed clean hit harder');
+}
+// Hits drop your combo (Art via Gid, 3 Dec 2026): off keeps the combo, on (and left out) drops two floors
+{
+  const { me } = eng({ hitBreak: false });
+  me.debug.setCombo(40);
+  const r = me.hurt('slam');
+  ok(!r.blocked && r.kept, 'hitBreak off: the hit lands and is marked kept'); eq(me.state().combo, 40, 'hitBreak off: combo stays');
+  const b = eng({ hitBreak: true }); b.me.debug.setCombo(40); b.me.hurt('slam'); eq(b.me.state().combo, 10, 'hitBreak on: two floors');
+  const d = eng(); d.me.debug.setCombo(40); d.me.hurt('slam'); eq(d.me.state().combo, 10, 'hitBreak left out: two floors');
+  eq(Combat.hitScore(true), 1.1, 'score x1.10 with it on'); eq(Combat.hitScore(false), 1, 'score x1 with it off');
+}
+// the lead-in to the selector: 1.2 s where nothing hurts, then the cards; a hold keeps it back until the big attack is over
+{
+  let hold = false;
+  const E = eng({ select: true, hitBreak: true, holdSelect: () => hold });
+  const ev = []; for (const n of ['selectSoon', 'select', 'reorient']) E.me.on(n, e => ev.push(n));
+  E.at(1000); E.me.debug.setCombo(9); E.me.word({ letters: 4, clean: true });
+  eq(ev.join(','), 'selectSoon', 'combo 10: the lead-in starts, no cards yet');
+  ok(E.me.reorienting(), 'reorienting in the lead-in');
+  const r = E.me.hurt('slam'); ok(r.blocked && r.reorient, 'a hit in the lead-in is negated'); eq(E.me.state().combo, 10, 'and the combo stays');
+  E.at(2100); E.me.tick(); ok(!E.me.state().select, 'still waiting at 1.1 s');
+  E.at(2250); E.me.tick(); ok(!!E.me.state().select, 'cards open after 1.2 s'); ok(!E.me.reorienting(), 'lead-in over');
+  E.me.skip('skip');
+  hold = true; ev.length = 0;
+  E.at(5000); E.me.debug.setCombo(24); E.me.word({ letters: 4, clean: true });
+  eq(ev.length, 0, 'combo 25 during a big attack: nothing yet');
+  E.at(7000); E.me.tick(); eq(ev.length, 0, 'still held');
+  hold = false; E.at(7100); E.me.tick(); eq(ev.join(','), 'selectSoon', 'hold over: the lead-in starts');
+  E.at(8400); E.me.tick(); eq(E.me.state().select && E.me.state().select.combo, 25, 'then the 25 cards');
+  E.me.skip('skip'); ev.length = 0;
+  // a big attack starting inside the lead-in sends it back to waiting
+  E.at(9000); E.me.debug.setCombo(49); E.me.word({ letters: 4, clean: true });
+  hold = true; E.at(9500); E.me.tick(); ok(!E.me.reorienting(), 'big attack in the lead-in: back to waiting');
+  hold = false; E.at(9600); E.me.tick(); ok(E.me.reorienting(), 'and a fresh lead-in after it');
 }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

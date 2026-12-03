@@ -39,6 +39,9 @@ window.TypeOpts = (() => {
         perfect: 'The first wrong key breaks your combo to 0 straight away, with no floors to catch it.',
       },
       line: 'Every rule ranks on its own board. Duels always play Strict.' },
+    // Art via Gid, 3 Dec 2026: off by default; Combat.HIT_KEPT_DMG and Combat.HIT_BREAK_SCORE in combo.js
+    { id: 'hitBreak', group: 'rule', name: 'Hits drop your combo', def: 'off', values: [['off', 'Off'], ['on', 'On']],
+      line: 'On, a boss hit you didn\'t block drops your combo two floors and the run pays x1.10. Off, your combo stays and the hit does 50% more damage. World Boss, Boss Rush and Superboss.' },
     { id: 'fx', group: 'fx', name: 'Word effects', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'Now and then a word ahead is fogged, flipped or glitched, and typing it clean deals bonus damage.' },
     { id: 'fxRate', group: 'fx', name: 'How often', def: 'normal', values: [['rare', '1 in 40'], ['normal', '1 in 25'], ['often', '1 in 15']],
@@ -56,6 +59,12 @@ window.TypeOpts = (() => {
     { id: 'caret', group: 'look', name: 'Caret', def: 'line', values: [['line', 'Line'], ['block', 'Block'], ['under', 'Underline'], ['off', 'Off']] },
     { id: 'size', group: 'look', name: 'Word size', def: 'm', values: [['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']] },
     { id: 'font', group: 'look', name: 'Font', def: 'mono', values: [['mono', 'JetBrains Mono'], ['term', 'Share Tech Mono'], ['sans', 'Chakra Petch']] },
+    // Art, 1 Dec 2026: the World Boss as an ops console. Same fight, same rewards; only the look changes
+    { id: 'display', group: 'look', name: 'Display mode', def: 'combat', values: [['combat', 'Combat'], ['terminal', 'Terminal']],
+      line: 'Terminal shows the World Boss and the Superbosses as text panels, bars and a live log, with no 3D, camera moves or explosions. It runs on any laptop. F2 switches it in a fight.' },
+    // Gid, 3 Dec 2026: Terminal mode stayed green on a black theme. Theme follows the site colours; the rest pick one
+    { id: 'termColor', group: 'look', name: 'Terminal colour', def: 'theme', values: [['theme', 'Theme'], ['green', 'Green'], ['lime', 'Lime'], ['cyan', 'Cyan'], ['blue', 'Blue'], ['amber', 'Amber'], ['white', 'White'], ['purple', 'Purple']],
+      line: 'The text and line colour of Terminal mode. Theme uses the colour of your site theme.' },
     { id: 'clicks', group: 'sound', name: 'Key sounds', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'The click of your keyboard on every key.' },
     { id: 'errSound', group: 'sound', name: 'Sound on a wrong key', def: 'off', values: [['on', 'On'], ['off', 'Off']] },
@@ -187,27 +196,37 @@ window.TypeOpts = (() => {
 
   // the line on a results card: the rule, the accuracy behind Forgiving's share and the multiplier
   const RULE_NAME = { forgiving: 'Forgiving', strict: 'Strict', perfect: 'Perfect' };
-  function scoreLine(r, acc) {
+  function scoreLine(r, acc, hb = false) {
     r = window.Combat && Combat.ruleOf ? Combat.ruleOf(r) : r;
     const k = window.Combat && Combat.ruleScore ? Combat.ruleScore(r, acc) : 1;
     const a = acc > 1 ? Math.round(acc) : Math.round(acc * 100);
-    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}: score, coins and XP x${k.toFixed(2)}`;
+    // hb: Hits drop your combo, for the modes that use it (left out: the player's own setting is not shown)
+    const h = hb && window.Combat && Combat.hitScore ? Combat.hitScore(true) : 1;
+    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}${h > 1 ? ', hits drop your combo' : ''}: score, coins and XP x${(k * h).toFixed(2)}`;
   }
 
   // ---------- effects ----------
-  function fxOn(id) { return !(S.fxOff && S.fxOff.includes(id)); }
+  // effects that start switched off (Art via Gid, 3 Dec 2026: Upside down); S.fxOn lists the ones a player turned on
+  const FX_DEF_OFF = new Set(['upside']);
+  function fxOn(id) { return FX_DEF_OFF.has(id) ? !!(S.fxOn && S.fxOn.includes(id)) : !(S.fxOff && S.fxOff.includes(id)); }
   function setFx(id, on) {
-    const off = new Set(S.fxOff || []);
-    if (on) off.delete(id); else off.add(id);
-    S.fxOff = [...off]; save(); emit('fxOne', id);
+    const key = FX_DEF_OFF.has(id) ? 'fxOn' : 'fxOff', list = new Set(S[key] || []);
+    if (on === (key === 'fxOn')) list.add(id); else list.delete(id);
+    S[key] = [...list]; save(); emit('fxOne', id);
   }
   const fx = () => (get('fx') === 'on' ? FX.filter(f => fxOn(f.id)).map(f => f.id) : []);
   const fxRate = () => RATES[get('fxRate')] || RATES.normal;
 
   // ---------- display ----------
   const root = document.documentElement;
+  // Terminal mode's one colour (css/terminal.css mixes its lines, dim text and backgrounds from it)
+  const TERM = { green: '#39ff88', lime: '#8cff58', cyan: '#1ee0f0', blue: '#5cc8ff', amber: '#ffb000', white: '#e8f0f2', purple: '#b48cff' };
   function apply() {
     for (const id of ['backspace', 'typo', 'extra', 'typed', 'caret', 'size', 'font', 'errFlash', 'caps']) root.setAttribute('data-to-' + id.toLowerCase(), get(id));
+    const tc = TERM[get('termColor')];
+    if (tc) { root.style.setProperty('--term-acc', tc); root.style.setProperty('--term-acc-rgb', [1, 3, 5].map(i => parseInt(tc.slice(i, i + 2), 16)).join(',')); }
+    else { root.style.removeProperty('--term-acc'); root.style.removeProperty('--term-acc-rgb'); }
+    root.toggleAttribute('data-term-acc', !!tc);
     root.toggleAttribute('data-to-calm', calm());
   }
   const calm = () => calmSaved() || osCalm();
@@ -290,6 +309,15 @@ window.TypeOpts = (() => {
   }
 
   apply();
+  // F2 switches the Display mode inside a fight that has both views (the World Boss and the Superbosses);
+  // the page swaps its view on the change and the fight runs on
+  addEventListener('keydown', e => {
+    if (e.key !== 'F2' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const r = window.Router && Router.current ? Router.current() : '';
+    if (r !== 'boss' && r !== 'superboss') return;
+    e.preventDefault();
+    set('display', get('display') === 'terminal' ? 'combat' : 'terminal');
+  }, true);
   if (window.matchMedia) { try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', apply); } catch (e) {} }
   addEventListener('storage', e => { if (e.key === KEY) { try { S = JSON.parse(e.newValue || '{}') || {}; } catch (x) {} apply(); } });
 

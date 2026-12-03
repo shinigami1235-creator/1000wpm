@@ -62,6 +62,14 @@ Combat.ruleScore = (rule, acc = 1) => {
 };
 // the player's own rule from the typing options, strict where there are none (node tools, tests)
 Combat.myRule = () => Combat.ruleOf(typeof TypeOpts !== 'undefined' && TypeOpts.rule ? TypeOpts.rule() : 'strict');
+// Hits drop your combo (Art via Gid, 3 Dec 2026): off by default in World Boss, Boss Rush and the Superboss. Off, a
+// boss hit you didn't block leaves the combo alone and deals HIT_KEPT_DMG times its damage instead. On, it drops the
+// combo two floors as before and the run's score, coins and XP get HIT_BREAK_SCORE on top of the rule's. Parties,
+// duels and bots leave hitBreak out of Combat.create and keep the two-floor drop.
+Combat.HIT_KEPT_DMG = 1.5;
+Combat.HIT_BREAK_SCORE = 1.1;
+Combat.myHitBreak = () => typeof TypeOpts !== 'undefined' && TypeOpts.get ? TypeOpts.get('hitBreak') === 'on' : true;
+Combat.hitScore = (on = Combat.myHitBreak()) => (on ? Combat.HIT_BREAK_SCORE : 1);
 Combat.Combo = function Combo(opts = {}) {
   const tiers = opts.tiers || Combat.TIERS;
   const floors = opts.floors || Combat.COMBO_FLOORS;

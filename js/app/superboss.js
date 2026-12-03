@@ -66,9 +66,33 @@
     // the Hydra's heads in their colours in the arena (sb-scene.js)
     const OWN = { fork: Theme.hex('accent'), root: '#3ee6ff', patch: '#f2c230' };
     let dpsWin = [], gauge = null;
-    const scene = SuperScene.mount(root, { boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake, inset });
-    scene.ready.then(ok => { const l = root.querySelector('.sb-loading'); if (ok && l) l.remove(); if (onReady) onReady(); })
-      .catch(() => { const l = root.querySelector('.sb-loading'); if (l) l.textContent = "The arena can't load without an internet connection."; });
+    // the view: the 3D arena (sb-scene.js) or Terminal mode (term-sb.js), from the Display mode in the typing
+    // options. F2 in a fight switches it (Art, 1 Dec 2026); the fight runs on and the new view picks up the snapshot.
+    let scene = null, readyOnce = false, viewGone = false;
+    const termView = () => !!(window.TypeOpts && TypeOpts.get('display') === 'terminal');
+    function mountView() {
+      const term = termView(), S = term ? window.TermSB : window.SuperScene;
+      if (!S) { Lazy.need(term ? 'termSB' : 'sb3d').then(() => { if (!viewGone && !scene) mountView(); }).catch(() => {}); return; }
+      scene = S.mount(root, { boss: (s && s.boss) || boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake, inset });
+      scene.ready.then(ok => { const l = root.querySelector('.sb-loading'); if (ok && l) l.remove(); if (onReady && !readyOnce) { readyOnce = true; onReady(); } })
+        .catch(() => { const l = root.querySelector('.sb-loading'); if (l) l.textContent = "The arena can't load without an internet connection."; });
+      if (s) scene.apply(s);
+    }
+    function swapView() {
+      if (viewGone) return;
+      const want = termView();
+      if (scene && !!scene.terminal === want) return;
+      if (scene) { scene.dispose(); scene = null; }
+      root.querySelectorAll(':scope > canvas').forEach(c => c.remove());
+      for (const [, l] of labels) l.el.style.opacity = 0;
+      mountView();
+    }
+    const offView = window.TypeOpts ? TypeOpts.on(id => { if (id === 'display' || id === 'reset') swapView(); }) : () => {};
+    // everything below talks to the view through this, so a switch mid-fight never leaves a call on the old one
+    // a call the current view doesn't have (Terminal mode has no finisher or result shot) does nothing
+    const none = () => null;
+    const view = new Proxy({}, { get: (o, k) => { if (!scene) return none; const v = scene[k]; return typeof v === 'function' ? v.bind(scene) : v !== undefined ? v : k === 'terminal' ? false : none; } });
+    mountView();
     a('name').textContent = B.name;
 
     const left = x => (x.left == null ? null : Math.max(0, x.left - (performance.now() - rx)));
@@ -88,7 +112,7 @@
       if (!snap) return;
       if (snap.boss !== B.id) { B = SuperData.boss(snap.boss); a('name').textContent = B.name; labels.forEach(x => x.el.remove()); labels.clear(); }
       s = snap; rx = performance.now();
-      scene.apply(snap);
+      if (scene) scene.apply(snap);
       paint();
       if (mode !== 'stream') watchSelect(snap);
     }
@@ -272,7 +296,7 @@
     function frame() {
       if (!s) return;
       for (const [, l] of labels) {
-        const p = scene.anchor(l.key, pt);
+        const p = view.anchor(l.key, pt);
         if (!p || p.z > 1) { l.el.style.opacity = 0; continue; }
         l.el.style.opacity = '';
         l.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -297,7 +321,7 @@
       }
       if (s.finish) { const b = root.querySelector('[data-a="ftbar"]'); if (b) b.style.width = (100 * left(s.finish) / s.finish.total).toFixed(1) + '%'; }
       if (B.id === 'compiler') {
-        const r = scene.screenRect(), box = a('code'), H = root.clientHeight || 1;
+        const r = view.screenRect(), box = a('code'), H = root.clientHeight || 1;
         // on the screen in the game shot; docked under the HP bar when the camera is elsewhere (Gid, 30 Nov 2026: in the
         // tube slam's chase the panel followed the screen up to the top of the frame as a dark box)
         const follow = r && r.w > 40 && r.game !== false && r.y > -0.02 * H && r.y + r.h < H * 1.02;
@@ -314,7 +338,7 @@
       // or the old table for the first three bosses
       if (wfx && n === 'windup' && d && d.fx) wfx.burst(d.fx, d.fxN || 2, lineBase, { cut: d.cut });
       else if (wfx && n === 'windup' && FX_MOVE[d.kind] && boss !== 'sovereign') wfx.burst(FX_MOVE[d.kind][0], FX_MOVE[d.kind][1], lineBase);
-      scene.event(n, d);
+      view.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
       if (n === 'hit') {
@@ -335,12 +359,12 @@
       if (n === 'go') { lastPhase = 1; enrageShown = false; }
       // big callouts on the moments that matter: a block, an interrupt, a hit on Art
       if (n === 'block') call('BLOCKED', 'block', 'art');
-      if (n === 'warded' || n === 'shielded') call(n === 'warded' ? 'WARDED' : 'SHIELDED', 'block', 'art');
+      if (n === 'warded' || n === 'shielded') call(n === 'warded' ? (d.reorient ? 'SAFE' : 'WARDED') : 'SHIELDED', 'block', 'art');
       if (n === 'cancel') call('INTERRUPTED', 'cut', d.attack === 'breath' ? 'head:root' : d.attack === 'mend' ? 'head:patch' : d.attack === 'lunge' || d.attack === 'sweep' ? 'head' : 'core');
       if (n === 'hurt') { call('-' + fmt(d.amount), d.amount >= 12 ? 'hurt big' : 'hurt', 'art'); jolt(d.amount >= 12); }
     }
     function call(text, kind, key) {
-      const layer = a('pops'), p = scene.anchor(key, {}); if (!layer || !p) return;
+      const layer = a('pops'), p = view.anchor(key, {}); if (!layer || !p) return;
       const e = document.createElement('span');
       e.className = 'sb-call ' + kind;
       e.textContent = text;
@@ -424,14 +448,14 @@
             <div><dt>Spells cast</dt><dd>${spells}</dd></div>
             <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} coins</small></dd></div>
           </dl>
-          ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc))}</p>` : ''}
+          ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc, Combat.myHitBreak ? Combat.myHitBreak() : false))}</p>` : ''}
           <div class="sb-top3"><h3>Top supporters</h3><ol>${top}</ol></div>
           <div class="sb-card-f"><span>10000WPM.com</span><span>${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>
           ${buttons || ''}
         </div>`;
       // a win: the scene stays live behind the card, Art's bot in its victory pose on the left, the card on the right of the
       // part of the frame the stream overlays leave clear (Gid, 29 Nov 2026)
-      const side = !!(r.won && scene.resultShot && scene.resultShot());
+      const side = !!(r.won && view.resultShot());
       box.classList.toggle('side', side);
       // the share of the width on the right the card keeps clear of: the streamer's chat and camera slot, or on the viewer
       // page Art's camera in the corner of the arena
@@ -446,16 +470,16 @@
     const seen = () => store(SEEN) || [];
     function whenDone(fn, cap = window.__sbFinCap || 30000) {
       let ran = false;
-      const go = () => { if (ran) return; ran = true; const f = scene.finisher(); if (f && f.over && !f.skipped && !seen().includes(B.id)) store(SEEN, [...seen(), B.id]); skipHint(false); fn(); };
-      const f = scene.finisher();
+      const go = () => { if (ran) return; ran = true; const f = view.finisher(); if (f && f.over && !f.skipped && !seen().includes(B.id)) store(SEEN, [...seen(), B.id]); skipHint(false); fn(); };
+      const f = view.finisher();
       if (f && f.done) { f.done.then(go); setTimeout(go, cap); if (seen().includes(B.id)) skipHint(true); } else setTimeout(go, 1600);
     }
     function skipHint(on) { let h = root.querySelector('.sb-skip'); if (on && !h) { h = document.createElement('div'); h.className = 'sb-skip'; h.textContent = 'Any key skips'; root.append(h); } if (h) h.hidden = !on; }
-    function skip() { const f = scene.finisher(); if (!f || f.cel || !seen().includes(B.id)) return false; return scene.skip(); }
-    function dispose() { clearInterval(dpsT); clearTimeout(bannerT); scene.dispose(); }
+    function skip() { const f = view.finisher(); if (!f || f.cel || !seen().includes(B.id)) return false; return view.skip(); }
+    function dispose() { viewGone = true; offView(); clearInterval(dpsT); clearTimeout(bannerT); if (scene) scene.dispose(); scene = null; }
     // the fight moved Art's line on one word: the bonus for the effect it had, if typed clean
     const fxShift = clean => (wfx ? wfx.bonus(wfx.shift(), clean) : 1);
-    return { root, state, event, ready, result, dispose, scene, banner, whenDone, skip, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), fxBurst: (id, n, o) => (wfx ? wfx.burst(id, n, lineBase, o) : 0), setReduce: on => scene.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
+    return { root, state, event, ready, result, dispose, scene: view, banner, whenDone, skip, fxShift, fxClear: () => wfx && wfx.clear(), fxStats: () => wfx && wfx.stats(), fxPut: (i, id) => wfx && wfx.debugPut(i, id, lineBase), fxBurst: (id, n, o) => (wfx ? wfx.burst(id, n, lineBase, o) : 0), setReduce: on => view.setReduce(on), get snap() { return s; }, get flow() { return flow; } };
   }
 
   // ---------- the side column: camera slot, hype train and chat ----------
@@ -601,7 +625,9 @@
     }
     el.querySelectorAll('[data-b]').forEach(b => b.addEventListener('click', () => { o.boss = b.dataset.b; set(); }));
     el.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { o.dial = b.dataset.d; set(); }));
-    preview = SuperScene.mount(q('preview'), { boss: o.boss });
+    preview = window.TypeOpts && TypeOpts.get('display') === 'terminal' && window.TermSB ? TermSB.mount(q('preview'), { boss: o.boss, preview: true })
+      : window.SuperScene ? SuperScene.mount(q('preview'), { boss: o.boss }) : null;
+    if (!preview) { set(); return () => {}; }
     preview.ready.then(() => preview.apply(idle(o.boss))).catch(() => {});
     set();
     return () => { if (preview) preview.dispose(); };
@@ -698,7 +724,7 @@
       offs.forEach(f => f()); offs.length = 0;
       holdAt = 0; selHeld = false;
       arena.fxClear();
-      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', inline: { flow: () => arena.flow }, onShift: arena.fxShift, select: true });
+      fight = SuperFight.create({ boss: B.id, dial: T.id, now: clockNow, rule: Combat.myRule ? Combat.myRule() : 'strict', hitBreak: Combat.myHitBreak ? Combat.myHitBreak() : true, inline: { flow: () => arena.flow }, onShift: arena.fxShift, select: true });
       // the specials selector: the whole fight holds while Art chooses (js/app/combat/selector.js)
       if (spx) spx.off();
       spx = Combat.Selector ? Combat.Selector.flow({ me: fight.me, host: () => q('arena').querySelector('.sb-arena'), sfx: (n, x) => sound.play(n, x),
@@ -728,7 +754,7 @@
       recorded = true;
       const words = r.correct / 5, accF = Math.max(0, (r.acc - 50) / 50);
       const bonus = r.won ? ((SuperData.R().win || {})[T.id] || 0) : 0;
-      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', scoreK: Combat.ruleScore ? Combat.ruleScore(Combat.myRule(), r.acc) : 1, coins: Math.round(words / 2 * accF) + bonus });
+      const res = WPM.record({ mode: 'superboss', wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys, ms: r.ms, won: r.won, difficulty: T.id, boss: B.id, rule: Combat.myRule ? Combat.myRule() : 'strict', scoreK: (Combat.ruleScore ? Combat.ruleScore(Combat.myRule(), r.acc) : 1) * (Combat.hitScore && fight ? Combat.hitScore(fight.me.hitBreak) : 1), coins: Math.round(words / 2 * accF) + bonus });
       if (r.won) WPM.track('superboss_win', { boss: B.id, dial: T.id, ms: r.ms, wpm: r.wpm, combo: r.bestCombo });
       if (r.bestCombo) WPM.track('combo', { n: r.bestCombo, mode: 'superboss' });
       return res;
@@ -882,6 +908,7 @@
       wfx: (id, n = 3, cut) => arena.fxBurst(id, n, { cut, force: true }),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
       select: (n, ids) => fight.me.debug.select(n, ids), spx: () => spx && spx.sel,
+      leadIn: (n, ms) => fight.me.debug.soon(n, ms),   // combo n through the lead-in (ms: a longer one for stills)
       special: id => { const r = fight.me.debug.special(id); if (r) fight.pickCast(r); return !!r; },
       // hold(true) stops the fight's clock (like the Esc menu) so a slow screenshot can catch a short moment
       hold: on => { if (on) { if (!holdAt) holdAt = performance.now(); } else if (holdAt) { held += performance.now() - holdAt; holdAt = 0; } },

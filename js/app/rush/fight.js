@@ -116,7 +116,9 @@ window.RushFight = (() => {
     // an attack reached the player
     function hurt(dmg, kind, t) {
       const r = me.hurt(kind);
-      if (r.blocked) { emit('hurt', { blocked: true, kind }); return false; }
+      if (r.blocked) { emit('hurt', { blocked: true, kind, reorient: !!r.reorient }); return false; }
+      // the combo stayed (Hits drop your combo off), so the hit lands harder
+      if (r.kept && window.Combat && Combat.HIT_KEPT_DMG) dmg = Math.round(dmg * Combat.HIT_KEPT_DMG);
       player.hp = Math.max(0, player.hp - dmg);
       stats.hurts++;
       boss.heat = 0;
@@ -201,6 +203,8 @@ window.RushFight = (() => {
     }
     // an attack the player let through: integrity only, the combo stays
     function lightHurt(dmg, kind, t) {
+      // the lead-in to the specials selector: nothing lands
+      if (me.reorienting && me.reorienting()) { emit('hurt', { blocked: true, kind, reorient: true }); return; }
       player.hp = Math.max(0, player.hp - dmg);
       stats.sigHits++;
       emit('hurt', { dmg, kind, hp: player.hp, light: true });
@@ -254,6 +258,16 @@ window.RushFight = (() => {
     }
 
     // ---------- attacks ----------
+    // the boss's own move is its big attack: the specials selector waits from 1.5 s before one starts until
+    // 0.8 s after it ends (Art via Gid, 3 Dec 2026)
+    let moveEnd = -1e9;
+    function bigSoon(t) {
+      if (phase !== 'fight') return false;
+      if (boss.action && boss.action.type !== 'windup') return true;
+      if (t - moveEnd < 800) return true;
+      const every = tw.has('twice') ? 2 : 3;
+      return !boss.action && (boss.cycle + 1) % every === 0 && boss.attackAt - t < 1500;
+    }
     function startAttack(t) {
       boss.cycle++;
       const every = tw.has('twice') ? 2 : 3;
@@ -332,6 +346,7 @@ window.RushFight = (() => {
     function endAction(t, k = 1) {
       const a = boss.action;
       if (!a) return;
+      if (a.type !== 'windup') moveEnd = t;
       mech = mech.filter(c => !a.ids.includes(c.id));
       boss.action = null;
       after(t, k);
@@ -671,7 +686,7 @@ window.RushFight = (() => {
     }
 
     return {
-      start, tick, chips, stack: () => stack.slice(), key, submit, fire, cast, state, summary, shift,
+      start, tick, chips, stack: () => stack.slice(), key, submit, fire, cast, state, summary, shift, bigSoon,
       marks: () => [...marks].map(([abs, fake]) => ({ i: abs - stackBase, fake })).filter(x => x.i >= 0),
       get phase() { return phase; }, plan,
       debug: {

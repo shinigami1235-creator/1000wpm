@@ -259,6 +259,33 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const idle = t0 => set('Idle', t => ((t - t0) * 0.9) % 4, t0);
   // a one-shot that runs from a to b over len seconds, then holds b (until something else plays)
   const once = (name, a, b, len, t0, fn = ease) => set(name, t => a + (b - a) * fn((t - t0) / len), t0);
+  // ---------- facing Art ----------
+  // (Gid, 3 Dec 2026: "fix the views and orientation"): the Meshy clips turn him on the spot (Idle swings him up to 100
+  // degrees side-on halfway through its loop, the sweep ends facing sideways, the slash comes across at 55 degrees), and
+  // nothing turned him toward Art's bot. In the normal fight he's turned so his hips and shoulders face the bot, keeping a
+  // sixth of the clip's own twist; in the Clash, a phase break, a knockdown and his death he's square to the arena (the
+  // choreography there is laid out for that)
+  let faceYaw = 0;
+  const fl = new V(), fr2 = new V(), fv = new V();
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function clipYaw() {
+    fv.set(0, 0, 0);
+    for (const [a, b] of [['LeftArm', 'RightArm'], ['LeftUpLeg', 'RightUpLeg']]) { bones[a].getWorldPosition(fl); bones[b].getWorldPosition(fr2); fv.add(fr2.sub(fl).setY(0).normalize()); }
+    return Math.atan2(fv.z, -fv.x);   // facing +z is 0, the same sense as rotation.y
+  }
+  function faceFrame(dt) {
+    let target = 0;
+    if (!clash && !tx && !dead && !finishing && !knock && !disarm) {
+      boss.updateMatrixWorld(true);
+      const dev = wrapA(clipYaw() - faceYaw);
+      ctx.bot.at(v1);
+      const toArt = Math.atan2(v1.x - group.position.x, v1.z - group.position.z);
+      target = toArt - dev * 0.85;
+    }
+    faceYaw += wrapA(target - faceYaw) * Math.min(1, dt * 5);
+    boss.rotation.y = faceYaw;
+  }
+
   // then: back to idle after a delay
   let backAt = 0;
   const thenIdle = (t, after) => { backAt = t + after; };
@@ -459,8 +486,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (kind === 'sweep') { set('Skill_03', tt => tt - t < 0.5 ? 0.75 * ease((tt - t) / 0.5) : 0.75 + 0.05 * k01(tt, t + 0.5, t + atk.ms), t); sfx('svSwing'); }
     if (kind === 'panels') {
       set('Skill_01', tt => 0.4 * ease((tt - t) / 0.4), t);
-      // three panels (or wheel segments) lift off and hang aimed at the bot until the block or the hit
-      atk.fly = pickPanels(3).map((o, i) => launch(o, t + 0.15 * i, 'aim'));
+      // three panels (or wheel segments) fly out to the bot and stand round it as a firewall, closing in until the block
+      // or the hit (Gid, 3 Dec 2026: the panels that hung in front of him "feel inconsequential. find a better place or use
+      // for them"): blocked, the bot's shield bursts them apart; not blocked, they slam shut on it
+      const a0 = Math.random() * Math.PI * 2;
+      atk.fly = pickPanels(3).map((o, i) => { const j = launch(o, t + 0.1 * i, 'cage'); j.k = i; j.a0 = a0; j.win = ms / 1000; return j; });
     }
     if (d && d.fx === 'slice') want('dodge');
   }
@@ -496,10 +526,64 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     return out;
   }
   function launch(o, t, stage) { sfx('svPanel'); const j = { o, t0: t, stage, from: new V().copy(o.m.position), hang: new V(), fire: 0, hit: false, done: 0, dodgeSide: Math.random() < 0.5 ? -1 : 1 }; o.fly = j; flying.push(j); return j; }
-  function fire(j, t, hit) { if (!j || j.fire) return; sfx('svZap'); j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V()); if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; } }
+  function fire(j, t, hit) {
+    if (!j || j.fire) return;
+    sfx('svZap'); j.fire = t; j.hit = hit; j.from.copy(j.o.m.position); artAim(j.to = new V());
+    if (j.stage === 'cage' || j.stage === 'drop') return;   // these aim at the bot as it moves (flyFrame)
+    if (!hit) { j.to.x += j.dodgeSide * 4.5; j.to.y = 0.2; }
+  }
+  // a panel bursting apart (blocked, or after it lands): shards in his colour and white, then it flickers back to its slot
+  function shatter(j, at, t, hit) {
+    j.done = t; j.to.copy(at);
+    K.fx.burst(at, 26, looksHex(), { speed: 10, g: 7, life: 0.55, size: 0.3 }); K.fx.burst(at, 14, '#ffffff', { speed: 7, g: 6, life: 0.4, size: 0.22 });
+    if (hit) { K.fx.light(at, looksHex(), 25, 6); sfx('svHit', 0.6); } else sfx('svClang', 0.6);
+  }
   function flyFrame(t, f) {
     for (let i = flying.length - 1; i >= 0; i--) {
       const j = flying[i], m = j.o.m;
+      if (j.stage === 'cage' && !j.done) {
+        artAim(v1);
+        if (!j.fire) {
+          // out to the bot, then standing round it facing in, closing over the wind-up
+          const u = easeOut((t - j.t0) / 0.45), close = ease(clamp((t - j.t0 - 0.45) / Math.max(0.3, j.win - 0.55), 0, 1));
+          const a = j.a0 + j.k * Math.PI * 2 / 3 + t * 0.4, r = 5.4 - 1.9 * close;
+          v2.set(v1.x + Math.sin(a) * r, v1.y + 0.4 + Math.sin(t * 3 + j.k) * 0.15, v1.z + Math.cos(a) * r);
+          m.position.copy(j.from).lerp(v2, u); m.scale.setScalar(1 + 0.7 * u);
+          m.lookAt(v3.set(v1.x, m.position.y, v1.z));
+          if (u >= 1 && Math.random() < 0.25) K.fx.burst(m.position, 1, looksHex(), { speed: 1, g: 0, life: 0.3, size: 0.18 });
+          continue;
+        }
+        if (j.hit) {
+          // slammed shut on the bot
+          const u = clamp((t - j.fire) / 0.14, 0, 1);
+          v2.copy(j.from).sub(v1).setY(0).normalize(); v3.copy(v1).addScaledVector(v2, 1.2).setY(v1.y + 0.4);
+          m.position.copy(j.from).lerp(v3, u * u); m.lookAt(v2.copy(v1).setY(m.position.y));
+          if (u >= 1) { shatter(j, m.position.clone(), t, true); if (j.k === 0) { ctx.juice.shake(0.45); sfx('svHit'); } }
+          continue;
+        }
+        // blocked: the shield throws them back a step and they burst
+        const u = clamp((t - j.fire) / 0.12, 0, 1);
+        v2.copy(j.from).sub(v1).setY(0).normalize();
+        m.position.copy(j.from).addScaledVector(v2, 1.4 * easeOut(u));
+        if (j.k === 0 && !j.pulsed) { j.pulsed = true; K.fx.shock(v3.copy(v1), C('#bff6ff'), 0.4, 6, 0.35, { flat: false, face: ctx.camPos, w: 0.2 }); }
+        if (u >= 1) shatter(j, m.position.clone(), t, false);
+        continue;
+      }
+      if (j.stage === 'drop' && !j.done) {
+        artAim(v1);
+        if (!j.fire) {
+          // up over the bot, edge down, turning slowly
+          const u = easeOut((t - j.t0) / 0.5);
+          v2.set(v1.x + Math.sin(j.k * 2.1) * 1.2, v1.y + 7 + Math.sin(t * 2.5) * 0.25, v1.z + Math.cos(j.k * 2.1) * 1.2);
+          m.position.copy(j.from).lerp(v2, u); m.rotation.set(0, t * 1.6, 0); m.scale.setScalar(1 + 0.8 * u);
+          continue;
+        }
+        // down on it: through to the bot, or stopped on top of the shield
+        const u = clamp((t - j.fire) / 0.2, 0, 1), endY = j.hit ? v1.y + 0.6 : v1.y + 2.6;
+        m.position.set(v1.x + (j.from.x - v1.x) * (1 - u), j.from.y + (endY - j.from.y) * u * u, v1.z + (j.from.z - v1.z) * (1 - u));
+        if (u >= 1) { if (!j.hit) K.fx.shock(v3.copy(v1).setY(endY), C('#bff6ff'), 0.4, 4, 0.3); shatter(j, m.position.clone(), t, j.hit); }
+        continue;
+      }
       if (!j.fire) {
         // rise off the arc and hang between him and the bot, turning to point at it
         const u = easeOut((t - j.t0) / 0.45);
@@ -510,10 +594,11 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         continue;
       }
       const u = clamp((t - j.fire) / 0.28, 0, 1);
-      if (u < 1) { m.position.copy(j.from).lerp(j.to, u * u); m.lookAt(j.to); m.rotateX(Math.PI / 2); m.rotateY(t * 30); m.scale.setScalar(2.4); K.fx.burst(m.position, 3, looksHex(), { speed: 2, g: 0, life: 0.3, size: 0.3 }); continue; }
+      if (u < 1 && !j.done) { m.position.copy(j.from).lerp(j.to, u * u); m.lookAt(j.to); m.rotateX(Math.PI / 2); m.rotateY(t * 30); m.scale.setScalar(2.4); K.fx.burst(m.position, 3, looksHex(), { speed: 2, g: 0, life: 0.3, size: 0.3 }); continue; }
       if (!j.done) {
         j.done = t;
-        if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('svHit', 0.6); }
+        if (j.stage === 'cage' || j.stage === 'drop') { /* already burst */ }
+        else if (j.hit) { K.fx.burst(j.to, 30, looksHex(), { speed: 11, g: 8, life: 0.5, size: 0.3 }); K.fx.light(j.to, looksHex(), 25, 6); sfx('svHit', 0.6); }
         else { K.fx.burst(j.to, 18, '#ffffff', { speed: 8, up: 2, g: 9, life: 0.45, size: 0.24, floor: 0.1 }); K.fx.shock(v1.copy(j.to).setY(0.12), C(looksHex()), 0.3, 3, 0.4); sfx('svClang', 0.5); }
       }
       // shattered: it flickers back to its slot after a beat
@@ -528,7 +613,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // portal blades: a circle opens beside the bot, the tip pushes out, then on the word (dodged) or its end (hit) it fires;
   // blade rain's dodged blades stick in the floor until the Clash is over
   function portalOpen(t, i, rain) {
-    const P = portals.find(p => !p.job); if (!P) return null;
+    const P = portals.find(p => !p.job && !p.mine); if (!P) return null;
     const side = i % 2 ? 1 : -1;
     sfx('svPortal'); P.job = { t0: t, fire: 0, hit: false, rain, side, cp: new V(), to: new V(), dir: new V(), lodge: false, done: 0 };
     P.c.visible = true; P.wg.visible = true;
@@ -638,7 +723,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     const due = v.t0 + 0.7 + v.i * v.every - 0.25;
     if (v.i < v.n && t >= due) {
       if (v.rain) queue.push({ P: portalOpen(t, v.i, true) });
-      else { const o = pickPanels(1)[0]; queue.push({ j: o ? launch(o, t, 'aim') : null }); }
+      else { const o = pickPanels(1)[0]; const j = o ? launch(o, t, 'drop') : null; if (j) j.k = v.i; queue.push({ j }); }   // up over the bot like a blade, then down on it
       v.i++;
     }
   }
@@ -694,13 +779,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // by angle, not by clip time, and the bots' blade follows the same curve; both reach the contact on the same frame
   function armTable() {
     if (!ready || !acts.Attack || !bones.RightArm) return null;
-    const keep = group.position.clone(), tab = [];
+    const keep = group.position.clone(), tab = [], ry = boss.rotation.y; boss.rotation.y = 0;
     group.position.copy(CL.boss);
     for (const n in acts) acts[n].setEffectiveWeight(0);
     acts.Attack.setEffectiveWeight(1);
     for (let ct = 0.92; ct <= LOCK_CT + 1e-6; ct += 0.0025) { acts.Attack.time = ct; mixer.update(0); boss.updateMatrixWorld(true); tab.push([ct, armAngle()]); }
     group.position.copy(keep); boss.updateMatrixWorld(true);
     for (let i = 1; i < tab.length; i++) tab[i][1] = Math.max(tab[i][1], tab[i - 1][1]);   // keep it rising, so it can be read backwards
+    boss.rotation.y = ry; boss.updateMatrixWorld(true);
     return tab;
   }
   function ctForAngle(tab, a) {
@@ -713,14 +799,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // where the blades will meet: his pose at the lock, worked out before the leap so the bots form up in the right place
   function predictContact(out) {
     if (!ready || !acts.Attack || !bones.RightArm) return out.set(0.8, 7, 9.6);
-    const keep = group.position.clone();
+    const keep = group.position.clone(), ry = boss.rotation.y; boss.rotation.y = 0;
     group.position.copy(CL.boss);
     for (const n in acts) acts[n].setEffectiveWeight(0);
     acts.Attack.time = LOCK_CT; acts.Attack.setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true);
     const cw = clashW; clashW = 0; placeSword(); clashW = cw;
     const a = armAngle() + ARM_OFF;
     out.copy(gp).addScaledVector(bv.set(0, Math.cos(a), Math.sin(a)), LC);
-    group.position.copy(keep); boss.updateMatrixWorld(true);
+    group.position.copy(keep); boss.rotation.y = ry; boss.updateMatrixWorld(true);
     return out;
   }
 
@@ -914,6 +1000,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   }
   function clashFrame(t, dt) {
     const c = clash; if (!c) return;
+    if (c.stage === 2 && !c.end) return clash2Frame(t, dt);
     const e = t - c.t0, inK = ease(e / c.inMs);
     if (!c.end) {
       // he closes the gap in a leap; in the push he gives ground when the bots win and comes on when they lose
@@ -985,7 +1072,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // the end
     const u = t - c.end;
     // his blade stays on his arm through the follow-through, then goes back to the clip's hold
-    clashW = 1 - ease((u - (c.won ? 1.7 + BRK : 1.2)) / 0.6); if (clashW <= 0) clashArm = false;
+    clashW = 1 - ease((u - (c.won ? 1.7 + BRK : c.two ? 1.7 : 1.2)) / 0.6); if (clashW <= 0) { clashArm = false; if (c.two) clashDir = null; }
+    if (c.two) clash2End(t, u);
     trail.frame(t, 0.3);
     if (c.won) {
       // the breaking point (BRK s): the blades shudder at the lock, sparks pouring off them, while the camera cuts in close
@@ -995,7 +1083,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         v2.copy(c.endBot).add(v4.set(Math.sin(t * 61) * j, Math.sin(t * 47) * j, Math.sin(t * 53) * j - u * 0.8));
         v3.copy(c.lockDir || dirOf(c.endTh, v3));
         bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
-        ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 });
+        ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: c.yaw, blade: 0, pitch: 0.25 });
         group.position.copy(c.endG).add(v4.set(Math.sin(t * 57) * 0.05, 0, Math.sin(t * 43) * 0.05));
         bladeM.uniforms.uHot.value = Math.min(1, 0.4 + u / BRK);
         if (!c.sparkAt || t > c.sparkAt) { c.sparkAt = t + 0.03; K.fx.burst(c.contact, 8, Math.random() < 0.5 ? '#ffffff' : bladeM.uniforms.uC.value, { speed: 12, g: 8, life: 0.35, size: 0.22 }); }
@@ -1011,15 +1099,15 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       // (Gid, 3 Dec 2026: "the follow through should follow the direction of the slash as it knocks the boss down"): the
       // blade carries on round the same arc it rose on, to level, right and behind, the bot still sliding forward
       const k = easeOut(ub / 0.5);
-      v2.copy(c.endBot).add(v4.set(0, 0.6 * k, -1.8 * k));
-      if (c.lockDir) { const om = Math.acos(clamp(SLIDE_D0.dot(c.lockDir), -1, 1)); slerpDir(SLIDE_D0, c.lockDir, 1 + (Math.PI / Math.max(0.2, om) - 1) * k, v3); }
+      v2.copy(c.endBot).add(v4.set(0, 0.6 * k, (c.two ? 0.8 : -1.8) * k));
+      if (c.lockDir) { const om = Math.acos(clamp(c.s0.dot(c.lockDir), -1, 1)); slerpDir(c.s0, c.lockDir, 1 + (Math.PI / Math.max(0.2, om) - 1) * k, v3); }
       else dirOf(c.endTh + (2.05 - c.endTh) * k, v3);
       bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
       // the slash's plane and its direction of travel where it crosses him, for the crescent and the cut
-      if (!c.slashN && c.lockDir) { c.slashN = new V().crossVectors(SLIDE_D0, c.lockDir).normalize(); c.slashT = new V().crossVectors(c.slashN, c.lockDir).normalize(); }
+      if (!c.slashN && c.lockDir) { c.slashN = new V().crossVectors(c.s0, c.lockDir).normalize(); c.slashT = new V().crossVectors(c.slashN, c.lockDir).normalize(); }
       if (ub < 0.55) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
-      if (ub < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.25 + 0.35 * k });
-      if (!c.waveFrom) { c.waveFrom = bladeG.localToWorld(new V(0, BLEN * 0.55, 0)); if (chest) chest.getWorldPosition(c.waveTo = new V()); else c.waveTo = new V(0, H * 0.6, c.endZ); }
+      if (ub < 1.0) ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: c.yaw, blade: 0, pitch: 0.25 + 0.35 * k });
+      if (!c.waveFrom) { c.waveFrom = c.two && c.Pn ? c.Pn.clone() : bladeG.localToWorld(new V(0, BLEN * 0.55, 0)); if (chest) chest.getWorldPosition(c.waveTo = new V()); else c.waveTo = new V(0, H * 0.6, c.endZ); }
       const w = (ub - 0.06) / 0.26;
       wave.visible = w > 0 && w < 1.3;
       if (wave.visible) {
@@ -1047,13 +1135,139 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     } else {
       // his blade goes on down through theirs; Art's bot is thrown back across the floor
       // (to a spot inside the arena, where the bot is let go without a jump: the motion check caught a 4.4 unit snap)
-      if (u < 0.75) { const k = easeOut(u / 0.6); v2.copy(c.endBot).lerp(v4.set(c.endBot.x, 2.7, Math.min(c.endBot.z + 4.5, 18.2)), k); v2.y += Math.sin(Math.PI * k) * 1.0; ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI, blade: 0, pitch: 0.6 * Math.sin(Math.PI * Math.min(1, u / 0.5)) }); }
+      if (u < 0.75) { const k = easeOut(u / 0.6); v2.copy(c.endBot).lerp(v4.set(c.endBot.x, 2.7, c.two ? c.endBot.z - 4.5 : Math.min(c.endBot.z + 4.5, 18.2)), k); v2.y += Math.sin(Math.PI * k) * 1.0; ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: c.yaw, blade: 0, pitch: 0.6 * Math.sin(Math.PI * Math.min(1, u / 0.5)) }); }
       else if (!c.freed) { c.freed = true; ctx.bot.hold(null); }
       if (u > 1.5 && !c.home) { c.home = true; swarmHome(t, 'floor'); }
       group.position.set(CL.boss.x, 0, c.endZ).lerp(HOME, ease((u - 0.9) / 0.9));
     }
     cutFrame(t);
-    if (u > 3.0 + (c.won ? BRK : 0)) { clash = null; clashArm = false; clashW = 0; trail.clear(); }
+    if (u > 3.0 + (c.won ? BRK : 0)) { clash = null; clashArm = false; clashDir = null; clashW = 0; trail.clear(); clash2Off(); }
+  }
+
+  // ---------- the double Clash (phase 3) ----------
+  // (Gid, 3 Dec 2026, picked from the options for phase 3: "the first lock plays like it does now. If Art wins it, he doesn't go
+  // down. He pulls his sword back through a portal and a second slash comes out of one above and behind Art's bot. The bot
+  // turns and has to win a shorter second lock.") The rules give 1.5 s for the turn, then up to 3.5 s of push:
+  //   0 to 0.45 s   the blades spring apart; he hops back two steps and brings his sword level, pointing at the bot
+  //   0.4 to 0.8 s  a portal opens in front of him and he lunges, driving the blade into it; a second portal opens above and
+  //                 behind the bot, while the bot spins round and its blade swings over the top to face it
+  //   0.75 to 1.5 s his blade comes down out of the second portal, slow then fast, and the blades meet
+  //   the push      the contact slides along his blade: up toward the portal when Art is winning, down at the bot when not
+  // The end reuses the Clash's own: won, the bots' blade drives his back up through the portal, the sword is thrown out of
+  // the portal in front of him and the slash comes out after it; lost, his blade carries on down and the bot is knocked
+  // forward, toward him
+  // all three lean toward the side-on shot's camera (-x), so the portals, which face along the blades, are seen open
+  const F2 = new V(-0.55, 0.15, 1).normalize();      // his thrust, at the bot, a little up and out toward the camera
+  const D2 = new V(-0.3, 0.65, 0.7).normalize();     // the bots' blade in the second lock: up and back
+  const DP = new V(0.55, -0.55, -0.65).normalize();  // his blade out of the second portal: down and toward him
+  const PLEN = 7.5;                                  // the blade out of the portal, as long as his own
+  let swClip = null;                                 // his sword's material while it's cut at the near portal
+  function clashTurn(t, d) {
+    const c = clash; if (!c || c.end) return;
+    c.stage = 2; c.t2 = t; c.in2 = (d.ms || 1500) / 1000; c.len2 = (d.len || 3500) / 1000; c.pos = d.pos != null ? d.pos : -0.2;
+    c.g1 = group.position.clone(); c.bot1 = (c.botNow || botAt(0, new V())).clone(); c.dir1 = (c.lockDir || dirOf(THL, new V())).clone();
+    c.P2 = new V(CL.boss.x, 0, CL.boss.z - 2.5);
+    c.bot2 = c.bot1.clone().add(bv.set(0, 0, 1.2)).setY(5);   // up off the floor, so the shot from behind sees it over the Clash bar
+    c.c2 = c.bot2.clone().addScaledVector(D2, GRIP + 4.4);
+    c.Pe = c.c2.clone().addScaledVector(DP, -3.4);
+    c.PN = portals.find(p => !p.job && !p.mine); if (c.PN) c.PN.mine = true;
+    c.PE = portals.find(p => !p.job && !p.mine); if (c.PE) c.PE.mine = true;
+    c.hitT2 = 0; c.lit2 = false; c.rb = 0; c.sg = 0;
+    // his clip holds the lock frame (his sword arm out in front), easing off the push offsets
+    set('Attack', tt => LOCK_CT + 0.003 * Math.sin(tt * 2.3), t, 0.2);
+    K.fx.burst(c.contact, 40, '#ffffff', { speed: 13, g: 7, life: 0.45, size: 0.26 }); ctx.juice.stop(90); ctx.juice.shake(0.5); sfx('svClang', 1.1);
+    want('svClash2');
+  }
+  function portalShow(P, at, dir, k, t) {
+    if (!P) return;
+    P.c.visible = k > 0.01; P.c.position.copy(at); P.c.lookAt(v4.copy(at).add(dir));
+    P.c.scale.setScalar(Math.max(0.01, 0.4 + 0.6 * easeOut(k))); P.c.material.uniforms.uK.value = Math.min(1, k * 1.5); P.c.material.uniforms.uT.value = t;
+  }
+  function clash2Frame(t, dt) {
+    const c = clash, e = t - c.t2, IN = c.in2;
+    // his body: back, then the lunge; in the push he gives ground when Art is winning
+    const back = easeOut(e / 0.45), lunge = ease((e - 0.45) / 0.35);
+    v1.copy(c.g1).lerp(c.P2, back); v1.y = Math.sin(Math.PI * clamp(e / 0.45, 0, 1)) * 1.6;
+    v1.z += 2.2 * lunge;
+    const rb = c.hitT2 ? Math.sin(Math.PI * clamp((t - c.hitT2) / 0.3, 0, 1)) * Math.exp(-3 * clamp((t - c.hitT2) / 0.3, 0, 1)) : 0;
+    if (e > IN) { v1.z -= c.pos * 1.0 + rb * 0.3; v1.x += Math.sin(t * 1.3) * 0.1; }
+    group.position.copy(v1);
+    // his blade: off the slash's arm angle onto the level thrust
+    if (e < 0.25) { clashArm = true; clashDir = null; clashW = 1; }
+    else { clashArm = false; clashDir = F2; clashW = 1; }
+    // the near portal, where his blade will be once he's lunged: fixed in the world, so the lunge drives the blade in
+    if (e >= 0.4 && !c.Pn) {
+      c.Pn = gp.clone().sub(group.position).add(c.P2).add(bv.set(0, 0, 2.2)).addScaledVector(F2, 2.8);
+      if (c.PN) c.PN.gate.setFromNormalAndCoplanarPoint(v4.copy(F2).negate(), c.Pn);
+      const m = looksOf(look); if (c.PN && !m.clippingPlanes) { m.clippingPlanes = [c.PN.gate]; m.needsUpdate = true; swClip = m; }
+      K.fx.burst(c.Pn, 24, looksHex(), { speed: 6, g: 0, life: 0.4, size: 0.24 }); sfx('svPortal');
+    }
+    if (c.Pn) portalShow(c.PN, c.Pn, F2, (e - 0.4) / 0.3, t);
+    // the far portal, above and behind the bot, and his blade out of it
+    if (e >= 0.45 && !c.peOn) { c.peOn = true; if (c.PE) c.PE.gate.setFromNormalAndCoplanarPoint(DP, c.Pe); K.fx.burst(c.Pe, 24, looksHex(), { speed: 6, g: 0, life: 0.4, size: 0.24 }); }
+    if (c.peOn) portalShow(c.PE, c.Pe, DP, (e - 0.45) / 0.3, t);
+    // where the blades meet: on his blade, slid along it by the push
+    const reach0 = 3.4, reach = e < IN ? reach0 : reach0 - c.pos * 1.4 - rb * 0.25;
+    (c.contact = c.contact || new V()).copy(c.Pe).addScaledVector(DP, reach);
+    let ext = 0;
+    if (e >= 0.75) ext = e < IN ? (reach0 + 1.6) * swingK((e - 0.75) / (IN - 0.75)) : reach + 1.6;
+    if (c.PE) {
+      c.PE.wg.visible = ext > 0.05;
+      c.PE.wg.position.copy(c.Pe).addScaledVector(DP, ext - PLEN / 2); c.PE.wg.quaternion.setFromUnitVectors(v4.set(0, 1, 0), DP); c.PE.wg.scale.setScalar(PLEN / 1.9);
+    }
+    // Art's bot spins round to face it and its blade swings over the top to meet his
+    const turn = ease((e - 0.2) / 0.6);
+    v2.copy(c.bot1).lerp(c.bot2, turn);
+    if (e > IN) v2.add(bv.set(0, -rb * 0.3, rb * 0.5 + (c.pos < 0 ? -c.pos * 0.6 : 0)));
+    const toC = v4.copy(c.contact).sub(v2).normalize();
+    if (e < 0.25) v3.copy(c.dir1);
+    else if (e < IN) slerpDir(c.dir1, toC, swingK((e - 0.25) / (IN - 0.25)), v3);
+    else v3.copy(toC);
+    bladeFrame(v1.copy(v2).addScaledVector(v3, GRIP), v3);
+    (c.botNow = c.botNow || new V()).copy(v2); (c.lockDir = c.lockDir || new V()).copy(v3);
+    ctx.bot.hold({ p: [v2.x, v2.y, v2.z], yaw: Math.PI * (1 - turn), blade: 0, pitch: 0.25 + rb * 0.3 });
+    if (e >= 0.25 && e < IN + 0.05) trail.push(bladeG.localToWorld(v4.set(0, BLEN, 0)), bladeG.localToWorld(new V(0, BLEN * 0.45, 0)), t);
+    // the lock
+    if (e >= IN) {
+      if (!c.lit2) { c.lit2 = true; c.hitT2 = t; K.fx.shock(c.contact, C('#ffffff'), 0.5, 5, 0.4, { flat: false, face: ctx.camPos, w: 0.22 }); K.fx.burst(c.contact, 40, '#ffffff', { speed: 14, g: 7, life: 0.45, size: 0.26 }); ctx.juice.stop(110); ctx.juice.shake(0.5); sfx('svClang', 1.3); }
+      if (!c.sparkAt || t > c.sparkAt) { c.sparkAt = t + 0.04; K.fx.burst(c.contact, 5, Math.random() < 0.5 ? '#ffffff' : looksHex(), { speed: 9, g: 9, life: 0.35, size: 0.2, dir: DP, dirK: 0.5 }); }
+    }
+    trail.frame(t, 0.22);
+  }
+  // the second lock's portals and his sword's cut, put away
+  function clash2Off() {
+    if (swClip) { swClip.clippingPlanes = null; swClip.needsUpdate = true; swClip = null; }
+    for (const P of portals) if (P.mine) { P.mine = false; P.c.visible = false; P.wg.visible = false; P.st.visible = false; }
+  }
+  // the second lock's end: won, his blade is driven back up into the far portal and his sword is thrown out of the near
+  // one (the snap, BRK s in); lost, his blade carries on down through the bots' blade to the floor, then both pull back.
+  // The portals close after
+  function clash2End(t, u) {
+    const c = clash, P = c.PE;
+    let ext = c.endExt;
+    if (c.won) {
+      const ub = u - BRK;
+      if (ub < 0) ext = c.endExt;
+      else ext = c.endExt * (1 - easeOut(ub / 0.18));
+      if (ub >= 0 && !c.snap2) {
+        c.snap2 = true;
+        K.fx.burst(c.Pe, 50, looksHex(), { speed: 14, g: 4, life: 0.5, size: 0.3 }); K.fx.burst(c.Pn, 60, '#ffffff', { speed: 16, g: 4, life: 0.5, size: 0.3, dir: v4.copy(F2).negate(), dirK: 0.7 });
+        if (swClip) { swClip.clippingPlanes = null; swClip.needsUpdate = true; swClip = null; }
+      }
+    } else {
+      // on down to the floor in a quarter of a second, then back up into the portal over 0.5 s
+      const floor = c.Pe.y / -DP.y;
+      ext = u < 0.25 ? c.endExt + (floor - c.endExt) * easeIn(u / 0.25) : floor * (1 - ease((u - 0.6) / 0.5));
+    }
+    if (P) {
+      P.wg.visible = ext > 0.05;
+      P.wg.position.copy(c.Pe).addScaledVector(DP, ext - PLEN / 2); P.wg.quaternion.setFromUnitVectors(v4.set(0, 1, 0), DP); P.wg.scale.setScalar(PLEN / 1.9);
+    }
+    // the portals shrink away: the far one once its blade is gone, the near one once his sword is out of it
+    const closeE = c.won ? BRK + 0.25 : 1.15, closeN = c.won ? BRK + 0.25 : 1.9;
+    portalShow(c.PE, c.Pe, DP, 1 - (u - closeE) / 0.3, t);
+    if (c.Pn) portalShow(c.PN, c.Pn, F2, 1 - (u - closeN) / 0.3, t);
+    if (!c.won && u > closeN && swClip) { swClip.clippingPlanes = null; swClip.needsUpdate = true; swClip = null; }
   }
   function makeCut(dir) {
     // a chord of the bots' sweep across his chest, on the camera's side of him, carried with his chest as he flies back
@@ -1081,7 +1295,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function endClash(t, won) {
     if (!clash) return;
     const c = clash;
-    c.end = t; c.won = won; clashAim = null; clashDir = null;
+    c.end = t; c.won = won; clashAim = null; if (c.stage !== 2) clashDir = null;   // the double Clash's blade stays in its portal until it's thrown out or pulled back
+    c.two = c.stage === 2; c.s0 = c.two ? new V(0, 0.05, -1).normalize() : SLIDE_D0; c.yaw = c.two ? 0 : Math.PI;
+    if (c.two) c.endExt = c.contact ? c.Pe.distanceTo(c.contact) + 1.6 : 5;
     c.endBot = c.botNow ? c.botNow.clone() : botAt(c.pos, new V()); c.endTh = lockTh(c.pos); c.endZ = group.position.z; c.endG = group.position.clone();
     if (won) {
       if (swarm) swarm.mode = 'won';
@@ -1183,6 +1399,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     tx = { n, t0: t, len: TX_LEN[n], planted: false };
     atk = null; volley = null; charge = null; queue = []; knock = null; backAt = 0;
     if (clash) { clash = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; ctx.bot.hold(null); }
+    clash2Off();
     if (disarm) disarm = null;
     swarmOff();
     for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
@@ -1262,6 +1479,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (n === 'attack') {
       if (d.kind === 'panel' || d.kind === 'blade') volleyResolve(d, t);
       if (d.kind === 'volleyEnd' || d.kind === 'rainEnd') { volley = null; if (d.kind === 'volleyEnd') thenIdle(t, 0.4); }
+      if (d.kind === 'clashTurn') clashTurn(t, d);
       if (d.kind === 'clash') endClash(t, d.won);
     }
     if (n === 'hit') { U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5); }
@@ -1290,6 +1508,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (tx && t - tx.t0 >= tx.len) txEnd();
     if (tx) txPre(t);
     pose(t);
+    faceFrame(lastT == null ? 0 : Math.min(0.1, t - lastT));
     // the scene's knock-back spring and recoil, on top of where he stands
     if (!clash) group.position.copy(HOME);
     kb = S.kb || 0;
@@ -1382,32 +1601,69 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // ---------- his own camera shots (sb-cam.js runs them through CamDirector) ----------
   // the Clash's wide shot once it's over: pulled back, following him
   const clashWide = (o, p) => { o.look.set(0, 6.2, p.z - 0.8); anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(1.3)); };
+  // a low look past Art's bot up at him, from back along the line and out to the bot's right (the game shot's side): the
+  // camera a little under the bot and aimed low, so the bot sits at the left, above the typing box and clear of it, and
+  // his head stays under the HP bar
+  function lowPast(o, back, side) {
+    ctx.bot.at(v4); anchor('core', v2); v3.copy(v4).sub(v2).setY(0).normalize();
+    o.pos.copy(v4).addScaledVector(v3, back).add(bv.set(v3.z * side, 0, -v3.x * side)); o.pos.y = Math.max(1.2, v4.y - 1);
+    o.look.copy(v2).lerp(v4, 0.3); o.look.y = 5;
+  }
   const camShots = {
+    // a block (in place of the stock dodge shot, Gid, 3 Dec 2026: "fix the views"): the stock one sat 15 units off the bot's
+    // right, where his panels flew back through the lens, then went side on with him behind the chat and camera slot. This
+    // stays on the game shot's side of the line: a tighter look over the bot's right shoulder in slow motion, the bot at the
+    // lower left and him in the middle with the blow coming down on it, then easing back out
+    dodge: { pri: 3, parts: [
+      { len: 0.7, cut: 1, slow: 0.5, fov: 40, omega: 8, pose: (c, o) => lowPast(o, 16 + c.u, 11) },   // far enough back that the bot's shield bubble stays in the frame
+      { len: 0.6, fov: 42, omega: 4, pose: (c, o) => lowPast(o, 18 + 2 * c.u, 12) },
+    ] },
+    // a big hit (in place of the stock hero shot, which sat 4 units behind the bot and filled the frame with it and its
+    // shield, Gid, 3 Dec 2026: "fix the views"): the same low look past the bot, a beat closer, as the shot lands on him
+    hero: { pri: 1.5, parts: [
+      { len: 0.55, cut: 1, slow: 0.45, fov: 42, omega: 10, pose: (c, o) => lowPast(o, 9 - c.u, 8.5) },
+      { len: 0.7, omega: 4, fov: 42, pose: (c, o) => lowPast(o, 11 + c.u, 9.5) },
+    ] },
     // a won Clash's cut on action (Gid picked it, 3 Dec 2026): close on Art's bot from in front, his sword out of the frame,
     // over the breaking point and the snap; then wide as the crescent hits him, the sword already spinning out of his hand
     svClashCut: { pri: 5, free: true, duringThreat: true, now: true, parts: [
-      { len: BRK + 0.3, cut: 1, fov: 34, omega: 9, pose: (c, o) => { ctx.bot.at(v4); o.look.copy(v4).add(v3.set(0, 1.1, -1.0)); o.pos.copy(v4).add(v3.set(-8.6, 0.9, -7.0)); } },   // tight on the bot and the hilt: the contact and his sword are above the frame
+      { len: BRK + 0.3, cut: 1, fov: 34, omega: 9, pose: (c, o) => { ctx.bot.at(v4); if (clash && clash.two) { o.look.copy(v4).lerp(clash.contact, 0.5); o.pos.copy(v4).add(v3.set(-19, 1, 2)); return; } o.look.copy(v4).add(v3.set(0, 1.1, -1.0)); o.pos.copy(v4).add(v3.set(-8.6, 0.9, -7.0)); } },   // the double Clash's: behind the bot, looking up its blade at the lock   // tight on the bot and the hilt: the contact and his sword are above the frame
       // held on until the sword is back in his hand, and looking partway to the sword so the frame holds both him and it
       { len: 3.2, cut: 1, fov: 40, omega: 2.5, pose: (c, o) => { clashWide(o, clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2)); if (sw) { o.look.lerp(v2.copy(sw.position).setY(Math.max(4, sw.position.y)), 0.4); o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(1.4)); } } },
     ] },
+    // the double Clash's second lock: side on and wide, him on the left with his sword in the near portal, the bot and the far
+    // portal above it on the right, clear of the chat
+    // side on and wide: him on the left with his sword in the near portal, the bot and the far portal on the right, clear of
+    // the chat (the portals lean toward this camera so they read as open rings)
+    svClash2: { pri: 3.7, free: true, duringThreat: true, fov: 42, len: 7, omega: 3, pose: (c, o) => { const a = clash && clash.Pe ? clash.Pe : v4.set(0, 11, 22); anchor('core', v2); o.look.set(0, 6.5, (v2.z + a.z) / 2 + 2); o.pos.copy(o.look).add(v3.set(-40, -0.5, 0)); } },   // level with the bot, so it sits clear above the Clash bar
     // the charge: low and close on the core as it blazes
     svCharge: { pri: 2, fov: 40, len: 1.6, omega: 3, pose: (c, o) => { anchor('core', o.look); o.pos.copy(o.look).add(v4.set(5, -3, 11)); } },
     // the Clash: side on at the contact point, both blades in the frame
     // the Clash: from Art's side and a little behind, low, so his blade comes down from the left and the bots' blade
     // comes up from the right, clear of the typing box
-    svClash: { pri: 3, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
+    svClash: { pri: 3.6, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
   };
 
-  function reset() { disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
+  function reset() { clash2Off(); disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
   function dispose() { if (ctx.clipping) ctx.clipping(false); ctx.bot.hold(null); clearLodged(); }
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
+    // the game shot (Gid, 3 Dec 2026: "fix the views"): further back, aimed lower so his head stays under the HP bar, and well
+    // off the bot's shoulder so the bot sits out to his left instead of in front of him; Art's shots drawn at a little over
+    // half width to suit
+    shotScale: 0.55, camBack: 8, camSide: 12, gameY: H * 0.42, botBox: [-0.8, -0.38, -0.25, 0.05],
     // the Clash quiets the fight's shots: the blades are the only thing happening
     quiet: () => !!clash && (!clash.end || tNow - clash.end < (clash.won ? BRK + 0.3 : 0.6)),   // no shots from the bots while the blades are locked; they open up again once it breaks
     // for tools: one frame of the Clash's moving parts, to check the motion for pops (tools/superboss/sv_motion.py)
     trace: () => { if (!ready) return null; const r3 = v => v.toArray().map(x => +x.toFixed(3)); return { t: +tNow.toFixed(4), g: r3(group.position), hips: r3(bones.Hips.getWorldPosition(new V())), tip: r3(bladeAt(1, new V())), grip: r3(gp), btip: r3(bladeG.localToWorld(new V(0, BLEN, 0))), bot: r3(ctx.bot.at(new V())), cam: r3(ctx.camPos), clip: track.name, ct: acts[track.name] ? +acts[track.name].time.toFixed(3) : null, w: +clashW.toFixed(3), dis: disarm ? (disarm.back ? (tNow < disarm.back ? 'wait' : 'back') : 'fly') : null, ph: clash ? (clash.end ? (clash.won ? 'won' : 'lost') : 'push') : null, sw: swarm ? swarm.mode : null }; },
     // for tools: where his sword hand and blade are in a clip at a time, standing at the Clash spot (relative to the floor under him)
+    // for tools: which way his shoulders and hips face in a clip at a time (degrees off straight at Art, + turns his chest to
+    // the camera's right), and the clip names and lengths
+    clipList: () => Object.keys(clips).map(n => [n, +clips[n].duration.toFixed(2)]),
+    facing: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true);
+      const yawOf = (a, b) => { const l = bones[a].getWorldPosition(new V()), r = bones[b].getWorldPosition(new V()); return +(Math.atan2(-(r.z - l.z), r.x - l.x) * 180 / Math.PI).toFixed(1); };
+      const r = { sh: yawOf('LeftArm', 'RightArm'), hip: yawOf('LeftUpLeg', 'RightUpLeg') }; group.position.copy(keep); return r; },
     probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const sh = bones.RightArm.getWorldPosition(new V()), hd = bones.RightHand.getWorldPosition(new V()); const r = { arm: +Math.atan2(hd.z - sh.z, hd.y - sh.y).toFixed(3), sh: sh.toArray().map(x => +x.toFixed(2)), grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
     loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
 };

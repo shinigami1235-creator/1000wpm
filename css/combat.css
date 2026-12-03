@@ -476,3 +476,17 @@
 html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 /* the viewers' read-only copy of Art's cards */
 .spx.watching .spx-hint, .spx.watching .spx-time { display: none; }
+
+/* the lead-in before the specials cards (selector.js flow, Art via Gid 3 Dec 2026): a bar that drains over the lead-in */
+.spx-soon { position: absolute; left: 50%; bottom: 31%; transform: translateX(-50%); z-index: 39; pointer-events: none;
+  display: flex; align-items: center; gap: .6em; padding: .45em 1em .55em; font-family: var(--f-head); color: #e9fbff;
+  background: rgba(2,5,7,.82); border: 1px solid color-mix(in srgb, var(--tc) 70%, transparent); border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.4); animation: spx-soon-in 160ms ease-out both; overflow: hidden; }
+.spx-soon b { font-size: 1.5em; color: var(--tc); font-variant-numeric: tabular-nums; }
+.spx-soon span { font-size: .95em; letter-spacing: .08em; text-transform: uppercase; }
+.spx-soon i { font-style: normal; color: var(--tc); margin-left: .3em; }
+.spx-soon em { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tc); transform-origin: left;
+  animation: spx-soon-bar var(--ms, 1200ms) linear both; }
+@keyframes spx-soon-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes spx-soon-bar { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .spx-soon { animation: none; } }
