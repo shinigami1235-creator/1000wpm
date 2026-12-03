@@ -811,7 +811,7 @@ window.SuperScene = (() => {
         // clash"): no shots, no flare or shake, only the number
         if (model && model.quiet && model.quiet()) { if (opts.onPop) { worldOf(d.at, v1); const p = proj(v1, {}); opts.onPop(d.amount, p.x, p.y, { crit: !!d.crit, src: d.src, big: false }); } }
         else if (d.src === 'spell' || d.src === 'sever' || !fx) land();
-        else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null }); }
+        else { const tier = Math.max(1, Math.min(4, d.tier || 1)); fx.shot(tier, artFrom(v2), out => worldOf(d.at, out), land, { color: d.src === 'weak' ? '#ffffff' : d.src === 'packet' ? '#3ee6ff' : null, scale: model && model.shotScale }); }
       }
       if (n === 'cast' && fx && !d.cine) {   // a 100 special's cutscene already showed it (selector.js)
         const tg = { ...target };

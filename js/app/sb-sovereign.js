@@ -259,6 +259,33 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   const idle = t0 => set('Idle', t => ((t - t0) * 0.9) % 4, t0);
   // a one-shot that runs from a to b over len seconds, then holds b (until something else plays)
   const once = (name, a, b, len, t0, fn = ease) => set(name, t => a + (b - a) * fn((t - t0) / len), t0);
+  // ---------- facing Art ----------
+  // (Gid, 3 Dec 2026: "fix the views and orientation"): the Meshy clips turn him on the spot (Idle swings him up to 100
+  // degrees side-on halfway through its loop, the sweep ends facing sideways, the slash comes across at 55 degrees), and
+  // nothing turned him toward Art's bot. In the normal fight he's turned so his hips and shoulders face the bot, keeping a
+  // sixth of the clip's own twist; in the Clash, a phase break, a knockdown and his death he's square to the arena (the
+  // choreography there is laid out for that)
+  let faceYaw = 0;
+  const fl = new V(), fr2 = new V(), fv = new V();
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function clipYaw() {
+    fv.set(0, 0, 0);
+    for (const [a, b] of [['LeftArm', 'RightArm'], ['LeftUpLeg', 'RightUpLeg']]) { bones[a].getWorldPosition(fl); bones[b].getWorldPosition(fr2); fv.add(fr2.sub(fl).setY(0).normalize()); }
+    return Math.atan2(fv.z, -fv.x);   // facing +z is 0, the same sense as rotation.y
+  }
+  function faceFrame(dt) {
+    let target = 0;
+    if (!clash && !tx && !dead && !finishing && !knock && !disarm) {
+      boss.updateMatrixWorld(true);
+      const dev = wrapA(clipYaw() - faceYaw);
+      ctx.bot.at(v1);
+      const toArt = Math.atan2(v1.x - group.position.x, v1.z - group.position.z);
+      target = toArt - dev * 0.85;
+    }
+    faceYaw += wrapA(target - faceYaw) * Math.min(1, dt * 5);
+    boss.rotation.y = faceYaw;
+  }
+
   // then: back to idle after a delay
   let backAt = 0;
   const thenIdle = (t, after) => { backAt = t + after; };
@@ -649,13 +676,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // by angle, not by clip time, and the bots' blade follows the same curve; both reach the contact on the same frame
   function armTable() {
     if (!ready || !acts.Attack || !bones.RightArm) return null;
-    const keep = group.position.clone(), tab = [];
+    const keep = group.position.clone(), tab = [], ry = boss.rotation.y; boss.rotation.y = 0;
     group.position.copy(CL.boss);
     for (const n in acts) acts[n].setEffectiveWeight(0);
     acts.Attack.setEffectiveWeight(1);
     for (let ct = 0.92; ct <= LOCK_CT + 1e-6; ct += 0.0025) { acts.Attack.time = ct; mixer.update(0); boss.updateMatrixWorld(true); tab.push([ct, armAngle()]); }
     group.position.copy(keep); boss.updateMatrixWorld(true);
     for (let i = 1; i < tab.length; i++) tab[i][1] = Math.max(tab[i][1], tab[i - 1][1]);   // keep it rising, so it can be read backwards
+    boss.rotation.y = ry; boss.updateMatrixWorld(true);
     return tab;
   }
   function ctForAngle(tab, a) {
@@ -668,14 +696,14 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // where the blades will meet: his pose at the lock, worked out before the leap so the bots form up in the right place
   function predictContact(out) {
     if (!ready || !acts.Attack || !bones.RightArm) return out.set(0.8, 7, 9.6);
-    const keep = group.position.clone();
+    const keep = group.position.clone(), ry = boss.rotation.y; boss.rotation.y = 0;
     group.position.copy(CL.boss);
     for (const n in acts) acts[n].setEffectiveWeight(0);
     acts.Attack.time = LOCK_CT; acts.Attack.setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true);
     const cw = clashW; clashW = 0; placeSword(); clashW = cw;
     const a = armAngle() + ARM_OFF;
     out.copy(gp).addScaledVector(bv.set(0, Math.cos(a), Math.sin(a)), LC);
-    group.position.copy(keep); boss.updateMatrixWorld(true);
+    group.position.copy(keep); boss.rotation.y = ry; boss.updateMatrixWorld(true);
     return out;
   }
 
@@ -1244,6 +1272,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (tx && t - tx.t0 >= tx.len) txEnd();
     if (tx) txPre(t);
     pose(t);
+    faceFrame(lastT == null ? 0 : Math.min(0.1, t - lastT));
     // the scene's knock-back spring and recoil, on top of where he stands
     if (!clash) group.position.copy(HOME);
     kb = S.kb || 0;
@@ -1333,7 +1362,29 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // ---------- his own camera shots (sb-cam.js runs them through CamDirector) ----------
   // the Clash's wide shot once it's over: pulled back, following him
   const clashWide = (o, p) => { o.look.set(0, 6.2, p.z - 0.8); anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(1.3)); };
+  // a low look past Art's bot up at him, from back along the line and out to the bot's right (the game shot's side): the
+  // camera a little under the bot and aimed low, so the bot sits at the left, above the typing box and clear of it, and
+  // his head stays under the HP bar
+  function lowPast(o, back, side) {
+    ctx.bot.at(v4); anchor('core', v2); v3.copy(v4).sub(v2).setY(0).normalize();
+    o.pos.copy(v4).addScaledVector(v3, back).add(bv.set(v3.z * side, 0, -v3.x * side)); o.pos.y = Math.max(1.2, v4.y - 1);
+    o.look.copy(v2).lerp(v4, 0.3); o.look.y = 5;
+  }
   const camShots = {
+    // a block (in place of the stock dodge shot, Gid, 3 Dec 2026: "fix the views"): the stock one sat 15 units off the bot's
+    // right, where his panels flew back through the lens, then went side on with him behind the chat and camera slot. This
+    // stays on the game shot's side of the line: a tighter look over the bot's right shoulder in slow motion, the bot at the
+    // lower left and him in the middle with the blow coming down on it, then easing back out
+    dodge: { pri: 3, parts: [
+      { len: 0.7, cut: 1, slow: 0.5, fov: 40, omega: 8, pose: (c, o) => lowPast(o, 10 + c.u, 9) },
+      { len: 0.6, fov: 42, omega: 4, pose: (c, o) => lowPast(o, 13 + 2 * c.u, 10) },
+    ] },
+    // a big hit (in place of the stock hero shot, which sat 4 units behind the bot and filled the frame with it and its
+    // shield, Gid, 3 Dec 2026: "fix the views"): the same low look past the bot, a beat closer, as the shot lands on him
+    hero: { pri: 1.5, parts: [
+      { len: 0.55, cut: 1, slow: 0.45, fov: 42, omega: 10, pose: (c, o) => lowPast(o, 9 - c.u, 8.5) },
+      { len: 0.7, omega: 4, fov: 42, pose: (c, o) => lowPast(o, 11 + c.u, 9.5) },
+    ] },
     // a won Clash's cut on action (Gid picked it, 3 Dec 2026): close on Art's bot from in front, his sword out of the frame,
     // over the breaking point and the snap; then wide as the crescent hits him, the sword already spinning out of his hand
     svClashCut: { pri: 5, free: true, duringThreat: true, now: true, parts: [
@@ -1346,7 +1397,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // the Clash: side on at the contact point, both blades in the frame
     // the Clash: from Art's side and a little behind, low, so his blade comes down from the left and the bots' blade
     // comes up from the right, clear of the typing box
-    svClash: { pri: 3, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
+    svClash: { pri: 3.6, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
   };
 
   function reset() { disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
@@ -1354,11 +1405,21 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   group.position.copy(HOME);
   return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
+    // the game shot (Gid, 3 Dec 2026: "fix the views"): further back, aimed lower so his head stays under the HP bar, and well
+    // off the bot's shoulder so the bot sits out to his left instead of in front of him; Art's shots drawn at a little over
+    // half width to suit
+    shotScale: 0.55, camBack: 8, camSide: 12, gameY: H * 0.42, botBox: [-0.8, -0.38, -0.25, 0.05],
     // the Clash quiets the fight's shots: the blades are the only thing happening
     quiet: () => !!clash && (!clash.end || tNow - clash.end < (clash.won ? BRK + 0.3 : 0.6)),   // no shots from the bots while the blades are locked; they open up again once it breaks
     // for tools: one frame of the Clash's moving parts, to check the motion for pops (tools/superboss/sv_motion.py)
     trace: () => { if (!ready) return null; const r3 = v => v.toArray().map(x => +x.toFixed(3)); return { t: +tNow.toFixed(4), g: r3(group.position), hips: r3(bones.Hips.getWorldPosition(new V())), tip: r3(bladeAt(1, new V())), grip: r3(gp), btip: r3(bladeG.localToWorld(new V(0, BLEN, 0))), bot: r3(ctx.bot.at(new V())), cam: r3(ctx.camPos), clip: track.name, ct: acts[track.name] ? +acts[track.name].time.toFixed(3) : null, w: +clashW.toFixed(3), dis: disarm ? (disarm.back ? (tNow < disarm.back ? 'wait' : 'back') : 'fly') : null, ph: clash ? (clash.end ? (clash.won ? 'won' : 'lost') : 'push') : null, sw: swarm ? swarm.mode : null }; },
     // for tools: where his sword hand and blade are in a clip at a time, standing at the Clash spot (relative to the floor under him)
+    // for tools: which way his shoulders and hips face in a clip at a time (degrees off straight at Art, + turns his chest to
+    // the camera's right), and the clip names and lengths
+    clipList: () => Object.keys(clips).map(n => [n, +clips[n].duration.toFixed(2)]),
+    facing: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true);
+      const yawOf = (a, b) => { const l = bones[a].getWorldPosition(new V()), r = bones[b].getWorldPosition(new V()); return +(Math.atan2(-(r.z - l.z), r.x - l.x) * 180 / Math.PI).toFixed(1); };
+      const r = { sh: yawOf('LeftArm', 'RightArm'), hip: yawOf('LeftUpLeg', 'RightUpLeg') }; group.position.copy(keep); return r; },
     probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const sh = bones.RightArm.getWorldPosition(new V()), hd = bones.RightHand.getWorldPosition(new V()); const r = { arm: +Math.atan2(hd.z - sh.z, hd.y - sh.y).toFixed(3), sh: sh.toArray().map(x => +x.toFixed(2)), grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
     loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
 };

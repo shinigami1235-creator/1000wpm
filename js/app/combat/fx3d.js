@@ -628,6 +628,7 @@ Combat.FX = (() => {
       onLand = zeroLand(tier, onLand, 0.7);
       const col = opt.color ? C(opt.color) : tier >= 1 && TIER_COL[Math.min(tier, TOP)] !== GREEN ? TIER_COL[Math.min(tier, TOP)] : null;
       const kb = sigOf(opt.kb), sw = opt.w || 1, lane = opt.lane || 0;   // w: how wide the board's marks are drawn
+      const sc = opt.scale || 1;   // scale: the basic bolts' width and arc, for a scene whose camera sits closer than they were drawn for (Sovereign Protocol, 3 Dec 2026)
       const e = add({ from: from.clone(), to, onLand, tier: Math.min(tier, 4), landed: false, col, side: Math.random() < 0.5 ? -1 : 1 });
       const dur = opt.dur || (tier >= 3 ? 0.05 : tier === 2 ? 0.17 : 0.15);   // opt.dur: match a slower flight, as the duel's letters
       // the newer boards' landing marks (lattice, rings, field loops) stay a little longer than a plain hit
@@ -658,13 +659,13 @@ Combat.FX = (() => {
         }
         if (tier === 1) {
           // one thick bolt on a low arc, so it reads even though it flies away from the camera
-          t3.copy(e.from); t5.lerpVectors(t3, t0, 0.5).add(t4.set(e.side * 1.6, 3.2, 0));
+          t3.copy(e.from); t5.lerpVectors(t3, t0, 0.5).add(t4.set(e.side * 1.6 * sc, 3.2 * sc, 0));
           const hd = clamp(ease(u), 0, 1), tl = clamp(ease(u - 0.4), 0, 1);
           if (u < 1) {
             for (let i = 0; i <= 8; i++) {
               const s2 = tl + (hd - tl) * i / 8;
               t7.set(0, 0, 0).addScaledVector(t3, (1 - s2) * (1 - s2)).addScaledVector(t5, 2 * s2 * (1 - s2)).addScaledVector(t0, s2 * s2);
-              if (i) { seg(t6, t7, 1.0, col || GREEN, 0.55); seg(t6, t7, 0.32, WHITE, 1.5); }
+              if (i) { seg(t6, t7, 1.0 * sc, col || GREEN, 0.55); seg(t6, t7, 0.32 * sc, WHITE, 1.5); }
               t6.copy(t7);
             }
             spawn(t6, _pv.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), col || GREEN, 0.5, 0.35, G.dot, { drag: 3 });
@@ -672,14 +673,14 @@ Combat.FX = (() => {
         } else if (tier === 2) {
           // two beams that curve in from either side and meet on the target
           for (const side of [-1, 1]) {
-            t3.copy(e.from).add(t4.set(side * 1.1, 0.5, 0));
-            t5.lerpVectors(t3, t0, 0.5).add(t4.set(side * 2.4, 1.6, 0));
+            t3.copy(e.from).add(t4.set(side * 1.1 * sc, 0.5 * sc, 0));
+            t5.lerpVectors(t3, t0, 0.5).add(t4.set(side * 2.4 * sc, 1.6 * sc, 0));
             const n = 8, hd = clamp(ease(u), 0, 1), tl = clamp(ease(u - 0.35), 0, 1);
             let has = false;
             for (let i = 0; i <= n; i++) {
               const s = tl + (hd - tl) * i / n;
               t7.set(0, 0, 0).addScaledVector(t3, (1 - s) * (1 - s)).addScaledVector(t5, 2 * s * (1 - s)).addScaledVector(t0, s * s);
-              if (has) { seg(t6, t7, 0.8, col || (side < 0 ? GREEN : CYAN), 0.5 * ku); seg(t6, t7, 0.26, WHITE, 1.4 * ku); }
+              if (has) { seg(t6, t7, 0.8 * sc, col || (side < 0 ? GREEN : CYAN), 0.5 * ku); seg(t6, t7, 0.26 * sc, WHITE, 1.4 * ku); }
               t6.copy(t7); has = true;
             }
           }
@@ -687,7 +688,7 @@ Combat.FX = (() => {
         } else {
           // rail shot: a straight beam that is there at once, rings along it, then fades
           const k = clamp(1 - e.t / life, 0, 1);
-          const wide = tier >= 4 ? 2.2 : 1.5;
+          const wide = (tier >= 4 ? 2.2 : 1.5) * sc;
           seg(e.from, t0, wide, col || GREEN, 0.45 * k);
           seg(e.from, t0, wide * 0.28, WHITE, 1.6 * k);
           t3.subVectors(t0, e.from); const len = t3.length(); t3.divideScalar(len);
