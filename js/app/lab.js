@@ -65,6 +65,10 @@ Router.register('lab', (() => {
             <div class="lab-acc" data-acc></div>
           </div>
           <div class="lab-group">
+            <span class="label">Win pose</span>
+            <div class="seg lab-poses" role="group" aria-label="Win pose" data-pose></div>
+          </div>
+          <div class="lab-group">
             <span class="label">Animation</span>
             <div class="seg lab-anims" role="group" aria-label="Animation" data-anim>
               ${Operator.ANIMS.map(([id, n]) => `<button type="button" data-v="${id}">${esc(n)}</button>`).join('')}
@@ -143,6 +147,12 @@ Router.register('lab', (() => {
       op.play(b.dataset.v); markAnim(b.dataset.v);
       if (op.onPlay) op.onPlay(b.dataset.v);
     });
+    // the win pose plays on the preview; one from the shop can be tried on here before it's bought
+    el.querySelector('[data-pose]').addEventListener('click', e => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      P.celebrate = b.dataset.v; paintPoses();
+      if (op) { op.play(P.celebrate); markAnim(P.celebrate); if (op.onPlay) op.onPlay(P.celebrate); }
+    });
     el.querySelectorAll('[data-once]').forEach(b => b.addEventListener('click', () => op && op.once(b.dataset.once)));
     el.querySelector('[data-save]').addEventListener('click', () => {
       TT.store.set(KEY, P);
@@ -171,6 +181,7 @@ Router.register('lab', (() => {
     const out = [];
     for (const [a, name] of Operator.ACCESSORIES) if (P.acc[a] && lockedItem('acc', a)) out.push(name.toLowerCase());
     if (lockedItem('kb', P.kb.style)) out.push(`the ${P.kb.style} keyboard`);
+    const lp = lockedItem('pose', P.celebrate); if (lp) out.push(`the ${lp.name.toLowerCase()}`);
     const lb = lockedItem('base', P.base); if (lb) out.unshift(lb.name);
     return out;
   }
@@ -195,6 +206,13 @@ Router.register('lab', (() => {
     }).join('') + (more ? `<a class="lab-kb lab-kb-more" href="#/shop">${more} more in the shop</a>` : '');
   }
 
+  // the win poses (Operator.CELEBRATIONS): Victory is free, the others show their shop price until bought
+  function paintPoses() {
+    el.querySelector('[data-pose]').innerHTML = Operator.CELEBRATIONS.map(([id, n]) => {
+      const g = lockedItem('pose', id);
+      return `<button type="button" data-v="${id}" aria-pressed="${id === P.celebrate}"${g ? ` title="${esc(g.name)}: ${UI.fmt(g.price)} coins in the shop"` : ''}>${esc(n)}${g ? ` <span class="lab-lock">${UI.coin()}${UI.fmt(g.price)}</span>` : ''}</button>`;
+    }).join('');
+  }
   function paintSkin() {
     const custom = P.skinTone && !Operator.SKIN_TONES.includes(P.skinTone);
     el.querySelector('[data-skin]').innerHTML = `<button type="button" class="lab-skin lab-skin-own" data-v="" aria-pressed="${!P.skinTone}">As made</button>` +
@@ -213,6 +231,7 @@ Router.register('lab', (() => {
     el.querySelector('[data-hairgroup]').hidden = !isModel || styles.length < 2;
     el.querySelector('[data-hair]').innerHTML = styles.map(([id, n]) => `<button type="button" data-v="${id}" aria-pressed="${id === P.hair.style}">${esc(n)}</button>`).join('');
     paintSkin();
+    paintPoses();
     let grp = '';
     el.querySelector('[data-face]').innerHTML = Operator.FACE.map(([k, n, g]) => {
       const head = g !== grp ? `<span class="lab-sub">${esc((grp = g))}</span>` : '';

@@ -248,6 +248,7 @@ window.Operator = (() => {
       p.lean = 30 + br * 1.5; p.side = 4; p.nod = 30 + br; p.turn = -8; p.twist = 4;
       p.armL = { flex: 16, abd: 9, twist: 0 }; p.armR = { flex: 24, abd: 7, twist: 0 }; p.elbowL = 22; p.elbowR = 34; p.wristL = p.wristR = 12;
       p.legL = { flex: 4, abd: 7 }; p.legR = { flex: 2, abd: 7 }; p.kneeL = 92; p.kneeR = 95; p.footL = p.footR = 1;
+      p.lift = -0.095;   // the feet lie flat, so the ankles sit lower than standing: the knees and shins on the floor
       return p;
     },
     // one-shots: weight 0 to 1 and back over their length

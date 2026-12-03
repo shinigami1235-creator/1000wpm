@@ -9,9 +9,12 @@
 // Operator.ANIMS, or 'celebrate' for the preset's own win pose), x and z on the floor in metres, y (stands that
 // high, on a podium step), rot (radians, 0 faces the camera), scale, t (start time, so a row of operators doesn't
 // breathe in step).
-// frame: 'full' whole bodies, 'bust' head and shoulders, 'waist' from the hips up. lite: true (default) or false.
+// frame: 'full' whole bodies, 'bust' head and shoulders, 'waist' from the hips up, 'kneel' a whole body down on its
+// knees (the defeat pose), framed to its lower height. lite: true (default) or false.
 // light: 'studio' (neutral key, theme rim) or 'room' (warmer, softer, for room pictures).
 // still: true renders one frame and stops (also when the reader prefers reduced motion).
+// shadow: true puts a floor disc with a thin theme-colour ring under each operator, so a body on a bare page stands on
+// something.
 // live: true plays the animations through op.play/op.update, so play() blends from one to the next and a
 // one-shot (Operator.ONCE, such as 'cast') plays over the current animation, instead of jumping.
 // span: half the width the camera keeps round each operator, in metres (0.45); smaller frames one person closer.
@@ -53,7 +56,16 @@ window.OpStage = (() => {
     const rim = new THREE.DirectionalLight(accent(), warm ? 0.7 : 1.4); rim.position.set(2, 2.5, -3); scene.add(rim);
     const fill = new THREE.DirectionalLight('#9fb6c8', 0.5); fill.position.set(3, 1, 2); scene.add(fill);
 
-    let list = [], dead = false, raf = 0, last = 0, visible = true;
+    let list = [], dead = false, raf = 0, last = 0, visible = true, blob = null;
+    // the floor patch: a faint disc with a thin ring in the theme colour (the Operator page's floor), drawn once per stage
+    if (o.shadow) {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      blob = { geo: new THREE.PlaneGeometry(1, 1), mat: new THREE.MeshBasicMaterial({ map: tex, color: accent(), transparent: true, depthWrite: false, toneMapped: false }), tex };
+    }
     // fit the camera round everyone: the width of the row and the height the frame asks for
     function fit() {
       const w = host.clientWidth || 1, h = host.clientHeight || 1;
@@ -63,18 +75,18 @@ window.OpStage = (() => {
       const span = o.span || 0.45;
       for (const c of list) { const s = c.scale; x0 = Math.min(x0, c.x - span * s); x1 = Math.max(x1, c.x + span * s); top = Math.max(top, c.y + c.op.height() * s); }
       const lo = frame === 'bust' ? top * 0.76 : frame === 'waist' ? top * 0.5 : -0.04;
-      const hi = frame === 'bust' ? top + 0.06 : top + (o.headroom ?? 0.32);   // room for arms raised in a win pose
+      const hi = frame === 'bust' ? top + 0.06 : frame === 'kneel' ? top * 0.8 : top + (o.headroom ?? 0.32);   // room for arms raised in a win pose
       const cx = (x0 + x1) / 2, cy = (lo + hi) / 2, half = Math.max((hi - lo) / 2, (x1 - x0) / 2 / camera.aspect) * 1.06;
       const d = half / Math.tan(camera.fov * Math.PI / 360);
       const yaw = o.yaw ?? 0.22;
-      camera.position.set(cx + Math.sin(yaw) * d, cy + (frame === 'full' ? 0.15 : 0.02), Math.cos(yaw) * d);
+      camera.position.set(cx + Math.sin(yaw) * d, cy + (frame === 'full' || frame === 'kneel' ? 0.15 : 0.02), Math.cos(yaw) * d);
       camera.lookAt(cx, cy, 0);
       camera.updateProjectionMatrix();
       if (o.onFit) o.onFit();
     }
     const animOf = c => c.a || (c.a = c.anim === 'celebrate' ? (c.op.preset.celebrate || 'victory') : (c.anim || 'idle'));
     async function set(ops) {
-      for (const c of list) { scene.remove(c.op.group); c.op.dispose(); }
+      for (const c of list) { scene.remove(c.op.group); if (c.blob) scene.remove(c.blob); c.op.dispose(); }
       list = [];
       const L = ops || [];
       // load the bodies and hairstyles first, so the stage never shows the stand-in
@@ -85,6 +97,7 @@ window.OpStage = (() => {
         const c = { op, x: x.x || 0, y: x.y || 0, z: x.z || 0, scale: x.scale || 1, anim: x.anim, t: x.t ?? Math.random() * 3 };
         op.group.position.set(c.x, c.y, c.z); op.group.rotation.y = x.rot || 0; op.group.scale.setScalar(c.scale);
         scene.add(op.group);
+        if (blob) { c.blob = new THREE.Mesh(blob.geo, blob.mat); c.blob.rotation.x = -Math.PI / 2; c.blob.position.set(c.x, c.y + 0.003, c.z); c.blob.scale.setScalar(0.9 * c.scale); scene.add(c.blob); }
         op.at(animOf(c), c.t);
         list.push(c);
       }
@@ -102,7 +115,7 @@ window.OpStage = (() => {
     }
     const ro = new ResizeObserver(() => { fit(); draw(); }); ro.observe(host);
     const io = new IntersectionObserver(es => { visible = es.some(e => e.isIntersecting); }); io.observe(host);
-    const onTheme = () => { rim.color.set(accent()); for (const c of list) c.op.repaint(); draw(); };
+    const onTheme = () => { rim.color.set(accent()); if (blob) blob.mat.color.set(accent()); for (const c of list) c.op.repaint(); draw(); };
     addEventListener('wpm-theme', onTheme);
     await set(o.ops);
     if (!still) raf = requestAnimationFrame(loop);
@@ -130,6 +143,7 @@ window.OpStage = (() => {
       dispose() {
         dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); removeEventListener('wpm-theme', onTheme);
         for (const c of list) c.op.dispose(); list = [];
+        if (blob) { blob.geo.dispose(); blob.mat.dispose(); blob.tex.dispose(); }
         renderer.dispose(); renderer.forceContextLoss(); cv.remove();
       },
     };

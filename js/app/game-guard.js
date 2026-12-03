@@ -18,8 +18,9 @@
 //   GameGuard.stop()                      the page left the fight on its own (a result screen, unmount)
 //   GameGuard.result(summary)             the result window on its own
 //   GameGuard.shareHtml(text) + GameGuard.wire(root, text)   share buttons for a page's own result screen
+//   GameGuard.opHtml(won, cls) + GameGuard.operator(root)    your operator on a page's own result screen
 //
-// summary: { label, title, sub, stats: [[name, value]], xp, coins, share }
+// summary: { label, title, sub, stats: [[name, value]], xp, coins, share, op: 'win' | 'lose' (optional, your operator) }
 window.GameGuard = (() => {
   let g = null, dlg = null, mode = '', paused = false;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -81,6 +82,7 @@ window.GameGuard = (() => {
     if (f) f.focus();
   }
   function close() {
+    if (mode === 'result') opDrop();
     mode = '';
     if (dlg && dlg.open) dlg.close();
     if (dlg) delete dlg.dataset.want;
@@ -135,7 +137,7 @@ window.GameGuard = (() => {
   // ---------- the result ----------
   function result(s) {
     const rows = (s.stats || []).filter(r => r && r[1] !== undefined && r[1] !== null);
-    show('result', `
+    show('result', `${s.op ? opHtml(s.op === 'win', 'gg-op') : ''}
       <span class="gg-label"><svg class="gg-mark" viewBox="0 0 2001 2428" aria-hidden="true"><use href="#i-ctrl"/></svg>// ${esc(s.label || 'RESULT')}</span>
       <h2 id="gg-h">${esc(s.title || 'Fight over')}</h2>
       ${s.sub ? `<p class="gg-sub">${esc(s.sub)}</p>` : ''}
@@ -145,6 +147,45 @@ window.GameGuard = (() => {
       ${s.share ? shareHtml(s.share) : ''}
       <div class="gg-row"><button class="btn" type="button" data-gg="done">Done <kbd>Esc</kbd></button></div>`, '[data-gg="done"]');
     if (s.share) wire(dlg, s.share);
+    if (s.op) operator(dlg);
+  }
+
+  // ---------- your operator on a result screen (Gid, 4 Dec 2026) ----------
+  // opHtml(won) goes in the result's markup and operator(root) fills it once the result is on screen: your own operator
+  // (Operator.mine()) in its win pose or down on its knees, on a lite body, still on the Low graphics setting. It loads
+  // only then, never during a fight, and fades in. CSS hides it on narrow screens (css/site.css, .res-op) and it never
+  // shows in Terminal mode. One at a time: it goes when its result is hidden or removed.
+  let opCur = null, opT = 0;
+  // frame: 'waist' for a small box (the win pose from the hips up); a loss always shows the whole body on its knees
+  const opHtml = (won, cls = '', frame = '') => `<div class="res-op ${cls}" data-res-op="${won ? 'win' : 'lose'}"${frame ? ` data-frame="${frame}"` : ''} aria-hidden="true"></div>`;
+  const shown = n => n.isConnected && n.getClientRects().length > 0;
+  function opDrop() {
+    clearInterval(opT); opT = 0;
+    const p = opCur; opCur = null;
+    if (p) p.then(st => st && st.dispose());
+  }
+  function operator(root) {
+    const host = root && root.querySelector('[data-res-op]');
+    if (!host || host.dataset.on) return;
+    host.dataset.on = '1';
+    if (window.TypeOpts && TypeOpts.get('display') === 'terminal') { host.remove(); return; }
+    if (!shown(host) || !window.Lazy) return;   // hidden on a narrow screen
+    opDrop();
+    const won = host.dataset.resOp === 'win';
+    const g = window.TypeOpts && TypeOpts.gfx ? TypeOpts.gfx() : null;
+    const p = (async () => {
+      await Lazy.need('operator');
+      if (!host.isConnected) return null;
+      const st = await OpStage.mount(host, {
+        ops: [{ preset: Operator.mine(), anim: won ? 'celebrate' : 'defeat', rot: won ? -0.25 : -0.45, t: 0.5 }],
+        frame: won ? host.dataset.frame || 'full' : 'kneel', shadow: true, still: !!(g && g.level === 'low'), fps: 30, maxDpr: 1.25,
+      });
+      if (!host.isConnected) { st.dispose(); return null; }
+      requestAnimationFrame(() => host.classList.add('on'));
+      return st;
+    })().catch(e => { console.warn('result operator', e); return null; });
+    opCur = p;
+    opT = setInterval(() => { if (opCur === p && !shown(host)) opDrop(); }, 1000);
   }
 
   // ---------- share ----------
@@ -189,5 +230,5 @@ window.GameGuard = (() => {
   // an End button on the page: asks first while there's something to lose
   function confirm() { if (!g) return; if (live()) ask(''); else finish(''); }
 
-  return { start, stop, confirm, result, shareHtml, wire, active: () => live(), open: () => !!(dlg && dlg.open) };
+  return { start, stop, confirm, result, shareHtml, wire, opHtml, operator, active: () => live(), open: () => !!(dlg && dlg.open) };
 })();
