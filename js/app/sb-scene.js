@@ -87,6 +87,7 @@ window.SuperScene = (() => {
       pause: on => impl && impl.pause(on),
       slow: k => impl && impl.slow(k),
       info: () => (impl ? impl.info() : null),
+      setInfo: () => (impl ? impl.setInfo() : null),
       bench: n => (impl ? impl.bench(n) : null),
       cam: (p, l, f) => impl && impl.cam(p, l, f),
       step: (s2, f) => impl && impl.step(s2, f),
@@ -495,7 +496,10 @@ window.SuperScene = (() => {
         artBot = bots.art;
       } catch (e) { bots = null; }
     }
+    // the pieces of each arena the fight knocks over (js/app/sb-set.js)
+    let aset = null;
     function mountModel(id) {
+      if (aset) { scene.remove(aset.group); aset = null; }
       if (model) { scene.remove(model.group, model.props); model.dispose(); }
       if (release) release();
       model = null; release = null;
@@ -504,6 +508,7 @@ window.SuperScene = (() => {
       release = K.scope();
       model = make(THREE, K, mctx);
       scene.add(model.group, model.props);
+      if (window.SuperSet) { aset = SuperSet.create(THREE, K, { boss: id, pal, shake: k => juice.shake(k) }); scene.add(aset.group); }
     }
 
     // The Compiler
@@ -767,7 +772,8 @@ window.SuperScene = (() => {
 
     function event(n, d = {}) {
       const t = clock.t;   // the scene's own clock, which the rigs read
-      if (n === 'win') { finStart(d); sup.event(n, d); return; }
+      if (n === 'win') { finStart(d); sup.event(n, d); if (aset) { const a = aset; setTimeout(() => a.react('die'), 2500); } return; }
+      if (aset) { if (n === 'hurt') aset.react('slam'); else if (n === 'block') aset.react('block'); else if (n === 'phase') aset.react('stage'); }
       if (model) model.event(n, d, t);
       sup.event(n, d);
       if (bots) bots.event(n, d, snap);
@@ -1099,7 +1105,9 @@ window.SuperScene = (() => {
     let paused = false, slowK = 1, lastT = performance.now(), debugCam = null;
     // compile every shader now, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
-    try { renderer.compile(scene, camera); } catch (e) {}
+    let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
+    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    else try { renderer.compile(scene, camera); } catch (e) {}
     function frameStep(nowMs) {
       // rdt is real time for fades, so a slow frame never leaves a tint or a flash on screen
       const rdt = Math.max(0, Math.min(0.5, (nowMs - lastT) / 1000));
@@ -1128,6 +1136,7 @@ window.SuperScene = (() => {
       if (dead) deadT = Math.min(3, deadT + dt);
       nB = 0;
       for (const pl of pools) pl.w = 0;
+      if (aset) aset.update(t, adt * sup.timeScale());
       if (model) { model.update(t, adt * sup.timeScale(), { phase, enraged, dead, deadT, finishing, lost, kb, recoil, hit: hitGlow, neck: neckOpen }); spellDodge(); if (model.props.userData.tick) model.props.userData.tick(t, pal); model.anchor('core', anchors.core); model.anchor('body', anchors.body); model.anchor('head', anchors.head); }
       else if (bossId === 'compiler') compiler(t, adt);
       else leviathan(t, adt);
@@ -1193,7 +1202,7 @@ window.SuperScene = (() => {
       if (opts.onFrame) opts.onFrame();
     }
     if (aq) { aq.watch(renderer.domElement); aq.apply(); }
-    renderer.setAnimationLoop(() => { const n = performance.now(); frameStep(n); if (aq && !paused && visible && !document.hidden) aq.frame(n); });
+    renderer.setAnimationLoop(() => { if (!warm) return; const n = performance.now(); frameStep(n); if (aq && !paused && visible && !document.hidden) aq.frame(n); });
     // test hook: n frames back to back, ms per frame (the min of three tries) and the draw calls of one frame
     function bench(n = 20) {
       let best = 1e9;
@@ -1250,7 +1259,7 @@ window.SuperScene = (() => {
       };
     }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
-    return { cineCtx, cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, resultShot: () => { if (!fin || !fin.spot) return false; if (cam.cut('finResult', fin.spot)) fin.camOn = true; return true; }, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
+    return { setInfo: () => (aset ? aset.info() : null), cineCtx, cameraAt: () => ({ p: camera.position.toArray(), fov: camera.fov, model: !!model, boss: bossId, shot: cam.shot(), log: cam.log() }), apply, event, anchor, screenRect, setBoss, bench, step: (secs, fps = 30) => { const was = paused; paused = false; for (let i = 0; i < Math.round(secs * fps); i++) frameStep(lastT + 1000 / fps); paused = was; lastT = performance.now(); }, artBot: () => artBot, bots: () => bots, resultShot: () => { if (!fin || !fin.spot) return false; if (cam.cut('finResult', fin.spot)) fin.camOn = true; return true; }, finisher: () => (fin ? { on: true, t: clock.t - fin.t0, len: fin.len, cel: !!fin.cel, over: fin.over, skipped: !!fin.skipped, done: fin.done } : null), skip, cam: (p, l, f) => { debugCam = p ? { p: new V(...p), l: new V(...l), f: f || 42 } : null; }, model: () => model, setReduce: on => { reduceShake = on; }, pause: on => { paused = !!on; }, slow: k => { slowK = k; }, info, dispose };
   }
 
   return { mount };

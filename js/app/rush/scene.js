@@ -58,7 +58,7 @@ window.RushScene = (() => {
     };
     for (const n of ['windup', 'windupEnd', 'slam', 'stun', 'enrage', 'gifts', 'giftGone', 'packet', 'returnShot', 'packetHit',
       'speakers', 'speakerOff', 'moveEnd', 'heat', 'cast', 'fizzle', 'aura', 'fxEvent', 'react', 'hurt', 'defeat', 'pause',
-      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx', 'mateShot', 'mateInfo']) ctl[n] = (...a) => call(n, ...a);
+      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx', 'mateShot', 'mateInfo', 'setInfo']) ctl[n] = (...a) => call(n, ...a);
     return ctl;
   }
 
@@ -249,7 +249,7 @@ window.RushScene = (() => {
       g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.5, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g; c.fillRect(0, 0, 128, 128);
     }, false);
-    function arenaFor(b, env) {
+    function arenaFor(b, env, BP) {
       const group = new THREE.Group(), id = b.kit || b.id;
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Sc = new V(), P0 = new V();
       const at = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => M.compose(P0.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), Sc.set(sx, sy, sz)).clone();
@@ -386,6 +386,133 @@ window.RushScene = (() => {
         let acc = 0;
         anim = (t, dt) => { acc += dt; if (tfx && acc > 0.22) { acc = 0; for (const sx of [-1, 1]) tfx.burst(v1.set(sx * 11, 12.6, -10), 1, { kind: 'steam', col: '#bdb6ad', speed: 1.6, dir: v2.set(0, 1, 0.1), spread: 0.3, size: 2.0, life: 2.2, grow: 2.6, alpha: 0.4 }); } };   // fewer, smaller puffs: big soft sprites cost the most to fill
       }
+      // ---------- pieces of the set the fight knocks over (Gid, 3 Dec 2026: "Let environment be interactive") ----------
+      // Each one stands on its own and falls away from the boss when a blow lands, a phase turns or the boss dies.
+      const loose = [];
+      function addLoose(x, z, yaw, depth, build) {
+        const sl = [], ll = []; build(sl, ll);
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw;
+        // it falls away from the boss: the edge it pivots on, in its own frame
+        const d = new V(x, 0, z + 2).normalize().applyAxisAngle(new V(0, 1, 0), -yaw);
+        const piv = new THREE.Group(); piv.position.copy(d).multiplyScalar(depth / 2); g.add(piv);
+        const inner = new THREE.Group(); inner.position.copy(d).multiplyScalar(-depth / 2); piv.add(inner);
+        if (sl.length) inner.add(new THREE.Mesh(mergeGeos(sl), mat));
+        if (ll.length) inner.add(new THREE.Mesh(mergeGeos(ll), glowMat));
+        group.add(g);
+        loose.push({ g, piv, axis: new V(0, 1, 0).cross(d).normalize(), t0: -1, to: 1.35, jolt: -9, down: false, x, z });
+      }
+      // where the falling pieces stand: inside the game shot (the camera sits right of your bot, looking past the boss)
+      const SPOTS = [[7.5, -3.5], [12, -9.5], [-6.5, -8.5], [4, -12], [-1.5, -15]];   // most in view first
+      if (id === 'sign') {
+        // a street at night the Signboard has taken over: shopfronts either side with lit windows, billboards
+        // on the roofs showing whatever it's showing, a road with lane lines and street lamps it knocks down
+        for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
+          const z = -2 - k * 5.2, h = 7 + ((k * 3 + (sx > 0 ? 1 : 0)) % 4) * 2.4, x = sx * (13 + (k % 2) * 1.5);
+          solid.push([box, at(x, h / 2, z, 0, 0, 0, 4.4, h, 4.6)]);
+          for (let r = 1; r < h - 1; r += 1.6) for (let c = -1; c <= 1; c++) if ((r * 7 + c * 3 + k) % 5 < 2) lit.push([box, at(x - sx * 2.22, r, z + c * 1.3, 0, 0, 0, 0.05, 0.6, 0.7)]);
+          if (k % 2 === 0 && BP && BP.faceMat) {
+            const bb = new THREE.Mesh(own(new THREE.PlaneGeometry(5.6, 1.8)), BP.faceMat);
+            bb.position.set(x - sx * 1.2, h + 1.4, z); bb.rotation.y = -sx * 0.9; group.add(bb);
+            solid.push([box, at(x - sx * 1.2, h + 1.4, z - 0.12 * 0, 0, -sx * 0.9, 0, 6, 2.2, 0.2)]);
+          }
+        }
+        for (let z = 6; z > -26; z -= 3.2) lit.push([box, at(0, 0.01, z, 0, 0, 0, 0.18, 0.02, 1.4)]);
+        for (const sx of [-1, 1]) lit.push([box, at(sx * 8.5, 0.01, -8, 0, 0, 0, 0.1, 0.02, 34)]);
+        for (const [x, z] of SPOTS.slice(0, 4)) addLoose(x, z, 0, 0.4, (sl, ll) => {
+          sl.push([cyl, at(0, 3, 0, 0, 0, 0, 0.22, 6, 0.22)], [box, at(-Math.sign(x) * 0.8, 6, 0, 0, 0, 0, 1.8, 0.18, 0.3)]);
+          ll.push([box, at(-Math.sign(x) * 1.5, 5.85, 0, 0, 0, 0, 0.6, 0.08, 0.3)]);
+        });
+      } else if (id === 'announcer') {
+        // a stadium after hours: stands curving round the back with the crowd's phone lights, two floodlight
+        // towers, and speaker stacks either side that it knocks flat
+        const crowd = [];
+        for (let r = 0; r < 6; r++) {
+          const rad = 22 + r * 2.2, y = 0.8 + r * 1.3;
+          for (let a = -1.15; a <= 1.15; a += 0.09) {
+            solid.push([box, at(Math.sin(a) * rad, y / 2, -6 - Math.cos(a) * rad, 0, a, 0, 2.1, y, 2.1)]);
+            for (let q = 0; q < 3; q++) if (Math.random() < 0.55) crowd.push(Math.sin(a + q * 0.03) * (rad - 0.5), y + 0.6, -6 - Math.cos(a + q * 0.03) * (rad - 0.5), Math.random() * 6.28);
+          }
+        }
+        const cg = own(new THREE.BufferGeometry()), cn = crowd.length / 4, cp = new Float32Array(cn * 3), cs = new Float32Array(cn);
+        for (let i = 0; i < cn; i++) { cp.set(crowd.slice(i * 4, i * 4 + 3), i * 3); cs[i] = crowd[i * 4 + 3]; }
+        cg.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cg.setAttribute('seed', new THREE.BufferAttribute(cs, 1));
+        const crowdMat = own(new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uCol: { value: C(b.color, 1.4) }, uK: { value: 0.5 } },
+          vertexShader: `attribute float seed; uniform float uT; uniform float uK; varying float vA;
+            void main(){ vec3 p = position; p.y += sin(uT * 2.0 + seed + p.x * 0.15) * 0.25 * uK; vA = 0.45 + 0.55 * (0.5 + 0.5 * sin(uT * 0.9 + p.x * 0.2 + seed)) * uK;
+              vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = clamp(90.0 / -mv.z, 1.5, 5.0); gl_Position = projectionMatrix * mv; }`,
+          fragmentShader: 'uniform vec3 uCol; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(uCol * smoothstep(0.5, 0.1, d) * vA, 1.0); }',
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const crowdPts = new THREE.Points(cg, crowdMat); crowdPts.frustumCulled = false; group.add(crowdPts);
+        for (const sx of [-1, 1]) {
+          solid.push([box, at(sx * 19, 9, -20, 0, 0, 0, 0.8, 18, 0.8)]);
+          solid.push([box, at(sx * 19, 18.4, -19.6, -0.35, -sx * 0.5, 0, 3.2, 1.4, 0.4)]);
+          for (let k = -1; k <= 1; k++) lit.push([box, at(sx * 19 + k * 0.9 * Math.cos(sx * 0.5), 18.4, -19.35 + k * 0.9 * Math.sin(sx * 0.5) * 0, -0.35, -sx * 0.5, 0, 0.6, 0.6, 0.05)]);
+        }
+        for (const [x, z] of SPOTS.slice(0, 4)) addLoose(x, z, -Math.sign(x) * 0.35, 1.6, (sl, ll) => {
+          for (let k = 0; k < 3; k++) { sl.push([box, at(0, 0.8 + k * 1.6, 0, 0, 0, 0, 1.6, 1.55, 1.4)]); ll.push([cyl, at(0, 0.8 + k * 1.6, 0.71, Math.PI / 2, 0, 0, 0.9, 0.04, 0.9)]); }
+        });
+        anim = (t, dt) => { crowdMat.uniforms.uT.value = t; crowdMat.uniforms.uK.value += ((roar > 0 ? 1.4 : 0.5) - crowdMat.uniforms.uK.value) * Math.min(1, dt * 3); roar = Math.max(0, roar - dt); };
+      } else if (id === 'press') {
+        // a printing hall: giant rollers turning along the back with paper running over them, bales of
+        // paper stacked round the floor (the slams knock them over), and lit feed lanes in the floor
+        const rollers = [];
+        for (const [y, z, r] of [[2.4, -15, 1.4], [5.6, -16.5, 1.1], [2.2, -18.5, 1.6]]) {
+          const g = new THREE.Mesh(own(new THREE.CylinderGeometry(r, r, 30, 18, 1, true)), mat); g.rotation.z = Math.PI / 2; g.position.set(0, y, z); group.add(g); rollers.push([g, r]);
+          for (let x = -14; x <= 14; x += 3.5) lit.push([cyl, at(x, y, z, 0, 0, Math.PI / 2, r * 2 + 0.06, 0.12, r * 2 + 0.06)]);
+        }
+        const paperMat = own(new THREE.MeshBasicMaterial({ color: new THREE.Color('#d8d2c4').multiplyScalar(0.55), side: THREE.DoubleSide }));
+        const paper = new THREE.Mesh(own(new THREE.PlaneGeometry(26, 9, 1, 1)), paperMat); paper.position.set(0, 4, -16.2); paper.rotation.x = -0.12; group.add(paper);
+        for (const sx of [-1, 1]) for (let x = 3; x < 16; x += 4.5) lit.push([box, at(sx * x, 0.01, -5, 0, 0, 0, 0.12, 0.02, 18)]);
+        for (const sx of [-1, 1]) { solid.push([box, at(sx * 16, 4, -14, 0, 0, 0, 1.6, 8, 8)]); lit.push([box, at(sx * 15.15, 6.5, -14, 0, 0, 0, 0.05, 0.3, 7)]); }
+        for (const [[x, z], h] of SPOTS.map((q, i) => [q, [2.6, 3.2, 3.6, 2.4, 2][i]])) addLoose(x, z, rnd(-0.4, 0.4), 1.8, (sl, ll) => {
+          for (let k = 0; k < h / 0.4; k++) sl.push([box, at(rnd(-0.06, 0.06), 0.2 + k * 0.4, rnd(-0.06, 0.06), 0, rnd(-0.08, 0.08), 0, 1.9, 0.36, 1.4)]);
+          ll.push([box, at(0, h * 0.55, 0.71, 0, 0, 0, 1.92, 0.06, 0.02)]);
+        });
+        anim = (t, dt) => { rollers.forEach(([g, r], i) => { g.rotation.x += dt * (i % 2 ? -1 : 1) * (0.9 + roar * 3) / r; }); roar = Math.max(0, roar - dt); };
+      } else if (id === 'correction') {
+        // an archive under red ink: rows of tall filing stacks with red drawer lines, ink pooled on the floor
+        // and loose pages drifting down; its blows tip the stacks over
+        for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) {
+          const x = sx * (15 + (k % 2) * 1.2), z = -1 - k * 4.4, h = 9 + (k % 3) * 2;
+          solid.push([box, at(x, h / 2, z, 0, 0, 0, 2.2, h, 3.6)]);
+          for (let y = 1; y < h - 0.6; y += 1.1) lit.push([box, at(x - sx * 1.12, y, z, 0, 0, 0, 0.04, 0.05, 2.8)]);
+        }
+        for (let k = -2; k <= 2; k++) { const h = 12 + Math.abs(k) * 1.5; solid.push([box, at(k * 5.2, h / 2, -22, 0, 0, 0, 4.6, h, 2.2)]); for (let y = 1; y < h; y += 1.1) lit.push([box, at(k * 5.2, y, -20.88, 0, 0, 0, 3.8, 0.05, 0.04)]); }
+        const ink = own(new THREE.MeshBasicMaterial({ color: C(b.color, 0.35), transparent: true, opacity: 0.85, depthWrite: false }));
+        for (const [x, z, r] of [[-6, -6, 2.6], [7, -9, 3.2], [-2, -14, 2], [10, -2, 1.6]]) { const m = new THREE.Mesh(own(new THREE.CircleGeometry(r, 28)), ink); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); m.scale.set(1, rnd(0.6, 1), 1); group.add(m); }
+        for (const [[x, z], h] of SPOTS.slice(0, 4).map((q, i) => [q, [6, 7, 8, 6.5][i]])) addLoose(x, z, rnd(-0.3, 0.3), 1.4, (sl, ll) => {
+          sl.push([box, at(0, h / 2, 0, 0, 0, 0, 1.6, h, 1.4)]);
+          for (let y = 0.8; y < h - 0.4; y += 1) ll.push([box, at(0, y, 0.71, 0, 0, 0, 1.2, 0.05, 0.03)]);
+        });
+        const PN = 40, pp = new Float32Array(PN * 3), ps = [];
+        for (let i = 0; i < PN; i++) ps.push([rnd(-16, 16), rnd(0, 14), rnd(-20, 2), rnd(0, 6)]);
+        const pg = own(new THREE.BufferGeometry()); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3).setUsage(THREE.DynamicDrawUsage));
+        const pages = new THREE.Points(pg, own(new THREE.PointsMaterial({ color: '#d9d2c8', size: 0.22, transparent: true, opacity: 0.6, depthWrite: false })));
+        pages.frustumCulled = false; group.add(pages);
+        anim = (t) => { for (let i = 0; i < PN; i++) { const q = ps[i]; pp[i * 3] = q[0] + Math.sin(t * 0.5 + q[3]) * 1.2; pp[i * 3 + 1] = 14 - ((t * 0.6 + q[1]) % 14); pp[i * 3 + 2] = q[2] + Math.cos(t * 0.4 + q[3]) * 0.8; } pg.attributes.position.needsUpdate = true; };
+      } else if (id === 'syntax') {
+        // the Root Server Hall again, smaller: rows of racks either side and at the back, cable runs in the floor
+        for (const sx of [-1, 1]) for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) {
+          const x = sx * (13 + r * 3), z = -2 - k * 2.2;
+          solid.push([box, at(x, 1.3, z, 0, 0, 0, 1.2, 2.6, 2.0)]);
+          for (let y = 0.4; y < 2.4; y += 0.32) if ((k + r + Math.round(y * 3)) % 3) lit.push([box, at(x - sx * 0.61, y, z + rnd(-0.5, 0.5), 0, 0, 0, 0.03, 0.04, 0.4)]);
+        }
+        for (let k = -3; k <= 3; k++) { solid.push([box, at(k * 2.3, 1.6, -20, 0, 0, 0, 2.1, 3.2, 1.2)]); lit.push([box, at(k * 2.3, 1.6, -19.38, 0, 0, 0, 0.06, 2.8, 0.03)]); }
+        for (let a = -1; a <= 1; a += 0.5) lit.push([box, at(Math.sin(a) * 9, 0.01, -4 - Math.cos(a) * 9, 0, a, 0, 0.1, 0.02, 14)]);
+        for (const [x, z] of SPOTS.slice(0, 4)) addLoose(x, z, 0, 2, (sl, ll) => {
+          sl.push([box, at(0, 1.3, 0, 0, 0, 0, 1.2, 2.6, 2)]);
+          for (let y = 0.4; y < 2.4; y += 0.32) ll.push([box, at(0, y, 1.01, 0, 0, 0, 0.5, 0.04, 0.02)]);
+        });
+      }
+      // the older sets get a few pieces that fall too
+      if (id === 'siege') for (const [x, z] of SPOTS.slice(0, 2)) addLoose(x, z, rnd(-0.3, 0.3), 1, (sl, ll) => { sl.push([box, at(0, 2.2, 0, 0, 0, 0, 2.6, 4.4, 0.9)]); ll.push([box, at(0.8, 3, 0.46, 0, 0, 0, 0.5, 0.25, 0.04)]); });
+      if (id === 'king') for (const [x, z] of SPOTS.slice(1, 3)) addLoose(x, z, 0, 1.4, (sl, ll) => { sl.push([oct, at(0, 4, 0, 0, 0, 0, 1.2, 8, 1.2)], [box, at(0, 8.2, 0, 0, 0, 0, 1.6, 0.4, 1.6)]); ll.push([box, at(0, 4, 0.62, 0, 0, 0, 0.1, 6, 0.04)]); });
+      if (id === 'brute' || id === 'warden' || id === 'colossus' || id === 'half' || id === 'jackpot') for (const [x, z] of SPOTS.slice(0, 2)) addLoose(x, z, rnd(-0.4, 0.4), 1.2, (sl, ll) => {
+        sl.push([box, at(0, 0.7, 0, 0, 0, 0, 1.2, 1.4, 1.2)], [box, at(0.1, 2.05, 0, 0, 0.3, 0, 1.1, 1.3, 1.1)]); ll.push([box, at(0, 0.7, 0.61, 0, 0, 0, 0.8, 0.06, 0.03)]);
+      });
+      // the chapter bosses have no lights of their own: a dim sky light so the set isn't a cut-out
+      if (b.art !== 'kit' && b.art !== 'jackpot') { const h = new THREE.HemisphereLight('#c8d2da', '#06080a', 0.9); const k = new THREE.DirectionalLight(b.color, 1.2); k.position.set(-6, 10, 9); group.add(h, k); }
+      let roar = 0;
       if (solid.length) group.add(new THREE.Mesh(mergeGeos(solid), mat));
       if (lit.length) group.add(new THREE.Mesh(mergeGeos(lit), glowMat));
       // dust in the light
@@ -401,8 +528,38 @@ window.RushScene = (() => {
         if (dust.visible) for (let i = 0; i < DN; i++) { const q = dseed[i]; dpos[i * 3] = q[0] + Math.sin(clock * 0.2 + q[3]) * 0.8; dpos[i * 3 + 1] = (q[1] + clock * 0.25) % 11; dpos[i * 3 + 2] = q[2] + Math.cos(clock * 0.17 + q[3]) * 0.8; }
         if (dust.visible) dg.attributes.position.needsUpdate = true;
         anim(clock, dt);
+        for (const p of loose) {
+          let a = 0;
+          if (p.t0 >= 0) {
+            const u = clamp((clock - p.t0) / 0.6, 0, 1);
+            a = p.to * u * u;
+            if (u >= 1) {
+              const bt = clock - p.t0 - 0.6; a -= Math.sin(clamp(bt / 0.3, 0, 1) * Math.PI) * 0.06 * Math.exp(-bt * 3);
+              if (!p.down) {
+                p.down = true;
+                if (tfx) { p.g.localToWorld(v1.copy(p.piv.position).multiplyScalar(2).add(v2.set(0, 0.3, 0))); tfx.burst(v1, 18, { col: b.color, speed: 6, up: 2, life: 0.5, size: 0.16 }); tfx.burst(v1, 10, { kind: 'steam', col: '#8a8f94', speed: 1.5, size: 1.2, life: 1.2, grow: 2, alpha: 0.25 }); }
+                shake = Math.max(shake, 0.25);
+              }
+            }
+          }
+          const ju = clock - p.jolt;
+          if (ju >= 0 && ju < 0.6) a += Math.sin(ju * 22) * 0.07 * (1 - ju / 0.6);
+          p.piv.quaternion.setFromAxisAngle(p.axis, a);
+        }
       }
-      return { group, update, dust, dispose: () => {} };
+      // the fight shakes the set: a blow that lands knocks a piece over, a phase or the death knocks more
+      function react(kind, power = 1) {
+        const up = loose.filter(p => p.t0 < 0);
+        // the ones most in view go first (loose keeps the order of SPOTS), so a blow is seen to do it
+        const fall = n => { up.slice(0, n).forEach((p, i) => { p.t0 = clock + i * 0.25; }); };
+        loose.forEach(p => { p.jolt = clock + Math.random() * 0.1; });
+        roar = Math.max(roar, kind === 'die' ? 3 : 1.4);
+        if (kind === 'slam' && power >= 0.7) fall(1);
+        if (kind === 'stage') fall(2);
+        if (kind === 'die') fall(up.length);
+      }
+      const info = () => ({ loose: loose.length, down: loose.filter(p => p.t0 >= 0).length, at: loose.map(p => p.g.getWorldPosition(new V()).toArray().map(x => +x.toFixed(1))) });
+      return { group, update, dust, react, info, dispose: () => {} };
     }
 
     // ---------- the bosses ----------
@@ -448,6 +605,7 @@ window.RushScene = (() => {
           P.legs.push(hip);
         }
         P.eye = new THREE.Mesh(own(new THREE.SphereGeometry(0.3, 16, 10)), glowM('#ff4d5e', 3)); P.eye.position.set(0, 2.7, 0.3); root.add(P.eye);
+        P.set = arenaFor(b, null, P);
         return {
           root, P, scale: 1.18, dome: [0, 4.2, 4.2], coreObj: P.board, coreOff: new V(0, 0, 0.5),
           anim(t, dt, s) {
@@ -515,6 +673,7 @@ window.RushScene = (() => {
         P.ticker = new THREE.Mesh(own(new THREE.CylinderGeometry(1.7, 1.7, 0.45, 48, 1, true)), addM('#ffffff', 1.2, tick)); P.ticker.position.y = 5.8; root.add(P.ticker);
         P.waves = [];
         for (let k = 0; k < 3; k++) { const w = new THREE.Mesh(own(new THREE.TorusGeometry(1, 0.03, 6, 64)), addM(b.color2, 2)); w.position.y = 4.2; w.visible = false; root.add(w); P.waves.push(w); }
+        P.set = arenaFor(b, null, P);
         return {
           root, P, scale: 1.0, dome: [0, 4.2, 3.4], coreObj: P.heart, coreOff: new V(0, 0, 0.4),
           anim(t, dt, s) {
@@ -544,6 +703,7 @@ window.RushScene = (() => {
         P.eyes = [];
         for (const sx of [-1, 1]) { const e = new THREE.Mesh(own(new THREE.BoxGeometry(0.9, 0.16, 0.05)), glowM('#ff4d5e', 3)); e.position.set(sx * 1.4, -0.1, 0.82); P.head.add(e); P.eyes.push(e); }
         part(new THREE.BoxGeometry(10, 0.5, 2.2), b.color, root, 0, 0.25);
+        P.set = arenaFor(b, null, P);
         return {
           root, P, scale: 0.92, dome: [0, 4.4, 5.6], coreObj: P.head, coreOff: new V(0, 0, 0.9),
           anim(t, dt, s) {
@@ -577,6 +737,7 @@ window.RushScene = (() => {
           for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(sph, k % 3 === 0 ? redM : cabM); s.scale.setScalar(1.2 - k * 0.07); root.add(s); chain.push(s); }
           P.cables.push(chain);
         }
+        P.set = arenaFor(b, null, P);
         return {
           root, P, scale: 0.95, dome: [0, 4.6, 5.2], coreObj: P.eye, coreOff: new V(0, 0, 0.3),
           anim(t, dt, s) {
@@ -1243,6 +1404,7 @@ window.RushScene = (() => {
     let guardAt = -9, dodgeAt = -9, dodgeSide = 1;
     // the bot takes a blow: thrown back from the boss with red sparks and a ring on the floor under it
     function botHit(power) {
+      if (fig && fig.P.set && fig.P.set.react) fig.P.set.react('slam', power);
       if (!bot) return;
       bossAt(v3);
       bot.hit(power, v3);
@@ -1298,8 +1460,12 @@ window.RushScene = (() => {
     let frames = 0;
     // compile every shader now, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
-    try { renderer.compile(scene, camera); if (renderer.initTexture) renderer.initTexture(pageMat.map); } catch (e) {}
+    try { if (renderer.initTexture) renderer.initTexture(pageMat.map); } catch (e) {}
+    let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
+    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    else try { renderer.compile(scene, camera); } catch (e) {}
     renderer.setAnimationLoop(() => {
+      if (!warm) return;
       if (window.__rushStep) vclock += window.__rushStep;
       const t = nowS();
       let dt = clamp(t - last, 0, 0.05); last = t;   // never negative (the review clock can start behind real time)
@@ -1511,6 +1677,7 @@ window.RushScene = (() => {
       entrance: () => enterMs,
       cutaway: () => !!(director && director.shot() !== 'game'),
       setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
+      setInfo: () => (fig && fig.P.set && fig.P.set.info ? fig.P.set.info() : null),   // tests: the set's falling pieces
       mates, mateShot, mateInfo: () => mateList.map(m => ({ name: m.name, slot: m.slot, out: !!m.out, p: m.p.toArray().map(x => +x.toFixed(2)) })),
       windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); if (RH) RH.event('windup', { kind: atk || 'slam', ms }); },
       windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },
@@ -1556,6 +1723,7 @@ window.RushScene = (() => {
         if (RH) RH.event('win');
         if (bot) { bot.brace(false); setTimeout(() => bot && bot.victory(), fig.P.T ? 2300 : 900); }
         setTimeout(() => mateList.forEach(m => m.f.victory()), fig.P.T ? 2300 : 900);
+        if (fig.P.set && fig.P.set.react) setTimeout(() => { if (fig && fig.P.set) fig.P.set.react('die'); }, fig.P.T ? 1600 : 500);
         if (fig.P.T) { threatMs = Infinity; fig.P.T.die(); want('kill'); juice.slow(0.7); }
         else if (fx) fx.cast('neon-nova', { caster, target, hits: [], effect: {} });
         dying = 0; windOn = false; shake = Math.max(shake, 1); glitchK = 1; glitchUntil = nowS() + 0.8;
@@ -1568,7 +1736,7 @@ window.RushScene = (() => {
       sigDone: id => sigRemove(id, 'done'),
       sigHit: id => { sigRemove(id, 'hit'); shake = Math.max(shake, 0.35); },
       sigGone: id => sigRemove(id, 'gone'),
-      stage: n => { stageN = n; if (fig && fig.P.T) { fig.P.T.stage(n); want('phase'); } shake = Math.max(shake, 0.9); glitchK = 1; glitchUntil = nowS() + 0.7; recoilV += 1.2; if (canFlash()) flash = 1; },
+      stage: n => { stageN = n; if (fig && fig.P.set && fig.P.set.react) fig.P.set.react('stage'); if (fig && fig.P.T) { fig.P.T.stage(n); want('phase'); } shake = Math.max(shake, 0.9); glitchK = 1; glitchUntil = nowS() + 0.7; recoilV += 1.2; if (canFlash()) flash = 1; },
       lunge: () => { if (fig && fig.P.T) fig.P.T.sig('pen'); else atkT = Math.max(atkT, 0.5); },
       threat: ms => { threatMs = ms; },
       moveDone: () => { if (fig && fig.P.T) want('stunned'); },

@@ -804,7 +804,7 @@ window.BotFighter = (() => {
   }
 
   function create(THREE, id, look = {}, o = {}) {
-    const bot = BotKit.create(THREE, id, { ...look, scale: o.scale || 1, lite: o.lite, color: look.color || o.color });
+    const bot = BotKit.create(THREE, id, { ...look, scale: o.scale || 1, lite: o.lite, color: look.color || o.color, bake: o.bake !== false });
     const group = new THREE.Group(), rig = new THREE.Group(); group.add(rig); rig.add(bot.group);
     const HOVER = BotKit.HOVER, gap = o.gap || 12, V = THREE.Vector3, parts = bot.parts || {};
     const strike = STRIKE[id] || STRIKE.orbit;
