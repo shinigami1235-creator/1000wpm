@@ -7,7 +7,7 @@
 /* the play page gives the fight the whole width while a run is on */
 .page-play.rush-live { max-width: none; padding: 14px 20px 8px; }
 .page-play.rush-live :is(.play-head, .game-tabs) { display: none; }
-.rush.page-boss { --reserve: 444px; max-width: none; padding: 0; }
+.rush.page-boss { --reserve: 400px; max-width: none; padding: 0; }
 .rush .kb-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 400 var(--t-s)/1 var(--f-head); color: var(--ink-2); }
 
 /* ---------- entry screen ---------- */
@@ -35,12 +35,16 @@
 .lb .rush-bests { margin-top: 4px; }
 
 /* ---------- the fight ---------- */
-.rush-you { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.rush-you > span { font: 400 var(--t-xs)/1 var(--f-head); color: var(--ink-2); min-width: 2.2em; }
-.rush-ibar { position: relative; flex: 1; height: 4px; background: rgba(var(--accent-rgb),.14); overflow: hidden; }
-.rush-ibar i { position: absolute; inset: 0 auto 0 0; display: block; background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb),.5); transition: width 200ms linear; }
-.rush-ibar[data-low="1"] i { background: var(--amber); box-shadow: 0 0 8px rgba(242,157,48,.6); }
-.rush-you b { font: 600 var(--t-s)/1 var(--f-mono); color: var(--ink); min-width: 3ch; text-align: right; }
+/* the run row and your integrity pips, both in the World Boss's style (4 Dec 2026) */
+.rush-run .rush-runbar { flex-basis: 260px; background: transparent; }
+.rush-run .rush-runbar i { position: absolute; top: 0; bottom: 0; background: rgba(var(--accent-rgb),.16); transition: none; }
+.rush-run .rush-runbar i.done { background: rgba(var(--accent-rgb),.6); }
+.rush-run .rush-runbar i.now { background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb),.6); }
+.rush-run .wb-team-b { color: var(--ink-2); }
+.rush .rush-lives { align-items: center; }
+.rush .rush-lives b { margin-left: 4px; font: 600 var(--t-xs)/1 var(--f-mono); color: var(--ink); min-width: 3ch; }
+.rush .rush-lives[data-low="1"] i::after { background: var(--amber); box-shadow: 0 0 8px rgba(242,157,48,.6); }
+.rush .rush-lives[data-low="1"] b { color: var(--amber); }
 .rush .wb-chip.fix { --k: var(--gold); --kb: rgba(242,194,48,.1); --kl: rgba(242,194,48,.22); }
 .rush .wb-chip.weak { --k: var(--amber-2); --kb: rgba(255,196,107,.08); --kl: rgba(255,196,107,.16); }
 .rush .wb-chip.boost { --k: var(--accent); --kb: rgba(var(--accent-rgb),.12); --kl: rgba(var(--accent-rgb),.2); box-shadow: 0 0 18px -6px var(--accent); }
@@ -102,7 +106,6 @@
 }
 @media (max-width: 700px) {
   .page.page-play.rush-live { padding: 0 0 18px; }
-  .rush .rush-you { margin-top: 6px; }
   .rush-menu { padding-top: 6px; gap: 22px; }
   .rush-roster li { padding: 8px 10px; }
   .rush-dl, .rush-end .rush-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }

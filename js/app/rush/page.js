@@ -116,11 +116,12 @@ window.RushPage = (() => {
                 <span class="wb-hpnum"><b data-k="hp">0</b><span class="wb-left"><span data-k="left">100%</span> left</span></span>
               </div>
               <div class="boss-bar" role="meter" aria-label="Boss HP" aria-valuemin="0" data-k="meter"><i data-k="fill"></i><em class="wb-shieldbar" data-k="sbar" hidden></em><b class="rush-pmark" style="left:${D().STAGES[1] * 100}%"></b><b class="rush-pmark" style="left:${D().STAGES[0] * 100}%"></b></div>
-              <div class="rush-you"><span>You</span><div class="rush-ibar" role="meter" aria-label="Your integrity" aria-valuemin="0" aria-valuemax="100" data-k="imeter"><i data-k="ifill"></i></div><b data-k="ihp">100</b></div>
+              ${ob ? '' : `<div class="wb-team rush-run" data-k="run"><span class="wb-team-l">Run</span><span class="wb-team-bar rush-runbar" role="meter" aria-label="Bosses this lap" aria-valuemin="0" aria-valuemax="${D().ROSTER.length}" data-k="runbar"></span><span class="wb-team-n" data-k="runn"></span><span class="wb-team-b" data-k="runnext"></span></div>`}
             </section>
             <section class="boss-stage" data-k="stage" aria-label="The boss">
               <div class="kb-loading" data-k="loading">Loading</div>
               <div class="wb-tint" data-k="tint" aria-hidden="true"></div>
+              <div class="wb-lives rush-lives" data-k="lives" role="img" aria-label="Integrity"></div>
               <div class="rush-tags" data-k="tags" aria-hidden="true"></div>
               <div class="rush-pops" data-k="pops" aria-hidden="true"></div>
               <div class="rush-vol" data-k="vol" hidden><span>Volume</span><i><i data-k="volfill"></i></i></div>
@@ -239,7 +240,7 @@ window.RushPage = (() => {
       // a titan's entrance plays out before the count, with only its name card over the arena
       const entrance = scene.entrance ? scene.entrance() : 0;
       f.start(now(), entrance);
-      paintHead(); paintYou(); paintStrip();
+      livesHp = -1; paintHead(); paintYou(); paintRun(); paintStrip();
       A.quiet(false);
       A.music(D().musicFor(plan.boss.id, ob ? f.state(now()).stage : 1));
       A.preload(D().musicFor(plan.boss.id, 2)); A.preload(D().musicFor(plan.boss.id, 3));
@@ -733,14 +734,31 @@ window.RushPage = (() => {
       if (S.shield) { sb.hidden = false; sb.style.width = (100 * fr) + '%'; sb.style.setProperty('--s', S.shield.hp / S.shield.max); } else sb.hidden = true;
       scene.setFrac(fr);
     }
+    // your integrity as the World Boss shows it (Gid, 4 Dec 2026: "The raid boss UI looks like the best to use for all"):
+    // five pips bottom left of the arena, 20 HP each, a lost one cracking and falling; amber at 30% and under
+    let livesHp = -1;
     function paintYou() {
-      if (!f || !q('ifill')) return;
-      const p = f.state(now()).player;
-      const k = p.hp / p.max;
-      q('ifill').style.width = (100 * k) + '%';
-      q('ifill').parentElement.dataset.low = k <= 0.3 ? '1' : '';
-      q('ihp').textContent = Math.ceil(p.hp);
-      q('imeter').setAttribute('aria-valuenow', Math.ceil(p.hp));
+      const box = q('lives'); if (!f || !box) return;
+      const p = f.state(now()).player, per = p.max / 5, hp = Math.max(0, p.hp);
+      if (Math.ceil(hp) === livesHp) return;
+      const lostPip = livesHp > hp ? Math.floor((livesHp - 0.01) / per) : -1;
+      livesHp = Math.ceil(hp);
+      box.innerHTML = [0, 1, 2, 3, 4].map(i => {
+        const fr = Math.max(0, Math.min(1, (hp - i * per) / per));
+        return `<i class="${fr <= 0 ? 'out' : ''}${i === lostPip && fr < 1 ? ' lost' : ''}" style="--f:${fr.toFixed(2)}"></i>`;
+      }).join('') + `<b>${Math.ceil(hp)}</b>`;
+      box.dataset.low = hp / p.max <= 0.3 ? '1' : '';
+      box.setAttribute('aria-label', `Integrity ${Math.ceil(hp)} of ${p.max}`);
+    }
+    // the run so far, where the World Boss shows the team firewall: this lap's bosses as segments and who's next
+    function paintRun() {
+      const bar = q('runbar'); if (!bar || !run || !plan) return;
+      const R = D().ROSTER, s = plan.slot, i = s.i;
+      bar.innerHTML = R.map((b, k) => `<i style="left:${(100 * k / R.length).toFixed(2)}%;width:${(100 / R.length - 0.6).toFixed(2)}%" class="${k < i ? 'done' : k === i ? 'now' : ''}"></i>`).join('');
+      bar.setAttribute('aria-valuenow', i + 1);
+      q('runn').textContent = `Boss ${s.n}`;
+      const nx = D().slot(s.n + 1);
+      q('runnext').textContent = `Next: ${nx.title}`;
     }
     function paintStrip() {
       if (ob) { if (q('s-score')) ob.strip(q, f); return; }
