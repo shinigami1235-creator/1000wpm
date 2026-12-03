@@ -3094,7 +3094,7 @@ window.BossScene = (() => {
     }
 
     // ---------- loop ----------
-    let at = 0, last = nowS(), bossTurn = 0, bossYaw = 0;
+    let at = 0, last = nowS(), lastReal = last, bossTurn = 0, bossYaw = 0;
     // compile every shader now, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
     try { renderer.compile(scene, camera); } catch (e) {}
@@ -3105,7 +3105,11 @@ window.BossScene = (() => {
       // recording, where real time between frames is irregular and every pulse here flickered)
       const t = cine && cine.now ? cineT0 + cine.now() : nowS();
       let dt = Math.min(0.05, Math.max(0, t - last)); last = t;
-      const cdt = dt;   // a 100-combo cutscene runs on real time while the fight holds still
+      // a 100-combo cutscene runs on real time while the fight holds still. It has to be measured on its own clock: t above
+      // is the cutscene's own time while one plays, and that only moves when the cutscene is fed time, so feeding it t's
+      // step fed it 0 for ever and the cutscene stuck on its first frame with its music playing (Gid, 3 Dec 2026, Doom in
+      // the World Boss; recordings step the clock by hand, so they never showed it)
+      const rnow = nowS(), cdt = Math.min(0.1, Math.max(0, rnow - lastReal)); lastReal = rnow;
       if (paused) dt = 0;
       if (cine) dt *= cine.world;
       if (!visible || document.hidden) return;
