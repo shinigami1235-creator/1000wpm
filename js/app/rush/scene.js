@@ -1260,8 +1260,12 @@ window.RushScene = (() => {
     let frames = 0;
     // compile every shader now, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
-    try { renderer.compile(scene, camera); if (renderer.initTexture) renderer.initTexture(pageMat.map); } catch (e) {}
+    try { if (renderer.initTexture) renderer.initTexture(pageMat.map); } catch (e) {}
+    let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
+    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    else try { renderer.compile(scene, camera); } catch (e) {}
     renderer.setAnimationLoop(() => {
+      if (!warm) return;
       if (window.__rushStep) vclock += window.__rushStep;
       const t = nowS();
       let dt = clamp(t - last, 0, 0.05); last = t;   // never negative (the review clock can start behind real time)

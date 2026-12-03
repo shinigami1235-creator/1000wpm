@@ -96,7 +96,7 @@ window.BossScene = (() => {
       defeat: instant => { pending.defeated = true; if (impl) impl.defeat(!!instant); },
       revive: () => { pending.defeated = false; pending.frac = 1; pending.phase = 0; if (impl) impl.revive(); },
       screen: (k, out) => (impl ? impl.screen(k, out) : null),
-      info: () => (impl ? impl.info() : null),
+      info: () => (impl ? impl.info() : null), stats: () => (impl && impl.stats ? impl.stats() : null),
       dispose: () => { gone = true; if (impl) impl.dispose(); impl = null; },
     };
     return ctl;
@@ -3095,11 +3095,14 @@ window.BossScene = (() => {
 
     // ---------- loop ----------
     let at = 0, last = nowS(), lastReal = last, bossTurn = 0, bossYaw = 0;
-    // compile every shader now, hidden pooled effects included, so the first hit, spell or status
+    // every shader compiled before the first frame, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
-    try { renderer.compile(scene, camera); } catch (e) {}
+    let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
+    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    else try { renderer.compile(scene, camera); } catch (e) {}
     if (aq) { aq.watch(renderer.domElement); aq.apply(); }
     renderer.setAnimationLoop(() => {
+      if (!warm) return;
       if (aq && !paused && visible && !document.hidden) aq.frame(performance.now());
       // while a 100-combo cutscene plays the scene runs on the cutscene's clock (the same pace live; stepped exactly in a
       // recording, where real time between frames is irregular and every pulse here flickered)
@@ -3754,13 +3757,14 @@ window.BossScene = (() => {
       };
     }
     function pause(on) { paused = !!on; }
+    function stats() { return window.Warm3D ? Warm3D.stats(scene) : null; }
     function info() { return { phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
 
     setFrac(1, true);
     applyPal(1);
     // for tests: where the raid's bots are, the target zone's centre, who is down
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
-    return { cineCtx, eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
+    return { cineCtx, eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, stats, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
       dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }

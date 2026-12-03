@@ -227,6 +227,8 @@ Router.register('boss', (() => {
     coverOff = () => document.removeEventListener('keydown', key);
     if (matchMedia('(pointer: fine)').matches) btn.focus({ preventScroll: true });
     if (!tr) batCoverWire();   // battery: the raid bot, its cell and the switcher
+    // the arena's files load while the cover is up, so Enter goes straight in
+    if (window.Lazy && !(window.TypeOpts && TypeOpts.get('display') === 'terminal')) Lazy.need('boss').catch(() => {});
     // Art's attack state: when a fight is already running, the cover shows it live
     if (!tr) WorldBossNet.peek().then(p => {
       if (!el || started || !p || p.defeatedAt || p.hp >= p.maxHp) return;

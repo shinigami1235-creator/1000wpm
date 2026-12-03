@@ -1096,7 +1096,9 @@ window.SuperScene = (() => {
     let paused = false, slowK = 1, lastT = performance.now(), debugCam = null;
     // compile every shader now, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
-    try { renderer.compile(scene, camera); } catch (e) {}
+    let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
+    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    else try { renderer.compile(scene, camera); } catch (e) {}
     function frameStep(nowMs) {
       // rdt is real time for fades, so a slow frame never leaves a tint or a flash on screen
       const rdt = Math.max(0, Math.min(0.5, (nowMs - lastT) / 1000));
@@ -1190,7 +1192,7 @@ window.SuperScene = (() => {
       if (opts.onFrame) opts.onFrame();
     }
     if (aq) { aq.watch(renderer.domElement); aq.apply(); }
-    renderer.setAnimationLoop(() => { const n = performance.now(); frameStep(n); if (aq && !paused && visible && !document.hidden) aq.frame(n); });
+    renderer.setAnimationLoop(() => { if (!warm) return; const n = performance.now(); frameStep(n); if (aq && !paused && visible && !document.hidden) aq.frame(n); });
     // test hook: n frames back to back, ms per frame (the min of three tries) and the draw calls of one frame
     function bench(n = 20) {
       let best = 1e9;

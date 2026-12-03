@@ -1379,7 +1379,9 @@ window.PartyScene = (() => {
     let lastT = nowS();
     // compile every shader now, hidden pooled effects included, so the first hit, spell or status
     // effect in a fight doesn't stall a frame while its shader compiles
-    try { renderer.compile(scene, camera); } catch (e) {}
+    let warm = !window.Warm3D;   // js/app/warm3d.js: shaders and textures ready before the first frame, so entering doesn't freeze
+    if (window.Warm3D) Warm3D.ready(renderer, scene, camera, { composer }).then(() => { warm = true; });
+    else try { renderer.compile(scene, camera); } catch (e) {}
     // adaptive quality (28 Nov 2026 lag check: Party dipped to 48 fps on Intel graphics): resolution drops
     // first, then the bloom and half the smoke, and they come back once frames are fast again
     const aq = window.AdaptiveQuality && !window.__partyFull ? AdaptiveQuality.create({ key: 'wpm-party', fps: 60, minScale: 0.6, minDetail: 0.4,
@@ -1388,7 +1390,7 @@ window.PartyScene = (() => {
     if (aq) { aq.loading(); aq.watch(renderer.domElement); aq.apply(); if (aq.level === 'low') bloom.enabled = false; }
     let aqLoaded = false;
     let loopErr = 0;
-    renderer.setAnimationLoop(() => { try { frame(); } catch (e) { if (loopErr++ < 3) console.error('arena frame', e); } });
+    renderer.setAnimationLoop(() => { if (!warm) return; try { frame(); } catch (e) { if (loopErr++ < 3) console.error('arena frame', e); } });
     function frame() {
       if (!visible || document.hidden) { lastT = nowS(); return; }
       const t = nowS();
