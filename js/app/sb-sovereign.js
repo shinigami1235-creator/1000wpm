@@ -260,7 +260,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     mixer.update(0);
   }
   // the Mixamo moves (Gid, 3 Dec 2026, from his Mixamo library: "wire the mixamo"): assets/bosses/sovereign-mixamo.json,
-  // retargeted to his rig (tools: /home/claude/mixamo, the world-space retarget). MxIdle the great sword idle, MxCast the
+  // retargeted to his rig (tools/mixamo, the world-space retarget). MxIdle the great sword idle, MxCast the
   // panel strike's throw, MxPower the charge before a special, MxImpact a flinch on a big hit, MxSweep the horizontal
   // sweep, MxDeath the fall when he's beaten, MxCry kept for the roars. The slash stays the Meshy Attack (the Clash is
   // laid out on its arm angles), and so do the knockdown (Dead) and getting up (Arise). Until the file is in, the Meshy

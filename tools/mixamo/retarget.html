@@ -1,0 +1,83 @@
+<!doctype html><html><head><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+// Mixamo clips onto a Meshy rig whose bones carry Mixamo's names but not its rest axes: each target bone is turned so it
+// points the way the source bone points, in world space, frame by frame; the hips' travel is scaled by hip height
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const FL = new FBXLoader(), GL = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const key = n => n.replace(/^mixamorig:?/, '').replace(/[^A-Za-z0-9]/g, '');
+const bonesOf = root => { const m = {}; root.traverse(o => { if (o.isBone) m[key(o.name)] = o; }); return m; };
+// the child each bone points at, for the rest-pose alignment
+const CHILD = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTopEnd',
+  LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1',
+  RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1',
+  LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToeEnd',
+  RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToeEnd' };
+for (const s of ['Left', 'Right']) for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) CHILD[s + 'Hand' + f + i] = s + 'Hand' + f + (i + 1);
+const wq = (o, out = new THREE.Quaternion()) => o.getWorldQuaternion(out);
+const wp = (o, out = new THREE.Vector3()) => o.getWorldPosition(out);
+let T = null, S = null;
+window.setup = async (tgtUrl, srcUrl) => {
+  const g = await GL.loadAsync(tgtUrl); const tr = g.scene; tr.updateMatrixWorld(true);
+  const sx = await FL.loadAsync(srcUrl); sx.updateMatrixWorld(true);
+  T = { root: tr, b: bonesOf(tr) }; S = { b: bonesOf(sx) };
+  // rest world rotations, and the target rest turned to point like the source rest
+  T.rest = {}; T.restA = {}; S.rest = {};
+  const order = []; const visit = o => { if (o.isBone && T.b[key(o.name)] === o) order.push(key(o.name)); o.children.forEach(visit); }; visit(tr);
+  T.order = order;
+  for (const k of order) {
+    T.rest[k] = wq(T.b[k]); if (S.b[k]) S.rest[k] = wq(S.b[k]);
+    const c = CHILD[k];
+    if (S.b[k] && c && T.b[c] && S.b[c]) {
+      const dt = wp(T.b[c]).sub(wp(T.b[k])).normalize(), ds = wp(S.b[c]).sub(wp(S.b[k])).normalize();
+      T.restA[k] = new THREE.Quaternion().setFromUnitVectors(dt, ds).multiply(T.rest[k]);
+    } else {
+      const p = T.b[k].parent && key(T.b[k].parent.name);
+      const R = p && T.restA[p] ? T.restA[p].clone().multiply(T.rest[p].clone().invert()) : new THREE.Quaternion();
+      T.restA[k] = R.multiply(T.rest[k]);
+    }
+  }
+  T.hipRest = wp(T.b.Hips); S.hipRest = wp(S.b.Hips);
+  T.footY = Math.min(wp(T.b.LeftFoot).y, wp(T.b.RightFoot).y); S.footY = Math.min(wp(S.b.LeftFoot).y, wp(S.b.RightFoot).y);
+  T.k = (T.hipRest.y - T.footY) / (S.hipRest.y - S.footY);
+  return { bones: order.length, k: T.k, matched: order.filter(k => S.b[k]).length };
+};
+const r4 = a => Array.from(a, x => Math.round(x * 1e4) / 1e4);
+window.convert = async (items, fps = 30) => {
+  const out = [];
+  for (const [url, name] of items) {
+    let g; try { g = await FL.loadAsync(url); } catch (e) { out.push({ name, err: String(e) }); continue; }
+    const c = g.animations[0]; if (!c) { out.push({ name, err: 'no clip' }); continue; }
+    const sb = bonesOf(g), mix = new THREE.AnimationMixer(g); mix.clipAction(c).play();
+    const n = Math.max(2, Math.round(c.duration * fps) + 1), times = [];
+    const qv = {}, pv = [];
+    for (const k of T.order) qv[k] = [];
+    const tw = {}, inv = new THREE.Quaternion(), q = new THREE.Quaternion(), p = new THREE.Vector3();
+    for (let f = 0; f < n; f++) {
+      const t = Math.min(c.duration, f / fps); times.push(t);
+      mix.setTime(t); g.updateMatrixWorld(true);
+      for (const k of T.order) {
+        const tb = T.b[k];
+        if (S.rest[k] && sb[k]) tw[k] = wq(sb[k]).multiply(S.rest[k].clone().invert()).multiply(T.restA[k]);
+        else { const pk = tb.parent && key(tb.parent.name); tw[k] = pk && tw[pk] ? tw[pk].clone().multiply(T.rest[pk].clone().invert()).multiply(T.rest[k]) : T.rest[k].clone(); }
+        // to the bone's parent's frame
+        const pk = tb.parent && key(tb.parent.name);
+        const pw = pk && tw[pk] ? tw[pk] : wq(tb.parent);
+        q.copy(pw).invert().multiply(tw[k]);
+        qv[k].push(q.x, q.y, q.z, q.w);
+      }
+      // the hips' travel, scaled to the target's hip height, in the hips' parent's frame
+      const d = wp(sb.Hips, p).sub(S.hipRest).multiplyScalar(T.k).add(T.hipRest);
+      T.b.Hips.parent.worldToLocal(d); pv.push(d.x, d.y, d.z);
+    }
+    const tracks = [];
+    for (const k of T.order) tracks.push({ name: T.b[k].name + '.quaternion', type: 'quaternion', times: r4(times), values: r4(qv[k]) });
+    tracks.push({ name: T.b.Hips.name + '.position', type: 'vector', times: r4(times), values: r4(pv) });
+    out.push({ name, duration: +c.duration.toFixed(3), tracks });
+  }
+  return out;
+};
+window.ready = true;
+</script></body></html>
