@@ -30,7 +30,7 @@ window.Lazy = (() => {
     term: { css: ['css/terminal.css'], js: ['js/app/term-art.js', 'js/app/term-kit.js', 'js/app/term-boss.js'] },
     // the Superboss the same way: the fight (sbCore) plus the 3D arena (sb3d) or Terminal mode (termSB)
     sbCore: { need: ['words', 'combat'], css: ['css/superboss.css'], js: ['js/app/wordflow.js', 'js/app/sb-data.js', 'js/app/sb-fight.js', 'js/app/sb-bot.js', 'js/app/sb-stream.js', 'js/app/sb-audio.js'] },
-    sb3d: { need: ['sbCore'], js: ['js/room/aq.js', 'js/app/warm3d.js', 'js/app/camdir.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/sb-kit.js', 'js/app/sb-hydra.js', 'js/app/sb-compiler.js', 'js/app/sb-leviathan.js', 'js/app/sb-support.js', 'js/app/sb-bots.js', 'js/app/sb-cam.js', 'js/app/sb-scene.js'] },
+    sb3d: { need: ['sbCore'], js: ['js/room/aq.js', 'js/app/warm3d.js', 'js/app/camdir.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/sb-kit.js', 'js/app/sb-hydra.js', 'js/app/sb-compiler.js', 'js/app/sb-leviathan.js', 'js/app/sb-support.js', 'js/app/sb-bots.js', 'js/app/sb-cam.js', 'js/app/sb-set.js', 'js/app/sb-scene.js'] },
     termSB: { need: ['sbCore'], css: ['css/terminal.css', 'css/terminal-sb.css'], js: ['js/app/term-art.js', 'js/app/term-kit.js', 'js/app/term-sb.js'] },
     rushBoard: { css: ['css/rush.css'], js: ['js/app/rush/board.js'] },
     rush: { need: ['words', 'combat', 'boss', 'rushBoard'], css: ['css/rush.css'],
