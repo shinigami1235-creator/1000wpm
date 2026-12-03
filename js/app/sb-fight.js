@@ -1173,7 +1173,8 @@ window.SuperFight = (() => {
           const c = clash;
           if (!c || F.now() < c.live) return;
           c.pos += good ? 1 / (letterRate() * 2) : -2 / (letterRate() * 2);
-          if (c.pos >= 1) endClash(F.now(), true);
+          // the double Clash turns at the first lock's win instead of ending (the timed path in clashTick does the same)
+          if (c.pos >= 1) { if (c.double && c.stage === 1) turnClash(F.now()); else endClash(F.now(), true); }
         },
         typed(tg, text, ok) {
           if (tg.kind !== 'packet') return;
