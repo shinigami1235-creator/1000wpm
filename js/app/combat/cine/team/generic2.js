@@ -22,7 +22,7 @@
       S.cam.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
         { at: 1.0, len: 0.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.6, 0, H * 0.55, o.pos); o.look.copy(core); o.fov = 58; } },
-        { at: 1.6, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(-R * 1.25 - u * 0.8, 0, H * 0.3, o.pos); o.look.lerpVectors(yB, mB, 0.5).lerp(core, 0.35); o.fov = 48; } },
+        { at: 1.6, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(-R * 1.05 - u * 0.6, R * 0.45, H * 0.8, o.pos); o.look.lerpVectors(yB, mB, 0.5).lerp(core, 0.35); o.fov = 48; } },
         { at: 3.2, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R * 1.45 + u, R * 0.35, H * 0.5, o.pos); o.look.copy(core); o.fov = 54; } },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
@@ -315,7 +315,7 @@
         { at: 0, len: 1.8, cut: 1, pose: (u, t, o) => { o.pos.copy(front).addScaledVector(D.dir, R * 0.6).addScaledVector(D.side, R * 0.55).addScaledVector(D.up, tall * 0.9); o.look.copy(front).setY(tall * 0.6).lerp(core, 0.25); o.fov = 50; } },
         { at: 1.8, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(pull).addScaledVector(D.dir, bs * 3.2).addScaledVector(D.side, bs * 1.4).addScaledVector(D.up, bs * 0.9); o.look.lerpVectors(pull, core, 0.45); o.fov = 48 - u * 4; } },
         { at: 3.4, len: 0.7, cut: 1, pose: (u, t, o) => { D.at(R * 0.5, R * 1.25, H * 0.45, o.pos); o.look.lerpVectors(front, core, 0.6).setY(core.y); o.fov = 58; } },
-        { at: 4.1, len: 1.3, cut: 1, pose: (u, t, o) => { D.at(-R * 1.3, R * 0.6, H * 0.5, o.pos); o.look.copy(core); o.fov = 56; } },
+        { at: 4.1, len: 1.3, cut: 1, pose: (u, t, o) => { D.at(-R * 0.75, R * 0.95, H * 0.7, o.pos); o.look.copy(core); o.fov = 56; } },
         { at: 5.4, len: 2.0, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4).addScaledVector(D.up, bs * 0.8); o.look.copy(v1); o.fov = 44; } },
       ]);
       function update(t, dt) {
