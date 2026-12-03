@@ -19,7 +19,7 @@
       const v1 = new V(), v2 = new V(), tipY = new V(), tipM = new V();
       const cutsY = [], cutsM = [];   // the line each blade leaves in the air
       const blade = (a, len, out) => out.copy(a.p).addScaledVector(v1.set(Math.sin(a.g ? a.g.rotation.y : 0), 0, Math.cos(a.g ? a.g.rotation.y : 0)), bs * 0.4).addScaledVector(D.up, len);
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
         { at: 1.0, len: 0.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.6, 0, H * 0.55, o.pos); o.look.copy(core); o.fov = 58; } },
         { at: 1.6, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(-R * 1.05 - u * 0.6, R * 0.45, H * 0.8, o.pos); o.look.lerpVectors(yB, mB, 0.5).lerp(core, 0.35); o.fov = 48; } },
@@ -62,10 +62,16 @@
           for (const [a, b, col] of [[yA, yB, you.col], [mA, mB, mate.col]]) for (let i = 0; i < 24; i++) { v1.lerpVectors(a, b, 0.25 + 0.5 * i / 23); kit.spawn('glow', v1, v2.randomDirection().multiplyScalar(5), col, 0.25, 0.8, { drag: 2, grav: 3 }); }
         }
         if (t > 3.2 && t < 4.6) { const f = 1 - k(t, 3.3, 4.6); const off = v1.copy(core).addScaledVector(D.dir, H * 0.12); kit.seg(v2.copy(off).addScaledVector(D.side, -H * 0.35).addScaledVector(D.up, H * 0.28), v1.copy(off).addScaledVector(D.side, H * 0.35).addScaledVector(D.up, -H * 0.28), 0.6, you.col, f); v1.copy(core).addScaledVector(D.dir, H * 0.12); kit.seg(v2.copy(v1).addScaledVector(D.side, H * 0.35).addScaledVector(D.up, H * 0.28), v1.addScaledVector(D.side, -H * 0.35).addScaledVector(D.up, -H * 0.28), 0.6, mate.col, f); }
+        if (t < 1.0) { D.act(you, 'move:slash', 0.3 * k(t, 0.3, 1.0), -1); D.act(mate, 'move:slash', 0.3 * k(t, 0.3, 1.0), 1); }
+        else if (t < 1.6) { D.act(you, 'move:slash', 0.3 + 0.5 * k(t, 1.0, 1.55), -1); D.act(mate, 'move:slash', 0.3 + 0.5 * k(t, 1.0, 1.55), 1); }
+        else if (t < 3.2) { D.act(you, 'move:parry', 0.5); D.act(mate, 'move:parry', 0.5); }
+        else if (t < 5.0) { D.act(you, 'move:hop', k(t, 3.25, 3.9)); D.act(mate, 'move:hop', k(t, 3.35, 4.0)); }
+        else if (t < 6.2) { D.act(you, 'move:pass', k(t, 5.0, 6.2)); D.act(mate, 'move:pass', k(t, 5.0, 6.2), -1); }
+        else { D.cheer(you); D.cheer(mate); }
         D.faces(t < 1 ? 'smug' : t < 3.2 ? 'snap' : 'content', t < 1 ? 'smug' : t < 3.2 ? 'snap' : 'content');
         S.dip = 0.3 * k(t, 2.3, 2.6) * (1 - k(t, 3.2, 3.5));
       }
-      return { update, dispose() {} };
+      return D.run(update);
     },
   });
 
@@ -81,7 +87,7 @@
       const v1 = new V(), v2 = new V(), v3 = new V(), mz = new V();
       const bolts = [];
       let nextBolt = 2.2, big = false;
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 1.2, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.side, -bs * 3).addScaledVector(D.dir, bs * 0.4).addScaledVector(D.up, bs * 0.4); o.look.lerpVectors(you.home, behind, 0.5); o.fov = 40; } },
         { at: 1.2, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.dir, -bs * 2.4 + u * 0.3).addScaledVector(D.up, bs * 0.3); o.look.copy(you.home); o.fov = 38; } },
         { at: 2.2, len: 1.4, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.dir, bs * 2.2).addScaledVector(D.side, -bs * 1.8).addScaledVector(D.up, bs * 0.8); o.look.lerpVectors(you.home, core, 0.7); o.fov = 50; } },
@@ -90,7 +96,7 @@
       ]);
       function update(t, dt) {
         D.hideOthers();
-        D.put(you, v1.copy(you.home).addScaledVector(D.dir, t > 2.2 && t < 4.8 ? Math.sin(t * 30) * 0.05 : 0), core, 0);
+        D.put(you, v1.copy(you.home).addScaledVector(D.dir, bs * 0.18 * S.smooth(k(t, 2.2, 2.6)) * (1 - S.smooth(k(t, 4.8, 5.4)))), core, 0);   // pushed back by its own barrage
         const inU = ease(k(t, 0, 0.9)), outU = smooth(k(t, 5.2, 6.0));
         D.fly(mate, mate.home, behind, inU, 0.8, you.p, 0);
         if (outU > 0) D.put(mate, v2.copy(behind).addScaledVector(D.side, bs * 0.8 * outU), you.p, 0);
@@ -122,9 +128,15 @@
         if (t > 4.6 && t < 4.9) D.beam(mz, core, HOT, 1.2 * (1 - k(t, 4.6, 4.9)), 1 - k(t, 4.6, 4.9));
         // the vent: steam from your bot, a pale plume
         if (t > 5.2 && t < 6.8 && Math.random() < 0.9) kit.spawn('dust', v1.copy(you.p).addScaledVector(D.up, bs * 0.3), v2.set((Math.random() - 0.5) * 1.5, 3 + Math.random() * 2, (Math.random() - 0.5) * 1.5), '#9fb3bd', 0.5 + Math.random() * 0.4, 1.1, { a: 0.35, grow: 1.5, drag: 0.8 });
+        if (t > 0.8 && t < 5.2) D.act(mate, 'move:cast', 0.3 + 0.3 * k(t, 0.8, 5.2));
+        if (t > 1.2 && t < 2.2) D.act(you, 'charge', k(t, 1.2, 2.2));
+        else if (t >= 2.2 && t < 4.6) D.act(you, 'move:volley', ((t - 2.2) * 1.25) % 1);
+        else if (t >= 4.6 && t < 5.2) D.act(you, 'combo', k(t, 4.6, 5.2));
+        else if (t >= 5.2 && t < 6.3) D.act(you, 'hurt:stiff', k(t, 5.2, 6.3));
+        if (t > 6.5) { D.cheer(you); D.cheer(mate); }
         D.faces(t < 1.2 ? 'content' : t < 4.8 ? 'snap' : t < 6.4 ? 'dizzySpiral' : 'content', t < 4.8 ? 'smug' : 'content');
       }
-      return { update, dispose() {} };
+      return D.run(update);
     },
   });
 
@@ -142,7 +154,7 @@
       const v1 = new V(), v2 = new V(), orb = new V(), last = new V();
       let hitN = 0, burst = false;
       const posOf = i => (i === 0 ? you.p : i === 1 ? mate.p : core);
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 1.4, cut: 1, pose: (u, t, o) => { D.at(R * 1.5, -R * 1.2, H * 0.55, o.pos); o.look.lerpVectors(yP, core, 0.6); o.fov = 54; } },
         { at: 1.4, len: 2.5, cut: 1, pose: (u, t, o) => { v1.subVectors(mP, yP).normalize(); v2.crossVectors(v1, D.up).normalize(); if (v2.dot(D.dir) < 0) v2.negate(); o.pos.copy(core).addScaledVector(v2, R * 1.45).addScaledVector(D.up, H * 0.15); o.look.copy(core); o.fov = 60; } },
         { at: 3.9, len: 1.1, cut: 1, pose: (u, t, o) => { o.pos.copy(you.p).addScaledVector(v1.subVectors(you.p, core).normalize(), bs * 2.6).addScaledVector(D.up, bs * 0.5).addScaledVector(D.side, -bs * 0.7); o.look.lerpVectors(you.p, core, 0.4); o.fov = 44; } },
@@ -174,10 +186,12 @@
           if (dt > 0 && last.lengthSq() > 0) kit.seg(last, orb, size * 0.5, col, 0.6);
         }
         if (!burst && t >= 5.53) { burst = true; D.hit(core, you.col, H * 0.6, { react: 'break', power: 1500 }); kit.ring(core, null, mate.col, 1, H * 0.9, 0.9, 0.07); }
-        if (t > 6.2) { const u = smooth(k(t, 6.2, 7.2)); D.fly(you, yP, v1.copy(D.at(R * 0.85, -R * 0.1, H * 0.45)), u, 1, core); D.fly(mate, mP, v2.copy(D.at(R * 0.85, R * 0.12, H * 0.48)), u, H * 0.3, core); }
+        if (t > 6.2) { const u = D.go(k(t, 6.2, 7.2)); D.fly(you, yP, v1.copy(D.at(R * 0.85, -R * 0.1, H * 0.45)), u, 1, core); D.fly(mate, mP, v2.copy(D.at(R * 0.85, R * 0.12, H * 0.48)), u, H * 0.3, core); }
+        for (const [a, b2, s0] of P) { const by = a === 0 ? you : a === 1 ? mate : null; if (by && t > s0 - 0.25 && t < s0 + 0.3) D.act(by, a === 0 && s0 > 4.9 ? 'combo' : 'move:slash', k(t, s0 - 0.25, s0 + 0.3), a === 0 ? -1 : 1); }
+        if (t > 6.9) { D.cheer(you); D.cheer(mate); }
         D.faces(t < 5.5 ? 'snap' : 'content', t < 5.5 ? 'snap' : 'smug');
       }
-      return { update, dispose() {} };
+      return D.run(update);
     },
   });
 
@@ -196,7 +210,7 @@
       const ringPt = (i, ang, r, out) => out.set(Math.cos(ang) * r, 0, Math.sin(ang) * r).applyQuaternion(tilt[i]).add(core);
       const angOf = (i, t) => a0 + (i ? -1 : 1) * (ease(k(t, 0.6, 3.6)) * Math.PI * 4 + (i ? 0.3 : 0));
       let burst = false;
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 0.8, cut: 1, pose: (u, t, o) => twoShot(D, v1.copy(you.home).addScaledVector(D.side, bs * 0.75), -bs * 3.4, bs * 0.5, o) },
         { at: 0.8, len: 2.8, cut: 1, pose: (u, t, o) => { const a = a0 + 0.5 + u * 0.8; o.pos.set(Math.cos(a) * R0 * 2.1, H * (0.9 - 0.2 * u), Math.sin(a) * R0 * 2.1).add(v2.copy(D.B).setY(0)); o.look.copy(core); o.fov = 56; } },
         { at: 3.6, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R0 * 1.9 - u * 2, R0 * 0.3, H * 0.35, o.pos); o.look.copy(core); o.fov = 54; } },
@@ -208,9 +222,9 @@
         const ring = (1 - k(t, 5.4, 5.7));
         for (const [i, a] of [[0, you], [1, mate]]) {
           const ang = angOf(i, t);
-          if (t < 0.8) D.fly(a, a.home, ringPt(i, a0 + (i ? 0.3 : 0), R0, v1), ease(k(t, 0, 0.8)), 0, core);
+          if (t < 0.8) D.fly(a, a.home, ringPt(i, a0 + (i ? 0.3 : 0), R0, v1), D.go(k(t, 0, 0.8)), 0, core);
           else if (t < 5.4) { ringPt(i, ang, r, v1); ringPt(i, ang + (i ? -0.1 : 0.1), r, v2); D.put(a, v1, v2, 0.5); }
-          else { const u = smooth(k(t, 5.6, 6.8)); D.fly(a, ringPt(i, angOf(i, 5.4), r, v1), v2.copy(you.home).addScaledVector(D.side, i * bs * 1.4), u, H * 0.2, u > 0.8 ? core : v2); }
+          else { const u = D.go(k(t, 5.6, 6.8)); D.fly(a, ringPt(i, angOf(i, 5.4), r, v1), v2.copy(you.home).addScaledVector(D.side, i * bs * 1.4), u, H * 0.2, u > 0.8 ? core : v2); }
           // the ring it leaves: as much of the circle as it has flown, all of it after the first lap
           if (t > 0.8 && ring > 0) {
             const done = Math.min(Math.PI * 2, Math.abs(ang - a0 - (i ? 0.3 : 0)) * (i ? 1 : 1)), n = 40, w = 0.12 + 0.3 * k(t, 3.6, 5.2);
@@ -224,10 +238,13 @@
         }
         if (t > 4.6 && t < 5.4) { S.shake(0.2 * k(t, 4.6, 5.4)); if (Math.random() < 0.6) kit.spawn('glow', core, v1.randomDirection().multiplyScalar(4), Math.random() < 0.5 ? you.col : mate.col, 0.2, 0.4, { drag: 2 }); }
         if (!burst && t >= 5.4) { burst = true; D.hit(core, you.col, H * 0.6, { react: 'break', power: 1500 }); kit.ring(core, null, mate.col, 1, H * 1.0, 0.9, 0.07); }
+        if (t > 0.8 && t < 3.6) { D.act(you, 'move:dive', 0.45); D.act(mate, 'move:dive', 0.45); }
+        else if (t >= 3.6 && t < 5.4) { D.act(you, 'move:cast', 0.3 + 0.4 * k(t, 3.6, 5.4)); D.act(mate, 'move:cast', 0.3 + 0.4 * k(t, 3.6, 5.4)); }
+        if (t > 6.6) { D.cheer(you); D.cheer(mate); }
         D.faces(t < 0.8 ? 'smug' : t < 5.4 ? 'snap' : 'content', t < 0.8 ? 'content' : t < 5.4 ? 'snap' : 'smug');
         S.dip = 0.2 * k(t, 3.4, 3.8) * (1 - k(t, 5.4, 6.0));
       }
-      return { update, dispose() {} };
+      return D.run(update);
     },
   });
 
@@ -252,7 +269,7 @@
       for (let i = 0; i < N; i++) { const a = (i / (N - 1) - 0.5) * 1.6; rays.push({ s: 2.6 + i * 0.12, land: new V().copy(core).addScaledVector(D.side, Math.sin(a) * H * 0.28).addScaledVector(D.dir, Math.cos(a * 2) * H * 0.12).addScaledVector(D.up, (Math.random() - 0.3) * H * 0.25), a }); }
       const v1 = new V(), v2 = new V(), v3 = new V(), mz = new V();
       let landed = 0;
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.4, R * 1.4, H * 0.75, o.pos); o.look.lerpVectors(panelAt, core, 0.4); o.fov = 52; } },
         { at: 1.6, len: 0.9, cut: 1, pose: (u, t, o) => { o.pos.copy(you.p).addScaledVector(v1.subVectors(you.p, panelAt).normalize(), bs * 2.4).addScaledVector(D.side, -bs * 0.8).addScaledVector(D.up, bs * 0.3); o.look.lerpVectors(you.p, panelAt, 0.45); o.fov = 46; } },
         { at: 2.5, len: 2.9, cut: 1, pose: (u, t, o) => { D.at(R * 1.5 + u * 1.5, -R * 0.25, H * 0.75, o.pos); o.look.copy(core).setY(core.y + H * 0.2); o.fov = 60; } },
@@ -287,10 +304,14 @@
           for (let j = 0; j < n; j++) { pt(tail + (head - tail) * j / n, v1); pt(tail + (head - tail) * (j + 1) / n, v2); kit.seg(v1, v2, 0.28, you.col, 0.9); kit.seg(v1, v2, 0.08, D.HI, 1); }
           if (!r.hit && u >= 1) { r.hit = true; landed++; kit.flare(r.land, you.col, H * 0.12, 0.35, 1.1); kit.ring(r.land, null, D.HI, 0.2, H * 0.15, 0.35, 0.1); S.shake(0.3); if (landed === N) D.hit(core, you.col, H * 0.5, { react: 'break', power: 1400, ring: true }); else if (landed === 3 && ctx.boss && ctx.boss.react) ctx.boss.react('flinch', 300); }
         }
+        if (t > 0.8 && t < 4.8) D.act(mate, 'block', Math.min(0.5, k(t, 0.8, 1.3) * 0.5));
+        if (t > 0.6 && t < 1.6) D.act(you, 'charge', k(t, 0.6, 1.6));
+        else if (t >= 1.6 && t < 3.2) D.act(you, 'move:beam', 0.35 + 0.3 * k(t, 1.6, 3.2));
+        if (t > 6.3) { D.cheer(you); D.cheer(mate); }
         D.faces(t < 1.6 ? 'smug' : t < 5.2 ? 'snap' : 'content', t < 5.2 ? 'snap' : 'content');
         S.dip = 0.22 * k(t, 1.4, 1.8) * (1 - k(t, 4.8, 5.4));
       }
-      return { update, dispose() { ctx.scene.remove(g); hexGeo.dispose(); edgeGeo.dispose(); fillM.dispose(); edgeM.dispose(); } };
+      return D.run(update, () => { ctx.scene.remove(g); hexGeo.dispose(); edgeGeo.dispose(); fillM.dispose(); edgeM.dispose(); });
     },
   });
 
@@ -311,7 +332,7 @@
       const pyl = [-1, 1].map(s => { const p = new THREE.Group(), post = new THREE.Mesh(postGeo, postM), tip = new THREE.Mesh(tipGeo, tipM); post.scale.y = tall; post.position.y = tall / 2; tip.position.y = tall; p.add(post, tip); p.position.copy(front).addScaledVector(D.side, s * span); g.add(p); return { p, tip }; });
       const tipA = new V(), tipB = new V(), seat = new V(), pull = new V(), v1 = new V(), v2 = new V(), from = new V(), exit = new V();
       let landed = false, through = false;
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 1.8, cut: 1, pose: (u, t, o) => { o.pos.copy(front).addScaledVector(D.dir, R * 0.6).addScaledVector(D.side, R * 0.55).addScaledVector(D.up, tall * 0.9); o.look.copy(front).setY(tall * 0.6).lerp(core, 0.25); o.fov = 50; } },
         { at: 1.8, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(pull).addScaledVector(D.dir, bs * 3.2).addScaledVector(D.side, bs * 1.4).addScaledVector(D.up, bs * 0.9); o.look.lerpVectors(pull, core, 0.45); o.fov = 48 - u * 4; } },
         { at: 3.4, len: 0.7, cut: 1, pose: (u, t, o) => { D.at(R * 0.5, R * 1.25, H * 0.45, o.pos); o.look.lerpVectors(front, core, 0.6).setY(core.y); o.fov = 58; } },
@@ -330,25 +351,29 @@
         const draw = ease(k(t, 1.8, 3.2)), rel = t >= 3.4;
         pull.copy(seat).addScaledVector(D.dir, rel ? 0 : bs * 2.6 * draw).setY(seat.y - (rel ? 0 : bs * 0.3 * draw));
         // the helper: drops off the pylons, then holds your bot back
-        if (t < 1.8) D.fly(mate, mate.home, v1.copy(tipB).addScaledVector(D.dir, bs * 1.2).addScaledVector(D.side, bs * 0.6).setY(tall * 0.9), ease(k(t, 0, 1.0)), 1, seat);
+        if (t < 1.8) D.fly(mate, mate.home, v1.copy(tipB).addScaledVector(D.dir, bs * 1.2).addScaledVector(D.side, bs * 0.6).setY(tall * 0.9), D.go(k(t, 0, 1.0)), 1, seat);
         else if (t < 5.0) D.put(mate, v1.copy(pull).addScaledVector(D.dir, bs * 1.2).addScaledVector(D.side, bs * 0.8), core, 0);
         // your bot: into the band, back with it, then away
-        if (t < 3.4) D.fly(you, you.home, pull, ease(k(t, 0.4, 1.6)), 1, core, 0.2 * draw);
+        if (t < 3.4) D.fly(you, you.home, pull, D.go(k(t, 0.4, 1.6)), 1, core, 0.2 * draw);
         else if (t < 4.2) {
           if (!through) { through = true; from.copy(you.p); exit.copy(core).addScaledVector(v1.subVectors(core, from).normalize(), H * 0.7); kit.ring(seat, null, D.HI, 0.3, bs * 1.6, 0.35, 0.1); S.shake(0.5); }
           const u = Math.pow(k(t, 3.4, 4.0), 1.4);
           D.put(you, v1.lerpVectors(from, exit, u), exit, 1.0);
           kit.line(you.p, v2.subVectors(from, exit).setLength(3), you.col, 2 + 3 * u, 0.2, 0.2, { a: 0.9 });
           if (!landed && u >= 0.48) { landed = true; D.hit(core, you.col, H * 0.55, { react: 'break', power: 1500 }); }
-        } else { const u = smooth(k(t, 4.4, 5.6)); D.fly(you, exit, v1.copy(front).setY(you.home.y).addScaledVector(D.side, -bs * 0.6), u, H * 0.5, u > 0.85 ? mate.p : core); }
-        if (t > 5.0) D.fly(mate, v2.copy(mate.p), v1.copy(front).setY(you.home.y).addScaledVector(D.side, bs * 0.8), smooth(k(t, 5.0, 5.8)), 0.3, you.p);
+        } else { const u = D.go(k(t, 4.4, 5.6)); D.fly(you, exit, v1.copy(front).setY(you.home.y).addScaledVector(D.side, -bs * 0.6), u, H * 0.5, u > 0.85 ? mate.p : core); }
+        if (t > 5.0) D.fly(mate, v2.copy(mate.p), v1.copy(front).setY(you.home.y).addScaledVector(D.side, bs * 0.8), D.go(k(t, 5.0, 5.8)), 0.3, you.p);
         // the band: tip to seat to tip, tight before the release, gone after
         if (up > 0.6 && t < 3.45) { const w = 0.1 + 0.08 * draw; for (const tp of [tipA, tipB]) { kit.seg(tp, pull, w, mate.col, 0.95); kit.seg(tp, pull, w * 0.3, D.HI, 1); } }
         if (t > 3.4 && t < 3.7) { const f = 1 - k(t, 3.4, 3.7); kit.seg(tipA, tipB, 0.12, mate.col, f); }
         if (up > 0.6) { kit.flare(tipA, mate.col, 0.7, 0.05, 1); kit.flare(tipB, mate.col, 0.7, 0.05, 1); }
+        if (t > 1.8 && t < 3.4) { D.act(you, 'charge', draw); D.act(mate, 'move:retreat', 0.25 + 0.3 * draw); }
+        else if (t >= 3.4 && t < 4.3) D.act(you, 'combo', 0.4 + 0.6 * k(t, 3.4, 4.2));
+        else if (t >= 4.4 && t < 5.4) D.act(you, 'move:spin', k(t, 4.4, 5.4));
+        if (t > 6.1) { D.cheer(you); D.cheer(mate); }
         D.faces(t < 1.8 ? 'smug' : t < 3.4 ? 'worried' : t < 5.0 ? 'snap' : 'content', t < 3.4 ? 'snap' : 'smug');
       }
-      return { update, dispose() { ctx.scene.remove(g); postGeo.dispose(); tipGeo.dispose(); postM.dispose(); tipM.dispose(); } };
+      return D.run(update, () => { ctx.scene.remove(g); postGeo.dispose(); tipGeo.dispose(); postM.dispose(); tipM.dispose(); });
     },
   });
 
@@ -373,7 +398,7 @@
       const zero = digit('0', '#ffffff', H * 0.5), zAt = new V().copy(core).addScaledVector(D.dir, H * 0.2).setY(core.y + H * 0.1);
       const v1 = new V(), v2 = new V();
       let burst = false;
-      S.cam.shots([
+      D.shots([
         { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { D.at(R * 1.7, 0, H * 0.4, o.pos); o.look.copy(D.B).setY(top - H * 0.1); o.fov = 58; } },
         { at: 1.5, len: 2.6, cut: 1, pose: (u, t, o) => { v1.lerpVectors(yP, mP, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 2.6).addScaledVector(D.up, bs * 0.8); o.look.copy(D.B).setY(top); o.fov = 54; } },
         { at: 4.1, len: 1.5, cut: 1, pose: (u, t, o) => { D.at(R * 1.4, R * 0.5, H * 0.35, o.pos); o.look.copy(zAt); o.fov = 54; } },
@@ -396,11 +421,15 @@
         if (fk > 0) { for (const a of [you, mate]) { v1.copy(a.p).addScaledVector(v2.subVectors(zAt, a.p).normalize(), bs * 0.5); D.beam(v1, zAt, a.col, 0.8, fk); } }
         if (t > 4.2 && t < 4.5) { D.charge(you.p, you.col, k(t, 4.2, 4.5), 2); D.charge(mate.p, mate.col, k(t, 4.2, 4.5), 2); }
         if (!burst && t >= 5.0) { burst = true; D.hit(zAt, you.col, H * 0.6, { react: 'break', power: 1500 }); kit.ring(zAt, null, mate.col, 1, H * 1.0, 0.9, 0.07); }
-        if (t > 5.6) { const u = smooth(k(t, 5.6, 6.4)); v1.lerpVectors(yP, mP, 0.5); D.fly(you, yP, v2.copy(v1).addScaledVector(D.side, -bs * 0.7), u, 0, mate.p); D.fly(mate, mP, v1.addScaledVector(D.side, bs * 0.7), u, 0, you.p); }
+        if (t > 5.6) { const u = D.go(k(t, 5.6, 6.4)); v1.lerpVectors(yP, mP, 0.5); D.fly(you, yP, v2.copy(v1).addScaledVector(D.side, -bs * 0.7), u, 0, mate.p); D.fly(mate, mP, v1.addScaledVector(D.side, bs * 0.7), u, 0, you.p); }
+        for (const d of D3) if (t > d.shot - 0.25 && t < d.shot + 0.35) D.act(d.by, 'attack', k(t, d.shot - 0.25, d.shot + 0.35));
+        if (t > 4.2 && t < 4.5) { D.act(you, 'charge', k(t, 4.2, 4.5)); D.act(mate, 'charge', k(t, 4.2, 4.5)); }
+        else if (t >= 4.5 && t < 5.3) { D.act(you, 'move:beam', 0.4 + 0.3 * k(t, 4.5, 5.3)); D.act(mate, 'move:beam', 0.4 + 0.3 * k(t, 4.5, 5.3)); }
+        if (t > 6.2) { D.cheer(you); D.cheer(mate); }
         D.faces(t < 1.5 ? 'smug' : t < 5.0 ? 'snap' : 'content', t < 1.5 ? 'content' : t < 5.0 ? 'snap' : 'smug');
         S.dip = 0.18 * k(t, 4.0, 4.4) * (1 - k(t, 5.0, 5.6));
       }
-      return { update, dispose() { for (const d of D3) ctx.scene.remove(d.sp); ctx.scene.remove(zero); own.forEach(x => x.dispose()); } };
+      return D.run(update, () => { for (const d of D3) ctx.scene.remove(d.sp); ctx.scene.remove(zero); own.forEach(x => x.dispose()); });
     },
   });
 })();

@@ -12,6 +12,18 @@
 //   D.faces(youKind, mateKind) faces on both screens ('smug', 'content', 'worried', 'snap', ...)
 //   D.mid(out)                 the middle of the boss's body; D.top(out) its head
 // Plus the frame's anchors: D.B (floor under the boss), D.H (its height), D.dir (boss toward you), D.side.
+//
+// Motion (Gid, 4 Dec 2026: "why are they static. like powerpoint presentations just moving to the screen"):
+//   D.run(update, dispose)     wraps a team-up's update: each frame starts and ends the motion layer below
+//   put() keeps each bot's velocity: it banks into turns and side slips, pitches into its speed and eases back upright
+//   D.go(u)                    a move's timing with weight: a pull back first, a fast middle, an overshoot that settles
+//   D.act(a, name, u, side)    the bot's body in one of its fighter poses for this frame (BotFighter.pose: 'charge',
+//                              'attack', 'combo', 'spell', 'move:spin', 'move:slash', 'move:beam', 'hurt:knock', ...);
+//                              a bot not posed in a frame plays its own idle (blinks, bob, thrusters)
+//   D.cheer(a)                 the bot's victory move, once
+//   D.shots(list)              S.cam.shots with life in every shot: a slow push in and a handheld drift (under 1 Hz)
+// Flicker (same day, "there was flickering in the camera"): a glow or a ring drawn again every frame used to be a new
+// short-lived particle each frame, and the kit's ten rings were stolen in turns. They are held lights now (glow, halo).
 window.Duo = (() => {
   const HI = '#f4fbff';
   function hexOf(THREE, c, fb) {
@@ -32,7 +44,9 @@ window.Duo = (() => {
       let size = 2.4;
       if (g) { const b = new THREE.Box3(), bb = new THREE.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh && o.geometry && o.visible) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(bb); } }); if (!b.isEmpty()) { const v = b.getSize(new V()); size = Math.max(1, Math.min(6, Math.max(v.x, v.y, v.z))); } }
       const home = g ? g.position.clone().setY(g.position.y + hov) : new V();
-      return { u, g, bot, col, hov, size, home, p: home.clone(), body: out => out.copy(g ? g.position : home).setY((g ? g.position.y : home.y - hov) + hov) };
+      const f = u && u.bot && u.bot.pose ? u.bot : null;   // the BotFighter (poses, idle, victory)
+      return { u, g, bot, f, col, hov, size, home, p: home.clone(), vel: new V(), seen: false, yaw: g ? g.rotation.y : 0, roll: 0, pitch: 0, turn: 0, posed: false, cheered: false,
+        body: out => out.copy(g ? g.position : home).setY((g ? g.position.y : home.y - hov) + hov) };
     }
     const you = actor(ctx.caster, '#3ee6ff');
     const mate = actor(ctx.partner, '#ffb020');
@@ -57,19 +71,99 @@ window.Duo = (() => {
     {
       const own = new Set(); for (const g of [you.g, mate.g, ctx.boss && ctx.boss.group]) if (g) g.traverse(o => own.add(o));
       ctx.scene.traverse(o => {
-        if (own.has(o) || !(o.isMesh || o.isSprite) || !o.visible || !o.material || !o.material.color || o.name === 'cine') return;
-        const c = o.material.color; if (!(c.r > 0.7 && c.g < 0.45 && c.b < 0.5 && o.material.transparent)) return;
+        if (own.has(o) || !(o.isMesh || o.isSprite || o.isLine) || !o.visible || !o.material || o.name === 'cine') return;
+        const M = o.material, U = M.uniforms || {}, c = M.color || (U.uC && U.uC.value) || (U.uColor && U.uColor.value) || (U.color && U.color.value);
+        if (!c || c.r === undefined) return;
+        // red, lit or see-through: a warning mark, not part of the set
+        if (!(c.r > 0.6 && c.r > 1.6 * c.g && c.r > 1.4 * c.b && (M.transparent || M.blending === THREE.AdditiveBlending))) return;
         let p = o.parent, inCine = false; while (p) { if (p.name === 'cine') inCine = true; p = p.parent; } if (inCine) return;
         S.hold(o); stale.push(o);
       });
     }
     function hideOthers() { for (const o of stale) o.visible = false; for (const g of others) g.visible = false; if (you.g) you.g.visible = true; if (mate.g) mate.g.visible = true; for (const sh of shields) sh.visible = false; }
 
+    let DT = 1 / 60, T = 0;
+    const pv = new V();
+    const wrapA = x => Math.atan2(Math.sin(x), Math.cos(x));
     function put(a, p, look, lean = 0) {
-      a.p.copy(p);
+      // (its own scratch vector: fly() hands put() Duo's v1 as p)
+      if (a.seen && DT > 0) { pv.subVectors(p, a.p).divideScalar(DT); if (isFinite(pv.x + pv.y + pv.z)) a.vel.lerp(pv, 1 - Math.exp(-DT * 14)); }
+      a.p.copy(p); a.seen = true;
       if (!a.g) return;
       a.g.position.copy(p).setY(p.y - a.hov);
-      if (look) { const ang = Math.atan2(look.x - p.x, look.z - p.z); a.g.rotation.set(0, ang, 0, 'YXZ'); a.g.rotation.x = lean; }
+      const yaw = look ? Math.atan2(look.x - p.x, look.z - p.z) : a.yaw;
+      const dy = wrapA(yaw - a.yaw); a.yaw = yaw;
+      a.turn += ((DT > 0 ? dy / DT : 0) - a.turn) * (1 - Math.exp(-DT * 6));
+      // bank into the turn and into a side slip; pitch into the speed it's flying at (a bot leans the way a drone does)
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), fwd = a.vel.x * fx + a.vel.z * fz, lat = a.vel.x * fz - a.vel.z * fx;
+      const sc = 1 / Math.max(1, bs * 0.5);
+      const rollT = S.clamp(-a.turn * 0.1 - lat * 0.045 * sc, -0.75, 0.75), pitchT = S.clamp(fwd * 0.03 * sc, -0.35, 0.6) + lean;
+      const kk = 1 - Math.exp(-DT * 7);
+      a.roll += (rollT - a.roll) * kk; a.pitch += (pitchT - a.pitch) * kk;
+      a.g.rotation.set(a.pitch, yaw, a.roll, 'YXZ');
+    }
+    // a move with weight: a pull back to -6%, a fast middle to 106%, then it settles
+    function go(u) {
+      u = S.clamp(u, 0, 1);
+      if (u < 0.16) return -0.06 * Math.sin(Math.PI / 2 * u / 0.16);
+      if (u < 0.74) { const x = (u - 0.16) / 0.58; return -0.06 + 1.12 * (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2); }
+      const x = (u - 0.74) / 0.26; return 1.06 - 0.06 * (1 - Math.pow(1 - x, 3));
+    }
+    // a duel move carries the bot across the duel's gap (8 to 14 units): here the team-up moves the bot, so the pose keeps
+    // its turns, leans and squash but only a short step of that travel
+    function act(a, name, u, side = 1) {
+      if (!a.f) return;
+      try { a.f.pose(name, S.clamp(u, 0, 1), { side }); a.posed = true; } catch (e) { return; }
+      const bg = a.f.bot && a.f.bot.group; if (bg) { bg.position.x = S.clamp(bg.position.x, -0.5, 0.5); bg.position.z = S.clamp(bg.position.z, -0.6, 0.8); }
+    }
+    function cheer(a) { if (a.f && !a.cheered && a.f.victory) { a.cheered = true; try { a.f.victory(); } catch (e) {} } }
+    // ---------- held lights (no flicker) ----------
+    const root = new THREE.Group(); root.name = 'cine'; ctx.scene.add(root);
+    const gMats = [], glows = [], halos = [];
+    let gi = 0, hi = 0;
+    const haloGeo = new THREE.PlaneGeometry(2, 2);
+    const HALO_FS = 'uniform vec3 uC; uniform float uA; uniform float uW; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; float a = smoothstep(1.0 - uW, 1.0 - uW * 0.4, r) * smoothstep(1.0, 0.96, r) + smoothstep(1.0 - uW * 3.0, 1.0, r) * step(r, 1.0) * 0.25; gl_FragColor = vec4(uC * a * uA, 1.0); }';
+    function glow(at, col, size, k = 1) {
+      let s = glows[gi];
+      if (!s) { const m = new THREE.SpriteMaterial({ map: kit.glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); gMats.push(m); s = new THREE.Sprite(m); s.renderOrder = 8; root.add(s); glows.push(s); }
+      gi++; s.visible = true; s.position.copy(at); s.scale.setScalar(size); s.material.color.set(col).multiplyScalar(0.6 * k); return s;
+    }
+    function halo(at, nrm, col, r, w = 0.1, a = 0.9) {
+      let m = halos[hi];
+      if (!m) { const mat = new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color() }, uA: { value: 1 }, uW: { value: 0.1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: HALO_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); gMats.push(mat); m = new THREE.Mesh(haloGeo, mat); m.renderOrder = 9; root.add(m); halos.push(m); }
+      hi++; m.visible = true; m.position.copy(at); m.scale.setScalar(Math.max(0.01, r));
+      if (nrm) m.quaternion.setFromUnitVectors(v3.set(0, 0, 1), nrm); else m.quaternion.copy(ctx.camera.quaternion);
+      m.material.uniforms.uC.value.set(col); m.material.uniforms.uW.value = w; m.material.uniforms.uA.value = a; return m;
+    }
+    // a glow or ring the team-ups draw every frame (a life under 0.1 s) becomes a held light instead of a new particle each frame
+    const kFlare = kit.flare, kRing = kit.ring;
+    kit.flare = (at, col, size, life = 0.3, k = 1) => (life < 0.1 ? glow(at, col, size, k) : kFlare(at, col, size, life, k));
+    kit.ring = (at, nrm, col, r0, r1, life = 0.8, w = 0.12, fin = 0) => (life < 0.1 ? halo(at, nrm, col, r1, w) : kRing(at, nrm, col, r0, r1, life, w, fin));
+    // ---------- shots with life ----------
+    function shots(list) {
+      S.cam.shots(list.map((sh, i) => ({ ...sh, pose: (u, t, o) => {
+        sh.pose(u, t, o);
+        if (sh.still) return;
+        o.fov *= 1 - (sh.push ?? 0.07) * S.smooth(u);
+        const d = o.pos.distanceTo(o.look);
+        v2.subVectors(o.look, o.pos).normalize(); v3.crossVectors(v2, F.up).normalize();
+        const k = (sh.drift ?? 1) * d;
+        o.pos.addScaledVector(v3, Math.sin(t * 0.9 + i * 1.7) * 0.012 * k).addScaledVector(F.up, Math.sin(t * 0.63 + i * 2.3) * 0.008 * k);
+      } })));
+    }
+    function run(update, dispose) {
+      return {
+        update(t, dt) {
+          DT = dt || 1 / 60; T = t;
+          for (const s of glows) s.visible = false; for (const m of halos) m.visible = false; gi = hi = 0;
+          you.posed = mate.posed = false;
+          hideOthers();
+          update(t, dt);
+          // a bot nobody posed this frame plays its own idle
+          for (const a of [you, mate]) if (a.f && !a.posed && dt > 0) try { a.f.update(dt); } catch (e) {}
+        },
+        dispose() { try { if (dispose) dispose(); } catch (e) {} kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); },
+      };
     }
     function fly(a, from, to, u, arc = 0, look = null, lean = 0.25) {
       v1.lerpVectors(from, to, u); v1.y += Math.sin(Math.PI * u) * arc;
@@ -117,7 +211,7 @@ window.Duo = (() => {
       o.pos.copy(mid).addScaledVector(F.dir, -d).addScaledVector(F.side, (want - d) * 0.9).addScaledVector(F.up, bs * up);
       o.look.copy(mid); o.fov = 42;
     }
-    return { you, mate, bs, two, put, fly, beam, charge, hit, trail, faces, mid, top, at, hideOthers, B: F.B, H: F.H, dir: F.dir, side: F.side, up: F.up, core: F.core, HI };
+    return { you, mate, bs, two, go, act, cheer, shots, run, glow, halo, put, fly, beam, charge, hit, trail, faces, mid, top, at, hideOthers, B: F.B, H: F.H, dir: F.dir, side: F.side, up: F.up, core: F.core, HI };
   }
   return { cast, HI };
 })();
