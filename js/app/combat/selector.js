@@ -45,6 +45,19 @@ Combat.Selector = (() => {
     const now = () => performance.now();
     const R = Combat.Specials ? Combat.Specials.RULES : { pickMs: 10000, countMs: 700, goMs: 350 };
     let root = null, ev = null, typed = '', done = null, until = 0, raf = 0, tmo = [];
+    // Gid, 4 Dec 2026: after a pick, "out of muscle memory we press space" and it sent a wrong word. From the pick to GO
+    // every key is held back (the fight is paused anyway); for 0.7 s after GO a Space with nothing typed before it is dropped
+    let guard = 0, graceUntil = 0, guardT = 0;
+    function onGuard(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (guard === 1) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (performance.now() > graceUntil) { stopGuard(); return; }
+      if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); }
+      stopGuard();
+    }
+    function startGuard() { clearTimeout(guardT); if (!guard) window.addEventListener('keydown', onGuard, true); guard = 1; guardT = setTimeout(stopGuard, 25000); }   // never longer than a 100 cutscene
+    function graceGuard() { if (!guard) return; guard = 2; graceUntil = performance.now() + 700; clearTimeout(guardT); guardT = setTimeout(stopGuard, 750); }
+    function stopGuard() { clearTimeout(guardT); if (guard) window.removeEventListener('keydown', onGuard, true); guard = 0; }
     const later = (ms, fn) => tmo.push(setTimeout(fn, ms));
 
     function build(e) {
@@ -104,6 +117,7 @@ Combat.Selector = (() => {
       const res = done; done = null;
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey, true);
+      startGuard();
       if (id) {
         const li = root.querySelector(`.spx-card[data-id="${CSS.escape(id)}"]`);
         if (li) li.classList.add('picked');
@@ -166,12 +180,13 @@ Combat.Selector = (() => {
       const step = (txt, i) => { n.textContent = txt; box.dataset.i = i; box.classList.remove('beat'); void box.offsetWidth; box.classList.add('beat'); };
       return new Promise(res => {
         [3, 2, 1].forEach((x, i) => later(i * R.countMs, () => { step(String(x), x); sfx('count', x); }));
-        later(3 * R.countMs, () => { step('GO', 0); sfx('go', c.index || 1); root.classList.add('going'); res(); });
+        later(3 * R.countMs, () => { step('GO', 0); sfx('go', c.index || 1); root.classList.add('going'); graceGuard(); res(); });
         later(3 * R.countMs + R.goMs, () => close());
       });
     }
-    function close() {
+    function close(keepGuard) {
       if (done) { const r = done; done = null; r({ id: null, reason: 'closed' }); }
+      if (guard === 1 && !keepGuard) graceGuard();   // a 100 special's cutscene keeps it until the countdown's GO
       cancelAnimationFrame(raf);
       tmo.forEach(clearTimeout); tmo = [];
       window.removeEventListener('keydown', onKey, true);
@@ -212,7 +227,7 @@ Combat.Selector = (() => {
           if (r) o.sfx && o.sfx('sting', ev.index || 1);
           // a 100 special plays its cutscene now, with the fight still held; its hits land on GO through the
           // same cast path as any special (r.cineDone tells the mode not to play a spell effect on top)
-          if (r && r.spell.cine && o.cine) { sel.close(); await o.cine(r); r.hits = r.hits.map(h => ({ ...h, at: 0 })); r.cineDone = true; }
+          if (r && r.spell.cine && o.cine) { sel.close(true); await o.cine(r); r.hits = r.hits.map(h => ({ ...h, at: 0 })); r.cineDone = true; }
         } else if (r0.reason !== 'closed') o.me.skip(r0.reason);
         if (r0.reason === 'closed') { o.pause(false, { ms: performance.now() - t0 }); return; }
         await sel.countdown({ name: r ? r.spell.word : '', color: ev.color, index: ev.index });

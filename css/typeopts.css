@@ -156,3 +156,7 @@
 /* a flipped word keeps its special's label readable */
 .fw.wfx-mirror .fw-lbl { transform: scaleX(-1); transform-origin: 50% 50%; }
 .fw.wfx-upside .fw-lbl { transform: scaleY(-1); }
+
+/* Word lines (Gid, 4 Dec 2026): with 2 lines or 1 the World Boss and Boss Rush arenas take the room the words gave up (48 px a line) */
+:root[data-to-lines="2"] .page-boss .boss-stage { --stage-h: clamp(240px, calc(100svh - var(--reserve) + 48px), 760px); }
+:root[data-to-lines="1"] .page-boss .boss-stage { --stage-h: clamp(240px, calc(100svh - var(--reserve) + 96px), 800px); }

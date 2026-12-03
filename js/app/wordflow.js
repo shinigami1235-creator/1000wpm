@@ -102,6 +102,10 @@ window.WordFlow = (() => {
   const badCount = (w, t) => { let n = 0; for (let i = 0; i < t.length; i++) if (t[i] !== w[i]) n++; return n; };
 
   function create(box, { lines = 3 } = {}) {
+    // the typing options' Word lines (3, 2 or 1) caps the block; a caller asking for fewer keeps its own
+    const pick = window.TypeOpts && TypeOpts.get ? +TypeOpts.get('lines') : 0;
+    if (pick >= 1 && pick < lines) lines = pick;
+    const keepAt = Math.max(1, lines - 1);   // the line the word you're on stays on: the second of 3, the first of 2 or 1
     let done = [];
     let last = null, ahead = 6, badCur = '', bad = 0;
     function paint(st) {
@@ -149,7 +153,7 @@ window.WordFlow = (() => {
         const words = [...box.querySelectorAll('.fw')], cur = box.querySelector('.fw.cur');
         if (!cur || !words.length) return;
         const tops = [...new Set(words.map(w => w.offsetTop))].sort((a, b) => a - b);
-        if (tops.indexOf(cur.offsetTop) < 2) { count(words, cur, tops); return; }
+        if (tops.indexOf(cur.offsetTop) < keepAt) { count(words, cur, tops); return; }
         const top = words.filter(w => w.offsetTop === tops[0]).length;
         if (!top || top > done.length) { count(words, cur, tops); return; }
         done = done.slice(top);
@@ -159,7 +163,10 @@ window.WordFlow = (() => {
     // the words after the current one that sit on its line or on the middle line
     function count(words, cur, tops) {
       if (!cur.offsetParent) { ahead = Math.max(ahead, 20); return; }   // hidden: assume two full lines
-      const lock = tops[Math.max(1, tops.indexOf(cur.offsetTop))];
+      // the planned words stop at the middle line of 3, at the line you're on with 2 (special words land on the next line,
+      // in view); with 1 line nothing is held, so a timed word lands a few words ahead, on the line you can see
+      if (lines === 1) { ahead = 0; return; }
+      const lock = tops[lines >= 3 ? Math.max(1, tops.indexOf(cur.offsetTop)) : tops.indexOf(cur.offsetTop)];
       const after = words.slice(words.indexOf(cur) + 1);
       let n = 0;
       for (const w of after) { if (w.offsetTop <= lock) n++; else break; }

@@ -54,6 +54,9 @@ window.TypeOpts = (() => {
       line: 'Letters typed past the end of a word.' },
     { id: 'typed', group: 'typing', name: 'Typed words', def: 'keep', values: [['keep', 'Keep'], ['fade', 'Fade'], ['hide', 'Hide']],
       line: 'The words you already sent on the line above.' },
+    // Gid, 4 Dec 2026: "maybe give options to have 2 lines only, present and next. or even just the current line only"
+    { id: 'lines', group: 'typing', name: 'Word lines', def: '3', values: [['3', '3 lines'], ['2', '2 lines'], ['1', '1 line']],
+      line: '2 lines shows the line you\'re on and the next one. 1 line shows only the line you\'re on. The arena gets the room.' },
     { id: 'caps', group: 'typing', name: 'Caps Lock warning', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'Shows CAPS LOCK over the words while it is on.' },
     { id: 'caret', group: 'look', name: 'Caret', def: 'line', values: [['line', 'Line'], ['block', 'Block'], ['under', 'Underline'], ['off', 'Off']] },
@@ -206,8 +209,8 @@ window.TypeOpts = (() => {
   }
 
   // ---------- effects ----------
-  // effects that start switched off (Art via Gid, 3 Dec 2026: Upside down); S.fxOn lists the ones a player turned on
-  const FX_DEF_OFF = new Set(['upside']);
+  // effects that start switched off (Art via Gid, 3 Dec 2026: Upside down; Gid, 4 Dec: Mirrored); S.fxOn lists the ones a player turned on
+  const FX_DEF_OFF = new Set(['upside', 'mirror']);   // Gid, 4 Dec 2026: Mirrored off too ("they annoy me")
   function fxOn(id) { return FX_DEF_OFF.has(id) ? !!(S.fxOn && S.fxOn.includes(id)) : !(S.fxOff && S.fxOff.includes(id)); }
   function setFx(id, on) {
     const key = FX_DEF_OFF.has(id) ? 'fxOn' : 'fxOff', list = new Set(S[key] || []);
@@ -222,7 +225,7 @@ window.TypeOpts = (() => {
   // Terminal mode's one colour (css/terminal.css mixes its lines, dim text and backgrounds from it)
   const TERM = { green: '#39ff88', lime: '#8cff58', cyan: '#1ee0f0', blue: '#5cc8ff', amber: '#ffb000', white: '#e8f0f2', purple: '#b48cff' };
   function apply() {
-    for (const id of ['backspace', 'typo', 'extra', 'typed', 'caret', 'size', 'font', 'errFlash', 'caps']) root.setAttribute('data-to-' + id.toLowerCase(), get(id));
+    for (const id of ['backspace', 'typo', 'extra', 'typed', 'caret', 'size', 'font', 'errFlash', 'caps', 'lines']) root.setAttribute('data-to-' + id.toLowerCase(), get(id));
     const tc = TERM[get('termColor')];
     if (tc) { root.style.setProperty('--term-acc', tc); root.style.setProperty('--term-acc-rgb', [1, 3, 5].map(i => parseInt(tc.slice(i, i + 2), 16)).join(',')); }
     else { root.style.removeProperty('--term-acc'); root.style.removeProperty('--term-acc-rgb'); }
