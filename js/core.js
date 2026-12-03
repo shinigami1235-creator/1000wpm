@@ -1,4 +1,7 @@
 // Shared pieces: word lists, key capture, the typing text renderer and key sounds.
+// One AudioContext for the site (Gid, 4 Dec 2026: the sound crackled "like static radio"): the key clicks, the typing
+// options' sounds and the boss music each opened their own, and three output streams at once crackle on some Windows laptops.
+window.WPMAudio = (() => { let ac = null; return { ctx() { if (!ac || ac.state === 'closed') ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }, has: () => !!ac }; })();
 window.TT = (() => {
   const COMMON = `the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us great hand high keep last long little own point right same seem small tell turn under part place case week group number world school still home every never start city play run while next open fast type word speed tap key board switch press light sound clean plan stop face hold move live real need help line read lead give show both side late body early water light house river music stone power money story young night paper party learn cover heart sleep watch quick drive green field plant world short black white clear later round sound order south north early given least whole space found every along voice stand class focus judge brave chair dream glass happy laugh metal music piece proud quiet rapid shape sharp shift smile solid sweet table thumb touch trick value whale wheel yield`.split(/\s+/);
   const KEYB = `keycap switch gasket linear tactile thock clack spacebar stabilizer lube magnetic actuation trigger polling latency backspace hotswap acrylic aluminum layout knob modifier keystroke typing sprint monkeytype warmup ghost accuracy combo wrist finger rhythm desk mat cable wireless dongle`.split(/\s+/);
@@ -268,7 +271,7 @@ window.TT = (() => {
   function click(big = false, up = false) {
     if (!on || (window.TypeOpts && TypeOpts.get('clicks') === 'off')) return;
     try {
-      ac ||= new (window.AudioContext || window.webkitAudioContext)();
+      ac ||= WPMAudio.ctx();
       if (ac.state === 'suspended') ac.resume();
       const t = ac.currentTime;
       const p = profile;
@@ -345,7 +348,7 @@ window.TT = (() => {
     const beep = go => {
       if (!on) return;
       try {
-        ac ||= new (window.AudioContext || window.webkitAudioContext)();
+        ac ||= WPMAudio.ctx();
         if (ac.state === 'suspended') ac.resume();
         const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
         o.type = 'square'; o.frequency.value = go ? 988 : 659;

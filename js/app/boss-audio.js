@@ -56,7 +56,7 @@ window.BossAudio = (() => {
 
   function ctx() {
     if (!ac) {
-      ac = new (window.AudioContext || window.webkitAudioContext)();
+      ac = window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)();   // the site's one context (js/core.js)
       master = ac.createGain(); master.connect(ac.destination);
       musicBus = ac.createGain(); musicBus.gain.value = MUSIC_VOL;
       shelf = ac.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = 0;
@@ -146,6 +146,7 @@ window.BossAudio = (() => {
       if (!cur) { switchTo(name, now + 0.05, 0, 'first'); return; }
       // in a cut the new phase lands with the hit; otherwise on the next beat, from its first bar
       if (cutBack > now) {
+        if (!cutTimer) { cutName = name; cutTimer = setTimeout(cutSwitch, Math.max(0, (cutBack - now - 0.3) * 1000)); return; }
         if (cutTimer) cutName = name;
         else { if (prev) { try { cur.src.stop(); } catch (e) {} cur = prev; prev = null; } switchTo(name, cutBack, 0, 'cut'); }
         return;
@@ -184,17 +185,20 @@ window.BossAudio = (() => {
     const now = ac.currentTime, t = now + Math.max(0, inS), back = t + Math.max(0.1, lenS), g = cutG.gain;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
+    // Gid, 4 Dec 2026: the drop to silence and the loop jumping to the next bar read as the audio stuttering and going low.
+    // Now the music dips to 55% and comes back in step, from the same place in the loop; only a phase change waits for the hit
     g.setValueAtTime(1, t);
-    g.linearRampToValueAtTime(0.03, t + 0.06);
-    g.setValueAtTime(0.03, back);
-    g.linearRampToValueAtTime(1, back + 0.03);
+    g.linearRampToValueAtTime(CUT_K, t + 0.18);
+    g.setValueAtTime(CUT_K, back);
+    g.linearRampToValueAtTime(1, back + 0.25);
     cutAt = t; cutBack = back;
     clearTimeout(cutTimer);
-    cutTimer = setTimeout(cutSwitch, Math.max(0, (back - now - 0.3) * 1000));
+    cutTimer = cutName ? setTimeout(cutSwitch, Math.max(0, (back - now - 0.3) * 1000)) : 0;
   }
+  const CUT_K = 0.55;
   function cutSwitch() {
     cutTimer = 0;
-    if (!cur || !ac || cutBack <= ac.currentTime) return;
+    if (!cur || !ac || cutBack <= ac.currentTime || !cutName) return;
     const name = cutName || cur.name, started = lastSwitch ? lastSwitch.at : 0;
     // a new phase starts from its first bar; the same loop from the bar after the cut
     const pos = name !== cur.name || started > cutAt ? 0 : Math.ceil((posAt(cur, cutAt) + 0.05) / BAR) * BAR;
@@ -204,13 +208,13 @@ window.BossAudio = (() => {
   function uncut() {
     if (!ac || !cutG) return;
     const now = ac.currentTime, g = cutG.gain;
-    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(1, now + 0.03);
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(1, now + 0.2);
     if (cutBack > now) {
       const waiting = !!cutTimer;
       clearTimeout(cutTimer); cutTimer = 0;
-      if (cutAt < now && cur) {
-        // blocked while the music was out: it comes back now, still from the top of a bar
-        const name = cutName || cur.name;
+      if (cutAt < now && cur && cutName) {
+        // blocked while a phase change waited for the hit: the new loop starts now, from its first bar
+        const name = cutName;
         if (!waiting && prev) { try { cur.src.stop(); } catch (e) {} cur = prev; prev = null; }
         const pos = waiting ? (name !== cur.name ? 0 : Math.ceil((posAt(cur, cutAt) + 0.05) / BAR) * BAR) : cutTo;
         cutName = '';
@@ -604,7 +608,7 @@ window.BossAudio = (() => {
     const team = [osc('triangle', 110, tf, 0.0001), osc('sawtooth', 110.7, tf, 0.0001), osc('square', 165, tf, 0.0001)];
     // crackle: noise through a band that follows the meeting point, gated by a fast flutter
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.12 ? 1 : 0.25);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.3;   // even hiss, no spikes (4 Dec 2026: it read as radio static)
     const ns = c.createBufferSource(); ns.buffer = nb; ns.loop = true;
     const cb = c.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = 1200; cb.Q.value = 1.2;
     const cg = c.createGain(); cg.gain.value = 0.0001;
@@ -632,7 +636,7 @@ window.BossAudio = (() => {
         } else if (ph === 'clash') {
           const p = 0.5 + 0.3 * Math.tanh((r - 1) * 2.4);
           ramp(cb.frequency, 500 + 2400 * p, 0.06);
-          ramp(cg.gain, (0.16 + 0.16 * u) * (0.8 + 0.2 * Math.random()), 0.02);
+          ramp(cg.gain, 0.03 + 0.04 * u, 0.12);
           boss.forEach(b => ramp(b.v.gain, 0.12)); team.forEach((x, i) => ramp(x.v.gain, [0.1, 0.07, 0.06][i]));
           // the heartbeat, from about 85 to 150 a minute
           if (t >= beatAt && !L.cue) { thump(t + 0.01, u); thump(t + 0.2, u * 0.7); beatAt = t + 60 / (85 + 65 * u); }
@@ -706,7 +710,7 @@ window.BossAudio = (() => {
   function setOn(v) {
     on = v;
     if (!v && foL) { foL.stop(); foL = null; }
-    if (!v) { stopMusic(0.3); if (ac && ac.state === 'running') ac.suspend().catch(() => {}); }
+    if (!v) { stopMusic(0.3); if (ac && ac.state === 'running' && !window.WPMAudio) ac.suspend().catch(() => {}); }
     else { try { ctx(); } catch (e) {} if (want >= 0) start(want); }
   }
   function stop() { want = -1; stopMusic(0.25); if (foL) { foL.stop(); foL = null; } }

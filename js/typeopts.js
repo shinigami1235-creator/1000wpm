@@ -250,7 +250,7 @@ window.TypeOpts = (() => {
   // a short low buzz, quieter than the key click
   function buzz() {
     try {
-      ac ||= new (window.AudioContext || window.webkitAudioContext)();
+      ac ||= (window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)());
       if (ac.state === 'suspended') ac.resume();
       const t = ac.currentTime, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
       o.type = 'square'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.09);
@@ -268,7 +268,7 @@ window.TypeOpts = (() => {
   function fxSound(id) {
     if (!(window.TT && TT.soundOn && TT.soundOn())) return;
     try {
-      ac ||= new (window.AudioContext || window.webkitAudioContext)();
+      ac ||= (window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)());
       if (ac.state === 'suspended') ac.resume();
       const t = ac.currentTime, v = FX_VOICE[id] || 'chirp', out = ac.createGain();
       out.gain.value = 0.55; out.connect(ac.destination);

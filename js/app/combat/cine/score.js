@@ -18,7 +18,7 @@ window.CineScore = (() => {
     const input = ac.createGain();
     const dry = ac.createGain(); dry.gain.value = 0.85;
     const wet = ac.createGain(); wet.gain.value = 0.32;
-    const verb = ac.createConvolver(); verb.buffer = impulse(ac, 3.2, 2.6);
+    const verb = ac.createConvolver(); verb.buffer = impulse(ac, 2.0, 2.6);   // 2 s (was 3.2): a long convolution is the heaviest node on a laptop's audio thread
     const glue = ac.createDynamicsCompressor();
     glue.threshold.value = -16; glue.knee.value = 8; glue.ratio.value = 3; glue.attack.value = 0.01; glue.release.value = 0.3;
     const lim = ac.createDynamicsCompressor();

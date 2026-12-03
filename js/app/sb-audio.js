@@ -64,7 +64,7 @@ window.SuperAudio = (() => {
   }
   function ctx() {
     if (!ac) {
-      ac = new (window.AudioContext || window.webkitAudioContext)();
+      ac = window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)();   // the site's one context (js/core.js)
       const g = chain(ac, ac.destination);
       master = g.m; limiter = g.lim; outG = g.o; sfxBus = g.sfx; stingBus = g.st; duckG = g.duck; musicBus = g.mus;
     }
@@ -970,7 +970,8 @@ window.SuperAudio = (() => {
       live ||= kit(ac);
       if (!live.voices[name]) return;
       const st = STINGERS.has(name);
-      if (st && name !== 'count') duck(name === 'support' || name === 'chaos' ? 0.6 : 0.4, name === 'hype' || name === 'win' ? 2.4 : 1.4);
+      // a gentle dip under a stinger (Gid, 4 Dec 2026: the music kept going low and back as viewers' items came in)
+      if (st && name !== 'count') duck(name === 'support' || name === 'chaos' ? 0.85 : 0.65, name === 'hype' || name === 'win' ? 2.4 : 1.2);
       live.set(st ? stingBus : sfxBus, name);
       live.voices[name](ac.currentTime + 0.005, arg);
     } catch (e) {}
@@ -988,7 +989,7 @@ window.SuperAudio = (() => {
   }
   function setOn(v) {
     on = v;
-    if (!v) { stopMusic(0.3); if (ac && ac.state === 'running') ac.suspend().catch(() => {}); }
+    if (!v) { stopMusic(0.3); if (ac && ac.state === 'running' && !window.WPMAudio) ac.suspend().catch(() => {}); }
     else { try { ctx(); } catch (e) {} if (want) start(want); }
   }
   function stop() { want = null; stopMusic(0.3); mic(null); }
