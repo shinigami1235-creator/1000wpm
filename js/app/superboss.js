@@ -435,7 +435,8 @@
     }, 500);
 
     function ready(text) { const r = a('ready'); r.hidden = !text; if (text) r.innerHTML = text; }
-    function result(r, buttons) {
+    // mine: the player's own fight (the streamer page), so their operator shows on the card
+    function result(r, buttons, mine) {
       const box = a('result');
       if (!r) { box.hidden = true; return; }
       const top = r.top.length ? r.top.map((x, i) => `<li><span>${i + 1}</span><b>${esc(x.name)}${x.you ? ' <em>you</em>' : ''}</b><span>${fmt(x.coins)} coins</span></li>`).join('') : '<li class="none">No support this fight</li>';
@@ -444,6 +445,7 @@
       const miss = [`${r.fails || 0} missed`, r.dodges ? `${r.dodges} dodged` : ''].filter(Boolean).join(', ');
       box.innerHTML = `
         <div class="sb-card ${r.won ? 'won' : 'lost'}">
+          ${mine ? GameGuard.opHtml(r.won) : ''}
           <div class="sb-card-h"><span class="label">// ${r.won ? 'BOSS DOWN' : 'FIGHT LOST'}</span><h2>${r.won ? `${esc(r.bossName)} is down` : `Art lost to ${esc(r.bossName)}`}</h2><p>${esc(r.dialName)} difficulty, phase ${r.phase} of 3</p></div>
           <dl class="sb-stats">
             <div><dt>Time</dt><dd>${clock(r.ms)}<small>${r.wpm} wpm</small></dd></div>
@@ -469,6 +471,9 @@
       const ins = inset ? inset() : pip && pip.offsetWidth ? (root.getBoundingClientRect().right - pip.getBoundingClientRect().left) / rw : 0;
       box.style.setProperty('--ins', Math.min(0.4, Math.max(0, ins)).toFixed(3));
       box.hidden = false;
+      // your operator right of the stats, or from the hips up in the card's top corner when the card sits right of Art's
+      // bot (Gid, 4 Dec 2026)
+      if (mine) { const h = box.querySelector('[data-res-op]'); if (h && (side || !box.closest('.sb-stage'))) h.dataset.frame = 'waist'; GameGuard.operator(box); }
     }
     // the finisher (29 Nov 2026): the summary waits until it and the celebration have played (18 s at most). Once the
     // streamer has seen a boss's finisher, a key or a click skips to the celebration
@@ -787,7 +792,7 @@
       const res = save(r);
       const gain = res ? `<p class="sb-gain">${UI.coin()}<span><b>+${fmt(res.coins)}</b> coins and <b>+${fmt(res.xp)}</b> XP</span></p>` : '';
       const show = () => {
-        arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`);
+        arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`, true);
         GameGuard.wire(q('arena'), shareText(r));
       };
       if (r.won) arena.whenDone(show); else setTimeout(show, 1600);
@@ -808,7 +813,7 @@
           label: 'FIGHT ENDED', title: `You left ${r.bossName}`, sub: `${r.dialName} difficulty, phase ${r.phase} of 3`,
           stats: [['Time played', clock(r.ms)], ['Damage dealt', Math.round(r.dmg)], ['Words typed right', r.words],
             ['wpm', r.wpm], ['Accuracy', r.acc + '%'], ['Best combo', r.bestCombo], ['Blocks', r.blocks], ['Spells cast', r.casts], ['Support received', r.support]],
-          xp: res ? res.xp : 0, coins: res ? res.coins : 0, share: shareText(r),
+          xp: res ? res.xp : 0, coins: res ? res.coins : 0, share: shareText(r), op: 'lose',
         };
       },
       after: () => { newFight(); if (keys) keys.focus(); },

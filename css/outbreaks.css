@@ -136,6 +136,10 @@
 .ob-rank small { color: #f2c27a; }
 .ob-sum-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .ob-sum-share .gg-share { justify-content: flex-start; }
+/* your operator right of the card (GameGuard.operator): the card widens to keep the stats as wide as before */
+.ob-sum { position: relative; }
+.ob-sum .res-op { --op-w: 180px; --op-h: 300px; --op-top: 22px; --op-right: 20px; }
+@media (min-width: 900px) { .ob-sum:has(> .res-op) { width: min(840px, 94%); padding-right: 224px; } }
 /* Boss Rush shows it in its own overlay; the Superboss in one over the arena */
 .rush-over.ob-over { display: grid; place-items: center; padding: 12px; }
 .ob-sumwrap { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 2cqh; background: rgba(1,4,4,.55); }

@@ -1621,6 +1621,24 @@ dialog.gg .gg-note { color: var(--gold); font-size: 14px; }
 .gg-share > span { font: 400 12px/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-right: auto; }
 .wb-res-share, .re-share, .sb-share { margin-top: 16px; }
 
+/* your operator on a result screen (GameGuard.operator, Gid 4 Dec 2026): beside the stats, never above them.
+   Each result makes room for it on the right (:has(> .res-op)) from 900 px up; narrower, it isn't shown */
+.res-op { position: absolute; top: var(--op-top, 14px); right: var(--op-right, 14px); width: var(--op-w, 190px); height: var(--op-h, 300px); pointer-events: none; z-index: 1; }
+.res-op canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .7s ease-out; }
+.res-op.on canvas { opacity: 1; }
+@media (max-width: 899.98px) { .res-op { display: none; } }
+@media (prefers-reduced-motion: reduce) { .res-op canvas { transition: none; } }
+dialog.gg .gg-op { --op-w: 190px; --op-top: 24px; --op-right: 22px; height: auto; bottom: 24px; max-height: 380px; }
+@media (min-width: 900px) {
+  dialog.gg[data-mode="result"]:has(> .res-op) { width: min(780px, calc(100% - 32px)); min-height: 330px; padding-right: 234px; }
+}
+/* the World Boss: right of the column when the stage has the room, else not at all */
+.page-boss .boss-down { container-type: inline-size; }
+.page-boss .boss-down-in { position: relative; }
+.page-boss .boss-down .res-op { --op-w: 200px; --op-h: 400px; --op-top: 0px; --op-right: 0px; }
+@container (min-width: 1000px) { .page-boss .boss-down-in:has(> .res-op) { width: min(940px, 100%); padding-right: 220px; } }
+@container (max-width: 999.98px) { .page-boss .boss-down .res-op { display: none; } }
+
 /* How to play, in the empty space left of the World Boss column. Open by default on wide screens;
    under that width it opens over the page from the "How to play" button */
 .wb-guide {

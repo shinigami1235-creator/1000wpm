@@ -2059,6 +2059,7 @@ Router.register('boss', (() => {
     const bonus = r ? r.bonus : 0;
     box.innerHTML = `
       <div class="boss-down-in" data-k="result">
+        ${GameGuard.opHtml(true)}
         <h2>${esc(NAME)} is down</h2>
         <p class="wb-res-line">${line}</p>
         <div class="wb-res-main">
@@ -2083,6 +2084,7 @@ Router.register('boss', (() => {
     GameGuard.wire(box, shareLine(mineR ? mineR.damage : sess.dmg, true));
     if (instant) q('again').focus({ preventScroll: true });
     requestAnimationFrame(showWhole);
+    GameGuard.operator(box);   // your operator in its win pose, right of the result (Gid, 4 Dec 2026)
   }
   // the fight recap (Gid, 4 Dec 2026): words and accuracy, blocks made and missed, dodges, the specials by name
   function recapHtml() {
@@ -2228,6 +2230,7 @@ Router.register('boss', (() => {
       coins: r ? r.coins + (r.bonus || 0) : 0,
       rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys, me.hitBreak) : '',
       share: shareLine(sess.dmg || sess.letters, false),
+      op: 'lose',   // the boss is still up: your operator on its knees
     };
   }
 
