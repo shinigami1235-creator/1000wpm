@@ -152,6 +152,9 @@ window.Duo = (() => {
     function shots(list) {
       S.cam.shots(list.map((sh, i) => ({ ...sh, pose: (u, t, o) => {
         sh.pose(u, t, o);
+        // never right on top of a bot: its thruster and glow fill the lens (a yellow blob in the review cut). The camera
+        // backs off along its line of sight until both bots are at least 1.8 of their size away
+        for (const a of [you, mate]) { const d0 = o.pos.distanceTo(a.p), min = bs * 1.8; if (d0 < min) { v2.subVectors(o.pos, o.look).normalize(); o.pos.addScaledVector(v2, min - d0); } }
         if (sh.still) return;
         o.fov *= 1 - (sh.push ?? 0.07) * S.smooth(u);
         const d = o.pos.distanceTo(o.look);
