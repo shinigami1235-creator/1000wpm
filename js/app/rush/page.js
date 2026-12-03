@@ -174,7 +174,8 @@ window.RushPage = (() => {
       dir = RushDirector.create({ model: RushBoard.director(), prior: priorWpm(), say: e => { if (debugLog()) console.debug('[rush director]', e); } });
       dir.startRun();
       // combo 10, 25, 50, 75 and 100 open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials")
-      me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('rush', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; } });
+      me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('rush', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; },
+        hitBreak: Combat.myHitBreak ? Combat.myHitBreak() : true, holdSelect: () => !!(f && f.bigSoon && f.bigSoon(now())) });
       wireCombat();
       if (spx) spx.off();
       // the whole fight stops while you choose, then 3, 2, 1 and the special goes off
@@ -448,7 +449,7 @@ window.RushPage = (() => {
           break;
         case 'hurt':
           paintYou();
-          if (p.blocked) { pop(me.status('stunned-target') ? 'MISSED' : 'BLOCKED', 'cyan'); A.play('impact', true); scene.guard(); break; }
+          if (p.blocked) { pop(p.reorient ? 'SAFE' : me.status('stunned-target') ? 'MISSED' : 'BLOCKED', 'cyan'); A.play('impact', true); scene.guard(); break; }
           if (p.kind !== 'typo') { scene.hurt(p.kind, !!p.light); flashTint(); A.play(p.kind === 'packet' ? 'projHit' : 'impact', false); }
           break;
         case 'heal': paintYou(); pop(`+${p.amount} HP`, 'cyan'); break;
@@ -569,9 +570,11 @@ window.RushPage = (() => {
       run.done = true;
       const T = runTotals();
       // the combo rule's share of the score (Combat.ruleScore); runs rank against their own rule
-      const rule = me ? me.rule : 'strict', scoreK = Combat.ruleScore ? Combat.ruleScore(rule, T.acc) : 1;
+      // and Hits drop your combo's x1.10 when it's on
+      const hb = me ? me.hitBreak : true;
+      const rule = me ? me.rule : 'strict', scoreK = (Combat.ruleScore ? Combat.ruleScore(rule, T.acc) : 1) * (Combat.hitScore ? Combat.hitScore(hb) : 1);
       const out = {
-        id: run.id, at: run.at, name: WPM.profile().name, rule, scoreK,
+        id: run.id, at: run.at, name: WPM.profile().name, rule, scoreK, hb,
         bosses: T.beaten, reached: run.n, score: Math.round(run.score * scoreK), ms: Math.round(T.secs * 1000),
         wpm: T.peak, avgWpm: T.avgWpm, acc: T.acc, bestCombo: T.combo, spells: T.spells, dmg: T.dmg, words: T.words, blocks: T.blocks,
         fastest: T.fastest, retry: run.retryUsed, fights: run.fights.map(({ keys, good, letters, words, blocks, ...x }) => x),
@@ -641,7 +644,7 @@ window.RushPage = (() => {
               ['Spells cast', o.spells], ['Damage dealt', fmt(o.dmg)], ['Time', UI.time(o.ms)], ['Words typed right', o.words || 0], ['Blocks', o.blocks || 0],
               ['Fastest kill', o.fastest ? `${secs(o.fastest.ms)} <small>${esc(o.fastest.title)}</small>` : '-'],
             ]) : ''}
-            ${o && o.rule && window.TypeOpts ? `<p class="re-rule">${esc(TypeOpts.scoreLine(o.rule, o.acc))}</p>` : ''}
+            ${o && o.rule && window.TypeOpts ? `<p class="re-rule">${esc(TypeOpts.scoreLine(o.rule, o.acc, !!o.hb))}</p>` : ''}
             ${r && (r.coins || r.xp) ? `<p class="re-coins">${UI.coin()}<span><b>+${fmt(r.coins)}</b> coins and <b>+${fmt(r.xp)}</b> XP</span></p>` : ''}
             <div class="re-act"><button class="btn" type="button" data-k="again">New run <kbd>Enter</kbd></button><a class="btn out" href="#/leaderboard" data-lb>Scoreboard</a></div>
             ${o && (o.bosses || o.dmg) ? `<div class="re-share">${GameGuard.shareHtml(runShare(o))}</div>` : ''}
@@ -1063,6 +1066,7 @@ window.RushPage = (() => {
       setCombo: n => me && me.debug.setCombo(n),
       // opens the specials selector for combo n (10, 25, 50, 75, 100); spx().type(name) picks
       select: (n, ids) => me && me.debug.select(n, ids),
+      leadIn: (n, ms) => me && me.debug.soon(n, ms),   // combo n through the lead-in (ms: a longer one for stills)
       special: id => { const r = me && me.debug.special(id); if (r && f) runCast(r.spell, r); return !!r; },
       spx: () => spx && spx.sel,
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },

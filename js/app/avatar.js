@@ -21,7 +21,9 @@ window.Avatar = (() => {
   let mod = null, loading = null, started = false;
   const queue = [], waiters = new Map();
   const later = new Map();   // asked for on a page that doesn't render; drawn if the <img> is still there when 3D loads
-  const renders = () => window.Router && RENDER_ON.includes(Router.current());
+  // Terminal mode keeps the World Boss free of WebGL (Display mode in the typing options): saved pictures or the hooded figure
+  const termBoss = () => Router.current() === 'boss' && window.TypeOpts && TypeOpts.get('display') === 'terminal';
+  const renders = () => window.Router && RENDER_ON.includes(Router.current()) && !termBoss();
 
   // pictures are rendered at the screen's pixel density, so they stay sharp on phones
   const DPR = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
