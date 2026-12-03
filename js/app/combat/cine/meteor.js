@@ -508,7 +508,9 @@
         // 0 the caster calls it: low and close in front of it, looking up past it at the sky; the boss far behind
         // (round 9, Gid: "a flicker at the start for the boss side": the camera whipped up from 0.7 s and every neon strip on
         // the boss and lit window behind it crawled from pixel to pixel; it now holds still, framed between the two looks)
-        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { o.pos.set(0.9, cy - 0.1, 2.3); o.look.set(0, cy + 0.6, -0.15); o.fov = 44; } },
+        // (Gid, 4 Dec 2026: "satellite did not show bots at the start") now wide enough for the squad either side of the
+        // caster, still low and looking up past them, easing in a little
+        { at: 0, len: 1.5, cut: 1, pose: (u, t, o) => { const e = smooth(u); o.pos.set(0.6 - 0.3 * e, cy + 0.2, 10.5 - 1.6 * e); o.look.set(-1.6, cy + 1.4 + 0.6 * e, 0); o.fov = 50; } },
         // 1 out to the world: off the raid's point, pulling back as the globe turns under us
         { at: 1.5, len: 1.5, cut: 1, pose: (u, t, o) => { const e = smooth(u), d = (RG + 16) * Math.pow((RG + 80) / (RG + 16), e); o.pos.copy(GLOBE).addScaledVector(HOT_DIR, d).addScaledVector(SIDE_S, 10 * e); o.look.copy(GLOBE).addScaledVector(HOT_DIR, RG * (1 - e)); o.fov = 44; } },
         // 2 the satellite swings into position over the raid's point, the world huge below it

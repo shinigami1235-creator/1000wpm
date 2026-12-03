@@ -1267,11 +1267,16 @@ Combat.FX = (() => {
       e.spikes = []; e.crack = [];
       e.strike = (i, h) => {
         const a = (i / 3) * Math.PI * 2 + rnd(-0.4, 0.4), r = i === 1 ? 0 : 2.6 * S;
-        const s = { at: new V(e.base.x + Math.cos(a) * r, 0, e.base.z + Math.sin(a) * r + 1.5 * S), t: 0, h: rnd(10, 14) * S, lean: new V(rnd(-0.28, 0.28), 1, rnd(-0.1, 0.3)).normalize(), spin: rnd(0, 6),
+        // Gid, 4 Dec 2026: the spikes "sometimes appear above the floor". Each one now starts under the floor and breaks up
+        // through it, leaving a lit crack on the floor round its foot
+        const s = { at: new V(e.base.x + Math.cos(a) * r, e.base.y - 0.9 * S, e.base.z + Math.sin(a) * r + 1.5 * S), t: 0, h: rnd(11, 15) * S, lean: new V(rnd(-0.28, 0.28), 1, rnd(-0.1, 0.3)).normalize(), spin: rnd(0, 6),
           side: new V(rnd(-0.9, 0.9), 0.8, rnd(-0.2, 0.6)).normalize() };
+        // a third, smaller crystal on the other side of its foot
+        s.off3 = new V(-s.side.x, 0, -s.side.z).normalize(); s.dir3 = new V(-s.side.x * 0.7, 0.85, -s.side.z * 0.5 + 0.2).normalize();
         e.spikes.push(s);
-        t6.copy(s.at).setY(0.4);
+        t6.copy(s.at).setY(e.base.y + 0.4);
         impact(t6, col, 0.85 * S, { floor: true, shake: i === 2 ? 0.3 : 0.2 });
+        decal(s.at, col, 5.5 * S, 1.6, 0.85, 0.15);
         if (!reduce) burst(t6, 14, 7 * S, CHIP, 0.55, 1, G.box, { up: 1.3, grav: 18, drag: 0.5 });   // chips of floor
         react(tg, 'flinch', h.power);
       };
@@ -1304,10 +1309,12 @@ Combat.FX = (() => {
             continue;
           }
           // the main crystal and a smaller one leaning off its base
-          prism(s.at, s.lean, s.h * g, 1.05 * S, col, core, fade, 3, s.spin);
-          t3.copy(s.at).addScaledVector(s.side, 0.5 * S);
-          prism(t3, s.side, s.h * 0.42 * g, 0.55 * S, col, core, fade * 0.9, 3, s.spin + 1);
-          if (s.t < 0.06) flare(t2.copy(s.at).addScaledVector(s.lean, s.h * 0.5), col, 7 * S, 0.3, 0.8);
+          prism(s.at, s.lean, (s.h + 0.9 * S) * g, 1.2 * S, col, core, fade, 5, s.spin);
+          t3.copy(s.at).addScaledVector(s.side, 0.6 * S);
+          prism(t3, s.side, (s.h * 0.42 + 0.9 * S) * g, 0.62 * S, col, core, fade * 0.9, 5, s.spin + 1);
+          t3.copy(s.at).addScaledVector(s.off3, 0.7 * S);
+          prism(t3, s.dir3, (s.h * 0.28 + 0.9 * S) * g, 0.45 * S, col, core, fade * 0.8, 5, s.spin + 2);
+          if (s.t < 0.06) flare(t2.copy(s.at).addScaledVector(s.lean, s.h * 0.5), col, 3.2 * S, 0.2, 0.7);   // was 7 S: a green blob over the whole boss
         }
         return e.t < 2.2;
       };
@@ -1764,7 +1771,8 @@ Combat.FX = (() => {
           }
           return tt < end + 1.4;
         }
-        P(tg, 'top', e.top); P(tg, 'pos', t6); e.fy = Math.max(0, t6.y - 6 * S);
+        // the bars come up out of the floor (Gid, 4 Dec 2026: on a tall boss they started in mid-air, 6 units under its core)
+        P(tg, 'top', e.top); e.fy = e.base.y - 0.5 * S;
         for (const s of e.shards) {
           const g = backOut((tt - s.d) / 0.3);
           if (g <= 0) continue;
