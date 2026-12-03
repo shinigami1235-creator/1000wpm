@@ -139,10 +139,17 @@
     const pl = Array.from({ length: PLATES }, () => ({ on: false, p: new V(), v: new V(), q: new THREE.Quaternion(), w: new V(), t0: 0, landed: 0, kind: 0, a: new V(), b: new V(), dur: 1, hit: false }));
 
     // ---------- loading the models ----------
+    // a Meshy model comes as one mesh with no names: it's the body, and the glow is just the outline
     const geoOf = (root, name) => {
-      let g = null;
+      let g = null, any = null;
       root.updateMatrixWorld(true);
-      root.traverse(n => { if (!g && n.isMesh && (n.name === name || (n.parent && n.parent.name === name))) { g = n.geometry.clone(); g.applyMatrix4(n.matrixWorld); } });
+      root.traverse(n => {
+        if (!n.isMesh) return;
+        if (!any) any = n;
+        if (!g && (n.name === name || (n.parent && n.parent.name === name))) { g = n.geometry.clone(); g.applyMatrix4(n.matrixWorld); }
+      });
+      if (!g && name === 'body' && any) { g = any.geometry.clone(); g.applyMatrix4(any.matrixWorld); }
+      if (!g && name === 'glow') { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); }
       return g ? keep(g) : null;
     };
     const base = o.base || 'assets/arenas/hall/';

@@ -1318,6 +1318,8 @@ window.BotKit = (() => {
       const sp = o.vel ? o.vel.length() : 0;
       particles(t, dt, sp);
     }
+    // fights draw many bots at once, so their fixed pieces are merged (opts.bake; Gid, 3 Dec 2026: the raid lagged)
+    if (opts.bake) bake(THREE, group, parts, own);
     function dispose() { group.parent && group.parent.remove(group); keep.forEach(x => x.dispose && x.dispose()); }
     return { id, ...def, group, body, parts, glowMat: glow, face, hit, update, dispose, emote, fire, cheer, look: { arm: opts.arm || 'none', trail: TRAIL || 'none', emote: opts.emote || 'wave', victory: opts.victory || 'hop' } };
   }
@@ -1380,7 +1382,7 @@ window.BotKit = (() => {
     return out;
   }
   function actor(THREE, id, look = {}, o = {}) {
-    const V = THREE.Vector3, bot = create(THREE, id, { ...look, scale: o.scale || 1 });
+    const V = THREE.Vector3, bot = create(THREE, id, { ...look, scale: o.scale || 1, bake: o.bake !== false });
     const group = new THREE.Group(); group.add(bot.group);
     const hover = o.hover == null ? HOVER : o.hover;
     let t = Math.random() * 10, anim = 'idle', castAt = -9, prevZ = 0;
@@ -1419,6 +1421,53 @@ window.BotKit = (() => {
     function at(name, tt) { anim = name; t = tt; update(0); }
     const kbWorld = out => bot.body.localToWorld(out.set(0, 0, 1.15));
     return { group, bot, play, once, update, at, kbWorld, emote: k => bot.emote(k || look.emote, t), dispose: () => bot.dispose() };
+  }
+  // Merges the meshes that never move apart: children of the same group that share a material and that
+  // nothing animates on its own (anything in parts keeps its own mesh). A bot goes from about 30 draws
+  // to about 12, and looks and moves the same.
+  function bake(THREE, root, parts, own) {
+    const fixed = new Set();
+    const mark = (v, d = 0) => {
+      if (!v || d > 2) return;
+      if (v.isObject3D) fixed.add(v);
+      else if (Array.isArray(v)) v.forEach(x => mark(x, d + 1));
+      else if (typeof v === 'object' && !v.isMaterial && !v.isColor && !v.isTexture) Object.values(v).forEach(x => mark(x, d + 1));
+    };
+    Object.values(parts).forEach(v => mark(v));
+    const groups = []; root.traverse(o => { if (o.children.length > 1) groups.push(o); });
+    let saved = 0;
+    for (const g of groups) {
+      const by = new Map();
+      for (const c of g.children) {
+        if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || c.children.length || fixed.has(c) || !c.visible || Array.isArray(c.material) || c.morphTargetInfluences) continue;
+        const geo = c.geometry, a = geo.attributes;
+        if (!a.position || !a.normal || Object.keys(a).some(k => k !== 'position' && k !== 'normal' && k !== 'uv')) continue;
+        const k = c.material.uuid + '|' + c.renderOrder + '|' + (a.uv ? 1 : 0) + '|' + c.castShadow;
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push(c);
+      }
+      for (const list of by.values()) {
+        if (list.length < 2) continue;
+        const uv = !!list[0].geometry.attributes.uv;
+        const parts3 = list.map(m => { m.updateMatrix(); const ge = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); ge.applyMatrix4(m.matrix); return ge; });
+        let n = 0; parts3.forEach(ge => { n += ge.attributes.position.count; });
+        const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = uv ? new Float32Array(n * 2) : null;
+        let o = 0;
+        for (const ge of parts3) {
+          const c = ge.attributes.position.count;
+          P.set(ge.attributes.position.array, o * 3); N.set(ge.attributes.normal.array, o * 3);
+          if (U) U.set(ge.attributes.uv.array, o * 2);
+          o += c; ge.dispose();
+        }
+        const out = own(new THREE.BufferGeometry());
+        out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+        if (U) out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+        const m = new THREE.Mesh(out, list[0].material);
+        m.name = 'baked'; m.renderOrder = list[0].renderOrder; m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow;
+        g.add(m); list.forEach(x => g.remove(x)); saved += list.length - 1;
+      }
+    }
+    return saved;
   }
   function mergeGeos(THREE, list) {   // non-indexed position merge, enough for flat-coloured glow parts
     const pos = []; for (const g of list) { const gg = g.index ? g.toNonIndexed() : g; pos.push(...gg.attributes.position.array); }
