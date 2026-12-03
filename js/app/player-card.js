@@ -1,4 +1,4 @@
-// A small card for another player, opened from a name or a portrait, with a picture of their room: View profile,
+// A small card for another player, opened from a name or a portrait, with their operator in 3D and a picture of their room: View profile,
 // Add friend (or Message once you are friends), Challenge to duel, Invite to party, Mute, Block and Report. Built from MultiUI's portraits and
 // tags, the duel route (#/duel/vs/<id>) and Net.lobbies.invite, so any page can use it.
 //
@@ -42,18 +42,20 @@ window.PlayerCard = (() => {
     const link = MultiUI.link(p);
     box = UI.el(`<div class="panel hot pc" role="dialog" aria-label="${e(p.name)}">
       <div class="pc-top">
-        ${MultiUI.img(p, 128, 64, 'class="pc-img"')}
+        <div class="pc-st" data-st>${MultiUI.img(p, 128, 64, 'class="pc-img"')}</div>
         <div class="pc-id">
           <p class="pc-name"><b>${e(p.name)}</b>${MultiUI.tag(p)}</p>
           ${facts ? `<p class="dim">${e(facts)}</p>` : ''}
           ${tier ? `<p><span class="mu-tier ${tier.id}">${tier.name}</span> <span class="num dim">${p.rating} MMR</span></p>` : ''}
+          <div class="pc-main">
+            <a class="btn sm" href="${link}">View profile</a>
+            ${me ? '' : `<a class="btn out sm" href="#/duel/vs/${encodeURIComponent(p.id)}">Challenge to duel</a>`}
+          </div>
         </div>
         <button class="icon-btn pc-x" type="button" data-x aria-label="Close">x</button>
       </div>
       <div class="pc-acts">
-        <a class="btn sm" href="${link}">View profile</a>
         ${me ? '' : `<button class="btn out sm" type="button" data-friend disabled>Add friend</button>
-        <a class="btn out sm" href="#/duel/vs/${encodeURIComponent(p.id)}">Challenge to duel</a>
         <button class="btn out sm" type="button" data-invite>Invite to party</button>
         <button class="btn out sm" type="button" data-mute aria-pressed="${muted}">${muted ? 'Unmute' : 'Mute'}</button>
         <button class="btn out sm" type="button" data-block>Block</button>
@@ -81,6 +83,12 @@ window.PlayerCard = (() => {
       offs.push(() => v.dispose());
       place();
     }).catch(() => {});
+    // their operator, idling beside the name and the Challenge button; a still frame on Low graphics
+    const stHost = card.querySelector('[data-st]');
+    MultiUI.needs([p])
+      .then(() => box === card && OpStage.mount(stHost, { ops: [{ preset: MultiUI.preset(p), anim: 'idle', rot: 0.2 }], frame: 'full', headroom: 0.12, yaw: 0.12, still: !!(window.TypeOpts && TypeOpts.get('gfx') === 'low') }))
+      .then(st => { if (!st) return; if (box !== card) { st.dispose(); return; } stHost.classList.add('live'); offs.push(() => st.dispose()); })
+      .catch(err => console.warn(err));
     const msg = t => { if (box) box.querySelector('[data-msg]').textContent = t; };
     const q = s => box.querySelector(s);
     q('[data-x]').addEventListener('click', close);
@@ -154,7 +162,7 @@ window.PlayerCard = (() => {
     addEventListener('resize', place);
     addEventListener('wpm-route', close);
     offs.push(() => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', key, true); removeEventListener('resize', place); removeEventListener('wpm-route', close); });
-    (box.querySelector('.pc-acts .btn') || box).focus({ preventScroll: true });
+    (box.querySelector('.pc-main .btn') || box).focus({ preventScroll: true });
   }
 
   return { open, close, isOpen: () => !!box };
