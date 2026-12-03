@@ -525,3 +525,7 @@ html.sb-streamer.sb-clear .sb-stage:not(.nocam) .sb-arena canvas {
 .sb-result:not([hidden]) ~ .sb-defeat { display: none; }
 .sb-skip { position: absolute; z-index: 7; right: 3cqh; bottom: 11cqh; font: 500 calc(var(--k) * 2cqh)/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.7); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sb-cutin.on, .sb-cutin.on::after, .sb-defeat.on b, .sb-defeat.on span { animation: none; } .sb-cutin::after { transform: rotate(var(--ca, -24deg)); } }
+
+/* the specials cards own the arena while they're up: the damage ticker, damage a second and the name tags over
+   the bots (an Outbreak's operators, Art's allies) step back so nothing shows through the card row */
+.sb-arena:has(.spx.on) .sb-ticker, .sb-arena:has(.spx.on) .sb-dps, .sb-arena:has(.spx.on) .sb-labels, .sb-arena:has(.spx.on) .sb-allies { visibility: hidden; }

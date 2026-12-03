@@ -87,7 +87,7 @@ window.OutbreakData = (() => {
     dayOffMs: 23 * 3600000,         // days start at 23:00 UTC, 06:00 in Bangkok, when only lanes 0 to 2 run
     stepMs: 5000,                   // the simulation's step
     cap: 10,                        // operators in one fight; the 11th opens a second fight of the same outbreak
-    joinShare: 0.7,                 // each operator after the first adds 70% of a solo HP, times the share left
+    joinShare: 0.4,                 // each operator after the first adds 40% of a solo HP, times the share left (Gid, 3 Dec 2026: was 0.7)
     // simulated operators: one arrives every arriveMin minutes on average (busy to quiet hours, a medium outbreak a
     // little more often), stays stayMin minutes, and deals a solo HP in its target time times skill
     arriveMin: [3, 10], mediumK: 1.25,

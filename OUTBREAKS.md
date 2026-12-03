@@ -66,7 +66,7 @@ The world counts in solo HPs: a solo HP is what one operator clears alone in the
 | The Compiler | 365 ^1.39 | 7,300 | 14,850 |
 | Packet Leviathan | 551 ^1.87 | 11,020 | 28,640 |
 
-- **Joining**: the first operator fights 1 solo HP. Each one after adds 70% of a solo HP (`N.joinShare`), and what's left grows by 70% times the share left, so the bar holds still: at 40% left a joiner adds 0.7 to the max and 0.28 to what's left.
+- **Joining**: the first operator fights 1 solo HP. Each one after adds 40% of a solo HP (`N.joinShare`, Gid 3 Dec 2026, was 70%), and what's left grows by 40% times the share left, so the bar holds still: at 40% left a joiner adds 0.4 to the max and 0.16 to what's left.
 - **Your fight**: max = the world's solo HPs (plus your 0.7 if someone is in) times your solo HP; it starts at the share left, in the phase that share is in.
 - **Everything that is a share of HP** in the engines (Boss Rush: a block's 4%, the weak point's 5%, a move's 8% or 12%, gifts and speakers, spell scaling and caps; Superboss: a cut head, a counter, the finish heal) is a share of `ref`, the HP of a usual fight for the same player at the starting pace, never of the outbreak's big max.
 - A Boss Rush outbreak enrages at 2.2 times its target time (26 min); a Superboss outbreak at 1.5 times (30 min) instead of the stream's 4.5 minutes.
@@ -120,7 +120,7 @@ On by default; the Pace setting on `#/outbreaks` turns it to Fixed. The fight st
 | Packet Leviathan | 60 | 19:44 | 18:55 | 10:00 |
 | Packet Leviathan | 100 | 21:36 | 18:24 | 9:12 |
 
-Four who start together are only about 10% faster: each joiner adds 70% of a solo HP and the simulated operators deal 0.8 of one each. Joining a fight already under way is about twice as fast. Lowering `N.joinShare` to 0.5 would make a group of four that starts together about 25% faster.
+Four who start together finish about a third faster than one alone (a small outbreak in about 8 min instead of 12, a medium one in about 13 instead of 20): each joiner adds 40% of a solo HP and the simulated operators deal 0.8 of one each. Joining a fight already halfway down takes about 4 min (small) or 7 min (medium).
 
 ## The server
 

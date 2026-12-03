@@ -531,7 +531,7 @@ window.WorldMap = (() => {
     }
     function obBuild() {
       obEl.innerHTML = obRows.map(r => `<button type="button" class="hm-ob" data-gid="${e(r.gid)}"><span class="hm-ob-dot" aria-hidden="true"></span>
-        <span class="hm-ob-tag" aria-hidden="true"><b>${e(r.name)}${r.copy ? ' (2)' : ''}</b><small></small><i class="hm-ob-bar"><i></i></i></span></button>`).join('');
+        <span class="hm-ob-tag" aria-hidden="true"><b>${e(r.name)}${r.copy ? ' (2)' : ''}</b><small></small><i class="hm-ob-bar"><i></i></i></span><i class="hm-ob-lead" aria-hidden="true"></i></button>`).join('');
     }
     // a copy (the second fight of a full outbreak) sits a little to the side of the first
     const obPos = r => { const p = P(r.place.lon, r.place.lat); return r.copy ? [p[0] + 12, p[1] + 9] : p; };
@@ -566,13 +566,28 @@ window.WorldMap = (() => {
         el2.classList.toggle('notag', small);
         if (small) continue;
         let got = false;
-        el2.classList.remove('notag');
+        const lead = el2.querySelector('.hm-ob-lead');
+        el2.classList.remove('notag', 'to-far'); tag.style.left = tag.style.top = ''; if (lead) lead.style.cssText = '';
+        const fits = t2 => !(t2.l < 2 || t2.r > W - 2 || t2.t < 2 || t2.b > H - 2) && !taken.some(o => o.el2 !== el2 && meet(o, t2));
         for (const cls of ['to-r', 'to-l', 'to-rd', 'to-ld', 'to-ru', 'to-lu']) {
           el2.classList.remove('to-r', 'to-l', 'to-rd', 'to-ld', 'to-ru', 'to-lu'); el2.classList.add(cls);
           const t2 = R(tag);
-          if (t2.l < 2 || t2.r > W - 2 || t2.t < 2 || t2.b > H - 2) continue;
-          if (taken.some(o => o.el2 !== el2 && meet(o, t2))) continue;
+          if (!fits(t2)) continue;
           taken.push(t2); got = true; break;
+        }
+        // crowded (Southeast Asia, Europe): the tag moves out on a short line from its dot, so every dot keeps its name
+        if (!got) {
+          el2.classList.remove('to-r', 'to-l', 'to-rd', 'to-ld', 'to-ru', 'to-lu'); el2.classList.add('to-far');
+          const tw = tag.offsetWidth, th = tag.offsetHeight;
+          search: for (const rad of [46, 70, 96, 124]) for (let k = 0; k < 12; k++) {
+            const a = k * Math.PI / 6 + (rad % 2 ? Math.PI / 12 : 0), dx = Math.cos(a) * rad, dy = Math.sin(a) * rad;
+            tag.style.left = (dx >= 0 ? dx : dx - tw) + 'px'; tag.style.top = (dy - th / 2) + 'px';
+            const t2 = R(tag);
+            if (!fits(t2)) continue;
+            taken.push(t2); got = true;
+            if (lead) { const len = Math.max(0, Math.hypot(dx, dy) - 6); lead.style.cssText = `width:${len}px;transform:rotate(${Math.atan2(dy, dx)}rad)`; }
+            break search;
+          }
         }
         el2.classList.toggle('notag', !got);
       }

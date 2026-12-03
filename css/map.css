@@ -311,5 +311,10 @@
 .page-home .hm-ob.to-ru .hm-ob-tag { left: 8px; bottom: 9px; }
 .page-home .hm-ob.to-lu .hm-ob-tag { right: 8px; bottom: 9px; border-left: 0; border-right: 2px solid var(--red); text-align: right; }
 .page-home .hm-ob.notag .hm-ob-tag { display: none; }
+/* a tag pushed out of a crowd hangs on a thin line from its dot (worldmap.js obPlace) */
+.page-home .hm-ob.to-far .hm-ob-tag { right: auto; bottom: auto; }
+.page-home .hm-ob-lead { display: none; position: absolute; left: 0; top: 0; height: 1px; background: rgba(255,77,94,.55); transform-origin: 0 50%; pointer-events: none; }
+.page-home .hm-ob.to-far:not(.notag) .hm-ob-lead { display: block; }
+.page-home .hm-ob.notag .hm-ob-lead { display: none; }
 .page-home .hm-card.ob { box-shadow: 0 0 0 1px rgba(255,77,94,.6), 0 8px 30px rgba(0,0,0,.5); }
 .page-home .hm-card.ob > b { color: #ff8f99; }

@@ -17,7 +17,7 @@ window.OutbreakFight = (() => {
     const X = D(), b = X.boss(o.boss), size = X.SIZES[b.size];
     const wpm = o.wpm || 60;
     const solo = X.soloHp(b, wpm);
-    // the world counts in solo HPs; your fight shows them in yours. Joining a fight someone is in adds 70% of a solo HP
+    // the world counts in solo HPs; your fight shows them in yours. Joining a fight someone is in adds 40% of a solo HP
     // times the share left, so the bar holds still and you take on what's left of your part
     const units = o.units != null ? o.units : 1, frac = o.frac != null ? o.frac : 1;
     const addU = o.first ? 0 : X.N.joinShare;
