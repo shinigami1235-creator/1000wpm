@@ -44,6 +44,7 @@ with sync_playwright() as pw:
     else: page.evaluate('_ob.bot(0); _ob.hold(true)')
     time.sleep(1)
     for tid in a.ids.split(','):
+        if os.path.exists(os.path.join(a.out, f'teamup_{tid}.mp4')): done.append(os.path.join(a.out, f'teamup_{tid}.mp4')); print('have', tid, flush=True); continue   # a rerun picks up where it stopped
         L = page.evaluate(f"Cine.list().find(x => x.id === 'team:{tid}').len") / 1000
         fdir = f'/tmp/turec-{tid}'; shutil.rmtree(fdir, ignore_errors=True); os.makedirs(fdir)
         page.evaluate(f"""(() => {{ const sc = {SC}, m = ({MATES})[0]; Cine.manual = true;
