@@ -719,12 +719,18 @@
       txOn = true; if (!holdAt) holdAt = performance.now();
       const el = q('arena').querySelector('.sb-arena'); if (el) el.classList.add('fin-on', 'tx-on');
       clearTimeout(txT);
-      txT = setTimeout(() => {
+      // the fight waits for the scene's own clock, not only the wall clock: on a slow machine the cutscene runs behind
+      // real time, and the fight must not start attacking while he's still transforming (capped at 3x its length)
+      const t0 = performance.now();
+      const done = () => {
+        const info = m.info && m.info();
+        if (info && info.tx && performance.now() - t0 < len * 3000) { txT = setTimeout(done, 150); return; }
         txOn = false;
         if (el) el.classList.remove('fin-on', 'tx-on');
         if (holdAt && !selHeld && !(GameGuard.paused && GameGuard.paused())) { held += performance.now() - holdAt; holdAt = 0; }
         arena.banner(`Phase ${d.n}`, B.phases[d.n - 1], 'phase', 2600);
-      }, len * 1000);
+      };
+      txT = setTimeout(done, len * 1000);
     }
     const offs = [];
 
