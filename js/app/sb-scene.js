@@ -1249,7 +1249,7 @@ window.SuperScene = (() => {
         THREE, scene, camera, renderer, composer, ShaderPass, host, canvas: renderer.domElement, fx, reduce: motionOff, expand: false, mode: 'sb',
         quality: () => (aq ? aq.state().scale : 1),
         begin: h => { cine = h; }, end: () => { cine = null; },
-        boss: { group: g || null, height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
+        boss: { group: g || null, parts: model && model.cineParts ? model.cineParts() : [], height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
         caster: { group: art ? art.group : null, bot: art, pos: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), place: () => {} },
         allies: [],
         audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,

@@ -89,7 +89,7 @@ window.CamDirector = (() => {
     const sideOf = (p, a, b) => Math.sign((b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)) || 1;
 
     function solve(name, t, c, out) {
-      const whole = def(name), pa = name === cur.name ? partAt(whole, t - cur.at) : partAt(whole, 0), s = pa.part;
+      const whole = def(name), pa = name === cur.name ? partAt(whole, whole.clock ? whole.clock() : t - cur.at) : partAt(whole, 0), s = pa.part;
       s.free = s.free ?? whole.free; s.anySide = s.anySide ?? whole.anySide;
       out.fov = s.fov ?? whole.fov ?? (shots.game && def('game').fov) ?? camera.fov;
       s.pose({ ...c, x: cur.x, t, u: name === 'game' ? 0 : pa.u }, out);
@@ -189,11 +189,13 @@ window.CamDirector = (() => {
       }
       if (cur.name !== 'game') {
         const d = def(cur.name);
-        if (t - cur.at >= cur.len) back(t, c, 'shot over');
+        // a shot may run on its own clock (d.clock(): a boss cutscene's time, which can fall behind the camera's on a slow machine)
+        const age = d.clock ? d.clock() : t - cur.at;
+        if (age >= cur.len) back(t, c, 'shot over');
         else if (!d.free && !d.duringThreat && (c.threatAt ?? Infinity) - t < LOCK_BEFORE) back(t, c, 'an attack at you is coming');
         else if (d.parts) {
           // the next part of a sequence: a hard cut or a glide, as the part says
-          const pa = partAt(d, t - cur.at);
+          const pa = partAt(d, age);
           if (pa.idx !== cur.idx) {
             cur.idx = pa.idx; solve(cur.name, t, c, pose);
             if (pa.part.cut) snap(pose);
@@ -202,7 +204,7 @@ window.CamDirector = (() => {
           }
         }
       }
-      const s = cur.name === 'game' ? def('game') : partAt(def(cur.name), t - cur.at).part;
+      const s = cur.name === 'game' ? def('game') : (dd => partAt(dd, dd.clock ? dd.clock() : t - cur.at))(def(cur.name)).part;
       solve(cur.name, t, c, pose);
       const w = s.omega ?? def(cur.name).omega ?? (cur.name === 'game' ? 6 : 4);
       // the springs step at most 1/60 s at a time: in one step of 1/20 s (a slow device) the look spring

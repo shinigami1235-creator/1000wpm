@@ -1200,7 +1200,7 @@ window.SuperFight = (() => {
             return startClash(at);
           }
           if (at < knocked || F.stunned()) return;
-          // test hook for clips: window.__sbForce = 'volley', 'rain' or 'clash' starts that special as soon as it can
+          // test hook for clips: window.__sbForce = 'volley', 'rain', 'clash' or 'charge' starts that special as soon as it can
           // ('crown' too, in phase 3)
           if (typeof window !== 'undefined' && window.__sbForce && !attackLive()) {
             const k = window.__sbForce; window.__sbForce = null;
@@ -1208,6 +1208,7 @@ window.SuperFight = (() => {
             if (k === 'volley') return startVolley(at, false);
             if (k === 'rain') return startVolley(at, true);
             if (k === 'clash') return startClash(at);
+            if (k === 'charge') return startCharge(at);   // the charge into whichever special comes next
           }
           if (at >= nextSpecial && !attackLive()) return startCharge(at);
           if (at >= nextAtk && !F.targets.some(x => x.kind === 'block')) attack(at);

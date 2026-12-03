@@ -10,7 +10,9 @@
 // panels at Art's bot), the charge before a special (Skill_01, the core blazing), the panel volley (panels or wheel segments
 // one by one), blade rain and the portal blades (blades through circles; dodged ones stick in the floor), and the Clash: he
 // leaps in with an overhead slash, Art's bot meets it with its own blade, and the contact point moves with the push.
-// The poses come from the clips by time (pose(name, t)), so a held wind-up holds exactly; two clips cross-fade over 0.25 s.
+// The poses come from the clips by time (pose(name, t)), so a held wind-up holds exactly; a new move fades in from the
+// pose he's really in. Between attacks he works the floor (footwork), every hit rocks him (recoil), and the court's props
+// go over and get thrown (the court).
 window.SuperModels = window.SuperModels || {};
 SuperModels.sovereign = function (THREE, K, ctx) {
   const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -42,11 +44,118 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         gl_FragColor = vec4(uC * (l + ticks * 0.6 + spokes) * uK * step(r, 1.0), 1.0); }` }));
   const sigil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sigilM);
   K.own(sigil.geometry); sigil.rotation.x = -Math.PI / 2; sigil.scale.setScalar(18); sigil.position.set(HOME.x, 0.04, HOME.z); props.add(sigil);
+  let gates = null;
   const gateM = K.armor({ color: '#10161b', seam: '#3dfcff', seamK: 0.9, rim: '#3dfcff', rimK: 0.4, metal: 0.8, rough: 0.4, scale: 1.2, density: 0.45 });
   {
     const parts = [];
     for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.2, r = 30, h = 10 + (i % 3) * 4; parts.push([K.geo.cbox(3.2, h, 0.6, 0.15), [Math.sin(a) * r, h / 2, HOME.z - Math.cos(a) * r * 0.75], [0, -a, 0]]); }
-    props.add(new THREE.Mesh(K.geo.merge(parts), gateM));
+    gates = new THREE.Mesh(K.geo.merge(parts), gateM); props.add(gates);
+  }
+
+
+  // ---------- the court (Gid, 3 Dec 2026: "We have some new props, how about making use of those like throwing or
+  // knocking them down as well. Or can you imagine a better stage?") ----------
+  // His throne floor: broken pillars arc behind him, two black monoliths stand at his back, ruined spires on the skyline,
+  // racks of server cover between him and Art, and slabs of ripped-up floor lying about. The shock wave of his cuts tips
+  // the cover over, a won Clash's crescent carries on through him into a pillar and brings it down, and when he charges a
+  // special the nearest slabs lift off the floor round him and he hurls them at Art's bot as the special starts (looks
+  // only; the special's own damage is the rules'). Free-plan Meshy props (LICENSES.md), slimmed with gltfpack; until
+  // they load the old wall of gates stands in
+  const court = { on: false, mats: [], cover: [], pillars: [], slabs: [], held: [] };
+  const COVER_AT = [[-9, 2.5, 0.4], [9.5, 1.5, -0.6], [-14, -8, 1.2], [14.5, -9, 2.2]];
+  const SLAB_AT = [[-13, -2, 0.7], [12.5, -4, 2.6], [-6, -15, 1.9], [7, -16, 0.2]];
+  const PIL_A = [-1.2, -0.72, -0.28, 0.28, 0.72, 1.2];
+  const courtLoad = Promise.resolve().then(() => loaded).then(() => Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]))
+    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => { const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); return Promise.all(['pillar', 'monolith', 'spire', 'cover', 'chunk'].map(n => L.loadAsync(`assets/bosses/court/${n}.glb`))); })
+    .then(gs => courtSetup(...gs.map(g => g.scene)))
+    .catch(e => console.warn('Sovereign Protocol: the court did not load', e));
+  function propOf(src, h, x, z, yaw, seamK, lie = 0) {
+    const m = src.clone(true), b = new THREE.Box3().setFromObject(m), sz = b.getSize(new V()), c = b.getCenter(new V());
+    const k = h / sz.y, mat = K.armor({ color: '#0c1116', seam: looksHex(), seamK, rim: looksHex(), rimK: 0.22, metal: 0.82, rough: 0.42, scale: k / 3.2, density: 0.32 });   // seam cells about 3 units across
+    court.mats.push({ mat, k: seamK });
+    m.traverse(o => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
+    const inner = new THREE.Group(); inner.add(m); m.scale.setScalar(k); m.position.set(-c.x * k, -b.min.y * k, -c.z * k);
+    const g = new THREE.Group(); g.add(inner); g.position.set(x, 0, z); inner.rotation.y = yaw; props.add(g);
+    if (lie) inner.rotation.z = lie;
+    return { g, inner, h, r: Math.max(sz.x, sz.z) * k * 0.5, x, z, fall: null, home: [x, z, yaw] };
+  }
+  function courtSetup(pil, mono, spire, cover, chunk) {
+    if (gates) gates.visible = false;
+    PIL_A.forEach((a, i) => court.pillars.push(propOf(pil, 15 + (i % 3) * 2.5, Math.sin(a) * 27, HOME.z - Math.cos(a) * 21, a * 2 + i, 0.8)));
+    [-1, 1].forEach(sx => propOf(mono, 22, sx * 8.5, HOME.z - 26, sx * 0.3, 0.5));
+    [[-40, -52, 30], [43, -58, 36], [-62, -30, 26], [66, -26, 28]].forEach(([x, z, h], i) => propOf(spire, h, x, z, i * 1.7, 0.6));
+    COVER_AT.forEach(([x, z, y]) => court.cover.push(propOf(cover, 4.6, x, z, y, 1.0)));
+    SLAB_AT.forEach(([x, z, y]) => { const o = propOf(chunk, 2.4, x, z, y, 1.0); o.inner.rotation.x = 0.06; court.slabs.push(o); });
+    court.on = true;
+  }
+  function courtLook() { for (const { mat, k } of court.mats) { mat.userData.u.uSeam.value.set(looksHex()).multiplyScalar(k * 1.4); mat.userData.u.uRim.value.set(looksHex()).multiplyScalar(0.3); } }
+  // a prop tips over the edge of its base, away from the push, and lands on its side
+  function topple(o, dir, t, at = 0) {
+    if (o.fall) return;
+    const d = dir.clone().setY(0).normalize();
+    o.fall = { t0: t + at, d, axis: new V().crossVectors(new V(0, 1, 0), d), th: 0, av: 0.6 + Math.random() * 0.5, slide: o.h > 8 ? 0 : 5 + Math.random() * 3, landed: 0, base: o.g.position.clone() };
+    // pivot on the near edge of the base
+    o.g.position.addScaledVector(d, o.r * 0.8); o.inner.position.copy(d).multiplyScalar(-o.r * 0.8);
+  }
+  function courtFrame(t, dt) {
+    if (!court.on) return;
+    for (const o of [...court.cover, ...court.pillars]) {
+      const F = o.fall; if (!F || t < F.t0) continue;
+      const lim = Math.PI / 2 - (o.h > 8 ? 0.02 : 0.12);
+      if (F.landed < 2) {
+        F.av += (2.2 + 7 * Math.sin(F.th + 0.15)) * dt * (o.h > 8 ? 0.55 : 1); F.th += F.av * dt;
+        if (F.th >= lim) { F.th = lim; F.av = -F.av * 0.22; F.landed++;
+          if (F.landed === 1) { v1.copy(o.g.position).addScaledVector(F.d, o.h * 0.5); v1.y = 0.4; K.fx.burst(v1, o.h > 8 ? 40 : 18, '#5a6670', { speed: o.h > 8 ? 9 : 6, up: 3, g: 8, life: 0.7, size: 0.35, floor: 0.1 }); K.fx.shock(v1.setY(0.12), C(looksHex()), 0.4, o.h > 8 ? 12 : 6, 0.5); ctx.juice.shake(o.h > 8 ? 0.45 : 0.15); sfx('svHit', o.h > 8 ? 0.9 : 0.45); }
+          if (Math.abs(F.av) < 0.15) F.landed = 2; }
+      }
+      if (F.slide > 0.05) { o.g.position.addScaledVector(F.d, F.slide * dt); F.slide = Math.max(0, F.slide - dt * 9); }
+      o.g.quaternion.setFromAxisAngle(F.axis, F.th);
+    }
+    // the slabs he lifts in a charge and throws when the special starts
+    for (const sl of court.slabs) {
+      const J = sl.lift; if (!J) continue;
+      if (J.mode === 'up') {
+        const u = ease((t - J.t0) / 1.1);
+        v1.set(stand.x + Math.sin(J.a + t * 0.6) * J.r, H * (0.32 + 0.18 * J.k) * u + Math.sin(t * 1.7 + J.a) * 0.35, stand.z + Math.cos(J.a + t * 0.6) * J.r * 0.7);
+        sl.g.position.lerpVectors(J.from, v1, u); sl.inner.rotation.x = J.rx + (t - J.t0) * 0.5; sl.inner.rotation.z = (t - J.t0) * 0.35 * (J.k ? 1 : -1);
+        if (Math.random() < dt * 6) K.fx.suck(sl.g.position, 3, 1.2, looksHex(), 0.4, 0.16);
+      } else if (J.mode === 'throw') {
+        const u = clamp((t - J.t0) / J.len, 0, 1);
+        sl.g.position.lerpVectors(J.from, J.to, u); sl.g.position.y += Math.sin(Math.PI * u) * 4; sl.inner.rotation.x += dt * 7;
+        if (u >= 1) { K.fx.burst(J.to, 46, '#6b7882', { speed: 11, up: 4, g: 9, life: 0.7, size: 0.38, floor: 0.1 }); K.fx.burst(J.to, 22, looksHex(), { speed: 9, g: 7, life: 0.5, size: 0.28 }); K.fx.shock(v1.copy(J.to).setY(0.12), C(looksHex()), 0.4, 7, 0.45); ctx.juice.shake(0.35); sfx('svClang', 0.8); sl.g.visible = false; sl.lift = null; sl.gone = true; }
+      } else if (J.mode === 'drop') {
+        const u = clamp((t - J.t0) / 0.5, 0, 1); sl.g.position.y = J.from.y * (1 - u * u);
+        if (u >= 1) { sl.lift = null; K.fx.burst(v1.copy(sl.g.position).setY(0.3), 16, '#5a6670', { speed: 5, up: 2, g: 8, life: 0.5, size: 0.3, floor: 0.1 }); }
+      }
+    }
+  }
+  function slabsLift(t) {
+    if (!court.on) return;
+    const near = court.slabs.filter(o => !o.gone && !o.lift).map(o => ({ o, d: Math.hypot(o.g.position.x - stand.x, o.g.position.z - stand.z) })).filter(x => x.d < 26).sort((a, b) => a.d - b.d).slice(0, 2);
+    near.forEach(({ o }, k) => { o.lift = { mode: 'up', t0: t + k * 0.25, from: o.g.position.clone(), a: k ? 2.2 : -2.2, r: 7.5, k, rx: o.inner.rotation.x }; sfx('svCharge', 0.4); });
+  }
+  function slabsThrow(t, drop) {
+    court.slabs.forEach((o, i) => {
+      if (!o.lift || o.lift.mode !== 'up') return;
+      if (drop) { o.lift = { mode: 'drop', t0: t, from: o.g.position.clone() }; return; }
+      ctx.bot.at(v1); v2.set(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(3.5, 5.5));   // it lands beside the bot, not on it
+      o.lift = { mode: 'throw', t0: t + i * 0.18, len: 0.55, from: o.g.position.clone(), to: v1.clone().add(v2).setY(0.6) }; sfx('svSwing', 0.8);
+    });
+  }
+  function courtReset(all) {
+    for (const o of [...court.cover, ...(all ? court.pillars : [])]) { if (!o.fall) continue; o.fall = null; o.g.position.set(o.home[0], 0, o.home[1]); o.inner.position.set(0, 0, 0); o.g.quaternion.identity(); }
+    SLAB_AT.forEach(([x, z, y], i) => { const o = court.slabs[i]; if (!o) return; o.lift = null; o.gone = false; o.g.visible = true; o.g.position.set(x, 0, z); o.inner.rotation.set(0.06, y, 0); });
+  }
+  // his cuts' shock wave: cover near the line from him to the bot (or in reach of the blade) goes over, the near ones first
+  function courtWave(t, sweep) {
+    if (!court.on) return;
+    ctx.bot.at(v1); v1.y = 0; v2.copy(stand); const L = v3.subVectors(v1, v2), len = L.length() || 1; L.multiplyScalar(1 / len);
+    for (const o of court.cover) {
+      if (o.fall) continue;
+      v4.set(o.g.position.x - v2.x, 0, o.g.position.z - v2.z); const along = v4.dot(L), off = Math.abs(v4.x * L.z - v4.z * L.x), dist = v4.length();
+      const hitLine = along > 2 && along < len + 4 && off < 7, hitReach = sweep && dist < H * 0.95;
+      if (hitLine || hitReach) topple(o, v4.normalize().add(hitLine ? L : v4).normalize(), t, (hitLine ? along : dist) / 30 + 0.2);
+    }
   }
 
   // ---------- materials made once the model is in ----------
@@ -242,22 +351,34 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   }
 
   // ---------- poses from the clips ----------
-  // track: { name, f(t) -> clip time } now and the one before it, cross-faded over 0.25 s
-  let track = { name: 'Idle', f: t => (t * 0.9) % 4, t0: 0 }, prevTrack = null;
-  function set(name, f, t, fade = 0.25) { prevTrack = track; prevTrack.until = t + fade; track = { name, f, t0: t, fade }; }
+  // track: { name, f(t) -> clip time }. A new track fades in from the pose he was really in, not from the last clip:
+  // every frame keeps a copy of his blended pose, and set() starts the next move from that copy (Gid, 3 Dec 2026: "one
+  // action and then it's a jerky transition to the next"; fading from clip to clip dropped whatever was still fading out,
+  // so a move that came in during a fade jumped)
+  let track = { name: 'Idle', f: t => (t * 0.9) % 4, t0: 0 }, blendFrom = null;
+  let rigB = null, baseQ = null, baseP = null;
+  const qT = new Q(), pT = new V();
+  function set(name, f, t, fade = 0.3) {
+    if (rigB && baseQ && fade > 0) { blendFrom = { t0: t, until: t + fade, fade, q: baseQ.map(q => q.clone()), p: baseP.map(v => v.clone()) }; }
+    track = { name, f, t0: t, fade };
+  }
+  const blending = () => !!blendFrom && tNow < blendFrom.until;
   let dbgHold = null;   // tools: { n, ct } holds one clip at one time (model.dbgHold)
   function pose(t) {
     for (const n in acts) acts[n].setEffectiveWeight(0);
     if (dbgHold && acts[dbgHold.n]) { acts[dbgHold.n].time = dbgHold.ct; acts[dbgHold.n].setEffectiveWeight(1); mixer.update(0); return; }
-    const w = prevTrack && t < prevTrack.until ? ease((t - track.t0) / track.fade) : 1;
     const a = acts[track.name];
-    if (a) { a.time = clamp(track.f(t), 0, clips[track.name].duration - 1e-3); a.setEffectiveWeight(w); }
-    if (w < 1 && prevTrack && acts[prevTrack.name]) {
-      const b = acts[prevTrack.name];
-      if (b === a) a.setEffectiveWeight(1);
-      else { b.time = clamp(prevTrack.f(t), 0, clips[prevTrack.name].duration - 1e-3); b.setEffectiveWeight(1 - w); }
-    }
+    if (a) { a.time = clamp(track.f(t), 0, clips[track.name].duration - 1e-3); a.setEffectiveWeight(1); }
     mixer.update(0);
+    if (!rigB && skin) { rigB = skin.skeleton.bones; baseQ = rigB.map(b => b.quaternion.clone()); baseP = rigB.map(b => b.position.clone()); }
+    if (blendFrom) {
+      if (t >= blendFrom.until) blendFrom = null;
+      else {
+        const w = ease((t - blendFrom.t0) / blendFrom.fade);
+        rigB.forEach((b, i) => { qT.copy(b.quaternion); b.quaternion.slerpQuaternions(blendFrom.q[i], qT, w); pT.copy(b.position); b.position.lerpVectors(blendFrom.p[i], pT, w); });
+      }
+    }
+    if (rigB) rigB.forEach((b, i) => { baseQ[i].copy(b.quaternion); baseP[i].copy(b.position); });
   }
   // the Mixamo moves (Gid, 3 Dec 2026, from his Mixamo library: "wire the mixamo"): assets/bosses/sovereign-mixamo.json,
   // retargeted to his rig (tools/mixamo, the world-space retarget). MxIdle the great sword idle, MxCast the
@@ -266,6 +387,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // laid out on its arm angles), and so do the knockdown (Dead) and getting up (Arise). Until the file is in, the Meshy
   // clips stand in
   const mx = n => !!acts[n];
+  const moveOf = {};   // a footwork clip's own speed, world units a second in his frame (x his left, z forward)
+  const hipUnit = () => { const s3 = new V(); bones.Hips.parent.getWorldScale(s3); return s3.x; };
   function addClips(list) {
     if (!ready) return 0;
     const hipRef = clips.Idle.tracks.find(tr => /Hips\.position$/.test(tr.name)); let n = 0;
@@ -276,6 +399,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       // his hips at his own standing height (the first frame stands), and the travel scaled with them
       if (hp && hipRef) { const k = hipRef.values[1] / (hp.values[1] || 1); for (let i = 0; i < hp.values.length; i++) hp.values[i] *= k; }
       clips[c.name] = c; const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); acts[c.name] = a; n++;
+      if (j.move && hipRef) { const k = hp ? hipRef.values[1] / (j.tracks.find(tr => /Hips\.position$/.test(tr.name)).values[1] || 1) : 1; moveOf[c.name] = new V(j.move[0], 0, j.move[1]).multiplyScalar(k * hipUnit()); }
     }
     if (n && track.name === 'Idle') idle(tNow);
     return n;
@@ -313,6 +437,107 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   // then: back to idle after a delay
   let backAt = 0;
   const thenIdle = (t, after) => { backAt = t + after; };
+
+
+  // ---------- footwork, recoil and the get-up (Gid, 3 Dec 2026: "The boss is soooo boring. it just stands there most of
+  // the time. waits for an action. animates and then back to standing still and taking hits. There's no recoil. no
+  // movement. nothing dynamic") ----------
+  // Between attacks he works the floor: circles Art's bot one way or the other (the Mixamo great sword strafes), steps in,
+  // backs off, side-steps fast, and now and then thumps his chest. He plants his feet for an attack, lunges into his cuts,
+  // backs away as he casts, and walks sideways while he throws a volley. Every hit rocks his upper body back and gives
+  // ground (a spring on the spine, scaled by the hit), and a crit or a landed special throws a full hit reaction
+  const stand = HOME.clone(), svel = new V(), sigilAt = HOME.clone();
+  const foot = { next: 0, until: 0, lx: 0, lz: 0, k: 1, clip: null, d0: 0 };
+  const locoT = {};
+  let busyUntil = 0, tauntAt = 0, lunge = null, shove = 0;
+  const LOCO = ['MxWalkF', 'MxWalkB', 'MxStrafeL', 'MxStrafeR', 'MxDashL', 'MxDashR', 'MxRun'];
+  const isLoco = n => LOCO.includes(n);
+  const fwdA = new V(), leftA = new V(), dv = new V();
+  const neutral = t => !atk && !charge && !clash && !tx && !knock && !disarm && !dead && !finishing && !backAt && t >= busyUntil && (!volley || !volley.rain);
+  function footFrame(t, dt) {
+    if (!ready || !mx('MxStrafeL') || tx || dead) { svel.set(0, 0, 0); return; }   // a cutscene's shots are framed on where he stands
+    ctx.bot.at(v1); dv.set(v1.x - stand.x, 0, v1.z - stand.z);
+    const d = dv.length() || 1; fwdA.copy(dv).multiplyScalar(1 / d); leftA.set(fwdA.z, 0, -fwdA.x);
+    if (!foot.d0) foot.d0 = clamp(d, 14, 26);
+    const free = neutral(t);
+    // what to do next
+    if (free && t >= foot.next) {
+      const near = foot.d0 - 3, far = foot.d0 + 3, r = Math.random();
+      let lx = 0, lz = 0, len = rnd(1.1, 2.0), k = 1;
+      if (volley) { lx = foot.lx >= 0 ? -1 : 1; len = rnd(1.4, 2.2); k = 0.55; }
+      else if (d > far + 2) { lz = 1; len = rnd(1.0, 1.6); }
+      else if (d < near - 1) { lz = -1; len = rnd(1.0, 1.5); }
+      else if (r < 0.34) { lx = foot.lx > 0 ? -1 : 1; }
+      else if (r < 0.48) { lx = foot.lx > 0 ? 1 : -1; }
+      else if (r < 0.62 && d > near) { lz = 1; len = rnd(0.9, 1.4); lx = rnd(-0.4, 0.4); }
+      else if (r < 0.74 && d < far) { lz = -1; len = rnd(0.9, 1.3); }
+      else if (r < 0.84) { lx = Math.random() < 0.5 ? -1 : 1; len = 0.5; k = 2.0; }   // a quick side-step
+      else if (r < 0.9 && t - tauntAt > 14 && mx('MxThump')) { tauntAt = t; busyUntil = t + clips.MxThump.duration * 0.92; set('MxThump', tt => Math.min(clips.MxThump.duration - 0.02, tt - t), t, 0.35); foot.clip = null; sfx('svRoar', 0.5); lx = 0; lz = 0; len = clips.MxThump.duration; }
+      else len = rnd(0.7, 1.3);   // stands his ground in guard
+      foot.lx = lx; foot.lz = lz; foot.k = k; foot.until = t + len; foot.next = t + len + rnd(0.0, 0.35);
+    }
+    if (free && t >= foot.until) { foot.lx = 0; foot.lz = 0; }
+    // the speed he wants: his clips' own speeds, so his feet don't slide
+    const want3 = v2.set(0, 0, 0);
+    if (free || volley) {
+      const sx = foot.lx > 0 ? (foot.k > 1.5 ? moveOf.MxDashL : moveOf.MxStrafeL).x : foot.lx < 0 ? -(foot.k > 1.5 ? moveOf.MxDashR : moveOf.MxStrafeR).x : 0;
+      const sz = foot.lz > 0 ? moveOf.MxWalkF.z : foot.lz < 0 ? -moveOf.MxWalkB.z : 0;
+      const kk = foot.k > 1.5 ? 1 : foot.k;
+      want3.addScaledVector(leftA, foot.lx * sx * kk).addScaledVector(fwdA, foot.lz * sz * kk);
+    }
+    // a lunge into a cut, a step back from a cast, ground given to a hit
+    if (lunge) { const u = (t - lunge.t0) / lunge.len; if (u >= 1) lunge = null; else want3.addScaledVector(fwdA, lunge.dist / lunge.len * 1.5 * Math.sin(Math.PI * u)); }
+    if (shove > 0.01) { const g = Math.min(shove, dt * 9); want3.addScaledVector(fwdA, -g / Math.max(dt, 1e-3)); shove -= g; }
+    svel.lerp(want3, Math.min(1, dt * (free || volley || lunge ? 7 : 12)));
+    stand.addScaledVector(svel, dt);
+    // the floor he keeps to: in front of the gates, never on top of Art's bot
+    const minD = Math.max(9, foot.d0 * 0.55);
+    ctx.bot.at(v1); dv.set(stand.x - v1.x, 0, stand.z - v1.z); if (dv.length() < minD) stand.set(v1.x, 0, v1.z).addScaledVector(dv.normalize(), minD);
+    const bx = clamp(stand.x, -9, 9), bz = clamp(stand.z, -12, -1.5);
+    if (bx !== stand.x || bz !== stand.z) { stand.x = bx; stand.z = bz; if (free && t < foot.until) foot.until = t; }
+    stand.y = 0;
+    // the clip to match: strafe, walk or guard, played at the speed he's really going
+    if (free || volley) {
+      const lx = svel.dot(leftA), lz = svel.dot(fwdA), sp = Math.hypot(lx, lz);
+      let clip = null;
+      if (sp > moveOf.MxStrafeL.x * 0.18) {
+        if (Math.abs(lx) >= Math.abs(lz)) clip = lx > 0 ? (sp > moveOf.MxStrafeL.x * 1.45 ? 'MxDashL' : 'MxStrafeL') : (sp > -moveOf.MxStrafeR.x * 1.45 ? 'MxDashR' : 'MxStrafeR');
+        else clip = lz > 0 ? 'MxWalkF' : 'MxWalkB';
+      }
+      if (clip) {
+        const cs = Math.max(0.5, moveOf[clip].length());
+        locoT[clip] = (locoT[clip] || 0) + dt * clamp(sp / cs, 0.45, 1.5);
+        if (foot.clip !== clip) { foot.clip = clip; const dur = clips[clip].duration; set(clip, () => locoT[clip] % dur, t, 0.32); }
+      } else if (foot.clip && isLoco(track.name)) { foot.clip = null; idle(t); }
+    } else foot.clip = null;
+  }
+  // the recoil: a damped spring that bends his spine back (and twists it a little) on every hit, on top of any clip
+  const rec = { a: 0, v: 0, s: 0, sv: 0 };
+  const qA = new Q(), axW = new V(), pq = new Q();
+  function rotW(b, ax, ang) { if (!b || !ang) return; b.parent.getWorldQuaternion(pq); v4.copy(ax).applyQuaternion(pq.invert()); b.quaternion.premultiply(qA.setFromAxisAngle(v4, ang)); b.updateMatrixWorld(true); }
+  function recoilFrame(dt) {
+    if (!ready || !dt) return;
+    const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
+    for (let i = 0; i < n; i++) { rec.v += (-110 * rec.a - 13 * rec.v) * h; rec.a += rec.v * h; rec.sv += (-80 * rec.s - 11 * rec.sv) * h; rec.s += rec.sv * h; }
+    if (Math.abs(rec.a) < 1e-4 && Math.abs(rec.s) < 1e-4) return;
+    boss.updateMatrixWorld(true);
+    const y = boss.rotation.y; axW.set(-Math.cos(y), 0, Math.sin(y));   // his right
+    const k = clash || dead || tx ? 0 : atk || charge ? 0.45 : 1;
+    rotW(bones.Spine, axW, rec.a * 0.3 * k); rotW(bones.Spine1, axW, rec.a * 0.3 * k); rotW(bones.Spine2, axW, rec.a * 0.25 * k); rotW(bones.Neck, axW, rec.a * 0.35 * k);
+    axW.set(0, 1, 0); rotW(bones.Spine1, axW, rec.s * 0.5 * k); rotW(bones.Spine2, axW, rec.s * 0.4 * k);
+  }
+  function hitRecoil(d) {
+    const big = d.crit || d.src === 'spell' || d.src === 'clash';
+    const imp = big ? 3.4 : 1.1 + Math.random() * 0.5;
+    rec.v += imp; rec.sv += (Math.random() < 0.5 ? -1 : 1) * imp * 0.55;
+    if (!clash && !tx && !dead && !knock) shove = Math.min(H * 0.25, shove + (big ? H * 0.06 : H * 0.012));
+    U.uHit.value = Math.max(U.uHit.value, big ? 1 : 0.5);
+  }
+  // the get-up after he's knocked flat (Gid: "the rising up from a fall feels sudden"): he used to cut from lying on his
+  // back to standing in half a second, then sink to a knee. Now he lies there, rolls up onto a knee, stays on it a beat,
+  // then stands (the Meshy Arise from its first frame, which is the pose he lands in)
+  const RISE = 3.0;
+  const riseCT = e => (e < 1.35 ? 0.75 * ease(e / 1.35) : e < 1.8 ? 0.75 + 0.03 * k01(e, 1.35, 1.8) : 0.78 + (1.82 - 0.78) * ease((e - 1.8) / (RISE - 1.8)));
 
   // ---------- the sword in the hand ----------
   const HAND_GRIP = { Skill_01: { p: [-0.0123, 0.1017, -0.0322], q: [0.016, 0.1266, 0.3953, 0.9097] } };
@@ -392,7 +617,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       sw.updateMatrixWorld(true); return;
     }
     const hg = HAND_GRIP[track.name];
-    if (hg && (!prevTrack || tNow >= prevTrack.until)) {
+    if (hg && !blending()) {
       hand.updateMatrixWorld(true);
       mtx.compose(v1.set(...hg.p), q1.set(...hg.q), v2.set(1, 1, 1));
       mtx.premultiply(hand.matrixWorld).decompose(sw.position, sw.quaternion, v3);
@@ -413,6 +638,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     coreM.color.copy(p === 3 ? GOLD : p === 2 ? RED_W : CYAN_W); coreLight.color.copy(p === 3 ? GOLD : p === 2 ? RED : CYAN);
     sigilM.uniforms.uC.value.copy(p === 3 ? GOLD : p === 2 ? RED : CYAN);
     if (swordScene) swordScene.traverse(o => { if (o.isMesh) o.material = looksOf(p); });
+    courtLook();
     p3.on = p >= 3;
     panels.forEach(o => { o.m.visible = !p3.on; });
     p3.cape.visible = p3.wheel.visible = p3.on;
@@ -505,7 +731,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   let charge = null, volley = null, clash = null, knockUntil = 0, knock = null, roarT = -9, flinchAt = -9;
   const artAim = out => ctx.artAim(out);
   function startAtk(kind, ms, t, d) {
-    atk = { kind, t0: t, ms: ms / 1000, t1: 0, how: null };
+    atk = { kind, t0: t, ms: ms / 1000, t1: 0, how: null }; foot.clip = null; foot.lx = foot.lz = 0;
+    if (kind === 'panels') lunge = { t0: t, len: 0.6, dist: -H * 0.12 };   // he backs off as the panels lift
     // the slash: the Meshy overhead, or (2 in 5) the sword-and-shield cut with the panels locked on his arm as a shield
     if (kind === 'slash' && mx('MxShSlash') && (Math.random() < 0.4 || (typeof window !== 'undefined' && window.__svShield))) {   // window.__svShield: always, for stills
       atk.sh = true; shieldUp(t, atk.ms + 1.6);
@@ -543,6 +770,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     }
     // the cut lands: on the barrier (blocked) or on the bot
     if (atk.kind === 'slash' || atk.kind === 'sweep') {
+      lunge = { t0: t, len: 0.34, dist: H * (atk.kind === 'slash' ? 0.22 : 0.15) };   // he drives into the cut
+      courtWave(t + 0.2, atk.kind === 'sweep');
       const at = t + (atk.kind === 'slash' ? 0.26 : 0.3);
       later(at, () => {
         if (blocked) { ctx.shieldAt(v1); K.fx.burst(v1, 36, '#ffffff', { speed: 12, g: 6, life: 0.4, size: 0.26 }); K.fx.burst(v1, 24, looksHex(), { speed: 9, g: 5, life: 0.5, size: 0.3 }); K.fx.shock(v1, C(looksHex()), 0.4, 3, 0.35, { flat: false, face: ctx.camPos, w: 0.18 }); sfx('svClang', 1.0); }
@@ -803,7 +1032,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   function startVolley(t, d, rain) {
     volley = { t0: t, n: d.n, every: d.every / 1000, i: 0, rain };
     queue = [];
-    set(rain ? 'Skill_01' : 'Alert', rain ? (tt => 0.3 + 0.1 * Math.sin((tt - t) * 2)) : (tt => ((tt - t) * 0.8) % 4), t);
+    if (rain || !mx('MxStrafeL')) set(rain ? 'Skill_01' : 'Alert', rain ? (tt => 0.3 + 0.1 * Math.sin((tt - t) * 2)) : (tt => ((tt - t) * 0.8) % 4), t);
+    else { foot.next = t; foot.clip = null; }   // he walks sideways while he throws (footFrame)
     ctx.bot.orbit({ dir: Math.random() < 0.5 ? -1 : 1, secs: 0.7 + d.n * d.every / 1000, radius: 14, arc: Math.PI * 0.55, fire: false });
   }
   function volleyFrame(t) {
@@ -1390,11 +1620,13 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     if (won) {
       if (swarm) swarm.mode = 'won';
       want('svClashCut');
+      // the crescent carries on through him into the pillar at his back, which comes down
+      if (court.on) { const pl = court.pillars.filter(o => !o.fall).sort((x, y) => Math.abs(x.g.position.x - group.position.x) - Math.abs(y.g.position.x - group.position.x))[0]; if (pl) topple(pl, v4.set(pl.g.position.x - group.position.x, 0, pl.g.position.z - group.position.z), t, BRK + 0.7); }
       // (Gid: the fall and the get-up were too snappy) thrown back over a second, down to one knee over another, up over 1.6 s
       // the clip's rise at about its own speed, its fall slowed to half (it dropped him 14 units in 0.16 s), then the landing
       const behit = x => (x <= 0 ? 0.1 : x < 0.5 ? 0.1 + 0.35 * easeOut(x / 0.5) : x < 1.1 ? 0.45 + 0.27 * ease((x - 0.5) / 0.6) : 0.72 + 0.63 * ease((x - 1.1) / 0.9));
       set('BeHit_FlyUp', tt => behit(tt - t - BRK - 0.32), t + BRK + 0.3, 0.25);
-      later(t + BRK + 1.7, () => { knock = { t0: tNow }; set('Dead', tt => 0.95 + 0.75 * ease((tt - tNow) / 1.4), tNow, 0.5); });
+      later(t + BRK + 1.7, () => { knock = { t0: tNow }; });   // flat on his back where he lands; the get-up runs in update
       ctx.juice.shake(0.3);
     } else {
       // his blade carries on down through the bots' blade, which bursts apart
@@ -1443,13 +1675,16 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         gl_FragColor = vec4(vec3(1.0, 0.72, 0.3) * (l + runes * 0.8 + star * 0.55) * uK * step(r, 1.0), 1.0); }` }));
   const txCircGeo = K.own(new THREE.PlaneGeometry(H * 1.25, H * 1.25));
   const txCircles = [0.06, 0.48, 0.92].map(h => { const m = new THREE.Mesh(txCircGeo, txCircM()); m.rotation.x = -Math.PI / 2; m.position.set(HOME.x, h * H, HOME.z); m.frustumCulled = false; m.renderOrder = 20; m.visible = false; props.add(m); return m; });
-  const txColM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+  // the column of light is thin rising lines with a faint wash between them, so he stays in view inside it (Gid, 3 Dec
+  // 2026: the solid column hid him for a second and a half, "back to not good at all"; no white-outs)
+  const txColM = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 }, uT: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uK, uT; varying vec2 vU;
-      void main(){ float streak = 0.75 + 0.25 * sin(vU.x * 62.83 + uT * 6.0) * sin(vU.x * 25.13 - uT * 3.0);
-        float rise = 0.85 + 0.15 * sin(vU.y * 18.0 - uT * 9.0);
-        float a = uK * mix(1.0, streak * rise, 0.18) * (1.0 - smoothstep(0.82, 1.0, vU.y)) * (0.75 + 0.25 * smoothstep(0.0, 0.08, vU.y));
-        gl_FragColor = vec4(mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.86, 0.58), vU.y * 0.5) * 0.95, a); }` }));
+      void main(){ float lines = pow(abs(sin(vU.x * 3.14159 * 28.0)), 40.0);
+        float rise = 0.55 + 0.45 * sin(vU.y * 10.0 - uT * 2.4);
+        float v = (1.0 - smoothstep(0.65, 1.0, vU.y)) * smoothstep(0.0, 0.06, vU.y);
+        float a = uK * v * (0.05 + 0.5 * lines * rise);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.86, 0.58), vU.y * 0.5) * a, 1.0); }` }));
   const txColumn = new THREE.Mesh(K.own(new THREE.CylinderGeometry(H * 0.46, H * 0.52, H * 1.25, 48, 1, true)), txColM);
   txColumn.position.set(HOME.x, H * 0.55, HOME.z); txColumn.frustumCulled = false; txColumn.renderOrder = 19; txColumn.visible = false; props.add(txColumn);
   // the blade sweep: the old look clipped away from the hilt up while the new one is revealed (two copies, two planes)
@@ -1473,18 +1708,40 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   }
   function sweepEnd() { if (sweepCopy) { inner0.remove(sweepCopy); sweepCopy = null; } if (swordScene) swordScene.traverse(o => { if (o.isMesh) o.material = looksOf(look); }); }
   // the camera, shot by shot (positions in boss heights from his feet, as in the test arena), played as shots.phase parts
-  const at3 = (a, out) => out.set(HOME.x + a[0] * H, a[1] * H, HOME.z + a[2] * H);
+  const txBase = HOME.clone();
+  const at3 = (a, out) => out.set(txBase.x + a[0] * H, a[1] * H, txBase.z + a[2] * H);
   const shotsOf = list => ({ pri: 6, free: true, duringThreat: true, parts: list.map(([a, b, p0, p1, lk, fov]) => ({ len: b - a, cut: 1, fov, omega: 14,
     pose: (c, o) => { const u = ease(c.u || 0); at3(p0, o.pos).lerp(at3(p1, v4), u); at3(lk, o.look); } })) });
-  // tx12's shots on the 7 s clock (the 4.8 s cut's times run through the stretch)
-  const S12 = [[0, 1.3, [0.42, 0.5, 2.1], [0.36, 0.47, 1.85], [0, 0.48, 0], 42], [1.3, 3.0, [0.2, 0.45, 0.95], [0.17, 0.46, 0.82], [0, 0.5, 0], 40],
-    [3.0, 4.4, [0.25, 0.42, 1.0], [0.35, 0.4, 1.4], [0, 0.45, 0], 42], [4.4, 5.25, [-0.55, 0.62, -0.95], [-0.5, 0.6, -1.02], [0, 0.6, 0], 46],
-    [5.25, 7.1, [0.18, 0.16, 1.85], [0.15, 0.17, 1.6], [0, 0.56, 0], 44]];
-  const S23 = [[0, 1.4, [0.3, 0.55, 1.7], [0.26, 0.5, 1.5], [0, 0.42, 0], 40], [1.4, 3.6, [-0.95, 0.55, -1.05], [-0.72, 0.6, -1.25], [0, 0.46, -0.1], 42],
-    [3.6, 4.6, [0.55, 0.46, -1.2], [0.47, 0.45, -1.08], [0, 0.55, 0], 46], [4.6, 8.1, [0.18, 0.16, 1.85], [0.15, 0.17, 1.6], [0, 0.56, 0], 44]];
-  const SHOT12 = shotsOf(S12), SHOT23 = shotsOf(S23);
+  // the cutscenes' shots (Gid, 3 Dec 2026: "the camera pans to empty space"): the old ones were fixed points round where he
+  // stood, laid out for the test arena, so a close-up could land on his hip or on the haze behind him. These are framed
+  // on his body where it really is in each beat (his chest, the blade in the floor, his back as the wings open)
+  const live = (key, out) => anchor(key, out);
+  const shot = (len, fov, f) => ({ len, cut: 1, fov, omega: 14, pose: (c, o) => f(ease(c.u || 0), o) });
+  const fixed = (p0, p1, lk) => (u, o) => { at3(p0, o.pos).lerp(at3(p1, v4), u); at3(lk, o.look); };
+  // offsets in his own frame ([right, up, front] in boss heights), so the clip's own twist (the Attack crouch turns him
+  // 55 degrees) never puts the camera on his hip
+  // His frame is read once when each shot starts and held for it, so the camera never orbits as he turns inside a clip
+  const bR = new V(), bF = new V();
+  const axes = {};
+  const bodyAt = (look, a, b, u, out, id) => { const k = (tx ? tx.t0 : 0) + ':' + id; if (axes.k !== k) { axes.k = k; axes.R = fr.right.clone().setY(0).normalize(); axes.F = fr.back.clone().setY(0).normalize().negate(); } bR.copy(axes.R); bF.copy(axes.F); const r = a[0] + (b[0] - a[0]) * u, up = a[1] + (b[1] - a[1]) * u, f = a[2] + (b[2] - a[2]) * u; out.copy(look).addScaledVector(bR, r * H).addScaledVector(bF, f * H); out.y += up * H; out.y = Math.max(1.2, out.y); return out; };
+  let nearN = 0;
+  const near = (key, d0, d1, lift = 0) => { const id = ++nearN; return (u, o) => { live(key, o.look); o.look.y += lift * H; bodyAt(o.look, d0, d1, u, o.pos, id); }; };
+  const txClock = () => (tx ? tNow - tx.t0 : 99);   // the shots keep to the cutscene's own clock
+  const SHOT12 = { pri: 6, free: true, duringThreat: true, clock: txClock, parts: [
+    shot(1.3, 46, near('body', [0.48, 0.08, 1.55], [0.42, 0.1, 1.4])),                     // the sword driven into the floor
+    shot(1.7, 42, near('core', [0.2, -0.12, 0.92], [0.17, -0.1, 0.82], 0.04)),                     // his lines cut out: on his chest
+    shot(1.4, 44, (u, o) => { live('core', o.look); bladeAt(0.35, v3); o.look.lerp(v3, 0.45); bodyAt(o.look, [0.5, -0.06, 0.95], [0.56, -0.04, 1.05], u, o.pos, 'blade'); }),   // the red runs up the blade
+    shot(0.85, 50, near('core', [-0.42, 0.26, -0.95], [-0.36, 0.28, -1.02], 0.05)),         // the wings open: behind his shoulder
+    shot(1.9, 44, fixed([0.22, 0.14, 1.5], [0.18, 0.16, 1.32], [0, 0.55, 0])),             // the roar
+  ] };
+  const SHOT23 = { pri: 6, free: true, duringThreat: true, clock: txClock, parts: [
+    shot(1.4, 44, fixed([0.5, 0.38, 1.25], [0.44, 0.36, 1.12], [0, 0.4, 0])),              // down on his knees
+    shot(2.2, 42, fixed([-0.95, 0.55, -1.05], [-0.72, 0.6, -1.25], [0, 0.46, -0.1])),       // the wheel builds on his back
+    shot(1.6, 46, fixed([0.42, 0.22, 1.2], [0.36, 0.24, 1.05], [0, 0.5, 0])),              // he rises with it behind him
+    shot(2.9, 46, fixed([0.22, 0.32, 1.85], [0.16, 0.27, 1.55], [0, 0.55, 0])),            // the circles, the light, the gold
+  ] };
   function startTx(n, t) {
-    shieldDown(t, true);
+    shieldDown(t, true); slabsThrow(t, true); courtReset(false);
     tx = { n, t0: t, len: TX_LEN[n], planted: false };
     atk = null; volley = null; charge = null; queue = []; knock = null; backAt = 0;
     if (clash) { clash = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; ctx.bot.hold(null); }
@@ -1493,7 +1750,8 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     swarmOff();
     for (const j of flying) { j.o.fly = null; j.o.m.scale.setScalar(1); j.o.m.visible = true; } flying.length = 0;
     for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; }
-    group.position.copy(HOME);
+    txBase.copy(stand); svel.set(0, 0, 0); lunge = null; shove = 0;
+    txCircles.forEach(m => { m.position.x = txBase.x; m.position.z = txBase.z; }); txColumn.position.set(txBase.x, H * 0.55, txBase.z);
     const from = look;
     setLook(n, false);
     if (n === 2) { U.uRedK.value = 0; PCOL.c.copy(CYAN); PCOL.w.copy(CYAN_W); wingK = 0; sigilM.uniforms.uC.value.copy(CYAN); }
@@ -1502,7 +1760,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     camShots.phase = n === 2 ? SHOT12 : SHOT23;
     ctx.bot.offStage(true);
   }
-  const txClip = (name, ct) => { if (track.name !== name) { prevTrack = null; track = { name, f: () => ct, t0: tNow, fade: 0.01 }; } track.f = () => ct; };
+  const txClip = (name, ct, fade = 0.35) => { if (track.name !== name) set(name, () => ct, tNow, fade); track.f = () => ct; };
   function txPre(t) {
     const e = t - tx.t0;
     if (tx.n === 2) {
@@ -1564,8 +1822,9 @@ SuperModels.sovereign = function (THREE, K, ctx) {
         // the power-up runs over the whole charge, held at its peak (2.6 s) for the last of it
         if (mx('MxPower')) { const len = Math.max(0.8, d.ms / 1000 - 0.2); set('MxPower', tt => 2.6 * ease(Math.min(1, (tt - t) / len)), t); }
         else set('Skill_01', tt => 0.55 * ease((tt - t) / 0.6), t);
-        sfx('svCharge', d.ms); want('svCharge');
+        sfx('svCharge', d.ms); want('svCharge'); slabsLift(t);
       }
+      if (['volley', 'rain', 'clash', 'crown', 'portals'].includes(d.kind)) slabsThrow(t);
       if (d.kind === 'volley' || d.kind === 'rain') { charge = null; startVolley(t, d, d.kind === 'rain'); }
       if (d.kind === 'portals') { for (let i = 0; i < (d.n || 2); i++) queue.push({ P: portalOpen(t + i * 0.1, i, false) }); }
       if (d.kind === 'clash') { charge = null; shieldDown(t); startClash(t, d); }
@@ -1578,18 +1837,24 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       if (d.kind === 'clash') endClash(t, d.won);
     }
     if (n === 'hit') {
-      U.uHit.value = Math.max(U.uHit.value, d.crit ? 1 : 0.5);
+      hitRecoil(d);
       // a crit or a landed special rocks him back (MxImpact) when he's standing in guard, at most every 2.5 s
-      if ((d.crit || d.src === 'spell') && mx('MxImpact') && track.name === 'MxIdle' && !atk && !charge && !volley && !clash && !tx && !knock && !disarm && !dead && !finishing && t - flinchAt > 2.5) {
-        flinchAt = t;
-        // half the time he takes it on the panel shield (MxBlock), half the time it rocks him (MxImpact)
-        if (mx('MxBlock') && (Math.random() < 0.5 || (typeof window !== 'undefined' && window.__svShield))) { shieldUp(t, 1.25); set('MxBlock', tt => 0.42 * ease(Math.min(1, (tt - t) / 0.3)) + 0.12 * k01(tt, t + 0.95, t + 1.25), t, 0.1); thenIdle(t, 1.3); }
-        else { set('MxImpact', tt => Math.min(clips.MxImpact.duration - 0.05, (tt - t) * 1.1), t, 0.1); thenIdle(t, 1.05); }
+      if ((d.crit || d.src === 'spell') && mx('MxImpact') && (track.name === 'MxIdle' || isLoco(track.name)) && neutral(t) && t - flinchAt > 1.8) {
+        flinchAt = t; foot.clip = null; foot.lx = foot.lz = 0;
+        // a third of the time he takes it on the panel shield (MxBlock); otherwise it rocks him, from the side it came from or full on
+        const r = Math.random(), forced = typeof window !== 'undefined' && window.__svShield;
+        if (mx('MxBlock') && (r < 0.3 || forced)) { shieldUp(t, 1.25); set('MxBlock', tt => 0.42 * ease(Math.min(1, (tt - t) / 0.3)) + 0.12 * k01(tt, t + 0.95, t + 1.25), t, 0.1); thenIdle(t, 1.3); }
+        else {
+          const pick = r < 0.5 ? 'MxHitL' : r < 0.7 ? 'MxHitR' : r < 0.85 ? 'MxHitA' : 'MxImpact', name = mx(pick) ? pick : 'MxImpact';
+          const len = Math.min(clips[name].duration - 0.05, name === 'MxHitR' ? 1.3 : 1.15);
+          set(name, tt => Math.min(len, (tt - t) * 1.1), t, 0.1); thenIdle(t, len / 1.1 - 0.1);
+          shove = Math.min(H * 0.3, shove + H * 0.05);
+        }
       }
     }
     if (n === 'phase') { roarT = t; if (ready && TX_LEN[d.n]) startTx(d.n, t); else later(t + 0.45, () => setLook(d.n)); }
     // beaten (MxDeath): the stagger doubles him over (to 0.9 s, bent on his sword arm), the finish drops him on his face
-    if (n === 'stagger') { shieldDown(t); atk = null; volley = null; charge = null; queue = []; if (mx('MxDeath')) set('MxDeath', tt => 0.9 * ease((tt - t) / 1.0), t, 0.2); else set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
+    if (n === 'stagger') { shieldDown(t); slabsThrow(t, true); atk = null; volley = null; charge = null; queue = []; if (mx('MxDeath')) set('MxDeath', tt => 0.9 * ease((tt - t) / 1.0), t, 0.2); else set('Dead', tt => 0.95 + 0.7 * ease((tt - t) / 1.0), t, 0.2); }
     if (n === 'win') {
       dead = true; deadT = 0;
       if (track.name === 'MxDeath') { const c0 = Math.min(acts.MxDeath.time, 0.9); set('MxDeath', tt => c0 + (clips.MxDeath.duration - 0.02 - c0) * ease((tt - t) / 1.5), t, 0.1); }
@@ -1600,7 +1865,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
   }
 
   // ---------- the frame ----------
-  let lastT = null, kb = 0;
+  let lastT = null, kb = 0, partsOn = true;
   function update(t, dt, S) {
     tNow = t;
     if (!ready) return;
@@ -1612,22 +1877,34 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     for (const j of jobs.filter(x => t >= x.at)) { jobs.splice(jobs.indexOf(j), 1); j.fn(); }
     // the knockdown after a lost Clash: on one knee until the rules' 4 s run out, then up
     const kn = lastS && lastS.b ? lastS.b.knocked : 0;
-    if (knock && !kn && t - knock.t0 > 1.4) { const t0 = t; knock = null; if (disarm && !disarm.back) disarm.back = t + 0.5; set('Arise', tt => 0.75 + 1.08 * ease((tt - t0) / 1.6), t0, 0.35); thenIdle(t, 1.7); }
+    if (knock && !knock.rise && t - knock.t0 > 0.6 && kn < 1000) {   // the rules hold his attacks 2 s past the knockdown: up 1 s before it ends, standing as it lets go
+      const t0 = t; knock.rise = t; if (disarm && !disarm.back) disarm.back = t + 1.7; set('Arise', tt => riseCT(tt - t0), t0, 0.5); }
+    if (knock && knock.rise && t - knock.rise >= RISE) { knock = null; thenIdle(t, 0.05); }
     if (backAt && t >= backAt && !atk && !volley && !clash && !knock && !finishing && !dead) { backAt = 0; idle(t); }
     if (charge && t > charge.t0 + charge.ms + 0.3) charge = null;
     if (tx && t - tx.t0 >= tx.len) txEnd();
     if (tx) txPre(t);
+    const fdt = lastT == null ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    if (!clash) footFrame(t, fdt);
     pose(t);
-    faceFrame(lastT == null ? 0 : Math.min(0.1, t - lastT));
+    faceFrame(fdt);
+    recoilFrame(fdt);
     // the scene's knock-back spring and recoil, on top of where he stands
-    if (!clash) group.position.copy(HOME);
+    if (!clash) group.position.copy(stand);
+    sigilAt.lerp(stand, Math.min(1, fdt * 2.5)); sigil.position.set(sigilAt.x, 0.04, sigilAt.z);
+    api.focus.set(HOME.x + (stand.x - HOME.x) * 0.75, H * 0.55, HOME.z + (stand.z - HOME.z) * 0.75);
     kb = S.kb || 0;
     group.position.z -= kb * 0.6 + (S.recoil || 0) * 0.5;
     if (dead) group.position.y = -Math.max(0, deadT - 1.6) * 2.2;
     // the Clash moves him (the leap, the push, being thrown back) before the sword and panels are placed on him
     clashFrame(t, dt);
+    if (clash) { stand.set(group.position.x, 0, group.position.z); svel.set(0, 0, 0); }
     boss.updateMatrixWorld(true);
-    placeSword();
+    // a 100-combo cutscene (Doom) moves, shrinks and hides his body (the group): his sword, panels, wheel and core go
+    // with it, so he's in his full phase look through it (Gid, 3 Dec 2026: Doom showed him without his gold form's parts)
+    const gs = (group.scale.x + group.scale.y + group.scale.z) / 3, gv = group.visible;
+    placeSword(); if (sw) { sw.scale.setScalar(H * 0.34 * gs); sw.visible = gv; }
+    if (gv !== partsOn) { partsOn = gv; core.visible = gv; panels.forEach(o => { o.m.visible = gv && !p3.on; }); p3.wheel.visible = gv && p3.on; }
     U.uT.value = t; U.uHit.value = Math.max(0, U.uHit.value - dt * 4);
     if (chest) U.uChestY.value = chest.getWorldPosition(v1).y;
     const f = frame();
@@ -1645,7 +1922,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       pa.lerp(v3.set(side * H * (0.14 + 0.3 * kk), H * (0.1 + 0.2 * kk) + bob * 0.5, -H * (0.12 + 0.04 * kk)), wingK);
       qa.slerp(new Q().setFromEuler(new THREE.Euler(0, side * 0.35, side * (0.25 + 0.55 * kk))), wingK);
       pa.applyQuaternion(fq);
-      o.m.position.copy(f.chest).add(pa); o.m.quaternion.copy(fq).multiply(qa); o.m.scale.setScalar(1);
+      pa.multiplyScalar(gs); o.m.position.copy(f.chest).add(pa); o.m.quaternion.copy(fq).multiply(qa); o.m.scale.setScalar(gs);
       if (o.sh) shieldPlace(o, shK);
     });
     const chg = charge ? ease((t - charge.t0) / charge.ms) : 0;
@@ -1653,16 +1930,17 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     // the chest core: a slow heartbeat, blazing in a charge
     const beat = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / 1.2);
     core.position.copy(f.chest).addScaledVector(f.back, -H * 0.05);
-    core.scale.setScalar(0.85 + 0.25 * beat + 0.4 * roar + 1.2 * chg);
+    core.scale.setScalar((0.85 + 0.25 * beat + 0.4 * roar + 1.2 * chg) * gs);
     coreLight.position.copy(core.position); coreLight.intensity = (8 + 10 * beat + 30 * roar + 60 * chg) * (H / 8) * (tx && tx.n === 2 ? tx.dim : 1);
     coreM.opacity = 0.9 * (tx && tx.n === 2 ? tx.dim : 1);
     if (charge && Math.random() < dt * 40) K.fx.suck(core.position, 6, 2, looksHex(), 0.5, 0.22);
     sigilM.uniforms.uT.value = t; sigilM.uniforms.uK.value = 0.45 + 0.4 * chg + (clash ? 0.3 : 0);
     // phase 3: the cape and the wheel
     if (p3.on) {
-      if (p3.capeMode !== 'hidden') capeFrame(t, lastT == null ? 0 : Math.min(1 / 12, t - lastT), f);
+      p3.cape.visible = gv && Math.abs(gs - 1) < 0.002 && p3.capeMode !== 'hidden';   // a cutscene that shrinks or flings him (Doom): the cloth can't follow, so it waits
+      if (p3.capeMode !== 'hidden' && p3.cape.visible) capeFrame(t, lastT == null ? 0 : Math.min(1 / 12, t - lastT), f);
       const W = p3.wheel;
-      W.position.copy(f.chest).addScaledVector(f.back, H * 0.2).addScaledVector(f.up, H * 0.06);
+      W.scale.setScalar(gs); W.position.copy(f.chest).addScaledVector(f.back, H * (p3.assemble != null ? 0.3 : 0.2) * gs).addScaledVector(f.up, H * 0.06 * gs);
       v1.copy(f.back).setY(0).normalize().negate(); v2.set(0, 1, 0); v3.crossVectors(v2, v1);
       W.quaternion.setFromRotationMatrix(mtx.makeBasis(v3, v2, v1));
       p3.outerHome.rotation.z = t * (0.22 + chg * 2); p3.innerHome.rotation.z = -t * (0.35 + chg * 2);
@@ -1671,20 +1949,21 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       // the cutscene's assembly: the first 8 segments fly off his back from where the wings were, the rest grow in place
       const assembleAt = (o, idx, home, hq) => {
         const side = idx % 2 ? 1 : -1, kk = Math.floor((idx % 8) / 2) / 3;
-        const start = v3.copy(f.chest).addScaledVector(f.right, -side * H * (0.12 + 0.22 * kk)).addScaledVector(f.back, H * (0.1 + 0.05 * kk)).addScaledVector(f.up, H * (0.12 - 0.14 * kk));
+        const start = v3.copy(f.chest).addScaledVector(f.right, -side * H * (0.12 + 0.22 * kk)).addScaledVector(f.back, H * (0.2 + 0.05 * kk)).addScaledVector(f.up, H * (0.12 - 0.14 * kk));   // clear of his pauldrons
         const pp = ease((p3.assemble - idx * 0.08) / 0.6);
         o.m.position.copy(start).lerp(home, pp).addScaledVector(f.back, Math.sin(Math.PI * pp) * H * 0.12);
         o.m.quaternion.copy(hq).multiply(q1.setFromEuler(new THREE.Euler(0, 0, (1 - pp) * 3.5)));
         o.m.scale.setScalar(idx < 8 ? 1 : Math.max(0.001, pp));
       };
-      p3.outer.forEach((o, i) => { if (o.fly) return; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(1); if (p3.assemble != null) assembleAt(o, i, o.m.position.clone(), o.m.quaternion.clone()); if (o.sh) shieldPlace(o, shK); });
-      p3.inner.forEach((o, j) => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); if (p3.assemble != null) assembleAt(o, 12 + j, o.m.position.clone(), o.m.quaternion.clone()); });
+      p3.outer.forEach((o, i) => { if (o.fly) return; o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(gs); o.m.visible = gv; if (p3.assemble != null) assembleAt(o, i, o.m.position.clone(), o.m.quaternion.clone()); if (o.sh) shieldPlace(o, shK); });
+      p3.inner.forEach((o, j) => { o.slot.getWorldPosition(o.m.position); o.slot.getWorldQuaternion(o.m.quaternion); o.m.scale.setScalar(gs); o.m.visible = gv; if (p3.assemble != null) assembleAt(o, 12 + j, o.m.position.clone(), o.m.quaternion.clone()); });
     }
     if (tx) sweepSet(tx.sweep || 0);
     volleyFrame(t);
     flyFrame(t, f);
     portalFrame(t, dt);
     if (crown) crown.frame(t, dt);
+    courtFrame(t, fdt);
     swarmFrame(t, dt);
     if (!clash) cutFrame(t);
     lastT = t;
@@ -1756,10 +2035,10 @@ SuperModels.sovereign = function (THREE, K, ctx) {
     svClash: { pri: 3.6, free: true, duringThreat: true, fov: 40, len: 10.5, omega: 2.5, pose: (c, o) => { const p = clash && clash.contact ? clash.contact : v4.set(0, 8.6, 3.2); const pin = clash && !clash.end ? 1 - 0.14 * clamp((tNow - clash.t0 - clash.inMs) / clash.len, 0, 1) : 1; o.look.set(0, 6.2, p.z - 0.8); if (clash && clash.end) { anchor('core', v2); o.look.lerp(v2.setY(Math.max(6.2, v2.y - 2)), 0.55); } o.pos.copy(o.look).add(v3.set(-31, 4, 16).multiplyScalar(clash && clash.end ? 1.3 : pin)); } },
   };
 
-  function reset() { shieldDown(0, true); clash2Off(); disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
+  function reset() { if (court.on) courtReset(true); stand.copy(HOME); sigilAt.copy(HOME); svel.set(0, 0, 0); foot.next = 0; foot.lx = foot.lz = 0; foot.clip = null; lunge = null; shove = 0; busyUntil = 0; shieldDown(0, true); clash2Off(); disarm = null; clashAim = null; clashDir = null; clashArm = false; clashW = 0; swarmOff(); dead = false; deadT = 0; atk = null; volley = null; charge = null; clash = null; knock = null; queue = []; group.position.copy(HOME); if (boss) group.position.y = 0; idle(tNow); clearLodged(); for (const P of portals) { P.job = null; P.c.visible = P.wg.visible = P.st.visible = false; } }
   function dispose() { if (ctx.clipping) ctx.clipping(false); ctx.bot.hold(null); clearLodged(); }
   group.position.copy(HOME);
-  return { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
+  const api = { group, props, update, event, apply, anchor, worldOf, attacker, subj, reset, dispose, shots: camShots,
     height: H, width: 24, focus: new V(HOME.x, H * 0.55, HOME.z), face: 'core', killFlash: 0.3, killShed: '#ffc15a',
     // the game shot (Gid, 3 Dec 2026: "fix the views"): further back, aimed lower so his head stays under the HP bar, and well
     // off the bot's shoulder so the bot sits out to his left instead of in front of him; Art's shots drawn at a little over
@@ -1780,5 +2059,7 @@ SuperModels.sovereign = function (THREE, K, ctx) {
       const yawOf = (a, b) => { const l = bones[a].getWorldPosition(new V()), r = bones[b].getWorldPosition(new V()); return +(Math.atan2(-(r.z - l.z), r.x - l.x) * 180 / Math.PI).toFixed(1); };
       const r = { sh: yawOf('LeftArm', 'RightArm'), hip: yawOf('LeftUpLeg', 'RightUpLeg') }; group.position.copy(keep); return r; },
     probe: (name, ct) => { if (!ready || !acts[name]) return null; const keep = group.position.clone(); group.position.copy(CL.boss); for (const n in acts) acts[n].setEffectiveWeight(0); acts[name].time = ct; acts[name].setEffectiveWeight(1); mixer.update(0); boss.updateMatrixWorld(true); const cw = clashW; clashW = 0; placeSword(); clashW = cw; const sh = bones.RightArm.getWorldPosition(new V()), hd = bones.RightHand.getWorldPosition(new V()); const r = { arm: +Math.atan2(hd.z - sh.z, hd.y - sh.y).toFixed(3), sh: sh.toArray().map(x => +x.toFixed(2)), grip: gp.toArray().map(x => +x.toFixed(2)), mid: bladeAt(0.5, new V()).toArray().map(x => +x.toFixed(2)), tip: bladeAt(1, new V()).toArray().map(x => +x.toFixed(2)) }; group.position.copy(keep); return r; },
-    loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, t: tNow, shield: !!shield, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length }) };
+    cineParts: () => [sw, core, p3.wheel, p3.cape, ...panels.map(o => o.m), ...p3.outer.map(o => o.m), ...p3.inner.map(o => o.m)].filter(Boolean),
+    loaded, txLen: n => TX_LEN[n] || 0, info: () => ({ ready, look, t: tNow, shield: !!shield, tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, anim: track.name, atk: atk && atk.kind, clash: clash ? { pos: clash.pos, end: !!clash.end } : null, flying: flying.length, portals: portals.filter(p => p.job).length, lodged: lodged.length, stand: stand.toArray().map(x => +x.toFixed(2)), txBase: txBase.toArray().map(x => +x.toFixed(1)), gpos: group.position.toArray().map(x => +x.toFixed(1)), yaw: +boss.rotation.y.toFixed(2), knock: knock ? { rise: !!knock.rise } : null, kn: lastS && lastS.b ? lastS.b.knocked : null, foot: foot.clip }) };
+  return api;
 };
