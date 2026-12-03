@@ -50,6 +50,15 @@ window.Duo = (() => {
     }
     const you = actor(ctx.caster, '#3ee6ff');
     const mate = actor(ctx.partner, '#ffb020');
+    // the arena keeps updating its bots while the fight is held, on a near-zero step: the bot reads its speed from that
+    // step and its loose parts (a hat, ears, a dish) whipped about every other frame. For the cutscene only Duo drives
+    // the two bots, and the fight's own moves (shots, dodges, blocks) can't reach them
+    const held = [];
+    for (const a of [you, mate]) if (a.f) {
+      a.upd = a.f.update.bind(a.f);
+      for (const key of ['update', 'attack', 'dodge', 'block', 'miss', 'spell', 'typo', 'hit', 'key', 'hold', 'move', 'hurt', 'boost'])
+        if (typeof a.f[key] === 'function') { held.push([a.f, key, a.f[key], Object.prototype.hasOwnProperty.call(a.f, key)]); a.f[key] = () => {}; }
+    }
     if (!ctx.partner) { mate.home.copy(you.home).addScaledVector(F.side, 5); mate.p.copy(mate.home); }
     // two of the same colour read as one: the helper's glow is pushed off yours if they're close
     {
@@ -160,9 +169,9 @@ window.Duo = (() => {
           hideOthers();
           update(t, dt);
           // a bot nobody posed this frame plays its own idle
-          for (const a of [you, mate]) if (a.f && !a.posed && dt > 0) try { a.f.update(dt); } catch (e) {}
+          for (const a of [you, mate]) if (a.upd && !a.posed && dt > 0) try { a.upd(dt); } catch (e) {}
         },
-        dispose() { try { if (dispose) dispose(); } catch (e) {} kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); },
+        dispose() { try { if (dispose) dispose(); } catch (e) {} for (const [o, key, f, own] of held) { if (own) o[key] = f; else delete o[key]; } kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); },
       };
     }
     function fly(a, from, to, u, arc = 0, look = null, lean = 0.25) {
