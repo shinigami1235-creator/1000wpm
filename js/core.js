@@ -1,7 +1,45 @@
 // Shared pieces: word lists, key capture, the typing text renderer and key sounds.
 // One AudioContext for the site (Gid, 4 Dec 2026: the sound crackled "like static radio"): the key clicks, the typing
 // options' sounds and the boss music each opened their own, and three output streams at once crackle on some Windows laptops.
-window.WPMAudio = (() => { let ac = null; return { ctx() { if (!ac || ac.state === 'closed') ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }, has: () => !!ac }; })();
+// The volume sliders (Gid, 4 Dec 2026: Music, Effects, Voices in the typing options' Sound section) live here too:
+//   WPMAudio.knob(ctx, kind)   a new gain at that kind's volume, kept in step as the slider moves ('music' | 'fx' | 'voice')
+//   WPMAudio.out(ctx, kind)    one such gain per context and kind, wired to the speakers: where an engine used ctx.destination
+//   WPMAudio.mix({ music, fx, voice })   the sliders, 0 to 100 (js/typeopts.js calls it on load and on every change)
+//   WPMAudio.kind(name)        'voice' for a sound that is a voice (a boss's roar, a crowd cheering), else 'fx'
+// An offline render (the loudness checks, the review videos' audio) always gets 1, so its levels stay what they measure.
+window.WPMAudio = (() => {
+  let ac = null;
+  const vol = { music: 1, fx: 1, voice: 1 }, knobs = new Set(), outs = new Map();
+  // a slider's 0 to 100 as a gain, on a squared curve so 50 sounds like half as loud (about -12 dB), not barely quieter
+  const gainOf = v => { v = Math.max(0, Math.min(100, +v)); return isNaN(v) ? 1 : (v / 100) * (v / 100); };
+  const offline = c => typeof OfflineAudioContext !== 'undefined' && c instanceof OfflineAudioContext;
+  function knob(c, kind = 'fx') {
+    const g = c.createGain();
+    if (offline(c)) return g;
+    g.gain.value = vol[kind] ?? 1; g.__kind = kind; knobs.add(g);
+    return g;
+  }
+  function out(c, kind = 'fx') {
+    if (offline(c)) return c.destination;
+    let o = outs.get(c);
+    if (!o) { o = {}; outs.set(c, o); }
+    if (!o[kind]) { o[kind] = knob(c, kind); o[kind].connect(c.destination); }
+    return o[kind];
+  }
+  function mix(v = {}) {
+    for (const k of Object.keys(vol)) if (v[k] != null) vol[k] = gainOf(v[k]);
+    for (const g of knobs) {
+      const c = g.context;
+      if (c.state === 'closed') { knobs.delete(g); outs.delete(c); continue; }
+      try { g.gain.setTargetAtTime(vol[g.__kind] ?? 1, c.currentTime, 0.03); } catch (e) { g.gain.value = vol[g.__kind] ?? 1; }
+    }
+  }
+  const VOICES = new Set(['roar', 'glitchRoar', 'titanRoar', 'levRoar', 'svRoar', 'cheer', 'ooh', 'gasp', 'crowd']);
+  return {
+    ctx() { if (!ac || ac.state === 'closed') ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }, has: () => !!ac,
+    knob, out, mix, vol: k => vol[k] ?? 1, kind: name => (VOICES.has(name) ? 'voice' : 'fx'),
+  };
+})();
 window.TT = (() => {
   const COMMON = `the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us great hand high keep last long little own point right same seem small tell turn under part place case week group number world school still home every never start city play run while next open fast type word speed tap key board switch press light sound clean plan stop face hold move live real need help line read lead give show both side late body early water light house river music stone power money story young night paper party learn cover heart sleep watch quick drive green field plant world short black white clear later round sound order south north early given least whole space found every along voice stand class focus judge brave chair dream glass happy laugh metal music piece proud quiet rapid shape sharp shift smile solid sweet table thumb touch trick value whale wheel yield`.split(/\s+/);
   const KEYB = `keycap switch gasket linear tactile thock clack spacebar stabilizer lube magnetic actuation trigger polling latency backspace hotswap acrylic aluminum layout knob modifier keystroke typing sprint monkeytype warmup ghost accuracy combo wrist finger rhythm desk mat cable wireless dongle`.split(/\s+/);
@@ -291,7 +329,7 @@ window.TT = (() => {
       const src = ac.createBufferSource(); src.buffer = set[Math.floor(Math.random() * set.length)];
       const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = p.lp * vary * (up ? 1.4 : 1);
       const g = ac.createGain(); g.gain.value = p.nGain * (up ? 0.4 : 1) * 0.6;
-      src.connect(f).connect(g).connect(ac.destination);
+      src.connect(f).connect(g).connect(WPMAudio.out(ac, 'fx'));
       src.start(t);
       if (!up) {
         const o = ac.createOscillator();
@@ -300,14 +338,14 @@ window.TT = (() => {
         const og = ac.createGain();
         og.gain.setValueAtTime(p.kGain * 0.5, t);
         og.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-        o.connect(og).connect(ac.destination);
+        o.connect(og).connect(WPMAudio.out(ac, 'fx'));
         o.start(t); o.stop(t + 0.07);
         if (p.ping) {
           // the click jacket's ping
           const pg = ac.createOscillator(), pgg = ac.createGain();
           pg.type = 'square'; pg.frequency.value = p.ping * vary;
           pgg.gain.setValueAtTime(0.035, t); pgg.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
-          pg.connect(pgg).connect(ac.destination); pg.start(t); pg.stop(t + 0.02);
+          pg.connect(pgg).connect(WPMAudio.out(ac, 'fx')); pg.start(t); pg.stop(t + 0.02);
         }
         if (p.zap && Math.random() < 0.6) {
           // a short electric crackle on most keys
@@ -315,7 +353,7 @@ window.TT = (() => {
           z.type = 'sawtooth'; z.frequency.setValueAtTime(1600 + Math.random() * 900, t); z.frequency.exponentialRampToValueAtTime(420, t + 0.035);
           zf.type = 'bandpass'; zf.frequency.value = 2200; zf.Q.value = 3;
           zg.gain.setValueAtTime(0.05, t); zg.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-          z.connect(zf).connect(zg).connect(ac.destination); z.start(t); z.stop(t + 0.045);
+          z.connect(zf).connect(zg).connect(WPMAudio.out(ac, 'fx')); z.start(t); z.stop(t + 0.045);
         }
       }
     } catch (e) { /* no audio */ }
@@ -353,7 +391,7 @@ window.TT = (() => {
         const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
         o.type = 'square'; o.frequency.value = go ? 988 : 659;
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + (go ? 0.35 : 0.12));
-        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.4);
+        o.connect(g).connect(WPMAudio.out(ac, 'fx')); o.start(t); o.stop(t + 0.4);
       } catch (e) {}
     };
     const tick = () => {

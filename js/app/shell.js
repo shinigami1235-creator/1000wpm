@@ -65,6 +65,8 @@
     paintSound(v);
     dispatchEvent(new CustomEvent('wpm-sound', { detail: { on: v } }));
   }));
+  // the Sound row in the typing options flips it too
+  addEventListener('wpm-sound', e => paintSound(!!(e.detail && e.detail.on)));
 
   // ---------- menu panel ----------
   const top = document.querySelector('header.top');

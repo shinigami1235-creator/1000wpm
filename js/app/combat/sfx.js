@@ -413,7 +413,9 @@ Combat.Audio = (() => {
       if (GAP[name] && t0 - (last[name] || 0) < GAP[name]) return;
       last[name] = t0;
       try {
-        const c = o.ctx(), out = o.out();
+        // no bus given: straight to the typing options' Effects slider (WPMAudio.out, js/core.js); the fight engines pass
+        // their effects bus, which already sits on it
+        const c = o.ctx(), out = o.out ? o.out() : c && window.WPMAudio ? WPMAudio.out(c, 'fx') : null;
         if (!c || !out) return;
         if (window.SfxBank && SfxBank.play(c, out, name, c.currentTime + 0.005, arg)) return;
         if (!k || kc !== c) { k = kit(c); kc = c; }

@@ -34,7 +34,7 @@ window.OrbAudio = (() => {
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
       const g = c.createGain(); g.gain.value = 1.2;
-      comp.connect(g).connect(c.destination);
+      comp.connect(g).connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(c, 'fx') : c.destination);   // the Effects slider (js/core.js)
       b = comp; buses.set(c, b);
     }
     return b;

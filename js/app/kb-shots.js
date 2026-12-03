@@ -114,7 +114,7 @@ window.KbShots = (() => {
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.12;
       const g = c.createGain(); g.gain.value = 1.4;
-      comp.connect(g).connect(c.destination);
+      comp.connect(g).connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(c, 'fx') : c.destination);   // the Effects slider (js/core.js)
       b = comp; buses.set(c, b);
     }
     return b;

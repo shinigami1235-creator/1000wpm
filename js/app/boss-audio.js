@@ -16,7 +16,7 @@
 //   BossAudio.setOn(on)       follows the header sound button
 //   BossAudio.stop()          stops everything, for unmount
 //   BossAudio.renderFx(name)  renders a sound effect offline (for loudness checks)
-//   BossAudio.out()           { ac, bus }: the context and effects bus, for the combat sounds
+//   BossAudio.out()           { ac, bus, voice }: the context, the effects bus (for the combat sounds) and the voices bus
 //   BossAudio.cut(in, len)    the music drops out in `in` s for `len` s and slams back, before a hit
 //   BossAudio.uncut()         brings it back now (the attack was blocked)
 //   BossAudio.threat(on)      the threat layer and a brighter top while an attack word is up
@@ -46,7 +46,7 @@ window.BossAudio = (() => {
     // the beam face-off's one-shots (the drones and the struggle are in faceoff() below)
     foStart: 0.8, foClash: 0.42, foEnd: 0.45, foWord: 0.5,
   };
-  let ac = null, master = null, musicBus = null, sfxBus = null, shelf = null, cutG = null;
+  let ac = null, master = null, musicBus = null, sfxBus = null, voiceBus = null, shelf = null, cutG = null;
   let on = true, want = -1, cur = null, prev = null, fallback = null, token = 0;
   // cur: { src, g, name, t0 (when the loop's position 0 plays), len }; prev: the one a scheduled switch replaces
   let thr = null, threatOn = false, cutAt = 0, cutBack = 0, cutTo = 0, fo = null, lastSwitch = null;
@@ -58,14 +58,21 @@ window.BossAudio = (() => {
     if (!ac) {
       ac = window.WPMAudio ? WPMAudio.ctx() : new (window.AudioContext || window.webkitAudioContext)();   // the site's one context (js/core.js)
       master = ac.createGain(); master.connect(ac.destination);
+      // the typing options' Music, Effects and Voices sliders (WPMAudio.knob in js/core.js), after each bus's own processing
+      const knob = k => (window.WPMAudio && WPMAudio.knob ? WPMAudio.knob(ac, k) : ac.createGain());
       musicBus = ac.createGain(); musicBus.gain.value = MUSIC_VOL;
       shelf = ac.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 3000; shelf.gain.value = 0;
       cutG = ac.createGain();
-      musicBus.connect(shelf).connect(cutG).connect(master);
+      musicBus.connect(shelf).connect(cutG).connect(knob('music')).connect(master);
       sfxBus = ac.createGain(); sfxBus.gain.value = SFX_VOL;
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
-      sfxBus.connect(comp).connect(master);
+      sfxBus.connect(comp).connect(knob('fx')).connect(master);
+      // the roars (WPMAudio.kind) through the same compression on their own slider
+      voiceBus = ac.createGain(); voiceBus.gain.value = SFX_VOL;
+      const vcomp = ac.createDynamicsCompressor();
+      vcomp.threshold.value = -18; vcomp.ratio.value = 4; vcomp.attack.value = 0.003; vcomp.release.value = 0.15;
+      voiceBus.connect(vcomp).connect(knob('voice')).connect(master);
     }
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     return ac;
@@ -575,8 +582,9 @@ window.BossAudio = (() => {
       live ||= kit(ac, sfxBus);
       if (!live[name]) return;
       if (name === 'roar' || name === 'defeat') duck(0.45, name === 'defeat' ? 2.6 : 1.6);
-      if (window.SfxBank && SfxBank.play(ac, sfxBus, name, ac.currentTime + 0.005, arg)) return;
-      live.to(sfxBus, name);
+      const bus = window.WPMAudio && WPMAudio.kind && WPMAudio.kind(name) === 'voice' ? voiceBus : sfxBus;
+      if (window.SfxBank && SfxBank.play(ac, bus, name, ac.currentTime + 0.005, arg)) return;
+      live.to(bus, name);
       live[name](ac.currentTime + 0.005, arg);
     } catch (e) {}
   }
@@ -720,6 +728,6 @@ window.BossAudio = (() => {
   const state = () => ({ ctx: ac ? ac.state : 'none', track: cur ? cur.name : fallback ? 'element' : '', on, want, now: ac ? ac.currentTime : 0,
     t0: cur ? cur.t0 : null, pos: cur && ac ? posAt(cur, ac.currentTime) : null, last: lastSwitch && { ...lastSwitch }, threat: threatOn && !!thr,
     cue: fo ? { t0: fo.t0, playing: !!fo.src, sting: fo.sting ? fo.sting.name : '', back: fo.back || 0 } : null, cutBack, BEAT, BAR });
-  function out() { ctx(); return { ac, bus: sfxBus }; }
+  function out() { ctx(); return { ac, bus: sfxBus, voice: voiceBus }; }
   return { phase, victory, play, setOn, stop, unlock, renderFx, renderFaceoff, faceoff, faceoffSet, duck, state, out, cut, uncut, threat, silence, TRACKS, LOOP, LOOP_AT, BARS, BPM, get on() { return on; } };
 })();

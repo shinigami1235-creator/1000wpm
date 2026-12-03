@@ -233,7 +233,7 @@ window.DuelSfx = (() => {
       try {
         const cx = arena && arena.ctx ? arena.ctx() : null;
         if (!cx) return;
-        if (cx !== c) { c = cx; ch = chain(c); ch.out.connect(c.destination); S = kit(c, ch.inp); }
+        if (cx !== c) { c = cx; ch = chain(c); ch.out.connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(c, 'fx') : c.destination); S = kit(c, ch.inp); }
         if (!S[name]) return;
         const g = c.createGain(); g.gain.value = (LEVEL[name] || 0.5) * (o.vol == null ? 1 : o.vol);
         let dest = g;
@@ -248,7 +248,7 @@ window.DuelSfx = (() => {
       try {
         const cx = arena && arena.ctx ? arena.ctx() : null;
         if (!cx) return stub;
-        if (cx !== c) { c = cx; ch = chain(c); ch.out.connect(c.destination); S = kit(c, ch.inp); }
+        if (cx !== c) { c = cx; ch = chain(c); ch.out.connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(c, 'fx') : c.destination); S = kit(c, ch.inp); }
         if (!S.loop[name]) return stub;
         const g = c.createGain(); g.gain.value = (LEVEL[name] || 0.5) * k * (o.vol == null ? 1 : o.vol);
         if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(ch.inp); } else g.connect(ch.inp);
