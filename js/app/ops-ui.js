@@ -56,7 +56,7 @@ window.OpsUI = (() => {
       const d = Ops.division(), r = Ops.rank(), sug = Ops.suggest(), sw = Ops.canSwitch();
       host.innerHTML = `
         <div class="ph">// Division</div>
-        <p class="op-note">${d ? `Your perk works in the World Boss, Boss Rush and Party. Duels stay even.` : `Pick a division. Its perk works in the World Boss, Boss Rush and Party. Duels stay even.`}
+        <p class="op-note">${d ? `Your perk works in the World Boss, Boss Rush and the small Outbreaks. Duels stay even.` : `Pick a division. Its perk works in the World Boss, Boss Rush and the small Outbreaks. Duels stay even.`}
           ${d && !sw.ok ? ` You can switch again in ${Math.ceil(sw.left / 3600000)} h.` : ''}</p>
         <ul class="op-divs">
           ${P().DIVISIONS.map(x => `

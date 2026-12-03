@@ -66,7 +66,9 @@
     const L = WPM.levelInfo(), st = WPM.stats(), name = WPM.profile().name || 'You';
     const c = (WPM.progress().c) || {};
     const rush = rushOf(WPM.modeData && WPM.modeData('rush'));
-    const ctx = { ach: id => !!WPM.unlockedOn(id), level: L.level, rush };
+    // a boss beaten in an Outbreak (OUTBREAKS.md, the Defeated collection) earns its figure the same as in Boss Rush
+    const obBeat = Object.keys(((WPM.modeData && WPM.modeData('outbreak')) || {}).defeated || {});
+    const ctx = { ach: id => !!WPM.unlockedOn(id), level: L.level, rush: { ...rush, beat: new Set([...rush.beat, ...obBeat]) } };
     const days = new Set(WPM.sessions().map(s => String(s.at).slice(0, 10)));
     const streak = [...Array(35)].map((_, i) => { const d = new Date(Date.now() - (34 - i) * 864e5); return days.has(d.toISOString().slice(0, 10)); });
     const ks = WPM.keyStats(), miss = {};

@@ -10,6 +10,7 @@ window.Missions = (() => {
     breach: '<path d="M9 5l-6 7 6 7M15 5l6 7-6 7M13 4l-2 16"/>',
     duel: '<path d="M4 4l10 10M14 14l2 4 2-2-4-2M20 4L10 14M10 14l-2 4-2-2 4-2"/>',
     party: '<circle cx="8" cy="9" r="2.5"/><circle cx="16" cy="9" r="2.5"/><path d="M3.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5M11.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5"/>',
+    outbreak: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
     race: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
     keys: '<rect x="2.5" y="6.5" width="19" height="11" rx="1.5"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h.5M7 14h10"/>',
     learn: '<path d="M3 9l9-4 9 4-9 4z"/><path d="M7 11v5c2 1.5 8 1.5 10 0v-5M21 9v5"/>',
@@ -31,8 +32,9 @@ window.Missions = (() => {
       desc: 'Five chapters with a boss at the end of each, plus endless and a daily run.' },
     { id: 'duel', name: 'Duel', href: '#/duel', icon: 'duel', color: '#3ee6ff', lon: -100, lat: 40, side: 'l',
       desc: 'Type against another player, best of 3 rounds. Challenge Art at 204 wpm.' },
-    { id: 'party', name: 'Party', href: '#/party', icon: 'party', color: '#e6f26a', lon: -52, lat: -11, side: 'r',
-      desc: 'Up to 4 players pick roles and fight through Keyspace together.' },
+    // Party was folded into Outbreaks (3 Dec 2026); the outbreaks themselves are the red dots (js/app/worldmap.js)
+    { id: 'outbreaks', name: 'Outbreaks', tag: 'Live now', href: '#/outbreaks', icon: 'outbreak', color: '#ff6b5e', lon: -52, lat: -11, side: 'r',
+      desc: 'Bosses breaking out across Keyspace. Beat one alone in 10 to 20 minutes, or join others fighting it now.' },
     { id: 'race', name: 'Race Art', href: '#/play/race', icon: 'race', color: Theme.hex('ink'), lon: 134, lat: -25, side: 'l',
       desc: 'Your car\'s speed comes from your typing speed. Race Art, your best run or a friend.' },
     { id: 'commons', name: 'Open Port', tag: 'Chat', href: '#/commons', icon: 'chat', color: '#ff8fc8', lon: -72, lat: 5, side: 'l',
@@ -66,7 +68,7 @@ window.Missions = (() => {
         return ch ? `Chapters played: ${ch} of 5` : null;
       }
       if (id === 'duel') return count(/^duel/) ? `Duels played: ${count(/^duel/)}` : null;
-      if (id === 'party') return count('party') ? `Party runs: ${count('party')}` : null;
+      if (id === 'outbreaks') { const d = WPM.modeData && WPM.modeData('outbreak'), n = d && d.defeated ? Object.values(d.defeated).reduce((a, x) => a + x.kills, 0) : 0; return n ? `Outbreaks repaired: ${n}` : null; }
       if (id === 'race') return best['race-art'] ? `Your best against Art: ${best['race-art']} wpm` : null;
       if (id === 'test' || id === 'training') { const b = top(/^(time|words)-/); return b ? `Your best: ${b} wpm` : null; }
       if (id === 'academy') {

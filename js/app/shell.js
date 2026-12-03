@@ -98,7 +98,7 @@
   // ---------- where you are ----------
   // The router marks links by page name; Boss Rush, Breach, Race and All games share the play page,
   // so the menu marks the exact address and the bar marks the page.
-  const FIGHT = ['boss', 'superboss', 'duel', 'party'];
+  const FIGHT = ['boss', 'superboss', 'duel', 'outbreak'];
   const where = document.getElementById('top-where');
   function mark() {
     const path = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -213,12 +213,12 @@
       if (d.y > innerHeight && Math.random() > .96) d.y = -COL * Math.random() * 20;
     }
   }
-  const calm = () => (window.Router && ['boss', 'superboss'].includes(Router.current())) || (window.UI && UI.playing && UI.playing());
+  const calm = () => (window.Router && ['boss', 'superboss', 'outbreak'].includes(Router.current())) || (window.UI && UI.playing && UI.playing());
   let wasCalm = false;
   function run() {
     cancelAnimationFrame(raf); raf = 0;
     const now = calm();
-    if (now && window.Router && ['boss', 'superboss'].includes(Router.current())) { c.fillStyle = Theme.hex('bg'); c.fillRect(0, 0, innerWidth, innerHeight); }
+    if (now && window.Router && ['boss', 'superboss', 'outbreak'].includes(Router.current())) { c.fillStyle = Theme.hex('bg'); c.fillRect(0, 0, innerWidth, innerHeight); }
     else if (wasCalm && reduce.matches) still();
     wasCalm = now;
     if (!document.hidden && !reduce.matches && !now) raf = requestAnimationFrame(frame);

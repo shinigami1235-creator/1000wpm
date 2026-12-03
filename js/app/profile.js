@@ -58,6 +58,7 @@ Router.register('profile', (() => {
 
         <div class="col mid-col">
           <div class="stats-host" data-stats></div>
+          ${window.OutbreakData ? `<section class="panel" aria-labelledby="ob-def-h"><div class="ph" id="ob-def-h">// DEFEATED</div>${defeated()}</section>` : ''}
           <section class="panel">
             <div class="ph">// RECENT SESSIONS</div>
             ${recent.length ? `<table class="sessions">
@@ -109,6 +110,14 @@ Router.register('profile', (() => {
       Theme.set(b.dataset.themeId);
       location.reload();
     }));
+  }
+
+  // the Defeated collection: every boss that breaks out as an Outbreak, with your kills and fastest kill (OUTBREAKS.md)
+  function defeated() {
+    const e = UI.esc, d = ((WPM.modeData && WPM.modeData('outbreak')) || {}).defeated || {}, all = OutbreakData.live();
+    const got = all.filter(b => d[b.id]).length, kills = Object.values(d).reduce((a, x) => a + (x.kills || 0), 0);
+    return `<p class="prof-ob-sum">${got ? `${got} of ${all.length} bosses beaten in Outbreaks, ${kills} ${kills === 1 ? 'kill' : 'kills'} in all.` : `No Outbreak bosses beaten yet. <a class="green" href="#/outbreaks">See the live outbreaks</a>.`}</p>
+      <ul class="obd">${all.map(b => { const x = d[b.id]; return `<li class="${x ? 'got' : ''}"><b>${e(b.name)}</b>${x ? `<span>${x.kills} ${x.kills === 1 ? 'kill' : 'kills'}</span><small>Fastest ${UI.clock(x.fastest / 1000)}</small><small>First ${e(UI.date(x.first + 'T12:00:00', false))}</small>` : '<span>Not beaten yet</span>'}</li>`; }).join('')}</ul>`;
   }
 
   function editName() {

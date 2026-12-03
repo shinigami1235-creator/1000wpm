@@ -1,7 +1,8 @@
 // The Keyspace ops map at the top of #/home, in the look of a spy game's world map:
 // glowing teal land over a dark ocean, the game modes as mission markers, the community
 // as country markers with arcs to the player's own country, what is happening right now
-// (js/app/activity.js) and a time-lapse of every day since launch.
+// (js/app/activity.js), the live Outbreaks as red dots (js/net/outbreak-net.js, OUTBREAKS.md) and a time-lapse of
+// every day since launch.
 //
 // It is a flat 2D map on one canvas in the Equal Earth projection. The land, its glow and
 // borders are drawn once per resize into an offscreen canvas; the lit countries and
@@ -74,6 +75,7 @@ window.WorldMap = (() => {
     const q = s => root.querySelector(s);
     const stage = q('[data-map-stage]'), box = q('[data-map]'), cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
     const dotsEl = q('.hm-dots'), callsEl = q('.hm-calls'), misEl = q('.hm-missions'), card = q('.hm-card'), drag = q('.hm-drag');
+    const obEl = q('.hm-obs');
     const banner = q('.hm-banner'), feedEl = q('.hm-feed'), feedLive = q('[data-feed-live]'), modesEl = q('.hm-modes');
     const hudLive = q('.hm-live'), hudDay = q('.hm-day'), range = q('[data-day]'), dayOut = q('[data-day-out]');
     const playBtn = q('[data-play]'), nowBtn = q('[data-now]'), cmpBtn = q('[data-compare]'), cmpEl = q('.hm-compare');
@@ -338,6 +340,7 @@ window.WorldMap = (() => {
       }
       paintBoss();
       fitTags();
+      obPlace();
     }
     function setSide(el, side, down) {
       el.classList.toggle('side-l', side === 'l'); el.classList.toggle('side-r', side !== 'l'); el.classList.toggle('down', !!down);
@@ -409,7 +412,7 @@ window.WorldMap = (() => {
 
     // ---------- the card: a country or a mission ----------
     let cardFor = null, cardAt = null, hideT = 0;
-    function hideCard() { clearTimeout(hideT); card.hidden = true; card.classList.remove('mission'); cardFor = null; hover = null; paintStill(); }
+    function hideCard() { clearTimeout(hideT); card.hidden = true; card.classList.remove('mission', 'ob'); cardFor = null; hover = null; if (pinned && String(pinned).startsWith('ob:')) pinned = null; paintStill(); }
     function hideSoon() { clearTimeout(hideT); hideT = setTimeout(() => { if (!card.matches(':hover') && !pinned) hideCard(); }, 260); }
     on(card, 'pointerleave', () => { if (cardFor && !pinned) hideSoon(); });
     on(card, 'pointerenter', () => clearTimeout(hideT));
@@ -493,6 +496,111 @@ window.WorldMap = (() => {
       if (!ev.target.closest('[data-cluster]')) fan(false);
     });
 
+    // ---------- Outbreaks: red dots where Keyspace is being corrupted (OUTBREAKS.md) ----------
+    // Each live outbreak is a dot on its city with a tag (boss, place, operators fighting, HP left); a click or
+    // focus opens its card with Join. A new one flashes the banner ("Kernel King broke out in Bangkok").
+    const OBN = () => window.OutbreakNet;
+    let obRows = [], obKey = '', obAt = 0, obNew = null;
+    const obPct = f => (f > 0 && f < 0.01 ? '<1' : Math.round(f * 100)) + '%';
+    const obOps = n => (n ? `${n} fighting` : 'nobody fighting');
+    function obRefresh(force) {
+      if (!OBN() || stopped || !obEl) return;
+      const t = Date.now();
+      if (!force && t - obAt < 1000) return;
+      obAt = t;
+      const before = obRows;
+      obRows = day ? [] : OBN().list();
+      // the ones that went down since the last look, for the feed
+      for (const r of before) if (!obRows.some(x => x.gid === r.gid)) {
+        const g = OBN().get(r.gid);
+        if (g && g.dead && g.end < g.lifeEnd - 1000) feed(`${e(g.name)} in ${e(g.place.name)} was beaten`);
+      }
+      const key = obRows.map(r => r.gid).join();
+      if (key !== obKey) { obKey = key; obBuild(); obPlace(); }
+      for (const r of obRows) {
+        const el = obEl.querySelector(`[data-gid="${CSS.escape(r.gid)}"]`); if (!el) continue;
+        const sm = `${r.place.name}, ${obOps(r.count)}, ${obPct(r.frac)}`;
+        const s2 = el.querySelector('small'); if (s2.textContent !== sm) s2.textContent = sm;
+        el.querySelector('.hm-ob-bar i').style.width = (r.frac * 100).toFixed(1) + '%';
+        el.classList.toggle('full', r.full);
+        el.setAttribute('aria-label', `Outbreak: ${r.name} in ${r.place.name}, ${obOps(r.count)}, ${obPct(r.frac)} health left`);
+      }
+      const mk = misEl.querySelector('[data-mk="outbreaks"] small');
+      if (mk) mk.textContent = `${obRows.filter(r => !r.copy).length} live now`;
+      if (cardFor && String(cardFor).startsWith('ob:') && !card.hidden) showOb(cardFor.slice(3));
+    }
+    function obBuild() {
+      obEl.innerHTML = obRows.map(r => `<button type="button" class="hm-ob" data-gid="${e(r.gid)}"><span class="hm-ob-dot" aria-hidden="true"></span>
+        <span class="hm-ob-tag" aria-hidden="true"><b>${e(r.name)}${r.copy ? ' (2)' : ''}</b><small></small><i class="hm-ob-bar"><i></i></i></span></button>`).join('');
+    }
+    // a copy (the second fight of a full outbreak) sits a little to the side of the first
+    const obPos = r => { const p = P(r.place.lon, r.place.lat); return r.copy ? [p[0] + 12, p[1] + 9] : p; };
+    function obPlace() {
+      if (!obEl || !W) return;
+      obEl.hidden = !missions() || !!day;
+      if (obEl.hidden) return;
+      const br = box.getBoundingClientRect();
+      const R = el2 => { const r = el2.getBoundingClientRect(); return { l: r.left - br.left - 3, t: r.top - br.top - 3, r: r.right - br.left + 3, b: r.bottom - br.top + 3 }; };
+      const taken = [...misEl.querySelectorAll('.hm-mk')].filter(m => !m.closest('[hidden]')).flatMap(m => [R(m.querySelector('.hex')), R(m.querySelector('.tag'))]);
+      for (const n of Activity.reached(day).nodes) { const p = P(n.lon, n.lat); taken.push({ l: p[0] - 7, t: p[1] - 7, r: p[0] + 12 + n.name.length * 6, b: p[1] + 7 }); }
+      const els = [...obEl.querySelectorAll('.hm-ob')];
+      // a dot that would sit under a mode's marker is nudged clear of it, toward its own side
+      const tagRects = [...misEl.querySelectorAll('.hm-mk .tag')].filter(h => !h.closest('[hidden]') && h.offsetParent).map(R);
+      const hexes = [...misEl.querySelectorAll('.hm-mk .hex')].filter(h => !h.closest('[hidden]')).map(h => { const r = R(h); return [(r.l + r.r) / 2, (r.t + r.b) / 2, (r.r - r.l) / 2 + 8]; });
+      els.forEach(el2 => {
+        const r = obRows.find(x => x.gid === el2.dataset.gid); if (!r) return;
+        const p = obPos(r).slice();
+        for (const [hx, hy, hr] of hexes) {
+          const dx = p[0] - hx, dy = p[1] - hy, d = Math.hypot(dx, dy);
+          if (d < hr) { const k = d > 0.5 ? hr / d : 1; p[0] = hx + (d > 0.5 ? dx : hr) * k; p[1] = hy + (d > 0.5 ? dy : 0) * k; }
+        }
+        // and out from under a mode's tag, up or down, whichever is nearer
+        for (const t2 of tagRects) if (p[0] > t2.l - 6 && p[0] < t2.r + 6 && p[1] > t2.t - 6 && p[1] < t2.b + 6) p[1] = p[1] - t2.t < t2.b - p[1] ? t2.t - 7 : t2.b + 7;
+        el2.style.left = p[0] + 'px'; el2.style.top = p[1] + 'px'; el2._at = p;
+      });
+      const dots = els.map(el2 => ({ ...R(el2.querySelector('.hm-ob-dot')), el2 }));
+      dots.forEach(d => taken.push(d));
+      const small = box.classList.contains('small');
+      for (const el2 of els) {
+        const tag = el2.querySelector('.hm-ob-tag');
+        el2.classList.toggle('notag', small);
+        if (small) continue;
+        let got = false;
+        el2.classList.remove('notag');
+        for (const cls of ['to-r', 'to-l', 'to-rd', 'to-ld', 'to-ru', 'to-lu']) {
+          el2.classList.remove('to-r', 'to-l', 'to-rd', 'to-ld', 'to-ru', 'to-lu'); el2.classList.add(cls);
+          const t2 = R(tag);
+          if (t2.l < 2 || t2.r > W - 2 || t2.t < 2 || t2.b > H - 2) continue;
+          if (taken.some(o => o.el2 !== el2 && meet(o, t2))) continue;
+          taken.push(t2); got = true; break;
+        }
+        el2.classList.toggle('notag', !got);
+      }
+    }
+    function showOb(gid, pin) {
+      const r = OBN() && OBN().get(gid);
+      if (!r || r.dead) { hideCard(); return; }
+      clearTimeout(hideT);
+      hover = null; cardFor = 'ob:' + gid; if (pin) pinned = 'ob:' + gid;
+      const size = (window.OutbreakData && OutbreakData.SIZES[r.size] || {}).name || '';
+      card.innerHTML = `<b>${e(r.name)}</b><p class="hm-desc">${e(size)} outbreak in ${e(r.place.name)}. Beat it to repair the spot.</p>
+        <dl><dt>Operators</dt><dd>${r.count ? `${r.count} fighting` : 'None yet'}</dd><dt>HP</dt><dd>${obPct(r.frac)} left</dd><dt>Time left</dt><dd>${Math.max(1, Math.ceil(r.left / 60000))} min</dd></dl>
+        ${r.full ? '<p class="hm-where">Full: a second fight opens for the next operator.</p>' : `<a class="hm-go-link" href="#/outbreak/${encodeURIComponent(gid)}">Join</a>`}`;
+      card.classList.add('mission', 'ob');
+      card.hidden = false;
+      const el2 = obEl.querySelector(`[data-gid="${CSS.escape(gid)}"] .hm-ob-dot`);
+      if (!el2) return;
+      const rr = el2.getBoundingClientRect(), fr = root.querySelector('.hm-mapwrap').getBoundingClientRect();
+      cardAt = [rr.left + rr.width / 2 - fr.left, rr.top - fr.top - 4, rr.bottom - fr.top + 4];
+      place();
+    }
+    if (obEl) {
+      on(obEl, 'click', ev => { const b = ev.target.closest('.hm-ob'); if (b) { ev.stopPropagation(); showOb(b.dataset.gid, true); } });
+      on(obEl, 'pointerover', ev => { if (ev.pointerType !== 'mouse' || (pinned && !String(pinned).startsWith('ob:'))) return; const b = ev.target.closest('.hm-ob'); if (b) showOb(b.dataset.gid); });
+      on(obEl, 'pointerout', ev => { if (ev.pointerType === 'mouse' && ev.target.closest('.hm-ob') && !ev.relatedTarget?.closest?.('.hm-ob') && !String(pinned).startsWith('ob:')) hideSoon(); });
+      on(obEl, 'focusin', ev => { const b = ev.target.closest('.hm-ob'); if (b) showOb(b.dataset.gid); });
+    }
+
     // ---------- callouts on the players layer: rotate, never overlap ----------
     let callT = 0, newTags = [], featIdx = 0;
     function rects() {
@@ -568,6 +676,7 @@ window.WorldMap = (() => {
         hudSet('hpn', UI.fmt(b.hp));
       }
       paintBoss();
+      obRefresh();
     }
     function paintCount() {
       const L = lit(), n = L.reduce((a, c) => a + c.players, 0);
@@ -633,13 +742,19 @@ window.WorldMap = (() => {
         if (a && b && du.a.country !== du.b.country && duelArcs.length < 3) duelArcs.push({ ...arc('duel', a, b, duelArcs.length, 0.3), t: now(), life: 12000 });
       }));
       unsub.push(Activity.on('duel-end', du => { if (!day) feed(`Duel: ${who(du.winner)} beat ${who(du.loser)} ${du.w}-${du.l}`); }));
-      unsub.push(Activity.on('party', pa => { if (!day) feed(`A party of ${pa.size} cleared a run through Keyspace`); }));
       unsub.push(Activity.on('rush', r => { if (!day) feed(`${who(r)} beat ${r.bosses} bosses in Boss rush`); }));
       unsub.push(Activity.on('chat', c => { if (!day && c.people > 1) feed(`${UI.fmt(c.people)} people in Open Port`); }));
       unsub.push(Activity.on('defeat', d => {
         if (day) return;
         const text = `Syntax Error defeated by ${UI.fmt(d.players)} players`;
         flashBanner(text); feed(text);
+      }));
+      if (OBN()) unsub.push(OBN().on('spawn', r => {
+        if (day) return;
+        const text = `${r.name} broke out in ${r.place.name}`;
+        flashBanner(text); feed(e(text));
+        obNew = { gid: r.gid, t: now() };
+        obRefresh(true);
       }));
       unsub.push(Activity.on('respawn', r => { if (day) return; placeMissions(); feed(`Syntax Error appeared over ${e(r.region.name)}`); }));
       unsub.push(Activity.on('milestone', m => {
@@ -705,6 +820,14 @@ window.WorldMap = (() => {
             const f = (t - sh.t - 700) / 200;
             ctx.fillStyle = `rgba(255,220,220,${(1 - f) * .7})`; ctx.beginPath(); ctx.arc(sh.b[0] + (Math.random() - .5) * 10, sh.b[1] + (Math.random() - .5) * 10, 2.5, 0, Math.PI * 2); ctx.fill();
           }
+        }
+      }
+      // outbreaks: a slow red pulse round each dot, a brighter one round a new one for its first few seconds
+      if (missions() && !day && obRows.length) {
+        for (const r of obRows) {
+          const el2 = obEl.querySelector(`[data-gid="${CSS.escape(r.gid)}"]`), p = (el2 && el2._at) || obPos(r), off = (r.gid.length * 377 + r.place.lon * 13) % 2400;
+          ring(p, t + off, RED, 2400, 5, 15);
+          if (obNew && obNew.gid === r.gid && t - obNew.t < 4000) ring(p, t - obNew.t, '255,140,120', 1300, 6, 34);
         }
       }
       // duels: a brief arc between the two countries
@@ -787,6 +910,7 @@ window.WorldMap = (() => {
       }
       prevReached = R;
       build(); placeMissions(); if (!playing) callouts();
+      obRefresh(true);
       paintCompare(); paintHud(); paintStill();
     }
     let playFrom = 0, playDays = 0;
@@ -925,6 +1049,7 @@ window.WorldMap = (() => {
       liveAt = 0;
       stream = Community.stream(communityEvent);
       wireActivity();
+      obRefresh(true);
       sync();
       callouts();
       paintStill();
@@ -936,7 +1061,9 @@ window.WorldMap = (() => {
 
     function on(t, ev, fn, o) { t.addEventListener(ev, fn, o); off.push(() => t.removeEventListener(ev, fn, o)); }
 
+    window._map = { showOb: gid => showOb(gid, true), refresh: () => obRefresh(true), rows: () => obRows, banner: text => flashBanner(text) };
     return () => {
+      delete window._map;
       stopped = true;
       cancelAnimationFrame(raf); raf = 0;
       if (stream) stream.stop();

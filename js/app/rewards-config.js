@@ -172,7 +172,7 @@ window.REWARDS = {
     ],
     // the reasons WPM.addCoins doubles while the pass runs: coins earned by playing,
     // never refunds, bought packs or the shop
-    earned: ['typing', 'boss rush', 'world boss', 'achievement', 'task', 'weekly', 'streak', 'academy', 'free typing', 'level up', 'gift', 'party', 'duel', 'superboss'],
+    earned: ['typing', 'boss rush', 'world boss', 'achievement', 'task', 'weekly', 'streak', 'academy', 'free typing', 'level up', 'gift', 'party', 'duel', 'superboss', 'outbreak'],
   },
 
   // Sign-in streak. Day 1 to 7 of each week of the streak, then it starts again at day 1
@@ -254,6 +254,17 @@ window.REWARDS = {
     maxPrice: 2500,           // shop items above this price never come as gifts
     giftOnlyShare: 0.35,      // chance the gift is a gift-only item while any are left
     allOwnedCoins: 200,       // paid instead when every possible gift is owned
+  },
+
+  // Outbreaks (js/app/outbreaks.js, OUTBREAKS.md), on top of what WPM.record pays for the fight's typing. A kill pays
+  // the pool to everyone who did at least minShare of the damage, by their share of it; the top 3 by damage get
+  // top[i] more. group: the pool grows by per for each other operator who made the cut, up to max more (a group
+  // kill pays more in all). Paid when the boss goes down with you in the fight.
+  outbreak: {
+    pool: { small: { coins: 120, xp: 80 }, medium: { coins: 240, xp: 150 } },
+    minShare: 0.05,
+    top: [0.5, 0.3, 0.2],
+    group: { per: 0.15, max: 1 },
   },
 
   // Superboss (js/app/superboss.js, SUPERBOSS.md). Viewers pay these in coins to send

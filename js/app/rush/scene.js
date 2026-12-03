@@ -43,12 +43,14 @@ window.RushScene = (() => {
         impl.setFrac(pend.frac);
         impl.setShield(pend.shield);
         if (pend.sign) impl.setSign(pend.sign);
+        if (pend.mates) impl.mates(pend.mates);
         return true;
       }),
       setBoss: (s, instant) => { pend.slot = s; pend.frac = 1; pend.shield = null; pend.sign = null; call('setBoss', s, instant); },
       setFrac: f => { pend.frac = f; call('setFrac', f); },
       setShield: f => { pend.shield = f; call('setShield', f); },
       setSign: t => { pend.sign = t; call('setSign', t); },
+      mates: list => { pend.mates = list; call('mates', list); },
       hit: h => { if (impl && impl.live()) impl.hit(h); else if (opts.onImpact) opts.onImpact(h, null, null); },
       screen: (k, out) => (impl ? impl.screen(k, out) : null),
       info: () => (impl ? impl.info() : null),
@@ -56,7 +58,7 @@ window.RushScene = (() => {
     };
     for (const n of ['windup', 'windupEnd', 'slam', 'stun', 'enrage', 'gifts', 'giftGone', 'packet', 'returnShot', 'packetHit',
       'speakers', 'speakerOff', 'moveEnd', 'heat', 'cast', 'fizzle', 'aura', 'fxEvent', 'react', 'hurt', 'defeat', 'pause',
-      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx']) ctl[n] = (...a) => call(n, ...a);
+      'sig', 'sigDone', 'sigHit', 'sigGone', 'stage', 'lunge', 'review', 'threat', 'moveDone', 'preview', 'titan', 'internals', 'bench', 'entrance', 'cutaway', 'key', 'typo', 'guard', 'lose', 'botInfo', 'gameCam', 'moment', 'cineCtx', 'mateShot', 'mateInfo']) ctl[n] = (...a) => call(n, ...a);
     return ctl;
   }
 
@@ -812,6 +814,65 @@ window.RushScene = (() => {
       renderer.domElement.classList.toggle('glitch', glitch > 0.05);
     }
 
+    // ---------- an Outbreak's other operators (OUTBREAKS.md) ----------
+    // Up to 3 of their bots, the lite build, hold posts round the boss's front on the far side from yours and a
+    // little behind, so neither the boss nor your bot is covered. Each fires a plain shot when its damage lands
+    // (mateShot) and its handle floats over it. They never take the boss's attacks: those aim at your bot.
+    const MATE_POSTS = [[0.62, 0.95, 1.9], [0.95, 1.05, 2.8], [-0.95, 1.12, 3.2]];
+    const mateList = [];
+    const mateLayer = document.createElement('div'); mateLayer.className = 'ob-mates3d'; mateLayer.setAttribute('aria-hidden', 'true'); host.append(mateLayer);
+    function mates(list) {
+      const want = (list || []).slice(0, 3);
+      for (const m of mateList.slice()) if (!want.some(w => w.name === m.name)) { m.out = nowS(); }
+      want.forEach(w => {
+        if (mateList.some(m => m.name === w.name && !m.out) || !window.BotFighter || !window.BotKit) return;
+        const used = new Set(mateList.filter(m => !m.out).map(m => m.slot));
+        let slot = 0; while (used.has(slot) && slot < MATE_POSTS.length - 1) slot++;
+        try {
+          const b = BotKit.random(w.name);
+          const f = BotFighter.create({ ...THREE, RoundedBoxGeometry: opts.RoundedBoxGeometry }, b.id, b.look, { gap: 7, scale: 1, lite: true, roam: true });
+          f.group.scale.setScalar(0.66); f.group.position.set(MATE_POSTS[slot][0] * 14, 9, HOME.z - 2); scene.add(f.group);
+          const el = document.createElement('span'); el.className = 'ob-mate3d'; el.textContent = w.name; mateLayer.append(el);
+          mateList.push({ name: w.name, f, slot, el, born: nowS(), out: 0, p: f.group.position.clone(), v: new V() });
+        } catch (e) { console.warn('outbreak mate', e); }
+      });
+    }
+    function mateDrop(m) { scene.remove(m.f.group); m.f.dispose(); m.el.remove(); mateList.splice(mateList.indexOf(m), 1); }
+    function mateShot(name, tier = 1) {
+      const m = mateList.find(x => x.name === name && !x.out);
+      if (!m || !fig || dying >= 0) return false;
+      m.f.attack(0);
+      const from = m.f.muzzle(new V()), off = new V(rnd(-0.9, 0.9), rnd(-0.6, 0.9), 0);
+      if (fx) setTimeout(() => { if (fig && dying < 0) fx.shot(Math.max(1, Math.min(2, tier)), from, out => coreWorld(out).add(off), () => react('flinch', 0.4), { color: '#9fd8ff' }); }, 75);
+      return true;
+    }
+    const mv = new V(), mw = new V();
+    function mateFrame(t, dt) {
+      if (!mateList.length) return;
+      bossAt(mv);
+      const R = Math.hypot(HOME.x - mv.x, HOME.z - mv.z), d0 = Math.atan2(HOME.x - mv.x, HOME.z - mv.z);
+      for (const m of mateList.slice()) {
+        const P = MATE_POSTS[m.slot];
+        if (m.out) { m.p.y += dt * 9; m.p.x += Math.sign(P[0]) * dt * 8; if (t - m.out > 1.2) { mateDrop(m); continue; } }
+        else {
+          const a = d0 + P[0], r = R * P[1];
+          mw.set(mv.x + Math.sin(a) * r, P[2] + Math.sin(t * 1.1 + m.slot * 2) * 0.3, mv.z + Math.cos(a) * r);
+          mw.x += Math.sin(t * 0.7 + m.slot) * 0.5;
+          const k = t - m.born < 1.4 ? 3 : 6;
+          m.v.addScaledVector(mw.sub(m.p), k * k * dt).multiplyScalar(Math.max(0, 1 - 2 * k * 0.8 * dt));
+          m.p.addScaledVector(m.v, dt);
+        }
+        m.f.group.position.copy(m.p);
+        coreWorld(mw); m.f.group.rotation.set(0, Math.atan2(mw.x - m.p.x, mw.z - m.p.z), 0);
+        m.f.update(dt);
+        // the handle over it, kept off the edges
+        mw.copy(m.p); mw.y += 1.6; mw.project(camera);
+        const x = (mw.x * 0.5 + 0.5) * host.clientWidth, y = (-mw.y * 0.5 + 0.5) * host.clientHeight;
+        const off = mw.z > 1 || x < 30 || x > host.clientWidth - 30 || y < 40 || y > host.clientHeight - 20 || (director && director.shot() !== 'game');
+        m.el.style.opacity = off ? 0 : ''; if (!off) m.el.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -100%)`;
+      }
+    }
+
     // ---------- combat effects ----------
     let shake = 0, stopUntil = 0, glitchK = 0, glitchUntil = 0, dimK = 0, dimUntil = 0, tintAmt = 0;
     const fx = window.Combat && Combat.FX ? Combat.FX.create(THREE, scene, camera, {
@@ -1224,6 +1285,7 @@ window.RushScene = (() => {
         if (!botSOn) { botS.copy(YOU); botSOn = true; dirCtx.subjects = { you: botS, bot: YOU }; } else botS.lerp(YOU, Math.min(1, dt * 0.9));
         youRing.position.set(bot.group.position.x, 0.03, bot.group.position.z);
       }
+      mateFrame(t, adt);
 
       if (old) {
         const k = (t - old.goneAt) / 1.1;
@@ -1369,6 +1431,8 @@ window.RushScene = (() => {
       return out;
     }
     function dispose() {
+      for (const m of mateList.slice()) mateDrop(m);
+      mateLayer.remove();
       if (aq) aq.dispose();
       renderer.setAnimationLoop(null);
       if (fx) fx.dispose();
@@ -1405,6 +1469,7 @@ window.RushScene = (() => {
       entrance: () => enterMs,
       cutaway: () => !!(director && director.shot() !== 'game'),
       setFrac: f => { frac = f; if (fig && fig.P.T && fig.P.T.frac) fig.P.T.frac(f); },
+      mates, mateShot, mateInfo: () => mateList.map(m => ({ name: m.name, slot: m.slot, out: !!m.out, p: m.p.toArray().map(x => +x.toFixed(2)) })),
       windup: (ms, atk) => { windOn = true; windAt = pnow(); windMs = ms; if (bot) bot.brace(true); if (fig && fig.P.T) fig.P.T.windup(atk, ms); },
       windupEnd: () => { windOn = false; if (bot) bot.brace(false); if (fig && fig.P.T) fig.P.T.cancel(); },
       // a titan's blow reaches the bot at contact (onYou below); the others' lunge lands at once
@@ -1447,6 +1512,7 @@ window.RushScene = (() => {
       defeat: () => {
         if (!fig) return;
         if (bot) { bot.brace(false); setTimeout(() => bot && bot.victory(), fig.P.T ? 2300 : 900); }
+        setTimeout(() => mateList.forEach(m => m.f.victory()), fig.P.T ? 2300 : 900);
         if (fig.P.T) { threatMs = Infinity; fig.P.T.die(); want('kill'); juice.slow(0.7); }
         else if (fx) fx.cast('neon-nova', { caster, target, hits: [], effect: {} });
         dying = 0; windOn = false; shake = Math.max(shake, 1); glitchK = 1; glitchUntil = nowS() + 0.8;

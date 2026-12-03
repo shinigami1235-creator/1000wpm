@@ -17,7 +17,8 @@
 
   // ---------- the arena: 3D, HP, words, labels, ticker, alerts and the results card ----------
   // Both views build one and feed it snapshots and events; it never runs the fight.
-  function Arena(host, { mode, boss, onReady, inset }) {
+  // who: the name on the player's HP box (Art on the stream; an Outbreak says You)
+  function Arena(host, { mode, boss, onReady, inset, who = 'Art' }) {
     host.innerHTML = `
       <section class="sb-arena" data-mode="${mode}" aria-label="Superboss fight">
         <div class="sb-loading">Loading</div>
@@ -35,7 +36,7 @@
         <div class="sb-alerts" data-a="alerts" aria-live="polite"></div>
         <div class="sb-banner" data-a="banner" hidden></div>
         <div class="sb-artbox">
-          <div class="sb-arthead"><b>Art</b><span data-a="arthp">100</span></div>
+          <div class="sb-arthead"><b>${esc(who)}</b><span data-a="arthp">100</span></div>
           <div class="sb-artbar"><i data-a="artfill"></i></div>
           <div class="sb-combo" data-a="combo"><b data-a="cnum">0</b><span data-a="ctier">Bolt</span><i class="sb-cbar"><i data-a="cbar"></i></i></div>
           <div class="sb-buffs" data-a="buffs"></div>
@@ -322,6 +323,8 @@
       view.event(n, d);
       if (n === 'miss' || n === 'fizzle') missed = true;
       if (n === 'comboDrop' && gauge && d) gauge.set(d.combo, d.reason);   // a typo drops one floor, a hit two
+      // an Outbreak's other operators: their damage in the ticker under their handle
+      if (n === 'teamHit') addTick(d.amount, d.who || 'team', 'team', false);
       if (n === 'hit') {
         const name = d.src === 'spell' ? (Combat.spell(d.spell) || {}).word : d.src === 'sever' ? 'head cut' : d.src === 'weak' ? 'weak point' : d.src === 'packet' ? 'packet back' : d.src === 'fix' ? 'bug fix' : d.src === 'counter' ? 'counter' : d.word;
         addTick(d.amount, name || '', d.src, d.crit);
@@ -1030,6 +1033,9 @@
   }
 
   // ---------- the route ----------
+  // the arena and the sound, for an Outbreak's Superboss fight (js/app/outbreaks.js)
+  window.SuperbossUI = { Arena, Sound, idle };
+
   Router.register('superboss', (() => {
     let el = null, key = null, stop = null;
     function mount(root, params) { el = root; update(params); }

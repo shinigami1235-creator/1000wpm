@@ -17,7 +17,7 @@ Router.register('play', (() => {
         <a class="panel game-tab" href="#/play/rush" data-g="rush"><span class="label">&gt; GAME 03</span><h3>Boss rush</h3></a>
         <a class="panel game-tab" href="#/superboss" data-g="superboss"><span class="label">&gt; LIVE</span><h3>Superboss</h3></a>
         <a class="panel game-tab" href="#/duel" data-g="duel"><span class="label">&gt; PVP</span><h3>Duel</h3></a>
-        <a class="panel game-tab" href="#/party" data-g="party"><span class="label">&gt; CO-OP</span><h3>Party</h3></a>
+        <a class="panel game-tab" href="#/outbreaks" data-g="outbreaks"><span class="label">&gt; CO-OP</span><h3>Outbreaks</h3></a>
         <a class="panel game-tab" href="#/commons" data-g="commons"><span class="label">&gt; CHAT</span><h3>Open Port</h3></a>
       </nav>
       <div data-game></div>`;

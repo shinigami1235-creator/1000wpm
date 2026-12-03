@@ -22,9 +22,9 @@ window.PlayPicker = (() => {
     { id: 'duel', name: 'duel', href: '#/duel', mode: 'PvP', color: '#3ee6ff', alias: ['pvp'],
       sub: 'Best of 3 rounds, ranked by MMR',
       desc: 'Type against another player for three rounds. Your MMR goes up when you win and down when you lose.' },
-    { id: 'party', name: 'party', href: '#/party', mode: 'Co-op', color: '#e6f26a', alias: ['coop'],
-      sub: 'Up to 4 players against one boss',
-      desc: 'Team up with up to three others. Heal, shield and revive each other by typing their names.' },
+    { id: 'outbreaks', name: 'outbreaks', href: '#/outbreaks', mode: 'Co-op', color: '#ff6b5e', alias: ['coop', 'party', 'outbreak'],
+      sub: 'Bosses breaking out on the map right now',
+      desc: 'Join the operators fighting a boss somewhere in Keyspace, or beat one alone in 10 to 20 minutes.' },
     { id: 'commons', name: 'open port', href: '#/commons', mode: 'Chat', color: '#ff8fc8', alias: ['chat', 'port'],
       sub: 'The chat rooms and your friends',
       desc: 'Talk with other players in the public rooms or privately with your friends.' },
@@ -437,8 +437,8 @@ window.PlayPicker = (() => {
         glowText(c, 'round 2', w / 2 - 28, 26, Theme.hex('ink'), mono(0, 13), 0);
       };
     },
-    party() {
-      const Y = '#e6f26a', G = Theme.hex('accent');
+    outbreaks() {
+      const Y = '#ff6b5e', G = Theme.hex('accent');
       let plus = [], next = 0;
       return (c, w, h, t, dt) => {
         grid(c, w, h, Y, t, 0.3);
@@ -461,14 +461,15 @@ window.PlayPicker = (() => {
           c.fillStyle = i === 0 ? Y : Theme.hex('ink'); c.font = head(12); c.fillText(n, x + 6, y + 13);
           c.fillStyle = alpha(G, 0.2); c.fillRect(x + 6, y + 19, 68, 4); c.fillStyle = hp < 0.3 ? '#ff4d5e' : G; c.fillRect(x + 6, y + 19, 68 * hp, 4);
         });
-        if (dt && t > next) { plus.push({ x: w * (0.14 + Math.floor(Math.random() * 4) * 0.24), y: h - 46, l: 1 }); next = t + 0.7; }
+        // each operator's damage on the boss
+        if (dt && t > next) { plus.push({ x: bx + (Math.random() - 0.5) * w * 0.4, y: h * 0.5, l: 1, n: 80 + Math.floor(Math.random() * 240) }); next = t + 0.5; }
         plus = plus.filter(p => (p.l -= dt) > 0);
-        for (const p of plus) { p.y -= 40 * dt; glowText(c, '+22', p.x - 10, p.y, alpha(G, p.l), mono(0, 13), 8); }
+        for (const p of plus) { p.y -= 40 * dt; glowText(c, '-' + p.n, p.x - 10, p.y, alpha(Theme.hex('ink'), p.l), mono(0, 13), 8); }
       };
     },
     commons() {
       const P = '#ff8fc8';
-      const LINES = ['anyone up for a duel', 'how do i beat the press', 'new pb 92 wpm', 'gg', 'party needs a support', 'the hydra keeps growing back', 'art is live', 'what keyboard do you use', 'every keystroke counts', 'welcome in'];
+      const LINES = ['anyone up for a duel', 'how do i beat the press', 'new pb 92 wpm', 'gg', 'kernel king outbreak in manila', 'the hydra keeps growing back', 'art is live', 'what keyboard do you use', 'every keystroke counts', 'welcome in'];
       return (c, w, h, t) => {
         const lh = 44, off = (t * 22) % lh;
         c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();

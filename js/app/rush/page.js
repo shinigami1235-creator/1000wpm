@@ -1,6 +1,10 @@
 // #/play/rush: Boss Rush. The entry screen with the scoreboard, the fights one after
 // another with a breather between them and the end screen. Mounted by js/app/play.js.
 //   RushPage.mount(host, pageEl) -> { destroy() }
+//   RushPage.mount(host, pageEl, ob) -> one Outbreak fight (js/app/outbreaks.js, OUTBREAKS.md): no menu, no director and
+//     no run; ob supplies the plan and fight options and gets every event, tick, the win, the loss and leaving:
+//     ob = { plan(), fightOpts(), head(), view(ctx), event(name, p, f), tick(t, f, me), strip(q), won(sum), lost(sum),
+//            act(a), quit(leaving) -> summary | null, after(), destroy() }
 // The fight rules are in fight.js, the internal monitor in director.js, the 3D in
 // scene.js, the music in audio.js and the scoreboard in board.js. RUSH.md has the rules.
 // The layout reuses the World Boss page's calm styles (.page-boss in css/site.css) and
@@ -45,7 +49,7 @@ window.RushPage = (() => {
   const now = () => performance.now();
   const secs = ms => (ms / 1000).toFixed(1) + ' s';
 
-  function mount(host, pageEl) {
+  function mount(host, pageEl, ob = null) {
     TT.useWeaponSound();
     let view = '', scene = null, keys = null, me = null, f = null, dir = null, run = null, plan = null;
     let typed = '', target = null, clean = true, wordT0 = 0, hist = [], over = null;
@@ -141,11 +145,11 @@ window.RushPage = (() => {
               <div class="wb-gauge" data-k="gauge"></div>
             </section>
             <div class="wb-strip">
-              <span class="wb-stat mine"><b data-k="s-score">0</b> score</span>
-              <span class="wb-stat"><b data-k="s-beaten">0</b> beaten</span>
+              <span class="wb-stat mine"><b data-k="s-score">0</b> ${ob ? 'your damage' : 'score'}</span>
+              <span class="wb-stat"><b data-k="s-beaten">0</b> ${ob ? 'in the fight' : 'beaten'}</span>
               <span class="wb-stat"><b data-k="s-wpm">0</b> wpm</span>
               <span class="wb-stat"><b data-k="s-acc">100%</b> accuracy</span>
-              <button class="wb-boardbtn" type="button" data-k="quit">End run</button>
+              <button class="wb-boardbtn" type="button" data-k="quit">${ob ? 'Leave fight' : 'End run'}</button>
             </div>
           </div>
         </div>`;
@@ -165,14 +169,15 @@ window.RushPage = (() => {
       });
       if (matchMedia('(pointer: fine)').matches) keys.focus();
       gauge = null; if (me) paintGauge(me.state().combo);
+      if (ob) ob.view({ q, host, stage: q('stage'), scene, showOver, hideOver, pop, banner });
     }
 
     // ---------- the run ----------
     function startRun() {
       A.unlock();
       run = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), n: 1, score: 0, retryUsed: false, fights: [], coins: 0, xp: 0, done: false };
-      dir = RushDirector.create({ model: RushBoard.director(), prior: priorWpm(), say: e => { if (debugLog()) console.debug('[rush director]', e); } });
-      dir.startRun();
+      dir = ob ? null : RushDirector.create({ model: RushBoard.director(), prior: priorWpm(), say: e => { if (debugLog()) console.debug('[rush director]', e); } });
+      if (dir) dir.startRun();
       // combo 10, 25, 50, 75 and 100 open the specials selector (Gid, 30 Nov 2026; COMBAT.md "Specials")
       me = Combat.create({ select: true, rule: Combat.myRule ? Combat.myRule() : 'strict', soft: Combat.ruleSoft ? Combat.ruleSoft('rush', Combat.myRule()) : 1, perks: window.Ops ? Ops.perks() : null, targetHp: () => { const S = f && f.state(now()); return S && S.max ? S.hp / S.max : null; },
         hitBreak: Combat.myHitBreak ? Combat.myHitBreak() : true, holdSelect: () => !!(f && f.bigSoon && f.bigSoon(now())) });
@@ -185,7 +190,14 @@ window.RushPage = (() => {
       fightView();
       nextFight(false);
       // leaving mid-run asks first, Esc pauses, and a run ended by leaving shows its result (js/app/game-guard.js)
-      GameGuard.start({
+      if (ob) GameGuard.start({
+        name: 'fight',
+        live: () => !!(f && view === 'fight' && (f.phase === 'fight' || f.phase === 'intro') && f.summary().keys),
+        pause: on => holdRun(on),
+        end: leaving => { pausedAt = 0; return ob.quit(leaving, f ? f.summary() : null); },
+        after: () => ob.after && ob.after(),
+      });
+      else GameGuard.start({
         name: 'run',
         live: () => !!(run && !run.done && view === 'fight' && (run.fights.length || (f && f.summary().keys))),
         pause: on => holdRun(on),
@@ -216,26 +228,27 @@ window.RushPage = (() => {
       hideOver();
       typed = ''; target = null; clean = true; hist = [];
       if (flow) flow.clear();
-      plan = dir.plan(run.n, { retry });
+      plan = ob ? ob.plan() : dir.plan(run.n, { retry });
       if (me) me.closeOffer('next');
       if (!line) line = InlineLine.create({ cps: speed });
       line.clear(); earned = [];
       if (!wfx && window.WordFX) wfx = WordFX.create({ busy: i => !!((line && line.view(fxBase).tags || [])[i]) || !!(f && f.marks().some(m => m.i === i)) });
       if (wfx) wfx.clear();
-      f = RushFight.create({ plan, me, now, emit: onFight, lead: () => (line ? line.reach(f ? f.stack() : []) : 0) });
+      f = RushFight.create({ plan, me, now, emit: onFight, lead: () => (line ? line.reach(f ? f.stack() : []) : 0), ...(ob ? ob.fightOpts() : {}) });
       scene.setBoss(plan.slot);
       // a titan's entrance plays out before the count, with only its name card over the arena
       const entrance = scene.entrance ? scene.entrance() : 0;
       f.start(now(), entrance);
       paintHead(); paintYou(); paintStrip();
       A.quiet(false);
-      A.music(D().musicFor(plan.boss.id, 1));
+      A.music(D().musicFor(plan.boss.id, ob ? f.state(now()).stage : 1));
       A.preload(D().musicFor(plan.boss.id, 2)); A.preload(D().musicFor(plan.boss.id, 3));
       A.play('roar');
       clearTags();
       const s = plan.slot, sg = D().SIG[plan.boss.id];
       const tw = s.mark > 1 && s.i === 0 ? D().TWISTS.find(x => x.mark === s.mark) : null;
-      banner(retry ? `Retry, boss ${s.n}` : `Boss ${s.n}`, s.title, tw ? `Mark ${D().markName(s.mark)}: ${tw.text}` : sg.text, entrance ? entrance + 2200 : 2400, !!entrance);
+      if (ob) { const h = ob.head(); banner(h.small, h.name, h.line, entrance ? entrance + 2200 : 2400, !!entrance); }
+      else banner(retry ? `Retry, boss ${s.n}` : `Boss ${s.n}`, s.title, tw ? `Mark ${D().markName(s.mark)}: ${tw.text}` : sg.text, entrance ? entrance + 2200 : 2400, !!entrance);
       // only this boss's signature tip; another boss's still waiting in the queue would be wrong now
       tipQ = tipQ.filter(x => !x.startsWith('sig-'));
       const tn = q('tip'); if (tn && tn.dataset.id && tn.dataset.id.startsWith('sig-')) { tn.textContent = ''; tn.classList.remove('on'); tipUntil = 0; }
@@ -390,6 +403,7 @@ window.RushPage = (() => {
     // ---------- the fight's events ----------
     function onFight(name, p) {
       if (!f && name !== 'intro') return;
+      if (ob && f) ob.event(name, p, f);
       const S = f ? f.state(now()) : null;
       switch (name) {
         case 'intro': { const go = () => { const st = q('stage'); if (st && f && f.phase === 'intro') TT.countdown(st, null, { step: p.ms / 3 }); }; if (p.delay) wait(p.delay, go); else go(); break; }
@@ -444,7 +458,7 @@ window.RushPage = (() => {
         case 'decoyHit': dropTag(p.id, 'hit'); scene.sigHit(p.id); pop('FAKE', 'red'); break;
         case 'damage':
           paintHead();
-          if (p.kind && p.kind !== 'word' && p.kind !== 'weak' && p.kind !== 'debug') number({ amount: p.amount, big: p.kind === 'spell' || p.kind === 'boost' || p.kind === 'block', kind: p.kind, shield: p.shield });
+          if (p.kind && p.kind !== 'word' && p.kind !== 'weak' && p.kind !== 'debug' && p.kind !== 'team') number({ amount: p.amount, big: p.kind === 'spell' || p.kind === 'boost' || p.kind === 'block', kind: p.kind, shield: p.shield });
           if (p.shield && S && S.shield) scene.setShield(S.shield.hp / S.shield.max);
           break;
         case 'hurt':
@@ -476,6 +490,13 @@ window.RushPage = (() => {
     }
     function won(sum) {
       if (!f) return;
+      if (ob) {
+        scene.defeat(); A.play('defeat'); A.sting();
+        document.dispatchEvent(new CustomEvent('buddy', { detail: 'boss-down' }));
+        typed = ''; target = null; renderQueue(); paintChips(true); paintStrip();
+        wait(plan.boss.art === 'jackpot' ? 3400 : plan.boss.art === 'kit' ? 3000 : 1500, () => ob.won(sum));
+        return;
+      }
       const rec = fightRecord(sum, true);
       dir.report(plan, sum);
       RushBoard.saveDirector(dir.model());
@@ -495,6 +516,7 @@ window.RushPage = (() => {
     }
     function lost(sum) {
       if (!f) return;
+      if (ob) { A.play('roar'); typed = ''; target = null; renderQueue(); paintChips(true); wait(900, () => ob.lost(sum)); return; }
       const rec = fightRecord(sum, false);
       dir.report(plan, sum);
       RushBoard.saveDirector(dir.model());
@@ -516,6 +538,7 @@ window.RushPage = (() => {
     }
     function hideOver() { const o = q('over'); if (o) { o.hidden = true; o.innerHTML = ''; q('stage').classList.remove('has-over'); } over = null; const b = q('box'); if (b) b.classList.remove('locked'); }
     function act(a) {
+      if (ob) { ob.act(a); return; }
       if (a === 'next') { hideOver(); run.n++; nextFight(false); }
       else if (a === 'retry') { hideOver(); run.retryUsed = true; nextFight(true); }
       else if (a === 'end') endRun('lost');
@@ -680,6 +703,7 @@ window.RushPage = (() => {
       const t = now();
       f.tick(t);
       if (!f) return;
+      if (ob) { ob.tick(t, f, me); if (!f) return; }
       // the camera director keeps to the game shot while anything is coming at you (scene.js, camdir.js)
       // a thrown word counts from when it lands, not from when it is thrown: its word is lit in your line with
       // its own timer, so a short cutaway may play while it falls and must end before it gets close (camdir's lock)
@@ -694,8 +718,9 @@ window.RushPage = (() => {
     function paintHead() {
       if (!f || !q('name')) return;
       const S = f.state(now()), s = plan.slot;
-      q('name').textContent = s.title;
-      q('state').textContent = plan.retry ? `Boss ${s.n}, retry` : `Boss ${s.n}`;
+      const oh = ob ? ob.head() : null;
+      q('name').textContent = oh ? oh.name : s.title;
+      q('state').textContent = oh ? oh.state : plan.retry ? `Boss ${s.n}, retry` : `Boss ${s.n}`;
       q('state').dataset.s = Math.min(5, s.mark);
       q('num').textContent = `Phase ${S.stage} of 3`;
       q('num').dataset.p = S.stage;
@@ -718,6 +743,7 @@ window.RushPage = (() => {
       q('imeter').setAttribute('aria-valuenow', Math.ceil(p.hp));
     }
     function paintStrip() {
+      if (ob) { if (q('s-score')) ob.strip(q, f); return; }
       if (!run || !q('s-score')) return;
       const T = runTotals();
       const cur = f ? f.summary() : null;
@@ -1025,7 +1051,8 @@ window.RushPage = (() => {
     }
     function destroy() {
       GameGuard.stop();
-      if (run && !run.done && run.fights.length + (f ? 1 : 0) > 0) {
+      if (ob) { try { ob.destroy(f ? f.summary() : null); } catch (e) { console.error(e); } }
+      else if (run && !run.done && run.fights.length + (f ? 1 : 0) > 0) {
         if (f && (f.phase === 'fight' || f.phase === 'intro')) { const sum = f.summary(); if (sum.keys) fightRecord(sum, false); }
         finishRun();
       }
@@ -1035,7 +1062,7 @@ window.RushPage = (() => {
       pageEl.classList.remove('rush-live');
       delete window._rush;
     }
-    const leave = () => { if (run && !run.done && (run.fights.length || f)) { if (f && (f.phase === 'fight' || f.phase === 'intro')) { const sum = f.summary(); if (sum.keys) fightRecord(sum, false); } finishRun(); } };
+    const leave = () => { if (ob) return; if (run && !run.done && (run.fights.length || f)) { if (f && (f.phase === 'fight' || f.phase === 'intro')) { const sum = f.summary(); if (sum.keys) fightRecord(sum, false); } finishRun(); } };
     addEventListener('pagehide', leave);
 
     // ---------- test hooks ----------
@@ -1082,7 +1109,7 @@ window.RushPage = (() => {
       audio: () => A.state(),
     };
 
-    menu();
+    if (ob) startRun(); else menu();
     return {
       destroy() { removeEventListener('pagehide', leave); destroy(); },
     };

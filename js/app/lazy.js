@@ -11,7 +11,10 @@ window.Lazy = (() => {
   const G = {
     words: { js: ['js/wordbank-common.js', 'js/wordbank.js'] },
     combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector'].map(f => `js/app/combat/${f}.js`), ...['cine', 'kit', 'score', 'doom', 'meteor', 'iceage', 'zeroday', 'forkbomb'].map(f => `js/app/combat/cine/${f}.js`)] },
-    map: { css: ['css/map.css'], js: ['js/app/community.js', 'js/app/missions.js', 'js/app/worldmap.js', 'js/app/activity.js'] },
+    // the Outbreak world (OUTBREAKS.md): the numbers, the simulation and the network seam; the home map and the
+    // Outbreak pages both read it
+    obCore: { js: ['js/app/sb-data.js', 'js/app/outbreak-data.js', 'js/net/outbreak-sim.js', 'js/net/outbreak-net.js'] },
+    map: { need: ['obCore'], css: ['css/map.css'], js: ['js/app/community.js', 'js/app/missions.js', 'js/app/worldmap.js', 'js/app/activity.js'] },
     kb: { js: ['js/keyboards.js', 'js/kb3d.js'] },
     race: { need: ['words'], css: ['css/modes.css'], js: ['js/race-audio.js', 'js/race.js', 'js/games.js'] },
     passages: { js: ['js/learn/passages.js'] },
@@ -46,6 +49,9 @@ window.Lazy = (() => {
     'page:boss': { need: () => (term() ? ['bossCore', 'term'] : ['boss']), js: ['js/app/boss.js'], pre: () => (term() ? [] : ['three', 'gltf']) },   // the raid is bots now, so the operator models (about 520 KB) aren't preloaded
     'page:superboss': { need: () => (term() ? ['sbCore', 'termSB'] : ['sb3d']), js: ['js/app/superboss.js'] },
     'page:duel': { need: ['net'], js: ['js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/wordflow.js', 'js/app/camdir.js', 'js/app/arena-audio.js', 'js/app/duel-sfx.js', 'js/app/duel-arena.js', 'js/app/duel-spellfx.js', 'js/app/duel3d.js', 'js/app/showdown-rules.js', 'js/app/showdown.js', 'js/app/duel.js'], pre: ['three'] },
+    // #/outbreaks and #/outbreak/<id>; a fight loads the Boss Rush (small) or the Superboss (medium) group when it opens
+    'page:outbreaks': { need: ['obCore'], css: ['css/outbreaks.css', 'css/battery.css'], js: ['js/app/battery.js', 'js/app/outbreak-fight.js', 'js/app/outbreaks.js'] },
+    // Party was folded into Outbreaks (3 Dec 2026): #/party goes to #/outbreaks; its files stay, unlinked
     'page:party': { need: ['net'], js: ['js/room/aq.js', 'js/app/wordflow.js', 'js/app/boss-audio.js', 'js/app/rush/audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/camdir.js', 'js/app/arena-audio.js', 'js/app/party-arena.js', 'js/app/party3d.js', 'js/app/party.js'], pre: ['three'] },
     'page:u': { need: ['net'], js: ['js/app/players.js'] },
     'page:commons': { need: ['net'], css: ['css/commons.css'], js: ['js/app/player-card.js', 'js/app/commons.js'] },
@@ -55,7 +61,7 @@ window.Lazy = (() => {
     'page:settings': { need: ['words'], css: ['css/settings.css', 'css/combat.css'], js: ['js/app/wordflow.js', 'js/app/settings.js'] },
     'page:hangar': { css: ['css/hangar.css', 'css/battery.css'], js: ['js/app/idle-audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/battery.js', 'js/app/hangar.js'], pre: ['three'] },
     'page:lab': { css: ['css/lab.css'], js: ['js/app/idle-audio.js', 'js/app/combat/sfx.js', 'js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/lab.js'], pre: ['three', 'gltf', 'model-full'] },
-    'page:profile': { need: ['net'], css: ['css/ops.css'], js: ['js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/profile.js'] },
+    'page:profile': { need: ['net'], css: ['css/ops.css', 'css/outbreaks.css'], js: ['js/app/outbreak-data.js', 'js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/profile.js'] },
   };
   // need and pre can be functions, read when the group loads: the World Boss's depend on the Display mode
   const term = () => !!(window.TypeOpts && TypeOpts.get('display') === 'terminal');
@@ -80,7 +86,7 @@ window.Lazy = (() => {
   }
   // the group that defines each global other pages wait on
   const PROVIDES = { Breach: 'breach', Room: 'room', RoomItems: 'room', RushPage: 'rush', RushBoard: 'rushBoard',
-    MultiUI: 'net', Net: 'net', WordBank: 'words', LEARN: 'learn', Combat: 'combat' };
+    MultiUI: 'net', Net: 'net', WordBank: 'words', LEARN: 'learn', Combat: 'combat', OutbreakNet: 'obCore' };
 
   const files = new Map(), groups = new Map();
   const url = f => new URL(f, document.baseURI).href;
@@ -144,3 +150,11 @@ window.Lazy = (() => {
 
   return { need, provide, prefetch, groups: G };
 })();
+
+// the Outbreak pages, and #/party, which became Outbreaks (3 Dec 2026): registered here so the page list in
+// index.html (under its CSP hash) stays as it is. Router.lazy('party') there finds this page and leaves it.
+if (window.Router) {
+  Router.lazy('outbreaks', 'page:outbreaks');
+  Router.lazy('outbreak', 'page:outbreaks');
+  Router.register('party', { title: 'Outbreaks', mount() { location.replace('#/outbreaks'); }, unmount() {} });
+}

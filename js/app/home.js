@@ -54,6 +54,7 @@ Router.register('home', (() => {
                   <canvas aria-hidden="true"></canvas>
                   <div class="hm-calls" aria-hidden="true"></div>
                   <nav class="hm-missions" aria-label="Game modes on the map"></nav>
+                  <div class="hm-obs" role="group" aria-label="Outbreaks"></div>
                   <div class="hm-dots" role="group" aria-label="Countries with operators"></div>
                 </div>
               </div>

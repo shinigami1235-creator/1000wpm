@@ -281,3 +281,35 @@
   .page-home .hm-modes small { display: block; font: 400 var(--t-xs)/1.35 var(--f-head); color: var(--ink-2); }
   .page-home .hero-race { margin-top: 48px; }
 }
+
+/* ---------- Outbreaks (OUTBREAKS.md): red dots on their cities, a tag each, the card with Join ---------- */
+.page-home .hm-obs { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.page-home .hm-obs[hidden] { display: none; }
+.page-home .hm-ob {
+  position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; color: var(--red); pointer-events: auto; cursor: pointer; font: inherit; text-transform: none; letter-spacing: normal;
+}
+.page-home .hm-ob-dot {
+  position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 2px rgba(3,16,14,.9), 0 0 8px rgba(255,77,94,.75);
+}
+.page-home .hm-ob::before { content: ""; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; }   /* a bigger target to tap */
+.page-home .hm-ob:hover .hm-ob-dot, .page-home .hm-ob:focus-visible .hm-ob-dot { background: #ffd0d4; }
+.page-home .hm-ob:focus-visible { outline: none; }
+.page-home .hm-ob.full .hm-ob-dot { box-shadow: 0 0 0 2px rgba(3,16,14,.9), 0 0 0 4px rgba(255,77,94,.55); }
+.page-home .hm-ob-tag {
+  position: absolute; white-space: nowrap; padding: 3px 6px; background: rgba(3,16,14,.82); border-left: 2px solid var(--red);
+  font: 400 11px/1.25 var(--f-label); color: var(--ink-2); text-align: left; pointer-events: none; text-transform: none;
+}
+.page-home .hm-ob-tag b { display: block; font: 600 12px/1.2 var(--f-head); color: #ff8f99; letter-spacing: .02em; }
+.page-home .hm-ob-tag small { display: block; font: inherit; }
+.page-home .hm-ob-bar { display: block; height: 2px; margin-top: 3px; background: rgba(255,77,94,.22); }
+.page-home .hm-ob-bar i { display: block; height: 100%; background: var(--red); }
+.page-home .hm-ob.to-r .hm-ob-tag { left: 11px; top: -14px; }
+.page-home .hm-ob.to-l .hm-ob-tag { right: 11px; top: -14px; border-left: 0; border-right: 2px solid var(--red); text-align: right; }
+.page-home .hm-ob.to-rd .hm-ob-tag { left: 8px; top: 9px; }
+.page-home .hm-ob.to-ld .hm-ob-tag { right: 8px; top: 9px; border-left: 0; border-right: 2px solid var(--red); text-align: right; }
+.page-home .hm-ob.to-ru .hm-ob-tag { left: 8px; bottom: 9px; }
+.page-home .hm-ob.to-lu .hm-ob-tag { right: 8px; bottom: 9px; border-left: 0; border-right: 2px solid var(--red); text-align: right; }
+.page-home .hm-ob.notag .hm-ob-tag { display: none; }
+.page-home .hm-card.ob { box-shadow: 0 0 0 1px rgba(255,77,94,.6), 0 8px 30px rgba(0,0,0,.5); }
+.page-home .hm-card.ob > b { color: #ff8f99; }

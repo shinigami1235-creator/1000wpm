@@ -196,7 +196,7 @@ Router.register('hangar', (() => {
     } else if (tab === 'Arm') {
       h += `<div class="hg-group"><span class="label">Arm tool</span>${cards('arm', BotKit.OPTIONS.arm, L)}<p class="hg-hint">Changes the look only. It fires when you cast a spell.</p></div>`;
     } else if (tab === 'Orb') {
-      h += `<div class="hg-group"><span class="label">Orb</span>${cards('orb', BotKit.OPTIONS.orb, L)}<p class="hg-hint">Your bot charges it as you type in Duel and Party, and it fires when you finish the word.</p></div>`;
+      h += `<div class="hg-group"><span class="label">Orb</span>${cards('orb', BotKit.OPTIONS.orb, L)}<p class="hg-hint">Your bot charges it as you type in Duel, Boss Rush and Outbreaks, and it fires when you finish the word.</p></div>`;
     } else if (tab === 'Trail') {
       h += `<div class="hg-group"><span class="label">Trail</span>${cards('trail', BotKit.OPTIONS.trail, L)}<p class="hg-hint">Left behind as your bot flies in the raid.</p></div>`;
     } else if (tab === 'Moves') {

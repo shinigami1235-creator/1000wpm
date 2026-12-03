@@ -57,7 +57,7 @@ window.SuperBots = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-  const ITEM = { shield: '#f2c230', heal: '#39ff88', overclock: '#ff8a3d', slowmo: '#9fd8ff', hype: '#ffd84a' };
+  const ITEM = { shield: '#f2c230', heal: '#39ff88', overclock: '#ff8a3d', slowmo: '#9fd8ff', hype: '#ffd84a', mate: '#8fd4ff' };
   // the bot's patch of the arena (world units): Art's side, well clear of every boss
   const ZONE = { x: 7.5, zNear: 10.8, zFar: 18.6, lo: 0.5, hi: 3.0 };
   // where drops land (spot from the rules picks one; the scene skips a spot right under the bot)
@@ -812,8 +812,23 @@ window.SuperBots = (() => {
       crowd.meshes.forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
     }
 
+    // ---------- an Outbreak's other operators (OUTBREAKS.md) ----------
+    // event mates { list: [{ name }] }: their bots hold the ally posts for as long as they're in the fight (4 at most);
+    // event teamHit { who }: that one's damage landed, so it fires
+    function syncMates(list) {
+      const want = list.slice(0, CAP).map(x => x.name);
+      for (const a of allies) if (a.mate && a.state !== 'out' && !want.includes(a.name)) leave(a);
+      for (const name of want) {
+        if (allies.some(a => a.mate && a.name === name && a.state !== 'out')) continue;
+        const a = spawnAlly(name, 'mate');
+        if (a) { a.mate = true; a.leaveAt = Infinity; a.shotAt = Infinity; }
+      }
+    }
+
     // ---------- events ----------
     function event(n, d = {}, snap) {
+      if (n === 'mates' && !fin) syncMates(d.list || []);
+      if (n === 'teamHit' && d.who && !fin) { const a = allies.find(x => x.mate && x.name === d.who && x.state === 'fight'); if (a) allyShot(a); }
       if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
       if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever') {
         bot.attack(clamp((d.tier || 1) - 1, 0, 3)); keys = 0;
