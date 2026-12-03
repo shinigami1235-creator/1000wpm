@@ -39,6 +39,8 @@ window.Lazy = (() => {
     breach: { js: ['js/breach/load.js'], ready: () => window.Breach && window.Breach.endlessScores },
     room: { js: ['js/room/load.js'], ready: () => window.Room && window.RoomItems },
     operator: { js: ['js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/op-stage.js'] },
+    // the operator line-up and duel face-off before a fight (js/app/lineup.js); the fight pages have BotKit
+    lineup: { need: ['operator'], js: ['js/app/lineup.js'] },
 
     // pages
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it

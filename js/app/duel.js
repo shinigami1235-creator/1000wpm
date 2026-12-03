@@ -54,6 +54,7 @@ Router.register('duel', (() => {
   function showdown(kind, opp) {
     stopFight();
     mode = 'showdown'; clearTimeout(incT);
+    warmOps();
     const again = () => update(location.hash.replace(/^#\/duel\/?/, '').split('/'));
     sd = Showdown.start(el, { mode: kind, opponent: opp, again });
   }
@@ -230,9 +231,22 @@ Router.register('duel', (() => {
     }).catch(err => { if (el) el.innerHTML = `<div class="panel du-wait"><p>${e(err.message)}</p><a class="btn out" href="#/duel">Back to duels</a></div>`; });
   }
 
+  // ---------- the face-off before the countdown (js/app/lineup.js, Gid 4 Dec 2026) ----------
+  // The two operators across a line with their names and MMR, then the cut to the bots. It plays once this side's
+  // arena has loaded and before it tells the server it's ready, only if both operators loaded during the wait.
+  function warmOps() { if (window.Lazy) Lazy.need('lineup').then(() => Lineup.warm(Lineup.crowd)).catch(() => {}); }
+  function faceoff(at, P, me, bots, cols) {
+    const LU = window.Lineup, stage = el && el.querySelector('[data-stage]');
+    if (!LU || !window.Operator || !stage || info !== at || mode !== 'fight') return null;
+    const sides = [0, 1].map(k => ({ preset: LU.presetOf(P[k], k === me), bot: bots[k], name: P[k].name, mmr: P[k].art ? NetRating.ART : P[k].rating, color: cols[k] }));
+    if (!LU.ready(sides.map(x => x.preset)) || !LU.once('duel:' + at.id)) return null;
+    return LU.faceoff(stage, sides);
+  }
+
   // ---------- searching ----------
   function start(o) {
     mode = 'search'; waitC = null; incoming = null; clearTimeout(incT);
+    warmOps();
     const label = o.mode === 'art' ? 'Loading Art\'s ghost' : o.mode === 'watch' ? 'Finding two bots' : o.mode === 'player' ? 'Starting the duel' : 'Finding a bot at your level';
     el.innerHTML = `<div class="du-wait panel"><div class="loading-state">${label}</div><a class="btn out" href="#/duel">Cancel</a></div>`;
     const want = o;
@@ -242,6 +256,7 @@ Router.register('duel', (() => {
   // ---------- the fight ----------
   function fight(i) {
     mode = 'fight'; info = i; endShown = false; fog = 0; typedWas = [0, 0]; hpAt = [0, 0];
+    warmOps();
     const P = info.players, me = info.you;
     const L = 0, R = 1;
     // each side's bot: yours from the hangar (owned parts only), everyone else's seeded from their name, Art's in his cyan
@@ -308,7 +323,7 @@ Router.register('duel', (() => {
     // The countdown starts only when both sides are; a stuck load gives up after 12 seconds.
     const chars = [...new Set(info.words.flat().join('') + Combat.SPELLS().map(x => x.word).join(''))].join('');
     const at = info;
-    Promise.race([scene.warm(chars), new Promise(r => setTimeout(r, 12000))]).then(() => { if (info === at && mode === 'fight') Net.match.ready(); });
+    Promise.race([scene.warm(chars), new Promise(r => setTimeout(r, 12000))]).then(() => faceoff(at, P, me, bots, cols)).then(() => { if (info === at && mode === 'fight') Net.match.ready(); });
     el.querySelector('[data-leave]').addEventListener('click', () => { if (me < 0) { Net.match.leave(); location.hash = '#/duel'; } else GameGuard.confirm(); });
     // leaving mid-fight asks first; Esc opens the menu (the duel can't pause: the other side keeps typing)
     if (me >= 0) GameGuard.start({

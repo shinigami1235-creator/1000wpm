@@ -151,7 +151,14 @@ window.Showdown = (() => {
       window._sd = { scene: () => scene, m: () => m, words: () => words[m.round] || [], spell: () => spells[m.round], cur: i => cur(i), odSpell: () => odSpells[m.round], key: k => key(k), skip: () => { if (m.phase === 'type') m.at = m.clock - C.roundMs; },
         hold: on => { held = !!on; scene._impl() && scene._impl()._hold(held); }, ctl };   // tests
       const chars = [...new Set(words.flat().join(''))].join('');
-      Promise.race([scene.warm(chars), new Promise(r => setTimeout(r, 12000))]).then(() => { if (alive) countIn(1); });
+      // the face-off (js/app/lineup.js): the two operators, then the cut to the bots, when both loaded during the wait
+      Promise.race([scene.warm(chars), new Promise(r => setTimeout(r, 12000))]).then(() => {
+        const LU = window.Lineup;
+        if (!alive || !LU || !window.Operator) return null;
+        const sides = [0, 1].map(k => ({ preset: LU.presetOf(P[k], k === me), bot: bot[k], name: P[k].name, mmr: P[k].rating, color: cols[k] }));
+        if (!LU.ready(sides.map(x => x.preset)) || !LU.once('sd:' + seed)) return null;
+        return LU.faceoff(stage, sides);
+      }).then(() => { if (alive) countIn(1); });
       el.querySelector('[data-leave]').addEventListener('click', () => { if (me < 0) { location.hash = '#/duel/showdown'; return; } GameGuard.confirm(); });
       if (me >= 0) {
         const box = el.querySelector('[data-box]');

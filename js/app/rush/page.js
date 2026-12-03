@@ -4,7 +4,8 @@
 //   RushPage.mount(host, pageEl, ob) -> one Outbreak fight (js/app/outbreaks.js, OUTBREAKS.md): no menu, no director and
 //     no run; ob supplies the plan and fight options and gets every event, tick, the win, the loss and leaving:
 //     ob = { plan(), fightOpts(), head(), view(ctx), event(name, p, f), tick(t, f, me), strip(q), won(sum), lost(sum),
-//            act(a), quit(leaving) -> summary | null, after(), destroy() }
+//            act(a), quit(leaving) -> summary | null, after(), destroy(), intro(stage, go) (optional: plays before the
+//            first fight starts, then calls go) }
 // The fight rules are in fight.js, the internal monitor in director.js, the 3D in
 // scene.js, the music in audio.js and the scoreboard in board.js. RUSH.md has the rules.
 // The layout reuses the World Boss page's calm styles (.page-boss in css/site.css) and
@@ -190,7 +191,13 @@ window.RushPage = (() => {
         pause: on => holdRun(on), cast: r => { if (f && view === 'fight') runCast(r.spell, r); }, cine: r => playCine(r) }) : null;
       comboShown = false;
       fightView();
-      nextFight(false);
+      // an Outbreak plays its squad line-up first (js/app/outbreaks.js, js/app/lineup.js)
+      if (ob && ob.intro) {
+        // the word lines hold their place under it (filled, unseen), so nothing below the arena moves at the cut
+        const box = q('box');
+        if (box && window.WordFlow) { box.style.visibility = 'hidden'; if (!flow) flow = WordFlow.create(q('queue'), { lines: 3 }); flow.render({ cur: 'ready', typed: '', mine: true, next: Array(60).fill('ready') }); }
+        ob.intro(q('stage'), () => { if (box) box.style.visibility = ''; if (scene && view === 'fight' && !f) nextFight(false); });
+      } else nextFight(false);
       // leaving mid-run asks first, Esc pauses, and a run ended by leaving shows its result (js/app/game-guard.js)
       if (ob) GameGuard.start({
         name: 'fight',

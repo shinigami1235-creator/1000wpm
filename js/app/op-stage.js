@@ -11,6 +11,10 @@
 // frame: 'full' whole bodies, 'bust' head and shoulders, 'waist' from the hips up. lite: true (default) or false.
 // light: 'studio' (neutral key, theme rim) or 'room' (warmer, softer, for room pictures).
 // still: true renders one frame and stops (also when the reader prefers reduced motion).
+// wait: true draws nothing until st.go(), so a caller can add its own things and st.compile() (textures uploaded,
+// shaders compiled off the main thread where the browser can, and one unseen frame; a Promise) before the first frame.
+// onFrame(dt, st): called before every draw with the seconds since the last one (0 on a resize or a set), so a caller
+// can move st.camera or add its own things to st.scene (st.three is the three.js module with RoundedBoxGeometry).
 window.OpStage = (() => {
   let T = null;
   async function three() {
@@ -40,7 +44,7 @@ window.OpStage = (() => {
     const rim = new THREE.DirectionalLight(accent(), warm ? 0.7 : 1.4); rim.position.set(2, 2.5, -3); scene.add(rim);
     const fill = new THREE.DirectionalLight('#9fb6c8', 0.5); fill.position.set(3, 1, 2); scene.add(fill);
 
-    let list = [], dead = false, raf = 0, last = 0, visible = true;
+    let list = [], dead = false, raf = 0, last = 0, visible = true, api = null, step = 0, waiting = !!o.wait;
     // fit the camera round everyone: the width of the row and the height the frame asks for
     function fit() {
       const w = host.clientWidth || 1, h = host.clientHeight || 1;
@@ -75,14 +79,18 @@ window.OpStage = (() => {
       }
       fit(); draw();
     }
-    function draw() { if (!dead) renderer.render(scene, camera); }
+    function draw() {
+      if (dead || waiting) return;
+      if (o.onFrame && api) { o.onFrame(step, api); step = 0; }
+      renderer.render(scene, camera);
+    }
     function loop(now) {
       if (dead) return;
       raf = requestAnimationFrame(loop);
       if (!visible || document.hidden) { last = now; return; }
       const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
       for (const c of list) { c.t += dt; c.op.at(animOf(c), c.t); }
-      draw();
+      step = dt; draw();
     }
     const ro = new ResizeObserver(() => { fit(); draw(); }); ro.observe(host);
     const io = new IntersectionObserver(es => { visible = es.some(e => e.isIntersecting); }); io.observe(host);
@@ -90,21 +98,32 @@ window.OpStage = (() => {
     addEventListener('wpm-theme', onTheme);
     await set(o.ops);
     if (!still) raf = requestAnimationFrame(loop);
-    return {
+    return (api = {
       get ops() { return list.map(c => c.op); },
-      canvas: cv,
+      canvas: cv, scene, camera, renderer, three: THREE,
+      // where each operator stands: { x, z, scale, op }
+      get placed() { return list.map(c => ({ x: c.x, z: c.z, scale: c.scale, op: c.op })); },
       set,
       // change one operator's animation; 'celebrate' plays its own win pose
       play(i, anim) { const c = list[i]; if (!c) return; c.anim = anim; c.a = null; c.t = 0; c.op.at(animOf(c), 0); draw(); },
       // stop or start the motion (a still frame stays on screen)
       pause(on) { still = on; cancelAnimationFrame(raf); if (!on && !dead) { last = 0; raf = requestAnimationFrame(loop); } else draw(); },
       render: draw,
+      go() { if (waiting) { waiting = false; draw(); } },
+      compile() {
+        const seen = new Set();
+        scene.traverse(x => { for (const m of x.material ? [].concat(x.material) : []) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) {} } } });
+        let p;
+        try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera).catch(() => {}) : Promise.resolve(renderer.compile(scene, camera)); } catch (e) { p = Promise.resolve(); }
+        // then one frame nobody sees: the face shapes and the skeletons set up their data on a model's first draw
+        return p.then(() => { if (!dead) { if (o.onFrame) o.onFrame(0, api); renderer.render(scene, camera); } });
+      },
       dispose() {
         dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); removeEventListener('wpm-theme', onTheme);
         for (const c of list) c.op.dispose(); list = [];
         renderer.dispose(); renderer.forceContextLoss(); cv.remove();
       },
-    };
+    });
   }
   return { mount };
 })();
