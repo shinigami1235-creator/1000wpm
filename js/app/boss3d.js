@@ -1215,13 +1215,14 @@ window.BossScene = (() => {
       const sd = (tB.z * (gamePos.x - y.x) - tB.x * (gamePos.z - y.z)) > 0 ? 1 : -1;
       o.copy(y).addScaledVector(tB, 1.5); o.x += tB.z * sd * (3.2 - 0.6 * ease(u)); o.z -= tB.x * sd * (3.2 - 0.6 * ease(u)); o.y = y.y + 0.5; l.copy(y); l.y += 0.3; },
       { len: 0.6, slow: 0.6, cut: 1, omega: 12, fov: 34, frame: ['face', -0.3, 0.05], face: 1 });   // the face a third in from the left
-    // a buff on your bot (4 Dec 2026): the same side-on look as CLOSE but back far enough for the buff's whole effect
-    // round the bot (the rain column, the flames, the shield plates), not just its face
+    // a buff on your bot (4 Dec 2026): high over its shoulder, back far enough for the buff's whole effect round the bot
+    // (the rain column, the flames, the shield plates) with the boss ahead. Not side on: the squad stands in a row and
+    // a side-on camera that far out ran into the next bot
     const BUFF_W = P((u, o, l) => {
       const y = raidPos[RAID]; toBoss(y);
       const sd = (tB.z * (gamePos.x - y.x) - tB.x * (gamePos.z - y.z)) > 0 ? 1 : -1;
-      o.copy(y).addScaledVector(tB, 2.2); o.x += tB.z * sd * (6.4 - 0.6 * ease(u)); o.z -= tB.x * sd * (6.4 - 0.6 * ease(u)); o.y = y.y + 1.6; l.copy(y); l.y += 0.9; },
-      { len: 0.9, cut: 1, omega: 12, fov: 40, frame: ['face', -0.3, -0.05], face: 1 });
+      o.copy(y).addScaledVector(tB, -(5.2 - 0.6 * ease(u))); o.x += tB.z * sd * 1.6; o.z -= tB.x * sd * 1.6; o.y = y.y + 3.4; l.copy(y).addScaledVector(tB, 3); l.y = y.y + 1.2; },
+      { len: 0.9, cut: 1, omega: 12, fov: 46, face: 1 });
     const WIDE_HIT = P((u, o, l) => {                                  // side on to the boss as it's hit
       bossFrame(); const H = bossH(), d = fitD(H, 0.55, 40) * (1 - 0.12 * u), sd = bS.dot(tB.copy(gamePos).sub(root.position)) > 0 ? 1 : -1;
       o.copy(root.position).addScaledVector(bS, sd * d).addScaledVector(bF, d * 0.2); o.y = H * 0.35 + 1.2 * u; l.copy(anchorCore); },

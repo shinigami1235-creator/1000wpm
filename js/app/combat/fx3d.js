@@ -604,8 +604,8 @@ Combat.FX = (() => {
           for (let i = 1; i <= 8; i++) {
             path(tl + (hd - tl) * i / 8, h3);
             const f = i / 8;
-            seg(h2, h3, w * 0.9 * f, col, 0.5 * f);
-            seg(h2, h3, w * 0.28 * f, e.core, 1.5 * f);
+            seg(h2, h3, w * 0.6 * f, col, 0.5 * f);
+            seg(h2, h3, w * 0.2 * f, e.core, 1.4 * f);
             h2.copy(h3);
           }
           flare(h3, col, w * 1.9, 0.05, 1.0, 0.1); flare(h3, e.core, w * 0.75, 0.04, 1.1, 0.1);   // a hard head, not a glow ball (4 Dec 2026)
@@ -1436,7 +1436,7 @@ Combat.FX = (() => {
       decal(t2, col, 7, 1.2, 0.6);
       light(t1, col, 1.6, 0.6);
       juice('shake', 0.25);
-      e.tongues = Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * Math.PI * 2, h: rnd(1.5, 2.6), ph: rnd(0, 6) }));
+      e.tongues = Array.from({ length: 10 }, (_, i) => ({ a: i / 10 * Math.PI * 2, h: rnd(2.2, 3.4), ph: rnd(0, 6) }));
       e.update = () => {
         P(cs, 'pos', t1);
         const k = 1 - e.t / 0.6; if (k <= 0) return false;
@@ -1453,6 +1453,11 @@ Combat.FX = (() => {
           }
         }
         circle(t2.copy(t1).setY(0.1), UP, 0.5 + e.t * 12, 0.16, col, 1.6 * k, 28);
+        // (4 Dec 2026) three rings of fire climb round you, the last one red, so the burst reads as a blaze going up
+        for (let j = 0; j < 3; j++) {
+          const v = (e.t - j * 0.08) / 0.45; if (v < 0 || v >= 1) continue;
+          circle(t2.set(t1.x, 0.1 + v * 3.6, t1.z), UP, 1.7 - 0.6 * v, 0.12, j === 2 ? red : j ? col : hot, 1.6 * (1 - v), 24, e.t * 4 * (j % 2 ? 1 : -1));
+        }
         return true;
       };
       aura('frenzy', true, { caster: cs, ms: (e.effect && e.effect.ms) || 8000 });
@@ -1788,7 +1793,7 @@ Combat.FX = (() => {
       P(tg, 'top', t1); const Hs = clamp(t1.y, 5, 40) / 8;
       sigil(cs, deep, 0.35, 1.8);
       P(cs, 'pos', t1);
-      comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.45, col, 1.3, null, { delay: 0.12, arc: 3, glyph: G.shard, core: white });
+      comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.45, deep, 1.2, null, { delay: 0.12, arc: 3, glyph: G.shard, core: col });
       // the trap: sixteen crystals round its feet in two rings, the inner ones taller, all leaning in
       e.ring = Array.from({ length: 16 }, (_, i) => {
         const inner = i % 2, a = (i / 16) * Math.PI * 2 + rnd(-0.12, 0.12);
@@ -2431,7 +2436,7 @@ Combat.FX = (() => {
         decal(t1, red, 34 * S, 2.6, 1, 0.3);
         if (!reduce) burst(t1, 40, 14 * S, CHIP, 0.6, 1.4, G.box, { up: 1.4, grav: 18, drag: 0.4 });
         react(tg, 'break', h.power);
-        juice('stop', 170); juice('glitch', 1, 0.9); juice('tint', '#ff3b4f', 0.35);
+        juice('stop', 170); juice('glitch', 0.8, 0.6); juice('tint', '#ff3b4f', 0.3);
       };
       e.update = () => {
         strikes(e);
@@ -2484,8 +2489,8 @@ Combat.FX = (() => {
         if (u >= 1.6) return false;
         if (u < 1) {
           const k = 1 - u;
-          seg(sky, t1, 9 * S * k, deep, 0.6 * k);
-          seg(sky, t1, 4 * S * k, red, 0.9 * k);
+          seg(sky, t1, 6 * S * k, deep, 0.45 * k);   // (4 Dec 2026) a harder lance, less red haze round it
+          seg(sky, t1, 3.2 * S * k, red, 1.0 * k);
           seg(sky, t1, 1.3 * S * k, hi, 2 * k);
           for (let w = 0; w < 3; w++) { const v = clamp(u * 1.3 - w * 0.15, 0, 1); if (v > 0 && v < 1) circle(t4.copy(t1).setY(0.15), UP, (2 + ease(v) * 34) * S, 0.5 * S, w === 1 ? hi : red, 2 * (1 - v), 48); }
         }
