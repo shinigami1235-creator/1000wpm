@@ -566,7 +566,7 @@ window.SuperFight = (() => {
       const at = t(), c = me.state();
       const tg = typeables().filter(x => x.kind !== 'stack' && x.kind !== 'finish').map(pub);
       return {
-        v: 1, t: Math.round(fightMs()), status, boss: B.id, dial: T.id, phase, hp, maxHp,
+        v: 1, t: Math.round(fightMs()), status, boss: B.id, dial: T.id, dialName: T.name, dialWpm: T.wpm, phase, hp, maxHp,
         enrageIn: status === 'countdown' ? enrageS * 1000 : Math.round(enrageS * 1000 - fightMs()), enraged,
         countdown: status === 'countdown' ? Math.max(0, Math.round(t0 - at)) : 0,
         art: {

@@ -26,11 +26,12 @@ const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 function crewOf(mates, s) { return mates.map((k, i) => ({ name: 'mate' + i, wpm: 80, join: -1, leave: Infinity, until: Infinity, rate: k / (s.targetMin * MIN) })); }
 
 // ---------- a small outbreak: the Boss Rush fight and a typist (the same player as tools/rush/sim.js) ----------
-function rushFight(bossId, wpm, seed, mates = []) {
+// frac: the share of HP left when you join (1: you all start together)
+function rushFight(bossId, wpm, seed, mates = [], frac = 1) {
   clock = 0;
   const rng = rngOf(seed);
   const n = mates.length + 1;
-  const s = OF.setup({ boss: bossId, wpm, units: mates.length ? 1 + X.N.joinShare * (mates.length - 1) : 1, frac: 1, first: !mates.length });
+  const s = OF.setup({ boss: bossId, wpm, units: mates.length ? 1 + X.N.joinShare * (mates.length - 1) : 1, frac, first: !mates.length });
   const plan = OF.rushPlan(s);
   const me = Combat.create({ now: () => clock, rng, select: true });
   const f = RushFight.create({ plan, me, now: () => clock, rng, pick: o => WordBank.pick({ ...o, rng }), maxHp: s.max, startHp: s.start, ref: s.ref });
@@ -88,11 +89,11 @@ function rushFight(bossId, wpm, seed, mates = []) {
 }
 
 // ---------- a medium outbreak: the Superboss fight and its bot ----------
-function sbFight(bossId, wpm, seed, mates = []) {
+function sbFight(bossId, wpm, seed, mates = [], frac = 1) {
   clock = 0;
   const rng = rngOf(seed);
   const n = mates.length + 1;
-  const s = OF.setup({ boss: bossId, wpm, units: mates.length ? 1 + X.N.joinShare * (mates.length - 1) : 1, frac: 1, first: !mates.length });
+  const s = OF.setup({ boss: bossId, wpm, units: mates.length ? 1 + X.N.joinShare * (mates.length - 1) : 1, frac, first: !mates.length });
   const dyn = X.Dyn.create({ on: DYN }), smp = OF.sampler();
   const o = OF.sbOpts(s, dyn, () => n);
   const f = SuperFight.create({ ...o, now: () => clock, rng, inline: { flow: () => null }, select: true });
@@ -122,16 +123,18 @@ function sbFight(bossId, wpm, seed, mates = []) {
 
 const runs = +(process.argv[2] || (process.env.FAST ? 1 : 2));
 const only = process.argv[3];
-const fmt = m => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
+const fmt = m => { const t = Math.round(m * 60); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 let bad = 0;
 const rows = [];
 for (const [bossId, kind] of only ? only.split(',').map(b => [b, X.boss(b).size]) : [['king', 'small'], ['brute', 'small'], ['hydra', 'medium'], ['leviathan', 'medium']]) {
-  for (const wpm of [60, 100]) for (const mates of process.env.SOLO ? [[]] : [[], [0.8, 0.8, 0.8]]) {
+  // alone; with 3 others (simulated operators average 0.8 of a solo in the target time) all starting at full HP; and
+  // joining 3 others when it's at half
+  for (const wpm of [60, 100]) for (const [mates, frac] of process.env.SOLO ? [[[], 1]] : [[[], 1], [[0.8, 0.8, 0.8], 1], [[0.8, 0.8, 0.8], 0.5]]) {
     const res = [];
-    for (let i = 0; i < runs; i++) res.push((kind === 'small' ? rushFight : sbFight)(bossId, wpm, 1000 + i * 131 + wpm, mates));
+    for (let i = 0; i < runs; i++) res.push((kind === 'small' ? rushFight : sbFight)(bossId, wpm, 1000 + i * 131 + wpm, mates, frac));
     const won = res.filter(r => r.won);
     const min = avg(won.map(r => r.min));
-    const line = `${X.boss(bossId).name.padEnd(18)} ${kind.padEnd(6)} ${String(wpm).padStart(3)} wpm ${mates.length ? '+3 mates' : 'solo    '}  won ${won.length}/${runs}  kill ${won.length ? fmt(min) : '-'}  your share ${(100 * avg(res.map(r => r.mine))).toFixed(0)}%  pace level ${avg(res.map(r => r.level)).toFixed(1)} (peak ${Math.max(...res.map(r => r.peak))})  HP ${res[0].max}${process.env.CAL ? `  rate ${Math.round(res[0].max / Math.max(0.1, min))}/min` : ''}`;
+    const line = `${X.boss(bossId).name.padEnd(18)} ${kind.padEnd(6)} ${String(wpm).padStart(3)} wpm ${mates.length ? (frac < 1 ? '+3, at 50%' : '+3 mates  ') : 'solo      '}  won ${won.length}/${runs}  kill ${won.length ? fmt(min) : '-'}  your share ${(100 * avg(res.map(r => r.mine))).toFixed(0)}%  pace level ${avg(res.map(r => r.level)).toFixed(1)} (peak ${Math.max(...res.map(r => r.peak))})  HP ${res[0].max}${process.env.CAL ? `  rate ${Math.round(res[0].max / Math.max(0.1, min))}/min` : ''}`;
     console.log(line);
     rows.push({ bossId, kind, wpm, mates: mates.length, won: won.length, runs, min });
     const t = X.SIZES[kind].targetMin;

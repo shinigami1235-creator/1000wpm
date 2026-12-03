@@ -412,3 +412,7 @@ Gid's rule (22 Nov 2026): **rooms stay public**, so there are no private group c
 - **Keeping private chats** is an open question for Gid (see REVIEW.md). Proposed: 30 days, shorter than the rooms' 90, and a reported chat kept until the report is closed.
 
 The sim backend tests these with `Net.test({ chatMode: 'quick' | 'off', chatRooms: 'learn' })`, or `window.__netTest` set before the scripts load. `chatBots`, `chatRate`, `chatChurnMs` and `chatReply` also change the simulated rooms. Unit tests: `node tools/net/chat-test.js`.
+
+## Outbreaks
+
+The Outbreak world (OUTBREAKS.md) is simulated in `js/net/outbreak-sim.js` and reached only through `js/net/outbreak-net.js` (`OutbreakNet`): `list`, `get`, `crew`, `join`, `report`, `kill` and the `spawn` event. A server replaces the inside of `outbreak-net.js`; OUTBREAKS.md, "The server", lists what it answers.

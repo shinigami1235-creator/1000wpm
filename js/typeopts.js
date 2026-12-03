@@ -309,12 +309,12 @@ window.TypeOpts = (() => {
   }
 
   apply();
-  // F2 switches the Display mode inside a fight that has both views (the World Boss and the Superbosses);
-  // the page swaps its view on the change and the fight runs on
+  // F2 switches the Display mode inside a fight that has both views (the World Boss, the Superbosses and a Superboss
+  // Outbreak); the page swaps its view on the change and the fight runs on
   addEventListener('keydown', e => {
     if (e.key !== 'F2' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const r = window.Router && Router.current ? Router.current() : '';
-    if (r !== 'boss' && r !== 'superboss') return;
+    if (r !== 'boss' && r !== 'superboss' && !(r === 'outbreak' && document.querySelector('.ob-sbpage'))) return;
     e.preventDefault();
     set('display', get('display') === 'terminal' ? 'combat' : 'terminal');
   }, true);

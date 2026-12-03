@@ -55,7 +55,7 @@ window.TermSB = (() => {
         <div class="wbt-row"><span>TARGET INTEGRITY</span><b class="red" data-t="hpp">100.0%</b></div>
         <div class="wbt-bar red"><i data-t="hpbar"></i><s style="left:33.3%"></s><s style="left:66.6%"></s></div>
         <div class="wbt-sub" data-t="hpn"></div>
-        <div class="wbt-row"><span>ART INTEGRITY</span><b data-t="artp">100</b></div>
+        <div class="wbt-row"><span>${esc((opts.who || 'Art').toUpperCase())} INTEGRITY</span><b data-t="artp">100</b></div>
         <div class="wbt-bar" data-t="artbarbox"><i data-t="artbar"></i></div>
         <div class="wbt-sub" data-t="artn"></div>
       </section>
@@ -198,7 +198,7 @@ window.TermSB = (() => {
     function paintAlert() {
       const th = threat();
       if (!th) {
-        const msg = !s ? '' : s.status === 'won' ? 'TARGET DOWN' : s.status === 'lost' ? 'ART IS DOWN' : s.enraged ? 'no active threat. enraged' : `no active threat. enrage in ${Math.floor(Math.max(0, s.enrageIn) / 60000)}:${pad(Math.floor(Math.max(0, s.enrageIn) / 1000) % 60, 2)}`;
+        const msg = !s ? '' : s.status === 'won' ? 'TARGET DOWN' : s.status === 'lost' ? `${esc((opts.who || 'Art').toUpperCase())} ${opts.who === 'You' ? 'ARE' : 'IS'} DOWN` : s.enraged ? 'no active threat. enraged' : `no active threat. enrage in ${Math.floor(Math.max(0, s.enrageIn) / 60000)}:${pad(Math.floor(Math.max(0, s.enrageIn) / 1000) % 60, 2)}`;
         const html = `<span class="wbt-al-t">// THREAT MONITOR</span><span class="wbt-al-n">${esc(msg)}</span>`;
         if (alertKey !== html) { alertKey = html; n.alert.dataset.s = 'calm'; n.alert.innerHTML = html; }
         return;
@@ -217,7 +217,9 @@ window.TermSB = (() => {
       if (!s) return;
       const dial = window.SuperData ? SuperData.dial(s.dial) : null;
       const enr = s.enraged ? '<em>ENRAGED</em>' : `ENRAGE ${Math.floor(Math.max(0, s.enrageIn) / 60000)}:${pad(Math.floor(Math.max(0, s.enrageIn) / 1000) % 60, 2)}`;
-      const meta = `PHASE ${s.phase}/3 <i>|</i> ${esc((dial ? dial.name : s.dial || '').toUpperCase())}${dial ? ` ${dial.wpm} WPM` : ''} <i>|</i> ${enr}`;
+      // an Outbreak's pace has no dial: its own name and the speed it asks for now
+      const dn = s.dialName || (dial ? dial.name : s.dial || ''), dw = s.dialWpm || (dial ? dial.wpm : 0);
+      const meta = `PHASE ${s.phase}/3 <i>|</i> ${esc(dn.toUpperCase())}${dw ? ` ${dw} WPM` : ''} <i>|</i> ${enr}`;
       const key = B.id + meta;
       if (key !== idKey) { idKey = key; n.no.textContent = `// SUPERBOSS ${pad(B.n || 1, 2)}`; n.name.textContent = snake(B.name); n.meta.innerHTML = meta; }
       const f = s.maxHp ? s.hp / s.maxHp : 1;

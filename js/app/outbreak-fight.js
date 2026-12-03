@@ -37,7 +37,6 @@ window.OutbreakFight = (() => {
     // the fight enrages at 2.2 times T: here past the target time, not after 75 s
     knobs.T = s.targetMin * 60;
     const plan = { n: 1, slot: { n: 1, i, mark: 1, boss: b, title: b.name }, boss: b, mark: 1, twists: [], S: s.base, knobs, floor: null, help: null, boost: null, retry: false, why: ['outbreak'], outbreak: true };
-    plan.base = { ...knobs };
     rushPace(plan, s, 1, 1);
     return plan;
   }

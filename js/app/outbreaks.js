@@ -337,6 +337,7 @@
       },
       tick(t, f, me) {
         f0 = f;
+        if (f.phase !== 'fight') { paintTeam(); return; }
         const sm = f.summary();
         L.my = sm.dmg;
         L.step(t, { keys: sm.keys, good: sm.good, letters: sm.letters, hits: hits.n },
@@ -505,7 +506,16 @@
     addEventListener('wpm-sound', snd);
     SuperAudio.setOn(TT.soundOn());
     // tests: the boss to 0 HP, then the finish phrase typed for you once the stagger is over
-    const win = () => { fight.debug.finish(60000); setTimeout(() => { const st = fight.state(); if (st.finish) for (const ch of st.finish.phrase) fight.char(ch); }, 1700); };
+    const pickOpen = () => { const sel = fight.me.selection(); if (sel) { const r = fight.me.pick(Combat.spell(sel.spells[0]).word); if (r) fight.pickCast(r); } };
+    const win = () => {
+      pickOpen(); fight.debug.finish(60000);
+      const t0 = Date.now(), iv = setInterval(() => {
+        pickOpen();
+        const st = fight.state();
+        if (st.status === 'finish' && st.finish) { for (const ch of st.finish.phrase) fight.char(ch); clearInterval(iv); }
+        else if (st.status !== 'stagger' || Date.now() - t0 > 15000) clearInterval(iv);
+      }, 200);
+    };
     hooks({ L, kind: 'sb', win, fight: () => fight, begin, arena });
     return () => {
       GameGuard.stop();
@@ -531,6 +541,8 @@
     clear: () => NET().test.clear(),
     list: () => NET().list(),
     get: gid => NET().get(gid),
+    // the speed outbreaks are sized for in this tab (otherwise your recent average, or 60)
+    wpm: n => { window.__obWpm = n || 0; return X().wpmOf(); },
     // the fight now
     layer: () => cur && cur.L,
     fight: () => cur && cur.fight(),

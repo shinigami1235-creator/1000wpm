@@ -73,7 +73,7 @@
     function mountView() {
       const term = termView(), S = term ? window.TermSB : window.SuperScene;
       if (!S) { Lazy.need(term ? 'termSB' : 'sb3d').then(() => { if (!viewGone && !scene) mountView(); }).catch(() => {}); return; }
-      scene = S.mount(root, { boss: (s && s.boss) || boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake, inset });
+      scene = S.mount(root, { boss: (s && s.boss) || boss, onPop: pop, onFrame: frame, reduceShake: opts().reduceShake, inset, who });
       scene.ready.then(ok => { const l = root.querySelector('.sb-loading'); if (ok && l) l.remove(); if (onReady && !readyOnce) { readyOnce = true; onReady(); } })
         .catch(() => { const l = root.querySelector('.sb-loading'); if (l) l.textContent = "The arena can't load without an internet connection."; });
       if (s) scene.apply(s);

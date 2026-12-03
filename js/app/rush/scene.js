@@ -815,10 +815,10 @@ window.RushScene = (() => {
     }
 
     // ---------- an Outbreak's other operators (OUTBREAKS.md) ----------
-    // Up to 3 of their bots, the lite build, hold posts round the boss's front on the far side from yours and a
-    // little behind, so neither the boss nor your bot is covered. Each fires a plain shot when its damage lands
-    // (mateShot) and its handle floats over it. They never take the boss's attacks: those aim at your bot.
-    const MATE_POSTS = [[0.62, 0.95, 1.9], [0.95, 1.05, 2.8], [-0.95, 1.12, 3.2]];
+    // Up to 3 of their bots, the lite build, hold posts wide on the boss's flanks: past your bot on the left and out
+    // to the right of the boss, never between the game shot's camera and the boss. Each fires a plain shot when its
+    // damage lands (mateShot) and its handle floats over it. They never take the boss's attacks: those aim at your bot.
+    const MATE_POSTS = [[-1.3, 0.8, 2.5], [1.05, 0.72, 2.8], [1.45, 0.92, 3.4]];
     const mateList = [];
     const mateLayer = document.createElement('div'); mateLayer.className = 'ob-mates3d'; mateLayer.setAttribute('aria-hidden', 'true'); host.append(mateLayer);
     function mates(list) {

@@ -1,6 +1,6 @@
 // The Outbreak world, simulated (OUTBREAKS.md). There is no server yet, so every browser works out the same
-// outbreaks from the clock: each lane's chain of outbreaks, their bosses, places and simulated operators all come
-// from a random generator seeded by the lane, the 6-hour epoch and the outbreak's number in it (the World Boss
+// outbreaks from the clock: each day's schedule of outbreaks, their bosses, places and simulated operators all come
+// from a random generator seeded by the day, the lane and the outbreak's number in it (the World Boss
 // seeds its face-offs the same way, js/app/boss-rules.js). No DOM; node runs it (tools/outbreaks/balance.js).
 //
 //   OutbreakSim.at(t, kills)       live outbreak groups at time t: [group] (a full outbreak has a second group)
@@ -10,7 +10,7 @@
 //   OutbreakSim.make(spec)         one outbreak from a spec, for tests and forced spawns
 //   kills: { gid: ms } kills this browser saw itself (OutbreakNet keeps them); a group dies there instead
 //
-// ids: o<epoch, base 36>.<lane>.<n>, and .2 on the end for a full outbreak's second fight; test spawns are ot<n>
+// ids: o<day, base 36>.<lane>.<n>, and .2 on the end for a full outbreak's second fight; test spawns are ot<n>
 // A group: { gid, id, copy, boss, name, size, place, start, end, killAt, hp/max per step, ops: [op] }
 // An op:   { name, wpm, skill, join, leave, rate }   rate is solo HPs per ms; units(op, t) is what it dealt by t
 window.OutbreakSim = (() => {
@@ -27,14 +27,15 @@ window.OutbreakSim = (() => {
   const lerp = (a, b, k) => a + (b - a) * k;
 
   // ---------- one outbreak ----------
-  // spec: { key, lane, epoch, n, start, until (latest end), prev, boss?, place?, pop? (operators already in at start), kills }
+  // spec: { key, lane, day, n, start, until (latest end), prev, boss?, place?, pop? (operators already in at start), kills }
   function make(spec) {
     const X = D(), N = X.N, r = rng(spec.key);
     const R = (a, b) => a + r() * (b - a);
-    // the boss: weighted, never the one this lane just had
+    // the boss: weighted, never the one this lane just had nor one live anywhere else when it breaks out (avoid)
     let b = spec.boss ? X.boss(spec.boss) : null;
     if (!b) {
-      const pool = X.live().filter(x => !spec.prev || x.id !== spec.prev.boss);
+      let pool = X.live().filter(x => (!spec.prev || x.id !== spec.prev.boss) && !(spec.avoid || []).includes(x.id));
+      if (!pool.length) pool = X.live();
       let w = r() * pool.reduce((a, x) => a + x.w, 0);
       b = pool.find(x => (w -= x.w) < 0) || pool[0];
     } else r();
@@ -115,52 +116,53 @@ window.OutbreakSim = (() => {
   }
   const units = (op, t) => Math.max(0, op.rate * (Math.min(t, op.leave) - op.join));
 
-  // ---------- the lanes ----------
+  // ---------- the day's schedule ----------
+  // All five lanes are worked out together, one Keyspace day at a time (from 06:00 Bangkok time, the quietest hour),
+  // in the order outbreaks break out: each new one takes a boss nobody else is fighting at that moment, and its
+  // lane's next one breaks out a little after it ends. An outbreak still live at 06:00 ends there.
   const cache = new Map();
-  function chain(L, e, kills = {}) {
+  const dayOf = t => Math.floor((t - D().N.dayOffMs) / D().N.dayMs);
+  function day(d, kills = {}) {
     const X = D(), N = X.N;
-    const pre = `o${e.toString(36)}.${L}.`;
+    const d36 = d.toString(36), pre = `o${d36}.`;
     const kk = Object.keys(kills).filter(k => k.startsWith(pre)).sort().map(k => k + '@' + kills[k]).join(',');
-    const key = L + ':' + e + ':' + kk;
+    const key = d + ':' + kk;
     if (cache.has(key)) return cache.get(key);
-    const anchor = e * N.epochMs + L * N.laneOffMs, until = anchor + N.epochMs;
-    const r = rng(`lane:${L}:${e}`);
-    let t = anchor + r() * 0.5 * X.MIN, n = 0, prev = null;
+    const from = d * N.dayMs + N.dayOffMs, until = from + N.dayMs;
+    const r = rng(`day:${d}`);
+    const next = Array.from({ length: N.lanes }, (_, L) => from + r() * 0.5 * X.MIN + L * 1000), n = new Array(N.lanes).fill(0), prev = new Array(N.lanes).fill(null);
     const out = [];
-    while (t < until - 10 * X.MIN && out.length < 40) {
-      if (!X.laneOpen(L, t)) { t += 5 * X.MIN; continue; }
-      const id = `${pre}${n}`;
-      const ob = make({ key: `ob:${L}:${e}:${n}`, id, lane: L, epoch: e, n, start: t, until, prev, kills });
-      out.push(ob); prev = ob; n++;
-      t = ob.end + lerp(N.gapMs[0], N.gapMs[1], rng(`gap:${id}`)());
+    for (let guard = 0; guard < 600; guard++) {
+      let L = -1;
+      for (let i = 0; i < N.lanes; i++) if (next[i] < until - 10 * X.MIN && (L < 0 || next[i] < next[L])) L = i;
+      if (L < 0) break;
+      const t = next[L];
+      if (!X.laneOpen(L, t)) { next[L] = t + 5 * X.MIN; continue; }
+      const avoid = out.filter(o => o.start <= t && o.end > t).map(o => o.boss);
+      const id = `${pre}${L}.${n[L]}`;
+      const ob = make({ key: `ob:${d}:${L}:${n[L]}`, id, lane: L, day: d, n: n[L], start: t, until, prev: prev[L], kills, avoid });
+      out.push(ob); prev[L] = ob; n[L]++;
+      next[L] = ob.end + lerp(N.gapMs[0], N.gapMs[1], rng(`gap:${id}`)());
     }
-    if (cache.size > 60) cache.delete(cache.keys().next().value);
+    if (cache.size > 12) cache.delete(cache.keys().next().value);
     cache.set(key, out);
     return out;
   }
-  const epochOf = (L, t) => Math.floor((t - L * D().N.laneOffMs) / D().N.epochMs);
-  // every outbreak touching time t, one per lane
-  function obsAt(t, kills) {
-    const out = [];
-    for (let L = 0; L < D().N.lanes; L++) {
-      const ob = chain(L, epochOf(L, t), kills).find(x => x.start <= t && x.end > t);
-      if (ob) out.push(ob);
-    }
-    return out;
-  }
+  // every outbreak touching time t
+  const obsAt = (t, kills) => day(dayOf(t), kills).filter(x => x.start <= t && x.end > t);
   function at(t, kills = {}, extra = []) {
     const out = [];
     for (const ob of obsAt(t, kills).concat(extra)) for (const g of ob.groups) if (g.start <= t && g.end > t) out.push(g);
     return out;
   }
   function recent(t, ms, kills = {}, extra = []) { return at(t, kills, extra).filter(g => g.start > t - ms); }
-  // a group by id: from its id, the lane and epoch it lives in
+  // a group by id: the day it broke out on is in its id
   function find(gid, t, kills = {}, extra = []) {
     for (const ob of extra) for (const g of ob.groups) if (g.gid === gid) return g;
     const m = /^o([0-9a-z]+)\.(\d)\.(\d+)(\.2)?$/.exec(gid || '');
     if (!m) return null;
-    const e = parseInt(m[1], 36), L = +m[2], id = gid.replace(/\.2$/, '');
-    const ob = chain(L, e, kills).find(x => x.id === id);
+    const id = gid.replace(/\.2$/, '');
+    const ob = day(parseInt(m[1], 36), kills).find(x => x.id === id);
     return ob ? ob.groups.find(g => g.gid === gid) || null : null;
   }
   function view(g, t) {
@@ -174,5 +176,5 @@ window.OutbreakSim = (() => {
     };
   }
 
-  return { make, at, find, recent, view, units, chain, epochOf, hash, rng, run };
+  return { make, at, find, recent, view, units, day, dayOf, hash, rng, run };
 })();

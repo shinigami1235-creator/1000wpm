@@ -83,8 +83,8 @@ window.OutbreakData = (() => {
     laneHours: [null, null, null, [12, 26], [17, 25]],
     lifeMs: 60 * MIN,               // an outbreak lasts an hour unless it's beaten first
     gapMs: [0.3 * MIN, 1 * MIN],    // then the next one in its lane breaks out this long after
-    epochMs: 6 * 3600000,           // each lane's chain restarts every 6 hours (staggered), so it never runs from day 1
-    laneOffMs: 70 * MIN,            // lane L's restarts are L x this later than lane 0's
+    dayMs: 24 * 3600000,            // the schedule is worked out a day at a time, so it never runs from launch
+    dayOffMs: 23 * 3600000,         // days start at 23:00 UTC, 06:00 in Bangkok, when only lanes 0 to 2 run
     stepMs: 5000,                   // the simulation's step
     cap: 10,                        // operators in one fight; the 11th opens a second fight of the same outbreak
     joinShare: 0.7,                 // each operator after the first adds 70% of a solo HP, times the share left
@@ -114,6 +114,7 @@ window.OutbreakData = (() => {
   }
   // the player's recent speed: the average of their last 20 runs (WPM.stats), or 60 with none yet
   function wpmOf() {
+    if (typeof window !== 'undefined' && window.__obWpm) return clamp(window.__obWpm, 20, 220);   // tests: _ob.wpm(n)
     try { const s = window.WPM && WPM.stats(); return s && s.avgWpm ? clamp(s.avgWpm, 20, 220) : 60; } catch (e) { return 60; }
   }
   // the starting pace, toned down: a titan fight is sized for 70% of your speed (30 to 70 wpm), a Superbosses' windows for
