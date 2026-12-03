@@ -803,12 +803,14 @@ window.SuperBots = (() => {
         .map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ x0: r.left - r0.left - 6, y0: r.top - r0.top - 6, x1: r.right - r0.left + 6, y1: r.bottom - r0.top + 6 }));
     }
     // lift: pixels above that point (a helper's quick-chat line sits over its name)
-    function place(el, world, cam3, lift = 0) {
+    // more: extra rects to keep clear of (a quick-chat line keeps off the lit words on the boss too)
+    function place(el, world, cam3, lift = 0, more = null) {
       if (!el || !o.host) return;
       v3.copy(world).project(cam3);
       const w = o.host.clientWidth, h = o.host.clientHeight, x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h - lift;
       const lw = el.offsetWidth || 60, lh = el.offsetHeight || 18;
-      const off = v3.z > 1 || x - lw / 2 < 0 || x + lw / 2 > w || y - lh < h * 0.13 || y > h || hud.some(r => x + lw / 2 > r.x0 && x - lw / 2 < r.x1 && y > r.y0 && y - lh < r.y1);
+      const hit = r => x + lw / 2 > r.x0 && x - lw / 2 < r.x1 && y > r.y0 && y - lh < r.y1;
+      const off = v3.z > 1 || x - lw / 2 < 0 || x + lw / 2 > w || y - lh < h * 0.13 || y > h || hud.some(hit) || (more && more.some(hit));
       el.style.opacity = off ? 0 : '';
       if (!off) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
@@ -1137,13 +1139,15 @@ window.SuperBots = (() => {
       for (const dp of drops) place(dp.label, v1.copy(dp.g.position).setY(dp.g.position.y + 1.4), cam3);
       for (const a of allies) place(a.label, a.f.bot.body.getWorldPosition(v1).setY(v1.y + 1.5), cam3);
       // a helper's quick-chat line (RaidHelp.line, Gid 4 Dec 2026) over its name, in the same tag, never over the HUD
+      let lit = null;
       if (H) for (const a of allies) {
         const txt = a.mate ? H.line(a.name) : '';
         if (!txt) { if (a.say) a.say.hidden = true; continue; }
         if (!a.say) { a.say = label('', a.col); a.say.classList.add('sb-say'); }
         if (a.say.textContent !== txt) { a.say.textContent = txt; a.say.classList.remove('sb-say-in'); void a.say.offsetWidth; a.say.classList.add('sb-say-in'); }
         a.say.hidden = false;
-        place(a.say, a.f.bot.body.getWorldPosition(v1).setY(v1.y + 1.5), cam3, (a.label && a.label.offsetHeight || 18) + 4);
+        if (!lit) { const r0 = o.host.getBoundingClientRect(); lit = [...o.host.querySelectorAll('.sb-labels > *')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ x0: r.left - r0.left - 4, y0: r.top - r0.top - 4, x1: r.right - r0.left + 4, y1: r.bottom - r0.top + 4 })); }
+        place(a.say, a.f.bot.body.getWorldPosition(v1).setY(v1.y + 1.5), cam3, (a.label && a.label.offsetHeight || 18) + 4, lit);
       }
       if (H && o.host) H.keepClear(cam3, hud, o.host.clientWidth, o.host.clientHeight, Math.min(0.1, t - (labelT || t))); labelT = t;
     }

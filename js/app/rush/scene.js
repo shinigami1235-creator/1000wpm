@@ -1072,6 +1072,7 @@ window.RushScene = (() => {
       if (RK) RK.frame(dt);
       bossAt(mv);
       const R = Math.hypot(HOME.x - mv.x, HOME.z - mv.z), d0 = Math.atan2(HOME.x - mv.x, HOME.z - mv.z);
+      let litRects = null;   // read once a frame, only while a helper has a line up
       for (const m of mateList.slice()) {
         const P = MATE_POSTS[m.slot];
         if (m.out) { m.p.y += dt * 9; m.p.x += Math.sign(P[0]) * dt * 8; if (t - m.out > 1.2) { mateDrop(m); continue; } }
@@ -1100,7 +1101,9 @@ window.RushScene = (() => {
           if (m.say.textContent !== txt) { m.say.textContent = txt; m.say.classList.remove('ob-say-in'); void m.say.offsetWidth; m.say.classList.add('ob-say-in'); }
           m.say.hidden = false;
           const sy = y - (m.el.offsetHeight || 15) - 3, sw = (m.say.offsetWidth || 60) / 2, sh = m.say.offsetHeight || 16;
-          const hud = rhRects.some(r => x + sw > r.x0 && x - sw < r.x1 && sy > r.y0 && sy - sh < r.y1);
+          // clear of the HUD and of the lit words in the arena (the titan's rubble and blocks, pop-ups)
+          if (!litRects) { const r0 = host.getBoundingClientRect(), pg = host.closest('.rush') || host; litRects = rhRects.concat([...pg.querySelectorAll('.rt, .rp')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ x0: r.left - r0.left - 4, y0: r.top - r0.top - 4, x1: r.right - r0.left + 4, y1: r.bottom - r0.top + 4 }))); }
+          const hud = litRects.some(r => x + sw > r.x0 && x - sw < r.x1 && sy > r.y0 && sy - sh < r.y1);
           const soff = off || hud || sy - sh < 4 || x - sw < 0 || x + sw > host.clientWidth;
           m.say.style.opacity = soff ? 0 : ''; if (!soff) m.say.style.transform = `translate(${x.toFixed(0)}px, ${sy.toFixed(0)}px) translate(-50%, -100%)`;
         }

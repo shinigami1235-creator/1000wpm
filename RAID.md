@@ -32,6 +32,10 @@ Group moves wait 9 s after each other. Nothing runs in the stagger, the finish p
 
 The `SQUAD BLOCK` label: with 4 or more operators a block has more words (OUTBREAKS.md, "Teamwork"), and the word line now says why. The face-off's strands show the same thing in the arena.
 
+## Quick chat (4 Dec 2026)
+
+Each helper says a short line over its name tag for 1.5 s at a moment (`LINES` in `raid-help.js`): Shield up as the face-off's shields go up, Ow when the boss hits it, Missed me when it rolls out, Nice on your crit or tier 3 hit, Go! on your special, Finish it when the boss drops under 15% HP, Back in after a knock, Nice block on your block outside a face-off. Each helper starts at its own place in each list and types in its own way (as written, all lowercase, or with a !), and says at most one line every 4.5 s. The label is the name tag's style, brighter, edged in the helper's colour, and hides like the tags do over the word line, the HP bars and the rest of the HUD. Nothing in the stagger, the finish phrase or the finisher. `RaidHelp.last.line(key)`, `RaidHelp.last.say(key, kind)` for tests; `info().said` counts them.
+
 ## Who each boss goes for
 
 `RaidHelp.TUNE` in `js/app/raid-help.js`. Gaps are seconds between swipes with one helper in; more helpers, more operators and later phases bring them closer, never under 3.2 s.

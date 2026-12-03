@@ -38,6 +38,7 @@ window.WPMAudio = (() => {
   return {
     ctx() { if (!ac || ac.state === 'closed') ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }, has: () => !!ac,
     knob, out, mix, vol: k => vol[k] ?? 1, kind: name => (VOICES.has(name) ? 'voice' : 'fx'),
+    knobs: () => [...knobs].map(g => [g.__kind, +g.gain.value.toFixed(3)]),   // tests
   };
 })();
 window.TT = (() => {
