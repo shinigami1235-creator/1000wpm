@@ -715,10 +715,11 @@ window.SuperBots = (() => {
       const used = new Set(allies.filter(a => a.state !== 'out').map(a => a.slot));
       let slot = 0; while (used.has(slot) && slot < POSTS.length - 1) slot++;
       let f;
-      // an Outbreak's helpers are RaidHelp's instanced stand-ins (4 draw calls for all of them, raid-help.js); a viewer's
-      // bot is a full BotFighter for its few seconds on stage
+      // an Outbreak's helpers fly their own bots (Gid, 4 Dec 2026: "Draw the bots as long as no lag"): a lite BotFighter with
+      // its fixed parts merged (BotKit bake), about 15 draws each. RaidHelp.kit's instanced stand-ins stay for past 6.
       try {
-        if (item === 'mate' && H && (HK ||= RaidHelp.kit(THREE, scene, 6))) { f = HK.make(name, BotKit.random(name).look.color || ITEM.mate, 0.95); if (!f) return null; }
+        if (item === 'mate' && H && allies.filter(x => x.item === 'mate' && x.state !== 'out').length >= 6 && (HK ||= RaidHelp.kit(THREE, scene, 6))) { f = HK.make(name, BotKit.random(name).look.color || ITEM.mate, 0.95); if (!f) return null; }
+        else if (item === 'mate') { const b = BotKit.random(name); f = BotFighter.create(T3, b.id, b.look, { gap: 8, scale: 0.95, lite: true, roam: true }); f.colour = b.look.color || ITEM.mate; }
         else { const b = BotKit.random(name); f = BotFighter.create(T3, b.id, { ...b.look, color: ITEM[item] || '#f2c230' }, { gap: 8, scale: 0.86, lite: true, roam: true }); }
       } catch (e) { return null; }
       const sd = POSTS[slot][0] < 0 ? -1 : 1;

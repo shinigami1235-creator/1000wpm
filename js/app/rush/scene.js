@@ -1011,8 +1011,9 @@ window.RushScene = (() => {
         let slot = 0; while (used.has(slot) && slot < MATE_POSTS.length - 1) slot++;
         try {
           const b = BotKit.random(w.name);
-          // RaidHelp's instanced stand-ins (4 draw calls for every helper, raid-help.js); a full bot when it isn't loaded
-          const f = RH && (RK ||= RaidHelp.kit(THREE, scene, 4)) ? RK.make(w.name, b.look.color || '#9fd8ff', 1) : BotFighter.create({ ...THREE, RoundedBoxGeometry: opts.RoundedBoxGeometry }, b.id, b.look, { gap: 7, scale: 1, lite: true, roam: true });
+          // each helper flies its own bot (Gid, 4 Dec 2026), a lite BotFighter with its fixed parts merged
+          const f = BotFighter.create({ ...THREE, RoundedBoxGeometry: opts.RoundedBoxGeometry }, b.id, b.look, { gap: 7, scale: 1, lite: true, roam: true });
+          f.colour = b.look.color || '#9fd8ff';
           if (!f) return;
           f.group.scale.setScalar(0.66); f.group.position.set(MATE_POSTS[slot][0] * 14, 9, HOME.z - 2); scene.add(f.group);
           const el = document.createElement('span'); el.className = 'ob-mate3d'; el.textContent = w.name; mateLayer.append(el);
