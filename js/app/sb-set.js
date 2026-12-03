@@ -19,7 +19,7 @@
   function create(THREE, K, o) {
     const def = SETS[o.boss];
     const group = new THREE.Group();
-    if (!def) return { group, react() {}, update() {}, info: () => null };
+    if (!def) return { group, react() {}, later() {}, update() {}, info: () => null };
     const V = THREE.Vector3, G = K.geo;
     const pal = o.pal;
     const solidMat = K.armor({ color: '#161b20', seam: '#39ff88', seamK: 0.5, rimK: 0.15, metal: 0.6, rough: 0.55, scale: 1.4, density: 0.4 });
@@ -30,6 +30,14 @@
     // the shapes, each standing on its own base point (y 0 is the floor or the water)
     function shape(i) {
       const s = [], l = [];
+      if (o.boss === 'hydra' && i < 2) {
+        // a catwalk on two legs over the coolant, rails and a lit edge; a slam brings it down into the water
+        s.push([G.cbox(8, 0.3, 1.8, 0.05), [0, 3.2, 0], [0, 0, 0]]);
+        for (const x of [-3.2, 3.2]) s.push([G.cbox(0.4, 4.6, 0.4, 0.05), [x, 0.9, 0], [0, 0, 0]]);
+        for (const z of [-0.85, 0.85]) { s.push([G.cbox(8, 0.08, 0.08, 0.02), [0, 4.2, z], [0, 0, 0]]); for (let x = -3.6; x <= 3.6; x += 1.8) s.push([G.cbox(0.08, 1, 0.08, 0.02), [x, 3.7, z], [0, 0, 0]]); }
+        l.push([G.cbox(8, 0.06, 0.06, 0.01), [0, 3.36, 0.9], [0, 0, 0]], [G.cbox(8, 0.06, 0.06, 0.01), [0, 3.36, -0.9], [0, 0, 0]]);
+        return { s, l, depth: 1.8, h: 4.2, sink: 2.4 };
+      }
       if (o.boss === 'hydra') {
         const h = 8 + (i % 3) * 2.2;
         s.push([G.cbox(3, h, 2.4, 0.12), [0, h / 2 - 1.4, 0], [0, 0, 0]]);
@@ -88,6 +96,7 @@
 
     function update(t, dt) {
       clock += dt;
+      for (let i = queue.length - 1; i >= 0; i--) if (clock >= queue[i].at) { const k = queue[i].kind; queue.splice(i, 1); react(k); }
       if (pal) { glowMat.color.copy(pal.a).multiplyScalar(1.4); if (solidMat.userData.u) solidMat.userData.u.uSeam.value.copy(pal.a).multiplyScalar(0.5); }
       for (const p of pieces) {
         let a = 0, y = 0;
@@ -111,6 +120,9 @@
       }
     }
 
+    // a big attack's landing, on the arena's clock (slow-mo and pauses stretch it with the fight)
+    const queue = [];
+    function later(kind, secs) { queue.push({ at: clock + secs, kind }); }
     function react(kind) {
       const up = pieces.filter(p => p.t0 < 0 && p.rise >= 1);
       pieces.forEach(p => { p.jolt = clock + Math.random() * 0.12; });
@@ -120,7 +132,7 @@
       if (kind === 'die') fall(up.length);
     }
     const info = () => ({ pieces: pieces.length, down: pieces.filter(p => p.t0 >= 0).length, at: pieces.map(p => p.g.position.toArray().map(x => +x.toFixed(1))) });
-    return { group, react, update, info };
+    return { group, react, later, update, info };
   }
   window.SuperSet = { create, SETS };
 })();

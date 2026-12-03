@@ -512,6 +512,16 @@ window.RushScene = (() => {
       });
       // the chapter bosses have no lights of their own: a dim sky light so the set isn't a cut-out
       if (b.art !== 'kit' && b.art !== 'jackpot') { const h = new THREE.HemisphereLight('#c8d2da', '#06080a', 0.9); const k = new THREE.DirectionalLight(b.color, 1.2); k.position.set(-6, 10, 9); group.add(h, k); }
+      // cover (Gid, 3 Dec 2026: bots use the set): a low barricade of the set's own dark metal rises out of the floor
+      // between your bot and the boss when you block, takes the blow with sparks and shakes, then sinks away
+      const coverG = new THREE.Group(); coverG.visible = false; group.add(coverG);
+      {
+        const cs = [[box, at(0, 0.6, 0, 0, 0, 0, 3.4, 1.2, 0.5)], [box, at(-1.45, 0.75, 0, 0, 0, 0, 0.5, 1.5, 0.7)], [box, at(1.45, 0.75, 0, 0, 0, 0, 0.5, 1.5, 0.7)]];
+        const cl = [[box, at(0, 1.05, 0.26, 0, 0, 0, 2.9, 0.06, 0.03)], [box, at(0, 0.45, 0.26, 0, 0, 0, 2.9, 0.06, 0.03)]];
+        coverG.add(new THREE.Mesh(mergeGeos(cs), mat), new THREE.Mesh(mergeGeos(cl), glowMat));
+      }
+      let coverAt = -9;
+      function cover() { coverAt = clock; }
       let roar = 0;
       if (solid.length) group.add(new THREE.Mesh(mergeGeos(solid), mat));
       if (lit.length) group.add(new THREE.Mesh(mergeGeos(lit), glowMat));
@@ -528,6 +538,20 @@ window.RushScene = (() => {
         if (dust.visible) for (let i = 0; i < DN; i++) { const q = dseed[i]; dpos[i * 3] = q[0] + Math.sin(clock * 0.2 + q[3]) * 0.8; dpos[i * 3 + 1] = (q[1] + clock * 0.25) % 11; dpos[i * 3 + 2] = q[2] + Math.cos(clock * 0.17 + q[3]) * 0.8; }
         if (dust.visible) dg.attributes.position.needsUpdate = true;
         anim(clock, dt);
+        {
+          const cu = clock - coverAt;
+          coverG.visible = cu >= 0 && cu < 1.9;
+          if (coverG.visible) {
+            // between the bot and the boss, a little in front of the bot, facing the boss
+            v1.copy(YOU).sub(bossPos).setY(0); const d = v1.length(); v1.normalize();
+            coverG.position.copy(YOU).addScaledVector(v1, -Math.min(2.2, d * 0.3)).setY(0);
+            coverG.rotation.y = Math.atan2(v1.x, v1.z);
+            const up = cu < 0.14 ? cu / 0.14 : cu > 1.4 ? 1 - (cu - 1.4) / 0.5 : 1;
+            coverG.position.y = -(1 - up) * 1.6;
+            coverG.rotation.z = cu > 0.1 && cu < 0.6 ? Math.sin((cu - 0.1) * 30) * 0.05 * (1 - (cu - 0.1) / 0.5) : 0;
+            if (cu > 0.1 && cu - dt <= 0.1 && tfx) { coverG.localToWorld(v2.set(0, 1.2, -0.3)); tfx.burst(v2, 24, { col: '#3ee6ff', speed: 7, up: 2, life: 0.45, size: 0.16 }); tfx.burst(v2, 12, { col: b.color, speed: 5, life: 0.4, size: 0.14 }); }
+          }
+        }
         for (const p of loose) {
           let a = 0;
           if (p.t0 >= 0) {
@@ -558,8 +582,8 @@ window.RushScene = (() => {
         if (kind === 'stage') fall(2);
         if (kind === 'die') fall(up.length);
       }
-      const info = () => ({ loose: loose.length, down: loose.filter(p => p.t0 >= 0).length, at: loose.map(p => p.g.getWorldPosition(new V()).toArray().map(x => +x.toFixed(1))) });
-      return { group, update, dust, react, info, dispose: () => {} };
+      const info = () => ({ cover: coverG.visible ? coverG.getWorldPosition(new V()).toArray().map(x => +x.toFixed(2)) : null, loose: loose.length, down: loose.filter(p => p.t0 >= 0).length, at: loose.map(p => p.g.getWorldPosition(new V()).toArray().map(x => +x.toFixed(1))) });
+      return { group, update, dust, react, cover, info, dispose: () => {} };
     }
 
     // ---------- the bosses ----------
@@ -1388,7 +1412,7 @@ window.RushScene = (() => {
         // your block (extra.block, from the page): the bot's shield takes the blow; a spell's stagger is only the reel
         const mine = !!(extra && extra.block);
         if (mine && RH) RH.event('block', { attack: 'slam' });
-        if (bot && mine) { bot.brace(false); bot.block(); if (!fig.P.T) shieldFx(); }
+        if (bot && mine) { bot.brace(false); bot.block(); if (!fig.P.T) shieldFx(); if (fig.P.set && fig.P.set.cover) fig.P.set.cover(); }
         if (fig.P.T) fig.P.T.strike(false);
         if (mine) want('block');
         recoilV -= 2.4; shake = Math.max(shake, 0.6); stopUntil = Math.max(stopUntil, pnow() + 110);

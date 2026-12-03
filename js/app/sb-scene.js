@@ -773,7 +773,11 @@ window.SuperScene = (() => {
     function event(n, d = {}) {
       const t = clock.t;   // the scene's own clock, which the rigs read
       if (n === 'win') { finStart(d); sup.event(n, d); if (aset) { const a = aset; setTimeout(() => a.react('die'), 2500); } return; }
-      if (aset) { if (n === 'hurt') aset.react('slam'); else if (n === 'block') aset.react('block'); else if (n === 'phase') aset.react('stage'); }
+      if (aset) {
+        if (n === 'hurt') aset.react('slam'); else if (n === 'block') aset.react('block'); else if (n === 'phase') aset.react('stage');
+        // the boss's big blows shake its own arena as they land: the Hydra's slam, the Compiler's tower crash, overflow and laser
+        else if (n === 'windup' && d.ms >= 1000 && (d.kind === 'slam' || d.kind === 'crash' || d.kind === 'overflow' || d.kind === 'laser')) aset.later('slam', d.ms / 1000 + 0.1);
+      }
       if (model) model.event(n, d, t);
       sup.event(n, d);
       if (bots) bots.event(n, d, snap);
