@@ -622,6 +622,7 @@ window.RushPage = (() => {
       const tw = nx.mark > 1 && nx.i === 0 ? D().TWISTS.find(x => x.mark === nx.mark) : null;
       A.quiet(true);
       showOver(`<div class="ro-in">
+          ${GameGuard.opHtml(true)}
           <p class="ro-head">Boss ${rec.n} down in ${secs(rec.secs * 1000)}<span>+${fmt(rec.score)} score</span></p>
           ${recapHtml(sum)}
           <p class="ro-run">This run</p>
@@ -629,18 +630,21 @@ window.RushPage = (() => {
           <div class="ro-next" style="--c:${nx.boss.color}"><span>Next, boss ${nx.n}</span><b>${esc(nx.title)}</b><em>${esc(tw ? tw.text : D().SIG[nx.boss.id].text)}</em></div>
           <div class="ro-act"><button class="btn" type="button" data-act="next">Next boss <kbd>Enter</kbd></button><button class="btn out" type="button" data-act="end">End run</button></div>
         </div>`, 'next', 'end');
+      GameGuard.operator(q('over'));   // your operator in its win pose (Gid, 4 Dec 2026)
     }
     function lostScreen(rec, sum) {
       const left = rec.left * 100;
       const can = !run.retryUsed;
       A.quiet(true);
       showOver(`<div class="ro-in lost">
+          ${GameGuard.opHtml(false)}
           <p class="ro-head">${esc(rec.title)} beat you with ${left < 1 ? left.toFixed(1) : Math.round(left)}% of its HP left</p>
           ${recapHtml(sum)}
           ${can ? '<p class="ro-sub">You have one retry this run.</p>' : '<p class="ro-sub">Your retry for this run is used.</p>'}
           <div class="ro-act">${can ? '<button class="btn" type="button" data-act="retry">Retry this boss <kbd>Enter</kbd></button><button class="btn out" type="button" data-act="end">End run</button>'
             : '<button class="btn" type="button" data-act="end">See the results <kbd>Enter</kbd></button>'}</div>
         </div>`, can ? 'retry' : 'end', can ? 'end' : null);
+      GameGuard.operator(q('over'));   // your operator on its knees
     }
 
     // ---------- the end of a run ----------
@@ -695,7 +699,7 @@ window.RushPage = (() => {
         sub: x.last ? `You ended the run at boss ${x.last.n}, ${x.last.title}.` : '',
         stats: [['Time played', UI.clock(o.ms / 1000)], ['Damage dealt', o.dmg], ['Words typed right', T.words], ['Score', o.score],
           ['wpm', o.avgWpm], ['Accuracy', o.acc + '%'], ['Best combo', o.bestCombo], ['Blocks', T.blocks], ['Spells cast', o.spells]],
-        xp: x.r.xp, coins: x.r.coins, share: runShare(o),
+        xp: x.r.xp, coins: x.r.coins, share: runShare(o), op: x.last && x.last.won ? 'win' : 'lose',
       };
     }
     const runShare = o => o.bosses ? `I beat ${o.bosses} ${o.bosses === 1 ? 'boss' : 'bosses'} in a row in Boss Rush on Stormtyper: ${fmt(o.score)} score, ${o.avgWpm} wpm, ${o.bestCombo} best combo. Can you beat it?`
@@ -711,6 +715,7 @@ window.RushPage = (() => {
       host.innerHTML = `
         <div class="rush page-boss" data-view="end">
           <section class="rush-end" aria-label="Run results">
+            ${o && o.fights.length ? GameGuard.opHtml(!!(last && last.won)) : ''}
             <h1>Run over</h1>
             <p class="re-how">${how}</p>
             ${callout ? `<p class="re-best">${callout}</p>` : ''}
@@ -736,6 +741,7 @@ window.RushPage = (() => {
         </div>`;
       q('again').addEventListener('click', startRun);
       if (o) GameGuard.wire(host, runShare(o));
+      GameGuard.operator(host);   // your win pose when you ended the run after a win, on your knees when a boss beat you
       host.querySelectorAll('[data-lb]').forEach(a => a.addEventListener('click', () => TT.store.set('wpm-lb-tab', 'rush')));
       if (matchMedia('(pointer: fine)').matches) q('again').focus({ preventScroll: true });
       // the game cards stack above the results on narrow screens

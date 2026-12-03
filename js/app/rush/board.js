@@ -4,7 +4,7 @@
 //   RushBoard.add(run)        saves a finished run -> { best: which records it set, rank }
 //   RushBoard.payload(run)    the body for POST /api/rush/run
 //   RushBoard.director() / RushBoard.saveDirector(model)   the director's saved model
-//   RushBoard.render(sub, board)   the Boss rush tab on #/leaderboard
+//   RushBoard.render(sub, board, top)   the Boss rush tab on #/leaderboard; top(runs) gets the first three, for the podium
 //   RushBoard.table(runs, max)     the runs table, for the entry screen
 // Saved in WPM.modeData('rush') or localStorage 'wpm-rush-v1' when state.js has no mode data.
 window.RushBoard = (() => {
@@ -97,14 +97,15 @@ window.RushBoard = (() => {
   // the board shows one combo rule at a time, the player's own first
   let shown = null;
   const RULES = [['forgiving', 'Forgiving'], ['strict', 'Strict'], ['perfect', 'Perfect']];
-  function render(sub, board) {
+  function render(sub, board, top) {
     shown ||= window.TypeOpts ? TypeOpts.rule() : 'strict';
     const d = load(shown);
     sub.innerHTML = `<p class="dim lb-note">This device only until the server is live. Each combo rule has its own board.</p>
       <div class="seg rb-rules" role="tablist" aria-label="Combo rule">${RULES.map(([v, n]) => `<button type="button" role="tab" data-rule="${v}" aria-selected="${v === shown}">${n}</button>`).join('')}</div>${bests(d.best)}`;
-    sub.querySelectorAll('[data-rule]').forEach(b => b.addEventListener('click', () => { shown = b.dataset.rule; render(sub, board); }));
+    sub.querySelectorAll('[data-rule]').forEach(b => b.addEventListener('click', () => { shown = b.dataset.rule; render(sub, board, top); }));
     board.innerHTML = d.runs.length ? table(d.runs, 20)
       : `<p class="empty">No ${RULES.find(r => r[0] === shown)[1]} Boss rush runs on this device yet. <a class="green" href="#/play/rush">Start a run</a> to get on the board.</p>`;
+    if (top) top(d.runs.slice(0, 3));
   }
 
   return { load, add, payload, director, saveDirector, render, table, bests };

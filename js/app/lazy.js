@@ -10,7 +10,7 @@
 window.Lazy = (() => {
   const G = {
     words: { js: ['js/wordbank-common.js', 'js/wordbank.js'] },
-    combat: { css: ['css/combat.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector', 'teamup'].map(f => `js/app/combat/${f}.js`), ...['cine', 'kit', 'score', 'doom', 'meteor', 'iceage', 'zeroday', 'forkbomb', 'team/duo', 'team/score-team', 'team/generic', 'team/generic2'].map(f => `js/app/combat/cine/${f}.js`)] },
+    combat: { css: ['css/combat.css', 'css/cutin.css'], js: ['js/app/kb-shots.js', ...['bus', 'spells', 'combo', 'damage', 'engine', 'specials', 'bank', 'sfx', 'fx3d', 'inline', 'gauge', 'wordfx', 'selector', 'teamup'].map(f => `js/app/combat/${f}.js`), ...['cine', 'kit', 'score', 'doom', 'meteor', 'iceage', 'zeroday', 'forkbomb', 'team/duo', 'team/score-team', 'team/generic', 'team/generic2', 'team/cutin'].map(f => `js/app/combat/cine/${f}.js`)] },
     // the Outbreak world (OUTBREAKS.md): the numbers, the simulation and the network seam; the home map and the
     // Outbreak pages both read it
     obCore: { js: ['js/app/sb-data.js', 'js/app/outbreak-data.js', 'js/net/outbreak-sim.js', 'js/net/outbreak-net.js'] },
@@ -41,6 +41,8 @@ window.Lazy = (() => {
     operator: { js: ['js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/op-stage.js'] },
     // the operator line-up and duel face-off before a fight (js/app/lineup.js); the fight pages have BotKit
     lineup: { need: ['operator'], js: ['js/app/lineup.js'] },
+    // Art, the Typemaster, in his transmission panel; it loads 'operator' itself when it draws him in 3D
+    typemaster: { css: ['css/typemaster.css'], js: ['js/app/typemaster.js'] },
 
     // pages
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it

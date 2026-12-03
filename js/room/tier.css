@@ -387,3 +387,13 @@ body:has(.rm) #rain { opacity: 0; }
 /* on a player card */
 .pc-room { display: block; margin-top: 12px; }
 .pc-room .rm-thumb { width: 100%; }
+
+/* the owner's operator (Gid, 4 Dec 2026): OpStage's canvas on the tier's spot, a contact shadow under the feet,
+   and a narrow click target over the body that sits under the slot targets */
+.rv-op { pointer-events: none; }
+.rv-op > canvas { display: block; width: 100%; height: 100%; }
+.rv-op.mood > canvas { filter: var(--mf); }
+.rv-opsh { pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.85), rgba(0,0,0,.45) 45%, transparent); }
+.rv-ophit { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 40% 40% 12% 12%; }
+.rv-ophit:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent, #39ff88) 70%, transparent); outline-offset: 2px; }
+.rv-room:has(.rv-ophit:hover) .rv-op > canvas { filter: brightness(1.12) drop-shadow(0 0 3px color-mix(in srgb, var(--accent, #39ff88) 45%, transparent)) var(--mf); }

@@ -234,6 +234,7 @@
     const rows = r.pay.rows.slice(0, 10);
     if (!rows.some(x => x.you)) rows.push(r.me);
     return `<div class="ob-sum ${r.won ? 'won' : 'lost'}" role="dialog" aria-labelledby="ob-sum-h">
+      ${GameGuard.opHtml(r.won)}
       <p class="ob-sum-l">// ${r.won ? 'OUTBREAK REPAIRED' : 'OUTBREAK STILL LIVE'}</p>
       <h2 id="ob-sum-h">${head}</h2>
       <p class="ob-sum-sub">${sub}</p>
@@ -261,7 +262,7 @@
   function leftSummary(r) {
     return { label: 'LEFT THE FIGHT', title: `You left ${r.name}`, sub: `${r.name} is still loose in ${r.place}. Your damage stays in the fight.`,
       stats: [['Time', shortClock(r.ms)], ['Your damage', Math.round(r.me.dmg)], ['Rank', `${r.me.rank} of ${r.pay.rows.length}`], ['wpm', r.sum ? r.sum.wpm : 0], ['Accuracy', (r.sum ? r.sum.acc : 0) + '%']],
-      coins: r.coins, xp: r.xp, share: shareText(r) };
+      coins: r.coins, xp: r.xp, share: shareText(r), op: 'lose' };
   }
 
   // the team panel: you and the others in the fight, by damage, the pace and the battery
@@ -395,7 +396,7 @@
       sumShown = true;
       ctx.showOver(summaryHtml(r), 'back', 'again');
       const o = ctx.q('over');
-      if (o) { o.classList.add('ob-over'); GameGuard.wire(o, shareText(r)); }
+      if (o) { o.classList.add('ob-over'); GameGuard.wire(o, shareText(r)); GameGuard.operator(o); }
     }
     function end(how, sum) {
       GameGuard.stop();
@@ -496,6 +497,7 @@
       const w = UI.el(`<div class="ob-sumwrap">${summaryHtml(r)}</div>`);
       arena.root.append(w);
       GameGuard.wire(w, shareText(r));
+      GameGuard.operator(w);
       w.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'back') location.hash = '#/outbreaks'; if (b.dataset.act === 'again') Router.reload(); });
       const first = w.querySelector('[data-act="back"]'); if (first && matchMedia('(pointer: fine)').matches) first.focus({ preventScroll: true });
     }

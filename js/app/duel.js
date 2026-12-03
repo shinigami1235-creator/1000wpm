@@ -332,7 +332,7 @@ Router.register('duel', (() => {
       end: leaving => {
         const st = lastState;
         Net.match.leave();
-        return leaving ? { label: 'CLASH', title: 'You left the duel', sub: `Counts as a loss against ${P[1 - me].name}.`, stats: [['Round', st ? Math.max(1, st.round) : 1], ['Damage', st ? UI.fmt(((st.sides[me] || {}).stats || {}).dmg || 0) : 0]] } : null;
+        return leaving ? { label: 'CLASH', title: 'You left the duel', sub: `Counts as a loss against ${P[1 - me].name}.`, stats: [['Round', st ? Math.max(1, st.round) : 1], ['Damage', st ? UI.fmt(((st.sides[me] || {}).stats || {}).dmg || 0) : 0]], op: 'lose' } : null;
       },
       after: () => {},
     });
@@ -763,6 +763,7 @@ Router.register('duel', (() => {
     const spells = s => (s.spells && s.spells.length ? s.spells.map(MultiUI.spellName).map(e).join(', ') : 'None');
     box.hidden = false;
     box.innerHTML = `<div class="panel hot du-end-card" role="dialog" aria-labelledby="du-end-t">
+      ${won || lost ? GameGuard.opHtml(won) : ''}
       <h2 id="du-end-t" class="${won ? 'green' : lost ? 'red' : ''}">${e(title)}</h2>
       ${rt ? `<p class="du-end-rt"><span class="label">MMR</span><b class="num">${rt.after}</b><em class="${rt.delta >= 0 ? 'green' : 'red'}">${rt.delta >= 0 ? '+' : ''}${rt.delta}</em></p>` : ''}
       ${reward ? `<p class="dim">You earned ${reward.coins} coins and ${reward.xp} XP.</p>` : ''}
@@ -791,6 +792,7 @@ Router.register('duel', (() => {
     if (again) again.addEventListener('click', ev => { if (location.hash === again.getAttribute('href')) { ev.preventDefault(); update(location.hash.replace(/^#\/duel\/?/, '').split('/')); } });
     // focus the heading rather than a button, so a player still typing can't press Space on "Next match"
     const h = box.querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true });
+    GameGuard.operator(box);   // your operator in its win pose or on its knees (Gid, 4 Dec 2026)
   }
 
   function shareLine(r, won) {
