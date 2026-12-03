@@ -30,7 +30,7 @@ Router.register('boss', (() => {
     combo: 'Words with no typo raise your combo and make your shots bigger. A typo drops it to the last floor: 99 to 75, 30 to 25.',
     spell: 'Type a spell\'s lit words with no typo to cast it.',
     orb: 'Every word charges your orb. It fires after six words or when you stop typing.',
-    charge: `Keep typing to break ${name}'s punch before it lands.`,
+    charge: `Keep typing to break ${name}'s charge before it lands.`,
     laser: 'Type the red lit words before the laser fires.',
   });
   // integrity a charged punch takes from everyone when the raid doesn't break it: two of your four pips
@@ -288,7 +288,7 @@ Router.register('boss', (() => {
           <div class="wb-tint" data-k="tint" aria-hidden="true"></div>
           <div class="wb-shieldbar" data-k="shield" hidden><span class="wd-cells" data-k="dcells"></span><b data-k="dcount"></b></div>
           <div class="wb-smear" data-k="smear" aria-hidden="true"></div>
-          <div class="wb-break" data-k="brk" hidden><span>Break the punch</span><div class="wb-break-bar"><i data-k="brkfill"></i></div><b data-k="brkt"></b></div>
+          <div class="wb-break" data-k="brk" hidden><span>Break the charge</span><div class="wb-break-bar"><i data-k="brkfill"></i></div><b data-k="brkt"></b></div>
           <div class="wb-lbox" data-k="lbox" aria-hidden="true"></div>
           <div class="wb-lives" data-k="lives" role="img" aria-label="Integrity"></div>
           <div class="wb-hbat" data-k="hbat" role="img" hidden></div>

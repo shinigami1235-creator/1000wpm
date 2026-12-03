@@ -398,7 +398,20 @@ window.BossScene = (() => {
         if (best) best.geometry.boundingBox.getCenter(at.position);
         const g = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: glowTex, color: C('#ff3a2e', 1.8), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 })));
         g.scale.setScalar(7); at.add(g);
-        return { at, g };
+        // Gid, 4 Dec 2026: "the hand position feels wrong" on the charges and beams, so a bright orb of light
+        // covers the whole hand while it gathers power: a near-opaque white-hot core and a red shell round it
+        const hs = best ? best.geometry.boundingBox.getSize(new V()) : new V(1, 1, 1), hr = Math.max(hs.x, hs.y, hs.z) * 0.62;
+        const orb = new THREE.Group(); orb.visible = false; at.add(orb);
+        const core = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(hr, 3)), keep(new THREE.MeshBasicMaterial({ color: C('#ffd9c8', 1.25), transparent: true, opacity: 0, toneMapped: false, depthWrite: false })));
+        const shell = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(hr * 1.32, 3)), keep(new THREE.ShaderMaterial({
+          uniforms: { uCol: { value: C(kit.tips ? '#ff2a3a' : '#ff4d2e', 1.6) }, uK: { value: 0 } },
+          vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+          fragmentShader: 'uniform vec3 uCol; uniform float uK; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(vN, vV)); float a = (0.55 + 0.45 * pow(f, 1.5)) * uK; gl_FragColor = vec4(uCol * a, a); }',
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+        const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(hr * 1.7, hr * 0.05, 6, 48)), keep(new THREE.MeshBasicMaterial({ color: C('#ffb08a', 1.8), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending })));
+        core.renderOrder = 7; shell.renderOrder = 8; ring.renderOrder = 8;
+        orb.add(core, shell, ring);
+        return { at, g, orb, core, shell, ring, hr };
       });
       // armour that breaks off as the titan drops through each health stage:
       // the left pauldron, the right pauldron, the chest plates, then the plates beside the core
@@ -2925,6 +2938,16 @@ window.BossScene = (() => {
       kit.fists[1].g.scale.setScalar(2 + gr * 2.2 + chargeK * (9 + Math.sin(t * (8 + 22 * chargeK)) * 1.5));
       // a 100-combo cutscene poses the boss itself: the fist glows hold still and low (the fight's attack pose kept them pumping)
       if (cine) for (const f of kit.fists) { f.g.material.opacity = calm ? 0.15 : 0.22; f.g.scale.setScalar(2.4); }
+      // the orb over each hand: in as the glow builds past 15%, full by 45%, swelling with a charge
+      kit.fists.forEach((f, i) => {
+        const g = cine ? 0 : i ? Math.max(gr, chargeK) : gl, k = clamp((g - 0.15) / 0.3, 0, 1), ks = k * k * (3 - 2 * k);
+        f.orb.visible = ks > 0.01;
+        if (!f.orb.visible) return;
+        const pulse = 1 + 0.06 * Math.sin(t * (5 + 10 * (i ? chargeK : 0)));   // under 3 Hz until a charge peaks
+        f.orb.scale.setScalar((0.85 + 0.15 * ks) * pulse * (1 + (i ? chargeK * 0.8 : 0)));
+        f.core.material.opacity = 0.93 * ks; f.shell.material.uniforms.uK.value = ks * (calm ? 0.6 : 1); f.ring.material.opacity = 0.7 * ks;
+        f.ring.rotation.set(t * 0.9 + i, t * 1.3, 0);
+      });
       if (chargeK > 0.05 && !cine && Math.random() < chargeK * 0.6) { kit.fists[1].at.getWorldPosition(vF); burst(vF, 3, 4 + 6 * chargeK, Math.random() < 0.5 ? WHITE : RED, 0.4, 0); }
       kitBusy = busy;
       const calmK = 1 - busy * 0.7;
