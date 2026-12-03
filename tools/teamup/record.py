@@ -17,7 +17,7 @@ W, H = map(int, a.size.split('x'))
 os.makedirs(a.out, exist_ok=True)
 base = f'http://127.0.0.1:{a.port}/index.html'
 INIT = ("try { for (const k of ['wpm-skip-intro','wpm-fell-in','wpm-boss-trained','buddy-met']) localStorage.setItem(k,'1'); } catch (e) {}"
-        " window.__sbFull = true; { let s = 7; Math.random = () => ((s = Math.imul(s ^ (s >>> 15), 2654435761) >>> 0) / 4294967296); }")
+        " window.__sbFull = true; addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.toast, .ach-pop, .buddy { display: none !important; }'; document.head.append(st); }); { let s = 7; Math.random = () => ((s = Math.imul(s ^ (s >>> 15), 2654435761) >>> 0) / 4294967296); }")
 done = []
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])

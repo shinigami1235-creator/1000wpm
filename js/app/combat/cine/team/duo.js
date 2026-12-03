@@ -226,7 +226,7 @@ window.Duo = (() => {
     // can't go that far without ending up inside the boss, so it swings round to the side instead
     const _m = new V();
     function two(mid, k, o, up = 0.5) {
-      const want = bs * 3.4 * k, d = Math.min(want, F.dist * 0.42);
+      const want = bs * 4.4 * k, d = Math.min(want, F.dist * 0.42);   // wide enough for a victory move's flare
       o.pos.copy(mid).addScaledVector(F.dir, -d).addScaledVector(F.side, (want - d) * 0.9).addScaledVector(F.up, bs * up);
       o.look.copy(mid); o.fov = 42;
     }
