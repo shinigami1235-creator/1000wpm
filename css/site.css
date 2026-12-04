@@ -1408,6 +1408,8 @@ body:has(.page-boss) #rain { opacity: 0; }
   .shop > aside .btn { display: none; }
   .shop-bar input[type=search] { width: 100%; }
   .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .item .row { gap: 4px; }
+  .item .row .btn.sm { padding-left: 7px; padding-right: 7px; }
   .board .rank { width: 40px; }
   .board td, .board th { padding: 8px 8px; }
   .board .hide-sm, .room-plan { display: none; }
