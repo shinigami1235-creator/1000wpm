@@ -329,41 +329,64 @@ Router.register('type', (() => {
     hudLive(ms);
   }
 
-  // ---------- the focus HUD (Art, 5 Dec 2026, from his video: "show it exactly like this", the reel view) ----------
-  // While focus mode hides the page, the test looks like the reel recorder: full screen, the logo and the site in the
-  // top left, the words in the middle of the screen, and top right the live wpm, the time left (timed tests) or the
-  // words done (word tests) and the accuracy. css/focus-hud.css; it shows only under html.focus-typing.
-  let hud = null, cx = 0, cy = 0;
+  // ---------- the focus HUD (Art, 5 Dec 2026, from his video: the reel view, full screen) ----------
+  // While focus mode hides the page, the test looks like the reel recorder across the whole screen: the logo and the
+  // site top left, the time top right, the words in the middle, and along the bottom the words done, the speedometer
+  // from Art's Stormtyper frame (Gid asked to keep it) and the accuracy. The speedometer reads the last two seconds,
+  // so it moves with the typing while the result's wpm is the whole run's. css/focus-hud.css, under html.focus-typing.
+  let hud = null, cx = 0, cy = 0, spd = [], shown = 0, hudRaf = 0;
+  const SEGS = 24;
   const site = () => window.SITE_URL || '10000wpm.com';
+  const scaleMax = () => Math.max(160, Math.ceil(((WPM.best()[modeKey()] || 0) * 1.25) / 20) * 20);
   function hudMount() {
     if (hud) hud.remove();
     hud = UI.el(`<div class="fhud" aria-hidden="true">
       <div class="fh-brand"><svg aria-hidden="true"><use href="#i-ctrl"/></svg><span><b>Stormtyper_</b><small>${UI.esc(site())}</small></span></div>
-      <div class="fh-hud">
-        <span class="fh-wpm"><b data-h="wpm">0</b> wpm</span>
-        <span class="fh-count" data-h="count">0:00</span>
-        <span class="fh-acc"><b data-h="acc">100%</b> acc</span>
+      <div class="fh-time" data-h="time">0:00</div>
+      <div class="fh-bot">
+        <div class="fh-box fh-words"><span data-h="wlabel">Words</span><b data-h="count">0</b></div>
+        <div class="fh-box fh-speed"><div class="fh-num"><b data-h="wpm">0</b><span>wpm</span></div>
+          <div class="fh-segs">${Array.from({ length: SEGS }, () => '<i></i>').join('')}<em data-h="best"></em></div></div>
+        <div class="fh-box fh-acc"><span>Accuracy</span><b data-h="acc">100%</b></div>
       </div>
     </div>`);
     el.append(hud);
-    cx = cy = 0;
+    cx = cy = 0; spd = []; shown = 0;
+    // the personal best for this mode marks the bar
+    const best = WPM.best()[modeKey()], b = hud.querySelector('[data-h="best"]');
+    if (best) b.style.left = Math.min(100, best / scaleMax() * 100) + '%'; else b.remove();
   }
   function hudLive(ms) {
     if (!hud || !tt) return;
-    const q = k => hud.querySelector(`[data-h="${k}"]`);
-    q('wpm').textContent = running ? tt.wpm() : 0;
+    const q = k => hud.querySelector(`[data-h="${k}"]`), now = performance.now();
+    if (running) { spd.push({ t: now, c: tt.correct }); while (spd.length > 2 && now - spd[0].t > 2000) spd.shift(); }
     const words = tt.text.split(' ').length, done = tt.text.slice(0, tt.pos).split(' ').length - 1;
-    q('count').textContent = opt.mode === 'time' ? UI.clock(Math.max(0, opt.secs - ms / 1000)) : `${done} / ${words}`;
+    // a timed test counts down in the corner and counts words typed; a word test counts up and shows words left
+    q('time').textContent = opt.mode === 'time' ? UI.clock(Math.max(0, opt.secs - ms / 1000)) : UI.clock(ms / 1000);
+    q('count').innerHTML = opt.mode === 'time' ? String(done) : `${done}<i>/</i>${words}`;
     q('acc').textContent = tt.accuracy() + '%';
     // the words move to the middle of the screen and grow a little, by a transform so their lines and the caret
     // stay as they are (the panel's place on the page, less the move already made, gives where it sits untouched)
     const panel = el.querySelector('.type-text');
     if (panel && document.documentElement.classList.contains('focus-typing')) {
       const r = panel.getBoundingClientRect(), ux = r.left + r.width / 2 - cx, uy = r.top + r.height / 2 - cy;
-      cx = innerWidth / 2 - ux; cy = innerHeight * 0.48 - uy;
-      const k = Math.max(1, Math.min(1.25, innerWidth * 0.84 / (r.width / (parseFloat(panel.style.getPropertyValue('--fk')) || 1))));
+      const k0 = parseFloat(panel.style.getPropertyValue('--fk')) || 1, k = Math.max(1, Math.min(1.35, innerWidth * 0.86 / (r.width / k0)));
+      cx = innerWidth / 2 - ux; cy = innerHeight * 0.44 - uy;
       panel.style.setProperty('--fx', cx.toFixed(1) + 'px'); panel.style.setProperty('--fy', cy.toFixed(1) + 'px'); panel.style.setProperty('--fk', k.toFixed(3));
-    } else if (panel) { cx = cy = 0; panel.style.removeProperty('--fx'); panel.style.removeProperty('--fy'); panel.style.removeProperty('--fk'); }
+    } else if (panel) { cx = cy = 0; ['--fx', '--fy', '--fk'].forEach(v => panel.style.removeProperty(v)); }
+    if (!hudRaf && running) hudRaf = requestAnimationFrame(hudTick);
+  }
+  // the needle eases toward the speed of the last two seconds
+  function hudTick() {
+    hudRaf = 0;
+    if (!hud || !tt) return;
+    const a = spd[0], b = spd[spd.length - 1];
+    const target = running && a && b && b.t - a.t > 300 ? ((b.c - a.c) / 5) / ((b.t - a.t) / 60000) : (running ? tt.wpm() : 0);
+    shown += (target - shown) * 0.12;
+    hud.querySelector('[data-h="wpm"]').textContent = Math.max(0, Math.round(shown));
+    const lit = Math.round(Math.min(1, shown / scaleMax()) * SEGS), best = WPM.best()[modeKey()] || Infinity;
+    hud.querySelectorAll('.fh-segs i').forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('hot', i < lit && (i + 1) / SEGS * scaleMax() > best); });
+    if (running || Math.abs(target - shown) > 0.5) hudRaf = requestAnimationFrame(hudTick);
   }
 
   function paintProgress(f) {
@@ -504,6 +527,7 @@ Router.register('type', (() => {
     document.removeEventListener('keydown', stopKey);
     removeEventListener('resize', onResize);
     if (gauge) gauge.destroy();
+    cancelAnimationFrame(hudRaf); hudRaf = 0;
     if (hud) hud.remove();
     el = null; tt = null; keys = null; gauge = null; hud = null;
   }
