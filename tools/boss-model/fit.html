@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Syntax Error on his skeleton</title>
+<style>html,body{margin:0;background:#07090b;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../../lib/three/build/three.module.min.js", "three/addons/": "../../lib/three/examples/jsm/" } }</script>
+</head><body><script type="module">
+// tools/boss-model/fit.html?glb=URL&joints=URL&pose=slam&yaw=0&code=1
+// Syntax Error's Meshy model fitted to the BossKit skeleton (js/app/syntax-meshy.js), in any pose from bosskit.js
+// or boss3d.js, for stills before the model goes into the game. code=1 puts the code-built boss beside him for scale.
+// Other params: height, floor, palm (degrees each palm turns), zoom, ly (look height 0..1), k (pose blend)
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const THREE = { ...T, RoundedBoxGeometry };
+const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) == null ? d : +Q.get(k));
+window.Theme = { hex: () => '#39ff88' };
+const load = src => new Promise(ok => { const s = document.createElement('script'); s.src = src; s.onload = ok; document.head.appendChild(s); });
+await load('../../js/app/bosskit.js'); await load('../../js/app/syntax-meshy.js');
+
+// boss3d.js adds Syntax Error's own attacks to the kit's poses: lift that block out of the file
+const src = await (await fetch('../../js/app/boss3d.js')).text();
+const at = src.indexOf('Object.assign(kit.POSES, {\n          hunch');
+let extra = {};
+if (at > 0) { let d = 0, i = src.indexOf('{', at); const a = i; for (; i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}' && --d === 0) break; } extra = new Function('return ' + src.slice(a, i + 1))(); }
+
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(Q.get('bg') || '#07090b');
+const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 400);
+scene.add(new THREE.HemisphereLight('#c9d3da', '#0a0c0e', 0.9));
+const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(-2, 3, 3); scene.add(key);
+const red = new THREE.DirectionalLight('#ff2a3a', 2.5); red.position.set(2, 1.5, -3); scene.add(red);
+const rim = new THREE.DirectionalLight('#9fdcff', 3.2); rim.position.set(-2.5, 1.2, -2.5); scene.add(rim);
+const fill = new THREE.DirectionalLight('#ffffff', 1.2); fill.position.set(2.5, 1, 3); scene.add(fill);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const comp = new EffectComposer(r); comp.addPass(new RenderPass(scene, cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.55, 0.35, 0.6)); comp.addPass(new OutputPass());
+
+const [gl, J] = await Promise.all([new GLTFLoader().loadAsync(Q.get('glb')), (await fetch(Q.get('joints'))).json()]);
+gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensity = 2.4; });
+const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
+Object.assign(kit.POSES, extra);
+const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180 });
+kit.group.rotation.y = num('yaw', 0) * Math.PI / 180;
+scene.add(kit.group);
+const pose = Q.get('pose') || 'idle';
+kit.pose(pose, 1); fitted.update();
+if (Q.get('code')) {
+  const k2 = BossKit.create(THREE, 'syntax', { scale: 1.08 }); Object.assign(k2.POSES, extra);
+  k2.group.position.x = -16; k2.group.rotation.y = kit.group.rotation.y; scene.add(k2.group); k2.pose(pose, 1);
+  kit.group.position.x = 8;
+}
+scene.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(kit.group), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+const h = Math.max(sz.y, sz.x * 0.8) * (Q.get('code') ? 1.6 : 1), z = num('zoom', 1), ly = num('ly', 0.5);
+cam.position.set(Q.get('code') ? 0 : c.x, box.min.y + sz.y * ly + h * 0.05, c.z + h * 2.5 / z);
+cam.lookAt(Q.get('code') ? 0 : c.x, box.min.y + sz.y * ly, c.z);
+comp.render();
+window.__info = { pose, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
+window.__ready = true;
+</script></body></html>

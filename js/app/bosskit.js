@@ -164,7 +164,7 @@ window.BossKit = (() => {
     const group = new THREE.Group();
     const bone = (parent, x, y, z) => { const b = new THREE.Group(); b.position.set(x, y, z); parent.add(b); return b; };
     const L = S.legs;   // null for the floating bosses
-    const hipY = L ? L.hip : S.hover;
+    let hipY = L ? L.hip : S.hover;   // let: SyntaxMeshy moves the hips onto its model's waist (rehip)
     const B = {};
     B.hips = bone(group, 0, hipY, 0);
     B.spine = bone(B.hips, 0, 0.6, 0);
@@ -836,7 +836,7 @@ window.BossKit = (() => {
     for (const m of meshes) if (m.material !== wire && m.geometry) { m.geometry.computeBoundingBox(); parts[partOf(m)].push(m); }
     blockList.forEach(b => { b.size0 = b.size; });
     return api = {
-      group, bones: B, core, pose, mix, update, POSES, parts, meshes, tips: extra.tips || null, tail: extra.tail, glowColor: S.glow || LIME,
+      group, bones: B, core, pose, mix, update, POSES, parts, meshes, tips: extra.tips || null, tail: extra.tail, rehip(y) { hipY = y; B.hips.position.y = y; }, glowColor: S.glow || LIME,
       // hide the data-block plates as health drops: f is the share of health left
       plates(f) { blockList.forEach((b, i) => { if (b.fallK == null) b.size = ((i * 0.6180339) % 1) < f + 0.05 ? b.size0 : 0; }); },
       blocks: { mesh: blockMesh, list: blockList },
