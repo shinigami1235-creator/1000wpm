@@ -187,6 +187,9 @@ body.term-on #rain { display: none; }
 .wbt .wbt-tier.done b { color: var(--tg-2); }
 .wbt .wbt-tier.on { border-color: var(--tg); color: var(--tg); background: color-mix(in srgb, var(--tg) 8%, transparent); }
 .wbt .wbt-tier.on b, .wbt .wbt-tier.on span { color: var(--tg); }
+/* the tier you're on glows (Gid, 4 Dec 2026: "some shadow behind the combo that I am currently on") */
+.wbt .wbt-tier.on { box-shadow: 0 0 20px 2px color-mix(in srgb, var(--tg) 45%, transparent), inset 0 0 18px -4px color-mix(in srgb, var(--tg) 50%, transparent); z-index: 1; }
+.wbt .wbt-tier.on b, .wbt .wbt-tier.on span, .wbt .wbt-tier.on em { text-shadow: 0 0 10px color-mix(in srgb, var(--tg) 65%, transparent); }
 
 /* ---------- the status strip ---------- */
 .page-boss .wbt .wb-strip { grid-area: strip; margin: 0; padding: 0 2px; min-height: 0; gap: 18px; font: 400 11px/1.6 var(--f-mono); color: var(--td); border: 0; }
@@ -300,6 +303,9 @@ body.term-on #rain { display: none; }
 .wbt .fw:is(.t-add, .t-crowd, .t-fix, .t-weak) { --kc: #ffb020; }
 .wbt .fw.t-spell { --kc: var(--tw); font-weight: 600; }
 .wbt .fw.done[class*="was-"] i.ok { color: var(--tg); }
+/* a special's name is white, the same white as typed letters, so its typed letters go green (Gid, 4 Dec 2026: the
+   name didn't change colour as he typed it) */
+.wbt .fw:is(.t-spell, .t-crowd) i.ok { color: var(--tg); }
 /* the selector in green: the tier colours stay on the 3D view */
 .page-boss .wbt .spx { --tc: var(--tg) !important; }
 .page-boss .wbt .spx-card { --sc: var(--tg) !important; }
@@ -338,3 +344,35 @@ body.term-on .page-boss .wb-out-card :is(h2, p, small, span, b) { font-family: v
 body.term-on .page-boss .wb-out-card .btn { background: none; border: 1px solid var(--tg); color: var(--tg); box-shadow: none; clip-path: none; font-family: var(--f-mono); }
 /* phones: the site puts the words first in the typing panel; the panel's header stays on top */
 .page-boss .wbt .boss-type > .wbt-typehead { order: -1; }
+
+/* the portrait's motion (term-kit.js art, Art 4 Dec 2026): a slow oval round its panel, a lap of --drift (8 s, then
+   quicker each phase), and the glow breathing every 2.8 s. Knock-backs and wind-ups are added on top from the script. */
+@property --wbt-glow { syntax: '<number>'; inherits: true; initial-value: 0; }
+.wbt .wbt-pre.wbt-live { animation: wbtDrift var(--drift, 8s) linear infinite, wbtGlow 2.8s ease-in-out infinite; will-change: transform; }
+.wbt .wbt-pre.wbt-live b.r, .wbt .wbt-pre.wbt-live b.h { text-shadow: 0 0 calc(var(--wbt-glow) * .55em) currentColor; }
+.wbt .wbt-pre b.h { color: var(--tw); }
+@keyframes wbtGlow { 50% { --wbt-glow: 1; } }
+@keyframes wbtDrift {
+  0% { transform: translate(0.00%, -2.50%); }
+  8.33% { transform: translate(2.50%, -2.17%); }
+  16.67% { transform: translate(4.33%, -1.25%); }
+  25% { transform: translate(5.00%, -0.00%); }
+  33.33% { transform: translate(4.33%, 1.25%); }
+  41.67% { transform: translate(2.50%, 2.17%); }
+  50% { transform: translate(0.00%, 2.50%); }
+  58.33% { transform: translate(-2.50%, 2.17%); }
+  66.67% { transform: translate(-4.33%, 1.25%); }
+  75% { transform: translate(-5.00%, 0.00%); }
+  83.33% { transform: translate(-4.33%, -1.25%); }
+  91.67% { transform: translate(-2.50%, -2.17%); }
+  100% { transform: translate(-0.00%, -2.50%); }
+}
+@media (prefers-reduced-motion: reduce) { .wbt .wbt-pre.wbt-live { animation: none; } }
+
+/* the damage number a hit leaves on the portrait (term-kit.js float): it rises and fades */
+.wbt .wbt-dmg { position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none; font: 600 13px/1 var(--f-mono); color: var(--tw); white-space: nowrap;
+  text-shadow: 0 0 3px var(--tbg), 0 0 6px var(--tbg); animation: wbtDmg 900ms ease-out forwards; }
+.wbt .wbt-dmg.big { font-size: 17px; color: var(--tr); }
+@keyframes wbtDmg { 0% { opacity: 0; transform: translate(-50%, -30%); } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -230%); } }
+@media (prefers-reduced-motion: reduce) { .wbt .wbt-dmg { animation: wbtDmgStill 900ms linear forwards; } }
+@keyframes wbtDmgStill { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

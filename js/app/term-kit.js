@@ -8,6 +8,14 @@
 //                                   hot (the glow cells in alert red), dim (the glow cells unlit), over ({ key, draw }:
 //                                   a drawing held over the picture until it is cleared, redrawn when key changes)
 //     .fx(kind, ms)  .paint(t)  .fit()  .set(data)   kind: a name below, or a function u -> cells
+//     .kick(power, label)           a hit knocks it back: 1 a raid hit, 2 your payload or a crit, 3 a stagger or armour off.
+//                                   It also sparks where it lands (cracks at 2, falling debris at 3) and label ('-900')
+//                                   floats up from there
+//     .windup(ms)  .strike()        it pulls back with its glow lit for ms, then lunges (strike() early ends it)
+//     .hold(on)                     stops the motion (the game paused)
+//   The portrait moves (Art, 4 Dec 2026: "moving a bit more", "react more whenever it gets attacked"): it drifts round
+//   a slow oval inside its panel, quicker each phase, and its glow breathes. It is motion and no flashes, so it runs
+//   with Reduce flashing on; with the OS's reduced motion it holds still and a hit only shifts it one cell.
 //   TermKit.log(olEl)               .line(tag, text, cls, time)  .trim()
 //   TermKit.net(canvas, label)      .add(dmg, mine)  .paint()   damage a second, the last 90 s
 //   TermKit.tiers(el, state)        the five combo tiers from Combat.TIERS, state { combo, tier }
@@ -27,7 +35,94 @@ window.TermKit = (() => {
     'cryo-lock': 'lock', 'safe-mode': 'frame', 'combo-shield': 'frame', 'hyper-thread': 'scan', 'system-purge': 'scan', frenzy: 'scan', 'void-sphere': 'ring', 'kernel-panic': 'lock', 'root-access': 'scan', 'quantum-split': 'frame' };
 
   // ---------- the ASCII portrait ----------
+  const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const DRIFT = [8, 7, 6, 5, 4];   // seconds a lap of the oval takes, by phase
   function art(pre, data) {
+    const moves = !still() && !!pre.animate;
+    if (moves) pre.classList.add('wbt-live');
+    let lap = -1, kickAt = 0, wind = null, windT = 0;
+    const play = (frames, o) => { try { return pre.animate(frames, { composite: 'add', ...o }); } catch (e) { return null; } };
+    function kick(power = 1, label) {
+      const t = performance.now();
+      spark(power, label, t);
+      st.jolt = Math.max(st.jolt, t + 120 + 60 * power);
+      paint(t); setTimeout(() => paint(), 140 + 60 * power);
+      if (!moves || (power < 2 && t - kickAt < 450)) return;
+      kickAt = t;
+      const x = 2 + 2.5 * power;
+      play([{ transform: 'none' }, { transform: `translateX(${x}%) scale(${1 - 0.02 * power}) rotate(${0.7 * power}deg)`, offset: 0.25 },
+        { transform: `translateX(${-x * 0.25}%)`, offset: 0.65 }, { transform: 'none' }], { duration: 260 + 90 * power, easing: 'ease-out' });
+    }
+    // ---- hit sparks (Gid, 4 Dec 2026: "add some visual effects to the bosses hit") ----
+    // a star where it lands, a ring of strokes, then dots flying out; your big hits leave red cracks, a stagger
+    // drops debris. Never more than about two small ones a second, and drawn at 12 frames a second while any is live.
+    const sparks = [];
+    let sparkAt = 0, sparkT = 0;
+    const RING1 = [[-1, -2, '\\'], [-1, 0, '|'], [-1, 2, '/'], [0, -2, '-'], [0, 2, '-'], [1, -2, '/'], [1, 0, '|'], [1, 2, '\\']];
+    function spark(power, label, t) {
+      if (!order || !order.length || st.dead > 0) return;
+      if (power < 2 && t - sparkAt < 450) return;
+      sparkAt = t;
+      // a cell on the body, from the part of the shuffle that damage wears away last
+      const k = order[order.length - 1 - ((Math.random() * order.length * 0.6) | 0)], r = (k / AW) | 0, c = k % AW;
+      const sp = { r, c, t0: t, ms: 320 + 160 * power, p: power, crack: [], debris: [] };
+      if (power >= 2) { let rr = r, cc = c; for (let i = 0; i < 2 + 2 * power; i++) { rr += ((i * 7 + c) % 3) - 1; cc += (i % 2 ? 1 : -1) * (1 + (i % 3 === 0)); sp.crack.push([rr, cc, i % 2 ? '#' : '%']); } }
+      if (power >= 3) for (let i = 0; i < 6; i++) sp.debris.push([c - 5 + i * 2, ',.\'`;:'[i]]);
+      sparks.push(sp);
+      if (sparks.length > 5) sparks.shift();
+      if (label) float(label, r, c, power);
+      if (!sparkT) sparkLoop();
+    }
+    function sparkLoop() { sparkT = setTimeout(() => { sparkT = 0; paint(); if (sparks.length) sparkLoop(); }, 80); }
+    function sparkCells(t, g, red) {
+      const o = [];
+      const put = (r, c, ch) => { if (r >= 0 && r < AH && c >= 0 && c < AW) (o[r] ||= [])[c] = ch; };
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i], u = (t - sp.t0) / sp.ms;
+        // the cracks stay a little longer than the spark, in the boss's red
+        if (u >= 1.8) { sparks.splice(i, 1); continue; }
+        for (const [r, c, ch] of sp.crack) if (r >= 0 && r < AH && c >= 0 && c < AW && u < 1.8) { g[r][c] = ch; red[r][c] = true; }
+        if (u >= 1) continue;
+        const { r, c, p } = sp, w = p >= 2 ? 2 : 1;
+        if (u < 0.25) { put(r, c, '*'); if (p >= 2) { put(r, c - 1, '<'); put(r, c + 1, '>'); } }
+        else if (u < 0.55) for (const [dr, dc, ch] of RING1) put(r + dr * w, c + dc * w, ch);
+        else for (const [dr, dc] of RING1) put(r + dr * (w + 1), c + dc * (w + 1), p >= 2 ? '*' : '.');
+        for (const [dc, ch] of sp.debris) put(r + Math.round(u * 6), dc, ch);
+      }
+      return o;
+    }
+    // the damage number: rises from the hit and fades (a still fade with reduced motion)
+    function float(label, r, c, power) {
+      const box = pre.parentNode; if (!box || !AW) return;
+      if (box.querySelectorAll('.wbt-dmg').length >= 4) return;
+      const el = document.createElement('span');
+      el.className = 'wbt-dmg' + (power >= 2 ? ' big' : '');
+      el.textContent = label;
+      el.style.left = (pre.offsetLeft + ((c + 0.5) / AW) * pre.offsetWidth).toFixed(0) + 'px';
+      el.style.top = (pre.offsetTop + (r / AH) * pre.offsetHeight).toFixed(0) + 'px';
+      box.append(el);
+      setTimeout(() => el.remove(), 900);
+    }
+    const PULL = 'translateY(-3%) scale(1.06)';
+    function windup(ms) {
+      if (!(ms > 0)) return;
+      strike(true);
+      st.hot = true; paint();
+      if (moves) wind = play([{ transform: 'none' }, { transform: PULL }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+      windT = setTimeout(() => strike(), ms);
+    }
+    function strike(quiet) {
+      clearTimeout(windT);
+      const was = !!wind || st.hot;
+      if (wind) { wind.cancel(); wind = null; }
+      if (!was) return;
+      st.hot = false; paint();
+      if (!quiet && moves) play([{ transform: PULL }, { transform: 'translateY(2%) scale(1.12)', offset: 0.3 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+    }
+    function hold(on) {
+      pre.style.animationPlayState = on ? 'paused' : '';
+      for (const a of pre.getAnimations ? pre.getAnimations() : []) if (a.playState !== 'finished') on ? a.pause() : a.play();
+    }
     let ART, AH, AW, order;
     const GLYPH = '01#/\\<>{}[]=+*';
     const st = { frac: 1, phase: 0, weak: false, dead: 0, jolt: 0, hide: null, drop: 0, hot: false, dim: false, over: null };
@@ -78,14 +173,21 @@ window.TermKit = (() => {
     function paint(t = performance.now()) {
       const { g, red } = grid();
       let hot = null;
+      const sp = sparks.length ? sparkCells(t, g, red) : null;
       if (fxNow) { const u = (t - fxNow.t0) / fxNow.ms; if (u >= 1) fxNow = null; else hot = fxNow.draw(u, AW, AH); }
       // a held drawing under the short effect
       if (st.over) { const o = st.over.cells || (st.over.cells = st.over.draw(AW, AH)); if (hot) for (const r in o) for (const c in o[r]) { hot[r] ||= []; if (hot[r][c] == null) hot[r][c] = o[r][c]; } else hot = o; }
+      if (sp) { if (!hot) hot = []; else if (hot === (st.over && st.over.cells)) hot = hot.map(x => x && x.slice()); for (const r in sp) for (const c in sp[r]) { hot[r] ||= []; hot[r][c] = sp[r][c]; } }
       // a hit knocks it back: the whole picture shifts one cell for a moment
       const jolt = t < st.jolt ? 1 : 0;
-      const k = (fxNow ? 'fx' + Math.floor(t / 120) : '') + (st.over ? 'o' + st.over.key : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt + st.hide + st.drop + st.hot + st.dim;
+      const k = (fxNow ? 'fx' + Math.floor(t / 120) : '') + (sp ? 's' + Math.floor(t / 80) : '') + (st.over ? 'o' + st.over.key : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt + st.hide + st.drop + st.hot + st.dim;
       if (k === key) return;
       key = k;
+      if (moves) {
+        const l = DRIFT[Math.min(DRIFT.length - 1, st.phase | 0)];
+        if (l !== lap) { lap = l; pre.style.setProperty('--drift', l + 's'); }
+        pre.style.animationPlayState = st.dead > 0 ? 'paused' : '';
+      }
       let html = '';
       for (let r = 0; r < AH; r++) {
         let line = '', run = '', cls = '';
@@ -106,12 +208,13 @@ window.TermKit = (() => {
     function fit() {
       const box = pre.parentNode; if (!box || !AW) return;
       const w = box.clientWidth - 10, h = box.clientHeight - 10;
-      const fs = Math.max(3, Math.min(w / (AW * 0.602), h / AH));
+      // 0.86 of the panel when it moves, so the oval and a knock-back stay inside it
+      const fs = Math.max(3, Math.min(w / (AW * 0.602), h / AH) * (moves ? 0.86 : 1));
       pre.style.fontSize = fs.toFixed(2) + 'px';
       key = '';
     }
     set(data);
-    return { state: st, fx, paint, fit, set, size: () => ({ w: AW, h: AH }) };
+    return { state: st, fx, paint, fit, set, kick, windup, strike, hold, size: () => ({ w: AW, h: AH }) };
   }
 
   // ---------- the operation log: newest at the bottom, whole lines only ----------

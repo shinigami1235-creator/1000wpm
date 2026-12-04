@@ -113,22 +113,24 @@ window.TermSB = (() => {
         case 'hit': {
           dps.push({ t, a: d.amount || 0 });
           if (d.src === 'spell') return;   // a spell's hits are on its own [EXEC] line
-          if (d.src && d.src !== 'word' && d.src !== 'stack' && d.src !== 'head' && d.src !== 'dodge') { line('DMG', `${{ sever: 'Head cut', weak: 'Weak point', packet: 'Packet back', fix: 'Bug fixed', counter: 'Counter', clash: 'Clash' }[d.src] || d.src}: -${fmt(d.amount)}${d.crit ? ' crit' : ''}`, 'you'); A.jolt = t + 200; return; }
+          if (d.src && d.src !== 'word' && d.src !== 'stack' && d.src !== 'head' && d.src !== 'dodge') { line('DMG', `${{ sever: 'Head cut', weak: 'Weak point', packet: 'Packet back', fix: 'Bug fixed', counter: 'Counter', clash: 'Clash' }[d.src] || d.src}: -${fmt(d.amount)}${d.crit ? ' crit' : ''}`, 'you'); art.kick(d.src === 'sever' || d.src === 'clash' || d.src === 'counter' ? 3 : 2, `-${fmt(d.amount)}`); return; }
           burst ||= { n: 0, dmg: 0, crit: 0, at: t };
           burst.n++; burst.dmg += d.amount || 0; if (d.crit) burst.crit++;
-          if (t - burst.at > 1400 || burst.n >= 6) { flush(); A.jolt = t + 160; }
+          art.kick(d.crit ? 2 : 1, `-${fmt(d.amount || 0)}`);
+          if (t - burst.at > 1400 || burst.n >= 6) flush();
           return;
         }
         case 'hurt': line('WARN', `Art hit: -${fmt(d.amount)}${d.src && d.src !== 'attack' ? ` (${String(d.src).toLowerCase()})` : ''}. ${d.hp} left`, 'warn'); call(`-${fmt(d.amount)}`, 'red'); flashAlert(); return;
         case 'windup': {
           const ms = d.ms || 1500;
           winds.set(d.kind, { until: t + ms, total: ms, d });
+          if (boss !== 'sovereign') art.windup(ms);   // he lights his own glow (sov.wind)
           const msg = (boss === 'sovereign' && sov.wind(d, ms)) || (d.n ? `${cap(name(d.kind).toLowerCase())}: ${count(d)}` : `${cap(name(d.kind).toLowerCase())} winding up: ${(ms / 1000).toFixed(1)}s`);
           if (msg !== lastWarn) { lastWarn = msg; line('WARN', msg, 'warn'); }
           return;
         }
         case 'block': line('OK', `Blocked the ${name(d.attack).toLowerCase()}`, 'ok'); call('BLOCKED'); winds.delete(d.attack); return;
-        case 'cancel': line('OK', `Interrupted the ${name(d.attack).toLowerCase()}`, 'ok'); call('INTERRUPTED'); winds.delete(d.attack); return;
+        case 'cancel': line('OK', `Interrupted the ${name(d.attack).toLowerCase()}`, 'ok'); call('INTERRUPTED'); winds.delete(d.attack); if (boss !== 'sovereign') art.strike(true); art.kick(3); return;
         case 'shielded': case 'warded': line('OK', nm === 'shielded' ? 'Viewer shield took the hit' : 'Safe mode took the hit', 'ok'); call(nm === 'shielded' ? 'SHIELDED' : 'WARDED'); return;
         case 'sever': { const h = (B.heads || []).find(x => x.id === d.head); line('OK', `${h ? h.name : d.head} cut`, 'ok'); art.fx('slash', 700); return; }
         case 'regrow': { const h = (B.heads || []).find(x => x.id === d.head); line('WARN', `${h ? h.name : d.head} grew back at ${Math.round((d.frac || 0) * 100)}%`, 'warn'); return; }
@@ -489,7 +491,7 @@ window.TermSB = (() => {
         idKey = ''; tgKey = '';
       },
       setReduce() {},
-      pause(on) { paused = !!on; },
+      pause(on) { paused = !!on; art.hold(paused); },
       slow() {},
       info: () => ({ terminal: true, boss, log: n.log.children.length }),
       bench: () => null, cam() {}, step() {}, model: () => null, artBot: () => null, cameraAt: () => null,
@@ -498,6 +500,7 @@ window.TermSB = (() => {
       fx(id, r) { event('cast', { spell: id, word: r && r.spell ? r.spell.word : id, hits: r && r.hits }); },
       dispose() {
         gone = true;
+        art.strike(true);
         clearInterval(timer); clearInterval(deadT); clearTimeout(execT); clearTimeout(callT);
         removeEventListener('resize', art.fit);
         for (const [x, parent, next] of moved.reverse()) if (parent.isConnected) parent.insertBefore(x, next && next.parentNode === parent ? next : null);
