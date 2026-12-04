@@ -16,7 +16,7 @@ def serve(route):
 ims = []
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-    c = b.new_context(viewport={'width': 600, 'height': 800}); c.route('http://127.0.0.1:8812/**', serve)
+    c = b.new_context(viewport={'width': int(os.environ.get('VW', 600)), 'height': 800}); c.route('http://127.0.0.1:8812/**', serve)
     for pose, yaw in shots:
         p = c.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
         tq = f'&t={pose.split("@")[1]}' if '@' in pose else ''
@@ -28,6 +28,6 @@ with sync_playwright() as pw:
         im = Image.open(f).convert('RGB'); ImageDraw.Draw(im).text((12, 10), f'{pose}  {yaw}', fill=(220, 220, 220)); ims.append(im)
     b.close()
 n = len(ims); cols = min(n, 4); rows = (n + cols - 1) // cols
-S = Image.new('RGB', (cols * 600, rows * 800))
-for i, im in enumerate(ims): S.paste(im, ((i % cols) * 600, (i // cols) * 800))
+S = Image.new('RGB', (cols * int(os.environ.get('VW', 600)), rows * 800))
+for i, im in enumerate(ims): S.paste(im, ((i % cols) * int(os.environ.get('VW', 600)), (i // cols) * 800))
 S.save(out + '_sheet.png'); print('sheet', out + '_sheet.png')

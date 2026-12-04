@@ -26,6 +26,8 @@ export function setup(THREE, kit, src) {
   const MAP = { hips: 'Hips', spine: 'Spine', chest: 'Spine2', neck: 'Neck', head: 'Head',
     shR: 'LeftShoulder', armR: 'LeftArm', foreR: 'LeftForeArm', handR: 'LeftHand',
     shL: 'RightShoulder', armL: 'RightArm', foreL: 'RightForeArm', handL: 'RightHand' };
+  const PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', shR: 'chest', armR: 'shR', foreR: 'armR', handR: 'foreR',
+    shL: 'chest', armL: 'shL', foreL: 'armL', handL: 'foreL' };
   const ORDER = ['hips', 'spine', 'chest', 'neck', 'head', 'shR', 'armR', 'foreR', 'handR', 'shL', 'armL', 'foreL', 'handL'];
   // his bones in the T-pose, in the boss's own space (bind = every bone at 0, so a bone's turn there is just this)
   const T = {};
@@ -46,11 +48,18 @@ export function setup(THREE, kit, src) {
   function apply(t, o = {}) {
     mixer.setTime(t); src.updateMatrixWorld(true);
     kit.group.updateMatrixWorld(true); kit.group.getWorldQuaternion(gq); const gi = gq.clone().invert();
+    const Ds = {}, Dt = {};
     for (const b of ORDER) {
       const s = S[MAP[b]]; if (!s || !B[b]) continue;
-      d.copy(s.getWorldQuaternion(w)).multiply(restW[MAP[b]].clone().invert());   // the turn since rest, world
-      if (b === 'hips') d.slerp(new Qt(), 1 - (o.hips ?? 0.6));                     // a floating boss sways less
-      const want = d.clone().multiply(T[b]);                                         // his bone's turn, boss space
+      Ds[b] = s.getWorldQuaternion(new Qt()).multiply(restW[MAP[b]].clone().invert());   // the clip's turn since rest
+      // each bone turns relative to the bone above it the way the clip's bone does: take off the clip parent's
+      // turn and put his own parent's on (they differ where his hips sway less), so an arm stays on its side of
+      // the chest however the body turns
+      const pb = PARENT[b];
+      if (!pb) d.copy(Ds[b]).slerp(new Qt(), 1 - (o.hips ?? 1));   // o.hips below 1 damps the body's sway
+      else d.copy(Dt[pb]).multiply(Ds[pb].clone().invert()).multiply(Ds[b]);
+      Dt[b] = d.clone();
+      const want = d.clone().multiply(T[b]);                                             // his bone's turn, boss space
       B[b].parent.getWorldQuaternion(pq); pq.premultiply(gi);
       B[b].quaternion.copy(pq.invert().multiply(want));
       if (b.startsWith('hand')) {
@@ -68,5 +77,5 @@ export function setup(THREE, kit, src) {
       B['claw' + k].rotation.set(-0.3 + 1.8 * c, 0, 0);
     }
   }
-  return { apply, duration: clip.duration, facing, name: clip.name };
+  return { apply, duration: clip.duration, facing, name: clip.name, restW };
 }

@@ -121,7 +121,7 @@ let mocap = null;
 if (Q.get('clip')) {
   const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
   const M = await import('./mocap.js');
-  const fbx = await new FBXLoader().loadAsync(Q.get('clip'));
+  const fbx = await new FBXLoader().loadAsync(Q.get('clip')); window.fbx2 = fbx;
   mocap = M.setup(THREE, kit, fbx);
   if (Q.get('scan')) {   // every frame of the clip through the joint check: { message: [first time, frames] }
     const seen = {}, n = Math.round(mocap.duration * 30);
@@ -129,6 +129,21 @@ if (Q.get('clip')) {
     window.__scan = { frames: n + 1, seen };
   }
   mocap.apply(num('t', 0) * mocap.duration);
+  if (Q.get('src')) {
+    // the recorded skeleton beside him at the same moment: bones as lines, thumbs yellow, elbows red,
+    // index-finger knuckles green (the palm's front edge)
+    fbx.updateMatrixWorld(true);
+    const ys = []; fbx.traverse(o => { if (o.isBone) ys.push(o.getWorldPosition(new THREE.Vector3()).y); });
+    const lo = Math.min(...ys), hh = Math.max(...ys) - lo, k = 18 / hh;
+    fbx.scale.multiplyScalar(k); fbx.position.multiplyScalar(k); fbx.position.x -= 13; fbx.position.y += 1 - lo * k;
+    const turn = new THREE.Group(); turn.rotation.y = num('yaw', 0) * Math.PI / 180; scene.add(turn);
+    turn.add(fbx); turn.position.x = 0;
+    fbx.position.x += 0; turn.updateMatrixWorld(true);
+    const sk = new THREE.SkeletonHelper(fbx); sk.material.depthTest = false; sk.material.color.set('#9fdcff'); scene.add(sk);
+    kit.group.position.x = 6;
+    const dotAt = (name, c) => { let o = null; fbx.traverse(x => { if (x.name.replace(/^mixamorig\d*:?/, '') === name) o = x; }); if (!o) return; const m = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: c, depthTest: false })); m.renderOrder = 10; o.add(m); o.updateMatrixWorld(true); m.scale.setScalar(1 / o.getWorldScale(new THREE.Vector3()).x); };
+    for (const s of ['Left', 'Right']) { dotAt(s + 'HandThumb2', '#ffd400'); dotAt(s + 'ForeArm', '#ff3344'); dotAt(s + 'HandIndex1', '#33ff66'); }
+  }
   window.__mocapCheck = JC.check(rig, 'clip').map(x => x.msg);
 } else kit.pose(pose, 1);
 fitted.update();
@@ -139,10 +154,46 @@ if (Q.get('code')) {
 }
 scene.updateMatrixWorld(true);
 const box = new THREE.Box3().setFromObject(kit.group), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-const h = Math.max(sz.y, sz.x * 0.8) * (Q.get('code') ? 1.6 : 1), z = num('zoom', 1), ly = num('ly', 0.5);
-cam.position.set(Q.get('code') ? 0 : c.x, box.min.y + sz.y * ly + h * 0.05, c.z + h * 2.5 / z);
-cam.lookAt(Q.get('code') ? 0 : c.x, box.min.y + sz.y * ly, c.z);
+const wide = Q.get('code') || Q.get('src'); const h = Math.max(sz.y, sz.x * 0.8) * (wide ? 1.6 : 1), z = num('zoom', 1), ly = num('ly', 0.5);
+cam.position.set(wide ? -3 : c.x, box.min.y + sz.y * ly + h * 0.05, c.z + h * 2.5 / z);
+cam.lookAt(wide ? -3 : c.x, box.min.y + sz.y * ly, c.z);
+if (Q.get('fcolor')) {   // each finger segment its own colour: 0 red, 1 orange, 2 yellow, 3 green, 4 cyan, 5 blue, 6 magenta
+  const C = ['#ff2020', '#ff9020', '#ffee20', '#30ff40', '#20f0ff', '#3050ff', '#ff30ff'];
+  for (const [n, ms] of Object.entries(fitted.pieces)) { const i = /^claw[LR](\d)$/.exec(n); if (i) for (const m of ms) m.material = new THREE.MeshBasicMaterial({ color: C[+i[1]] }); }
+}
+if (Q.get('focus')) {   // a close look at one bone (focus=handR), from the side the yaw faces
+  const f = B[Q.get('focus')].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -1.6, 0));
+  const dir = new THREE.Vector3(Math.sin(num('cy', 0) * Math.PI / 180), 0.15, Math.cos(num('cy', 0) * Math.PI / 180)).normalize();
+  cam.position.copy(f).addScaledVector(dir, num('dist', 11)); cam.lookAt(f);
+}
 comp.render();
+// video: fit-video.py calls __at(seconds) for each frame
+window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); scene.updateMatrixWorld(true); comp.render(); };
+window.__dur = mocap ? mocap.duration : 0;
+// arm directions relative to the chest, his against the clip's, in degrees, for each segment
+window.__cmp = (t) => {
+  const fbx2 = window.fbx2;
+  mocap.apply(t); fitted.update(); scene.updateMatrixWorld(true);
+  const S = {}; fbx2.traverse(o => { S[o.name.replace(/^mixamorig\d*:?/, '')] = o; });
+  const P = o => o.getWorldPosition(new THREE.Vector3()), Wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+  const sc = Wq(S.Spine2).multiply(mocap.restW.Spine2.clone().invert()).invert();
+  const bc = Wq(B.chest).premultiply(Wq(kit.group).invert()).invert(); const gi = Wq(kit.group).invert();
+  const out = {};
+  for (const [k, m] of [['R', 'Left'], ['L', 'Right']]) for (const [seg, a, b, a2, b2] of [['upper', 'arm', 'fore', 'Arm', 'ForeArm'], ['fore', 'fore', 'hand', 'ForeArm', 'Hand']]) {
+    const ds = P(S[m + b2]).sub(P(S[m + a2])).normalize().applyQuaternion(sc);
+    const db = P(B[b + k]).sub(P(B[a + k])).applyQuaternion(gi).normalize().applyQuaternion(bc);
+    out[k + ' ' + seg] = Math.round(Math.acos(Math.max(-1, Math.min(1, ds.dot(db)))) * 180 / Math.PI);
+  }
+  // roll: the thumb's side of the hand, square to the hand's length (clip: Thumb1 from the hand; his: the hand's +z)
+  for (const [k, m] of [['R', 'Left'], ['L', 'Right']]) {
+    const ax = P(S[m + 'HandMiddle1']).sub(P(S[m + 'Hand'])).normalize();
+    const th = P(S[m + 'HandThumb2']).sub(P(S[m + 'Hand'])); th.sub(ax.clone().multiplyScalar(th.dot(ax))).normalize();
+    const ts = th.applyQuaternion(sc);
+    const tb = new THREE.Vector3(0, 0, 1).applyQuaternion(Wq(B['hand' + k])).applyQuaternion(gi).applyQuaternion(bc);
+    out[k + ' thumb'] = Math.round(Math.acos(Math.max(-1, Math.min(1, ts.dot(tb)))) * 180 / Math.PI);
+  }
+  return out;
+};
 window.__report = rep;
 window.__info = { pose, clip: mocap && { dur: mocap.duration, facing: mocap.facing, check: window.__mocapCheck, scan: window.__scan }, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
 window.__ready = true;

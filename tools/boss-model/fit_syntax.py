@@ -8,7 +8,7 @@ each left where it stands in the model, and the joints the game moves the skelet
 Meshy's +x is the boss's own left as he faces the camera; the game's R bones sit at +x, so +x pieces are R.
 """
 import bpy, bmesh, json, math, sys
-from mathutils import Vector
+from mathutils import Vector, kdtree
 
 src, base, emis, out, jout = sys.argv[-5:]
 bpy.ops.wm.open_mainfile(filepath=src)
@@ -50,8 +50,67 @@ J = {}
 for k, sx in (('R', 1), ('L', -1)):
     hs = [r for r in rest if r[2].x * sx > 0]
     palm = max(hs, key=lambda r: r[1]); name[palm[0]] = 'hand' + k
-    fingers = [r[0] for r in hs if r is not palm]
-    for f in fingers: name[f] = 'claw' + k
+    # the fingers: each segment hangs from the piece it touches, found by walking out from the palm (pieces
+    # closer than 2.5 mm touch). Each gets its joint (the centre of where it meets its parent) and the axis it
+    # curls about, which turns its length toward the palm (the palm faces his body: -x on the +x hand)
+    fr = [r for r in hs if r is not palm]
+    # one finger comes fused to the palm: cut the palm level with where the other fingers meet it, and the
+    # piece below in two level with their middle joints, so it curls like the rest
+    def tree(vs):
+        t = kdtree.KDTree(len(vs)); [t.insert(v, i) for i, v in enumerate(vs)]; t.balance(); return t
+    pt = tree(palm[3]); top = max(fr, key=lambda r: r[2].z)
+    def touch(r, t):
+        dd = sorted(r[3], key=lambda v: t.find(v)[2]); return cen(dd[:max(4, len(dd) // 8)]) if t.find(dd[0])[2] < 0.0025 else None
+    base = [touch(r, pt) for r in fr if r is not top]; base = [v for v in base if v]
+    z1 = sum(v.z for v in base) / len(base)
+    mids = []
+    for r in fr:
+        for q in fr:
+            if q is r or q is top or touch(q, pt) is None: continue
+            v = touch(r, tree(q[3])) if touch(r, pt) is None else None
+            if v: mids.append(v.z)
+    z2 = sum(mids) / len(mids) if mids else z1 - 0.03
+    cap_i = None
+    def cut(obj_vs_owner, zc):
+        o = obj_vs_owner
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world)
+        lo = bm.copy()
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, zc), plane_no=(0, 0, 1), clear_inner=True)
+        bmesh.ops.bisect_plane(lo, geom=lo.verts[:] + lo.edges[:] + lo.faces[:], plane_co=(0, 0, zc), plane_no=(0, 0, 1), clear_outer=True)
+        for b in (bm, lo):
+            e = [x for x in b.edges if x.is_boundary]
+            if e: bmesh.ops.holes_fill(b, edges=e, sides=0)
+        o.matrix_world.identity(); bm.to_mesh(o.data); bm.free()
+        m2 = o.data.copy(); lo.to_mesh(m2); lo.free()
+        o2 = bpy.data.objects.new(o.name + '_lo', m2); bpy.context.collection.objects.link(o2)
+        return o2
+    def rec(o):
+        vs = [o.matrix_world @ v.co for v in o.data.vertices]; return (o, len(vs), cen(vs), vs)
+    lo1 = cut(palm[0], z1); palm = rec(palm[0])
+    if len(lo1.data.vertices) > 12:
+        lo2 = cut(lo1, z2)
+        fr += [rec(lo1)] + ([rec(lo2)] if len(lo2.data.vertices) > 12 else [])
+    print('fused finger cut', k, round(z1, 4), round(z2, 4), len(lo1.data.vertices))
+    trees = {id(r): kdtree.KDTree(len(r[3])) for r in [palm] + fr}
+    for r in [palm] + fr:
+        t = trees[id(r)]; [t.insert(v, i) for i, v in enumerate(r[3])]; t.balance()
+    near = lambda a, b: min(trees[id(b)].find(v)[2] for v in a[3])
+    placed, frontier, order = {id(palm): 'palm'}, [palm], []
+    while frontier:
+        nxt = []
+        for par in frontier:
+            for r in fr:
+                if id(r) in placed or near(r, par) > 0.0025: continue
+                placed[id(r)] = 'claw%s%d' % (k, len(order)); order.append((r, par)); nxt.append(r)
+        frontier = nxt
+    pnorm = Vector((-sx, 0, 0)); J.setdefault('fingers', {})[k] = []
+    thumb_base = min(fr, key=lambda r: -r[2].z) if fr else None   # the thumb's base sits highest on the palm
+    for r, par in order:
+        nm = placed[id(r)]; name[r[0]] = nm
+        dd = sorted(r[3], key=lambda v: trees[id(par)].find(v)[2]); piv = cen(dd[:max(4, len(dd) // 8)])
+        d = (r[2] - piv).normalized(); ax = d.cross(pnorm).normalized()
+        thumb = r is thumb_base or (placed[id(par)] != 'palm' and par is thumb_base)
+        J['fingers'][k].append({'name': nm, 'parent': placed[id(par)], 'pivot': piv, 'axis': ax, 'thumb': thumb, 'seg': 0 if placed[id(par)] == 'palm' else 1})
     # the knuckle line: the bottom of the palm
     pv = sorted(palm[3], key=lambda v: v.z); J['knuckle' + k] = cen(pv[:max(4, len(pv) // 4)])
 
@@ -118,5 +177,8 @@ for n, ps in by.items():
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_image_format='WEBP', export_image_quality=88)
 gl = lambda v: [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]   # Blender z-up to glTF y-up
-json.dump({k: gl(v) for k, v in J.items()}, open(jout, 'w'), indent=1)
-print('parts', sorted((n, len(by[n])) for n in by)); print('joints', {k: gl(v) for k, v in J.items()})
+glv = lambda v: [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]
+out = {k: gl(v) for k, v in J.items() if k != 'fingers'}
+out['fingers'] = {k: [{**f, 'pivot': gl(f['pivot']), 'axis': glv(f['axis'])} for f in fs] for k, fs in J['fingers'].items()}
+json.dump(out, open(jout, 'w'), indent=1)
+print('parts', sorted((n, len(by[n])) for n in by)); print('fingers', json.dumps(out['fingers']))
