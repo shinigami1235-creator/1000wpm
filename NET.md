@@ -423,7 +423,7 @@ Sign-in and cloud saves run on Supabase (project `stormtyper`, Singapore), all o
 
 | Table | Holds | Who can write |
 |---|---|---|
-| `profiles` | player name, date of birth, `owner` | the player, for their own name and birth date; `owner` only from the Supabase dashboard |
+| `profiles` | player name, date of birth, `owner`, `number` (sign-up order, shown as Operator #000001) | the player, for their own name and birth date; `owner` and `number` never |
 | `saves` | every `wpm-` localStorage key except the device-only ones in `LOCAL`, plus `rev` | the player, for their own row |
 
 - Accounts are for players 13 and over. The date of birth comes before the email, and the database refuses a younger one.
