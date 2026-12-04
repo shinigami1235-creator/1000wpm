@@ -14,7 +14,7 @@ Progress lives in the browser (`wpm-player-v1` and the other `wpm-` keys, js/sta
 | Runs, best wpm, Rush and Breach boards | `WPM.record` and each mode's local board | Yes. Every board says "this device only" for now |
 | Duel and party results | `Net` sim backend (js/net/sim.js) | Only against bots until the `ws` server exists |
 | Owner switches | `owner` in `wpm-account`, read by js/app/dev.js | Only in their own browser. The `owner` column can't be written by players, so nothing the server does trusts the local copy |
-| Name | `NetFilter.nameOk` in the page, `profiles_name_check` trigger in the database (server/supabase/004_name_check.sql) | No, once 004 is run |
+| Name | `NetFilter.nameOk` in the page, `profiles_name_check` trigger in the database (server/supabase/004_name_check.sql) | No |
 | Date of birth, 13 and over | `own profile create` policy in 001 | They can lie about their birth date. They can't save an under-13 date |
 | Operator number | identity column, 002 | No |
 
@@ -48,7 +48,7 @@ Progress lives in the browser (`wpm-player-v1` and the other `wpm-` keys, js/sta
 
 ### Phase 1: now, small
 
-1. Run 004 in the SQL editor.
+1. ~~Run 004 in the SQL editor.~~ Done 5 Dec 2026.
 2. Cloudflare Turnstile: make a free widget for stormtyper.com, put the secret in Supabase's captcha setting under Authentication, and add the widget to the email step in js/app/account-ui.js. The CSP needs `https://challenges.cloudflare.com` in script-src and frame-src.
 3. Email code life down from 1 hour to 10 minutes (Authentication > Sign In / Providers > Email) and the email text to match.
 4. Supabase's Security Advisor (Database > Advisors) run once and anything it raises fixed.
@@ -97,7 +97,7 @@ What changes in the page:
 
 ## Before payments
 
-- [ ] 004 run, and a rename to a blocked name refused on the live site
+- [x] 004 run (5 Dec 2026); blocked names checked on the live database
 - [ ] Turnstile on sign-up and sign-in
 - [ ] Email code life 10 minutes
 - [ ] Security Advisor clean
