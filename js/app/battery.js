@@ -178,7 +178,7 @@
   const B = create({
     load: () => store.get(KEY, null),
     save: s => store.set(KEY, s),
-    spend: n => !!(window.WPM && WPM.spend(n)),
+    spend: n => !!(window.WPM && WPM.spend(n, 'battery')),
     ad: () => window.adPlayRewarded(),
     exempt: () => !!exemptWhy(),
     capacity: id => {

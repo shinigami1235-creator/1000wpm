@@ -12,7 +12,8 @@
 //   LootBox.pool(items)           the items a box can drop, from the shop's list
 //   LootBox.odds(items)           per rarity: { r, items, open, each } (open: not owned yet; each: % per item)
 //   LootBox.pityLeft()            boxes until the guaranteed Epic or better (1 means the next one)
-//   LootBox.open(items)           pays and pulls: { ok, item, rarity, fresh, refund, pity } or { ok: false, reason }
+//   LootBox.open(items)           pays and pulls: { ok, item, rarity, fresh, refund, pity } or { ok: false, reason };
+//                                 a Promise of that for a signed-in player, whose box is rolled on the server
 //   LootBox.test.roll(n, items)   tests: n pulls without paying or granting, counted by rarity
 window.LootBox = (() => {
   const KEY = 'wpm-box';
@@ -53,7 +54,22 @@ window.LootBox = (() => {
   }
   const any = a => a[Math.floor(Math.random() * a.length)];
 
+  // signed in, the box is rolled on the server with these same rules (open_box in server/supabase/005_economy.sql)
+  // and open() hands back a Promise of the same result
+  function openRemote(items) {
+    const c = cfg();
+    if (WPM.coins() < c.price) return Promise.resolve({ ok: false, reason: 'coins' });
+    return WPM.openBox().then(r => {
+      if (!r.ok) return { ok: false, reason: r.why === 'coins' ? 'coins' : r.why === 'empty' ? 'empty' : 'server' };
+      const rar = R().find(x => x.id === r.rarity) || R()[0];
+      const item = items.find(it => it && it.id === r.item) || { id: r.item, name: r.item };
+      if (WPM.track) WPM.track('box_open', { item: item.id, rarity: rar.id, fresh: !!r.fresh, refund: r.refund || 0, pityBox: !!r.pity });
+      return { ok: true, item, rarity: rar, fresh: !!r.fresh, refund: r.refund || 0, pity: !!r.pity };
+    }, () => ({ ok: false, reason: 'server' }));
+  }
+
   function open(items) {
+    if (window.WPM && WPM.remote && WPM.remote()) return openRemote(items);
     const c = cfg(), st = load();
     const table = odds(items);
     if (!table.some(t => t.items.length)) return { ok: false, reason: 'empty' };

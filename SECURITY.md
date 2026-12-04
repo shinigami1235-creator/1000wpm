@@ -55,6 +55,8 @@ Progress lives in the browser (`wpm-player-v1` and the other `wpm-` keys, js/sta
 
 ### Phase 2: the economy on the server
 
+Built 5 Dec 2026 on the `economy-server` branch (server/supabase/005 to 007, ECONOMY.md), tested in pglite and against a stand-in Supabase, not applied or merged yet. ECONOMY.md has what differs from the plan below and what's left for phase 3.
+
 Tables, all with row level security that lets a player read their own rows and write none:
 
 | Table | Holds |
@@ -101,11 +103,11 @@ What changes in the page:
 - [ ] Turnstile on sign-up and sign-in
 - [ ] Email code life 10 minutes
 - [ ] Security Advisor clean
-- [ ] `wallet`, `inventory`, `ledger`, `box_state`, `runs`, `catalog` live with read-only row level security
-- [ ] `finish_run`, `buy_item`, `open_box`, `grant`, `claim_daily` live, and the page uses them for signed-in players
-- [ ] `saves` no longer holds coins or items, and a hand-edited save changes nothing
-- [ ] A test with a player's own token: direct inserts into `wallet`, `inventory`, `ledger` and `profiles.owner` all refused
-- [ ] Repeat requests with the same run id, box id and payment id pay once
+- [ ] `wallet`, `inventory`, `ledger`, `box_state`, `runs`, `catalog` live with read-only row level security (built on `economy-server`, 005)
+- [ ] `finish_run`, `buy_item`, `open_box`, `owner_grant`, `claim_daily` live, and the page uses them for signed-in players (built on `economy-server`)
+- [ ] `saves` no longer holds coins or items, and a hand-edited save changes nothing (built: trigger `saves_strip_economy`)
+- [ ] A test with a player's own token: direct inserts into `wallet`, `inventory`, `ledger` and `profiles.owner` all refused (passes in pglite; repeat on the live database once applied)
+- [ ] Repeat requests with the same run id, box id and payment id pay once (run and box ids pass in pglite; payment ids come with phase 4)
 - [ ] Webhook signature checked, refund path tested
 - [ ] Loot box country check
 - [ ] Owner ledger view and manual grant tested
