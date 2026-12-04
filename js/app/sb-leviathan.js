@@ -497,7 +497,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const waves = [];   // hit ripples running down the body: { i, t0, k }
   let serpS = 0, frontI = 8, weakI = -1, decoyI = -1, phaseN = 1, spineK = 1, crackK = 0, lureCol = new THREE.Color('#39ff88');
   let atk = null, fin = null, lastHY = 5, weakT = -9, weakRoll = 0;
-  let spitT = -9, roarT = -9, dead = false, deadT = 0, finishing = false, bigFlash = 0, headFlash = 0, blinkT = 3, blink = 0, idleT = 6, idle = null;
+  let spitT = -9, roarT = -9, dead = false, deadT = 0, finishing = false, bigFlash = 0, headFlash = 0, blinkT = 3, blink = 0, idleT = 6, idle = null, stare = null, stareT = 14;
   let kbH = 0, kbHV = 0, tilt = 0, tiltV = 0, lastS = null, splashedHead = false;
   const headPos = new V(), headLook = new V(), hFwd = new V(0, 0, 1), aimV = new V(), mouthV = new V();
   let jawNow = 0.2, orb = null, mark = null;
@@ -1484,6 +1484,23 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (idleT < 0 && !atk && !dead && !finishing) { idle = { t0: t, kind: Math.random() < 0.5 ? 'look' : 'snap', side: Math.random() < 0.5 ? -1 : 1 }; idleT = rnd(6, 10); }
     if (idle) { const u = (t - idle.t0) / 1.6; if (u > 1 || atk) idle = null; else if (idle.kind === 'look') { look.x += idle.side * 18 * Math.sin(u * Math.PI); look.y += 4 * Math.sin(u * Math.PI); } else { jawK = Math.max(jawK, u < 0.3 ? u / 0.3 * 0.9 : 0.9 * (1 - smooth((u - 0.3) / 0.15))); } }
     blinkT -= dt; if (blinkT < 0) { blink = 1; blinkT = rnd(2.5, 5); } blink = Math.max(0, blink - dt * 7);
+    // the stare-down (5 Dec 2026, Gid: "square offs"; phase 2 on): between attacks it comes up out of the sea in front of
+    // Art's bot, its head level with the bot, lures and eyes blazing, roars in its face and sinks back to its swim
+    stareT -= dt;
+    if (stareT < 0 && calm && phaseN >= 2 && !idle) { stare = { t0: t, roared: false }; stareT = rnd(16, 24); sfx('levSurface'); }
+    if (stare) {
+      const s2 = t - stare.t0;
+      if (atk || dead || finishing || fin || s2 > 4.4) stare = null;
+      else {
+        const e = smooth(s2 / 1.3) * (1 - smooth((s2 - 3.3) / 1.1));
+        v3.copy(aimV).add(v5.set(Math.sin(t * 0.9) * 0.8, 4.4, -15.5));   // far enough out that its body stays clear of the bot
+        target.lerp(v3, e); look.lerp(aimV, e); eyeK = 1 + 2.5 * e; lureK = 1 + 2.5 * e; follow = 5;
+        if (s2 > 1.4 && s2 < 2.6) {
+          const r = Math.sin(clamp((s2 - 1.4) / 1.2, 0, 1) * Math.PI); jawK = Math.max(jawK, 1.15 * r); throat = 1 + 2.5 * r;
+          if (!stare.roared) { stare.roared = true; sfx('levRoar'); ctx.juice.shake(0.45); ripple(v4.copy(headPos).setY(0), 6, 1.2, 1); }
+        }
+      }
+    }
     // forward: partly along the swim, partly toward Art
     const a = atk;
     if (a) {
@@ -1652,7 +1669,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (calm && surge > 0.3 && hp.y < 4 && Math.random() < dt * 40 * surge) K.fx.spark(v5.copy(hp).setY(0.2).add(v4.set(rnd(-1.5, 1.5), 0, rnd(-1.5, 1.5))), v4.set(rnd(-1.5, 1.5), rnd(3, 7), rnd(-1.5, 1.5)).addScaledVector(travelV, -3), C('#cfefff', 0.8), { size: 0.34, life: 0.6, g: 14, floor: 0.05 });
     // on its way back to the swim the head leads: far from where it wants to be, it turns to face the way
     // it is going instead of backing into its own neck
-    if (!atk && !dead && !finishing && !roar && !fin) swimTo = 1;
+    if (!atk && !dead && !finishing && !roar && !fin && !(stare && t - stare.t0 > 0.9 && t - stare.t0 < 3.6)) swimTo = 1;
     if (swimTo > 0) { v5.copy(target).sub(hp); const d = v5.length(), w = swimTo * smooth((d - 2.5) / 5); if (w > 0) look.lerp(v5.multiplyScalar(12 / d).add(hp), w); }
     // and it never looks back down its own body: when Art is behind it along the swim (the body trails toward
     // him), it faces the way it swims and only turns its head as far as it can
@@ -2043,6 +2060,6 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', killFlash: 0, killShed: '#3ee6ff', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
     track: () => TR.p.map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]),
-    body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind, pl: Array.from(PL), rest: Array.from(REST), ax: spAx.map(v => [v.x, v.y, v.z]), z: segZ.map(v => [v.x, v.y, v.z]), pen: spineLog.pen, bendj: Array.from(BENDJ), pre: spPre.map(v => [v.x, v.y, v.z]), D: D.map(v => [v.x, v.y, v.z]) }),
+    body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind, stare: stare ? +(tNow - stare.t0).toFixed(2) : null, stareT: +stareT.toFixed(2), pl: Array.from(PL), rest: Array.from(REST), ax: spAx.map(v => [v.x, v.y, v.z]), z: segZ.map(v => [v.x, v.y, v.z]), pen: spineLog.pen, bendj: Array.from(BENDJ), pre: spPre.map(v => [v.x, v.y, v.z]), D: D.map(v => [v.x, v.y, v.z]) }),
     info: () => ({ bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
