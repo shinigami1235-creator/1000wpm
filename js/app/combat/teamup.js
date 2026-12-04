@@ -40,7 +40,7 @@ window.TeamUp = (() => {
   };
   function register(id, def) {
     defs.set(id, { boss: null, ...def, id });
-    if (window.Cine) Cine.register('team:' + id, { score: 'team:' + id, ...def, tier: 'team', ready: true });
+    if (window.Cine) Cine.register('team:' + id, { score: 'team:' + id, world: 1, ...def, tier: 'team', ready: true });   // world 1: the boss keeps moving and reacting
   }
   const list = boss => [...defs.values()].filter(d => !d.boss || d.boss.includes(boss)).sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

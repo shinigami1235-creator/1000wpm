@@ -59,6 +59,7 @@ window.Combat = window.Combat || {};
     const out = [];
     for (const c of cine().list() || []) {
       if (c.ready === false) continue;   // a cutscene Gid hasn't approved yet stays out of the game
+      if (c.tier === 'team') continue;   // a team-up is called by a helper (js/app/combat/teamup.js), never picked at 100
       let s = Combat.spell(c.id);
       if (!s) {
         const hits = c.hits && c.hits.length ? c.hits.map(h => ({ at: h.at, power: h.power })) : [{ at: c.at || 2000, power: c.damage || 1500 }];

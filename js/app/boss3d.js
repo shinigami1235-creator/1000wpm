@@ -3177,7 +3177,7 @@ window.BossScene = (() => {
       // the World Boss; recordings step the clock by hand, so they never showed it)
       const rnow = nowS(), cdt = Math.min(0.1, Math.max(0, rnow - lastReal)); lastReal = rnow;
       if (paused) dt = 0;
-      if (cine) dt *= cine.world;
+      if (cine) dt = cine.dt ? cine.dt(dt) : dt * cine.world;
       if (!visible || document.hidden || (opts.hold && opts.hold())) return;   // nothing to see under the line-up
       // hit-stop slows everything but the shared clock for a few frames
       const pnow = performance.now();

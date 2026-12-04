@@ -26,7 +26,7 @@
         { at: 3.2, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R * 1.45 + u, R * 0.35, H * 0.5, o.pos); o.look.copy(core); o.fov = 54; } },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
-      let opened = false;
+      let cutting = false;
       function update(t, dt) {
         D.hideOthers();
         const bl = ease(k(t, 0.3, 0.7)) * (1 - k(t, 2.6, 2.9)) + ease(k(t, 4.9, 5.0)) * 0;
@@ -36,7 +36,7 @@
           // the dash: in to the flank, then across behind it, in one fast stroke
           const u = Math.pow(k(t, 1.0, 1.5), 0.8);
           if (u < 0.35) { D.fly(you, you.home, yA, u / 0.35, 0, core, 0.6); D.fly(mate, mateStart, mA, u / 0.35, 0, core, 0.6); }
-          else { D.fly(you, yA, yB, (u - 0.35) / 0.65, 0, yB, 0.9); D.fly(mate, mA, mB, (u - 0.35) / 0.65, 0, mB, 0.9); cutsY.push(you.p.clone()); cutsM.push(mate.p.clone()); }
+          else { D.fly(you, yA, yB, (u - 0.35) / 0.65, 0, yB, 0.9); D.fly(mate, mA, mB, (u - 0.35) / 0.65, 0, mB, 0.9); cutting = true; }
         } else if (t < 5.0) {
           // back to back behind the boss, facing away from it
           D.put(you, yB, v1.copy(yB).multiplyScalar(2).sub(core).setY(yB.y), 0);
@@ -51,17 +51,25 @@
         if (bl > 0.02) {
           for (const [a, tip] of [[you, tipY], [mate, tipM]]) { blade(a, bs * 1.4 * bl, tip); v2.copy(a.p).addScaledVector(D.up, bs * 0.2); kit.seg(v2, tip, 0.22, a.col, 0.9 * bl); kit.seg(v2, tip, 0.06, D.HI, 1.1 * bl); }
         }
+        // the cut is where the blade's edge went: the middle of the blade, recorded each frame of the stroke
+        if (cutting && t < 1.6) { cutsY.push(v1.lerpVectors(you.p, tipY, 0.6).clone()); cutsM.push(v1.lerpVectors(mate.p, tipM, 0.6).clone()); }
+        cutting = false;
         if (t > 2.6 && t - dt <= 2.6) { kit.flare(tipY, you.col, 1.2, 0.3, 1); kit.flare(tipM, mate.col, 1.2, 0.3, 1); }
         // the cut lines hang in the air, thin, until they open
-        const hang = 1 - k(t, 3.2, 3.6);
+        const hang = 1 - k(t, 3.2, 3.25);
         if (hang > 0) for (const [L, col] of [[cutsY, you.col], [cutsM, mate.col]]) for (let i = 1; i < L.length; i++) kit.seg(L[i - 1], L[i], 0.06 + 0.25 * k(t, 3.0, 3.2), col, 0.8 * hang);
-        // the X opens on the boss
-        if (!opened && t >= 3.2) {
-          opened = true;
-          D.hit(core, you.col, H * 0.5, { react: 'break', power: 1400 });
-          for (const [a, b, col] of [[yA, yB, you.col], [mA, mB, mate.col]]) for (let i = 0; i < 24; i++) { v1.lerpVectors(a, b, 0.25 + 0.5 * i / 23); kit.spawn('glow', v1, v2.randomDirection().multiplyScalar(5), col, 0.25, 0.8, { drag: 2, grav: 3 }); }
+        // the cuts open: the same two lines the blades left, flaring wide and bursting along their length, one a beat
+        // after the other; the boss takes each where its line passes closest to its core
+        for (const [L, col, at] of [[cutsY, you.col, 3.2], [cutsM, mate.col, 3.38]]) {
+          if (L.length < 2) continue;
+          const f = k(t, at, at + 0.08) * (1 - k(t, at + 0.25, at + 1.2));
+          if (f > 0) for (let i = 1; i < L.length; i++) { kit.seg(L[i - 1], L[i], 0.3 + 0.5 * f, col, 0.9 * f); kit.seg(L[i - 1], L[i], 0.08 + 0.12 * f, D.HI, f); }
+          if (t >= at && t - dt < at) {
+            let best = L[0], bd = Infinity; for (const p of L) { const d = p.distanceTo(core); if (d < bd) { bd = d; best = p; } }
+            D.hit(best, col, H * 0.42, { react: at === 3.2 ? 'stagger' : 'break', power: 900, ring: at !== 3.2, flashK: 0.45 });
+            for (const p of L) for (let j = 0; j < 3; j++) kit.spawn('glow', p, v2.randomDirection().multiplyScalar(4 + Math.random() * 4), Math.random() < 0.3 ? D.HI : col, 0.2, 0.7, { drag: 2, grav: 3 });
+          }
         }
-        if (t > 3.2 && t < 4.6) { const f = 1 - k(t, 3.3, 4.6); const off = v1.copy(core).addScaledVector(D.dir, H * 0.12); kit.seg(v2.copy(off).addScaledVector(D.side, -H * 0.35).addScaledVector(D.up, H * 0.28), v1.copy(off).addScaledVector(D.side, H * 0.35).addScaledVector(D.up, -H * 0.28), 0.6, you.col, f); v1.copy(core).addScaledVector(D.dir, H * 0.12); kit.seg(v2.copy(v1).addScaledVector(D.side, H * 0.35).addScaledVector(D.up, H * 0.28), v1.addScaledVector(D.side, -H * 0.35).addScaledVector(D.up, -H * 0.28), 0.6, mate.col, f); }
         if (t < 1.0) { D.act(you, 'move:slash', 0.3 * k(t, 0.3, 1.0), -1); D.act(mate, 'move:slash', 0.3 * k(t, 0.3, 1.0), 1); }
         else if (t < 1.6) { D.act(you, 'move:slash', 0.3 + 0.5 * k(t, 1.0, 1.55), -1); D.act(mate, 'move:slash', 0.3 + 0.5 * k(t, 1.0, 1.55), 1); }
         else if (t < 3.2) { D.act(you, 'move:parry', 0.5); D.act(mate, 'move:parry', 0.5); }
@@ -75,68 +83,99 @@
     },
   });
 
-  // Overclock: 0 the helper comes in behind your bot and plugs a cable into its back; 1.2 your bot runs hot; 2.2 it fires a
-  // fast barrage into the boss; 4.6 one big last shot; 5.0 the helper unplugs it and it vents steam
+  // Overclock (reworked 4 Dec 2026 after Gid's "some need a fix in concept. overclock"): the helper overclocks your bot
+  // and it goes too fast to follow. 0 the helper slots a glowing chip into your bot's back; 1.0 your bot runs hot, its
+  // glow goes from its own colour to orange-white and heat comes off it; 1.8 it blitzes the boss, eight straight dashes
+  // through and around it, each leaving an afterimage and a cut; 4.4 it stops dead above the boss and drops in a slam;
+  // 5.2 it steams, the helper cools it down with a frost burst and it goes back to its own colour
   TeamUp.register('overclock', {
-    name: 'Overclock', word: 'overclock', len: 7600, power: 0, hits: [{ at: 4600, power: 1 }], share: 0.05,
+    name: 'Overclock', word: 'overclock', len: 7800, power: 0, hits: [{ at: 4700, power: 1 }], share: 0.05,
     run(ctx, S) {
       const THREE = ctx.THREE, V = THREE.Vector3, D = Duo.cast(ctx, S), kit = S.kit, { ease, smooth } = S;
       const { you, mate, H, bs } = D, core = D.core;
-      const HOT = '#ff7a2e';
-      const behind = you.home.clone().addScaledVector(D.dir, bs * 1.4).addScaledVector(D.side, bs * 0.6).addScaledVector(D.up, bs * 0.35);
-      const v1 = new V(), v2 = new V(), v3 = new V(), mz = new V();
-      const bolts = [];
-      let nextBolt = 2.2, big = false;
+      const R = Math.max(S.F.dist * 0.85, H * 0.95);
+      const HOT = '#ff8a3a', COOL = '#bfe9ff';
+      const behind = you.home.clone().addScaledVector(D.dir, bs * 1.3).addScaledVector(D.side, bs * 0.7).addScaledVector(D.up, bs * 0.3);
+      const v1 = new V(), v2 = new V(), v3 = new V(), chip = new V();
+      // the blitz: points on a shell round the core, each dash crossing through the boss to the far side
+      const r1 = Math.max(H * 0.5, bs * 3), pts = [];
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI * 0.35 + i * 2.35, e = (i % 2 ? 0.55 : -0.15) + 0.1 * Math.sin(i * 1.7);
+        pts.push(new V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).multiplyScalar(r1).add(core).setY(Math.max(bs, core.y + Math.sin(e) * r1)));
+      }
+      pts[0].copy(you.home);
+      const top = v3.copy(core).setY(core.y + H * 0.85).clone();
+      const T0 = 1.8, DASH = 0.29;
+      const ghosts = [];   // afterimages: where your bot was, fading
+      // its own glow colour, tinted hot and back
+      const gm = you.bot && you.bot.glowMat, gm0 = gm ? gm.color.clone() : null, hotC = new THREE.Color(HOT);
+      let slammed = false, lastDash = -1;
       D.shots([
-        { at: 0, len: 1.2, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.side, -bs * 3).addScaledVector(D.dir, bs * 0.4).addScaledVector(D.up, bs * 0.4); o.look.lerpVectors(you.home, behind, 0.5); o.fov = 40; } },
-        { at: 1.2, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.dir, -bs * 2.4 + u * 0.3).addScaledVector(D.up, bs * 0.3); o.look.copy(you.home); o.fov = 38; } },
-        { at: 2.2, len: 1.4, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.dir, bs * 2.2).addScaledVector(D.side, -bs * 1.8).addScaledVector(D.up, bs * 0.8); o.look.lerpVectors(you.home, core, 0.7); o.fov = 50; } },
-        { at: 3.6, len: 1.4, cut: 1, pose: (u, t, o) => { S.at(D.B, H * 0.9, -H * 1.1, H * 0.5, o.pos); o.look.lerpVectors(you.home, core, 0.55); o.fov = 56; } },
-        { at: 5.0, len: 2.6, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.dir, -bs * 3.2).addScaledVector(D.side, bs * 0.5).addScaledVector(D.up, bs * 0.6); o.look.lerpVectors(you.home, behind, 0.4); o.fov = 42; } },
+        { at: 0, len: 1.8, cut: 1, pose: (u, t, o) => { o.pos.copy(you.home).addScaledVector(D.side, -bs * 3.2).addScaledVector(D.dir, bs * 0.8).addScaledVector(D.up, bs * 0.6); o.look.lerpVectors(you.home, behind, 0.4); o.fov = 40; } },
+        // the blitz: a slow orbit round the boss, wide enough to see every dash
+        { at: 1.8, len: 2.6, cut: 1, push: 0.02, pose: (u, t, o) => { const a = 0.9 - u * 1.1; o.pos.copy(core).addScaledVector(D.dir, Math.cos(a) * R * 1.35).addScaledVector(D.side, Math.sin(a) * R * 1.35).setY(core.y + H * 0.3); o.look.copy(core); o.fov = 56; } },
+        // the slam from below, looking up at it
+        { at: 4.4, len: 0.8, cut: 1, push: 0.1, pose: (u, t, o) => { D.at(R * 1.1, -R * 0.4, H * 0.12, o.pos); o.look.lerpVectors(core, top, 0.55); o.fov = 58; } },
+        { at: 5.2, len: 2.6, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); D.two(v1, 1, o, 0.6); } },
       ]);
       function update(t, dt) {
-        D.hideOthers();
-        D.put(you, v1.copy(you.home).addScaledVector(D.dir, bs * 0.18 * S.smooth(k(t, 2.2, 2.6)) * (1 - S.smooth(k(t, 4.8, 5.4)))), core, 0);   // pushed back by its own barrage
-        const inU = ease(k(t, 0, 0.9)), outU = smooth(k(t, 5.2, 6.0));
-        D.fly(mate, mate.home, behind, inU, 0.8, you.p, 0);
-        if (outU > 0) D.put(mate, v2.copy(behind).addScaledVector(D.side, bs * 0.8 * outU), you.p, 0);
-        // the cable: a sagging line from the helper to your bot's back
-        const plugged = k(t, 0.8, 1.1) * (1 - k(t, 5.1, 5.3));
-        if (plugged > 0) {
-          const n = 8; v1.copy(mate.p);
-          for (let i = 1; i <= n; i++) { const u = i / n; v2.lerpVectors(mate.p, you.p, u * plugged).addScaledVector(D.up, -Math.sin(Math.PI * u) * bs * 0.35); kit.seg(v1, v2, 0.1, HOT, 0.9); v1.copy(v2); }
-          if (Math.random() < 0.5) { v2.lerpVectors(mate.p, you.p, (t * 2) % 1); kit.flare(v2, HOT, 0.3, 0.1, 1); }
+        // ---------- where they are ----------
+        const tin = ease(k(t, 0, 0.8));
+        if (t < 1.8) {
+          D.fly(mate, mate.home, behind, D.go(k(t, 0, 0.8)), 1, you.p, 0);
+          D.put(you, you.home, core, 0);
+          // the chip: from the helper's hand into your bot's back, then gone in a flash
+          if (t > 0.55 && t < 1.0) { chip.lerpVectors(mate.p, you.p, smooth(k(t, 0.55, 0.95))); kit.flare(chip, HOT, bs * 0.35, 0.05, 1.2); D.halo(chip, null, HOT, bs * 0.22, 0.25, 1); }
+          if (t >= 1.0 && t - dt < 1.0) { kit.flare(you.p, D.HI, bs * 1.2, 0.3, 1); kit.ring(you.p, null, HOT, 0.2, bs * 1.6, 0.4, 0.12); S.shake(0.4); }
+        } else if (t < 4.4) {
+          // the blitz: dash i from pts[i] to pts[i+1]; quick in and out, a hair of hang at each end
+          const i = Math.min(pts.length - 2, Math.floor((t - T0) / DASH)), u = k(t, T0 + i * DASH, T0 + (i + 1) * DASH);
+          const w = u < 0.15 ? 0 : u > 0.85 ? 1 : (u - 0.15) / 0.7;
+          D.put(you, v1.lerpVectors(pts[i], pts[i + 1], w), pts[i + 1], 1.0);
+          D.act(you, 'move:slash', 0.35 + 0.5 * w, i % 2 ? 1 : -1);
+          if (i !== lastDash) {
+            lastDash = i;
+            // through the boss: a cut along the dash and a hit where it crosses
+            ghosts.push({ a: pts[i].clone(), b: pts[i + 1].clone(), t0: t });
+            if (ctx.boss && ctx.boss.react) try { ctx.boss.react(i % 3 === 2 ? 'stagger' : 'flinch', 300); } catch (e) {}
+          }
+          if (w > 0.4 && w < 0.6) { v2.lerpVectors(pts[i], pts[i + 1], 0.5); kit.flare(v2, HOT, H * 0.08, 0.2, 0.9); S.shake(0.2); }
+          D.put(mate, behind, core, 0);
+        } else if (t < 5.2) {
+          // stopped dead over the boss, then down
+          const u = k(t, 4.4, 5.0);
+          const from = pts[pts.length - 1];
+          if (u < 0.4) D.put(you, v1.lerpVectors(from, top, ease(u / 0.4)), core, 0);
+          else D.put(you, v1.lerpVectors(top, core, Math.pow((u - 0.4) / 0.6, 2)), core, 1.2);
+          D.act(you, 'move:slam', u);
+          if (!slammed && u >= 1) { slammed = true; D.hit(core, HOT, H * 0.6, { react: 'break', power: 1500 }); kit.ring(v1.copy(D.B).setY(0.15), D.up, HOT, 1, H * 1.1, 0.9, 0.07); }
+          D.put(mate, behind, core, 0);
+        } else {
+          // back out, steaming; the helper cools it
+          const u = D.go(k(t, 5.2, 6.0)), home = v2.copy(behind).addScaledVector(D.side, -bs * 1.6);
+          D.fly(you, core, home, u, H * 0.25, u > 0.8 ? mate.p : home);
+          D.put(mate, behind, you.p, 0);
+          if (t > 5.9 && t < 6.9) { D.act(mate, 'move:cast', k(t, 5.9, 6.9)); for (let j = 0; j < 3; j++) kit.spawn('glow', v1.copy(mate.p).addScaledVector(v3.subVectors(you.p, mate.p).normalize(), bs * 0.4), v3.clone().multiplyScalar(6).add(v1.randomDirection().multiplyScalar(1.5)), COOL, 0.2, 0.5, { drag: 1 }); }
+          if (t > 5.4 && t < 7.0 && Math.random() < 0.7) kit.spawn('dust', v1.copy(you.p).addScaledVector(D.up, bs * 0.3), v3.set((Math.random() - 0.5) * 1.2, 2.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1.2), '#8fa3ad', 0.4 + Math.random() * 0.3, 1.0, { a: 0.3, grow: 1.4, drag: 0.8 });
+          if (t > 6.0 && t < 6.9) D.act(you, 'hurt:stiff', k(t, 6.0, 6.9));
+          if (t > 7.0) { D.cheer(you); D.cheer(mate); }
         }
-        // running hot: heat round your bot, more as it goes
-        const hot = k(t, 1.2, 2.0) * (1 - k(t, 5.0, 6.4));
-        if (hot > 0) { kit.flare(you.p, HOT, bs * (0.5 + 0.4 * hot), 0.05, 0.6 * hot); if (Math.random() < hot * 0.6) kit.spawn('glow', v1.copy(you.p).addScaledVector(v2.randomDirection(), bs * 0.5), v3.set(0, 2, 0), HOT, 0.12, 0.5, { a: 0.8 }); }
-        // the barrage
-        mz.copy(you.p).addScaledVector(v1.subVectors(core, you.p).normalize(), bs * 0.5);
-        while (t >= nextBolt && nextBolt < 4.5) {
-          const aim = new V().copy(core).add(v2.set((Math.random() - 0.5) * H * 0.35, (Math.random() - 0.5) * H * 0.35, (Math.random() - 0.5) * H * 0.2));
-          bolts.push({ at: nextBolt, from: mz.clone(), to: aim, len: 0.22 });
-          kit.flare(mz, HOT, 0.6, 0.08, 1);
-          nextBolt += 0.075;
+        // ---------- afterimages: each dash's line hangs, then fades ----------
+        for (const g of ghosts) {
+          const f = 1 - k(t, g.t0 + 0.15, g.t0 + 0.9);
+          if (f <= 0) continue;
+          kit.seg(g.a, g.b, 0.35 * f, HOT, 0.75 * f); kit.seg(g.a, g.b, 0.08 * f, D.HI, 0.9 * f);
         }
-        for (let i = bolts.length - 1; i >= 0; i--) {
-          const b = bolts[i], u = (t - b.at) / b.len;
-          if (u >= 1) { kit.flare(b.to, HOT, 1.6, 0.25, 1); for (let j = 0; j < 5; j++) kit.spawn('glow', b.to, v2.randomDirection().multiplyScalar(7), Math.random() < 0.4 ? D.HI : HOT, 0.15, 0.4, { drag: 2 }); bolts.splice(i, 1); S.shake(0.15); continue; }
-          v1.lerpVectors(b.from, b.to, u); v2.lerpVectors(b.from, b.to, Math.max(0, u - 0.18));
-          kit.seg(v2, v1, 0.18, HOT, 1); kit.seg(v2, v1, 0.05, D.HI, 1.2);
-        }
-        if (!big && t >= 4.6) { big = true; D.beam(mz, core, HOT, 1.2, 1); D.hit(core, HOT, H * 0.55, { react: 'break', power: 1500 }); }
-        if (t > 4.6 && t < 4.9) D.beam(mz, core, HOT, 1.2 * (1 - k(t, 4.6, 4.9)), 1 - k(t, 4.6, 4.9));
-        // the vent: steam from your bot, a pale plume
-        if (t > 5.2 && t < 6.8 && Math.random() < 0.9) kit.spawn('dust', v1.copy(you.p).addScaledVector(D.up, bs * 0.3), v2.set((Math.random() - 0.5) * 1.5, 3 + Math.random() * 2, (Math.random() - 0.5) * 1.5), '#9fb3bd', 0.5 + Math.random() * 0.4, 1.1, { a: 0.35, grow: 1.5, drag: 0.8 });
-        if (t > 0.8 && t < 5.2) D.act(mate, 'move:cast', 0.3 + 0.3 * k(t, 0.8, 5.2));
-        if (t > 1.2 && t < 2.2) D.act(you, 'charge', k(t, 1.2, 2.2));
-        else if (t >= 2.2 && t < 4.6) D.act(you, 'move:volley', ((t - 2.2) * 1.25) % 1);
-        else if (t >= 4.6 && t < 5.2) D.act(you, 'combo', k(t, 4.6, 5.2));
-        else if (t >= 5.2 && t < 6.3) D.act(you, 'hurt:stiff', k(t, 5.2, 6.3));
-        if (t > 6.5) { D.cheer(you); D.cheer(mate); }
-        D.faces(t < 1.2 ? 'content' : t < 4.8 ? 'snap' : t < 6.4 ? 'dizzySpiral' : 'content', t < 4.8 ? 'smug' : 'content');
+        // ---------- running hot ----------
+        const hot = k(t, 1.0, 1.6) * (1 - k(t, 6.0, 6.9));
+        if (gm && gm0) gm.color.copy(gm0).lerp(hotC, hot);
+        if (hot > 0.05) { kit.flare(you.p, HOT, bs * (0.6 + 0.3 * hot), 0.05, 0.5 * hot); if (Math.random() < hot * 0.5) kit.spawn('glow', v1.copy(you.p).addScaledVector(v2.randomDirection(), bs * 0.5), v3.set(0, 2.5, 0), HOT, 0.12, 0.45, { a: 0.8 }); }
+        if (t < 1.0) D.act(mate, 'move:cast', k(t, 0.4, 1.0));
+        else if (t < 1.8) D.act(you, 'charge', k(t, 1.0, 1.8));
+        D.faces(t < 1.0 ? 'content' : t < 5.2 ? 'snap' : t < 6.4 ? 'dizzySpiral' : 'content', t < 1.0 ? 'smug' : t < 5.2 ? 'worried' : 'content');
+        S.dip = 0.22 * k(t, 1.6, 1.9) * (1 - k(t, 4.9, 5.6));
       }
-      return D.run(update);
+      return D.run(update, () => { if (gm && gm0) gm.color.copy(gm0); });
     },
   });
 
@@ -156,7 +195,7 @@
       const posOf = i => (i === 0 ? you.p : i === 1 ? mate.p : core);
       D.shots([
         { at: 0, len: 1.4, cut: 1, pose: (u, t, o) => { D.at(R * 1.5, -R * 1.2, H * 0.55, o.pos); o.look.lerpVectors(yP, core, 0.6); o.fov = 54; } },
-        { at: 1.4, len: 2.5, cut: 1, pose: (u, t, o) => { v1.subVectors(mP, yP).normalize(); v2.crossVectors(v1, D.up).normalize(); if (v2.dot(D.dir) < 0) v2.negate(); o.pos.copy(core).addScaledVector(v2, R * 1.45).addScaledVector(D.up, H * 0.15); o.look.copy(core); o.fov = 60; } },
+        { at: 1.4, len: 2.5, cut: 1, pose: (u, t, o) => { v1.subVectors(mP, yP).normalize(); v2.crossVectors(v1, D.up).normalize(); if (v2.dot(D.dir) < 0) v2.negate(); o.pos.copy(core).addScaledVector(v2, R * 1.05).addScaledVector(D.up, H * 0.12); o.look.copy(core); o.fov = 58; } },
         { at: 3.9, len: 1.1, cut: 1, pose: (u, t, o) => { o.pos.copy(you.p).addScaledVector(v1.subVectors(you.p, core).normalize(), bs * 2.6).addScaledVector(D.up, bs * 0.5).addScaledVector(D.side, -bs * 0.7); o.look.lerpVectors(you.p, core, 0.4); o.fov = 44; } },
         { at: 5.0, len: 1.2, cut: 1, pose: (u, t, o) => { v1.subVectors(core, you.p).normalize(); o.pos.copy(you.p).addScaledVector(v1, -bs * 2 + u * R * 0.4).addScaledVector(D.up, bs * 0.6); o.look.copy(core); o.fov = 52; } },
         { at: 6.2, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.5, R * 0.2, H * 0.5, o.pos); o.look.copy(core); o.fov = 56; } },
@@ -173,7 +212,7 @@
           if (t < s0 || t > s0 + len + (i === P.length - 1 ? 0 : 0.6)) continue;
           const u = Math.min(1, (t - s0) / len);
           orb.lerpVectors(posOf(a), posOf(b), u); orb.y += Math.sin(Math.PI * u) * (i === P.length - 1 ? 0 : bs * 0.6);
-          size = 0.5 + 0.35 * i;
+          size = bs * (0.32 + 0.14 * i);
           // through the core: a hit
           if (i < P.length - 1 && hitN <= i && u >= 0.5) { hitN = i + 1; D.hit(core, i % 2 ? mate.col : you.col, H * (0.18 + 0.05 * i), { react: 'flinch', power: 300, ring: false, flash: false, shake: 0.35 }); }
           // batted: a swing and a ring at the bot that sends it
@@ -336,7 +375,7 @@
         { at: 0, len: 1.8, cut: 1, pose: (u, t, o) => { o.pos.copy(front).addScaledVector(D.dir, R * 0.6).addScaledVector(D.side, R * 0.55).addScaledVector(D.up, tall * 0.9); o.look.copy(front).setY(tall * 0.6).lerp(core, 0.25); o.fov = 50; } },
         { at: 1.8, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(pull).addScaledVector(D.dir, bs * 3.2).addScaledVector(D.side, bs * 1.4).addScaledVector(D.up, bs * 0.9); o.look.lerpVectors(pull, core, 0.45); o.fov = 48 - u * 4; } },
         { at: 3.4, len: 0.7, cut: 1, pose: (u, t, o) => { D.at(R * 0.5, R * 1.25, H * 0.45, o.pos); o.look.lerpVectors(front, core, 0.6).setY(core.y); o.fov = 58; } },
-        { at: 4.1, len: 1.3, cut: 1, pose: (u, t, o) => { D.at(-R * 0.75, R * 0.95, H * 0.7, o.pos); o.look.copy(core); o.fov = 56; } },
+        { at: 4.1, len: 1.3, cut: 1, pose: (u, t, o) => { D.at(R * 0.45, R * 1.05, H * 0.85, o.pos); o.look.copy(core); o.fov = 56; } },
         { at: 5.4, len: 2.0, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4).addScaledVector(D.up, bs * 0.8); o.look.copy(v1); o.fov = 44; } },
       ]);
       function update(t, dt) {
@@ -393,8 +432,8 @@
         const tex = new THREE.CanvasTexture(cv), m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: col });
         const sp = new THREE.Sprite(m); sp.scale.setScalar(size); sp.visible = false; ctx.scene.add(sp); own.push(tex, m); return sp;
       };
-      const top = core.y + H * 0.55;
-      const D3 = [3, 2, 1].map((n, i) => ({ sp: digit(String(n), i === 1 ? mate.col : you.col, H * 0.22), at: new V().copy(D.B).addScaledVector(D.side, (i - 1) * H * 0.3).setY(top), by: i === 1 ? mate : you, shot: 1.6 + i * 0.85 }));
+      const top = core.y + H * 0.92;
+      const D3 = [3, 2, 1].map((n, i) => ({ sp: digit(String(n), i === 1 ? mate.col : you.col, H * 0.22), at: new V().copy(D.B).addScaledVector(D.side, (i - 1) * H * 0.42).addScaledVector(D.dir, H * 0.15).setY(top - Math.abs(i - 1) * H * 0.08), by: i === 1 ? mate : you, shot: 1.6 + i * 0.85 }));
       const zero = digit('0', '#ffffff', H * 0.5), zAt = new V().copy(core).addScaledVector(D.dir, H * 0.2).setY(core.y + H * 0.1);
       const v1 = new V(), v2 = new V();
       let burst = false;

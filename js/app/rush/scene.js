@@ -1512,7 +1512,7 @@ window.RushScene = (() => {
       let dt = clamp(t - last, 0, 0.05); last = t;   // never negative (the review clock can start behind real time)
       const cdt = dt;   // a 100-combo cutscene runs on real time while the fight holds still
       if (paused) dt = 0;
-      if (cine) dt *= cine.world;
+      if (cine) dt = cine.dt ? cine.dt(dt) : dt * cine.world;
       if (!visible || document.hidden) return;
       frames++;
       renderer.info.reset();

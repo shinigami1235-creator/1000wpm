@@ -37,7 +37,7 @@ window.Cine = (() => {
 
   // ready: Gid has approved it for the game (2 Dec 2026: Doom). The 100 tier offers only ready ones; the tools see them all
   function register(id, def) { defs.set(id, { tier: 100, ready: false, ...def, id }); }
-  function list() { return [...defs.values()].map(d => ({ id: d.id, name: d.name, word: d.word, power: d.power, hits: d.hits.map(h => ({ ...h })), len: d.len, ready: !!d.ready, line: d.line, color: d.color })); }
+  function list() { return [...defs.values()].map(d => ({ id: d.id, name: d.name, word: d.word, power: d.power, hits: d.hits.map(h => ({ ...h })), len: d.len, ready: !!d.ready, line: d.line, color: d.color, tier: d.tier })); }
 
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -371,12 +371,14 @@ window.Cine = (() => {
     if (raw.audio && raw.audio.duck) raw.audio.duck(0.06, def.len / 1000 + 0.8);
     try { if (raw.renderer) raw.renderer.compile(raw.scene, raw.camera); } catch (e) {}
 
+    let frameDt = 0;   // how far the cutscene's clock moved last frame (what the scene runs its own world on, see begin())
     function frame(rdt) {
       if (done) return;
-      if (!dbg.manual) { tick(Math.min(0.1, rdt)); return; }
+      if (!dbg.manual) { frameDt = Math.min(0.1, rdt); tick(frameDt); return; }
       // the held clock moves by exactly what was asked, in steps of 1/60 s or less
       const q = dbg.queue; dbg.queue = 0;
       const n = q > 0 ? Math.max(1, Math.ceil(q * 60 - 1e-6)) : 0;
+      frameDt = q;
       if (!n) tick(0);
       for (let i = 0; i < n && !done; i++) tick(q / n);
     }
@@ -449,7 +451,12 @@ window.Cine = (() => {
     }
     // now(): the cutscene's clock; the scene runs its own animations on it while the cutscene plays (in a recording the
     // clock is stepped, and a scene animating on real time would be sampled at random phases: flicker)
-    raw.begin({ world: 0, frame, now: () => T, raid: positions => { if (special && special.raid) special.raid(positions, T); } });
+    // world: how fast the arena's own world runs while the cutscene plays. 0 for the 100-combo cutscenes (the fight
+    // freezes). A team-up runs it at full speed (Gid, 4 Dec 2026: "the bosses should be moving in the actual game with
+    // recoil and reacting right?"): the fight's clock is held by the page, so nothing new comes at you, but the boss
+    // breathes, flinches and staggers. dt(d): the arena's step, on the cutscene's own clock (a recording steps it)
+    const world = def.world || 0;
+    raw.begin({ world, dt: d => (world ? world * (dbg.manual ? frameDt : d) : 0), frame, now: () => T, raid: positions => { if (special && special.raid) special.raid(positions, T); } });
     S.stop = finish;
     current = { finish, def, S };
     return promise;

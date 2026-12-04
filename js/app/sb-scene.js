@@ -1130,7 +1130,7 @@ window.SuperScene = (() => {
       let dt = Math.min(0.05, rdt); lastT = nowMs;
       if (!visible || document.hidden) return;
       if (paused) dt = 0;
-      if (cine) dt *= cine.world;   // a 100-combo cutscene: the fight holds still while it plays
+      if (cine) dt = cine.dt ? cine.dt(dt) : dt * cine.world;   // a 100-combo cutscene: the fight holds still while it plays
       dt *= slowK * (nowMs < slowUntil ? 0.3 : 1) * (fin ? (nowMs < finSlowUntil ? finSlowK : 1) : (dirT < dirSlowUntil ? dirSlow : 1));
       const stopped = nowMs < stopUntil;
       const adt = stopped ? 0 : dt * (finishing ? 0.55 : 1);
