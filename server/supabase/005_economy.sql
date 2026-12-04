@@ -81,6 +81,11 @@ insert into public.econ_config (key, value) values
   ('move_coins_max', 5000),      -- the one-time move from the save: coins kept at most
   ('move_item_price_max', 1999), -- ... items kept: only those priced under 2,000
   ('move_xp_max', 100000),       -- ... XP kept at most (about level 23)
+  ('move_open', 1),              -- 1 until 007 has run the first move; then a new account's guest progress gets the carry-over caps
+  ('carry_xp_max', 5000),        -- a guest's XP carried onto a new account, at most
+  ('earn_day_coins', 15000),     -- earn(): every reason together, coins a UTC day
+  ('earn_day_xp', 25000),        -- ... and XP
+  ('runs_per_day', 300),         -- finish_run calls a UTC day, refused ones too
   ('run_wpm_max', 350),
   ('gifts_per_day', 15),
   ('spend_max', 50000)
@@ -148,7 +153,7 @@ create table if not exists public.runs (
   keys     integer not null,
   ms       integer not null,
   seed     text,
-  log      jsonb check (log is null or pg_column_size(log) < 200000),   -- keystroke gaps in ms, for the replay check
+  log      jsonb check (log is null or pg_column_size(log) < 200000),   -- keystroke gaps in ms; checked, not kept until phase 3 needs it
   verdict  text not null,                  -- ok, or why it paid nothing
   coins    integer not null default 0,
   xp       integer not null default 0,
@@ -244,13 +249,19 @@ end;
 $$;
 
 -- the player's wallet, made the first time it's needed. The first time also moves what the player's save holds into
--- it, once and capped (SECURITY.md: 5,000 coins, items under 2,000 coins), with a ledger row for each thing moved.
--- Coins bought with test coins (wpm-player-v1.test) are not moved: the real balance and only the real items are.
+-- it, once and capped, with a ledger row for each thing moved. Test coins (wpm-player-v1.test) never move: the real
+-- balance and only the real items do.
+--   007's move (move_open = 1, the players there before the economy): coins up to 5,000, XP up to 100,000, every
+--   item under 2,000 coins, the loot box pity counter.
+--   After it (move_open = 0, a guest making an account and keeping their progress): one 5,000-coin budget for items
+--   (cheapest first, each under 2,000) and coins together, XP up to 5,000, pity from 0. A player writes their own save
+--   before their first call, so this is all a made-up save can ever be worth.
 create or replace function public.econ_wallet(uid uuid) returns public.wallet
 language plpgsql security definer set search_path = '' as $$
 declare
   w public.wallet; d jsonb; p jsonb; coins_ numeric; xp_ numeric; owned_ jsonb; fake jsonb; pity_ integer;
-  n integer := 0; it record;
+  n integer := 0; it record; open_ boolean := coalesce(public.econ_cfg('move_open'), 0) = 1;
+  budget numeric := public.econ_cfg('move_coins_max'); spent numeric := 0;
 begin
   select * into w from public.wallet where user_id = uid;
   if found then return w; end if;
@@ -269,45 +280,56 @@ begin
     if jsonb_typeof(p -> 'owned') = 'array' then owned_ := p -> 'owned'; end if;
     if jsonb_typeof(p -> 'test' -> 'bought') = 'array' then fake := p -> 'test' -> 'bought'; end if;
   end if;
-  coins_ := least(greatest(floor(coins_), 0), public.econ_cfg('move_coins_max'));
-  xp_ := least(greatest(floor(xp_), 0), public.econ_cfg('move_xp_max'));
+  begin coins_ := greatest(floor(coins_), 0); exception when others then coins_ := 0; end;
+  if coins_ = 'NaN'::numeric then coins_ := 0; end if;
+  if xp_ = 'NaN'::numeric then xp_ := 0; end if;
+  xp_ := least(greatest(floor(xp_), 0), case when open_ then public.econ_cfg('move_xp_max') else public.econ_cfg('carry_xp_max') end);
 
   insert into public.wallet (user_id, coins, xp, level, moved)
-  values (uid, coins_, xp_, public.econ_level(xp_::bigint),
-          jsonb_build_object('had_save', p is not null, 'coins', coins_, 'xp', xp_,
-                             'save_coins', p -> 'coins', 'save_xp', p -> 'xp', 'test_on', p ? 'test'))
+  values (uid, 0, xp_, public.econ_level(xp_::bigint),
+          jsonb_build_object('had_save', p is not null, 'move', case when open_ then 'first move' else 'guest carry-over' end,
+                             'save_coins', left((p -> 'coins')::text, 40), 'save_xp', left((p -> 'xp')::text, 40), 'test_on', p ? 'test'))
   on conflict (user_id) do nothing
   returning * into w;
   if not found then select * into w from public.wallet where user_id = uid; return w; end if;
 
+  -- items: catalogue items under the price cap, cheapest first, old room ids under their new id, never test-coin buys.
+  -- After the first move they share the 5,000 budget with the coins.
+  for it in
+    select c.item_id, c.price from public.catalog c
+     where c.price > 0 and c.price <= public.econ_cfg('move_item_price_max')
+       and c.item_id in (select coalesce(l.new_id, x.id) from jsonb_array_elements_text(owned_) as x(id)
+                          left join public.econ_legacy l on l.old_id = x.id
+                          where not exists (select 1 from jsonb_array_elements_text(fake) f(id) where f.id = x.id))
+     order by c.price, c.item_id
+  loop
+    exit when not open_ and spent + it.price > budget;
+    insert into public.inventory (user_id, item_id, source) values (uid, it.item_id, 'save') on conflict do nothing;
+    if found then
+      insert into public.ledger (user_id, item_id, reason, ref) values (uid, it.item_id, 'moved from save', 'item:' || it.item_id);
+      n := n + 1; spent := spent + it.price;
+    end if;
+  end loop;
+  coins_ := least(coins_, case when open_ then budget else greatest(0, budget - spent) end);
+  -- a player with no save starts with the same coins as a new guest
+  if p is null then coins_ := public.econ_cfg('start_coins'); end if;
+  update public.wallet set coins = coins_ where user_id = uid;
   insert into public.ledger (user_id, delta, xp, reason, ref)
   values (uid, coins_, xp_, case when p is null then 'start' else 'moved from save' end, 'wallet');
 
-  -- items: the ones in the catalogue under the price cap, old room ids under their new id, never test-coin buys
-  for it in
-    select distinct coalesce(l.new_id, x.id) as item_id
-    from jsonb_array_elements_text(owned_) as x(id)
-    left join public.econ_legacy l on l.old_id = x.id
-    where not exists (select 1 from jsonb_array_elements_text(fake) f(id) where f.id = x.id)
-  loop
-    if exists (select 1 from public.catalog c where c.item_id = it.item_id and c.price > 0
-               and c.price <= public.econ_cfg('move_item_price_max')) then
-      insert into public.inventory (user_id, item_id, source) values (uid, it.item_id, 'save') on conflict do nothing;
-      if found then
-        insert into public.ledger (user_id, item_id, reason, ref) values (uid, it.item_id, 'moved from save', 'item:' || it.item_id);
-        n := n + 1;
-      end if;
-    end if;
-  end loop;
-
-  begin pity_ := ((d ->> 'wpm-box')::jsonb ->> 'pity')::integer; exception when others then pity_ := 0; end;
+  pity_ := 0;
+  if open_ then begin pity_ := ((d ->> 'wpm-box')::jsonb ->> 'pity')::integer; exception when others then pity_ := 0; end; end if;
   insert into public.box_state (user_id, pity, opened)
   values (uid, least(greatest(coalesce(pity_, 0), 0), public.econ_cfg('box_pity')::integer - 1), 0)
   on conflict (user_id) do nothing;
 
-  update public.wallet set moved = moved || jsonb_build_object('items', n) where user_id = uid returning * into w;
-  -- the save no longer carries coins or items from here on
-  update public.saves set data = public.econ_strip_save(data) where user_id = uid;
+  update public.wallet set moved = moved || jsonb_build_object('coins', coins_, 'xp', xp_, 'items', n, 'items_value', spent)
+   where user_id = uid returning * into w;
+  -- the save no longer carries coins or items from here on (a save that can't be rewritten is left; nothing reads it again)
+  begin
+    update public.saves set data = public.econ_strip_save(data) where user_id = uid;
+  exception when others then null;
+  end;
   return w;
 end;
 $$;
@@ -318,6 +340,7 @@ returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare w public.wallet; before_ integer; after_ integer; bonus bigint := 0;
 begin
+  if coins_ < 0 or xp_ < 0 then raise exception 'econ_pay only pays'; end if;
   select * into w from public.wallet where user_id = uid for update;
   before_ := w.level;
   after_ := public.econ_level(w.xp + greatest(xp_, 0));
@@ -362,6 +385,13 @@ begin
 exception when others then
   return 'log is not readable';
 end;
+$$;
+
+-- the loot box pool: every box item with the rarity its price puts it in
+create or replace function public.econ_box_pool() returns table (item_id text, ord integer, price integer)
+language sql stable security definer set search_path = '' as $$
+  select c.item_id, (select max(b.ord) from public.box_rarity b where b.from_price <= c.price), c.price
+    from public.catalog c where c.in_box and c.price > 0
 $$;
 
 -- ---------------------------------------------------------------- what players call
@@ -412,7 +442,7 @@ begin
   if w.coins < c.price then return jsonb_build_object('ok', false, 'why', 'coins', 'coins', w.coins); end if;
   update public.wallet set coins = coins - c.price, updated_at = now() where user_id = uid returning * into w;
   insert into public.inventory (user_id, item_id, source) values (uid, p_item, 'shop');
-  insert into public.ledger (user_id, delta, item_id, reason, ref) values (uid, -c.price, p_item, 'shop', 'buy:' || p_item);
+  insert into public.ledger (user_id, delta, item_id, reason, ref) values (uid, -c.price, p_item, 'shop', null);
   return jsonb_build_object('ok', true, 'item', p_item, 'price', c.price, 'coins', w.coins);
 end;
 $$;
@@ -444,34 +474,28 @@ begin
   select * into st from public.box_state where user_id = uid for update;
   pity_box := st.pity + 1 >= pity_n;
 
-  -- every rarity that has an item, with the item counts; a rarity's items are the box items priced in its band
-  create temp table if not exists econ_box_pool (item_id text, ord integer, price integer) on commit drop;
-  delete from pg_temp.econ_box_pool;
-  insert into pg_temp.econ_box_pool
-  select c.item_id, (select max(b.ord) from public.box_rarity b where b.from_price <= c.price), c.price
-    from public.catalog c where c.in_box and c.price > 0;
-
+  -- every rarity that has an item; a rarity's items are the box items priced in its band (econ_box_pool)
   select coalesce(sum(b.chance), 0) into total from public.box_rarity b
-   where exists (select 1 from pg_temp.econ_box_pool p where p.ord = b.ord) and (not pity_box or b.ord >= pity_from);
+   where exists (select 1 from public.econ_box_pool() p where p.ord = b.ord) and (not pity_box or b.ord >= pity_from);
   if total <= 0 then return jsonb_build_object('ok', false, 'why', 'empty', 'coins', w.coins); end if;
 
   x := random() * total;
   for r in select b.* from public.box_rarity b
-            where exists (select 1 from pg_temp.econ_box_pool p where p.ord = b.ord) and (not pity_box or b.ord >= pity_from)
+            where exists (select 1 from public.econ_box_pool() p where p.ord = b.ord) and (not pity_box or b.ord >= pity_from)
             order by b.ord loop
     pick := r;
     x := x - r.chance;
     exit when x < 0;
   end loop;
 
-  select p.item_id into item from pg_temp.econ_box_pool p
+  select p.item_id into item from public.econ_box_pool() p
    where p.ord = pick.ord and not exists (select 1 from public.inventory i where i.user_id = uid and i.item_id = p.item_id)
    order by random() limit 1;
   fresh := item is not null;
   if fresh then
     insert into public.inventory (user_id, item_id, source) values (uid, item, 'box');
   else
-    select p.item_id, p.price into item, refund_ from pg_temp.econ_box_pool p where p.ord = pick.ord order by random() limit 1;
+    select p.item_id, p.price into item, refund_ from public.econ_box_pool() p where p.ord = pick.ord order by random() limit 1;
     refund_ := greatest(1, round(refund_ * refund_k));
   end if;
 
@@ -507,9 +531,26 @@ begin
     select * into w from public.wallet where user_id = uid;
     return jsonb_build_object('ok', true, 'repeat', true, 'paid', 0, 'paid_xp', 0, 'coins', w.coins, 'xp', w.xp, 'level', w.level);
   end if;
-  select * into t from public.econ_today(uid, p_reason);
+  -- weekly tasks are capped per week (Monday, UTC), the rest per day
+  if p_reason = 'weekly' then
+    select coalesce(sum(delta), 0)::bigint as coins, coalesce(sum(l.xp), 0)::bigint as xp into t from public.ledger l
+     where user_id = uid and reason = 'weekly' and at >= date_trunc('week', now() at time zone 'utc') at time zone 'utc';
+  else
+    select * into t from public.econ_today(uid, p_reason);
+  end if;
   c := least(coalesce(p_coins, 0), rule.call_coins, greatest(0, rule.day_coins - t.coins));
   x := least(coalesce(p_xp, 0), rule.call_xp, greatest(0, rule.day_xp - t.xp));
+  -- and every reason together has its own day cap
+  select coalesce(sum(delta), 0)::bigint as coins, coalesce(sum(l.xp), 0)::bigint as xp into t from public.ledger l
+   where user_id = uid and reason in (select r.reason from public.econ_rules r where r.reason not in ('typing', 'streak'))
+     and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc';
+  c := least(c, greatest(0, public.econ_cfg('earn_day_coins') - t.coins));
+  x := least(x, greatest(0, public.econ_cfg('earn_day_xp') - t.xp));
+  -- nothing to pay: no ledger row, so a capped player can't fill the table
+  if c = 0 and x = 0 then
+    select * into w from public.wallet where user_id = uid;
+    return jsonb_build_object('ok', true, 'paid', 0, 'paid_xp', 0, 'capped', true, 'coins', w.coins, 'xp', w.xp, 'level', w.level);
+  end if;
   res := public.econ_pay(uid, c, x, p_reason, p_ref);
   return res || jsonb_build_object('ok', true, 'paid', c, 'paid_xp', x, 'capped', c < coalesce(p_coins, 0) or x < coalesce(p_xp, 0));
 end;
@@ -530,6 +571,12 @@ begin
     select * into w from public.wallet where user_id = uid;
     return jsonb_build_object('ok', true, 'repeat', true, 'paid', 0, 'paid_xp', 0, 'coins', w.coins, 'xp', w.xp, 'level', w.level);
   end if;
+  -- and one claim a UTC day, whatever date the page sent
+  if exists (select 1 from public.ledger where user_id = uid and reason = 'streak'
+             and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') then
+    select * into w from public.wallet where user_id = uid;
+    return jsonb_build_object('ok', false, 'why', 'claimed today', 'coins', w.coins, 'xp', w.xp, 'level', w.level);
+  end if;
   select * into rule from public.econ_rules where reason = 'streak';
   c := least(coalesce(p_coins, 0), rule.call_coins);
   x := least(coalesce(p_xp, 0), rule.call_xp);
@@ -547,7 +594,8 @@ begin
   perform public.econ_wallet(uid);
   perform 1 from public.wallet where user_id = uid for update;
   if exists (select 1 from public.ledger where user_id = uid and reason = 'gift item' and ref = p_ref) then
-    return jsonb_build_object('ok', true, 'repeat', true, 'item', p_item);
+    return jsonb_build_object('ok', true, 'repeat', true,
+      'item', (select item_id from public.ledger where user_id = uid and reason = 'gift item' and ref = p_ref));
   end if;
   if not exists (select 1 from public.catalog where item_id = p_item and gift_ok) then
     return jsonb_build_object('ok', false, 'why', 'not a gift');
@@ -569,14 +617,15 @@ create or replace function public.spend_coins(p_reason text, p_amount integer, p
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := public.econ_uid(); w public.wallet;
 begin
-  if p_reason not in ('battery', 'superboss', 'spend') then return jsonb_build_object('ok', false, 'why', 'reason'); end if;
+  if p_reason is null or p_reason not in ('battery', 'superboss', 'spend') then return jsonb_build_object('ok', false, 'why', 'reason'); end if;
   if p_amount is null or p_amount <= 0 or p_amount > public.econ_cfg('spend_max') then
     return jsonb_build_object('ok', false, 'why', 'amount');
   end if;
   if p_ref is null or char_length(p_ref) > 64 then return jsonb_build_object('ok', false, 'why', 'ref'); end if;
   perform public.econ_wallet(uid);
   select * into w from public.wallet where user_id = uid for update;
-  if exists (select 1 from public.ledger where user_id = uid and reason = p_reason and ref = p_ref) then
+  -- one ref, one spend, whatever the reason
+  if exists (select 1 from public.ledger where user_id = uid and reason in ('battery', 'superboss', 'spend') and ref = p_ref) then
     return jsonb_build_object('ok', true, 'repeat', true, 'coins', w.coins);
   end if;
   if w.coins < p_amount then return jsonb_build_object('ok', false, 'why', 'coins', 'coins', w.coins); end if;
@@ -586,14 +635,16 @@ begin
 end;
 $$;
 
--- gives back a spend that didn't happen (a Superboss item that didn't land), once, never more than was spent
+-- gives back a spend that didn't happen: a Superboss viewer item that didn't land, within 10 minutes, once. A battery
+-- recharge or a general spend is never refunded.
 create or replace function public.refund_spend(p_ref text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := public.econ_uid(); s public.ledger; w public.wallet;
 begin
   perform public.econ_wallet(uid);
   select * into w from public.wallet where user_id = uid for update;
-  select * into s from public.ledger where user_id = uid and ref = p_ref and reason in ('battery', 'superboss', 'spend') and delta < 0;
+  select * into s from public.ledger where user_id = uid and ref = p_ref and reason = 'superboss' and delta < 0
+     and at > now() - interval '10 minutes' order by id desc limit 1;
   if not found then return jsonb_build_object('ok', false, 'why', 'no spend', 'coins', w.coins); end if;
   if exists (select 1 from public.ledger where user_id = uid and reason = 'refund' and ref = p_ref) then
     return jsonb_build_object('ok', true, 'repeat', true, 'coins', w.coins);
@@ -619,8 +670,13 @@ declare
 begin
   if p_run_id is null or char_length(p_run_id) not between 8 and 64 then return jsonb_build_object('ok', false, 'why', 'run id'); end if;
   if p_mode is null or char_length(p_mode) not between 1 and 40 then return jsonb_build_object('ok', false, 'why', 'mode'); end if;
+  if p_seed is not null and char_length(p_seed) > 128 then return jsonb_build_object('ok', false, 'why', 'seed'); end if;
   w := public.econ_wallet(uid);
   perform 1 from public.wallet where user_id = uid for update;
+  if (select count(*) from public.runs where user_id = uid
+       and at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') >= public.econ_cfg('runs_per_day') then
+    return jsonb_build_object('ok', false, 'why', 'too many runs today', 'coins', w.coins, 'xp', w.xp, 'level', w.level);
+  end if;
   if exists (select 1 from public.runs where user_id = uid and run_id = p_run_id) then
     select * into w from public.wallet where user_id = uid;
     return jsonb_build_object('ok', true, 'repeat', true, 'paid', 0, 'paid_xp', 0, 'coins', w.coins, 'xp', w.xp, 'level', w.level);
@@ -639,7 +695,7 @@ begin
   if why is not null then
     insert into public.runs (user_id, run_id, mode, wpm, acc, correct, keys, ms, seed, log, verdict)
     values (uid, p_run_id, p_mode, coalesce(p_wpm, 0), coalesce(p_acc, 0), coalesce(p_correct, 0), coalesce(p_keys, 0),
-            coalesce(p_ms, 0), p_seed, p_log, why);
+            coalesce(p_ms, 0), p_seed, null, why);
     return jsonb_build_object('ok', false, 'why', why, 'coins', w.coins, 'xp', w.xp, 'level', w.level);
   end if;
 
@@ -647,9 +703,11 @@ begin
   words := p_correct / 5.0;
   acc_f := greatest(0, (p_acc - 50) / 50);
   select max(r.wpm) into best from public.runs r where r.user_id = uid and r.mode = p_mode and r.verdict = 'ok';
-  new_best := best is null or used_wpm > best;
+  -- a best only counts for a real run: 15 seconds and 10 words or more
+  new_best := (best is null or used_wpm > best) and p_ms >= 15000 and words >= 10;
   mult := least(greatest(coalesce(p_mult, 1), 0), 1.265);
-  base := case when p_coins is not null then least(greatest(p_coins, 0), 500)
+  -- a set amount only for the modes that pay one (academy lessons, the placement test, free typing)
+  base := case when p_coins is not null and (p_mode like 'learn-%' or p_mode in ('placement', 'free')) then least(greatest(p_coins, 0), 500)
                else round(words / 2 * acc_f) + case when new_best then 25 else 0 end end;
   c := round(base * mult);
   x := round((words * acc_f * 2 + used_wpm / 4) * least(mult, 1.15));
@@ -658,7 +716,7 @@ begin
   c := least(c, greatest(0, rule.day_coins - t.coins));
   x := least(x, greatest(0, rule.day_xp - t.xp));
   insert into public.runs (user_id, run_id, mode, wpm, acc, correct, keys, ms, seed, log, verdict, coins, xp)
-  values (uid, p_run_id, p_mode, used_wpm, p_acc, p_correct, p_keys, p_ms, p_seed, p_log, 'ok', c, x);
+  values (uid, p_run_id, p_mode, used_wpm, p_acc, p_correct, p_keys, p_ms, p_seed, null, 'ok', c, x);
   res := public.econ_pay(uid, c, x, 'typing', p_run_id);
   return res || jsonb_build_object('ok', true, 'paid', c, 'paid_xp', x, 'new_best', new_best);
 end;
@@ -679,6 +737,7 @@ begin
     raise exception 'owners only' using errcode = '42501';
   end if;
   if not exists (select 1 from public.profiles where id = p_user) then return jsonb_build_object('ok', false, 'why', 'no such player'); end if;
+  p_reason := left(coalesce(p_reason, ''), 100);
   perform public.econ_wallet(p_user);
   select * into w from public.wallet where user_id = p_user for update;
   if p_item is not null then
@@ -710,6 +769,8 @@ create trigger saves_strip_economy before insert or update of data on public.sav
   for each row execute function public.saves_strip_economy();
 
 -- ---------------------------------------------------------------- who can call what
+revoke all on sequence public.ledger_id_seq from anon, authenticated;
+revoke all on function public.econ_box_pool() from public, anon, authenticated;
 revoke all on function public.econ_need(integer), public.econ_level(bigint), public.econ_cfg(text), public.econ_uid(),
   public.econ_strip_save(jsonb), public.econ_wallet(uuid), public.econ_pay(uuid, bigint, bigint, text, text, text),
   public.econ_today(uuid, text), public.econ_run_log_check(text, text, jsonb, integer, integer),

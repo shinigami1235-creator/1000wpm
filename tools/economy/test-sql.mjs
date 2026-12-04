@@ -40,6 +40,8 @@ const A = '00000000-0000-4000-8000-00000000000a';   // a player with a big save 
 const B = '00000000-0000-4000-8000-00000000000b';   // a new player, no save
 const O = '00000000-0000-4000-8000-00000000000c';   // an owner
 const R = '00000000-0000-4000-8000-0000000000aa';   // a robot account for the box odds
+const X = '00000000-0000-4000-8000-0000000000bb';   // a player with a broken save (a number that grows past 1 MB as text)
+const N2 = '00000000-0000-4000-8000-0000000000cc';  // signs up after the first move, with a made-up rich guest save
 
 async function fresh() {
   const db = new PGlite();
@@ -48,7 +50,7 @@ async function fresh() {
   return db;
 }
 async function seed(db) {
-  for (const [id, mail] of [[A, 'a@x.test'], [B, 'b@x.test'], [O, 'o@x.test'], [R, 'r@x.test']]) {
+  for (const [id, mail] of [[A, 'a@x.test'], [B, 'b@x.test'], [O, 'o@x.test'], [R, 'r@x.test'], [X, 'x@x.test'], [N2, 'n@x.test']]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, mail]);
     await db.query(`insert into public.profiles (id, name, birth_date, owner) values ($1, $2, '1990-01-01', $3)`, [id, 'P' + id.slice(-2), id === O]);
   }
@@ -62,6 +64,7 @@ async function seed(db) {
     'wpm-settings': JSON.stringify({ sound: true }),
   };
   await db.query('insert into public.saves (user_id, data, rev) values ($1, $2, 1)', [A, JSON.stringify(save)]);
+  await db.query('insert into public.saves (user_id, data, rev) values ($1, $2, 1)', [X, JSON.stringify({ 'wpm-player-v1': '{"coins":1e131071,"profile":{}}' })]);
 }
 // as a player: PostgREST runs every request as `authenticated` with the token's user id
 async function as(db, uid, q, params = []) {
@@ -103,6 +106,16 @@ ok(pA.profile && pA.profile.name === 'Alpha' && saveA['wpm-settings'], 'the rest
 ok(!saveA['wpm-box'], 'save no longer holds the loot box counter');
 const moves = (await one(db, `select count(*)::int n from public.ledger where user_id = $1 and reason = 'moved from save'`, [A])).n;
 ok(moves === 3, `ledger has a "moved from save" row for the coins and each item (${moves})`);
+ok((await one(db, 'select coins from public.wallet where user_id = $1', [X])) !== undefined, 'a save that breaks when rewritten does not stop the move for anyone');
+ok(Number((await one(db, `select value from public.econ_config where key = 'move_open'`)).value) === 0, 'the first move is closed after 007');
+
+console.log('# a new account after the move: a made-up rich guest save is worth at most 5,000 in all');
+const rich = { 'wpm-player-v1': JSON.stringify({ coins: 1e9, xp: 1e9, owned: (await db.query(`select item_id from public.catalog where price between 1 and 1999`)).rows.map(r => r.item_id) }), 'wpm-box': '{"pity":999}' };
+await as(db, N2, 'insert into public.saves (user_id, data, rev) values ($1, $2, 1)', [N2, JSON.stringify(rich)]);
+let n2 = await call(db, N2, 'economy_state');
+const n2val = Number((await one(db, `select coalesce(sum(c.price), 0) v from public.inventory i join public.catalog c using (item_id) where i.user_id = $1`, [N2])).v);
+ok(n2val + n2.coins <= 5000 && n2.items.length > 0, `items (${n2.items.length}, worth ${n2val}) and coins (${n2.coins}) share one 5,000 budget`);
+ok(n2.xp === 5000 && n2.pity === 0, `XP capped at 5,000 (${n2.xp}), pity from 0 (${n2.pity})`);
 
 console.log('# economy_state');
 let s = await call(db, A, 'economy_state');
@@ -149,6 +162,8 @@ ok(await denied(db, A, `update public.profiles set owner = true where id = $1`, 
 ok(await denied(db, A, `select public.econ_pay($1, 100000, 0, 'x', null)`, [A]), 'calling the inside helper econ_pay refused');
 ok(await denied(db, A, `select public.econ_wallet($1)`, [B]), 'calling econ_wallet for another player refused');
 ok(await denied(db, A, `select public.owner_grant($1, null, 100000, 'me')`, [A]), 'owner_grant by a non-owner refused');
+ok(await denied(db, A, `select setval('public.ledger_id_seq', 9223372036854775807)`), "the ledger's id counter can't be pushed to its end");
+ok(await denied(db, A, `select * from public.econ_box_pool()`), 'the box pool helper is inside only');
 ok((await db.query(`select public.owner_grant($1, 'holo-earth', 0, 'from the SQL editor') r`, [B])).rows[0].r.ok, 'owner_grant from the SQL editor works');
 await db.query(`delete from public.inventory where user_id = $1`, [B]);
 
@@ -227,6 +242,17 @@ ok(r.ok && r.paid === 240 && r.capped, 'a task asking for 100,000 is capped at 2
 for (let k = 0; k < 6; k++) r = await call(db, B, 'earn', ['task', 240, 0, 'task-loop-' + k]);
 const tasksToday = Number((await one(db, `select sum(delta) s from public.ledger where user_id = $1 and reason = 'task'`, [B])).s);
 ok(tasksToday === 1000 && r.paid === 0, `tasks stop at 1,000 coins a day (${tasksToday})`, r);
+const rowsBefore = (await one(db, `select count(*)::int n from public.ledger where user_id = $1`, [B])).n;
+for (let k = 0; k < 5; k++) await call(db, B, 'earn', ['task', 240, 0, 'task-capped-' + k]);
+ok((await one(db, `select count(*)::int n from public.ledger where user_id = $1`, [B])).n === rowsBefore, 'a capped reward writes no ledger row');
+await db.query(`update public.econ_config set value = 1500 where key = 'earn_day_coins'`);
+r = await call(db, B, 'earn', ['achievement', 900, 0, 'ach-1']);
+ok(r.paid === 500, `every reason together stops at the day cap (1,500 here: 1,000 tasks + 500) (${r.paid})`, r);
+await db.query(`update public.econ_config set value = 15000 where key = 'earn_day_coins'`);
+r = await call(db, B, 'earn', ['weekly', 1200, 0, 'wk-1']); r = await call(db, B, 'earn', ['weekly', 1200, 0, 'wk-2']);
+r = await call(db, B, 'earn', ['weekly', 1200, 0, 'wk-3']); r = await call(db, B, 'earn', ['weekly', 1200, 0, 'wk-4']);
+const wk = Number((await one(db, `select sum(delta) s from public.ledger where user_id = $1 and reason = 'weekly'`, [B])).s);
+ok(wk === 4000, `weekly rewards stop at 4,000 a week (${wk})`);
 const lv0 = (await call(db, B, 'economy_state'));
 r = await call(db, B, 'earn', ['xp', 0, 2000, 'xp-1']);
 ok(r.level_up >= 2 && r.level_coins === r.level_up * 50 && r.coins === lv0.coins + r.level_coins, `XP over a level pays 50 x the level (level ${r.level_up}, ${r.level_coins} coins)`, r);
@@ -240,12 +266,14 @@ ok(r.repeat && r.paid === 0, 'a second claim the same day pays nothing', r);
 r = await call(db, B, 'claim_daily', ['2020-01-01', 40, 40], ['date', 'int', 'int']);
 ok(!r.ok && r.why === 'date', 'a date far from today refused', r);
 const tomorrow = (await one(db, `select ((now() at time zone 'utc')::date + 1)::text d`)).d;
-r = await call(db, B, 'claim_daily', [tomorrow, 99999, 99999], ['date', 'int', 'int']);
+r = await call(db, B, 'claim_daily', [tomorrow, 40, 40], ['date', 'int', 'int']);
+ok(!r.ok && r.why === 'claimed today', "tomorrow's date on the same day refused (no three claims on day one)", r);
+r = await call(db, A, 'claim_daily', [tomorrow, 99999, 99999], ['date', 'int', 'int']);
 ok(r.ok && r.paid === 300 && r.paid_xp === 225, 'the amount is capped at the 7th day with the full week bonus', r);
 
 console.log('# finish_run');
 const run = (id, o = {}) => call(db, B, 'finish_run',
-  [id, o.mode || 'time-60', o.wpm ?? 80, o.acc ?? 96, o.correct ?? 400, o.keys ?? 417, o.ms ?? 60000, o.mult ?? 1, o.coins ?? null, null, o.log ? JSON.stringify(o.log) : null],
+  [id, o.mode || 'time-60', o.wpm ?? 80, o.acc ?? 96, o.correct ?? 400, o.keys ?? 417, o.ms ?? 60000, o.mult ?? 1, o.coins ?? null, o.seed ?? null, o.log ? JSON.stringify(o.log) : null],
   ['text', 'text', 'numeric', 'numeric', 'int', 'int', 'int', 'numeric', 'int', 'text', 'jsonb']);
 before = (await call(db, B, 'economy_state')).coins;
 r = await run('run-0000001');
@@ -270,6 +298,12 @@ r = await run('run-0000008', { coins: 1000000, mode: 'learn-a1' });
 ok(r.ok && r.paid === 500, 'a set amount (academy) is capped at 500, with no best bonus on top', r);
 r = await run('run-0000009', { mult: 50 });
 ok(r.ok && r.paid === Math.round(37 * 1.265), `the clearance and combo share is capped at x1.265 (${r.paid})`, r);
+r = await run('run-0000020', { coins: 500, mode: 'time-60' });
+ok(r.ok && r.paid < 100, `a set amount is ignored outside the academy and free typing (${r.paid})`, r);
+r = await run('run-0000021', { mode: 'made-up-mode', ms: 1000, correct: 0, keys: 0 });
+ok(r.ok && r.paid === 0 && !r.new_best, 'an empty 1-second run in a made-up mode pays nothing (no best bonus)', r);
+r = await run('run-0000022', { seed: 'x'.repeat(5000) });
+ok(!r.ok && r.why === 'seed', 'a 5,000-character seed refused before anything is stored', r);
 const gaps = Array.from({ length: 417 }, () => 5);
 r = await run('run-0000010', { log: gaps, ms: 60000 });
 ok(!r.ok, 'a keystroke log that doesn\'t add up to the time refused', r);
@@ -279,6 +313,11 @@ r = await run('run-0000012', { log: Array.from({ length: 417 }, () => 144), ms: 
 ok(r.ok, 'a human keystroke log passes', r);
 const refused = (await one(db, `select count(*)::int n from public.runs where user_id = $1 and verdict <> 'ok'`, [B])).n;
 ok(refused === 7, `refused runs are kept with why (${refused})`);
+ok((await one(db, `select count(*)::int n from public.runs where user_id = $1 and log is not null`, [B])).n === 0, 'keystroke logs are checked, not stored');
+await db.query(`update public.econ_config set value = 10 where key = 'runs_per_day'`);
+r = await run('run-0000030');
+ok(!r.ok && r.why === 'too many runs today', 'runs stop at the day limit (10 here, 300 live)', r);
+await db.query(`update public.econ_config set value = 300 where key = 'runs_per_day'`);
 // the day cap on typing
 await db.query(`insert into public.ledger (user_id, delta, reason, ref) values ($1, 5990, 'typing', 'cap-test')`, [B]);
 r = await run('run-0000013', { correct: 1700, keys: 1750, wpm: 300 });   // 300 wpm for 60 s would pay about 140
@@ -296,6 +335,17 @@ r = await call(db, A, 'refund_spend', ['sb-1']);
 ok(r.repeat && r.coins === before, 'a second refund pays nothing', r);
 r = await call(db, A, 'refund_spend', ['box-a-0001']);
 ok(!r.ok, "a box can't be refunded as a spend", r);
+r = await call(db, A, 'spend_coins', ['battery', 100, 'bat-r']);
+r = await call(db, A, 'refund_spend', ['bat-r']);
+ok(!r.ok, 'a battery recharge is never refunded', r);
+r = await call(db, A, 'spend_coins', ['spend', 10, 'bat-r']);
+ok(r.repeat, 'one ref, one spend, whatever the reason', r);
+r = await call(db, A, 'spend_coins', ['superboss', 30, 'sb-old']);
+await db.query(`update public.ledger set at = now() - interval '11 minutes' where ref = 'sb-old'`);
+r = await call(db, A, 'refund_spend', ['sb-old']);
+ok(!r.ok, 'a Superboss refund after 10 minutes refused', r);
+r = await call(db, A, 'spend_coins', [null, 10, 'n1']);
+ok(!r.ok && r.why === 'reason', 'a spend with no reason refused cleanly', r);
 r = await call(db, A, 'spend_coins', ['superboss', -500, 'sb-neg']);
 ok(!r.ok && r.why === 'amount', 'a negative spend refused', r);
 r = await call(db, A, 'spend_coins', ['battery', 10000000, 'bat-1']);
@@ -329,12 +379,14 @@ const left = await one(db, `select (select count(*) from public.wallet where use
 ok(Number(left.n) === 0, 'no wallet, ledger, runs or inventory rows left');
 
 console.log('# rollback');
+await as(db, O, `update public.saves set data = '{"wpm-player-v1":"not json"}'::jsonb where user_id = $1`, [O]).catch(() => {});
+await db.query(`insert into public.saves (user_id, data) values ($1, '{"wpm-player-v1":"not json"}') on conflict (user_id) do update set data = excluded.data`, [O]);
 await db.exec(sql('rollback/005_007_economy_down.sql'));
 const back = JSON.parse((await one(db, 'select data from public.saves where user_id = $1', [A])).data['wpm-player-v1']);
 const wallNow = s.coins;
 ok(back.coins === wallNow && back.owned.includes('bot-blush') && back.owned.includes('desk-basic') && back.profile.name === 'Alpha',
   `coins (${back.coins}) and items go back into the save`, back);
-ok(!(await one(db, `select to_regclass('public.wallet') r`)).r, 'the economy tables are gone');
+ok(!(await one(db, `select to_regclass('public.wallet') r`)).r, 'the economy tables are gone (a save that is not JSON does not stop it)');
 for (const f of ['005_economy.sql', '006_catalog.sql', '007_economy_move.sql']) await db.exec(sql(f));
 ok((await call(db, A, 'economy_state')).coins === Math.min(5000, wallNow), 'and 005 to 007 apply again after a rollback');
 

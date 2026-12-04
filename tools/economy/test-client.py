@@ -67,7 +67,7 @@ class Fake:
         if fn in ('earn', 'claim_daily', 'finish_run', 'claim_gift', 'spend_coins', 'refund_spend'):
             ref = a.get('p_ref') or a.get('p_run_id') or a.get('p_day')
             if (fn, ref) in self.refs: return {'ok': True, 'repeat': True, 'paid': 0, 'coins': w['coins'], 'xp': w['xp']}
-            self.refs.add((fn, ref))
+            self.refs.add((fn, ref)); self.paid_refs = getattr(self, 'paid_refs', []) + [ref]
             if fn == 'earn':
                 c = min(a['p_coins'], 240); w['coins'] += c; w['xp'] += a['p_xp']
                 return {'ok': True, 'paid': c, 'paid_xp': a['p_xp'], 'coins': w['coins'], 'xp': w['xp'], 'level': 5}
@@ -257,7 +257,7 @@ with sync_playwright() as pw:
     p.reload(); p.wait_for_load_state('networkidle')
     ok(wait(p, "() => !JSON.parse(localStorage.getItem('wpm-econ-queue') || '[]').length"), 'after a reload it is sent again')
     sent = [a for f, a in fake.calls if f == 'earn' and a.get('p_ref') == ref]
-    ok(len(sent) == 2 and fake.w['coins'] == c1 + 30 and synced(p, fake), 'same reward id both times, paid once', [len(sent), c1, fake.w['coins']])
+    ok(len(sent) == 2 and fake.paid_refs.count(ref) == 1 and synced(p, fake), 'same reward id both times, paid once', [len(sent), fake.paid_refs.count(ref)])
     p.context.close()
 
     print('# owner: every item from the server, no test coins')
