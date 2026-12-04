@@ -104,7 +104,7 @@ window.SuperData = (() => {
       phases: [
         'Type the lit weak point word before the segment passes.',
         'A red decoy opens too. Typing its word costs Art 8 HP.',
-        'The weak point windows get shorter and the tail sweep needs two words to block.',
+        'The weak point windows get shorter, and the tail sweep and its lightning call need two words to block.',
       ],
       finish: ['drop every packet', 'close the last port', 'sink the leviathan'],
       music: ['sb-leviathan-1', 'sb-leviathan-2', 'sb-leviathan-3'],

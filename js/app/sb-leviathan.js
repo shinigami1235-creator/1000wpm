@@ -93,6 +93,26 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // while the plates either side stay rigid
   const jointGeo = lathe([[0.62, -0.5], [0.5, -0.36], [0.56, -0.2], [0.46, 0], [0.56, 0.2], [0.5, 0.36], [0.62, 0.5]], 10);
   const joints = inst(jointGeo, bellyMat, SEG);
+  // ---------- what each phase brings (5 Dec 2026, Gid: "give me something new per phase ... final phase best intensity") ----------
+  //   phase 1  the open sea: the joints show a faint seam of light
+  //   phase 2  the storm: rain over the arena, lightning more often, gold pulses running down the joints from the head
+  //   phase 3  the maelstrom: heavy rain, a whirlpool turning in the middle of the sea, the joints burn and flicker hot,
+  //            lightning strikes the water round Art, and it calls lightning down on Art's bot (the 'storm' attack)
+  const jointBand = new THREE.InstancedMesh(K.own(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true)), K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, side: THREE.DoubleSide })), SEG);
+  jointBand.frustumCulled = false; jointBand.instanceMatrix.setUsage(THREE.DynamicDrawUsage); jointBand.setColorAt(0, new THREE.Color()); group.add(jointBand);
+  const NRAIN = 700;
+  const rain = new THREE.InstancedMesh(K.own(new THREE.BoxGeometry(0.035, 1.8, 0.035)), K.own(new THREE.MeshBasicMaterial({ color: '#a8dcff', transparent: true, opacity: 0.32, depthWrite: false, fog: false })), NRAIN);
+  rain.frustumCulled = false; rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rain.count = 0; props.add(rain);
+  const rainP = Array.from({ length: NRAIN }, () => new V((Math.random() - 0.5) * 100, Math.random() * 42, -70 + Math.random() * 90));
+  let rainK = 0, whirlK = 0, stormT = 4;
+  const whirlMat = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: new THREE.Color('#ff4da6') } },
+    vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT, uA; uniform vec3 uC; varying vec2 vU;
+      void main() { float r = length(vU); if (r > 1.0) discard; float a = atan(vU.y, vU.x);
+        float arms = sin(a * 4.0 + log(r + 0.02) * 9.0 + uT * 2.6); float s = smoothstep(0.55, 1.0, arms) * smoothstep(1.0, 0.25, r) * smoothstep(0.02, 0.18, r);
+        float eye = smoothstep(0.22, 0.0, r) * 0.6; gl_FragColor = vec4(uC * (s * 1.4 + eye), (s * 0.55 + eye * 0.5) * uA); }` }));
+  const whirl = new THREE.Mesh(K.own(new THREE.PlaneGeometry(1, 1)), whirlMat); whirl.rotation.x = -Math.PI / 2; whirl.position.set(0, 0.06, -10); whirl.scale.setScalar(36); whirl.visible = false; props.add(whirl);
   const spines = inst(spineGeo, finMat, SEG), fins = inst(finGeo, finMat, SEG * 2);
   glows.setColorAt(0, new THREE.Color()); glows.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const fluke = new THREE.Mesh(flukeGeo, finMat); fluke.matrixAutoUpdate = false; group.add(fluke);
@@ -394,6 +414,24 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     boltGeo.setDrawRange(0, n * 2); boltGeo.attributes.position.needsUpdate = true;
     boltK = 1; skyFlash = 1; boltAt.copy(p); sfx('thunder');
     if (near) { ripple(p, 8, 1.4, 1.2); K.fx.burst(v3.copy(p).setY(0.4), 40, '#e8f4ff', { speed: 10, up: 2, g: 12, life: 0.8, size: 0.4, floor: 0.05 }); }
+  }
+
+  // a bolt down onto a point (the storm attack, and strikes on the water round Art in phase 3)
+  function boltTo(at, big) {
+    const a = boltGeo.attributes.position.array; let n = 0;
+    let p = new V(at.x + rnd(-8, 8), 45, at.z - rnd(4, 12));
+    const seg = q2 => { a.set([p.x, p.y, p.z, q2.x, q2.y, q2.z], n * 6); n++; p = q2; };
+    for (let k = 0; k < 14 && n < 34; k++) {
+      const u = (k + 1) / 14, q2 = new V().lerpVectors(p, at, 1 / (14 - k)).add(new V(rnd(-1.6, 1.6) * (1 - u), 0, rnd(-1, 1) * (1 - u)));
+      if (k === 13) q2.copy(at);
+      seg(q2);
+      if (Math.random() < 0.25 && n < 34) { const b = p.clone().add(new V(rnd(-5, 5), -rnd(2, 5), rnd(-2, 2))); a.set([p.x, p.y, p.z, b.x, b.y, b.z], n * 6); n++; }
+    }
+    boltGeo.setDrawRange(0, n * 2); boltGeo.attributes.position.needsUpdate = true;
+    boltK = 1; skyFlash = big ? 1 : 0.7; boltAt.copy(at); sfx('thunder');
+    K.fx.burst(v3.copy(at).setY(Math.max(0.3, at.y)), big ? 70 : 34, '#e8f4ff', { speed: big ? 14 : 9, up: 2, g: 12, life: 0.8, size: 0.4, floor: 0.05 });
+    K.fx.light(v3, '#cfe8ff', big ? 46 : 26, 5);
+    if (at.y < 1) ripple(v3.setY(0), big ? 7 : 4, 1.3, 1.1);
   }
 
   // ---------- packet debris: in the finisher the body comes apart into glowing packets that rain into the sea ----------
@@ -929,7 +967,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
 
   // ---------- events ----------
-  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil', 'burrow'];
+  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil', 'burrow', 'storm'];
   // the coil reads from higher up: the director plays this in place of the game shot while it winds up and lands. It
   // starts where the game shot is and cranes up and back (a glide, never a cut), keeps the bot above the word line and
   // the whole ring in frame, and comes back down to the game shot as it unwinds
@@ -962,6 +1000,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // (left of centre or near it: the right of the stream is under the chat and the camera slot)
     atk.stance = new V(art.x - 2 - (side < 0 ? 5 : 0), 10.5, art.z - 14);
     if (kind === 'lunge') { atk.orb = K.fx.orb(ctx.pal.a, out => mouthW(out)); sfx('levCharge', ms); }
+    // the storm (phase 3): it rears straight up out of the sea, lures blazing at the sky, and calls a bolt down on Art
+    if (kind === 'storm') { atk.stance = new V(clamp(headPos.x, -14, 14), 17, Math.min(headPos.z, art.z - 16)); sfx('levCharge', ms); sfx('levSurface'); }
     // the tail sweep: the tail rises out of the sea on the other flank, level with Art; the head watches from this one
     if (kind === 'sweep') { atk.tailUp = new V(art.x - side * 12.5, 12.5, art.z - 1.5); sfx('levSurface'); }
     // the coil: the head races round Art's bot and the body rings it, sunk on the camera's side
@@ -983,6 +1023,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (a.kind === 'sweep') a.tailFrom = (a.tailNow || a.tailUp).clone();
     if (how === 'cancel') { if (a.orb) { mouthW(v1); K.fx.burst(v1, 60, '#bfefff', { speed: 12, g: 2, life: 0.6, size: 0.35 }); K.fx.shock(v1, C('#3ee6ff'), 0.5, 7, 0.5, { flat: false, face: ctx.camPos }); a.orb.pop(); a.orb = null; } kbHV += 4; return; }
     if (a.kind === 'lunge') sfx('levStrike');
+    if (a.kind === 'storm') { boltTo(a.contact, true); contact(a, t); }
     if (a.kind === 'sweep') sfx('levSweep');
     if (a.kind === 'coil') { sfx('levStrike'); a.Rfrom = a.R; a.ahFrom = a.ah; }
   }
@@ -1458,6 +1499,22 @@ SuperModels.leviathan = function (THREE, K, ctx) {
           else if (s < 2.1) { const e = smooth((s - 0.75) / 1.35); target.copy(a.past).lerp(idleP, e); jawK = 0.25; follow = 4 + e * 4; neckDive = 1 - e; swimTo = 1; }
           else atk = null;
         }
+      } else if (a.kind === 'storm') {
+        if (!a.done) {
+          // up out of the sea on its own flank, head back to the sky, lures and eyes blazing, the sky flickering more and more
+          const e = ease(u / 0.35);
+          target.copy(a.from).lerp(a.stance, e); target.x += Math.sin(t * 2.1) * 0.6 * e;
+          look.copy(target).add(v5.set(0, 14, 2 + 6 * (1 - e)));
+          jawK = 0.4 + 0.8 * smooth(u); throat = 1 + 3 * u; eyeK = 1 + 3 * u; lureK = 1 + 4 * u; follow = 7;
+          if (a.mark) a.mark.set(u);
+          if (Math.random() < dt * (1.5 + u * 7)) skyFlash = Math.max(skyFlash, 0.25 + u * 0.5);
+          if (u > 0.5 && Math.random() < dt * 30) K.fx.spark(mouthW(v5), v4.set(rnd(-1, 1), rnd(2, 5), rnd(-1, 1)), C('#e8f4ff', 1.6), { size: 0.4, life: 0.4, g: -2 });
+          if (t - a.t0 > a.len + 1.2) clearAtk();
+        } else {
+          const s2 = t - a.t1, e = smooth(s2 / 1.6);
+          target.copy(a.stance).lerp(idleP, e); look.copy(aimV); jawK = 0.8 * (1 - e); follow = 5; swimTo = e;
+          if (s2 > 1.7) atk = null;
+        }
       } else if (a.kind === 'breach') {
         if (!a.done) {
           // rears up, then arcs over and dives; the sea starts to boil under Art
@@ -1723,6 +1780,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         spE.copy(v5).sub(v4); if (spE.lengthSq() > 1e-6) { spE.normalize(); basis(spE, segZ[i], spQ2); } else spQ2.copy(segQ[i]);
         m4.compose(v3.copy(v4).add(v5).multiplyScalar(0.5), spQ2, sc.set(rj * show, Math.max(0.05, jl) * show, rj * show));
         joints.setMatrixAt(i, m4);
+        // the band of light round the joint: a faint seam in phase 1, gold pulses running down from the head in phase 2,
+        // hot flickering pulses in phase 3
+        m4.compose(v3, spQ2, sc.set(rj * 0.6 * show, Math.min(0.35, Math.max(0.05, jl) * 0.4) * show, rj * 0.6 * show));
+        jointBand.setMatrixAt(i, m4);
+        const run = Math.pow(Math.max(0, Math.sin(i * 0.55 - t * (phaseN >= 3 ? 9 : 5))), 6);
+        if (phaseN >= 3) tmpC.set('#ff4da6').multiplyScalar(0.9 + run * 2.6 + (Math.random() < 0.06 ? 1.5 : 0));
+        else if (phaseN === 2) tmpC.copy(ctx.pal.c).multiplyScalar(0.35 + run * 2.2);
+        else tmpC.copy(ctx.pal.a).multiplyScalar(0.22 + run * 0.35);
+        jointBand.setColorAt(i, tmpC);
         basis(f, segZ[i], segQ[i]);   // basis() reuses xA/yA/zA: put this segment's axes back for the spine, fins and glow below
       }
       // dorsal spine
@@ -1763,9 +1829,24 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     for (let k = nCol; k < NC; k++) { collars.setMatrixAt(k, m4.makeScale(0, 0, 0)); cK[k] = 0; }
     collars.instanceMatrix.needsUpdate = true; colGeo.attributes.aK.needsUpdate = true; colGeo.attributes.aSeed.needsUpdate = true;
-    for (const m of [segs, bellies, glows, spines, joints]) m.setMatrixAt(0, m4.makeScale(0, 0, 0));
+    for (const m of [segs, bellies, glows, spines, joints, jointBand]) m.setMatrixAt(0, m4.makeScale(0, 0, 0));
+    if (window.__levOldSpine) for (let i = 1; i < SEG; i++) jointBand.setMatrixAt(i, m4);
     fins.setMatrixAt(0, m4); fins.setMatrixAt(1, m4);
-    for (const m of [segs, bellies, glows, spines, fins, joints]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [segs, bellies, glows, spines, fins, joints, jointBand]) m.instanceMatrix.needsUpdate = true;
+    jointBand.instanceColor.needsUpdate = true;
+    // ----- the storm: rain from phase 2, heavier in 3; the whirlpool in 3; lightning on the water round Art in 3 -----
+    rainK += ((dead ? 0 : phaseN >= 3 ? 1 : phaseN === 2 ? 0.5 : 0) - rainK) * Math.min(1, dt * 0.6);
+    rain.count = Math.round(NRAIN * rainK);
+    for (let k = 0; k < rain.count; k++) {
+      const r = rainP[k]; r.y -= dt * (34 + (k % 7) * 2); r.x -= dt * 6;
+      if (r.y < 0) { if (k % 9 === 0 && Math.abs(r.x) < 34) ripple(v4.set(r.x, 0, r.z), 0.8, 0.5, 0.6); r.set((Math.random() - 0.5) * 100, 40 + Math.random() * 4, -70 + Math.random() * 90); }
+      m4.makeRotationZ(0.16).setPosition(r); rain.setMatrixAt(k, m4);
+    }
+    rain.instanceMatrix.needsUpdate = true;
+    whirlK += ((phaseN >= 3 && !dead ? 1 : 0) - whirlK) * Math.min(1, dt * 0.5);
+    whirl.visible = whirlK > 0.01; whirlMat.uniforms.uT.value = t; whirlMat.uniforms.uA.value = whirlK * 0.9; whirlMat.uniforms.uC.value.copy(ctx.pal.a);
+    whirl.rotation.z = -t * 0.35;
+    if (phaseN >= 3 && !dead && !fin && !finishing) { stormT -= dt; if (stormT < 0) { stormT = rnd(3.5, 6); boltTo(v4.copy(art).add(v5.set(rnd(-14, 14), 0, rnd(-16, -5))), false); } }
     glows.instanceColor.needsUpdate = true;
     // the tail fluke on the last segment
     const L = SEG - 1;
