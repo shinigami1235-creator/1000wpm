@@ -390,6 +390,9 @@ body:has(.rm) #rain { opacity: 0; }
 
 /* the owner's operator (Gid, 4 Dec 2026): OpStage's canvas on the tier's spot, a contact shadow under the feet,
    and a narrow click target over the body that sits under the slot targets */
+/* the operator's layer: the stage, its shadow and its click area move and scale together when it walks */
+.rv-opw { left: 0; top: 0; width: 0; height: 0; }
+.rv-opw > * { position: absolute; }
 .rv-op { pointer-events: none; }
 .rv-op > canvas { display: block; width: 100%; height: 100%; }
 .rv-op.mood > canvas { filter: var(--mf); }
