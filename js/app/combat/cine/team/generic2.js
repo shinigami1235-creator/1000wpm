@@ -46,9 +46,9 @@
       D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
         { at: 1.0, len: 0.95, cut: 1, pose: (u, t, o) => back(u, o, 0.35) },
-        { at: 1.95, len: 1.25, cut: 1, pose: (u, t, o) => back(u, o, 0.02) },
-        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, 0.05) },
-        { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
+        { at: 1.95, len: 1.25, cut: 1, pose: (u, t, o) => back(u, o, -0.45) },
+        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, -0.38) },
+        { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { o.pos.copy(mid).addScaledVector(D.dir, bs * 4.6 - u * bs * 0.6).addScaledVector(D.up, bs * 1.0); o.look.copy(mid).addScaledVector(D.up, bs * 0.5 + H * 0.25 * (1 - S.smooth(k(t, 5.4, 6.3)))); o.fov = 50; } },   // in front of where they land, as they come back over it
       ]);
       let blown = false;
       function update(t, dt) {
