@@ -3,7 +3,7 @@ CLIP=... python3 fit-video.py MODEL.glb JOINTS.json OUT.mp4 "extra query" [fps]"
 import os, sys, subprocess, mimetypes, tempfile
 from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
-EXTRA = {'/x/model.glb': sys.argv[1], '/x/joints.json': sys.argv[2], '/x/clip.fbx': os.environ['CLIP']}
+EXTRA = {'/x/model.glb': sys.argv[1], '/x/joints.json': sys.argv[2], '/x/clip.fbx': os.environ['CLIP'], '/x/baked.json': os.environ.get('BAKED', '')}
 out, Q = sys.argv[3], sys.argv[4]; fps = int(sys.argv[5]) if len(sys.argv) > 5 else 30
 W, H = int(os.environ.get('VW', 1100)), int(os.environ.get('VH', 800))
 def serve(route):

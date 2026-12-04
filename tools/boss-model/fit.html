@@ -17,7 +17,7 @@ const THREE = { ...T, RoundedBoxGeometry };
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) == null ? d : +Q.get(k));
 window.Theme = { hex: () => '#39ff88' };
 const load = src => new Promise(ok => { const s = document.createElement('script'); s.src = src; s.onload = ok; document.head.appendChild(s); });
-await load('../../js/app/bosskit.js'); await load('../../js/app/syntax-meshy.js');
+await load('../../js/app/bosskit.js'); await load('../../js/app/syntax-meshy.js'); await load('../../js/app/mocap.js');
 
 // boss3d.js adds Syntax Error's own attacks to the kit's poses: lift that block out of the file
 const src = await (await fetch('../../js/app/boss3d.js')).text();
@@ -127,6 +127,28 @@ if (Q.get('clip')) {
     const seen = {}, n = Math.round(mocap.duration * 30);
     for (let i = 0; i <= n; i++) { mocap.apply(i / 30); kit.group.updateMatrixWorld(true); for (const m of JC.check(rig, 'clip')) { const k = m.msg.replace(/\d+°/g, 'N°'); (seen[k] = seen[k] || { first: +(i / 30).toFixed(2), frames: 0, worst: m.value }).frames++; seen[k].worst = Math.abs(m.value) > Math.abs(seen[k].worst) ? m.value : seen[k].worst; } }
     window.__scan = { frames: n + 1, seen };
+  }
+  if (Q.get('baked')) {
+    // the shared player (js/app/mocap.js) with a baked clip, in place of the prototype above
+    const clip = await (await fetch(Q.get('baked'))).json();
+    for (const k in B) B[k].rotation.set(0, 0, 0); kit.group.updateMatrixWorld(true);
+    const at = o => kit.group.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+    const J = fitted.joints, top = J.top.clone();
+    const ends = { hips: top, spine: top, chest: top, neck: top, head: top };
+    for (const k of ['L', 'R']) {
+      const sx = k === 'R' ? 1 : -1;
+      ends['sh' + k] = at(B['sh' + k]).add(new THREE.Vector3(sx, 0, 0)); ends['arm' + k] = at(B['fore' + k]);
+      ends['fore' + k] = at(B['hand' + k]); ends['hand' + k] = at(B['claw' + k]);
+    }
+    const SYN = { hips: 'Hips', spine: 'Spine', chest: 'Spine2', neck: 'Neck', head: 'Head', shR: 'LeftShoulder', armR: 'LeftArm', foreR: 'LeftForeArm', handR: 'LeftHand',
+      shL: 'RightShoulder', armL: 'RightArm', foreL: 'RightForeArm', handL: 'RightHand' };
+    const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', shR: 'chest', armR: 'shR', foreR: 'armR', handR: 'foreR', shL: 'chest', armL: 'shL', foreL: 'armL', handL: 'foreL' };
+    const m = Mocap.bind(THREE, { root: kit.group, bones: B, map: SYN, parent: PAR, ends, anchor: true, twist: [['handR', 'foreR'], ['handL', 'foreL']],
+      curl: (side, a) => B['claw' + (side === 'Left' ? 'R' : 'L')].rotation.set(-0.3 + 1.8 * a, 0, 0) });
+    const old = mocap;
+    mocap = { apply: t => { old.apply(t); m.play(clip, t); }, duration: clip.dur, facing: old.facing, restW: old.restW };
+    window.__vs = t => { old.apply(t); const a = {}; for (const k in SYN) a[k] = B[k].quaternion.clone(); m.play(clip, t); const o = {};
+      for (const k in SYN) o[k] = Math.round(a[k].angleTo(B[k].quaternion) * 180 / Math.PI); return o; };
   }
   mocap.apply(num('t', 0) * mocap.duration);
   if (Q.get('src')) {

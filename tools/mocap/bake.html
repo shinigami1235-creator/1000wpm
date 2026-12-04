@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "../../lib/three/build/three.module.min.js", "three/addons/": "../../lib/three/examples/jsm/" } }</script>
+</head><body><script type="module">
+// Bakes a Mixamo FBX into a clip for js/app/mocap.js (tools/mocap/bake.py runs it for a whole folder).
+// The clip's rest is its own T-pose; each bone's turn since then is stored in the clip's space, which is checked
+// to face +z with the character's own left at +x.
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+const BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+  'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+const NEXT = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTop_End', LeftShoulder: 'LeftArm', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', LeftHand: 'LeftHandMiddle1',
+  RightShoulder: 'RightArm', RightArm: 'RightForeArm', RightForeArm: 'RightHand', RightHand: 'RightHandMiddle1', LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', LeftFoot: 'LeftToeBase', LeftToeBase: 'LeftToe_End',
+  RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', RightFoot: 'RightToeBase', RightToeBase: 'RightToe_End' };
+const r4 = x => Math.round(x * 1e4) / 1e4;
+window.bake = async (url, name, fps = 30) => {
+  const g = await new FBXLoader().loadAsync(url);
+  const S = {}; g.traverse(o => { S[o.name.replace(/^mixamorig\d*:?/, '')] = o; });
+  const clip = g.animations[0], mix = new THREE.AnimationMixer(g), act = mix.clipAction(clip);
+  g.updateMatrixWorld(true);                     // before the clip plays: the file's own rest, a T-pose
+  const P = k => S[k].getWorldPosition(new THREE.Vector3()), Q = k => S[k].getWorldQuaternion(new THREE.Quaternion());
+  const facing = { leftArmX: Math.sign(P('LeftArm').x - P('Hips').x), toesZ: Math.sign(P('LeftToeBase').z - P('LeftFoot').z) };
+  if (facing.leftArmX !== 1 || facing.toesZ !== 1) return { name, err: 'faces the wrong way: ' + JSON.stringify(facing) };
+  const rest = {}, restQ = {}, restL = {};
+  for (const k of BONES) if (S[k]) {
+    const nx = S[NEXT[k]] ? P(NEXT[k]) : P(k).add(new THREE.Vector3(0, 1, 0));
+    rest[k] = { dir: nx.sub(P(k)).normalize().toArray().map(r4), front: [0, 0, 1] };
+    restQ[k] = Q(k);
+  }
+  for (const k of ['LeftHandMiddle1', 'LeftHandMiddle2', 'RightHandMiddle1', 'RightHandMiddle2']) if (S[k]) restL[k] = S[k].quaternion.clone();
+  act.play();
+  const n = Math.max(2, Math.round(clip.duration * fps) + 1), q = {}, curl = { Left: [], Right: [] };
+  for (const k in restQ) q[k] = [];
+  for (let f = 0; f < n; f++) {
+    mix.setTime(Math.min(clip.duration, f / fps)); g.updateMatrixWorld(true);
+    for (const k in restQ) { const d = Q(k).multiply(restQ[k].clone().invert()); q[k].push(r4(d.x), r4(d.y), r4(d.z), r4(d.w)); }
+    for (const s of ['Left', 'Right']) {
+      let a = 0;
+      for (const j of ['Middle1', 'Middle2']) { const k = s + 'Hand' + j; if (S[k] && restL[k]) { const rel = restL[k].clone().invert().multiply(S[k].quaternion); a += 2 * Math.acos(Math.min(1, Math.abs(rel.w))); } }
+      curl[s].push(r4(Math.max(0, Math.min(1, a / 2.2))));
+    }
+  }
+  return { name, fps, frames: n, dur: r4(clip.duration), rest, q, curl };
+};
+window.ready = true;
+</script></body></html>
