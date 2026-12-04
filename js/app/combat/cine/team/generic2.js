@@ -402,7 +402,7 @@
         pull.copy(seat).addScaledVector(D.dir, rel ? 0 : bs * 2.6 * draw).setY(seat.y - (rel ? 0 : bs * 0.3 * draw));
         // the helper: drops off the pylons, then holds your bot back
         if (t < 1.8) D.fly(mate, mate.home, v1.copy(tipB).addScaledVector(D.dir, bs * 1.2).addScaledVector(D.side, bs * 0.6).setY(tall * 0.9), D.go(k(t, 0, 1.0)), 1, seat);
-        else if (t < 5.0) D.put(mate, v1.copy(pull).addScaledVector(D.dir, bs * 1.2).addScaledVector(D.side, bs * 0.8), core, 0);
+        else if (t < 5.0) D.put(mate, v1.copy(pull).addScaledVector(D.dir, bs * 0.5).addScaledVector(D.side, -bs * 1.8), core, 0);   // off to the side, clear of the shot past your bot
         // your bot: into the band, back with it, then away
         if (t < 3.4) D.fly(you, you.home, pull, D.go(k(t, 0.4, 1.6)), 1, core, 0.2 * draw);
         else if (t < 4.2) {
