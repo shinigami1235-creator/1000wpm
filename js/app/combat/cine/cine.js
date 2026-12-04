@@ -258,7 +258,15 @@ window.Cine = (() => {
       // a soft knee: with the stock hard edge a sprite crossing the threshold pops in and out of the bloom from frame to frame (flicker)
       if (bloom.highPassUniforms && bloom.highPassUniforms.smoothWidth) bloom.highPassUniforms.smoothWidth.value = 0.35; }
     const kit = window.CineKit ? CineKit.create(THREE, raw.scene, raw.camera, { calm, reduce, quality: ctx.quality, renderer: raw.renderer }) : null;
-    const music = window.CineScore ? CineScore.open(raw.audio) : null;
+    // the score: on the mode's own audio context, else straight on the site's one (Gid, 5 Dec 2026: Doom played silent in
+    // his Leviathan outbreak on stormtyper.com, the fight music ducked under nothing). Why it failed goes to the console and,
+    // for the owners' accounts, to a toast after the fight
+    let music = null, why = '';
+    try { music = window.CineScore ? CineScore.open(raw.audio) : null; if (!music) why = window.CineScore ? (raw.audio ? 'the fight gave no sound' : 'no sound in this mode') : 'the score script is missing'; }
+    catch (e) { why = 'opening the score failed: ' + (e && e.message); }
+    if (!music && window.CineScore && window.WPMAudio && !(window.TT && TT.soundOn && !TT.soundOn())) {
+      try { music = CineScore.open({ ac: () => WPMAudio.ctx() }); if (music && music.ac.state !== 'running') music.ac.resume().catch(() => {}); } catch (e) { why += '; the site sound failed too: ' + (e && e.message); }
+    }
     // the flash gate: a coloured lift of the frame, never white, at most 2 a second
     let flashK = 0, flashAt = [];
     const flashC = new THREE.Color();
@@ -384,8 +392,13 @@ window.Cine = (() => {
     const tail = 0.6;   // bars and HUD come back over the last 0.6 s
     st.hud(false);
     st.expand(true);
-    if (music && def.score) music.cue(def.score, 0);
-    if (raw.audio && raw.audio.duck) raw.audio.duck(0.06, def.len / 1000 + 0.8);
+    let scored = false;
+    if (music && def.score) { try { music.cue(def.score, 0); scored = true; } catch (e) { why += (why ? '; ' : '') + 'the cue failed: ' + (e && e.message); console.error(e); } }
+    if (music && music.ac && music.ac.state !== 'running') why += (why ? '; ' : '') + 'the sound was ' + music.ac.state;
+    // the fight music only goes down when the score is there to take its place
+    if (raw.audio && raw.audio.duck && (scored || !def.score)) raw.audio.duck(0.06, def.len / 1000 + 0.8);
+    Cine.lastAudio = { id, scored, why, ctx: music && music.ac ? music.ac.state : 'none', at: new Date().toISOString() };
+    if (why && def.score) { console.warn('[cine] ' + (def.name || id) + ' sound:', why); document.dispatchEvent(new CustomEvent('cine-audio', { detail: { name: def.name || id, why, scored } })); }
     try { if (raw.renderer) raw.renderer.compile(raw.scene, raw.camera); } catch (e) {}
 
     let frameDt = 0;   // how far the cutscene's clock moved last frame (what the scene runs its own world on, see begin())

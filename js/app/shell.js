@@ -172,6 +172,12 @@
   WPM.on('coins', ({ delta, reason }) => {
     if (delta > 0 && REASON[reason] !== null) toast('t-coin', `${UI.coin()}<span><b>+${UI.fmt(delta)}</b> coins${REASON[reason] ?? ''}</span>`);
   });
+  // a cutscene's sound that didn't start (js/app/combat/cine/cine.js), for the owners' accounts only, after the fight
+  document.addEventListener('cine-audio', e => {
+    if (!(window.Account && Account.owner && Account.owner())) return;
+    const d = e.detail || {};
+    toast('t-ach', `${UI.icon('lock', 'gold')}<span>${UI.esc ? UI.esc(d.name) : d.name} sound: ${UI.esc ? UI.esc(d.why) : d.why}${d.scored ? '' : '. It played silent'}</span>`, 12000);
+  });
   WPM.on('save-failed', () => toast('t-ach', `${UI.icon('lock', 'gold')}<span>This browser isn't saving your progress. Private browsing or full storage stops it.</span>`, 8000));
   WPM.on('level', ({ level }) => toast('t-level', `${UI.icon('bolt', 'green')}<span>Level <b>${level}</b></span>`, 4000));
   WPM.on('achievement', a => toast('t-ach', `${UI.icon('crown', 'gold')}<span>Achievement: <b>${UI.esc(a.name)}</b></span>`, 4500));
