@@ -360,6 +360,7 @@ main { min-height: calc(100vh - 140px); }
   color: var(--accent); text-shadow: var(--glow);
 }
 .mid { font: 600 28px/1.05 var(--f-mono); font-variant-numeric: tabular-nums; }
+.mid small { font: 400 14px/1 var(--f-label); letter-spacing: .06em; color: var(--ink-2); }
 .stat { display: grid; gap: 6px; align-content: start; }
 .empty { color: var(--ink-2); font: 400 15px/1.4 var(--f-label); padding: 18px 4px; }
 .foot {
