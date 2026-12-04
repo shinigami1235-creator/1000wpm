@@ -459,12 +459,15 @@ window.SuperScene = (() => {
         // every ability's impact throws the whole body back hard, and in a cutscene the heads or segments take it too
         if (k === 'flinch' || k === 'stagger' || k === 'break') {
           knock(k === 'break' ? 11 : k === 'stagger' ? 8 : 4.5);
+          rockV += k === 'break' ? 10 : k === 'stagger' ? 7.5 : 4.5; rockSide = Math.random() < 0.5 ? -1 : 1;
           if (cine && model) for (let i = 0, n = k === 'break' ? 3 : k === 'stagger' ? 2 : 1; i < n; i++) try { model.event('hit', { amount: 200, crit: true, src: 'cine' }, clock.t); } catch (e) {}
         }
         spellReact(k, p, x);
       },
     };
-    let recoil = 0, teamOn = false;   // teamOn: a team-up's cutscene is playing (teamCtx)
+    let recoil = 0, teamOn = false;
+    // the rock: an ability's impact tips the whole boss back on its base and a little to one side, then it rights itself
+    let rock = 0, rockV = 0, rockSide = 1, rockRX = 0, rockRZ = 0;   // teamOn: a team-up's cutscene is playing (teamCtx)
 
     // the boss models (sb-hydra.js, ...): each builds its body, props and actions with the kit
     let model = null, release = null, neckOpen = 0;
@@ -762,6 +765,12 @@ window.SuperScene = (() => {
       else if (k === 'freeze' || k === 'stun') { hitGlow = Math.max(hitGlow, 0.5); recoil = Math.max(recoil, 0.6); }
     }
     // the boss sways out of a dodged bolt's way and back: an offset on its group, added after the model moves it
+    function bossRock(dt) {
+      if (!model) return;
+      rockV += (-rock * 70 - rockV * 7.5) * dt; rock = clamp(rock + rockV * dt, -0.6, 1.6);
+      const rx = -rock * (motionOff ? 0.02 : 0.085), rz = rock * rockSide * (motionOff ? 0.01 : 0.04);
+      model.group.rotation.x += rx - rockRX; model.group.rotation.z += rz - rockRZ; rockRX = rx; rockRZ = rz;
+    }
     function spellDodge() {
       if (!model) return;
       const du = clock.t - dodgeAt, k = du < 1.2 ? (du < 0.22 ? 1 - Math.pow(1 - du / 0.22, 3) : Math.max(0, 1 - (du - 0.45) / 0.75)) : 0;
@@ -1167,7 +1176,7 @@ window.SuperScene = (() => {
       nB = 0;
       for (const pl of pools) pl.w = 0;
       if (aset) aset.update(t, adt * sup.timeScale());
-      if (model) { model.update(t, adt * sup.timeScale(), { phase, enraged, dead, deadT, finishing, lost, kb, recoil, hit: hitGlow, neck: neckOpen }); spellDodge(); if (model.props.userData.tick) model.props.userData.tick(t, pal); model.anchor('core', anchors.core); model.anchor('body', anchors.body); model.anchor('head', anchors.head); }
+      if (model) { model.update(t, adt * sup.timeScale(), { phase, enraged, dead, deadT, finishing, lost, kb, recoil, hit: hitGlow, neck: neckOpen }); spellDodge(); bossRock(adt); if (model.props.userData.tick) model.props.userData.tick(t, pal); model.anchor('core', anchors.core); model.anchor('body', anchors.body); model.anchor('head', anchors.head); }
       else if (bossId === 'compiler') compiler(t, adt);
       else leviathan(t, adt);
       // Art's bot, or the old marker cube when the bot kit isn't there; his spot on the floor
