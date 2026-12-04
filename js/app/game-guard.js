@@ -238,7 +238,8 @@ window.GameGuard = (() => {
   //   2. CONNECTION TERMINATED, then an old TV switching off: black closes in from the top and bottom to a white
   //      line, the line closes to a dot, the dot goes out
   //   3. a moment of black, then boot lines typed out, and the overlay fades off the result underneath
-  // About 3.5 s the first time in a visit and 1.6 s after that; any key or click skips it after the first second
+  // About 6.5 s the first time in a visit and 4.5 s after that (Gid: 3.5 s was too short to take in); any key or
+  // click skips it after the first second
   // and the key goes nowhere else. Reduce flashing drops the jerks; reduced motion only fades to black and back.
   //   GameGuard.shutdown({ first: 'POWER CELL DEPLETED', boot: ['charging in the hangar'] }) -> Promise, resolved
   //   as the result should appear
@@ -247,14 +248,15 @@ window.GameGuard = (() => {
     const calm = (() => { try { return !!(window.TypeOpts && TypeOpts.calm && TypeOpts.calm()); } catch (e) { return true; } })();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const long = !shutSeen; shutSeen = true;
-    const k = long ? 1 : 0.45;                    // the short version runs each step at about half the length
-    const T = { red: 650 * k, cut: 450 * k, black: 700 * k, boot: 1300 * k, out: 260 };
+    const k = long ? 1 : 0.7;                     // after the first one in a visit each step runs a bit quicker
+    const T = { red: 1700 * k, cut: 1000 * k, black: 1100 * k, boot: 2600 * k, out: 400 };
     const boot = ['> rebooting link...', ...(o.boot || ['> operator handshake ... OK']), '> loading report'];
     const root = document.createElement('div');
     root.className = 'sd' + (calm ? ' calm' : '') + (still ? ' still' : '');
     root.setAttribute('role', 'alert');
     root.innerHTML = `<i class="sd-tint"></i><i class="sd-bar t"></i><i class="sd-bar b"></i><i class="sd-bar l"></i><i class="sd-bar r"></i><i class="sd-line"></i>
       <p class="sd-msg"><b>${esc(o.first || 'SYSTEM CRITICAL')}</b><span>CONNECTION TERMINATED</span></p><pre class="sd-boot" aria-hidden="true"></pre>`;
+    root.style.setProperty('--cut', T.cut + 'ms');
     document.body.append(root);
     const view = document.getElementById('view');
     return new Promise(done => {
@@ -275,13 +277,19 @@ window.GameGuard = (() => {
       tone(long);
       requestAnimationFrame(() => root.classList.add('on'));
       // the picture jerks sideways two or three times (not with Reduce flashing)
-      if (!calm && !still && view) [80, 260, 430].forEach((ms, i) => at(ms * k, () => { view.style.setProperty('--sdx', `${[-14, 9, -5][i]}px`); view.classList.remove('sd-jolt'); void view.offsetWidth; view.classList.add('sd-jolt'); }));
-      at(T.red * 0.55, () => root.classList.add('term'));
+      if (!calm && !still && view) [80, 260, 430, 900].forEach((ms, i) => at(ms * k, () => { view.style.setProperty('--sdx', `${[-14, 9, -5, 11][i]}px`); view.classList.remove('sd-jolt'); void view.offsetWidth; view.classList.add('sd-jolt'); }));
+      at(T.red * 0.45, () => root.classList.add('term'));
       at(T.red, () => root.classList.add('cut'));                        // the TV switching off
       at(T.red + T.cut, () => root.classList.add('dark'));
       const b0 = T.red + T.cut + T.black, pre = root.querySelector('.sd-boot');
-      boot.forEach((l, i) => at(b0 + (T.boot / boot.length) * i, () => { pre.textContent += (i ? '\n' : '') + l; }));
-      at(b0 + T.boot, finish);
+      // the boot lines type out a letter at a time, each line with a short pause before the next
+      const per = T.boot / boot.length;
+      boot.forEach((l, i) => {
+        const t1 = b0 + per * i, step = Math.min(28, (per * 0.7) / l.length);
+        at(t1, () => { if (i) pre.textContent += '\n'; });
+        for (let c = 0; c < l.length; c++) at(t1 + step * (c + 1), () => { pre.textContent += l[c]; });
+      });
+      at(b0 + T.boot + 300 * k, finish);
     });
   }
   // a falling tone and a click as the picture goes, quiet, only with the site's sound on
