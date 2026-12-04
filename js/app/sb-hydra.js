@@ -396,7 +396,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (d.kind === 'bite' && st.fork.up) startAct(st.fork, 'bite', d.ms, t);
       if (d.kind === 'breath' && st.root.up) {
         startAct(st.root, 'breath', d.ms, t);
-        st.root.variant = phaseN >= 3 && breathN % 2 === 0 ? 'tri' : breathN % 2 ? 'volley' : 'beam'; breathN++;
+        st.root.variant = phaseN >= 3 && (breathN % 2 === 0 || window.__hydraTri) ? 'tri' : breathN % 2 ? 'volley' : 'beam'; breathN++;
         // the tri-breath: the two side heads stop what they're doing and charge with Root
         if (st.root.variant === 'tri') for (const id of ['fork', 'patch']) { const h = st[id]; if (h.up && !h.lunge) { endAct(h, null, t); startAct(h, 'breath', d.ms, t); h.tri = true; } }
         if (ctx.variant) ctx.variant('breath', st.root.variant === 'tri' ? 'beam' : st.root.variant);

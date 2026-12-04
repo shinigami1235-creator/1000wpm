@@ -1486,7 +1486,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     blinkT -= dt; if (blinkT < 0) { blink = 1; blinkT = rnd(2.5, 5); } blink = Math.max(0, blink - dt * 7);
     // the stare-down (5 Dec 2026, Gid: "square offs"; phase 2 on): between attacks it comes up out of the sea in front of
     // Art's bot, its head level with the bot, lures and eyes blazing, roars in its face and sinks back to its swim
-    stareT -= dt;
+    stareT -= dt; if (window.__levStare) { window.__levStare = false; stareT = 0; idle = null; }   // test hook for review clips
     if (stareT < 0 && calm && phaseN >= 2 && !idle) { stare = { t0: t, roared: false }; stareT = rnd(16, 24); sfx('levSurface'); }
     if (stare) {
       const s2 = t - stare.t0;
