@@ -30,12 +30,12 @@
       const blade = (a, len, out) => out.copy(a.p).addScaledVector(v1.set(Math.sin(a.g ? a.g.rotation.y : 0), 0, Math.cos(a.g ? a.g.rotation.y : 0)), bs * 0.4).addScaledVector(D.up, len);
       const T0 = 1.25, T1 = 1.7;   // the strokes
       // the back: behind the two bots as they land, the boss's back filling the middle
-      const back = (u, o, d0) => { o.pos.copy(C).addScaledVector(D.dir, OUT - R * (d0 + 0.12 * u)).addScaledVector(D.up, -h * 0.35).addScaledVector(D.side, R * 0.08); o.look.copy(C).addScaledVector(D.up, h * 0.1); o.fov = 64; };
+      const back = (u, o, d0) => { o.pos.copy(C).addScaledVector(D.dir, OUT - R * (d0 + 0.12 * u)).addScaledVector(D.up, -h * 0.2); o.look.copy(C).addScaledVector(D.up, -h * 0.15); o.fov = 62; };
       D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
         { at: 1.0, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, IN + R * 0.75 - u * R * 0.15).addScaledVector(D.side, R * 0.2).addScaledVector(D.up, h * 0.2); o.look.copy(C).addScaledVector(D.dir, IN * 0.5); o.fov = 62; } },
-        { at: 1.85, len: 1.35, cut: 1, pose: (u, t, o) => back(u, o, 0.75) },
-        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, 0.9) },
+        { at: 1.85, len: 1.35, cut: 1, pose: (u, t, o) => back(u, o, 1.05) },
+        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, 1.15) },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
       let blown = false;
