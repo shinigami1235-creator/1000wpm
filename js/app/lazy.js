@@ -48,7 +48,7 @@ window.Lazy = (() => {
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it
     // once the browser is idle, for the player names and links on the map
     'page:home': { need: ['map', 'kb'], js: ['js/hero.js', 'js/app/home.js'] },
-    'page:type': { need: ['words'], css: ['css/modes.css', 'css/play-style.css'], js: ['js/app/play-style.js', 'js/app/type.js', 'js/app/type-tabs.js'] },
+    'page:type': { need: ['words'], css: ['css/modes.css', 'css/play-style.css', 'css/focus-hud.css'], js: ['js/app/play-style.js', 'js/app/type.js', 'js/app/type-tabs.js'] },
     'page:play': { need: ['race'], js: ['js/app/missions.js', 'js/app/play-picker.js', 'js/app/play.js'] },
     'page:boss': { need: () => (term() ? ['bossCore', 'term'] : ['boss']), js: ['js/app/boss.js'], pre: () => (term() ? [] : ['three', 'gltf']) },   // the raid is bots now, so the operator models (about 520 KB) aren't preloaded
     'page:superboss': { need: () => (term() ? ['sbCore', 'termSB'] : ['sb3d']), js: ['js/app/superboss.js'] },

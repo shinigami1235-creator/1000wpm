@@ -211,6 +211,7 @@ Router.register('type', (() => {
     if (touch) el.q('again').addEventListener('click', () => reset());
     const edit = el.q('edit');
     if (edit) edit.addEventListener('click', () => { TT.store.set('wpm-custom-text', ''); reset(); });
+    hudMount();
     live();
     drawChart();
     if (matchMedia('(pointer: fine)').matches) keys.focus();
@@ -325,6 +326,88 @@ Router.register('type', (() => {
     el.q('bad').textContent = UI.fmt(tt.errors);
     el.q('time').textContent = opt.mode === 'time' ? `${UI.clock(ms / 1000)} / ${UI.clock(opt.secs)}` : UI.clock(ms / 1000);
     paintProgress(opt.mode === 'time' ? ms / (opt.secs * 1000) : tt.pos / tt.spans.length);
+    hudLive(ms);
+  }
+
+  // ---------- the focus HUD (Gid, 4 Dec 2026, from Art's Stormtyper video frame) ----------
+  // While focus mode hides the page, a CTRL Network frame shows around the words: operator and mission chips on
+  // top, the words or time left over the text, and along the bottom the clean-word combo, a live speedometer
+  // and the accuracy. The speedometer reads the last two seconds, so it moves with the typing while the result's
+  // wpm is the whole run's. css/focus-hud.css; it shows only under html.focus-typing.
+  let hud = null, spd = [], shown = 0, hudRaf = 0, comboWas = 0;
+  const SEGS = 24;
+  function hudMount() {
+    if (hud) hud.remove();
+    const prof = WPM.profile(), id = window.Ops && Ops.number ? Ops.number() : '';
+    const mode = UI.modeName(modeKey());
+    hud = UI.el(`<div class="fhud" aria-hidden="true">
+      <div class="fh-top">
+        <div class="fh-chip fh-op"><svg viewBox="0 0 2001 2428"><use href="#i-ctrl"/></svg><div><b>Operator // ${UI.esc(prof.name || 'Guest')}</b><span>ID: ${UI.esc(String(id).replace('#', ''))}</span></div></div>
+        <div class="fh-brand"><b>Stormtyper</b><span>CTRL Network</span></div>
+        <div class="fh-chip fh-mis"><div><b>Mission : Typing test</b><span>Mode : ${UI.esc(mode)}</span></div><i class="fh-sig"><i></i><i></i><i></i><i></i><i></i></i></div>
+      </div>
+      <svg class="fh-globe" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice">
+        <defs><pattern id="fh-dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3"/></pattern>
+          <clipPath id="fh-earth"><circle cx="600" cy="1060" r="900"/></clipPath>
+          <radialGradient id="fh-glow" cx="50%" cy="100%" r="70%"><stop offset="0" stop-opacity=".2"/><stop offset="1" stop-opacity="0"/></radialGradient></defs>
+        <rect width="1200" height="320" fill="url(#fh-glow)"/>
+        <g clip-path="url(#fh-earth)"><rect class="fh-dot" width="1200" height="320" fill="url(#fh-dots)"/>
+          <path class="fh-grid" d="M0 250 Q600 120 1200 250M0 300 Q600 200 1200 300M300 320 Q420 170 600 160M900 320 Q780 170 600 160"/></g>
+        <circle class="fh-rim" cx="600" cy="1060" r="900"/>
+        <path class="fh-arc" d="M250 250 Q420 70 640 200"/><path class="fh-arc b" d="M640 200 Q820 60 990 230"/><path class="fh-arc c" d="M120 300 Q250 170 380 230"/>
+        <circle class="fh-pin" cx="640" cy="200" r="4"/><circle class="fh-pin" cx="250" cy="250" r="3"/><circle class="fh-pin" cx="990" cy="230" r="3"/>
+      </svg>
+      <div class="fh-count"><b data-h="count">0</b></div>
+      <div class="fh-bot">
+        <div class="fh-box fh-combo"><span>Combo</span><b data-h="combo">x0</b></div>
+        <div class="fh-box fh-speed"><div class="fh-num"><b data-h="wpm">0</b><span>wpm</span></div>
+          <div class="fh-segs">${Array.from({ length: SEGS }, () => '<i></i>').join('')}<em data-h="best"></em></div></div>
+        <div class="fh-box fh-acc"><span>Accuracy</span><b data-h="acc">100%</b></div>
+      </div>
+    </div>`);
+    el.append(hud);
+    spd = []; shown = 0; comboWas = 0;
+    // the personal best for this mode marks the bar
+    const best = WPM.best()[modeKey()], b = hud.querySelector('[data-h="best"]');
+    if (best) { b.style.left = Math.min(100, best / scaleMax() * 100) + '%'; b.title = 'Your best'; } else b.remove();
+  }
+  const scaleMax = () => Math.max(160, Math.ceil(((WPM.best()[modeKey()] || 0) * 1.25) / 20) * 20);
+  function hudLive(ms) {
+    if (!hud || !tt) return;
+    const now = performance.now();
+    if (running) { spd.push({ t: now, c: tt.correct }); while (spd.length > 2 && now - spd[0].t > 2000) spd.shift(); }
+    const q = k => hud.querySelector(`[data-h="${k}"]`);
+    // the counter sits just over the words, wherever focus mode left them on the screen
+    const box = el.querySelector('.type-window');
+    if (box) hud.querySelector('.fh-count').style.top = Math.max(84, box.getBoundingClientRect().top - 74) + 'px';
+    // words done over the total, or the seconds left in a timed test
+    const words = tt.text.split(' ').length, done = tt.text.slice(0, tt.pos).split(' ').length - 1;
+    q('count').innerHTML = opt.mode === 'time' ? UI.clock(Math.max(0, opt.secs - ms / 1000)) : `${done}<i>/</i>${words}`;
+    q('acc').textContent = tt.accuracy() + '%';
+    // clean words in a row, counted back from the last finished word
+    const ws = [...tt.el.querySelectorAll('.w')];
+    let combo = 0;
+    for (let i = done - 1; i >= 0 && ws[i]; i--) {
+      if ([...ws[i].children].filter(s => !s.classList.contains('sp')).every(s => s.classList.contains('ok'))) combo++; else break;
+    }
+    const c = q('combo');
+    c.textContent = 'x' + combo;
+    if (combo > comboWas) { c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); }
+    comboWas = combo;
+    if (!hudRaf && running) hudRaf = requestAnimationFrame(hudTick);
+  }
+  // the needle eases toward the speed of the last two seconds
+  function hudTick() {
+    hudRaf = 0;
+    if (!hud || !tt) return;
+    const a = spd[0], b = spd[spd.length - 1];
+    const target = running && a && b && b.t - a.t > 300 ? ((b.c - a.c) / 5) / ((b.t - a.t) / 60000) : (running ? tt.wpm() : 0);
+    shown += (target - shown) * 0.12;
+    const v = Math.max(0, Math.round(shown));
+    hud.querySelector('[data-h="wpm"]').textContent = v;
+    const lit = Math.round(Math.min(1, shown / scaleMax()) * SEGS), best = WPM.best()[modeKey()] || Infinity;
+    hud.querySelectorAll('.fh-segs i').forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('hot', i < lit && (i + 1) / SEGS * scaleMax() > best); });
+    if (running || Math.abs(target - shown) > 0.5) hudRaf = requestAnimationFrame(hudTick);
   }
 
   function paintProgress(f) {
@@ -465,7 +548,9 @@ Router.register('type', (() => {
     document.removeEventListener('keydown', stopKey);
     removeEventListener('resize', onResize);
     if (gauge) gauge.destroy();
-    el = null; tt = null; keys = null; gauge = null;
+    cancelAnimationFrame(hudRaf); hudRaf = 0;
+    if (hud) hud.remove();
+    el = null; tt = null; keys = null; gauge = null; hud = null;
   }
 
   return { title: 'Type', mount, unmount };
