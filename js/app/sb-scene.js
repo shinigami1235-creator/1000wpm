@@ -451,7 +451,17 @@ window.SuperScene = (() => {
       top: out => out.copy(anchors.core).setY(anchors.core.y + 4),
       base: out => out.set(anchors.core.x, 0, anchors.core.z),
       // a spell's hit lights the boss briefly and keeps its colours (1 Dec 2026: a full glow washed the whole boss pale)
-      react: (k, p, x) => { if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.35); if (k === 'stagger' || k === 'break') { hitGlow = Math.max(hitGlow, 0.6); recoil = 1; } spellReact(k, p, x); },
+      react: (k, p, x) => {
+        if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.35); if (k === 'stagger' || k === 'break') { hitGlow = Math.max(hitGlow, 0.6); recoil = 1; }
+        // in a cutscene there are no fight hits, so the hit is sent to the boss itself: its heads, segments or body take it
+        // as they take a real one (Gid, 4 Dec: "boss doesnt seem to react to hits?")
+        if (cine && model && (k === 'flinch' || k === 'stagger' || k === 'break')) {
+          const big = k !== 'flinch';
+          knock(k === 'break' ? 2.2 : k === 'stagger' ? 1.4 : 0.5);
+          try { model.event('hit', { amount: big ? 170 : 70, crit: big, src: 'cine' }, clock.t); } catch (e) {}
+        }
+        spellReact(k, p, x);
+      },
     };
     let recoil = 0;
 

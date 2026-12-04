@@ -14,66 +14,80 @@
       const { you, mate, H, bs } = D, core = D.core;
       const R = Math.max(S.F.dist * 0.85, H * 0.95);
       const mid = you.home.clone().addScaledVector(D.side, bs * 0.75), mateStart = you.home.clone().addScaledVector(D.side, bs * 1.5);
-      const yA = D.at(R * 0.75, -R * 0.7, H * 0.55), yB = D.at(-R * 0.55, R * 0.42, H * 0.42);
-      const mA = D.at(R * 0.75, R * 0.7, H * 0.62), mB = D.at(-R * 0.55, -R * 0.42, H * 0.48);
-      const v1 = new V(), v2 = new V(), tipY = new V(), tipM = new V();
-      const cutsY = [], cutsM = [];   // the line each blade leaves in the air
-      let cutC = null;   // where the two lines sit, so the shot that opens them looks there
-      const cutMid = () => { if (!cutC) { const all = cutsY.concat(cutsM); if (!all.length) return core; cutC = new V(); all.forEach(p => cutC.add(p)); cutC.divideScalar(all.length); } return cutC; };
+      // the X (Gid, 4 Dec: "make the attacks form an x trail and that one explodes"): two diagonal strokes across the
+      // boss's front, yours top-left to bottom-right and the helper's top-right to bottom-left, crossing on its core.
+      // Each blade draws its stroke as it goes; the X hangs, then bursts from the crossing out along both arms.
+      const C = core.clone().addScaledVector(D.dir, R * 0.32);
+      const w = R * 0.55, h = Math.min(H * 0.34, C.y - (D.B.y + bs * 1.2));
+      const end = (sd, sv, out) => out.copy(C).addScaledVector(D.side, sd * w).addScaledVector(D.up, sv * h);
+      // a hair apart toward and away from the camera, so the two bots pass each other at the crossing
+      const yS = end(-1, 1, new V()).addScaledVector(D.dir, bs * 0.5), yE = end(1, -1, new V()).addScaledVector(D.dir, bs * 0.5);
+      const mS = end(1, 1, new V()).addScaledVector(D.dir, -bs * 0.5), mE = end(-1, -1, new V()).addScaledVector(D.dir, -bs * 0.5);
+      const lineY = [end(-1, 1, new V()), end(1, -1, new V())], lineM = [end(1, 1, new V()), end(-1, -1, new V())];
+      const v1 = new V(), v2 = new V(), v3 = new V(), tipY = new V(), tipM = new V(), headY = new V(), headM = new V();
       const blade = (a, len, out) => out.copy(a.p).addScaledVector(v1.set(Math.sin(a.g ? a.g.rotation.y : 0), 0, Math.cos(a.g ? a.g.rotation.y : 0)), bs * 0.4).addScaledVector(D.up, len);
+      const T0 = 1.25, T1 = 1.65;   // the strokes
       D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
-        { at: 1.0, len: 0.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.6, 0, H * 0.55, o.pos); o.look.copy(core); o.fov = 58; } },
-        { at: 1.6, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(-R * 1.05 - u * 0.6, R * 0.45, H * 0.8, o.pos); o.look.lerpVectors(yB, mB, 0.5).lerp(core, 0.35); o.fov = 48; } },
-        { at: 3.2, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R * 1.45 + u, R * 0.35, H * 0.62, o.pos); o.look.copy(cutMid()).lerp(core, 0.45); o.fov = 58; } },
+        { at: 1.0, len: 1.2, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, R * 1.35 - u * R * 0.1).addScaledVector(D.side, R * 0.18).addScaledVector(D.up, h * 0.15); o.look.copy(C); o.fov = 60; } },
+        { at: 2.2, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, R * 1.15 - u * R * 0.12).addScaledVector(D.side, -R * 0.3).addScaledVector(D.up, h * 0.3); o.look.copy(C); o.fov = 56; } },
+        { at: 3.2, len: 1.8, cut: 1, push: 0.03, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, R * 1.3 + u * R * 0.15).addScaledVector(D.side, R * 0.12).addScaledVector(D.up, h * 0.2); o.look.copy(C); o.fov = 62; } },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
-      let cutting = false;
+      let blown = false;
       function update(t, dt) {
         D.hideOthers();
-        const bl = ease(k(t, 0.3, 0.7)) * (1 - k(t, 2.6, 2.9)) + ease(k(t, 4.9, 5.0)) * 0;
+        const bl = ease(k(t, 0.3, 0.7)) * (1 - k(t, 2.6, 2.9));
         if (t < 1.0) {
           D.put(you, you.home, core); D.put(mate, mateStart, core);
-        } else if (t < 1.6) {
-          // the dash: in to the flank, then across behind it, in one fast stroke
-          const u = Math.pow(k(t, 1.0, 1.5), 0.8);
-          if (u < 0.35) { D.fly(you, you.home, yA, u / 0.35, 0, core, 0.6); D.fly(mate, mateStart, mA, u / 0.35, 0, core, 0.6); }
-          else { D.fly(you, yA, yB, (u - 0.35) / 0.65, 0, yB, 0.9); D.fly(mate, mA, mB, (u - 0.35) / 0.65, 0, mB, 0.9); cutting = true; }
+        } else if (t < T0) {
+          // up to the two top corners
+          const u = ease(k(t, 1.0, T0));
+          D.fly(you, you.home, yS, u, bs * 0.6, yE, 0.4); D.fly(mate, mateStart, mS, u, bs * 0.6, mE, 0.4);
+        } else if (t < T1) {
+          // the strokes: both at once, straight down the diagonals
+          const u = Math.pow(k(t, T0, T1), 0.85);
+          D.fly(you, yS, yE, u, 0, yE, 0.9); D.fly(mate, mS, mE, u, 0, mE, 0.9);
         } else if (t < 5.0) {
-          // back to back behind the boss, facing away from it
-          D.put(you, yB, v1.copy(yB).multiplyScalar(2).sub(core).setY(yB.y), 0);
-          D.put(mate, mB, v2.copy(mB).multiplyScalar(2).sub(core).setY(mB.y), 0);
+          // at the bottom corners, turned away from it while the X hangs
+          D.put(you, yE, v1.copy(yE).multiplyScalar(2).sub(C).setY(yE.y), 0);
+          D.put(mate, mE, v2.copy(mE).multiplyScalar(2).sub(C).setY(mE.y), 0);
         } else {
           const u = smooth(k(t, 5.0, 6.2));
-          D.fly(you, yB, you.home, u, H * 0.4, u > 0.85 ? mate.p : you.home);
-          D.fly(mate, mB, mateStart, u, H * 0.4, u > 0.85 ? you.p : mateStart);
-          if (u > 0 && u < 0.9) { D.trail(you, you.col, v1.subVectors(you.home, yB)); D.trail(mate, mate.col, v1.subVectors(mateStart, mB)); }
+          D.fly(you, yE, you.home, u, H * 0.3, u > 0.85 ? mate.p : you.home);
+          D.fly(mate, mE, mateStart, u, H * 0.3, u > 0.85 ? you.p : mateStart);
+          if (u > 0 && u < 0.9) { D.trail(you, you.col, v1.subVectors(you.home, yE)); D.trail(mate, mate.col, v1.subVectors(mateStart, mE)); }
         }
         // the blades: up from each bot's front, out while they cut, flicked off in the quiet
-        if (bl > 0.02) {
-          for (const [a, tip] of [[you, tipY], [mate, tipM]]) { blade(a, bs * 1.4 * bl, tip); v2.copy(a.p).addScaledVector(D.up, bs * 0.2); kit.seg(v2, tip, 0.22, a.col, 0.9 * bl); kit.seg(v2, tip, 0.06, D.HI, 1.1 * bl); }
-        }
-        // the cut is where the blade's edge went: the middle of the blade, recorded each frame of the stroke
-        if (cutting && t < 1.6) { cutsY.push(v1.lerpVectors(you.p, tipY, 0.6).clone()); cutsM.push(v1.lerpVectors(mate.p, tipM, 0.6).clone()); }
-        cutting = false;
+        if (bl > 0.02) for (const [a, tip] of [[you, tipY], [mate, tipM]]) { blade(a, bs * 1.4 * bl, tip); v2.copy(a.p).addScaledVector(D.up, bs * 0.2); kit.seg(v2, tip, 0.22, a.col, 0.9 * bl); kit.seg(v2, tip, 0.06, D.HI, 1.1 * bl); }
         if (t > 2.6 && t - dt <= 2.6) { kit.flare(tipY, you.col, 1.2, 0.3, 1); kit.flare(tipM, mate.col, 1.2, 0.3, 1); }
-        // the cut lines hang in the air, thin, until they open
-        const hang = 1 - k(t, 3.2, 3.25);
-        if (hang > 0) for (const [L, col] of [[cutsY, you.col], [cutsM, mate.col]]) for (let i = 1; i < L.length; i++) kit.seg(L[i - 1], L[i], 0.06 + 0.25 * k(t, 3.0, 3.2), col, 0.8 * hang);
-        // the cuts open: the same two lines the blades left, flaring wide and bursting along their length, one a beat
-        // after the other; the boss takes each where its line passes closest to its core
-        for (const [L, col, at] of [[cutsY, you.col, 3.2], [cutsM, mate.col, 3.38]]) {
-          if (L.length < 2) continue;
-          const f = k(t, at, at + 0.08) * (1 - k(t, at + 0.25, at + 1.2));
-          if (f > 0) for (let i = 1; i < L.length; i++) { kit.seg(L[i - 1], L[i], 0.3 + 0.5 * f, col, 0.9 * f); kit.seg(L[i - 1], L[i], 0.08 + 0.12 * f, D.HI, f); }
-          if (t >= at && t - dt < at) {
-            let best = L[0], bd = Infinity; for (const p of L) { const d = p.distanceTo(core); if (d < bd) { bd = d; best = p; } }
-            D.hit(best, col, H * 0.42, { react: at === 3.2 ? 'stagger' : 'break', power: 900, ring: at !== 3.2, flashK: 0.45 });
-            for (const p of L) for (let j = 0; j < 3; j++) kit.spawn('glow', p, v2.randomDirection().multiplyScalar(4 + Math.random() * 4), Math.random() < 0.3 ? D.HI : col, 0.2, 0.7, { drag: 2, grav: 3 });
+        // each arm of the X is drawn up to where its bot is, exactly behind the blade, and hangs once the stroke ends
+        const su = Math.min(1, Math.max(0, (t - T0) / (T1 - T0)));
+        if (t >= T0) {
+          headY.lerpVectors(lineY[0], lineY[1], Math.pow(su, 0.85)); headM.lerpVectors(lineM[0], lineM[1], Math.pow(su, 0.85));
+          const glowUp = k(t, 2.9, 3.2), hang = 1 - k(t, 3.2, 3.3);
+          if (hang > 0) for (const [A, hd, col] of [[lineY[0], headY, you.col], [lineM[0], headM, mate.col]]) {
+            const wd = t < T1 + 0.1 ? 0.3 : 0.1 + 0.3 * glowUp;
+            kit.seg(A, hd, wd, col, 0.85 * hang); kit.seg(A, hd, wd * 0.3, D.HI, (t < T1 + 0.1 ? 1 : 0.6 + 0.4 * glowUp) * hang);
+          }
+          // a spark where the two arms cross, the moment the second one passes it
+          if (su >= 0.5 && (t - dt - T0) / (T1 - T0) < 0.5) { kit.flare(C, D.HI, bs * 1.6, 0.25, 1.2); S.shake(0.25); }
+          if (glowUp > 0 && hang > 0) kit.flare(C, D.HI, bs * (0.6 + 1.2 * glowUp), 0.05, 1);
+        }
+        // the X goes off: both arms flare wide together, the crossing blows, and it bursts out along the arms
+        const f = k(t, 3.2, 3.28) * (1 - k(t, 3.5, 4.4));
+        if (f > 0) for (const [L, col] of [[lineY, you.col], [lineM, mate.col]]) { kit.seg(L[0], L[1], 0.4 + 0.7 * f, col, 0.9 * f); kit.seg(L[0], L[1], 0.1 + 0.15 * f, D.HI, f); }
+        if (!blown && t >= 3.2) {
+          blown = true;
+          D.hit(C, you.col, H * 0.5, { react: 'break', power: 1500, flashK: 0.5 });
+          kit.ring(C, null, mate.col, H * 0.05, H * 0.75, 0.8, 0.08);
+          for (const [L, col] of [[lineY, you.col], [lineM, mate.col]]) for (let i = 0; i <= 14; i++) {
+            v3.lerpVectors(L[0], L[1], i / 14);
+            for (let j = 0; j < 3; j++) kit.spawn('glow', v3, v2.randomDirection().multiplyScalar(4 + Math.random() * 5).addScaledVector(v1.subVectors(v3, C).normalize(), 4), Math.random() < 0.3 ? D.HI : col, 0.2, 0.8, { drag: 2, grav: 3 });
           }
         }
         if (t < 1.0) { D.act(you, 'move:slash', 0.3 * k(t, 0.3, 1.0), -1); D.act(mate, 'move:slash', 0.3 * k(t, 0.3, 1.0), 1); }
-        else if (t < 1.6) { D.act(you, 'move:slash', 0.3 + 0.5 * k(t, 1.0, 1.55), -1); D.act(mate, 'move:slash', 0.3 + 0.5 * k(t, 1.0, 1.55), 1); }
+        else if (t < T1) { D.act(you, 'move:slash', 0.3 + 0.5 * k(t, T0 - 0.1, T1), -1); D.act(mate, 'move:slash', 0.3 + 0.5 * k(t, T0 - 0.1, T1), 1); }
         else if (t < 3.2) { D.act(you, 'move:parry', 0.5); D.act(mate, 'move:parry', 0.5); }
         else if (t < 5.0) { D.act(you, 'move:hop', k(t, 3.25, 3.9)); D.act(mate, 'move:hop', k(t, 3.35, 4.0)); }
         else if (t < 6.2) { D.act(you, 'move:pass', k(t, 5.0, 6.2)); D.act(mate, 'move:pass', k(t, 5.0, 6.2), -1); }
@@ -85,11 +99,6 @@
     },
   });
 
-  // Overclock (reworked 4 Dec 2026 after Gid's "some need a fix in concept. overclock"): the helper overclocks your bot
-  // and it goes too fast to follow. 0 the helper slots a glowing chip into your bot's back; 1.0 your bot runs hot, its
-  // glow goes from its own colour to orange-white and heat comes off it; 1.8 it blitzes the boss, eight straight dashes
-  // through and around it, each leaving an afterimage and a cut; 4.4 it stops dead above the boss and drops in a slam;
-  // 5.2 it steams, the helper cools it down with a frost burst and it goes back to its own colour
   TeamUp.register('overclock', {
     name: 'Overclock', word: 'overclock', len: 7800, power: 0, hits: [{ at: 4700, power: 1 }], share: 0.05,
     run(ctx, S) {
@@ -405,7 +414,12 @@
         } else { const u = D.go(k(t, 4.4, 5.6)); D.fly(you, exit, v1.copy(front).setY(you.home.y).addScaledVector(D.side, -bs * 0.6), u, H * 0.5, u > 0.85 ? mate.p : core); }
         if (t > 5.0) D.fly(mate, v2.copy(mate.p), v1.copy(front).setY(you.home.y).addScaledVector(D.side, bs * 0.8), D.go(k(t, 5.0, 5.8)), 0.3, you.p);
         // the band: tip to seat to tip, tight before the release, gone after
-        if (up > 0.6 && t < 3.45) { const w = 0.1 + 0.08 * draw; for (const tp of [tipA, tipB]) { kit.seg(tp, pull, w, mate.col, 0.95); kit.seg(tp, pull, w * 0.3, D.HI, 1); } }
+        // the band runs from each tip round the back of your bot (the side away from the boss), never through it
+        if (up > 0.6 && t < 3.45) {
+          const w = 0.1 + 0.08 * draw, bk = v2.copy(pull).addScaledVector(D.dir, bs * 0.75);
+          const pL = new V().copy(bk).addScaledVector(D.side, -bs * 0.5).addScaledVector(D.dir, -bs * 0.15), pR = new V().copy(bk).addScaledVector(D.side, bs * 0.5).addScaledVector(D.dir, -bs * 0.15);
+          for (const [p0, p1] of [[tipA, pL], [pL, bk], [bk, pR], [pR, tipB]]) { kit.seg(p0, p1, w, mate.col, 0.95); kit.seg(p0, p1, w * 0.3, D.HI, 1); }
+        }
         if (t > 3.4 && t < 3.7) { const f = 1 - k(t, 3.4, 3.7); kit.seg(tipA, tipB, 0.12, mate.col, f); }
         if (up > 0.6) { kit.flare(tipA, mate.col, 0.7, 0.05, 1); kit.flare(tipB, mate.col, 0.7, 0.05, 1); }
         if (t > 1.8 && t < 3.4) { D.act(you, 'charge', draw); D.act(mate, 'move:retreat', 0.25 + 0.3 * draw); }

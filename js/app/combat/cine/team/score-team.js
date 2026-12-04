@@ -41,7 +41,7 @@
     crossfire: { key: 'D', bpm: 132, build: [1.3, 3.8], whoosh: [1.3], stabs: [3.8], big: 5.6, end: 6.5 },
     handoff: { key: 'E', bpm: 128, build: [0.9, 2.6], whoosh: [2.6, 3.4], stabs: [4.15], big: 3.3, end: 5.6 },
     uplink: { key: 'A', bpm: 120, build: [1.2, 3.55], ticks: [2.8, 3.0, 3.2], big: 3.65, end: 5.6 },
-    pincer: { key: 'B', bpm: 140, build: [0.2, 1.0], whoosh: [1.0, 1.25], hush: [2.4, 0.8], snap: 2.6, big: 3.2, end: 5.0 },
+    pincer: { key: 'B', bpm: 140, build: [0.2, 1.0], whoosh: [1.0, 1.25], ticks: [1.45], hush: [2.4, 0.8], snap: 2.6, big: 3.2, end: 5.0 },
     overclock: { key: 'F', bpm: 156, build: [0.9, 1.8], snap: 1.0, whoosh: Array.from({ length: 8 }, (_, i) => 1.82 + i * 0.29), ticks: Array.from({ length: 8 }, (_, i) => 1.95 + i * 0.29), hush: [4.4, 0.45], big: 5.0, end: 5.9 },
     rally: { key: 'G', bpm: 126, build: [0.4, 1.4], stabs: [1.875, 2.8, 3.56, 4.17], whoosh: [1.4, 2.4, 3.25, 3.92, 4.98], big: 5.53, end: 6.3 },
     lockdown: { key: 'C', bpm: 124, build: [0.8, 5.2], whoosh: [0.8], big: 5.4, end: 6.2 },
