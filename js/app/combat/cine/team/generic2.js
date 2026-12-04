@@ -268,7 +268,7 @@
         { at: 0, len: 0.8, cut: 1, pose: (u, t, o) => twoShot(D, v1.copy(you.home).addScaledVector(D.side, bs * 0.75), -bs * 3.4, bs * 0.5, o) },
         { at: 0.8, len: 2.8, cut: 1, pose: (u, t, o) => { const a = a0 + 0.5 + u * 0.8; o.pos.set(Math.cos(a) * R0 * 2.1, H * (0.9 - 0.2 * u), Math.sin(a) * R0 * 2.1).add(v2.copy(D.B).setY(0)); o.look.copy(core); o.fov = 56; } },
         { at: 3.6, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R0 * 1.9 - u * 2, R0 * 0.3, H * 0.35, o.pos); o.look.copy(core); o.fov = 54; } },
-        { at: 5.4, len: 2.4, cut: 1, pose: (u, t, o) => { D.at(R0 * 2.2, -R0 * 0.4, H * 0.6, o.pos); o.look.copy(core); o.fov = 56; } },
+        { at: 5.4, len: 2.4, cut: 1, pose: (u, t, o) => { D.at(R0 * 2.2, -R0 * 0.25, H * 0.6, o.pos); o.look.lerpVectors(you.p, mate.p, 0.5).lerp(core, 0.55 + 0.45 * (1 - S.smooth(k(t, 5.8, 6.8)))); o.fov = 58; } },
       ]);
       function update(t, dt) {
         D.hideOthers();
@@ -278,7 +278,7 @@
           const ang = angOf(i, t);
           if (t < 0.8) D.fly(a, a.home, ringPt(i, a0 + (i ? 0.3 : 0), R0, v1), D.go(k(t, 0, 0.8)), 0, core);
           else if (t < 5.4) { ringPt(i, ang, r, v1); ringPt(i, ang + (i ? -0.1 : 0.1), r, v2); D.put(a, v1, v2, 0.5); }
-          else { const u = D.go(k(t, 5.6, 6.8)); D.fly(a, ringPt(i, angOf(i, 5.4), r, v1), v2.copy(you.home).addScaledVector(D.side, i * bs * 1.4), u, H * 0.2, u > 0.8 ? core : v2); }
+          else { const u = D.go(k(t, 5.6, 6.8)); D.fly(a, ringPt(i, angOf(i, 5.4), r, v1), v2.copy(you.home).addScaledVector(D.side, (i - 0.5) * bs * 1.6), u, H * 0.2, u > 0.8 ? core : v2); }
           // the ring it leaves: as much of the circle as it has flown, all of it after the first lap
           if (t > 0.8 && ring > 0) {
             const done = Math.min(Math.PI * 2, Math.abs(ang - a0 - (i ? 0.3 : 0)) * (i ? 1 : 1)), n = 40, w = 0.12 + 0.3 * k(t, 3.6, 5.2);
