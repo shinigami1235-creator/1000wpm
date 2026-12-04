@@ -32,11 +32,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const group = new THREE.Group(), props = new THREE.Group();
 
   // ---------- materials ----------
-  const plateMat = K.armor({ env: 0.35, color: '#25303a', seam: '#3ee6ff', seamK: 1.0, rim: '#3ee6ff', rimK: 0.45, metal: 0.75, rough: 0.5, scale: 1.7, density: 0.4 });
-  const bellyMat = K.armor({ color: '#46525a', seam: '#3ee6ff', seamK: 0.35, rim: '#3ee6ff', rimK: 0.2, metal: 0.5, rough: 0.45, scale: 2.4, density: 0.2 });
-  const finMat = K.armor({ color: '#162026', seam: '#39ffd2', seamK: 0.7, rim: '#39ffd2', rimK: 0.6, metal: 0.55, rough: 0.4, scale: 2.2, density: 0.3 });
+  // (5 Dec 2026, Gid: "i can barely distinguish it from the environment ... too clunky") a pale steel back over a dark
+  // underside and dark joints, with light lines along its length, so it reads against the dark sea
+  const plateMat = K.armor({ env: 0.6, color: '#8494a2', seam: '#3ee6ff', seamK: 0.7, rim: '#ffffff', rimK: 0.6, metal: 0.45, rough: 0.3, scale: 1.4, density: 0.3 });
+  const bellyMat = K.armor({ color: '#141b21', seam: '#3ee6ff', seamK: 0.35, rim: '#3ee6ff', rimK: 0.3, metal: 0.6, rough: 0.4, scale: 2.4, density: 0.2 });
+  const finMat = K.armor({ color: '#10171c', seam: '#39ffd2', seamK: 0.9, rim: '#39ffd2', rimK: 0.7, metal: 0.55, rough: 0.35, scale: 2.2, density: 0.35 });
+  const lineMat = K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
   finMat.side = THREE.DoubleSide;
-  const headMat = K.armor({ color: '#232c34', seam: '#3ee6ff', seamK: 1.0, rim: '#3ee6ff', rimK: 0.45, metal: 0.85, rough: 0.28, scale: 0.9, density: 0.35 });
+  const headMat = K.armor({ env: 0.6, color: '#8494a2', seam: '#3ee6ff', seamK: 0.8, rim: '#ffffff', rimK: 0.6, metal: 0.5, rough: 0.26, scale: 0.9, density: 0.3 });
+  const headDark = K.armor({ color: '#141b21', seam: '#3ee6ff', seamK: 0.5, rim: '#3ee6ff', rimK: 0.4, metal: 0.6, rough: 0.35, scale: 1.2, density: 0.25 });
   const toothMat = K.own(new THREE.MeshStandardMaterial({ color: '#d5dde0', metalness: 0.3, roughness: 0.35, flatShading: true }));
   const glowMat = K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
   const eyeMat = K.glow('#ff3b46', 4), eyeHot = K.glow('#ffffff', 4);
@@ -57,24 +61,37 @@ SuperModels.leviathan = function (THREE, K, ctx) {
 
   // ---------- one body segment, in its own frame: +y toward the head, +z the back, x the flanks ----------
   // Unit radius, 1.5 long. The rope stretches each one to reach the next, so they overlap a little.
-  const segCore = lathe([[0.55, -0.75], [0.93, -0.56], [1.0, -0.2], [0.86, 0.58], [0.62, 0.75]], 10);
-  // plain boxes for the many small plates (a rounded box is nine times the triangles, and flat shading hides the difference)
-  const plate = (w, h, d = 0.15) => G.own(new THREE.BoxGeometry(w, h, d));
+  // a thick curved shell round the axis, from angle phi0 (0 is the back) across phiLen, bevelled at both ends
+  const shellArc = (r0, r1, y0, y1, phi0, phiLen, n) => {
+    const g = new THREE.LatheGeometry([[r0, y0 + 0.05], [r1 - 0.03, y0], [r1, y0 + 0.1], [r1 + 0.02, y1 - 0.16], [r1 - 0.04, y1], [r0, y1 - 0.03], [r0, y0 + 0.05]].map(([r, y]) => new THREE.Vector2(r, y)), n, phi0, phiLen);
+    const x = g.toNonIndexed(); g.dispose(); x.computeVertexNormals(); return G.own(x);
+  };
+  const SHB = 1.0, FL0 = 1.1, FL1 = 2.05, BL = Math.PI - 0.72;   // where the back shell, the flank shells and the belly end
+  const segCore = lathe([[0.56, -0.75], [0.84, -0.62], [0.9, -0.3], [0.9, 0.3], [0.84, 0.62], [0.56, 0.75]], 14);
+  const hubGeo = G.own(new THREE.CylinderGeometry(0.24, 0.27, 0.1, 12).rotateX(Math.PI / 2));
   const segArmor = G.merge([
     [segCore],
-    onRing(plate(1.15, 1.05, 0.18), 0, 1.0, 0.0, 0.2), onRing(plate(0.7, 0.6, 0.14), 0, 1.08, 0.42, 0.28),
-    onRing(plate(0.95, 1.0), 0.85, 1.0, 0.02, 0.18), onRing(plate(0.95, 1.0), -0.85, 1.0, 0.02, 0.18),
-    onRing(plate(0.85, 0.95), 1.7, 0.98, 0.05, 0.16), onRing(plate(0.85, 0.95), -1.7, 0.98, 0.05, 0.16),
+    [shellArc(0.88, 1.06, -0.7, 0.72, -SHB, SHB * 2, 12)],
+    [shellArc(0.88, 1.0, -0.62, 0.62, FL0, FL1 - FL0, 6)], [shellArc(0.88, 1.0, -0.62, 0.62, -FL1, FL1 - FL0, 6)],
+    onRing(hubGeo, 1.58, 1.02, 0, 0), onRing(hubGeo, -1.58, 1.02, 0, 0),
   ]);
-  const segBelly = G.merge([
-    onRing(plate(0.8, 1.0, 0.12), 2.45, 0.94, 0.02, 0.1), onRing(plate(0.8, 1.0, 0.12), -2.45, 0.94, 0.02, 0.1), onRing(plate(0.9, 1.0, 0.12), Math.PI, 0.96, 0.02, 0.1),
-  ]);
+  const conduit = G.own(new THREE.CylinderGeometry(0.075, 0.075, 1.4, 6));
+  const segBelly = G.merge([[shellArc(0.84, 0.95, -0.66, 0.66, BL, (Math.PI - BL) * 2, 8)], onRing(conduit, Math.PI - 0.42, 0.97, 0, 0), onRing(conduit, Math.PI + 0.42, 0.97, 0, 0)]);
+  // the light lines: one down the back and two each side in the seams between the shells, so the body draws long
+  // continuous lines from head to tail; a lit ring round each flank hub
   const segGlow = (() => {
-    const p = [[G.own(new THREE.CylinderGeometry(1.035, 1.035, 0.07, 12, 1, true)), [0, -0.48, 0]], [G.cbox(0.07, 1.1, 0.05, 0.02), [0, 0.0, 1.2], [0.2, 0, 0]]];
-    for (const sd of [-1, 1]) for (const y of [-0.25, 0.3]) p.push([G.own(new THREE.OctahedronGeometry(0.075, 0)), [Math.sin(sd * 1.28) * 1.04, y, Math.cos(sd * 1.28) * 1.04]]);
+    const line = (w, len) => G.own(new THREE.BoxGeometry(w, len, 0.05));
+    const ring = G.own(new THREE.TorusGeometry(0.19, 0.032, 4, 16));
+    const p = [onRing(line(0.08, 1.38), 0, 1.075, 0, 0)];
+    for (const sd of [-1, 1]) p.push(onRing(line(0.07, 1.3), sd * (SHB + FL0) / 2, 0.93, 0, 0), onRing(line(0.06, 1.1), sd * (FL1 + BL) / 2, 0.92, 0, 0), onRing(ring, sd * 1.58, 1.08, 0, 0));
     return G.merge(p);
   })();
-  const spineGeo = G.horn(1.7, 0.2, -0.9, 4, 4);
+  // a thin dorsal blade swept toward the tail (in place of the old spikes)
+  const spineGeo = (() => {
+    const g = G.own(new THREE.BoxGeometry(0.07, 1.1, 0.9, 1, 2, 3)).translate(0, 0, 0.45), q2 = g.attributes.position;
+    for (let i = 0; i < q2.count; i++) { const u = q2.getZ(i) / 0.9; q2.setY(i, q2.getY(i) * (1 - 0.75 * u) - u * 0.6); }
+    const x = g.toNonIndexed(); x.computeVertexNormals(); return G.own(x);
+  })();
   const finGeo = (() => {
     const mem = taperX(G.own(new THREE.BoxGeometry(2.2, 1.4, 0.05, 3, 1, 1)).translate(1.1, -0.35, 0), 2.2, 0.25, 0.9);
     const ribs = [0, 2].map(k => [G.horn(2.3 - k * 0.35, 0.09, 0.2, 4, 4), [0, 0.2 - k * 0.32, 0], [0, Math.PI / 2, -0.15 - k * 0.32, 'ZYX']]);
@@ -93,6 +110,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // while the plates either side stay rigid
   const jointGeo = lathe([[0.62, -0.5], [0.5, -0.36], [0.56, -0.2], [0.46, 0], [0.56, 0.2], [0.5, 0.36], [0.62, 0.5]], 10);
   const joints = inst(jointGeo, bellyMat, SEG);
+  // three pistons across each joint (the flanks and the back), stretching with it
+  const pistons = inst(G.merge([0, 1.58, -1.58].map(a => onRing(G.own(new THREE.CylinderGeometry(a ? 0.07 : 0.06, a ? 0.07 : 0.06, 1, 6)), a, a ? 0.66 : 0.68, 0, 0))), plateMat, SEG);
   // ---------- what each phase brings (5 Dec 2026, Gid: "give me something new per phase ... final phase best intensity") ----------
   //   phase 1  the open sea: the joints show a faint seam of light
   //   phase 2  the storm: rain over the arena, lightning more often, gold pulses running down the joints from the head
@@ -125,22 +144,28 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const skull = new THREE.Group(); skull.scale.setScalar(HS); head.add(skull);
   const lures = [];
   {
-    const p = [];
-    p.push([G.rock(1.7, 1, 0.07, 1.1, 0.75, 1.25, 4), [0, 0.5, -0.4]]);
-    p.push([G.taperZ(G.rock(1.4, 1, 0.05, 0.85, 0.45, 2.2, 2), 6, 0.55, 0.65, 0.3), [0, 0.45, 2.4]]);
+    const p = [], dk = [], ln = [];
+    p.push([G.rock(1.7, 1, 0.03, 1.1, 0.75, 1.25, 4), [0, 0.5, -0.4]]);
+    p.push([G.taperZ(G.rock(1.4, 1, 0.02, 0.85, 0.45, 2.2, 2), 6, 0.55, 0.65, 0.3), [0, 0.45, 2.4]]);
     p.push([G.taperZ(G.cbox(0.9, 0.3, 4.4, 0.1), 4.4, 0.4, 0.8, 0.25), [0, 1.1, 2.0], [0.08, 0, 0]]);
-    // scutes over the skull, overlapping back to front
-    for (let i = 0; i < 4; i++) p.push([G.cbox(1.3 - i * 0.12, 0.16, 1.0, 0.06, 0.8, 1), [0, 1.36 - i * 0.02, 0.5 - i * 0.75], [0.12 + i * 0.05, 0, 0]]);
-    for (let i = 0; i < 3; i++) p.push([G.horn(0.5 - i * 0.08, 0.09, 0.3, 4, 2), [0, 1.2 - i * 0.06, 2.6 + i * 0.8], [-1.0, 0, 0]]);   // nose studs
+    for (let i = 0; i < 3; i++) p.push([G.cbox(1.3 - i * 0.12, 0.14, 1.0, 0.06, 0.8, 1), [0, 1.34 - i * 0.02, 0.4 - i * 0.8], [0.12 + i * 0.05, 0, 0]]);
+    const antenna = () => G.taperZ(G.cbox(0.12, 0.5, 3.8, 0.04), 3.8, 0.2, 0.25, 0);
+    const antLine = () => G.own(new THREE.BoxGeometry(0.05, 0.05, 3.4)).rotateX(0.045).translate(0, 0.17, -0.15);
     for (const sd of [-1, 1]) {
-      p.push([G.horn(4.2, 0.5, 0.6, 5, 6), [sd * 1.0, 1.2, -0.8], [-0.35, Math.PI + sd * 0.35, sd * 0.15]]);   // swept horns
-      p.push([G.horn(2.4, 0.3, 0.3, 4, 4), [sd * 1.5, 0.2, -1.0], [0.1, Math.PI + sd * 0.7, 0]]);
-      p.push([G.taperZ(G.cbox(0.16, 1.8, 2.4, 0.05, 0.4, 1), 2.4, 0.5, 1, 0), [sd * 1.45, 0.6, -1.4], [0, sd * 0.45, sd * 0.5]]);   // gill fins
-      p.push([G.horn(1.8, 0.28, 0.2, 4, 3), [sd * 0.75, 1.3, 1.4], [-0.5, Math.PI + sd * 0.25, 0]]);   // brow
+      const at = [sd * 0.95, 1.25, -0.9], rot = [-0.32, Math.PI + sd * 0.32, sd * 0.12];
+      p.push([antenna(), at, rot]); ln.push([antLine(), at, rot]);   // swept antenna blades with a lit top edge
+      dk.push([G.taperZ(G.cbox(0.1, 1.5, 2.0, 0.04, 0.4, 1), 2.0, 0.5, 1, 0), [sd * 1.45, 0.6, -1.4], [0, sd * 0.45, sd * 0.5]]);   // gill fins
       p.push([G.taperZ(G.cbox(0.22, 0.75, 1.6, 0.06), 1.6, 0.7, 0.6, 0), [sd * 1.22, 0.32, 0.7], [0, sd * 0.2, 0]]);   // cheek plate
-      p.push([G.cbox(0.3, 0.2, 0.45, 0.05), [sd * 0.36, 0.92, 4.4], [0.3, 0, 0]]);   // nostril
+      dk.push([G.cbox(0.3, 0.2, 0.45, 0.05), [sd * 0.36, 0.92, 4.4], [0.3, 0, 0]]);   // nostril
+      dk.push([hubGeo, [sd * 1.36, 0.35, -0.2], [0, sd * Math.PI / 2, 0]]);   // jaw servo
+      ln.push([G.own(new THREE.TorusGeometry(0.19, 0.03, 4, 16)), [sd * 1.42, 0.35, -0.2], [0, sd * Math.PI / 2, 0]]);
+      ln.push([G.own(new THREE.BoxGeometry(0.05, 0.05, 2.8)), [sd * 1.08, 0.62, 2.3], [0.02, sd * 0.2, 0]]);   // a line along each cheek
+      ln.push([G.own(new THREE.BoxGeometry(0.05, 0.05, 1.5)), [sd * 0.62, 1.2, 1.25], [0.08, sd * 0.32, 0]]);   // the visor, back from each eye
     }
-    for (let i = 0; i < 4; i++) p.push([G.taperZ(G.cbox(0.14, 1.4 - i * 0.2, 1.4, 0.04, 0.3, 1), 1.4, 0.4, 1, 0), [0, 1.6 - i * 0.05, -0.6 - i * 0.9], [-0.4, 0, 0]]);   // crest
+    ln.push([G.own(new THREE.BoxGeometry(0.06, 0.05, 3.8)), [0, 1.28, 2.1], [0.08, 0, 0]]);   // down the middle of the snout
+    dk.push([G.taperZ(G.cbox(0.1, 1.2, 2.4, 0.04, 0.3, 1), 2.4, 0.3, 1, 0), [0, 1.5, -1.3], [-0.35, 0, 0]]);   // one crest blade
+    skull.add(new THREE.Mesh(G.merge(dk), headDark));
+    skull.add(new THREE.Mesh(G.merge(ln), lineMat));
     skull.add(new THREE.Mesh(G.merge(p), headMat));
     const t = [];
     for (const sd of [-1, 1]) for (let i = 0; i < 8; i++) { const z = 1.0 + i * 0.55, w = 1.05 - i * 0.09; t.push([G.tooth(i === 6 ? 1.0 : 0.5, i === 6 ? 0.16 : 0.1), [sd * w, -0.1 - z * 0.03, z]]); }
@@ -156,7 +181,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     for (const sd of [-1, 1]) {
       const g = new THREE.Group(); g.position.set(sd * 0.55, 1.45, 0.9); skull.add(g);
       const len = 3.6, bend = -1.1;
-      const stalk = new THREE.Mesh(G.horn(len, 0.11, bend, 5, 8), headMat); g.add(stalk);
+      const stalk = new THREE.Mesh(G.horn(len, 0.11, bend, 5, 8), headDark); g.add(stalk);
       const tip = new V(0, (1 - Math.cos(bend)) / bend * len, Math.sin(bend) / bend * len);
       const bulb = new THREE.Mesh(G.own(new THREE.IcosahedronGeometry(0.26, 1)), lureMat); bulb.position.copy(tip); g.add(bulb);
       const halo = new THREE.Mesh(G.own(new THREE.IcosahedronGeometry(0.42, 2)), lureHalo); bulb.add(halo);
@@ -175,7 +200,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       p.push([G.horn(2.6, 0.1, -1.1, 4, 6), [sd * 0.6, -0.45, 3.6], [1.2, sd * 0.25, 0]]);   // barbels
       p.push([G.cbox(0.2, 0.36, 2.6, 0.05), [sd * 0.92, -0.15, 2.0], [0, sd * 0.06, 0]]);   // jaw plates
     }
-    jaw.add(new THREE.Mesh(G.merge(p), headMat));
+    jaw.add(new THREE.Mesh(G.merge(p), headDark));
     const t = [];
     for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) t.push([G.tooth(0.45, 0.09), [sd * (0.75 - i * 0.08), 0.12, 0.8 + i * 0.6], [Math.PI, 0, 0]]);
     jaw.add(new THREE.Mesh(G.merge(t), toothMat));
@@ -1771,7 +1796,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       m4.compose(p, segQ[i], sc.set(r * show, (window.__levOldSpine ? len / 1.22 : PL[i] / 1.5) * show, r * show));
       segs.setMatrixAt(i, m4); bellies.setMatrixAt(i, m4); glows.setMatrixAt(i, m4);
       // the joint: from this plate's front end to the back end of the plate in front (or the skull's socket)
-      if (window.__levOldSpine) joints.setMatrixAt(i, m4.makeScale(0, 0, 0));
+      if (window.__levOldSpine) { joints.setMatrixAt(i, m4.makeScale(0, 0, 0)); pistons.setMatrixAt(i, m4); }
       else {
         v4.copy(p).addScaledVector(yA, PL[i] * 0.5);
         if (i === 1) v5.copy(q[0]); else v5.copy(q[i - 1]).addScaledVector(yA.set(0, 1, 0).applyQuaternion(segQ[i - 1]), -PL[i - 1] * 0.5);
@@ -1779,7 +1804,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         const jl = v4.distanceTo(v5), rj = (r + (segR[i - 1] || r)) * 0.5;
         spE.copy(v5).sub(v4); if (spE.lengthSq() > 1e-6) { spE.normalize(); basis(spE, segZ[i], spQ2); } else spQ2.copy(segQ[i]);
         m4.compose(v3.copy(v4).add(v5).multiplyScalar(0.5), spQ2, sc.set(rj * show, Math.max(0.05, jl) * show, rj * show));
-        joints.setMatrixAt(i, m4);
+        joints.setMatrixAt(i, m4); pistons.setMatrixAt(i, m4);
         // the band of light round the joint: a faint seam in phase 1, gold pulses running down from the head in phase 2,
         // hot flickering pulses in phase 3
         m4.compose(v3, spQ2, sc.set(rj * 0.6 * show, Math.min(0.35, Math.max(0.05, jl) * 0.4) * show, rj * 0.6 * show));
@@ -1829,10 +1854,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     for (let k = nCol; k < NC; k++) { collars.setMatrixAt(k, m4.makeScale(0, 0, 0)); cK[k] = 0; }
     collars.instanceMatrix.needsUpdate = true; colGeo.attributes.aK.needsUpdate = true; colGeo.attributes.aSeed.needsUpdate = true;
-    for (const m of [segs, bellies, glows, spines, joints, jointBand]) m.setMatrixAt(0, m4.makeScale(0, 0, 0));
+    for (const m of [segs, bellies, glows, spines, joints, jointBand, pistons]) m.setMatrixAt(0, m4.makeScale(0, 0, 0));
     if (window.__levOldSpine) for (let i = 1; i < SEG; i++) jointBand.setMatrixAt(i, m4);
     fins.setMatrixAt(0, m4); fins.setMatrixAt(1, m4);
-    for (const m of [segs, bellies, glows, spines, fins, joints, jointBand]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [segs, bellies, glows, spines, fins, joints, jointBand, pistons]) m.instanceMatrix.needsUpdate = true;
     jointBand.instanceColor.needsUpdate = true;
     // ----- the storm: rain from phase 2, heavier in 3; the whirlpool in 3; lightning on the water round Art in 3 -----
     rainK += ((dead ? 0 : phaseN >= 3 ? 1 : phaseN === 2 ? 0.5 : 0) - rainK) * Math.min(1, dt * 0.6);
@@ -1887,13 +1912,16 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // ----- materials follow the phase colour; flashes; cracks in phase 3; heat when it dies -----
     const fe = fin && fin.t0 != null ? fin.e : -1, seamDim = fe > FT.impact && fe < FT.chain ? 0.3 : 1;
     const heat = PO && PO.heat != null ? PO.heat : fin ? fin.heat : dead ? smooth(deadT / 1.2) : finishing ? 0.2 + Math.sin(t * 6) * 0.08 : crackK * 0.14;
-    for (const m of [plateMat, bellyMat, finMat, headMat]) {
-      const u2 = m.userData.u;
-      u2.uSeam.value.copy(m === finMat ? lureCol : ctx.pal.a).multiplyScalar((m === finMat ? 0.7 * spineK : m === bellyMat ? 0.4 : 0.95) * seamDim);
-      u2.uRim.value.copy(ctx.pal.a).multiplyScalar(0.35 + skyFlash * 0.8);
-      u2.uFlash.value = m === headMat ? Math.max(bigFlash * 0.5, headFlash * 0.8) : bigFlash * 0.5;
+    for (const m of [plateMat, bellyMat, finMat, headMat, headDark]) {
+      const u2 = m.userData.u, pale = m === plateMat || m === headMat;
+      u2.uSeam.value.copy(m === finMat ? lureCol : ctx.pal.a).multiplyScalar((m === finMat ? 0.7 * spineK : m === bellyMat ? 0.4 : pale ? 0.6 : 0.8) * seamDim);
+      // the pale back gets a white rim so its outline reads on any sea; the dark parts keep the phase colour
+      if (pale) u2.uRim.value.setRGB(1, 1, 1).lerp(ctx.pal.a, 0.35).multiplyScalar(0.45 + skyFlash * 0.8);
+      else u2.uRim.value.copy(ctx.pal.a).multiplyScalar(0.45 + skyFlash * 0.8);
+      u2.uFlash.value = m === headMat || m === headDark ? Math.max(bigFlash * 0.5, headFlash * 0.8) : bigFlash * 0.5;
       u2.uHeat.value = heat;
     }
+    lineMat.color.copy(phaseN >= 3 ? tmpC.set('#ff4da6') : ctx.pal.a).multiplyScalar((1.5 + bigFlash * 2 + headFlash) * seamDim * (1 - heat * 0.5));
     // ----- packets fly an arc from the jaws to Art, one after another -----
     for (const [id, r] of pk) {
       r.age += dt;
