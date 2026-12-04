@@ -18,12 +18,14 @@
       const mA = D.at(R * 0.75, R * 0.7, H * 0.62), mB = D.at(-R * 0.55, -R * 0.42, H * 0.48);
       const v1 = new V(), v2 = new V(), tipY = new V(), tipM = new V();
       const cutsY = [], cutsM = [];   // the line each blade leaves in the air
+      let cutC = null;   // where the two lines sit, so the shot that opens them looks there
+      const cutMid = () => { if (!cutC) { const all = cutsY.concat(cutsM); if (!all.length) return core; cutC = new V(); all.forEach(p => cutC.add(p)); cutC.divideScalar(all.length); } return cutC; };
       const blade = (a, len, out) => out.copy(a.p).addScaledVector(v1.set(Math.sin(a.g ? a.g.rotation.y : 0), 0, Math.cos(a.g ? a.g.rotation.y : 0)), bs * 0.4).addScaledVector(D.up, len);
       D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
         { at: 1.0, len: 0.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.6, 0, H * 0.55, o.pos); o.look.copy(core); o.fov = 58; } },
         { at: 1.6, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(-R * 1.05 - u * 0.6, R * 0.45, H * 0.8, o.pos); o.look.lerpVectors(yB, mB, 0.5).lerp(core, 0.35); o.fov = 48; } },
-        { at: 3.2, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R * 1.45 + u, R * 0.35, H * 0.5, o.pos); o.look.copy(core); o.fov = 54; } },
+        { at: 3.2, len: 1.8, cut: 1, pose: (u, t, o) => { D.at(R * 1.45 + u, R * 0.35, H * 0.62, o.pos); o.look.copy(cutMid()).lerp(core, 0.45); o.fov = 58; } },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
       let cutting = false;
