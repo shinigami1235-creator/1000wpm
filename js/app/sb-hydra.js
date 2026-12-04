@@ -87,7 +87,12 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const tailSp = new THREE.InstancedMesh(spikeGeo, boneMat, TAILN); tailSp.frustumCulled = false; group.add(tailSp);
 
   // ---------- necks ----------
-  const SEGS = 15;
+  // (5 Dec 2026, Gid: the Leviathan's spine for the Hydra's necks too) ten rigid vertebrae a neck with narrow joints between
+  // them instead of fifteen overlapping rings; each neck's shells keep clear of the other necks and heads.
+  // window.__hydraOldNeck before the page loads draws the old necks.
+  const OLDN = !!window.__hydraOldNeck, SEGS = OLDN ? 15 : 10, PLH = 1.05;   // PLH: a plate's length
+  const jointGeoH = (() => { const g = new THREE.LatheGeometry([[0.6, -0.5], [0.48, -0.3], [0.55, -0.1], [0.46, 0.1], [0.55, 0.3], [0.6, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 9); g.computeVertexNormals(); return K.own(g.toNonIndexed()); })();
+  const lastNeck = {}, jP0 = { p: new V(), q: new Q(), r: 1 }, ja = new V(), jb = new V(), jd = new V(), jm = new V(), jq = new Q();   // each neck's vertebrae last frame: { p, r } (the other necks keep clear of them)
   const necks = {}, heads = {};
   const DEF = {
     fork: { base: new V(-3.8, 4.6, -6.1), rest: new V(-8.6, 8.6, -1.2), dir: -1 },
@@ -98,7 +103,10 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const n = {
       v: new THREE.InstancedMesh(vert, neckMat[id], SEGS), sp: new THREE.InstancedMesh(spikeGeo, boneMat, SEGS),
       ring: new THREE.InstancedMesh(K.own(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true)), ringMat[id], SEGS),
+      j: new THREE.InstancedMesh(jointGeoH, boneMat, SEGS),
     };
+    n.j.count = OLDN ? 0 : SEGS;
+    lastNeck[id] = Array.from({ length: SEGS }, () => ({ p: new V(), r: 0, on: false }));
     for (const m of Object.values(n)) { m.frustumCulled = false; group.add(m); }
     necks[id] = n;
   }
@@ -1072,18 +1080,48 @@ SuperModels.hydra = function (THREE, K, ctx) {
         tPrev.copy(sc);
         const P = cutPose[i]; P.p.copy(v4); P.q.copy(q1); P.r = (1.7 - u * 0.75) * (shownUp ? 1 : 1 - i / SEGS * 0.2);
       }
+      // the shells (5 Dec 2026): no vertebra inside another neck's (as they were last frame) or inside another head. The
+      // two at the hull and the one under the skull stay put; the ones between give way most in the middle of the neck,
+      // then each is turned along its neighbours again, so the neck bends round what it met instead of passing through
+      if (!OLDN && shownUp && !C2) {
+        let hit = false;
+        for (let it = 0; it < 3; it++) for (let i = 2; i < SEGS - 1; i++) {
+          const P = cutPose[i], w = Math.sin((i + 0.5) / SEGS * Math.PI);
+          for (const o of Object.keys(lastNeck)) {
+            if (o === id) continue;
+            for (const L of lastNeck[o]) {
+              if (!L.on) continue;
+              v4.copy(P.p).sub(L.p); const d = v4.length(), need = (P.r + L.r) * 0.95;
+              if (d >= need) continue;
+              if (d < 1e-3) v4.set(D.dir || 1, 0, 0); else v4.divideScalar(d);
+              P.p.addScaledVector(v4, (need - d) * 0.55 * w); hit = true;
+            }
+            const oh = st[o];
+            if (oh && oh.up) { v4.copy(P.p).sub(oh.pos); const d = v4.length(), need = P.r + 2.4; if (d < need) { if (d < 1e-3) v4.set(D.dir || 1, 0, 0); else v4.divideScalar(d); P.p.addScaledVector(v4, (need - d) * 0.7 * w); hit = true; } }
+          }
+        }
+        if (hit) for (let i = 0; i < SEGS; i++) {
+          const a = cutPose[Math.max(0, i - 1)].p, b = cutPose[Math.min(SEGS - 1, i + 1)].p;
+          sc.copy(b).sub(a).normalize();
+          if (i === 0) q1.setFromUnitVectors(UP, sc); else { qT.setFromUnitVectors(tPrev, sc); q1.premultiply(qT); }
+          tPrev.copy(sc); cutPose[i].q.copy(q1);
+        }
+      }
+      for (let i = 0; i < SEGS; i++) { const L = lastNeck[id][i]; L.p.copy(cutPose[i].p); L.r = cutPose[i].r; L.on = !!shownUp && !OLDN; }
       // the cut (once the blade is through): the part above it moves as one rigid piece (a turn about the cut, then the
       // slide), so it can't twist against the stump. The vertebrae next to the cut are drawn on both sides, each clipped
       // at the plane, so the neck ends exactly at the cut on the stump and on the part that slides off
       const cutOn = C2 && C2.hit && t >= C2.hit;
       let nLo = 0, nHi = 0;
+      const jPrev = jP0;
       for (let i = 0; i < SEGS; i++) {
         const u = (i + 0.5) * segU, P = cutPose[i], r = P.r;
         const upper = cutOn && u > C2.u, near = cutOn && Math.abs(u - C2.u) < segU * 3;
         // the moved copy: turned about the cut, then slid
         if (cutOn && (upper || near)) { cp2.copy(P.p).sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); cq.copy(cutQ).multiply(P.q); }
-        if (!upper || near) { m4.compose(P.p, P.q, tmpO.scale.set(r, r * 1.1, r)); n.v.setMatrixAt(nLo++, m4); }
-        if (cutOn && (upper || near)) { m4.compose(cp2, cq, tmpO.scale.set(r, r * 1.1, r)); neckHi.setMatrixAt(nHi++, m4); }
+        const sy = OLDN ? r * 1.1 : PLH / 1.28 * Math.min(1.25, r);   // a rigid plate of its own length
+        if (!upper || near) { m4.compose(P.p, P.q, tmpO.scale.set(r, sy, r)); n.v.setMatrixAt(nLo++, m4); }
+        if (cutOn && (upper || near)) { m4.compose(cp2, cq, tmpO.scale.set(r, sy, r)); neckHi.setMatrixAt(nHi++, m4); }
         const wp = upper ? cp2 : P.p, wq = upper ? cq : P.q;
         if (id === 'root') dbgM[i].compose(wp, wq, tmpO.scale.set(r, r * 1.1, r));
         // the glowing band round each vertebra (none across the cut, where it would float over the face)
@@ -1092,7 +1130,20 @@ SuperModels.hydra = function (THREE, K, ctx) {
         // the spike on the back of each vertebra, tilted back along the neck
         tmpO.position.copy(wp); tmpO.quaternion.copy(wq); tmpO.translateZ(-r * 0.85); tmpO.rotateX(-1.25); tmpO.scale.setScalar(r * 0.7 * rk); tmpO.updateMatrix();
         n.sp.setMatrixAt(i, tmpO.matrix);
+        // the joint below this plate: from the end of the one under it to this one's start (none across the cut)
+        if (!OLDN) {
+          if (i === 0 || (cutOn && Math.abs(u - C2.u) < segU * 1.6)) n.j.setMatrixAt(i, m4.makeScale(0, 0, 0));
+          else {
+            const pp = jPrev.p, pq = jPrev.q, hy = (OLDN ? 0 : PLH / 1.28 * Math.min(1.25, jPrev.r)) * 0.64;
+            ja.set(0, hy, 0).applyQuaternion(pq).add(pp); jb.set(0, -sy * 0.62, 0).applyQuaternion(wq).add(wp);
+            const jl = ja.distanceTo(jb), rj = (r + jPrev.r) * 0.5;
+            jd.copy(ja).sub(jb); if (jl > 1e-4) jq.setFromUnitVectors(UP, jd.divideScalar(jl)); else jq.copy(wq);
+            m4.compose(jm.copy(ja).add(jb).multiplyScalar(0.5), jq, tmpO.scale.set(rj, Math.max(0.05, jl), rj)); n.j.setMatrixAt(i, m4);
+          }
+          jPrev.p.copy(wp); jPrev.q.copy(wq); jPrev.r = r;
+        }
       }
+      if (!OLDN) n.j.instanceMatrix.needsUpdate = true;
       n.v.count = id === 'root' ? nLo : SEGS; n.sp.count = n.ring.count = SEGS;
       if (id === 'root') {
         neckHi.count = nHi; neckHi.instanceMatrix.needsUpdate = true;
@@ -1122,7 +1173,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         }
         cutFaces[0].visible = cutFaces[1].visible = !!cutOn;
       }
-      if (id === 'root' && fin && fin.stumpGone) { n.v.count = n.sp.count = n.ring.count = 0; neckHi.count = 0; cutFaces[0].visible = cutFaces[1].visible = false; Hg.visible = false; }
+      if (id === 'root' && fin && fin.stumpGone) { n.v.count = n.sp.count = n.ring.count = n.j.count = 0; neckHi.count = 0; cutFaces[0].visible = cutFaces[1].visible = false; Hg.visible = false; }
       // the head goes with the cut-off part of its neck
       if (C2 && (C2.off.lengthSq() > 0 || C2.tilt)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
       n.v.instanceMatrix.needsUpdate = n.sp.instanceMatrix.needsUpdate = n.ring.instanceMatrix.needsUpdate = true;
@@ -1200,7 +1251,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const dm = new THREE.Matrix4(), dp = new V(), dq = new Q(), ds = new V();
   // (Root's neck: each vertebra where it is drawn, on the stump or on the part that slid off)
   const neckDbg = id => Array.from({ length: SEGS }, (_, i) => { if (id === 'root') dm.copy(dbgM[i]); else necks[id].v.getMatrixAt(i, dm); dm.decompose(dp, dq, ds); return [dp.x, dp.y, dp.z, dq.x, dq.y, dq.z, dq.w].map(x => +x.toFixed(4)); });
-  return { group, props, update, event, anchor, worldOf, attacker, glance: glanceAt, subj, reset, dispose, finisher, neckDbg, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
+  const neckShells = () => Object.fromEntries(Object.entries(lastNeck).map(([k, L]) => [k, { up: !!(st[k] && st[k].up), head: st[k] ? st[k].pos.toArray() : null, v: necks[k].v.count ? cutPose.map((_, i) => null) : [] }]));
+  return { group, props, update, event, anchor, worldOf, attacker, glance: glanceAt, subj, reset, dispose, finisher, neckDbg, neckShells, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
     // for tests: where each head is, where its mouth is and which way its snout points
     heads: Object.fromEntries(Object.keys(st).map(k => { const g = heads[k].g, m = mouthWorld(k, new V()), f = new V(0, 0, 1).applyQuaternion(g.quaternion); return [k, { up: st[k].up, act: st[k].act, pos: g.position.toArray().map(x => +x.toFixed(2)), mouth: m.toArray().map(x => +x.toFixed(2)), fwd: f.toArray().map(x => +x.toFixed(3)), orb: st[k].orb ? st[k].orb.pos.toArray().map(x => +x.toFixed(2)) : null }]; })) }) };
 };
