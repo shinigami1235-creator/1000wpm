@@ -15,6 +15,7 @@
 //   Account.setBirth(date)          'YYYY-MM-DD' typed before making an account; false when under 13
 //   Account.createProfile(date)     -> Promise<{ ok, why }>   for a signed-in player with no profile yet
 //   Account.signOut()               saves, clears this browser's copy and reloads
+//   Account.number()                '#000001' in sign-up order, or null for guests
 //   Account.owner()                 true for Gid's and Art's accounts (owner column in profiles, set by hand)
 //   Account.age(date)               whole years
 window.Account = (() => {
@@ -24,7 +25,7 @@ window.Account = (() => {
   // switch a provider on here once its app is set up under Authentication > Sign In / Providers
   const PROVIDERS = [];
   const TOKEN = 'sb-usbsqvozeamslyybdwie-auth-token';
-  const META = 'wpm-account';          // { id, rev, owner, name } for the account whose progress is in this browser
+  const META = 'wpm-account';          // { id, rev, owner, name, number } for the account whose progress is in this browser
   const BIRTH = 'wpm-account-birth';   // the birth date typed before signing in for the first time
   const BLOCK = 'wpm-age-block';       // set when someone under 13 tries to make an account on this device
   const MIN_AGE = 13;
@@ -136,7 +137,7 @@ window.Account = (() => {
     if (user.id === seenUser) return;   // the first-load and signed-in events both arrive, then token refreshes
     seenUser = user.id;
     set({ status: 'loading', email: user.email || '' });
-    const { data: prof, error } = await sb.from('profiles').select('id, name, birth_date, owner').eq('id', user.id).maybeSingle();
+    const { data: prof, error } = await sb.from('profiles').select('id, name, birth_date, owner, number').eq('id', user.id).maybeSingle();
     if (error) { console.error(error); set({ status: 'in', profile: null, needsProfile: false, error: 'Your account could not load. Reload the page to try again.' }); return; }
     if (!prof) {
       const birth = read(BIRTH, '');
@@ -160,7 +161,7 @@ window.Account = (() => {
     const user = session && session.user;
     if (!user) return { ok: false, why: 'Sign in first.' };
     const name = (window.WPM ? WPM.profile().name : 'Guest').slice(0, 20) || 'Guest';
-    const { data: prof, error } = await sb.from('profiles').insert({ id: user.id, name, birth_date: birth }).select('id, name, birth_date, owner').single();
+    const { data: prof, error } = await sb.from('profiles').insert({ id: user.id, name, birth_date: birth }).select('id, name, birth_date, owner, number').single();
     if (error) { console.error(error); return { ok: false, why: 'The account could not be made. Try again in a minute.' }; }
     drop(BIRTH);
     set({ status: 'in', profile: prof, needsProfile: false });
@@ -171,24 +172,25 @@ window.Account = (() => {
   // picks which copy wins when a player signs in
   async function load(uid, prof) {
     const meta = read(META, null);
+    if ((meta && meta.number) !== prof.number) setTimeout(() => dispatchEvent(new Event('wpm-ops')), 0);   // repaints the Operator ID
     const { data: row, error } = await sb.from('saves').select('data, rev').eq('user_id', uid).maybeSingle();
     if (error) { console.error(error); return; }
-    const owner = !!prof.owner, name = prof.name;
+    const owner = !!prof.owner, name = prof.name, number = prof.number || null;
     if (!row) {
       // a new account keeps the guest progress already here; another account's leftovers don't carry over
       if (meta && meta.id && meta.id !== uid) wipe();
-      write(META, { id: uid, rev: 0, owner, name });
+      write(META, { id: uid, rev: 0, owner, name, number });
       const { error: e2 } = await sb.from('saves').insert({ user_id: uid, data: snapshot(), rev: 1 });
       if (e2) { console.error(e2); return; }
-      write(META, { id: uid, rev: 1, owner, name });
+      write(META, { id: uid, rev: 1, owner, name, number });
       return ownerCheck(meta, owner);
     }
     if (meta && meta.id === uid && meta.rev >= row.rev) {
-      write(META, { ...meta, owner, name });
+      write(META, { ...meta, owner, name, number });
       if (ownerCheck(meta, owner)) return;
       return push();
     }
-    apply(row.data, { id: uid, rev: row.rev, owner, name });
+    apply(row.data, { id: uid, rev: row.rev, owner, name, number });
   }
 
   // owner switches (js/app/dev.js) are read once at page load, so a change of owner status reloads the page
@@ -269,6 +271,8 @@ window.Account = (() => {
   }
 
   const owner = () => !!(read(META, {}) || {}).owner;
+  // the Operator number from the account: sign-up order, '#000001'; null for guests
+  const number = () => { const n = (read(META, {}) || {}).number; return n ? '#' + String(n).padStart(6, '0') : null; };
 
   // a stored session or a sign-in coming back from the email link or Google: start Supabase now
   try {
@@ -279,7 +283,7 @@ window.Account = (() => {
     PROVIDERS, MIN_AGE,
     state: () => st,
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
-    sendLink, verifyCode, signInWith, setBirth, createProfile, signOut, owner, age, save: push,
+    sendLink, verifyCode, signInWith, setBirth, createProfile, signOut, owner, number, age, save: push,
     blocked: () => !!read(BLOCK, 0),
     birth: () => read(BIRTH, ''),
   };

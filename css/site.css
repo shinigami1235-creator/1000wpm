@@ -748,6 +748,7 @@ table.board { width: 100%; border-collapse: separate; border-spacing: 0 6px; fon
 .name-row { display: flex; align-items: center; gap: 8px; }
 .name-row h2 { font: 700 26px/1.1 var(--f-head); overflow-wrap: anywhere; }
 .name-row input { font: 700 22px/1.1 var(--f-head); width: 100%; }
+.name-row .name-save { flex: none; padding: 8px 14px; }
 .who-card .kv { margin-top: 12px; grid-template-columns: auto 1fr; }
 .who-card .kv dd { text-align: left; }
 .level { margin-top: 16px; display: grid; gap: 8px; }

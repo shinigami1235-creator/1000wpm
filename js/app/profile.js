@@ -126,8 +126,8 @@ Router.register('profile', (() => {
   function editName() {
     const row = el.querySelector('[data-name]');
     const old = WPM.profile().name;
-    row.innerHTML = `<label class="sr-only" for="name-in">Name</label><input class="field" id="name-in" maxlength="20" autocomplete="off" spellcheck="false">`;
-    const inp = row.querySelector('input');
+    row.innerHTML = `<label class="sr-only" for="name-in">Name</label><input class="field" id="name-in" maxlength="20" autocomplete="off" spellcheck="false"><button class="btn name-save" type="button">Save</button>`;
+    const inp = row.querySelector('input'), saveBtn = row.querySelector('.name-save');
     inp.value = old;
     inp.focus(); inp.select();
     let done = false;
@@ -140,6 +140,9 @@ Router.register('profile', (() => {
       if (keep && v && v !== old) WPM.setProfile({ name: v }); else paint();
     };
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') save(true); if (ev.key === 'Escape') save(false); });
+    // Enter and clicking away save too; the button keeps focus in the box until it's clicked
+    saveBtn.addEventListener('mousedown', ev => ev.preventDefault());
+    saveBtn.addEventListener('click', () => save(true));
     inp.addEventListener('blur', () => save(true));
   }
 

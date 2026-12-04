@@ -53,6 +53,7 @@ window.Ops = (() => {
   }
 
   function number() {
+    if (window.Account && Account.number()) return Account.number();   // signed in: sign-up order
     const s = load();
     if (s.number) return s.number;
     const a = new Uint32Array(1);
