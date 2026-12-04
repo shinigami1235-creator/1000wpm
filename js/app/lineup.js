@@ -50,6 +50,18 @@ window.Lineup = (() => {
   // Data Saver on: no extra models for a moment of show
   const saver = () => !!(navigator.connection && navigator.connection.saveData);
   const allowed = () => !reduce() && !low() && !saver() && !!window.WebGLRenderingContext;
+  // the resolution it starts at (Gid, 4 Dec 2026: the squad line-up ran at 52 to 56 fps on Intel UHD Graphics).
+  // Medium pins 0.8 of full; on Auto it takes the scale the World Boss arena settled on for this computer
+  // (AdaptiveQuality's 'wpm-wb.q': level, scale, detail), so a machine the arena had to turn down starts lower here too.
+  const MAX_DPR = 1.25, MIN_DPR = 0.6;
+  function startDpr() {
+    let k = 1;
+    try {
+      const g = window.TypeOpts && TypeOpts.gfx && TypeOpts.gfx();
+      if (g) k = g.scale; else { const q = (localStorage.getItem('wpm-wb.q') || '').split(','); if (+q[1]) k = +q[1]; }
+    } catch (e) {}
+    return Math.max(MIN_DPR, Math.min(MAX_DPR, devicePixelRatio) * Math.min(1, k));
+  }
 
   // ---------- loading ----------
   const got = new Set(), going = new Map();
@@ -82,6 +94,15 @@ window.Lineup = (() => {
       root.innerHTML = `<div class="lu-box"></div>${html}<span class="lu-skip">Any key to skip</span>`;
       host.append(root);
       let over = false, st = null, frame = null, t0 = 0;
+      // the governor: every 8 frames over 18 ms on average, the resolution drops a fifth, down to MIN_DPR
+      let dpr = startDpr(), n = 0, sum = 0;
+      const govern = dt => {
+        if (!dt || dpr <= MIN_DPR) return;
+        n++; sum += dt;
+        if (n < 8) return;
+        if (sum / n > 0.018) { dpr = Math.max(MIN_DPR, dpr * 0.8); st.dpr(dpr); }
+        n = 0; sum = 0;
+      };
       const timers = [];
       const cut = () => {
         if (over) return;
@@ -100,12 +121,14 @@ window.Lineup = (() => {
       let shown = false;
       timers.push(setTimeout(() => { if (!shown) { test.late = (test.late || 0) + 1; cut(); } }, test.cap || 1200));
       OpStage.mount(root.firstElementChild, {
-        ops, lite: true, fov: 30, yaw: 0, wait: true,
+        ops, lite: true, fov: 30, yaw: 0, wait: true, maxDpr: dpr,
         onFrame: (dt, s) => {
           if (!frame || over) return;
           if (!shown) { frame(0, 0, s); return; }   // the unseen first frame, posed as the line-up opens
           const u = test.u != null ? test.u : (performance.now() - t0) / 1000;
           frame(u, dt, s);
+          govern(dt);
+          test.dpr = dpr;
           if (test.rec) test.rec.push([performance.now(), s.renderer.info.render.calls, s.renderer.info.render.triangles]);
           if (u >= len) cut();
         },
