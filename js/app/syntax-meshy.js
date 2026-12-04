@@ -278,7 +278,7 @@ window.SyntaxMeshy = (() => {
       }
       const palm = { containsPoint: v => { const xi = Math.floor((v.x - box.min.x) / sz.x * N), yi = Math.floor((v.y - box.min.y) / sz.y * N), zi = Math.floor((v.z - box.min.z) / sz.z * N);
         return xi >= 0 && yi >= 0 && zi >= 0 && xi < N && yi < N && zi < N && cell[(xi * N + yi) * N + zi] === 1; } };
-      palmBox[side] = { box, filled: cell.reduce((a, b) => a + b, 0) };
+      palmBox[side] = { box, filled: cell.reduce((a, b) => a + b, 0), palm };
       const sample = f => { const pts = [];
         for (const m of pieces[f.name] || []) { const a = m.geometry.attributes.position, n = Math.max(1, Math.floor(a.count / 60));
           for (let i = 0; i < a.count; i += n) pts.push(new V().fromBufferAttribute(a, i).applyMatrix4(m.matrix)); }
@@ -421,6 +421,15 @@ window.SyntaxMeshy = (() => {
             const over = top(x, bA, tA) - limit, k = Math.min(1, Math.max(0, ((rec[x.r] ? rec[x.r][0] : 0) - 0.6) / 0.7));
             // and never far enough to pull away from its knuckle
             if (over > 0) x.b.g.position.copy(x.b.home).addScaledVector(hl, -Math.min(over, 0.009 * s) * k);
+            // a tip pushed through the side of the palm by that comes back out in front, under the thumb
+            const pg = palmBox[side] && palmBox[side].palm;
+            if (pg && x.t) {
+              const inPalm = tAng => { qb.setFromAxisAngle(x.b.g.userData.axis, bA); qt.setFromAxisAngle(x.t.g.userData.axis, tAng);
+                let n2 = 0; for (const p of x.t.samples) if (pg.containsPoint(v.copy(p).applyQuaternion(qt).add(x.t.g.position).applyQuaternion(qb).add(x.b.g.position))) n2++; return n2; };
+              let tA2 = x.t.applied || 0, m = 0;
+              while (inPalm(tA2) > x.t.samples.length * 0.06 && m++ < 40) tA2 -= 0.035;
+              if (m) { x.t.applied = tA2; x.t.g.quaternion.setFromAxisAngle(x.t.g.userData.axis, tA2); }
+            }
           }
         }
         // The thumb in a closing hand: its hinge can't turn it across the palm, so it is aimed instead. By how far the
