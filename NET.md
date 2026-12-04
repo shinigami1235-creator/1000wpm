@@ -430,4 +430,6 @@ Sign-in and cloud saves run on Supabase (project `stormtyper`, Singapore), all o
 - Sign-in is a 6-digit code emailed from noreply@stormtyper.com through Resend (free: 3,000 emails a month, 100 a day), set as custom SMTP in Supabase. The email also has a link that works in the browser that asked. The email templates are in `server/supabase/emails/`. Supabase allows 30 auth emails an hour until the limit is raised under Authentication > Rate Limits.
 - Google and Discord appear once their apps are set up in Supabase and listed in `PROVIDERS`.
 - Saves only write over the `rev` this browser last saw, so a newer save from another device wins.
+- A new account in a browser with guest progress (a finished run or a bought item) asks whether to keep it, since on a shared computer it can be someone else's. Start fresh clears it from the browser.
+- Delete account (Profile > Account) calls `delete_my_account()` (`server/supabase/003_delete_account.sql`), which removes the login, profile and save, then clears the browser.
 - Gid's and Art's owner access is `owner = true` on their profiles: `update profiles set owner = true where id = '<user id>';` in the SQL editor.

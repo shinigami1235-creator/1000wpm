@@ -4,17 +4,22 @@
 // loads only for players who are signed in or signing in.
 //
 // Progress: every localStorage key that starts with 'wpm-' is copied into the player's row in the saves table,
-// except the ones in LOCAL. A sign-in on a new device loads the account's copy; a new account takes the guest
-// progress already in the browser. Signing out clears the account's progress from this browser.
+// except the ones in LOCAL. A sign-in on a new device loads the account's copy. A new account in a browser that
+// holds real guest progress asks first (state.askKeep, answered with keepGuest), since on a shared computer that
+// progress can be someone else's. Signing out clears the account's progress from this browser.
 //
-//   Account.state()                 { status: 'off' | 'loading' | 'in', email, profile, needsProfile }
+//   Account.state()                 { status: 'off' | 'loading' | 'in', email, profile, needsProfile, askKeep }
+//                                   askKeep: { level, coins } while a new account waits to hear whether to take
+//                                   the guest progress in this browser
 //   Account.on(fn) -> off           fn(state) after every change
 //   Account.sendLink(email, create) -> Promise<{ ok, why }>   emails a 6-digit code and a link; create false for existing accounts only
 //   Account.verifyCode(email, code) -> Promise<{ ok, why }>   signs in with the code
 //   Account.signInWith(provider)    'google' | 'discord', leaves the page; Account.PROVIDERS lists the ones set up
 //   Account.setBirth(date)          'YYYY-MM-DD' typed before making an account; false when under 13
 //   Account.createProfile(date)     -> Promise<{ ok, why }>   for a signed-in player with no profile yet
+//   Account.keepGuest(keep)         answers askKeep: true puts the guest progress on the account, false starts fresh
 //   Account.signOut()               saves, clears this browser's copy and reloads
+//   Account.deleteAccount()         -> Promise<{ ok, why }>   deletes the login, profile and save, then clears this browser
 //   Account.number()                '#000001' in sign-up order, or null for guests
 //   Account.owner()                 true for Gid's and Art's accounts (owner column in profiles, set by hand)
 //   Account.age(date)               whole years
@@ -41,7 +46,8 @@ window.Account = (() => {
   const synced = k => typeof k === 'string' && k.startsWith('wpm-') && !LOCAL.has(k);
 
   let sb = null, booting = null, frozen = false, pushT = 0, pushing = null;
-  let st = { status: 'off', email: '', profile: null, needsProfile: false };
+  let st = { status: 'off', email: '', profile: null, needsProfile: false, askKeep: null };
+  let pendingKeep = null;   // { uid, owner, name, number, meta } while askKeep is out
   const subs = new Set();
   const set = patch => { st = { ...st, ...patch }; subs.forEach(fn => { try { fn(st); } catch (e) { console.error(e); } }); };
 
@@ -177,13 +183,16 @@ window.Account = (() => {
     if (error) { console.error(error); return; }
     const owner = !!prof.owner, name = prof.name, number = prof.number || null;
     if (!row) {
-      // a new account keeps the guest progress already here; another account's leftovers don't carry over
+      // another account's leftovers never carry over; real guest progress waits for the player's answer
       if (meta && meta.id && meta.id !== uid) wipe();
-      write(META, { id: uid, rev: 0, owner, name, number });
-      const { error: e2 } = await sb.from('saves').insert({ user_id: uid, data: snapshot(), rev: 1 });
-      if (e2) { console.error(e2); return; }
-      write(META, { id: uid, rev: 1, owner, name, number });
-      return ownerCheck(meta, owner);
+      const guest = guestProgress();
+      if (guest) {
+        pendingKeep = { uid, owner, name, number, meta };
+        set({ askKeep: guest });
+        if (!window.AccountUI && !/^#\/profile/.test(location.hash)) location.hash = '#/profile';   // the page that asks
+        return;
+      }
+      return firstSave(uid, owner, name, number, meta);
     }
     if (meta && meta.id === uid && meta.rev >= row.rev) {
       write(META, { ...meta, owner, name, number });
@@ -191,6 +200,38 @@ window.Account = (() => {
       return push();
     }
     apply(row.data, { id: uid, rev: row.rev, owner, name, number });
+  }
+
+  // the guest progress in this browser worth asking about: a finished run or an item beyond the starting four
+  function guestProgress() {
+    const p = read('wpm-player-v1', null);
+    if (!p) return null;
+    const runs = Array.isArray(p.sessions) ? p.sessions.length : 0;
+    const items = Array.isArray(p.owned) ? p.owned.length : 0;
+    if (!runs && items <= 4) return null;
+    // the live numbers when the game is running, since sign-in rewards may not be saved yet
+    const live = window.WPM && WPM.levelInfo && WPM.coins;
+    return { level: live ? WPM.levelInfo().level : 1, coins: live ? WPM.coins() : p.coins || 0, runs };
+  }
+
+  async function firstSave(uid, owner, name, number, meta) {
+    write(META, { id: uid, rev: 0, owner, name, number });
+    const { error: e2 } = await sb.from('saves').insert({ user_id: uid, data: snapshot(), rev: 1 });
+    if (e2) { console.error(e2); return; }
+    write(META, { id: uid, rev: 1, owner, name, number });
+    return ownerCheck(meta, owner);
+  }
+
+  // the answer to askKeep; starting fresh clears the guest progress here and reloads into an empty account
+  async function keepGuest(keep) {
+    const k = pendingKeep;
+    if (!k || !sb) return;
+    pendingKeep = null;
+    set({ askKeep: null });
+    if (keep) return firstSave(k.uid, k.owner, k.name, k.number, k.meta);
+    const { error } = await sb.from('saves').insert({ user_id: k.uid, data: {}, rev: 1 });
+    if (error) console.error(error);
+    apply({}, { id: k.uid, rev: 1, owner: k.owner, name: k.name, number: k.number });
   }
 
   // owner switches (js/app/dev.js) are read once at page load, so a change of owner status reloads the page
@@ -270,6 +311,19 @@ window.Account = (() => {
     else set({ status: 'off', email: '', profile: null, needsProfile: false });
   }
 
+  // the account goes for good: the database function removes the login, and the profile and save go with it
+  async function deleteAccount() {
+    if (!sb || st.status !== 'in') return { ok: false, why: 'Sign in first.' };
+    clearTimeout(pushT);
+    frozen = true;   // no save goes out for an account that's being deleted
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) { console.error(error); frozen = false; return { ok: false, why: 'The account could not be deleted. Try again in a minute.' }; }
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    drop(BIRTH);
+    apply({}, null);
+    return { ok: true };
+  }
+
   const owner = () => !!(read(META, {}) || {}).owner;
   // the Operator number from the account: sign-up order, '#000001'; null for guests
   const number = () => { const n = (read(META, {}) || {}).number; return n ? '#' + String(n).padStart(6, '0') : null; };
@@ -283,7 +337,7 @@ window.Account = (() => {
     PROVIDERS, MIN_AGE,
     state: () => st,
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
-    sendLink, verifyCode, signInWith, setBirth, createProfile, signOut, owner, number, age, save: push,
+    sendLink, verifyCode, signInWith, setBirth, createProfile, keepGuest, signOut, deleteAccount, owner, number, age, save: push,
     blocked: () => !!read(BLOCK, 0),
     birth: () => read(BIRTH, ''),
   };
