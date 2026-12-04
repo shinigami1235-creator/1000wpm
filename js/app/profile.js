@@ -64,10 +64,10 @@ Router.register('profile', (() => {
         </div>
 
         <div class="col">
+          ${window.AccountUI ? '<section class="panel acct" data-acct aria-labelledby="acct-h"></section>' : ''}
           ${window.ProgressUI ? '<div class="prof-side" data-prog-side></div>' : ''}
           ${window.PlayStyle ? `<section class="panel" aria-labelledby="ps-h"><div class="ph" id="ps-h">// TYPING STYLES</div>${PlayStyle.shelf()}</section>` : ''}
           ${window.MultiUI ? '<section class="panel" data-multi-prof aria-label="Duels and party"></section>' : ''}
-          ${window.AccountUI ? '<section class="panel acct" data-acct aria-labelledby="acct-h"></section>' : ''}
           <section class="panel">
             <div class="ph">// PROGRESS</div>
             <button class="btn danger" type="button" data-reset>Reset progress</button>
