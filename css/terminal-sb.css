@@ -3,21 +3,46 @@
    and dresses the arena's own parts (words, code lines, banners, the result card) as console boxes.
    Sizes follow the arena's height (cqh), since the arena is captured at 1920x1080 for the stream. */
 .sb-arena.sbt {
-  --side: 0px;
+  --side: 0px; --nav: 0px;
   display: grid; gap: 1cqh; padding: 1.6cqh;
-  grid-template-columns: minmax(0, 1fr) var(--side);
+  grid-template-columns: var(--nav) minmax(0, 1fr) var(--side);
   grid-template-rows: minmax(0, 1fr) auto auto;
-  grid-template-areas: "top side" "type type" "tiers tiers";
+  grid-template-areas: "nav top side" "nav type type" "nav tiers tiers";
   background: var(--tbg); color: var(--tw); font: 400 clamp(11px, 1.5cqh, 18px)/1.35 var(--f-mono);
 }
 /* the camera slot and chat float top right over the arena: the upper panels stop short of them */
 .sb-stage:not(.nocam.nochat) .sb-arena.sbt { --side: calc(var(--cam-w) + var(--edge) - 1cqh); }
+/* with no camera and chat column (an Outbreak, or the stream view with both off) the console is laid out as the World
+   Boss's (Gid, 4 Dec 2026: the Outbreak console "looks kinda empty", "use the same layout that you use in the world
+   boss"): a left column with the network, the operators, the traffic and your system, and nothing left empty on the right */
+.sb-arena.sbt .sbt-nav { grid-area: nav; display: none; }
+.sb-stage.ob-stage:not(.x) .sb-arena.sbt, .sb-stage.nocam.nochat .sb-arena.sbt { --side: 0px; --nav: clamp(200px, 26cqh, 300px); }
+.sb-stage.ob-stage .sb-arena.sbt .sbt-nav, .sb-stage.nocam.nochat .sb-arena.sbt .sbt-nav { display: grid; grid-template-rows: auto minmax(0, auto) minmax(40px, 1fr) auto 4.8cqh; gap: 1cqh; min-height: 0; }
+.sbt .sbt-nav .wbt-net { display: flex; flex-direction: column; }
+.sbt .sbt-nav .wbt-tree ul { font-size: clamp(10px, 1.3cqh, 14px); }
+.sbt .sbt-nav .wbt-sys dl > div { grid-template-columns: 5em 4.4em 1fr; }
+/* the Outbreak's operators list as the panel's body */
+.sbt .sbt-ops .ob-team { position: static; inset: auto; width: auto; padding: 0; background: none; border: 0; pointer-events: auto; font: inherit; color: var(--tw); }
+.sbt .sbt-ops .ob-team-h { margin-bottom: .5cqh; }
+.sbt .sbt-ops .ob-team-h b { font: inherit; color: var(--tw); }
+.sbt .sbt-ops .ob-team-h :is(span, small) { font: inherit; font-size: .85em; color: var(--td); }
+.sbt .sbt-ops .ob-team ol { display: grid; gap: .3cqh; }
+.sbt .sbt-ops .ob-team li { display: flex; justify-content: space-between; gap: 8px; grid-template-areas: none; padding: .2cqh .4cqh; border: 0; font-family: var(--f-mono); }
+.sbt .sbt-ops .ob-team li :is(span, b) { position: relative; z-index: 1; }
+.sbt .sbt-ops .ob-team li span { color: var(--tw); }
+.sbt .sbt-ops .ob-team li.you span, .sbt .sbt-ops .ob-team li.you b { color: var(--tg); }
+.sbt .sbt-ops .ob-team li b { font-weight: 400; color: var(--tw); font-variant-numeric: tabular-nums; }
+.sbt .sbt-ops .ob-team li i { background: color-mix(in srgb, var(--tg) 14%, transparent) !important; }
+.sbt .sbt-ops .ob-team-more { color: var(--td); }
 .sbt .sbt-top { grid-area: top; min-height: 0; display: grid; gap: 1cqh;
   grid-template-columns: minmax(0, 30%) minmax(0, 1fr) minmax(0, 32%);
   grid-template-rows: minmax(22cqh, auto) minmax(0, 1fr) 4.6cqh;
   grid-template-areas: "art id int" "log log ops" "alert alert alert"; }
 /* the Compiler's code gets the wide panel and the log the narrow one */
 .sbt[data-boss="compiler"] .sbt-top { grid-template-columns: minmax(0, 30%) minmax(0, 1fr) minmax(0, 32%); grid-template-areas: "art id int" "ops ops log" "alert alert alert"; }
+/* with the left column: the World Boss's panels, the portrait down the whole left side of the top */
+.sb-stage.ob-stage:not(.x) .sbt .sbt-top, .sb-stage.nocam.nochat .sbt .sbt-top { grid-template-columns: minmax(0, 27%) minmax(0, 1fr) minmax(0, 30%); grid-template-rows: auto minmax(0, 1fr) 4.6cqh; grid-template-areas: "art id int" "art log ops" "alert alert alert"; }
+.sb-stage.ob-stage:not(.x) .sbt[data-boss="compiler"] .sbt-top, .sb-stage.nocam.nochat .sbt[data-boss="compiler"] .sbt-top { grid-template-areas: "art id int" "art ops log" "alert alert alert"; grid-template-columns: minmax(0, 24%) minmax(0, 1fr) minmax(0, 27%); }
 .sbt .wbt-p h3, .sbt .wbt-typehead { font-size: clamp(10px, 1.25cqh, 15px); }
 .sbt .wbt-name { font-size: clamp(22px, 4.4cqh, 52px); }
 .sbt .wbt-row { font-size: clamp(11px, 1.4cqh, 16px); }
@@ -188,3 +213,9 @@ body.term-on .sb-stage .sb-hype { background: color-mix(in srgb, var(--tbg) 90%,
 .sbt .sb-clash-t { background: var(--tg-3); }
 .sbt .sb-clash-t > i { background: var(--td); }
 .sbt .sb-clash.winning .sb-clash-a { text-shadow: none; }
+/* with no stream column, the top panels run to the right edge too */
+.sb-stage.ob-stage:not(.x) .sb-arena.sbt, .sb-stage.nocam.nochat .sb-arena.sbt { grid-template-areas: "nav top top" "nav type type" "nav tiers tiers"; }
+/* an Outbreak's Leave fight sits at the foot of the left column, in place of the CTRL sign-off, clear of the combo tiers */
+.sb-stage.ob-stage:has(.sb-arena.sbt) .ob-leave { right: auto; left: 1.6cqh; bottom: 1.6cqh; width: clamp(200px, 26cqh, 300px); padding: 1cqh 1.4cqh; background: var(--tp, #050b08); border: 1px solid var(--tg-3, #1f3a2a); color: var(--tg, #39ff88); font: 400 clamp(11px, 1.4cqh, 15px)/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; text-align: left; }
+.sb-stage.ob-stage:has(.sb-arena.sbt) .ob-leave:hover { color: var(--tw, #fff); border-color: var(--tg, #39ff88); }
+.sb-stage.ob-stage .sb-arena.sbt .sbt-nav .wbt-brand { visibility: hidden; }

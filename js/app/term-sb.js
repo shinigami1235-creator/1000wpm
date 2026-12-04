@@ -74,6 +74,19 @@ window.TermSB = (() => {
       <section class="wbt-p wbt-ops sbt-tg"><h3 data-t="tgh">// TARGETS</h3><div class="sbt-tgs" data-t="tg"></div></section>
       <div class="wbt-alert" data-t="alert" data-s="calm"></div>`;
     root.prepend(top);
+    // the left column, as on the World Boss console (Gid, 4 Dec 2026: the Outbreak console "looks kinda empty",
+    // "use the same layout that you use in the world boss"): the network tree, the operators, the traffic and your
+    // system. Shown when the arena has no camera and chat column on its right (an Outbreak, or the stream view with
+    // both off); terminal-sb.css lays it out.
+    const nav = document.createElement('aside');
+    nav.className = 'wbt-side sbt-nav';
+    nav.innerHTML = `
+      <section class="wbt-p wbt-tree"><h3>// CTRL NETWORK</h3><ul data-t="tree"></ul></section>
+      <section class="wbt-p wbt-squad sbt-ops"><h3 data-t="opsh">// OPERATORS</h3><div data-t="ops"></div></section>
+      <section class="wbt-p wbt-net"><h3>// NETWORK TRAFFIC <span>dmg/s</span></h3><canvas data-t="net" aria-hidden="true"></canvas><div class="wbt-sub"></div></section>
+      <section class="wbt-p wbt-sys"><h3>// SYSTEM</h3><dl data-t="sys"></dl></section>
+      <div class="wbt-brand"><b>CTRL</b><span>Control the chaos.</span><span>Terminal mode</span></div>`;
+    root.prepend(nav);
     const tiers = document.createElement('div');
     tiers.className = 'wbt-tiers';
     tiers.setAttribute('aria-label', 'Combo tiers');
@@ -84,10 +97,39 @@ window.TermSB = (() => {
     head.innerHTML = '<span>// TYPING INPUT</span><span class="wbt-popslot" data-t="call"></span><span class="wbt-payload" data-t="dps"></span>';
     if (typeBox) typeBox.prepend(head);
 
-    const $ = k => top.querySelector(`[data-t="${k}"]`) || head.querySelector(`[data-t="${k}"]`);
-    const n = {}; for (const k of ['art', 'exec', 'no', 'name', 'meta', 'flags', 'hpp', 'hpbar', 'hpn', 'artp', 'artbar', 'artbarbox', 'artn', 'log', 'tg', 'tgh', 'alert', 'call', 'dps']) n[k] = $(k);
+    const $ = k => top.querySelector(`[data-t="${k}"]`) || head.querySelector(`[data-t="${k}"]`) || nav.querySelector(`[data-t="${k}"]`);
+    const n = {}; for (const k of ['art', 'exec', 'no', 'name', 'meta', 'flags', 'hpp', 'hpbar', 'hpn', 'artp', 'artbar', 'artbarbox', 'artn', 'log', 'tg', 'tgh', 'alert', 'call', 'dps', 'tree', 'ops', 'opsh', 'net', 'sys']) n[k] = $(k);
     const art = K().art(n.art, window.TermArt && TermArt[boss]), A = art.state;
     const log = K().log(n.log), line = log.line;
+    const net = K().net(n.net, 'you');
+    // the Outbreak's own operators list (outbreaks.js puts it over the arena) reads as this panel's body
+    const stageEl = () => root.closest('.sb-stage') || root.parentNode;
+    let opsBox = null;
+    function adoptOps() {
+      if (opsBox || gone) return;
+      const x = stageEl() && stageEl().querySelector('.ob-team');
+      if (!x) return;
+      opsBox = x; moved.push([x, x.parentNode, x.nextSibling]); n.ops.append(x);
+    }
+    let treeKey = '', sysKey = '', opsKey = '';
+    function paintNav() {
+      if (!s || !nav.offsetParent) return;
+      adoptOps();
+      const ob = !!(stageEl() && stageEl().classList.contains('ob-stage'));
+      const ph = Math.max(1, s.phase || 1), dead = s.status === 'won';
+      const files = [1, 2, 3].map(i => { const cls = dead || i < ph ? 'done' : i === ph ? 'on' : ''; return `<li class="f ${cls}">${i === 3 ? '└' : '├'}─ ${i}_phase.log${cls === 'done' ? ' <i>ok</i>' : ''}</li>`; }).join('');
+      const tree = `<li class="d">▸ .ops/  .payloads/  .logs/</li><li class="d open">▾ ${ob ? 'outbreaks' : 'superboss'}/</li><li class="d open sub ${dead ? '' : 'on'}">▾ ${esc(snake(B.name))}/</li>${files}<li class="d">▸ operators/</li>`;
+      if (tree !== treeKey) { treeKey = tree; n.tree.innerHTML = tree; }
+      if (!opsBox) {
+        const ah = s.art.max ? s.art.hp / s.art.max : 1, who = opts.who || 'Art';
+        const html = `<ol><li class="you"><b>${esc(who.toLowerCase())}</b><span class="wbt-hpt">${tbar(ah, 8)}</span><em>${s.art.hp}/${s.art.max}</em></li></ol>`;
+        if (html !== opsKey) { opsKey = html; n.ops.innerHTML = html; }
+      }
+      const ah = s.art.max ? s.art.hp / s.art.max : 1, wpm = s.art.wpm || 0, acc = Math.round((s.art.acc ?? 1) * 100), combo = s.art.combo || 0;
+      const rows = [['WPM', `${wpm}`, Math.min(1, wpm / 200)], ['ACC', `${acc}%`, acc / 100], ['INTEG', `${s.art.hp}`, ah], ['COMBO', `${combo}`, Math.min(1, combo / 200)]];
+      const sys = rows.map(([k, v, f]) => `<div class="${k === 'INTEG' && ah < 0.35 ? 'low' : ''}"><dt>${k}</dt><dd>${esc(v)}</dd><dd class="wbt-cells">${tbar(f, 10)}</dd></div>`).join('');
+      if (sys !== sysKey) { sysKey = sys; n.sys.innerHTML = sys; }
+    }
 
     // the arena's own parts that read better inside a panel: moved in now, put back on dispose
     const moved = [];
@@ -110,8 +152,9 @@ window.TermSB = (() => {
     function event(nm, d = {}) {
       const t = performance.now();
       switch (nm) {
+        case 'teamHit': net.add(d.amount || 0, false); return;
         case 'hit': {
-          dps.push({ t, a: d.amount || 0 });
+          dps.push({ t, a: d.amount || 0 }); net.add(d.amount || 0, true);
           if (d.src === 'spell') return;   // a spell's hits are on its own [EXEC] line
           if (d.src && d.src !== 'word' && d.src !== 'stack' && d.src !== 'head' && d.src !== 'dodge') { line('DMG', `${{ sever: 'Head cut', weak: 'Weak point', packet: 'Packet back', fix: 'Bug fixed', counter: 'Counter', clash: 'Clash' }[d.src] || d.src}: -${fmt(d.amount)}${d.crit ? ' crit' : ''}`, 'you'); art.kick(d.src === 'sever' || d.src === 'clash' || d.src === 'counter' ? 3 : 2, `-${fmt(d.amount)}`); return; }
           burst ||= { n: 0, dmg: 0, crit: 0, at: t };
@@ -466,6 +509,7 @@ window.TermSB = (() => {
       if (n.dps._h !== dh) { n.dps._h = dh; n.dps.innerHTML = dh; }
       if (s && s.status === 'fight' && boss !== 'compiler') paintTargets();
       paintAlert();
+      paintNav(); net.paint();
       log.trim();
       if (!paused) art.paint(t);
       // the arena's timer bars run on its own frame hook
@@ -504,7 +548,7 @@ window.TermSB = (() => {
         clearInterval(timer); clearInterval(deadT); clearTimeout(execT); clearTimeout(callT);
         removeEventListener('resize', art.fit);
         for (const [x, parent, next] of moved.reverse()) if (parent.isConnected) parent.insertBefore(x, next && next.parentNode === parent ? next : null);
-        top.remove(); tiers.remove(); head.remove();
+        top.remove(); nav.remove(); tiers.remove(); head.remove();
         root.classList.remove('wbt', 'sbt'); delete root.dataset.boss; delete root.dataset.sph;
         document.body.classList.remove('term-on');
       },
