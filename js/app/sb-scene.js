@@ -1282,7 +1282,7 @@ window.SuperScene = (() => {
       c.others = ms.filter(x => x !== m).map(x => x.f.group).filter(Boolean);
       // what was in flight when the fight froze (the helpers' moves, sights and strands, shots) is put away
       // and the arena's bots, items and auras leave the stage (the cutscene shows its two bots itself) until it ends
-      c.quiet = () => { try { if (bots && bots.raid) bots.raid.clear(); if (fx && fx.clear) fx.clear(); if (K.fx && K.fx.clear) K.fx.clear(); if (bots && bots.offStage) bots.offStage(true); } catch (e) {} };
+      c.quiet = () => { try { if (bots && bots.raid) bots.raid.clear(); if (fx && fx.clear) fx.clear(); if (K.fx && K.fx.clear) K.fx.clear(); laters.length = 0; if (bots && bots.offStage) bots.offStage(true); } catch (e) {} };
       const end0 = c.end;
       c.end = () => { if (bots && bots.offStage) bots.offStage(false); end0(); };
       return c;
