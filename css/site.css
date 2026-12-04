@@ -1250,21 +1250,50 @@ body:has(.page-boss) #rain { opacity: 0; }
 .page-boss .wb-squad { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; padding: 12px 0 0; }
 .page-boss .wb-squad:empty { display: none; }
 .page-boss .wb-sqh { align-self: center; font: 400 var(--t-xs)/1 var(--f-label); letter-spacing: .12em; color: var(--ink-3); writing-mode: vertical-rl; transform: rotate(180deg); }
-.page-boss .wb-op { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line-2); background: var(--bg-2); min-width: 0; }
-.page-boss .wb-op.you { border-color: var(--line); }
-.page-boss .wb-opn { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.page-boss .wb-opn b { font: 600 var(--t-s)/1.1 var(--f-head); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-boss .wb-opn span { font: 400 var(--t-xs)/1 var(--f-label); color: var(--ink-3); white-space: nowrap; }
-.page-boss .wb-ophp { display: block; height: 6px; background: rgba(var(--accent-rgb),.08); }
-.page-boss .wb-ophp i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
-.page-boss .wb-op.low .wb-ophp i { background: var(--amber); }
-.page-boss .wb-ops { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 400 var(--t-xs)/1.2 var(--f-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.page-boss .wb-ops kbd { font: 500 var(--t-xs)/1 var(--f-mono); color: var(--cyan); padding: 2px 5px; border: 1px solid rgba(62,230,255,.35); }
-.page-boss .wb-op.locked { border-color: var(--red); box-shadow: 0 0 10px rgba(255,77,94,.35) inset; }
-.page-boss .wb-op.locked .wb-ops span { color: var(--red); }
-.page-boss .wb-op.down { opacity: .7; border-style: dashed; }
-.page-boss .wb-op.down .wb-ops span { color: var(--red); }
-@media (prefers-reduced-motion: reduce) { .page-boss .wb-ophp i { transition: none; } }
+/* the squad cards (js/app/boss.js paintSquad; Art, 4 Dec 2026: more like a game's party frames) */
+.page-boss .wb-op { --dc: var(--ink-3); position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; min-width: 0;
+  padding: 7px 10px 7px 7px; background: linear-gradient(100deg, color-mix(in srgb, var(--dc) 14%, var(--bg-2)) 0%, var(--bg-2) 42%);
+  border: 1px solid color-mix(in srgb, var(--dc) 32%, transparent); border-left: 3px solid var(--dc);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.page-boss .wb-op.you { background: linear-gradient(100deg, color-mix(in srgb, var(--dc) 22%, var(--bg-2)) 0%, var(--bg-2) 55%); border-color: color-mix(in srgb, var(--accent) 55%, transparent); border-left-color: var(--dc); }
+.page-boss .wb-oppic { position: relative; width: 46px; height: 46px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--dc) 35%, transparent), transparent 70%), var(--bg-0);
+  border: 1px solid color-mix(in srgb, var(--dc) 60%, transparent); clip-path: polygon(0 0, 100% 0, 100% 78%, 78% 100%, 0 100%); }
+.page-boss .wb-oppic img { width: 40px; height: 44px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.page-boss .wb-optag { position: absolute; left: 0; bottom: 0; padding: 1px 4px; font: 700 9px/1.2 var(--f-label); letter-spacing: .1em; text-transform: uppercase; color: var(--bg-0); background: var(--accent); }
+.page-boss .wb-opbody { display: grid; gap: 5px; min-width: 0; }
+.page-boss .wb-opn { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.page-boss .wb-opn b { font: 700 var(--t-s)/1.1 var(--f-head); letter-spacing: .02em; color: var(--ink-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-boss .wb-opdiv { display: inline-flex; align-items: center; gap: 4px; flex: none; font: 600 10.5px/1 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--dc); }
+.page-boss .wb-opdiv .op-patch .op-hex { fill: color-mix(in srgb, var(--dc) 15%, transparent); stroke: var(--dc); stroke-width: 1.5; }
+.page-boss .wb-opdiv .op-patch g { fill: none; stroke: var(--dc); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the health bar: ten segments, the fill, and the lost part draining behind it */
+.page-boss .wb-ophp { position: relative; display: block; height: 9px; background: rgba(0,0,0,.55); border: 1px solid rgba(var(--ink-rgb),.12); overflow: hidden; transform: skewX(-14deg); }
+.page-boss .wb-ophp::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), rgba(0,0,0,.7) calc(10% - 1.5px) 10%); }
+.page-boss .wb-ophp i { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+.page-boss .wb-ophp .g { background: #fff2c4; opacity: .85; transition: width .55s .45s cubic-bezier(.4, 0, .2, 1); }
+.page-boss .wb-ophp .f { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff) 0%, var(--accent) 45%, color-mix(in srgb, var(--accent) 70%, #000) 100%);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb),.55); transition: width .18s ease-out; }
+.page-boss .wb-op.low .wb-ophp .f { background: linear-gradient(180deg, #ffd08a 0%, var(--amber, #ffb000) 45%, #b36b00 100%); box-shadow: 0 0 8px rgba(255,176,0,.5); animation: wbLow 1s ease-in-out infinite; }
+@keyframes wbLow { 50% { filter: brightness(1.35); } }
+.page-boss .wb-ops { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 11.5px/1.2 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.page-boss .wb-ops kbd { font: 600 10.5px/1 var(--f-mono); color: var(--cyan); padding: 2px 6px 3px; border: 1px solid rgba(62,230,255,.45); border-bottom-width: 2px; background: rgba(62,230,255,.08); }
+/* a hit: a red flash and a small jolt */
+.page-boss .wb-op.hit { animation: wbHit .38s ease-out; }
+@keyframes wbHit { 0% { transform: translateX(-3px); box-shadow: inset 0 0 0 999px rgba(255,77,94,.28); } 40% { transform: translateX(2px); } 100% { transform: none; box-shadow: none; } }
+.page-boss .wb-op.locked { border-color: var(--red); }
+.page-boss .wb-op.locked .wb-ops .st { color: var(--red); animation: wbLock .5s steps(2) infinite; }
+@keyframes wbLock { 50% { opacity: .45; } }
+.page-boss .wb-op.down, .page-boss .wb-op.out { border-style: dashed; }
+.page-boss .wb-op.down .wb-oppic img, .page-boss .wb-op.out .wb-oppic img { filter: grayscale(1) brightness(.55); }
+.page-boss .wb-op.down .wb-ops .st { color: var(--red); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.page-boss .wb-op.out .wb-ops .st { color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+.page-boss .wb-op.out .wb-ophp .f, .page-boss .wb-op.out .wb-ophp .g { filter: grayscale(1); opacity: .35; }
+@media (prefers-reduced-motion: reduce) {
+  .page-boss .wb-ophp i { transition: none; }
+  .page-boss .wb-op.hit, .page-boss .wb-op.low .wb-ophp .f, .page-boss .wb-op.locked .wb-ops .st { animation: none; }
+}
 .page-boss .wb-youdown { position: absolute; inset: auto 12px 12px; z-index: 5; display: grid; gap: 4px; padding: 12px 14px; background: rgba(20,4,8,.88); border: 1px solid var(--red); text-align: center; }
 .page-boss .wb-youdown b { font: 600 var(--t-m)/1.1 var(--f-head); color: var(--red); text-transform: uppercase; }
 .page-boss .wb-youdown span { font-size: var(--t-s); color: var(--ink); }

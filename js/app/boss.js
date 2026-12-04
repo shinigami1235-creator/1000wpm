@@ -1511,26 +1511,56 @@ Router.register('boss', (() => {
   }
 
   // ---------- the squad cards ----------
+  // Art, 4 Dec 2026: "make it look better, more gaming like". Each raider gets a card with their bot's portrait in
+  // their division's colour, the division patch, a segmented health bar whose lost part drains behind it, and a red
+  // flash when they take a hit. The cards are built once and updated in place so the bars can animate.
   const DIVN = id => (window.Combat && Combat.Perks && Combat.Perks.byId(id) ? Combat.Perks.byId(id).name : 'No division');
-  let squadKey = '';
+  const DIVC = { striker: '#ff9a3d', precision: '#3ee6ff', hunter: '#ff4d6d', sentinel: '#ffd23d', ghost: '#b48cff', architect: '#39ff88' };
+  const botOf = m => { try { return m.you ? (window.Battery && Battery.raidBotId ? Battery.raidBotId() : BotKit.mine().id) : BotKit.random(m.demoId || m.id).id; } catch (e) { return 'pixel'; } };
+  let squadKey = '', squadIds = '';
+  const sqPrev = new Map();
+  function squadCards(box, ms) {
+    sqPrev.clear();
+    box.innerHTML = `<h2 class="wb-sqh">Squad</h2>` + ms.map(m => `
+      <div class="wb-op${m.you ? ' you' : ''}" data-op="${esc(m.id)}" style="--dc:${DIVC[m.division] || 'var(--ink-3)'}">
+        <div class="wb-oppic"><img src="assets/room/items/pet-${esc(botOf(m))}.webp" alt="" decoding="async">${m.you ? '<span class="wb-optag">You</span>' : ''}</div>
+        <div class="wb-opbody">
+          <div class="wb-opn"><b>${m.you ? 'You' : esc(m.name)}</b><span class="wb-opdiv">${window.OpsUI && m.division ? OpsUI.patch(m.division, 15) : ''}${esc(DIVN(m.division))}</span></div>
+          <div class="wb-ophp"><i class="g"></i><i class="f"></i></div>
+          <div class="wb-ops"><span class="st"></span>${m.you ? '' : `<kbd title="Type this to revive them">${esc(m.handle)}</kbd>`}</div>
+        </div>
+      </div>`).join('');
+  }
   function paintSquad(t) {
     const box = q('squad'); if (!box || !squad) return;
     const ms = squad.members();
+    const ids = ms.map(m => m.id).join(',');
+    if (ids !== squadIds || !box.querySelector('.wb-op')) { squadIds = ids; squadKey = ''; squadCards(box, ms); }
     const key = ms.map(m => [m.hp, m.down, m.lockUntil ? Math.ceil((m.lockUntil - t) / 500) : 0, m.down ? Math.ceil((m.downUntil - t) / 1000) : 0].join(',')).join('|') + (batOut ? 'out' : '');
     if (key !== squadKey) {
       squadKey = key;
-      box.innerHTML = `<h2 class="wb-sqh">Squad</h2>` + ms.map(m => {
-        const pct = Math.round(100 * m.hp / m.max);
-        const state = m.you && batOut ? 'Out of the raid'   // battery
+      for (const m of ms) {
+        const card = box.querySelector(`[data-op="${CSS.escape(m.id)}"]`); if (!card) continue;
+        const pct = Math.max(0, Math.round(100 * m.hp / m.max)), was = sqPrev.has(m.id) ? sqPrev.get(m.id) : pct;
+        sqPrev.set(m.id, pct);
+        const out = m.you && batOut;
+        const state = out ? 'Out of the raid'   // battery
           : m.down ? `Down ${Math.max(0, Math.ceil((m.downUntil - t) / 1000))}s`
           : m.lockUntil ? `Locked on ${Math.max(0, (m.lockUntil - t) / 1000).toFixed(1)}s`
           : m.you && m.recruit ? 'Recruit shield' : `${m.hp} / ${m.max}`;
-        return `<div class="wb-op${m.you ? ' you' : ''}${m.down ? ' down' : ''}${m.lockUntil ? ' locked' : ''}${pct < 35 ? ' low' : ''}">
-          <div class="wb-opn"><b>${m.you ? 'You' : esc(m.name)}</b><span>${esc(DIVN(m.division))}</span></div>
-          <i class="wb-ophp"><i style="width:${pct}%"></i></i>
-          <div class="wb-ops"><span>${state}</span>${m.you ? '' : `<kbd>${esc(m.handle)}</kbd>`}</div>
-        </div>`;
-      }).join('');
+        card.classList.toggle('down', !!m.down); card.classList.toggle('locked', !!m.lockUntil && !m.down);
+        card.classList.toggle('low', pct < 35 && !m.down); card.classList.toggle('out', !!out);
+        const f = card.querySelector('.f'), g = card.querySelector('.g');
+        f.style.width = pct + '%';
+        // the lost part stays lit for a moment and drains after it; a heal fills both at once
+        if (pct >= was) { g.style.transition = 'none'; g.style.width = pct + '%'; void g.offsetWidth; g.style.transition = ''; }
+        else {
+          g.style.width = pct + '%';
+          card.classList.remove('hit'); void card.offsetWidth; card.classList.add('hit');
+        }
+        const st = card.querySelector('.st');
+        if (st.textContent !== state) st.textContent = state;
+      }
     }
     paintLives();
     const me2 = squad.me(), yd = q('youdown');
