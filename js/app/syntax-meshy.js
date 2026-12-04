@@ -120,7 +120,7 @@ window.SyntaxMeshy = (() => {
       const m = M['hand' + k], rot = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m));
       // a knuckle that sits lower down the hand than the other three (the index here, by about a centimetre) turns
       // from their level instead, so a fist closes level across all four
-      const P = f => new V(...f.pivot), hl = new V(...J['knuckle' + k]).sub(new V(...J['wrist' + k])).normalize();
+      const P = f => new V(...f.pivot), hl = new V(0, -1, 0);   // the fingers hang straight down in the model's own pose
       const bases = list.filter(f => f.parent === 'palm' && !f.thumb), depth = f => P(f).dot(hl);
       for (const f of bases) {
         const others = bases.filter(x => x !== f).map(depth).sort((a, b) => a - b), level = others[Math.floor(others.length / 2)];
@@ -188,6 +188,56 @@ window.SyntaxMeshy = (() => {
       for (const m of pieces['hand' + side] || []) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { c.add(new V().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); n++; } }
       handLine[side] = n ? kn.sub(c.divideScalar(n)).normalize() : fit('knuckle', side).sub(fit('wrist', side)).normalize();
       handLineLocal[side] = handLine[side].clone().applyQuaternion(B['hand' + side].getWorldQuaternion(new THREE.Quaternion()).invert());
+    }
+    // the thumb's line at rest (to its tip joint) and the way the palm faces, both in the hand bone's own space
+    const palmN = {};
+    for (const side of ['L', 'R']) {
+      const th = fingers.find(f => f.side === side && f.thumb && f.parent === 'palm'), md = fingers.find(f => f.side === side && f.role === 'Middle' && f.parent === 'palm');
+      const hq = B['hand' + side].getWorldQuaternion(new THREE.Quaternion()).invert();
+      if (th && th.line) th.restDir = th.line.clone().applyQuaternion(hq).normalize();
+      if (md && handLineLocal[side]) palmN[side] = new V().crossVectors(md.g.userData.axis, handLineLocal[side]).normalize();
+    }
+    // The palm armour hangs further down over a low knuckle (about 7 mm over the index against 2 mm over the others),
+    // and in a fist that strip stood up past the folded knuckles. The part of the palm in that knuckle's column, lower
+    // than the other knuckles, moves onto the finger's knuckle piece and folds with it.
+    for (const side of ['L', 'R']) {
+      // straight down in the model's own pose, carried into the hand bone's space (the palm's line leans across the
+      // fingers and would mix their spread into the depth)
+      const hl = new V(0, -1, 0).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(M['hand' + side]))).normalize();
+      const bases = fingers.filter(f => f.side === side && f.parent === 'palm' && !f.thumb);
+      const palmMesh = (pieces['hand' + side] || [])[0];
+      if (!hl || bases.length < 4 || !palmMesh || o.moveBump === false) continue;
+      for (const f of bases) {
+        const others = bases.filter(x => x !== f).map(x => x.g.position.dot(hl)).sort((a, b) => a - b), level = others[1];
+        const extra = J.fingers[side].find(x => x.name === f.name);
+        if (!extra || !extra.pivotLevel || new V(...extra.pivot).distanceTo(new V(...extra.pivotLevel)) < 0.005) continue;   // only a knuckle lifted 5 mm or more
+        const geo = palmMesh.geometry.index ? palmMesh.geometry.toNonIndexed() : palmMesh.geometry;
+        const pos = geo.attributes.position, keepIdx = [], moveIdx = [], c = new V(), R = 0.012 * s, piv = f.g.position;
+        // the cut: as far down as the palm reaches over the neighbouring knuckles
+        const tri = t => { c.set(0, 0, 0); for (let k = 0; k < 3; k++) c.add(new V().fromBufferAttribute(pos, t + k)); return c.divideScalar(3); };
+        const colDepth = (q, rr) => { let d = -Infinity; for (let t = 0; t < pos.count; t += 3) { const x = tri(t), r = x.clone().sub(q.g.position); if (r.addScaledVector(hl, -r.dot(hl)).length() < rr) d = Math.max(d, x.dot(hl)); } return d; };
+        const cols = bases.filter(x => x !== f).map(x => colDepth(x, 0.005 * s)).sort((a, b) => a - b), cut = cols[1] - num(o.bumpUp, 0.012) * s;
+        for (let t = 0; t < pos.count; t += 3) {
+          tri(t);
+          const d = c.clone().sub(piv), along = d.dot(hl), perp = d.addScaledVector(hl, -along).length();
+          // nearest to this knuckle's column of all four, and lower than the palm reaches over the others
+          const perpTo = q => { const r = c.clone().sub(q.g.position); return r.addScaledVector(hl, -r.dot(hl)).length(); };
+          const mine = bases.every(q => q === f || perpTo(q) > perp);
+          (mine && perp < 2 * R && c.dot(hl) > cut ? moveIdx : keepIdx).push(t);
+        }
+        if (moveIdx.length < 4) continue;
+        const take = (list, shift) => { const g2 = new THREE.BufferGeometry();
+          for (const [name, attr] of Object.entries(geo.attributes)) {
+            const arr = new attr.array.constructor(list.length * 3 * attr.itemSize);
+            list.forEach((t, i) => { for (let k = 0; k < 3 * attr.itemSize; k++) arr[i * 3 * attr.itemSize + k] = attr.array[t * attr.itemSize + k]; });
+            g2.setAttribute(name, new THREE.BufferAttribute(arr, attr.itemSize, attr.normalized));
+          }
+          if (shift) g2.translate(-shift.x, -shift.y, -shift.z);
+          g2.computeBoundingBox(); g2.computeBoundingSphere(); return g2; };
+        palmMesh.geometry = take(keepIdx); keep.push(palmMesh.geometry);
+        const bump = new THREE.Mesh(take(moveIdx, piv), palmMesh.material); bump.name = 'meshy-' + f.name + '-bump'; bump.userData.meshy = true;
+        keep.push(bump.geometry); f.g.add(bump); (pieces[f.name] = pieces[f.name] || []).push(bump);
+      }
     }
     for (const f of fingers) {
       const par = f.parent === 'palm' ? null : fingers.find(x => x.name === f.parent);
@@ -304,14 +354,8 @@ window.SyntaxMeshy = (() => {
           if (rec && rec[f.role]) {
             const par = f.parent === 'palm' ? null : fingers.find(x => x.name === f.parent);
             const want = lineAngle(rec[f.role], f.joints, f.thumb) - (par ? lineAngle(rec[f.role], par.joints, par.thumb) : 0);
-            // the recordings' thumb turns across the palm on an axis the model's thumb hinge doesn't have, so in a
-            // closing hand the model's thumb base swings in by how closed the other fingers are, never out past its rest
             // the thumb tip's hinge axis comes out of the cut pointing the other way round from the base's
             let a = f.thumb && f.parent !== 'palm' ? -want - f.rest : want - f.rest;
-            if (f.thumb && f.parent === 'palm') {
-              const closed = Math.min(1, Math.max(0, ['Index', 'Middle', 'Ring', 'Pinky'].reduce((n, r) => n + (rec[r] ? rec[r][0] : 0), 0) / 4 / 1.4));
-              a = Math.max(a, closed * 0.6);
-            }
             if (f.max != null) a = Math.min(a, f.max);
             // a tip folds only as far as the palm allows at its knuckle's bend, and the knuckle keeps the bend the
             // recording gives it, so every finger of a fist sits level
@@ -327,6 +371,25 @@ window.SyntaxMeshy = (() => {
           const c = (B['claw' + f.side].rotation.x + 0.3) / 1.8 - 0.45;
           const a = f.thumb ? c * (f.seg ? 1.6 : 1.3) : Math.max(-0.35, c * (f.seg ? 1.5 : 1.7));
           f.g.quaternion.setFromAxisAngle(f.g.userData.axis, a);
+        }
+        // The thumb in a closing hand: its hinge can't turn it across the palm, so it is aimed instead. By how far the
+        // thumb's own recorded joints close, it swings from where its hinge puts it to lie across the front of the
+        // fist, pointing at the middle finger's middle segment and resting on it at a slant.
+        for (const side of ['L', 'R']) {
+          const rec = recorded[side], th = fingers.find(f => f.side === side && f.thumb && f.parent === 'palm');
+          if (!rec || !rec.Thumb || !th || grip[side] || !th.restDir) continue;
+          const close = Math.min(1, Math.max(0, ((rec.Thumb[1] || 0) + (rec.Thumb[2] || 0)) / 1.6));
+          if (close <= 0) continue;
+          const mt = fingers.find(f => f.side === side && f.role === 'Middle' && f.parent !== 'palm'), mesh = mt && (pieces[mt.name] || [])[0];
+          if (!mesh) continue;
+          B['hand' + side].updateMatrixWorld(true);
+          mesh.geometry.computeBoundingSphere();
+          const hand = B['hand' + side], tgt = hand.worldToLocal(mesh.geometry.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld));
+          tgt.addScaledVector(palmN[side], mesh.geometry.boundingSphere.radius * num(o.thumbOut, 0.9));
+          const want = new THREE.Quaternion().setFromUnitVectors(th.restDir, tgt.sub(th.g.position).normalize());
+          th.g.quaternion.slerp(want, close);
+          const tip = fingers.find(f => f.parent === th.name);
+          if (tip) tip.g.quaternion.setFromAxisAngle(tip.g.userData.axis, -tip.rest * (1 - close) - num(o.thumbTip, 0.35) * close);
         }
       },
       dispose() {

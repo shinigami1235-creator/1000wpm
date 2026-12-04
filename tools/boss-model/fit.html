@@ -45,7 +45,7 @@ gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensit
 const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
 Object.assign(kit.POSES, extra);
 const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180,
-  gripR: Q.get('gripR') && +Q.get('gripR'), gripDown: Q.get('gripDown') && +Q.get('gripDown'), gripOut: Q.get('gripOut') && +Q.get('gripOut'), palmGive: Q.get('give') && +Q.get('give'), tipMax: Q.get('tipmax') && +Q.get('tipmax'), levelKnuckles: !Q.get('nolevel') });
+  gripR: Q.get('gripR') && +Q.get('gripR'), gripDown: Q.get('gripDown') && +Q.get('gripDown'), gripOut: Q.get('gripOut') && +Q.get('gripOut'), palmGive: Q.get('give') && +Q.get('give'), tipMax: Q.get('tipmax') && +Q.get('tipmax'), levelKnuckles: !Q.get('nolevel'), bumpUp: Q.get('bumpup') && +Q.get('bumpup') });
 window.__fitted = fitted;
 
 // inside his armour for real: a ray from the point crosses the chest's or the tail's surface an odd number of times
@@ -277,6 +277,8 @@ const box = new THREE.Box3().setFromObject(kit.group), sz = box.getSize(new THRE
 const wide = Q.get('code') || Q.get('src'); const h = Math.max(sz.y, sz.x * 0.8) * (wide ? 1.6 : 1), z = num('zoom', 1), ly = num('ly', 0.5);
 cam.position.set(wide ? -3 : c.x, box.min.y + sz.y * ly + h * 0.05, c.z + h * 2.5 / z);
 cam.lookAt(wide ? -3 : c.x, box.min.y + sz.y * ly, c.z);
+// nopalm=1 hides the palm, to see which pieces belong to the fingers
+if (Q.get('nopalm')) for (const m of fitted.pieces.handR || []) m.visible = false;
 // one colour per finger, shared by fcolor=role and the stick hand
 let stickHand = null, followAt = null, followDir = null;
 const FINGER_C = { Thumb: '#ff9020', Index: '#20e8ff', Middle: '#ffe020', Ring: '#ff3030', Pinky: '#40ff50' };
