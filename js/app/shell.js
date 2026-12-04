@@ -100,7 +100,8 @@
   // ---------- where you are ----------
   // The router marks links by page name; Boss Rush, Breach, Race and All games share the play page,
   // so the menu marks the exact address and the bar marks the page.
-  const FIGHT = ['boss', 'superboss', 'duel', 'outbreak'];
+  // the World Boss keeps the full bar, standing still while you scroll (Gid, 4 Dec: "just this bar stays static")
+  const FIGHT = ['superboss', 'duel', 'outbreak'], STAY = ['boss'];
   const where = document.getElementById('top-where');
   function mark() {
     const path = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -117,6 +118,8 @@
     }
     const fight = FIGHT.includes(name) || (name === 'play' && ['breach', 'race', 'rush'].includes(path[1]));
     html.classList.toggle('top-fight', fight);
+    html.classList.toggle('top-stay', STAY.includes(name));
+    if (STAY.includes(name)) showTop(true);
     where.textContent = fight && exact ? exact.textContent : '';
   }
   addEventListener('wpm-route', mark);
@@ -138,7 +141,7 @@
       const y = scrollY, dy = y - lastY;
       if (Math.abs(dy) < 6) return;
       lastY = y;
-      const keep = html.classList.contains('top-fight') || isOpen() || !!document.querySelector('.today-pop:popover-open') || top.contains(document.activeElement);
+      const keep = html.classList.contains('top-fight') || html.classList.contains('top-stay') || isOpen() || !!document.querySelector('.today-pop:popover-open') || top.contains(document.activeElement);
       if (dy > 0 && y > top.offsetHeight * 2 && !keep) html.classList.add('top-away');
       else if (dy < 0 || y <= top.offsetHeight) showTop();
     });
