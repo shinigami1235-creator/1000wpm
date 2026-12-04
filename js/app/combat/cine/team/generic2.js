@@ -7,6 +7,15 @@
 
   // Pincer: 0 both draw blades; 1.0 they dash past the boss from opposite sides, crossing behind it; 1.6 they stop back
   // to back behind it; 2.4 a beat of quiet, blades flicked off; 3.2 both cuts open on it in an X; 5.0 they come round
+  // the point just off the back of the boss's body at that height: a ray from far behind it toward the front, first
+  // hit on the boss's own meshes within reach of its core (a neck or tail further back is passed over)
+  function backOfBoss(ctx, D, R, at) {
+    const THREE = ctx.THREE, g = ctx.boss && ctx.boss.group, fallback = at.clone().addScaledVector(D.dir, -R * 0.35);
+    if (!g) return fallback;
+    const rc = new THREE.Raycaster(at.clone().addScaledVector(D.dir, -R * 3), D.dir.clone(), 0, R * 3);
+    const hit = rc.intersectObject(g, true).find(x => x.object.visible !== false && x.point.distanceTo(at) < R * 0.9);
+    return hit ? hit.point.clone().addScaledVector(D.dir, -D.bs * 0.6).setY(at.y) : fallback;
+  }
   TeamUp.register('pincer', {
     name: 'Pincer', word: 'pincer', len: 7400, power: 0, hits: [{ at: 3200, power: 1 }], share: 0.05,
     run(ctx, S) {
@@ -18,24 +27,27 @@
       // with the back shown and the x exploding"): two diagonal strokes that dive in from the two top corners in front,
       // cross on the boss and come out low behind it, yours left to right and the helper's right to left. They land
       // behind it facing the camera, the X hangs on its back, and blows from the crossing.
-      const w = R * 0.55, h = Math.min(w * 0.8, H * 0.42);
-      const C = core.clone().addScaledVector(D.dir, -R * 0.35); C.y = Math.max(C.y, D.B.y + bs * 1.2 + h);
+      // The X is cut flat across the boss's back (Gid, 4 Dec: "the x can it be more equal. the intersection is more top
+      // heavy right now. also focus it on the body of the boss more"): the two bots go over the top of it to its back, and
+      // the strokes run corner to corner in one upright plane just off the back of its body, so from the back shot,
+      // level with the crossing, all four arms are the same length and the crossing sits on the body.
+      const C = backOfBoss(ctx, D, R, core.clone().setY(core.y + H * 0.08));
+      const h = Math.max(bs * 1.5, Math.min(H * 0.3, C.y - D.B.y - bs * 0.9)), w = h * 1.3;
       const end = (sd, sv, dd, out) => out.copy(C).addScaledVector(D.side, sd * w).addScaledVector(D.up, sv * h).addScaledVector(D.dir, dd);
-      const IN = R * 0.9, OUT = -R * 0.55;
-      // a hair apart up and down, so the two bots pass each other at the crossing
-      const lineY = [end(-1, 1, IN, new V()), end(1, -1, OUT, new V())], lineM = [end(1, 1, IN, new V()), end(-1, -1, OUT, new V())];
-      const yS = lineY[0].clone().addScaledVector(D.up, bs * 0.3), yE = lineY[1].clone().addScaledVector(D.up, bs * 0.3);
-      const mS = lineM[0].clone().addScaledVector(D.up, -bs * 0.3), mE = lineM[1].clone().addScaledVector(D.up, -bs * 0.3);
+      // a hair apart toward and away from the camera, so the two bots pass each other at the crossing
+      const lineY = [end(-1, 1, 0, new V()), end(1, -1, 0, new V())], lineM = [end(1, 1, 0, new V()), end(-1, -1, 0, new V())];
+      const yS = end(-1, 1, -bs * 0.35, new V()), yE = end(1, -1, -bs * 0.35, new V()), mS = end(1, 1, bs * 0.1, new V()), mE = end(-1, -1, bs * 0.1, new V());
+      const yRest = yE.clone().addScaledVector(D.dir, -bs * 1.2), mRest = mE.clone().addScaledVector(D.dir, -bs * 1.6);
       const v1 = new V(), v2 = new V(), v3 = new V(), tipY = new V(), tipM = new V(), headY = new V(), headM = new V();
       const blade = (a, len, out) => out.copy(a.p).addScaledVector(v1.set(Math.sin(a.g ? a.g.rotation.y : 0), 0, Math.cos(a.g ? a.g.rotation.y : 0)), bs * 0.4).addScaledVector(D.up, len);
-      const T0 = 1.25, T1 = 1.7;   // the strokes
-      // the back: behind the two bots as they land, the boss's back filling the middle
-      const back = (u, o, d0) => { o.pos.copy(C).addScaledVector(D.dir, OUT - R * (d0 + 0.12 * u)).addScaledVector(D.up, -h * 0.2); o.look.copy(C).addScaledVector(D.up, -h * 0.15); o.fov = 62; };
+      const T0 = 1.5, T1 = 1.9;   // the strokes
+      // the back: level with the crossing, square on to the plane of the X
+      const back = (u, o, d0) => { o.pos.copy(C).addScaledVector(D.dir, -(R * (1.25 + d0) + u * R * 0.06)); o.look.copy(C); o.fov = 58; };
       D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
-        { at: 1.0, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, IN + R * 0.75 - u * R * 0.15).addScaledVector(D.side, R * 0.2).addScaledVector(D.up, h * 0.2); o.look.copy(C).addScaledVector(D.dir, IN * 0.5); o.fov = 62; } },
-        { at: 1.85, len: 1.35, cut: 1, pose: (u, t, o) => back(u, o, 1.05) },
-        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, 1.15) },
+        { at: 1.0, len: 0.95, cut: 1, pose: (u, t, o) => back(u, o, 0.35) },
+        { at: 1.95, len: 1.25, cut: 1, pose: (u, t, o) => back(u, o, 0.02) },
+        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, 0.05) },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
       let blown = false;
@@ -45,22 +57,23 @@
         if (t < 1.0) {
           D.put(you, you.home, core); D.put(mate, mateStart, core);
         } else if (t < T0) {
-          // up to the two top corners
+          // over the top of it to the two top corners at its back
           const u = ease(k(t, 1.0, T0));
-          D.fly(you, you.home, yS, u, bs * 0.6, yE, 0.4); D.fly(mate, mateStart, mS, u, bs * 0.6, mE, 0.4);
+          D.fly(you, you.home, yS, u, H * 0.55, yE, 0.4); D.fly(mate, mateStart, mS, u, H * 0.55, mE, 0.4);
         } else if (t < T1) {
           // the strokes: both at once, straight down the diagonals
           const u = Math.pow(k(t, T0, T1), 0.85);
           D.fly(you, yS, yE, u, 0, yE, 0.9); D.fly(mate, mS, mE, u, 0, mE, 0.9);
         } else if (t < 5.0) {
           // landed behind it, turned away from it (toward the camera) while the X hangs
-          D.put(you, yE, v1.copy(yE).addScaledVector(D.dir, -R), 0);
-          D.put(mate, mE, v2.copy(mE).addScaledVector(D.dir, -R), 0);
+          const u = ease(k(t, T1, T1 + 0.35));
+          D.put(you, v3.lerpVectors(yE, yRest, u), v1.copy(yE).addScaledVector(D.dir, -R), 0);
+          D.put(mate, v3.lerpVectors(mE, mRest, u), v2.copy(mE).addScaledVector(D.dir, -R), 0);
         } else {
           const u = smooth(k(t, 5.0, 6.2));
-          D.fly(you, yE, you.home, u, H * 0.75, u > 0.85 ? mate.p : you.home);   // back over the top of it
-          D.fly(mate, mE, mateStart, u, H * 0.75, u > 0.85 ? you.p : mateStart);
-          if (u > 0 && u < 0.9) { D.trail(you, you.col, v1.subVectors(you.home, yE)); D.trail(mate, mate.col, v1.subVectors(mateStart, mE)); }
+          D.fly(you, yRest, you.home, u, H * 0.75, u > 0.85 ? mate.p : you.home);   // back over the top of it
+          D.fly(mate, mRest, mateStart, u, H * 0.75, u > 0.85 ? you.p : mateStart);
+          if (u > 0 && u < 0.9) { D.trail(you, you.col, v1.subVectors(you.home, yRest)); D.trail(mate, mate.col, v1.subVectors(mateStart, mRest)); }
         }
         // the blades: up from each bot's front, out while they cut, flicked off in the quiet
         if (bl > 0.02) for (const [a, tip] of [[you, tipY], [mate, tipM]]) { blade(a, bs * 1.4 * bl, tip); v2.copy(a.p).addScaledVector(D.up, bs * 0.2); kit.seg(v2, tip, 0.22, a.col, 0.9 * bl); kit.seg(v2, tip, 0.06, D.HI, 1.1 * bl); }
