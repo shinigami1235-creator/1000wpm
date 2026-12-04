@@ -19,10 +19,14 @@ with sync_playwright() as pw:
     c = b.new_context(viewport={'width': W, 'height': H}); c.route('http://127.0.0.1:8812/**', serve)
     p = c.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
     p.goto('http://127.0.0.1:8812/tools/boss-model/fit.html?glb=/x/model.glb&joints=/x/joints.json&clip=/x/clip.fbx' + Q)
-    p.wait_for_function('window.__ready', timeout=180000)
-    dur = min(p.evaluate('window.__dur'), float(os.environ.get('DUR', 1e9))); n = int(dur * fps)
+    try: p.wait_for_function('window.__ready', timeout=180000)
+    except Exception: print('page errors:', errs[:3]); raise
+    # START: seconds into the clip to begin; SLOW: 2 plays at half speed, and so on
+    t0, slow = float(os.environ.get('START', 0)), float(os.environ.get('SLOW', 1))
+    dur = min(p.evaluate('window.__dur') - t0, float(os.environ.get('DUR', 1e9))); n = int(dur * fps * slow)
     for i in range(n + 1):
-        p.evaluate(f'window.__at({i / fps})'); p.screenshot(path=f'{d}/f{i:04d}.png')
+        p.evaluate(f'window.__at({t0 + i / fps / slow})'); p.screenshot(path=f'{d}/f{i:04d}.png')
+    if os.environ.get('STILL'): import shutil; shutil.copy(f'{d}/f0000.png', os.environ['STILL'])
     b.close()
     if errs: print(errs[:3])
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', f'{d}/f%04d.png', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-crf', '20', out], check=True)
