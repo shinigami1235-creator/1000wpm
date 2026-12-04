@@ -17,8 +17,8 @@
       // the X (Gid, 4 Dec: "make the attacks form an x trail and that one explodes"): two diagonal strokes across the
       // boss's front, yours top-left to bottom-right and the helper's top-right to bottom-left, crossing on its core.
       // Each blade draws its stroke as it goes; the X hangs, then bursts from the crossing out along both arms.
-      const C = core.clone().addScaledVector(D.dir, R * 0.32);
-      const w = R * 0.55, h = Math.min(H * 0.34, C.y - (D.B.y + bs * 1.2));
+      const w = R * 0.55, h = Math.min(w * 0.8, H * 0.42);
+      const C = core.clone().addScaledVector(D.dir, R * 0.32); C.y = Math.max(C.y, D.B.y + bs * 1.2 + h);   // high enough that the bottom arms clear the floor
       const end = (sd, sv, out) => out.copy(C).addScaledVector(D.side, sd * w).addScaledVector(D.up, sv * h);
       // a hair apart toward and away from the camera, so the two bots pass each other at the crossing
       const yS = end(-1, 1, new V()).addScaledVector(D.dir, bs * 0.5), yE = end(1, -1, new V()).addScaledVector(D.dir, bs * 0.5);
