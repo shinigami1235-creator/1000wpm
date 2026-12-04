@@ -44,6 +44,22 @@ gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensit
 const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
 Object.assign(kit.POSES, extra);
 const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180 });
+
+// inside his armour for real: a ray from the point crosses the chest's or the tail's surface an odd number of times
+const _rc = new THREE.Raycaster(), _dir = new THREE.Vector3(1, 0.13, 0.07).normalize();
+const insideBody = p => {
+  for (const bm of ['chest', 'tail'].flatMap(k => fitted.pieces[k] || [])) {
+    if (!bm.geometry.boundingBox) bm.geometry.computeBoundingBox();
+    const l = p.clone().applyMatrix4(bm.matrixWorld.clone().invert()); if (!bm.geometry.boundingBox.containsPoint(l)) continue;
+    const side = bm.material.side; bm.material.side = THREE.DoubleSide;
+    _rc.set(p, _dir); const n = _rc.intersectObject(bm, false).length; bm.material.side = side;
+    if (n % 2 === 1) return bm.name.replace('meshy-', '');
+  }
+  return null;
+};
+const armPoints = k => { const pts = []; for (const m of [...(fitted.pieces['fore' + k] || []), ...(fitted.pieces['hand' + k] || [])]) {
+  if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, c = b.getCenter(new THREE.Vector3());
+  for (const t of [0.2, 0.5, 0.8]) pts.push(new THREE.Vector3(c.x, b.min.y + (b.max.y - b.min.y) * t, c.z).applyMatrix4(m.matrixWorld)); } return pts; };
 // ---------- front and back marks, and the joint check, both taken at rest (every bone at 0, arms hanging) ----------
 // At rest he faces +z with his arms straight down, palms facing in toward his body and thumbs forward.
 // Front (anterior) of the upper arm and forearm = +z, the side the elbow bends toward. Palm = the side facing
@@ -143,9 +159,9 @@ if (Q.get('clip')) {
     const SYN = { hips: 'Hips', spine: 'Spine', chest: 'Spine2', neck: 'Neck', head: 'Head', shR: 'LeftShoulder', armR: 'LeftArm', foreR: 'LeftForeArm', handR: 'LeftHand',
       shL: 'RightShoulder', armL: 'RightArm', foreL: 'RightForeArm', handL: 'RightHand' };
     const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', shR: 'chest', armR: 'shR', foreR: 'armR', handR: 'foreR', shL: 'chest', armL: 'shL', foreL: 'armL', handL: 'foreL' };
-    const m = Mocap.bind(THREE, { root: kit.group, bones: B, map: SYN, parent: PAR, ends, anchor: true, twist: [['handR', 'foreR'], ['handL', 'foreL']],
+    const m = Mocap.bind(THREE, { root: kit.group, bones: B, map: SYN, parent: PAR, ends, anchor: true, twist: [], lockTwist: ['foreR', 'foreL', 'handR', 'handL'],
       curl: (side, a) => B['claw' + (side === 'Left' ? 'R' : 'L')].rotation.set(-0.3 + 1.8 * a, 0, 0) });
-    const old = mocap;
+    const old = mocap, FACE = !!Q.get('face');
     // reach=Y, a hammer blow down at the bots (Gid, 4 Dec 2026): while the arms are up the lower body tilts a little
     // (hiptilt degrees); as the arms come down the upper body bends (bend degrees) and both arms straighten along the
     // line from each shoulder to one point on the floor ahead at height Y, fists meeting in the middle ("the arms
@@ -154,43 +170,75 @@ if (Q.get('clip')) {
     let extraAt = () => null, fistK = 0;
     if (Q.get('reach')) {
       const fist = () => { kit.group.updateMatrixWorld(true); return (at(B.clawR).y + at(B.clawL).y) / 2; };
-      const ys = []; for (let f = 0; f < clip.frames; f++) { m.play(clip, f / clip.fps); ys.push(fist()); }
+      const ys = []; for (let f = 0; f < clip.frames; f++) { m.play(clip, f / clip.fps, { face: FACE }); ys.push(fist()); }
       let hf = 0; ys.forEach((y, f) => { if (y < ys[hf]) hf = f; });
       let tf = 0; for (let f = 0; f <= hf; f++) if (ys[f] > ys[tf]) tf = f;
       const hit = hf / clip.fps, top = tf / clip.fps, D = Math.PI / 180;
       const X = new THREE.Vector3(1, 0, 0), Y0 = +Q.get('reach'), hipA = num('hiptilt', 12) * D, bend = num('bend', 40) * D;
       const Q4 = a => new THREE.Quaternion().setFromAxisAngle(X, a), ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
       const len = k => at(B['fore' + k]).distanceTo(at(B['arm' + k])) + at(B['hand' + k]).distanceTo(at(B['fore' + k])) + at(B['claw' + k]).distanceTo(at(B['hand' + k]));
-      const aimAt = (t, kh, ks) => {
-        const ex = { hips: Q4(hipA * kh), spine: Q4(bend * ks) };
-        if (ks <= 0) return ex;
-        m.play(clip, t, { extra: ex }); kit.group.updateMatrixWorld(true);
+      // side guard (Gid: "left arm went through the body. keep it to the side"): on frames where a forearm or fist would
+      // go inside the chest or the tail, that upper arm swings out to its own side just far enough to clear, measured
+      // frame by frame and smoothed over the frames around it so it never jerks
+      const Z = new THREE.Vector3(0, 0, 1), body = ['chest', 'tail'].flatMap(k => fitted.pieces[k] || []);
+      const bx = m => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox; };
+      const inside = k => { kit.group.updateMatrixWorld(true); return armPoints(k).filter(p => insideBody(p)).length; };
+      const G = { R: [], L: [] }, AX = { R: [], L: [] }, sgn = { R: 1, L: -1 };
+      let guardAt = () => ({});
+      const aimAt = (t, kh, ks, over) => {
+        const ex = { hips: Q4(hipA * kh), spine: Q4(bend * ks) }, gd = over || guardAt(t);
+        // the side guard goes on last, on top of the aim, so nothing pulls the arm back across the body
+        const guard = () => { for (const k in gd) ex[k] = gd[k].clone().multiply(ex[k] || new THREE.Quaternion()); m.play(clip, t, { extra: ex, face: FACE }); return ex; };
+        if (ks <= 0) return guard();
+        m.play(clip, t, { extra: ex, face: FACE }); kit.group.updateMatrixWorld(true);
         // the floor point both fists aim for: straight ahead of the shoulders' middle, as far out as the arms reach
         const sR = at(B.armR), sL = at(B.armL), mid = sR.clone().add(sL).multiplyScalar(0.5), L = (len('R') + len('L')) / 2;
         // aim=deg: both arms straight out ahead, that far below level, fists meeting in the middle
-        const al = num('aim', 45) * D, half = Math.abs(sR.x - sL.x) / 2, reach = Math.sqrt(Math.max(0, L * L - half * half));
-        const P = new THREE.Vector3(0, mid.y - reach * Math.sin(al), mid.z + reach * Math.cos(al));
+        // aim=deg: each arm straight out ahead of its own shoulder, that far below level, so the arms stay at the
+        // sides and never cross the chest (Gid: "left arm went through the body. keep it to the side")
+        const al = num('aim', 45) * D, dir = new THREE.Vector3(0, -Math.sin(al), Math.cos(al));
         for (const [a, b] of [['arm', 'fore'], ['fore', 'hand']]) {
           for (const k of ['R', 'L']) {
-            const want = P.clone().sub(at(B['arm' + k])).normalize();
+            const want = dir.clone();
             const cur = at(B[b + k]).sub(at(B[a + k])).normalize();
-            ex[a + k] = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, want), ks);
+            ex[a + k] = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, want), ks).multiply(ex[a + k] || new THREE.Quaternion());
           }
-          m.play(clip, t, { extra: ex }); kit.group.updateMatrixWorld(true);
+          m.play(clip, t, { extra: ex, face: FACE }); kit.group.updateMatrixWorld(true);
         }
-        return ex;
+        return guard();
       };
+      const weights = t => { const out = t > hit ? ease(1 - (t - hit) / 0.5) : 1;
+        return { kh: t <= hit ? ease((t - (top - 0.3)) / 0.3) : out, ks: t <= hit ? ease((t - top) / Math.max(0.05, hit - top)) : out }; };
       extraAt = t => {
         const out = t > hit ? ease(1 - (t - hit) / 0.5) : 1;
         fistK = t <= hit ? ease((t - top) / Math.max(0.05, hit - top)) : out;   // a hammer blow lands with closed fists
         const kh = t <= hit ? ease((t - (top - 0.3)) / 0.3) : out;
         const ks = t <= hit ? ease((t - top) / Math.max(0.05, hit - top)) : out;
-        return kh > 0 || ks > 0 ? aimAt(t, kh, ks) : null;
+        return kh > 0 || ks > 0 ? aimAt(t, kh, ks) : guardAt(t);
       };
-      extraAt(hit); m.play(clip, hit, { extra: extraAt(hit) });
+      for (let f = 0; f < clip.frames; f++) for (const k of ['R', 'L']) {
+        let g = 0; const t = f / clip.fps, w = weights(t);
+        aimAt(t, w.kh, w.ks, {});
+        // the turn that carries this fist straight out toward its own side, whichever way the arm points now
+        const v = at(B['claw' + k]).sub(at(B['arm' + k])).normalize(), ax = v.clone().cross(new THREE.Vector3(sgn[k], 0, 0));
+        if (ax.lengthSq() < 1e-6) ax.copy(Z).multiplyScalar(sgn[k]); ax.normalize();
+        if (inside(k)) for (g = 5; g <= 80; g += 5) { aimAt(t, w.kh, w.ks, { ['arm' + k]: new THREE.Quaternion().setFromAxisAngle(ax, g * D) }); if (!inside(k)) break; }
+        G[k][f] = g; AX[k][f] = ax;
+      }
+      const G0 = { R: G.R.slice(), L: G.L.slice() };
+      for (const k of ['R', 'L']) {
+        const a = G[k], mx = a.map((_, f) => Math.max(...a.slice(Math.max(0, f - 6), f + 7)));
+        G[k] = mx.map((_, f) => { const w = mx.slice(Math.max(0, f - 5), f + 6); return w.reduce((x, y) => x + y, 0) / w.length; });
+      }
+      // a frame the guard eases into has no axis of its own: take the nearest one that does
+      const axisAt = (k, i) => { for (let d = 0; d < clip.frames; d++) for (const j of [i - d, i + d]) if (AX[k][j] && G0[k][j] > 0) return AX[k][j]; return Z; };
+      guardAt = t => { const f = Math.min(clip.frames - 1, Math.max(0, t * clip.fps)), i = Math.floor(f), j = Math.min(i + 1, clip.frames - 1), u = f - i, o = {};
+        for (const k of ['R', 'L']) { const g = G[k][i] * (1 - u) + G[k][j] * u; if (g > 0.1) o['arm' + k] = new THREE.Quaternion().setFromAxisAngle(axisAt(k, i), g * D); } return o; };
+      window.__guard = { R: Math.round(Math.max(...G.R)), L: Math.round(Math.max(...G.L)) };
+      extraAt(hit); m.play(clip, hit, { extra: extraAt(hit), face: FACE });
       window.__reach = { top: +top.toFixed(2), hit: +hit.toFixed(2), from: +ys[hf].toFixed(2), to: Y0, reached: +fist().toFixed(2), hips: Math.round(hipA / D), spine: Math.round(bend / D) };
     }
-    mocap = { apply: t => { old.apply(t); m.play(clip, t, { extra: extraAt(t) });
+    mocap = { apply: t => { old.apply(t); m.play(clip, t, { extra: extraAt(t), face: FACE });
       if (Q.get('reach')) for (const k of ['L', 'R']) B['claw' + k].rotation.x += (1.5 - B['claw' + k].rotation.x) * fistK; }, duration: clip.dur, facing: old.facing, restW: old.restW };
     window.__vs = t => { old.apply(t); const a = {}; for (const k in SYN) a[k] = B[k].quaternion.clone(); m.play(clip, t); const o = {};
       for (const k in SYN) o[k] = Math.round(a[k].angleTo(B[k].quaternion) * 180 / Math.PI); return o; };
@@ -237,6 +285,14 @@ comp.render();
 // video: fit-video.py calls __at(seconds) for each frame
 window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); scene.updateMatrixWorld(true); comp.render(); };
 window.__dur = mocap ? mocap.duration : 0;
+// frames where a forearm or fist goes inside the chest or the waist: points along each forearm and hand, tested against
+// the chest's and the tail's boxes in their own space (shrunk 15% so touching the surface doesn't count)
+window.__through = () => {
+  const out = [], n = Math.round(mocap.duration * 30);
+  for (let f = 0; f <= n; f++) { mocap.apply(f / 30); fitted.update(); scene.updateMatrixWorld(true);
+    for (const k of ['L', 'R']) for (const p of armPoints(k)) { const w = insideBody(p); if (w) out.push([+(f / 30).toFixed(2), k, w]); } }
+  return out;
+};
 // arm directions relative to the chest, his against the clip's, in degrees, for each segment
 window.__cmp = (t) => {
   const fbx2 = window.fbx2;
@@ -262,6 +318,6 @@ window.__cmp = (t) => {
   return out;
 };
 window.__report = rep;
-window.__info = { pose, reach: window.__reach, clip: mocap && { dur: mocap.duration, facing: mocap.facing, check: window.__mocapCheck, scan: window.__scan }, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
+window.__info = { pose, reach: window.__reach, guard: window.__guard, clip: mocap && { dur: mocap.duration, facing: mocap.facing, check: window.__mocapCheck, scan: window.__scan }, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
 window.__ready = true;
 </script></body></html>

@@ -15,11 +15,13 @@
 //     front     { name: Vector3 }        optional: a bone's front at rest when it isn't +z (a palm-forward hand)
 //     twist     [['handR', 'foreR'], ...] hand turns about its length that go to the forearm
 //     curl      (side, amount 0..1) => {} sets a hand's fingers, side 'Left' or 'Right' as Mixamo names them
+//     lockTwist ['foreR', ...]           bones that never turn along their own length (forearms, hands)
 //     anchor    true for a floating rig: the hips keep only the turn about the vertical and the spine above
 //               takes the clip's own turn in space, so the waist holds while the upper body arches
 //   }
-//   m.play(clip, seconds, { weight, extra })  poses the rig at that moment (weight blends from its current pose; extra:
-//                                        { name: Quaternion } adds a turn to a bone on top of the clip, in the root's space)
+//   m.play(clip, seconds, { weight, extra, face })  poses the rig at that moment (weight blends from its current pose; extra:
+//                                        { name: Quaternion } adds a turn to a bone on top of the clip, in the root's space;
+//                                        face: true keeps the body facing front, without the clip's turn about the vertical)
 // Call it with the rig at rest (every bone at its bind turn) so the rest frames are measured right.
 window.Mocap = (() => {
   function bind(THREE, rig) {
@@ -37,6 +39,12 @@ window.Mocap = (() => {
     };
     const rest = {};
     for (const n of names) rest[n] = { q: inRoot(B[n]), dir: rig.ends[n].clone().sub(posIn(B[n])), front: (rig.front && rig.front[n]) || new V(0, 0, 1) };
+    // bones that keep no turn along their own length (rig.lockTwist), measured from their rest turn
+    const lock = new Set(rig.lockTwist || []), restLocal = {}, along = {};
+    for (const n of names) {
+      restLocal[n] = B[n].quaternion.clone();
+      along[n] = rest[n].dir.clone().applyQuaternion(rest[n].q.clone().invert()).normalize();
+    }
     const cache = new WeakMap(), TRUNK = /^(Hips|Spine\d?|Neck|Head|LeftShoulder|RightShoulder)$/;
     // per clip: the turn that takes each rig bone from its rest into the clip's T-pose (from two directions each)
     function tposeFor(clip) {
@@ -60,6 +68,10 @@ window.Mocap = (() => {
       const T = tposeFor(clip), f = Math.max(0, Math.min(clip.frames - 1, t * clip.fps)), w = o.weight ?? 1;
       const Ds = {}, Dt = {}, Ex = {}, pq = new Qt();
       for (const n of names) Ds[n] = clip.q[rig.map[n]] ? sample(clip.q[rig.map[n]], f) : new Qt();
+      // face: take the clip's turn about the vertical (its hips') off every bone, so the body keeps facing front while
+      // everything else the clip does stays (Gid, 4 Dec 2026, on the axe chop: "should not rotate outward. keep it steady")
+      // (measured at the chest when the rig has one, since a body often turns at the waist as well as at the hips)
+      if (o.face) { const c = names.find(n => rig.map[n] === 'Spine2') || names.find(n => !rig.parent[n]); if (c) { const yi = twistAbout(Ds[c], Y).invert(); for (const n of names) Ds[n].premultiply(yi); } }
       for (const n of names) {
         if (!T[n]) continue;
         const p = rig.parent[n];
@@ -74,6 +86,12 @@ window.Mocap = (() => {
         const bone = B[n];
         bone.parent.updateWorldMatrix(true, false);
         const local = inRoot(bone.parent).invert().multiply(want);
+        if (lock.has(n)) {
+          // no turn along the bone's own length (Gid, 4 Dec 2026: "can you not make the forearm rotate?"): keep only
+          // the swing away from its rest, so a forearm never rolls and a hand only bends at the wrist
+          const rel = restLocal[n].clone().invert().multiply(local);
+          local.copy(restLocal[n]).multiply(twistAbout(rel, along[n]).invert().premultiply(rel.clone()).normalize());
+        }
         bone.quaternion.slerp(local, w);
         bone.updateMatrixWorld(true);
       }
