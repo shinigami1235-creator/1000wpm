@@ -1,5 +1,5 @@
 // #/privacy and #/terms (Gid, 5 Dec 2026). Plain pages linked from the footer. Change the date in EFFECTIVE when
-// either text changes. Contact is support@stormtyper.com, which Forward Email sends to the Stormtyper Gmail.
+// either text changes. Run by Art (10000wpm) in Thailand, so the privacy policy follows Thailand's PDPA. Contact is support@stormtyper.com, which Forward Email sends to the Stormtyper Gmail.
 (() => {
   const EFFECTIVE = '5 December 2026';
   const MAIL = '<a href="mailto:support@stormtyper.com">support@stormtyper.com</a>';
@@ -7,7 +7,7 @@
   const PRIVACY = `
     <h1>Privacy policy</h1>
     <p class="lg-date">Effective ${EFFECTIVE}</p>
-    <p>This page covers what Stormtyper keeps about you, where it's stored and how to delete it. Stormtyper is the typing game at stormtyper.com. Questions go to ${MAIL}.</p>
+    <p>This page covers what Stormtyper keeps about you, where it's stored and how to delete it. Stormtyper is the typing game at stormtyper.com, run by Art (10000wpm) in Thailand. Art is the data controller under Thailand's Personal Data Protection Act B.E. 2562 (2019), and questions go to ${MAIL}.</p>
 
     <h2>Playing as a guest</h2>
     <p>Guests send us nothing. Your name, coins, items, runs and settings stay in your browser's storage on that device and clearing the site's data in your browser deletes them.</p>
@@ -20,6 +20,9 @@
       <li>Your game progress, so it loads on every device you sign in on: coins, items, bots, runs, scores and settings.</li>
     </ul>
 
+    <h2>Why we use it</h2>
+    <p>To run the account you asked for: signing you in, saving your progress and showing your Operator ID. We don't use it for anything else.</p>
+
     <h2>Who stores it</h2>
     <p>Three companies run parts of the game for us:</p>
     <ul>
@@ -27,6 +30,7 @@
       <li><b>Resend</b> sends the sign-in code emails from servers in Tokyo so it sees your email address.</li>
       <li><b>GitHub Pages</b> serves the site's files and sees what any website host sees, like your IP address.</li>
     </ul>
+    <p>Supabase and Resend keep your data outside Thailand, in Singapore and Japan.</p>
 
     <h2>What we don't do</h2>
     <p>There are no ads, no ad tracking and no analytics. We don't sell your data or share it for marketing.</p>
@@ -40,25 +44,29 @@
     <h2>How long we keep it</h2>
     <p>Your account and its save stay until you delete them.</p>
 
-    <h2>Seeing, changing or deleting your data</h2>
+    <h2>Your rights</h2>
+    <p>Under the PDPA you can:</p>
     <ul>
-      <li>Change your player name on your Profile.</li>
-      <li>Delete your account under Profile &gt; Account. That deletes your email, date of birth, name and save.</li>
-      <li>For a copy of what we hold or anything else, email ${MAIL}.</li>
+      <li>get a copy of your data, including in a form you can move to another service</li>
+      <li>have wrong data corrected, and change your player name yourself on your Profile</li>
+      <li>have your data deleted with Delete account under Profile &gt; Account, which deletes your email, date of birth, name and save</li>
+      <li>object to how we use your data, ask us to pause using it, or withdraw consent you gave</li>
+      <li>complain to Thailand's Personal Data Protection Committee</li>
     </ul>
+    <p>For anything you can't do in the game, email ${MAIL}.</p>
 
     <h2>Changes</h2>
     <p>When this policy changes, the new version goes on this page with a new date.</p>
 
     <h2>Law</h2>
-    <p>This policy is governed by the laws of the Philippines.</p>
+    <p>This policy is governed by the laws of Thailand.</p>
 
     <p class="lg-see">The rules for playing are in the <a href="#/terms">Terms of play</a>.</p>`;
 
   const TERMS = `
     <h1>Terms of play</h1>
     <p class="lg-date">Effective ${EFFECTIVE}</p>
-    <p>These are the rules for playing Stormtyper at stormtyper.com. Playing the game or making an account means you accept them. Questions go to ${MAIL}.</p>
+    <p>These are the rules for playing Stormtyper at stormtyper.com, run by Art (10000wpm) in Thailand. Playing the game or making an account means you accept them. Questions go to ${MAIL}.</p>
 
     <h2>Accounts</h2>
     <p>Accounts are for players 13 and over. Keep your email account secure since anyone who can read it can sign in as you.</p>
@@ -87,7 +95,7 @@
     <p>When these terms change, the new version goes on this page with a new date and playing after that means you accept it.</p>
 
     <h2>Law</h2>
-    <p>These terms are governed by the laws of the Philippines.</p>
+    <p>These terms are governed by the laws of Thailand.</p>
 
     <p class="lg-see">What we keep about you is in the <a href="#/privacy">Privacy policy</a>.</p>`;
 
