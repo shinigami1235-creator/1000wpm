@@ -981,7 +981,7 @@ window.SuperFight = (() => {
             nextLine = at + F.gap([0, 3900, 3400, 2900][F.phase]);
           }
           // test hook for recordings: window.__sbForce = 'tubes' or 'wall' starts that attack as soon as it can
-          if (typeof window !== 'undefined' && window.__sbForce && !busy() && !attackLive()) { const k = window.__sbForce; window.__sbForce = null; if (k === 'wall' && F.phase >= 2) return startWall(at); if (k === 'tubes') return startTubes(at); }
+          if (typeof window !== 'undefined' && window.__sbForce && !busy() && !attackLive()) { const k = window.__sbForce; window.__sbForce = null; if (k === 'wall' && F.phase >= 2) return startWall(at); if (k === 'tubes') return startTubes(at); if (k === 'grab') nextGrab = 0; }
           if (busy()) return;
           // the pressure attacks start only with nothing else at Art in the air
           if (F.phase >= 2 && at >= nextWall && !attackLive()) return startWall(at);
