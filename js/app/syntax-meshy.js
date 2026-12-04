@@ -88,21 +88,29 @@ window.SyntaxMeshy = (() => {
         // counts the points it pushes in further
         const inside = (bA, tA) => at(bA, tA).filter(inHilt).length, start = inside(-b.rest, t ? -t.rest : 0);
         const hit = (bA, tA) => inside(bA, tA) > start + 2;
+        // the tip alone may sink a little into the bar's surface, so a finger that meets the bar right at its knuckle
+        // (the middle, where the bar crosses closest) still curls over and touches it
+        const tipHit = (bA, tA) => inside(bA, tA) > start + 2 + (bp.length + tp.length) * 0.06;
         let bA = -b.rest, tA = t ? -t.rest : 0;
         // the thumb swings across no further than it does in a fist, and its tip curls the negative way round (its
         // hinge axis comes out of the cut reversed)
         const bMax = b.thumb ? 0.6 : b.max != null ? b.max : 2.4, tS = t && t.thumb ? -S : S;
         // wrap: the knuckle turns while it can, and when the finger meets the hilt the tip folds round it, which can
         // free the knuckle to turn on; it stops when neither can move
-        const tMax = t ? (t.thumb ? 1.4 : TIP_MAX - t.rest) : 0, tFrom = t ? -t.rest : 0;
+        // round a hilt a tip folds as far as it takes to reach it (up to 125° from its knuckle segment), past the fist's
+        // limit, since the bar keeps it out of the palm
+        const tMax = t ? (t.thumb ? 1.4 : 2.2 - t.rest) : 0, tFrom = t ? -t.rest : 0;
         for (let moved = true, n = 0; moved && n < 400; n++) {
           moved = false;
+          const tOk = x => Math.abs(x - tFrom) <= tMax + (t && !t.thumb ? t.rest : 0);
           if (bA + S <= bMax && !hit(bA + S, tA)) { bA += S; moved = true; }
-          else if (t && Math.abs(tA + tS - tFrom) <= tMax + (t.thumb ? 0 : t.rest) && !hit(bA, tA + tS)) { tA += tS; moved = true; }
+          else if (t && tOk(tA + tS) && !tipHit(bA, tA + tS)) { tA += tS; moved = true; }
+          // both blocked on their own: the knuckle turns on while the tip folds round further, the way a finger wraps
+          else if (t && bA + S <= bMax) for (let k = 2; k <= 8 && !moved; k++) if (tOk(tA + k * tS) && !hit(bA + S, tA + k * tS)) { bA += S; tA += k * tS; moved = true; }
         }
         // the tip then presses on round the bar a little further, the way fingertips dig in to hold it, sinking just
         // under its surface
-        if (t && !t.thumb) tA = Math.min(tA + num(o.gripCurl, 0.45), TIP_MAX - t.rest + 0.4);
+        if (t && !t.thumb) tA = Math.min(tA + num(o.gripCurl, 0.45), 2.2 - t.rest + 0.4);
         out[b.name] = bA; if (t) out[t.name] = tA;
       }
       return out;
