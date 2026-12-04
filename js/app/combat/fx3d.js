@@ -49,6 +49,11 @@ Combat.FX = (() => {
     // ---------- lines and shapes: instanced glowing boxes, rebuilt every frame ----------
     const SEG = 1600;
     const segMat = own(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+    // a line that passes right by the lens fades out there, so a cutaway close to a spell never goes white (4 Dec 2026)
+    segMat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <project_vertex>', '#include <project_vertex>\n  vNear = smoothstep(1.0, 3.2, -mvPosition.z);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= vNear;');
+    };
     const segs = new THREE.InstancedMesh(own(new THREE.BoxGeometry(1, 1, 1)), segMat, SEG);
     segs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     segs.setColorAt(0, new THREE.Color());
@@ -147,9 +152,12 @@ Combat.FX = (() => {
     pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1).setUsage(THREE.DynamicDrawUsage));
     pGeo.setAttribute('aGlyph', new THREE.BufferAttribute(pGly, 1).setUsage(THREE.DynamicDrawUsage));
     const pMat = own(new THREE.ShaderMaterial({
-      uniforms: { uAtlas: { value: atlasTex }, uScale: { value: 600 } },
-      vertexShader: `attribute vec3 aCol; attribute float aSize; attribute float aGlyph; uniform float uScale; varying vec3 vC; varying float vG;
-        void main(){ vC = aCol; vG = aGlyph; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      uniforms: { uAtlas: { value: atlasTex }, uScale: { value: 600 }, uMaxPx: { value: 90 } },
+      vertexShader: `attribute vec3 aCol; attribute float aSize; attribute float aGlyph; uniform float uScale; uniform float uMaxPx; varying vec3 vC; varying float vG;
+        // (4 Dec 2026) no white-outs: a glyph close to the lens fades out instead of filling the screen, and none
+        // is drawn bigger than a slice of the view
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float z = -mv.z; vC = aCol * smoothstep(1.4, 4.0, z); vG = aGlyph;
+          gl_PointSize = min(aSize * uScale / max(0.5, z), uMaxPx); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D uAtlas; varying vec3 vC; varying float vG;
         void main(){ vec2 uv = vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y); float cx = mod(vG, 4.0), cy = floor(vG / 4.0);
           vec4 t = texture2D(uAtlas, vec2((uv.x + cx) / 4.0, (uv.y + 3.0 - cy) / 4.0)); if (t.a < 0.02) discard; gl_FragColor = vec4(vC * t.a, t.a); }`,
@@ -208,12 +216,12 @@ Combat.FX = (() => {
     const shells = Array.from({ length: 5 }, () => {
       const mat = own(new THREE.ShaderMaterial({
         uniforms: { uCol: { value: new THREE.Color() }, uAmt: { value: 0 }, uHex: { value: 0 }, uTime: { value: 0 } },
-        vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
-          void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: `uniform vec3 uCol; uniform float uAmt; uniform float uHex; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vW;
+          void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = position; vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `uniform vec3 uCol; uniform float uAmt; uniform float uHex; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vW;
           void main(){ float f = pow(1.0 - abs(dot(normalize(vN), vV)), 2.0);
             float hex = uHex * smoothstep(0.86, 1.0, max(abs(sin(vP.x * 9.0 + vP.y * 5.0)), abs(sin(vP.y * 10.0 - vP.z * 4.0 + uTime))));
-            float a = (f * 0.9 + 0.08 + hex * 0.5) * uAmt; gl_FragColor = vec4(uCol * a, a); }`,
+            float a = (f * 0.9 + 0.08 + hex * 0.5) * uAmt * smoothstep(1.2, 3.5, length(cameraPosition - vW)); gl_FragColor = vec4(uCol * a, a); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       }));
       const m = new THREE.Mesh(own(new THREE.SphereGeometry(1, 36, 22)), mat);
@@ -264,9 +272,10 @@ Combat.FX = (() => {
     sGeo.setAttribute('aSize', new THREE.BufferAttribute(sSize, 1).setUsage(THREE.DynamicDrawUsage));
     sGeo.setAttribute('aRot', new THREE.BufferAttribute(sRot, 1).setUsage(THREE.DynamicDrawUsage));
     const sMat = own(new THREE.ShaderMaterial({
-      uniforms: { uPuff: { value: puffTex }, uScale: { value: 600 } },
-      vertexShader: `attribute vec4 aCol; attribute float aSize; attribute float aRot; uniform float uScale; varying vec4 vC; varying float vR;
-        void main(){ vC = aCol; vR = aRot; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      uniforms: { uPuff: { value: puffTex }, uScale: { value: 600 }, uMaxPx: { value: 90 } },
+      vertexShader: `attribute vec4 aCol; attribute float aSize; attribute float aRot; uniform float uScale; uniform float uMaxPx; varying vec4 vC; varying float vR;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float z = -mv.z; vC = aCol; vC.a *= smoothstep(2.0, 6.0, z); vR = aRot;
+          gl_PointSize = min(aSize * uScale / max(0.5, z), uMaxPx * 3.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D uPuff; varying vec4 vC; varying float vR;
         void main(){ vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
           float a = texture2D(uPuff, p + 0.5).a * vC.a; if (a < 0.004) discard; gl_FragColor = vec4(vC.rgb, a); }`,
@@ -514,7 +523,7 @@ Combat.FX = (() => {
     // Every spell is told in five beats: anticipation at the caster (sigil), the cast, travel (comet),
     // the impact (a layered hit) and the aftermath (smoke, embers, a burn on the floor).
     const h0 = new V(), h1 = new V(), h2 = new V(), h3 = new V(), h4 = new V(), h5 = new V(), hu = new V(), hv = new V();
-    const EMBER = C('#ffd9a0');
+    const EMBER = C('#ffd9a0'), DUSTC = C('#9a958c');
     // a ring that grows and fades; nrm null faces the camera
     function shock(at, col, r0, r1, dur = 0.4, w = 0.15, nrm = null, k0 = 1.4) {
       const e = add({ at: at.clone(), nrm: nrm ? nrm.clone() : null });
@@ -540,7 +549,8 @@ Combat.FX = (() => {
         burst(at, Math.round(18 + 22 * s), 9 * s, col, 0.35 * Math.sqrt(s), 0.6, o2.glyph == null ? G.star : o2.glyph, { drag: 2.2 });
         burst(at, Math.round(8 + 12 * s), 12 * s, EMBER, 0.28, 0.9, G.ember, { drag: 1.2, grav: 9, up: 0.5 });
       }
-      smoke(at, Math.round(3 + 4 * s), col, 2.2 * s, 1.1 + 0.4 * s, { speed: 2.5 * s, spread: 0.6 * s, alpha: 0.42 });
+      // (4 Dec 2026) thinner smoke: a run of hits left a haze over the whole shot
+      if (!o2.noSmoke) smoke(at, Math.round(2 + 2.5 * s), col, 2 * s, 1 + 0.4 * s, { speed: 2.5 * s, spread: 0.6 * s, alpha: 0.3 });
       const floor = o2.floor || at.y < 3.5, rings = !o2.noRing;
       if (!floor && rings) shock(at, col, 0.6 * s, 6 * s, 0.38 + 0.1 * s, 0.18 * s);
       if (big && !floor && rings) shock(at, WHITE, 0.4 * s, Math.min(14, 7 * s), 0.5, 0.08 * s, null, 0.7);
@@ -549,7 +559,7 @@ Combat.FX = (() => {
         h4.set(at.x, 0.05, at.z);
         decal(h4, col, 6 * s, 1.1 + 0.4 * s, 0.7);
         if (rings) shock(h4, col, 0.8 * s, Math.min(10, 5.5 * s), 0.5, 0.2 * s, UP, 1.1);
-        if (!reduce) smoke(h4, Math.round(4 + 3 * s), C('#9a958c'), 2.4 * s, 1.3, { flat: true, speed: 4 * s, alpha: 0.38, tint: 0.15 });
+        if (!reduce && !o2.noSmoke) smoke(h4, Math.round(3 + 2 * s), DUSTC, 2.2 * s, 1.2, { flat: true, speed: 4 * s, alpha: 0.28, tint: 0.15 });
       }
       juice('shake', (o2.shake == null ? 0.12 + 0.14 * s : o2.shake));
     }
@@ -594,11 +604,11 @@ Combat.FX = (() => {
           for (let i = 1; i <= 8; i++) {
             path(tl + (hd - tl) * i / 8, h3);
             const f = i / 8;
-            seg(h2, h3, w * 0.9 * f, col, 0.5 * f);
-            seg(h2, h3, w * 0.28 * f, e.core, 1.5 * f);
+            seg(h2, h3, w * 0.6 * f, col, 0.5 * f);
+            seg(h2, h3, w * 0.2 * f, e.core, 1.4 * f);
             h2.copy(h3);
           }
-          flare(h3, col, w * 3.6, 0.05, 1.2, 0.1); flare(h3, e.core, w * 1.3, 0.04, 1.1, 0.1);
+          flare(h3, col, w * 1.9, 0.05, 1.0, 0.1); flare(h3, e.core, w * 0.75, 0.04, 1.1, 0.1);   // a hard head, not a glow ball (4 Dec 2026)
           if (!reduce) spawn(h3, _pv.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(2), Math.random() < 0.4 ? WHITE : col, 0.32 * w, 0.35, o2.glyph || G.dot, { drag: 2 });
           return true;
         }
@@ -612,7 +622,7 @@ Combat.FX = (() => {
       hu.copy(Math.abs(dir.y) > 0.9 ? Z : UP).cross(dir).normalize(); hv.copy(dir).cross(hu).normalize();
       h2.copy(base).addScaledVector(dir, len);
       crystal(base, dir, len, r, col, k, spin);
-      seg(base, h2, r * 1.1, col, 0.1 * k);       // a faint glow round it
+      seg(base, h2, r * 0.7, col, 0.035 * k);     // a faint glow round it (4 Dec 2026: was a green fog over the whole crystal)
       seg(base, h2, r * 0.18, core, 0.8 * k);     // the lit heart
       for (let j = 0; j < 3; j++) {               // three lit edges running to the tip
         const a = spin + j / 3 * Math.PI * 2 + Math.PI / 6;
@@ -1099,7 +1109,8 @@ Combat.FX = (() => {
     const TOP = TIER_COL.length - 1;
     const coreSpr = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false })));
     coreSpr.visible = false; coreSpr.renderOrder = 8; root.add(coreSpr);
-    const chg = { on: false, at: new V(), L: 0, show: 0, tier: 0, sh: null, spin: 0, wind: 0, pull: -1 };
+    const chg = { on: false, at: new V(), L: 0, show: 0, tier: 0, sh: null, spin: 0, wind: 0, pull: -1, hush: 0 };
+    let specialOn = false;
     function charge(at, level, tier = 0) {
       chg.at.copy(at); chg.L = clamp(level, 0, 1); chg.tier = clamp(tier | 0, 0, TOP);
       if (chg.L > 0 && !chg.on) { chg.on = true; chg.show = 0; }
@@ -1123,7 +1134,10 @@ Combat.FX = (() => {
       const want = chg.on ? chg.L : 0;
       chg.show += (want - chg.show) * Math.min(1, dt * 10);
       if (chg.on && want <= 0 && chg.show < 0.02) chg.on = false;
-      const L = chg.show;
+      // while a special plays the orb steps back: smaller and dimmer, no crackle, so a cutaway behind your bot
+      // shows the spell and not the orb (Gid, 4 Dec 2026: the orb filled the frame in Boss Rush)
+      chg.hush += ((specialOn ? 1 : 0) - chg.hush) * Math.min(1, dt * 8);
+      const L = chg.show * (1 - 0.6 * chg.hush);
       if (!chg.on && L < 0.02) {
         coreSpr.visible = false;
         if (chg.sh) { freeShell(chg.sh); chg.sh = null; }
@@ -1133,18 +1147,18 @@ Combat.FX = (() => {
       const col = TIER_COL[chg.tier];
       const w = chg.wind;                       // 0..1 while winding up: tighter and brighter
       chg.spin += dt * (2 + L * 4 + w * 14);
-      const r = (0.35 + 1.05 * L) * (1 - 0.35 * w);
+      const r = (0.35 + 1.05 * L) * (1 - 0.35 * w) * (1 - 0.45 * chg.hush);
       const c = chg.at;
       if (!chg.sh) chg.sh = shell();
       const m = chg.sh.m;
       m.position.copy(c); m.scale.setScalar(r);
       m.material.uniforms.uCol.value.copy(col);
-      m.material.uniforms.uAmt.value = 0.35 + 0.5 * L + w * 0.5;
+      m.material.uniforms.uAmt.value = (0.35 + 0.5 * L + w * 0.5) * (1 - 0.5 * chg.hush);
       m.material.uniforms.uHex.value = 0.4 + 0.6 * L;
       coreSpr.visible = true; coreSpr.position.copy(c);
       coreSpr.scale.setScalar(r * (2.2 + w * 0.8) * (1 + 0.06 * Math.sin(clock * 31)));
       coreSpr.material.color.copy(col).lerp(WHITE, 0.2 + 0.35 * w).multiplyScalar(0.5 + 0.4 * L + 0.2 * w);
-      coreSpr.material.opacity = 0.35 + 0.45 * L;
+      coreSpr.material.opacity = (0.35 + 0.45 * L) * (1 - 0.6 * chg.hush);
       // rings: one at the start, up to four when full, each on its own tilt
       const rings = 1 + Math.floor(L * 3.2);
       for (let i = 0; i < rings; i++) {
@@ -1162,7 +1176,7 @@ Combat.FX = (() => {
         }
       }
       // crackle once it's half full: short arcs that jump off the surface every frame
-      if (L > 0.45 && !reduce) {
+      if (L > 0.45 && !reduce && chg.hush < 0.5) {
         const n = Math.round(2 + (L - 0.45) * 8 + w * 4);
         for (let i = 0; i < n; i++) {
           t2.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
@@ -1263,19 +1277,30 @@ Combat.FX = (() => {
     SP['data-spike'] = (e, cs, tg) => {
       const S = sizeOf(tg) / 6, col = C(Theme.hex('accent')), core = C('#e4fff0');
       P(tg, 'base', e.base = new V()); P(cs, 'pos', e.src = new V()); e.src.y = 0.08;
+      // (4 Dec 2026) sized to the target's height: the spikes stood taller than the Boss Rush titans and filled the shot
+      P(tg, 'top', t1); const HT = clamp(t1.y, 5, 40);
+      // they break out of the floor in a row across the front of the target, on your side of it, so its body can't hide
+      // them (4 Dec 2026: leaning into a World Boss's legs they were lost inside it); the crack runs to the middle one
+      e.fw = new V(e.src.x - e.base.x, 0, e.src.z - e.base.z); if (e.fw.lengthSq() < 1e-4) e.fw.set(0, 0, 1); e.fw.normalize();
+      e.sd = new V(e.fw.z, 0, -e.fw.x);
+      e.foot = new V().copy(e.base).addScaledVector(e.fw, 2.6 * S).setY(0);
       sigil(cs, col, 0.32);
       e.spikes = []; e.crack = [];
       e.strike = (i, h) => {
-        const a = (i / 3) * Math.PI * 2 + rnd(-0.4, 0.4), r = i === 1 ? 0 : 2.6 * S;
+        const x = (i === 1 ? 0 : i === 0 ? -1 : 1) * 2.6 * S, f = (i === 1 ? 0.6 : 0) * S + rnd(-0.3, 0.3) * S;
         // Gid, 4 Dec 2026: the spikes "sometimes appear above the floor". Each one now starts under the floor and breaks up
         // through it, leaving a lit crack on the floor round its foot
-        const s = { at: new V(e.base.x + Math.cos(a) * r, e.base.y - 0.9 * S, e.base.z + Math.sin(a) * r + 1.5 * S), t: 0, h: rnd(11, 15) * S, lean: new V(rnd(-0.28, 0.28), 1, rnd(-0.1, 0.3)).normalize(), spin: rnd(0, 6),
+        const s = { at: new V().copy(e.foot).addScaledVector(e.sd, x).addScaledVector(e.fw, f).setY(-0.9 * S), t: 0, h: HT * (i === 1 ? 0.78 : rnd(0.55, 0.68)), lean: new V(rnd(-0.28, 0.28), 1, rnd(-0.1, 0.3)).normalize(), spin: rnd(0, 6),
           side: new V(rnd(-0.9, 0.9), 0.8, rnd(-0.2, 0.6)).normalize() };
         // a third, smaller crystal on the other side of its foot
         s.off3 = new V(-s.side.x, 0, -s.side.z).normalize(); s.dir3 = new V(-s.side.x * 0.7, 0.85, -s.side.z * 0.5 + 0.2).normalize();
+        // (4 Dec 2026) each one leans in toward the target's core, so the tips stab into its body instead of fanning out
+        P(tg, 'pos', t5); t5.sub(s.at).setY(0);
+        s.lean.set(t5.x * 0.09 + rnd(-0.06, 0.06), 1, t5.z * 0.09).normalize();
         e.spikes.push(s);
-        t6.copy(s.at).setY(e.base.y + 0.4);
-        impact(t6, col, 0.85 * S, { floor: true, shake: i === 2 ? 0.3 : 0.2 });
+        t6.copy(s.at).setY(0.4);
+        impact(t6, col, 0.85 * S, { floor: true, noFlare: true, noSmoke: i !== 1, shake: i === 2 ? 0.3 : 0.2 });
+        flare(t6, core, 1.6 * S, 0.08, 1);
         decal(s.at, col, 5.5 * S, 1.6, 0.85, 0.15);
         if (!reduce) burst(t6, 14, 7 * S, CHIP, 0.55, 1, G.box, { up: 1.3, grav: 18, drag: 0.5 });   // chips of floor
         react(tg, 'flinch', h.power);
@@ -1286,13 +1311,13 @@ Combat.FX = (() => {
         const u = clamp(e.t / 0.32, 0, 1);
         if (e.t < 1.6) {
           const k = e.t < 0.32 ? 1 : 1 - (e.t - 0.32) / 1.3;
-          t1.lerpVectors(e.src, e.base, ease(u)); t1.y = 0.08;
+          t1.lerpVectors(e.src, e.foot, ease(u)); t1.y = 0.08;
           if (e.t < 0.34 || !e.crack.length) jag(e.src, t1, 16, 0.03, e.crack);
           line(e.crack, 1.0 * S, col, 0.22 * k);
           line(e.crack, 0.22 * S, core, 1.3 * k);
           if (u < 1 && !reduce) {
             spawn(t1, _pv.set(rnd(-2, 2), rnd(3, 7), rnd(-2, 2)), Math.random() < 0.5 ? core : col, 0.35, 0.45, G.ember, { grav: 14 });
-            if (Math.random() < 0.6) puff(t1, _pv.set(rnd(-0.6, 0.6), 1.4, rnd(-0.6, 0.6)), DUST, 1.4 * S, 0.9, 0.3);
+            if (Math.random() < 0.25) puff(t1, _pv.set(rnd(-0.6, 0.6), 1.4, rnd(-0.6, 0.6)), DUST, 1.2 * S, 0.8, 0.22);
           }
         }
         for (const s of e.spikes) {
@@ -1303,17 +1328,16 @@ Combat.FX = (() => {
               s.shattered = true; t2.copy(s.at).addScaledVector(s.lean, s.h * 0.6);
               burst(t2, 30, 10, col, 0.5, 0.9, G.shard, { grav: 14, drag: 0.4 });
               burst(t2, 16, 6, core, 0.28, 0.7, G.star, { drag: 2 });
-              smoke(t2, 3, col, 2 * S, 1, { speed: 1.5, alpha: 0.3 });
               light(t2, col, 0.5, 0.25);
             }
             continue;
           }
           // the main crystal and a smaller one leaning off its base
-          prism(s.at, s.lean, (s.h + 0.9 * S) * g, 1.2 * S, col, core, fade, 5, s.spin);
+          prism(s.at, s.lean, (s.h + 0.9 * S) * g, 0.85 * S, col, core, fade, 5, s.spin);
           t3.copy(s.at).addScaledVector(s.side, 0.6 * S);
-          prism(t3, s.side, (s.h * 0.42 + 0.9 * S) * g, 0.62 * S, col, core, fade * 0.9, 5, s.spin + 1);
+          prism(t3, s.side, (s.h * 0.42 + 0.9 * S) * g, 0.5 * S, col, core, fade * 0.9, 5, s.spin + 1);
           t3.copy(s.at).addScaledVector(s.off3, 0.7 * S);
-          prism(t3, s.dir3, (s.h * 0.28 + 0.9 * S) * g, 0.45 * S, col, core, fade * 0.8, 5, s.spin + 2);
+          prism(t3, s.dir3, (s.h * 0.28 + 0.9 * S) * g, 0.36 * S, col, core, fade * 0.8, 5, s.spin + 2);
           if (s.t < 0.06) flare(t2.copy(s.at).addScaledVector(s.lean, s.h * 0.5), col, 3.2 * S, 0.2, 0.7);   // was 7 S: a green blob over the whole boss
         }
         return e.t < 2.2;
@@ -1404,7 +1428,7 @@ Combat.FX = (() => {
       sigil(cs, col, 0.25, 2);
       P(cs, 'pos', t1);
       t2.copy(t1).setY(0.3);
-      flare(t1, col, 10, 0.4, 1.1);
+      flare(t1, col, 4, 0.3, 1);
       burst(t1, 50, 11, col, 0.4, 0.7, G.dot, { up: 0.8, drag: 2 });
       burst(t2, 40, 8, hot, 0.35, 1.1, G.ember, { up: 1.6, drag: 1, grav: -2 });
       smoke(t2, 6, red, 2.4, 1.4, { up: 3, speed: 2, alpha: 0.4, tint: 0.5 });
@@ -1412,7 +1436,7 @@ Combat.FX = (() => {
       decal(t2, col, 7, 1.2, 0.6);
       light(t1, col, 1.6, 0.6);
       juice('shake', 0.25);
-      e.tongues = Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * Math.PI * 2, h: rnd(1.5, 2.6), ph: rnd(0, 6) }));
+      e.tongues = Array.from({ length: 10 }, (_, i) => ({ a: i / 10 * Math.PI * 2, h: rnd(2.2, 3.4), ph: rnd(0, 6) }));
       e.update = () => {
         P(cs, 'pos', t1);
         const k = 1 - e.t / 0.6; if (k <= 0) return false;
@@ -1429,84 +1453,131 @@ Combat.FX = (() => {
           }
         }
         circle(t2.copy(t1).setY(0.1), UP, 0.5 + e.t * 12, 0.16, col, 1.6 * k, 28);
+        // (4 Dec 2026) three rings of fire climb round you, the last one red, so the burst reads as a blaze going up
+        for (let j = 0; j < 3; j++) {
+          const v = (e.t - j * 0.08) / 0.45; if (v < 0 || v >= 1) continue;
+          circle(t2.set(t1.x, 0.1 + v * 3.6, t1.z), UP, 1.7 - 0.6 * v, 0.12, j === 2 ? red : j ? col : hot, 1.6 * (1 - v), 24, e.t * 4 * (j % 2 ? 1 : -1));
+        }
         return true;
       };
       aura('frenzy', true, { caster: cs, ms: (e.effect && e.effect.ms) || 8000 });
     };
 
-    // Binary rain heals its caster (Gid, 25 Nov 2026): a ring of code opens over you, zeros and ones
-    // rain down on you, green rings rise up you and a burst of crosses marks the heal.
+    // Binary rain heals its caster (Gid, 25 Nov 2026; rebuilt 4 Dec 2026, "more distinct", and no white-out): a ring
+    // of code opens over your bot and pours a column of zeros and ones down onto it, green rings of light climb it
+    // as it mends, and a burst of crosses marks the heal. The glyphs stay small and in a tight column round the bot,
+    // so a close camera on your bot sees the rain and not a wall of glyphs.
     SP['binary-rain'] = (e, cs) => {
-      const col = C('#5dff9e'), hi = C('#d9ffe9'), end = 2.4;
+      const col = C('#5dff9e'), hi = C('#d9ffe9'), deep = C('#1c9e5a'), end = 2.3, TOP_Y = 3.4;
       sigil(cs, col, 0.4, 1.8);
-      e.cols = Array.from({ length: 12 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(1.05, 1.9), z: rnd(-0.6, 0.6), next: 0 }));
+      e.cols = Array.from({ length: 10 }, (_, i) => ({ a: i / 10 * Math.PI * 2, r: i % 2 ? 1.15 : 0.85, next: rnd(0.15, 0.3) }));
+      e.rings = [0.45, 0.95, 1.45, 1.95];
       const ro = { t: 0, ending: 0 };
       e.update = () => {
         P(cs, 'pos', t1);
         ro.t = e.t; if (e.t > end && !ro.ending) ro.ending = e.t;
         if (e.t < end + 0.4) readout('rain', ro, t5.copy(t1), col, e.t > end ? 1 - (e.t - end) / 0.4 : Math.min(1, e.t / 0.3), 0, 1);
-        const open = ease(e.t / 0.35), close = e.t > end ? 1 - (e.t - end) / 0.4 : 1;
-        const on = e.t > 0.15 && e.t < end;
-        // the cloud of code the rain falls from: a flat drift of glyphs over you, lit from inside
+        const open = ease(e.t / 0.3), close = e.t > end ? Math.max(0, 1 - (e.t - end) / 0.4) : 1;
+        const on = e.t > 0.2 && e.t < end;
+        const fy = 0.05;   // the floor (y 0 in every arena)
+        // the port: two counter-turning rings of code over your bot, the source of the rain
         if (close > 0) {
-          t2.set(t1.x, t1.y + 4.6, t1.z);
-          for (let k = 0; k < 3; k++) spawn(t3.set(t2.x + rnd(-2.2, 2.2) * open, t2.y + rnd(-0.25, 0.35), t2.z + rnd(-1.2, 1.2) * open), _pv.set(rnd(-0.4, 0.4), 0.1, 0), Math.random() < 0.3 ? hi : col, rnd(0.45, 0.8), 0.35, Math.random() < 0.5 ? G.zero : G.one);
-          flare(t2, col, 2 * open, 0.06, 0.25 * close, 0.1);
+          t2.set(t1.x, t1.y + TOP_Y, t1.z);
+          circle(t2, UP, 1.45 * open, 0.07, col, 1.4 * close, 30, e.t * 1.6);
+          circle(t2, UP, 1.05 * open, 0.05, hi, 1.1 * close, 6, -e.t * 2.2);
+          for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + e.t * 1.6; seg(t3.set(t2.x + Math.cos(a) * 1.45 * open, t2.y, t2.z + Math.sin(a) * 1.45 * open), t4.set(t2.x + Math.cos(a) * 1.7 * open, t2.y + 0.05, t2.z + Math.sin(a) * 1.7 * open), 0.06, hi, 1.1 * close); }
         }
+        // the column: glyphs falling in ten streams round the bot, each stream a thin line of light
         for (const c of e.cols) {
+          t3.set(t1.x + Math.cos(c.a + e.t * 0.4) * c.r, 0, t1.z + Math.sin(c.a + e.t * 0.4) * c.r);
           if (on && e.t >= c.next) {
-            c.next = e.t + rnd(0.04, 0.1);
-            t3.set(t1.x + c.x + rnd(-0.1, 0.1), t1.y + rnd(3.5, 4.5), t1.z + c.z);
-            spawn(t3, _pv.set(0, -rnd(7, 10), 0), Math.random() < 0.25 ? hi : col, rnd(1.1, 1.6), rnd(0.45, 0.6), Math.random() < 0.5 ? G.zero : G.one);
+            c.next = e.t + rnd(0.07, 0.13);
+            spawn(t4.set(t3.x, t1.y + TOP_Y - 0.2, t3.z), _pv.set(0, -rnd(6, 8), 0), Math.random() < 0.25 ? hi : col, rnd(0.42, 0.6), (TOP_Y + t1.y - fy) / 7, Math.random() < 0.5 ? G.zero : G.one);
           }
-          if (on) seg(t3.set(t1.x + c.x, t1.y + 4.5, t1.z + c.z), t4.set(t1.x + c.x, t1.y - 1.2, t1.z + c.z), 0.05, col, 0.22 + 0.14 * Math.sin(e.t * 13 + c.x));
+          if (close > 0) seg(t4.set(t3.x, t1.y + TOP_Y, t3.z), t6.set(t3.x, fy, t3.z), 0.035, col, 0.4 * open * close);
         }
-        // green crosses rise off you as you mend
-        if (on && Math.random() < 0.5) spawn(t3.set(t1.x + rnd(-0.9, 0.9), t1.y - 1, t1.z + rnd(-0.5, 0.5)), _pv.set(0, rnd(1.5, 2.6), 0), Math.random() < 0.4 ? hi : col, rnd(0.4, 0.65), 0.9, G.plus, { drag: 0.6 });
+        // rings of light climb the bot as it mends
+        for (const r0 of e.rings) {
+          const u = (e.t - r0) / 0.55; if (u < 0 || u >= 1) continue;
+          t2.set(t1.x, fy + u * (TOP_Y + t1.y - fy), t1.z);
+          circle(t2, UP, 1.3 - 0.25 * u, 0.09, u < 0.5 ? hi : col, 1.6 * Math.sin(Math.PI * u), 28, u * 3);
+        }
+        // green crosses rise off you
+        if (on && Math.random() < 0.4) spawn(t3.set(t1.x + rnd(-0.8, 0.8), t1.y - 0.8, t1.z + rnd(-0.5, 0.5)), _pv.set(0, rnd(1.5, 2.6), 0), Math.random() < 0.4 ? hi : col, rnd(0.35, 0.5), 0.9, G.plus, { drag: 0.6 });
         if (e.t > 0.6 && !e.healed) {
           e.healed = true;
-          flare(t1, col, 2, 0.4, 1); light(t1, col, 1, 0.6);
-          burst(t1, 22, 4, hi, 0.55, 1, G.plus, { drag: 2.2, up: 0.9 });
-          decal(t1, col, 5, 2, 0);
+          flare(t1, col, 1.6, 0.3, 0.8); light(t1, col, 1, 0.6);
+          burst(t1, 18, 4, hi, 0.45, 1, G.plus, { drag: 2.2, up: 0.9 });
+          shock(t2.set(t1.x, fy + 0.02, t1.z), col, 0.6, 3.4, 0.5, 0.1, UP, 1.3);
+          decal(t1, deep, 4, 2, 0);
         }
         return e.t < end + 0.6;
       };
     };
-    // Echo pulse (30 Nov 2026): your last eight words come back as a volley. A bar graph of the eight rises over you,
-    // one bar per word, its height that word's damage; each bar fires in turn as a bolt with two ghosts behind it.
+    // Echo pulse, rebuilt (4 Dec 2026, Gid: "more distinct and flashier"): a sound wave, not a volley of bolts. Three
+    // arcs open in front of your bot like a speaker, then each of your last eight words goes out as a ring of sound
+    // with two echoes behind it, straight down a faint line to the target, and rings out on it. The last one lands
+    // hardest and the target rings with three ripples.
     SP['echo-pulse'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#6fe9ff'), hi = C('#c8f8ff'), deep = C('#1fa6cc');
+      const S = sizeOf(tg) / 6, col = C('#6fe9ff'), hi = C('#d8fbff'), deep = C('#1d8fb8');
       sigil(cs, col, 0.4, 1.7);
       const hits = e.hits.length ? e.hits : [{ at: 500, power: 20 }];
-      const mx = Math.max(1, ...hits.map(h => h.power)), FLY = 0.3, n = hits.length;
-      e.bars = hits.map((h, i) => ({ h: 0.45 + 1.5 * h.power / mx, go: Math.max(0.05, h.at / 1000 - FLY), i, fired: false }));
-      e.c = new V(); e.r = new V();
-      e.strike = (i, h) => { if (i === n - 1) { P(tg, 'pos', t6); t6.z += 1 * S; impact(t6, col, 0.9 * S, { noRing: true, glyph: G.dot }); } react(tg, 'flinch', h.power); };
-      e.update = () => {
+      const mx = Math.max(1, ...hits.map(h => h.power)), FLY = 0.28, n = hits.length;
+      const Sw = Math.max(0.7, S);
+      e.waves = hits.map((h, i) => ({ go: Math.max(0.05, h.at / 1000 - FLY), p: 0.6 + 0.4 * h.power / mx, i,
+        off: new V(Math.sin(i * 2.3) * 1.2, Math.cos(i * 1.7) * 1.3, 0) }));
+      e.c = new V(); e.aim = new V(); e.d = new V(); e.rips = [];
+      const aimOf = (w, out) => { P(tg, 'pos', out); out.addScaledVector(h5.subVectors(camera.position, out).normalize(), 1.2 * S); out.x += w.off.x * S; out.y += w.off.y * S; return out; };
+      e.strike = (i, h) => {
+        const w = e.waves[i] || e.waves[e.waves.length - 1], last = i === n - 1;
+        aimOf(w, t6);
+        e.rips.push({ at: t6.clone(), t: 0, s: (last ? 2.2 : 1) * w.p, last });
+        flare(t6, hi, (last ? 2.6 : 1.4) * S, 0.08, 1);
+        if (!reduce) burst(t6, last ? 34 : 12, (last ? 11 : 7) * S, i % 2 ? col : hi, 0.32, 0.45, G.dot, { drag: 3 });
+        if (last) { impact(t6, col, 1.0 * S, { noRing: true, noFlare: true, glyph: G.ring, shake: 0.45 }); juice('stop', 60); }
+        else { light(t6, col, 0.5, 0.12); juice('shake', 0.08); }
+        react(tg, last ? 'stagger' : 'flinch', h.power);
+      };
+      e.update = dt => {
         strikes(e);
-        P(cs, 'pos', e.c);
-        t1.subVectors(camera.position, e.c).normalize(); e.r.copy(UP).cross(t1).normalize();
-        for (const b of e.bars) {
-          t2.copy(e.c).addScaledVector(e.r, (b.i - (n - 1) / 2) * 0.44).addScaledVector(UP, 1.1);
-          if (!b.fired && e.t >= b.go) {
-            b.fired = true;
-            const top = t3.copy(t2).addScaledVector(UP, b.h * 0.6).clone();
-            const side = (b.i % 2 ? 1 : -1) * (1 + 0.4 * b.i) * S, arc = (1.5 + (b.i % 3) * 0.9) * Math.max(0.4, S);
-            const aim = out => { P(tg, 'pos', out); out.z += 1 * S; out.x += Math.sin(b.i * 2.3) * 1.4 * S; out.y += Math.cos(b.i * 1.7) * 1.6 * S; return out; };
-            comet(top, aim, FLY, col, 0.9, at => { flare(at, hi, 2.4 * S, 0.08, 1.1); if (!reduce) { burst(at, 14, 9 * S, col, 0.42, 0.45, G.shard, { drag: 3 }); burst(at, 6, 5 * S, hi, 0.3, 0.3, G.dot, { drag: 3 }); } }, { arc, side, core: hi });
-            comet(top, aim, FLY, deep, 0.6, null, { arc, side, delay: 0.05, core: col });
-            comet(top, aim, FLY, deep, 0.4, null, { arc, side, delay: 0.1, core: col });
-            flare(top, hi, 1.4, 0.12, 1.2);
+        P(cs, 'pos', e.c); P(tg, 'pos', e.aim);
+        e.d.subVectors(e.aim, e.c); const L = e.d.length(); e.d.divideScalar(L || 1);
+        const lastGo = e.waves[n - 1].go + FLY, end = lastGo + 0.75;
+        // the speaker: three arcs in front of your bot that open, pulse with each word and close after the last
+        const sk = clamp(e.t / 0.15, 0, 1) * (e.t > lastGo ? Math.max(0, 1 - (e.t - lastGo) / 0.3) : 1);
+        if (sk > 0) {
+          for (let j = 0; j < 3; j++) {
+            const beat = e.waves.reduce((a, w) => Math.max(a, 1 - Math.abs(e.t - w.go - j * 0.03) / 0.08), 0);
+            t2.copy(e.c).addScaledVector(e.d, 0.7 + j * 0.42);
+            circle(t2, e.d, (0.42 + j * 0.3) * (1 + 0.25 * Math.max(0, beat)), 0.07, j === 1 ? hi : col, (0.9 + 1.2 * Math.max(0, beat)) * sk, 22, clock * (j % 2 ? 1.5 : -1.5));
           }
-          if (b.fired) continue;
-          const grow = ease((e.t - b.i * 0.025) / 0.2), k = clamp(e.t / 0.12, 0, 1);
-          t3.copy(t2).addScaledVector(UP, b.h * grow);
-          seg(t2, t3, 0.24, col, 0.7 * k, 0.24); seg(t2, t3, 0.06, hi, 0.9 * k, 0.06);
-          // the echo: a fainter twin of the bar, jittering beside it
-          t4.copy(t2).addScaledVector(e.r, 0.1); t5.copy(t3).addScaledVector(e.r, 0.1).addScaledVector(UP, 0.12 * Math.sin(e.t * 22 + b.i));
-          seg(t4, t5, 0.12, deep, 0.45 * k, 0.12);
         }
-        return e.t < hits[n - 1].at / 1000 + 0.6;
+        // the line the sound runs down, faint and steady
+        if (e.t < lastGo + 0.1) { const k = clamp(e.t / 0.2, 0, 1) * 0.35; t2.copy(e.c).addScaledVector(e.d, 1.2); seg(t2, e.aim, 0.05, col, k); }
+        // the rings: each word's ring and two echoes behind it, growing as they go
+        for (const w of e.waves) {
+          for (let q = 0; q < 3; q++) {
+            const u = (e.t - w.go - q * 0.055) / FLY;
+            if (u < 0 || u >= 1) continue;
+            aimOf(w, t3);
+            t2.copy(e.c).addScaledVector(e.d, 1.2).lerp(t3, u * (0.7 + 0.3 * u));
+            t4.subVectors(t3, e.c).normalize();
+            const r = (0.35 + 1.25 * u) * Sw * w.p * (1 - q * 0.18), k = (q ? 0.55 - q * 0.15 : 1.4) * (u < 0.1 ? u / 0.1 : 1);
+            circle(t2, t4, r, (q ? 0.06 : 0.12) * Sw, q ? deep : col, k, 20, w.i);
+            if (!q) circle(t2, t4, r * 0.82, 0.04 * Sw, hi, 1.3 * k, 20, -w.i);
+          }
+        }
+        // the ripples on the target, facing you, and three on the last
+        for (let j = e.rips.length - 1; j >= 0; j--) {
+          const R = e.rips[j]; R.t += dt;
+          const u = R.t / (R.last ? 0.7 : 0.4); if (u >= 1) { e.rips.splice(j, 1); continue; }
+          t4.subVectors(camera.position, R.at).normalize();
+          for (let q = 0; q < (R.last ? 3 : 1); q++) {
+            const v = clamp(u * 1.25 - q * 0.18, 0, 1); if (v <= 0 || v >= 1) continue;
+            circle(R.at, t4, (0.5 + 3.2 * ease(v)) * S * R.s * 0.6, 0.13 * S * (1 - v), q === 1 ? hi : col, 1.6 * (1 - v), 32, q);
+          }
+        }
+        return e.t < end;
       };
     };
 
@@ -1521,7 +1592,7 @@ Combat.FX = (() => {
     // boost) still plays the same beats.
     const GB = { form: [0.1, 0.42], swing: [0.55, 0.7], cut: 0.62, boom: 1.95, end: 3 };
     SP['glitch-blade'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6;
+      const S = sizeOf(tg) / 6 * 0.72;   // (4 Dec 2026) a size smaller: the blade was longer than a Boss Rush titan and its smear filled the shot
       const VIO = C('#b44dff'), PINK = C('#ff5cf0'), RED = C('#ff3d6a'), CYA = C('#3ee6ff'), HOT = C('#f3e6ff'), DEEP = C('#4a1580');
       const L = 15 * S, R0 = 10.4 * S, th0 = 1.85, th1 = -0.2, thEnd = -0.42;
       // one early hit (a party run, the rush's boost) plays the same beats faster, the cut on that hit
@@ -1565,7 +1636,7 @@ Combat.FX = (() => {
           blade.visible = true;
           bladeMat.uniforms.uForm.value = form;
           const swing = t > GB.swing[0] && t < GB.swing[1] + 0.05;
-          bladeMat.uniforms.uAmt.value = gone * (swing ? 1.25 : 1) * (0.85 + 0.15 * Math.sin(t * 50));
+          bladeMat.uniforms.uAmt.value = gone * (swing ? 1.25 : 1) * (0.92 + 0.08 * Math.sin(t * 12));
           // the hilt: a guard across the blade, a grip and a pommel light, in glowing bars
           at(th, 0, h1); h2.copy(h1).addScaledVector(t4, 1.1 * S); h3.copy(h1).addScaledVector(t4, -1.1 * S);
           seg(h2, h3, 0.34 * S, VIO, 0.9 * form * gone); seg(h2, h3, 0.1 * S, HOT, 1.3 * form * gone);
@@ -1583,10 +1654,10 @@ Combat.FX = (() => {
           if (t > GB.form[1] && t < GB.swing[0]) { const g = (t - GB.form[1]) / (GB.swing[0] - GB.form[1]); at(th, L * (0.15 + 0.85 * g), h4); flare(h4, HOT, 3.2 * S, 0.05, 1.3, 0.1); }
           // the swing smear: the arc behind the blade, brightest at the tip
           if (swing) {
-            const lag = Math.min(1.2, (th0 - th) * 0.7), NF = 30;
+            const lag = Math.min(1.2, (th0 - th) * 0.7), NF = 18;
             for (let k = 1; k <= NF; k++) {
               const a = th + lag * k / NF, f = 1 - k / NF;
-              seg(at(a, 0.3 * L, h4), at(a, 0.97 * L, h5), 1.6 * S, VIO, 0.16 * f * f);
+              seg(at(a, 0.55 * L, h4), at(a, 0.97 * L, h5), 0.8 * S, VIO, 0.2 * f * f);
               seg(at(a, 0.82 * L, h4), at(a, 1.0 * L, h5), 1.0 * S, HOT, 0.32 * f * f * f);
             }
             for (let k = 0; k < 12; k++) seg(at(th + lag * k / 12, L * 1.0, h4), at(th + lag * (k + 1) / 12, L * 1.0, h5), 0.22 * S, HOT, 1.4 * (1 - k / 12));
@@ -1710,85 +1781,86 @@ Combat.FX = (() => {
       e.cleanup = () => { blade.visible = false; riftDraw(e.crack.length ? e.crack : [e.c, e.c], 0, 0, 0); if (e.sh) freeShell(e.sh); };
     };
 
+    // Cryo lock (rebuilt 4 Dec 2026, Gid: "better visuals and alignment"): an ice bolt, then the floor freezes round
+    // the target's feet and a ring of ice crystals breaks up out of it, leaning in and clamping its legs, while frost
+    // crystals grow out of its body where the bolt struck. Nothing stands between you and the target's body: the
+    // old cage of tall bars that leaned in over its head covered the whole boss on a close camera.
     SP['cryo-lock'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, col = C('#bfefff'), deep = C('#5fc8ff'), mist = C('#cfefff'), ICE = C('#9fe4ff');
+      const S = sizeOf(tg) / 6, col = C('#bfefff'), deep = C('#4fb8ff'), mist = C('#cfefff'), white = C('#f2fbff');
       const hold = ((e.effect && e.effect.ms) || 5000) / 1000;
       P(tg, 'base', e.base = new V());
+      // the trap is sized to the target's height, so it closes round a World Boss's legs as well as a titan's (Hs 1 at 8 high)
+      P(tg, 'top', t1); const Hs = clamp(t1.y, 5, 40) / 8;
       sigil(cs, deep, 0.35, 1.8);
       P(cs, 'pos', t1);
-      comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.45, col, 1.6, null, { delay: 0.12, arc: 3, glyph: G.shard });
-      // the cage: ten bars of ice that shoot up round it and lean in over its head (30 Nov 2026)
-      e.shards = Array.from({ length: 10 }, (_, i) => ({ a: (i / 10) * Math.PI * 2 + 0.3, h: rnd(0.85, 0.95), d: 0.02 * i + rnd(0, 0.08), spin: rnd(0, 6), dir: new V() }));
-      e.top = new V();
-      // the crust: crystals that grow out of the target's body from where the bolt struck, and a cold
-      // shell of ice round it (Gid, 28 Nov 2026: "ice encasing for cryo lock")
-      e.crust = Array.from({ length: 14 }, (_, i) => {
-        const a = (i / 14) * Math.PI * 2 + rnd(-0.2, 0.2), el = rnd(-0.75, 0.9);
-        return { off: new V(Math.cos(a) * Math.cos(el) * 3.6, Math.sin(el) * 4.4, Math.sin(a) * Math.cos(el) * 2.6 + 0.8), dir: new V(Math.cos(a) * 0.9, Math.sin(el) + 0.35, Math.sin(a) * 0.6 + 0.5).normalize(), len: rnd(1.6, 3.2), r: rnd(0.35, 0.6), d: 0.05 + Math.abs(el) * 0.25 + rnd(0, 0.12), spin: rnd(0, 6) };
+      comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.45, deep, 1.2, null, { delay: 0.12, arc: 3, glyph: G.shard, core: col });
+      // the trap: sixteen crystals round its feet in two rings, the inner ones taller, all leaning in
+      e.ring = Array.from({ length: 16 }, (_, i) => {
+        const inner = i % 2, a = (i / 16) * Math.PI * 2 + rnd(-0.12, 0.12);
+        return { a, r: (inner ? 2.6 : 3.5) * rnd(0.92, 1.08), h: (inner ? rnd(4.2, 5.6) : rnd(2.4, 3.6)), w: inner ? 0.62 : 0.48,
+          tilt: inner ? 0.42 : 0.3, d: 0.03 * (i % 8) + rnd(0, 0.05), spin: rnd(0, 6), dir: new V(), at: new V() };
+      });
+      // the crust: crystals that grow out of the target's body from where the bolt struck (Gid, 28 Nov 2026: "ice encasing")
+      e.crust = Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2), el = rnd(-0.6, 0.8);
+        return { off: new V(Math.cos(a) * Math.cos(el) * 2.6, Math.sin(el) * 3.2, Math.sin(a) * Math.cos(el) * 1.8 + 0.9), dir: new V(Math.cos(a) * 0.9, Math.sin(el) + 0.35, Math.sin(a) * 0.6 + 0.5).normalize(), len: rnd(1.2, 2.4), r: rnd(0.3, 0.5), d: 0.05 + Math.abs(el) * 0.25 + rnd(0, 0.12), spin: rnd(0, 6) };
       });
       e.strike = (i, h) => {
         P(tg, 'pos', t1); t1.z += 1.5 * S;
         e.iceAt = e.t;
-        // the shell is a big transparent sphere, so a slow device (adaptive quality) keeps only the crust
-        e.ice = { m: null };
-        impact(t1, col, 1.3 * S, { glyph: G.shard, shake: 0.35, noRing: true });
-        burst(t1, 50, 9, col, 0.5, 1, G.star, { drag: 1.5 });
-        smoke(t1, 8, mist, 3 * S, 2, { speed: 3, alpha: 0.35, tint: 0.8 });
-        decal(e.base, deep, 13 * S, hold + 0.6, 0.3, 0.5);
+        impact(t1, col, 1.0 * S, { glyph: G.shard, shake: 0.35, noRing: true, noFlare: true });
+        flare(t1, white, 2.2 * S, 0.1, 1); light(t1, deep, 1.2, 0.4);
+        burst(t1, 40, 9 * S, col, 0.45, 0.9, G.shard, { drag: 1.5 });
+        // the floor freezes: a ring of cold light runs out from its feet and frost settles where it went
+        decal(e.base, deep, 11 * Hs, hold + 0.6, 0.35, 0.6);
+        shock(t2.copy(e.base).setY(0.06), col, 0.5 * Hs, 5.2 * Hs, 0.45, 0.16 * Hs, UP, 1.5);
+        smoke(t2.copy(e.base).setY(0.3), 6, mist, 2.4 * S, 1.6, { flat: true, speed: 3 * S, alpha: 0.3, tint: 0.8 });
         react(tg, 'freeze', hold * 1000);
       };
       e.update = dt => {
         strikes(e);
         P(tg, 'base', e.base);
-        if (e.t < 0.6) return true;
-        const tt = e.t - 0.6, end = hold, out = tt > end ? (tt - end) / 0.4 : 0;
-        // the shell and the crust on the body
-        if (e.ice) {
-          P(tg, 'pos', t1);
-          if (out >= 1) { if (e.ice.m) freeShell(e.ice); e.ice = null; }
-          else if (e.ice.m) {
-            const g = backOut(tt / 0.35);
-            e.ice.m.position.copy(t1).add(_pv.set(0, -0.6 * S, 0.6 * S));
-            e.ice.m.scale.set(4.8 * S * g, 6 * S * g, 4 * S * g);
-            e.ice.m.material.uniforms.uAmt.value = (tt < 0.15 ? 1.0 : 0.48 + 0.08 * Math.sin(e.t * 3)) * (1 - out);
-          }
-          for (const c of e.crust) {
-            const g = backOut((tt - c.d) / 0.25);
-            if (g <= 0) continue;
-            t2.copy(t1).addScaledVector(c.off, S);
-            prism(t2, c.dir, c.len * S * g, c.r * S * (1 - out), deep, col, (0.85 + 0.15 * Math.sin(e.t * 7 + c.spin)) * (1 - out), 4, c.spin);
-          }
-        }
+        if (e.iceAt === undefined) return e.t < 2;
+        const tt = e.t - e.iceAt, end = hold - 0.1, out = tt > end ? (tt - end) / 0.35 : 0;
         if (out >= 1) {
           if (!e.broke) {
             e.broke = true;
             P(tg, 'pos', t1);
-            for (const c of e.crust) { t2.copy(t1).addScaledVector(c.off, S); burst(t2, 5, 7, col, 0.45, 0.8, G.shard, { grav: 14 }); }
-            flare(t1, col, 9 * S, 0.3, 0.8);
-            for (const s of e.shards) { t1.set(e.base.x + Math.cos(s.a) * 4 * S, s.h * 0.45, e.base.z + Math.sin(s.a) * 3 * S); burst(t1, 10, 8, col, 0.5, 0.9, G.shard, { grav: 12 }); }
-            t1.copy(e.base).setY(4 * S); smoke(t1, 8, mist, 3 * S, 1.6, { speed: 4, alpha: 0.35, tint: 0.8, spread: 3 * S });
+            for (const c of e.crust) { t2.copy(t1).addScaledVector(c.off, S); burst(t2, 4, 7 * S, col, 0.45, 0.8, G.shard, { grav: 14 }); }
+            for (const s of e.ring) { t2.copy(s.at).addScaledVector(s.dir, s.h * S * 0.5); burst(t2, 6, 8 * S, col, 0.5, 0.9, G.shard, { grav: 14 }); }
+            flare(t1, col, 3 * S, 0.2, 0.8);
+            smoke(t2.copy(e.base).setY(1.2 * S), 6, mist, 2.6 * S, 1.4, { speed: 4, alpha: 0.3, tint: 0.8, spread: 2 * S });
             light(t1, deep, 1, 0.3);
           }
           return tt < end + 1.4;
         }
-        // the bars come up out of the floor (Gid, 4 Dec 2026: on a tall boss they started in mid-air, 6 units under its core)
-        P(tg, 'top', e.top); e.fy = e.base.y - 0.5 * S;
-        for (const s of e.shards) {
-          const g = backOut((tt - s.d) / 0.3);
+        // the trap round the feet: each crystal breaks up through the floor (it starts under it) and leans in
+        for (const s of e.ring) {
+          const g = backOut((tt - s.d) / 0.22);
           if (g <= 0) continue;
-          const r = 5.6 * S;
-          t1.set(e.base.x + Math.cos(s.a) * r, e.fy, e.base.z + Math.sin(s.a) * r * 0.75 + 0.8 * S);
-          t2.set(e.base.x + Math.cos(s.a) * r * 0.12, e.top.y + 2 * S, e.base.z + Math.sin(s.a) * r * 0.1 + 0.8 * S);
-          s.dir.subVectors(t2, t1); const len = s.dir.length(); s.dir.divideScalar(len);
-          const shimmer = 0.8 + 0.2 * Math.sin(e.t * 9 + s.a * 3);
-          prism(t1, s.dir, len * s.h * g, 0.9 * S * (1 - out), deep, col, shimmer * (1 - out), 4, s.spin);
-          if (g > 0.95 && !s.lit) { s.lit = true; t3.copy(t1).addScaledVector(s.dir, len * s.h); flare(t3, col, 3 * S, 0.2, 1); }
+          s.at.set(e.base.x + Math.cos(s.a) * s.r * Hs, -0.6 * Hs, e.base.z + Math.sin(s.a) * s.r * Hs * 0.8);
+          s.dir.set(-Math.cos(s.a) * s.tilt, 1, -Math.sin(s.a) * s.tilt * 0.8).normalize();
+          const shimmer = 0.85 + 0.15 * Math.sin(e.t * 2.4 + s.a * 3);
+          prism(s.at, s.dir, (s.h + 0.6) * Hs * g, s.w * Hs * (1 - out * 0.6), deep, col, shimmer * (1 - out), 4, s.spin);
+          if (g > 0.95 && !s.lit) { s.lit = true; t3.copy(s.at).setY(0.1); burst(t3, 6, 5 * S, white, 0.3, 0.5, G.shard, { up: 1, grav: 10 }); }
         }
-        if (Math.random() < 0.6) { t1.set(e.base.x + rnd(-6, 6) * S, rnd(0, 14) * S, e.base.z + rnd(-3, 4) * S); spawn(t1, _pv.set(rnd(-0.5, 0.5), rnd(-0.6, 0.2), rnd(-0.5, 0.5)), col, 0.35 * S, 1.6, G.dot); }
-        if (!reduce && Math.random() < dt * 9) { t1.set(e.base.x + rnd(-5, 5) * S, rnd(0, 2) * S, e.base.z + rnd(-3, 3) * S); puff(t1, _pv.set(rnd(-0.6, 0.6), 0.2, rnd(-0.3, 0.6)), mist, rnd(2.5, 4) * S, 1.8, 0.22); }
+        // a hard ring of light where the ice meets the floor
+        t3.copy(e.base).setY(0.06);
+        circle(t3, UP, 3.9 * Hs, 0.1 * Hs, col, 1.1 * (1 - out) * clamp(tt / 0.2, 0, 1), 40, 0);
+        circle(t3, UP, 2.2 * Hs, 0.06 * Hs, white, 0.8 * (1 - out) * clamp(tt / 0.2, 0, 1), 32, 0.4);
+        // the crust on the body
+        P(tg, 'pos', t1);
+        for (const c of e.crust) {
+          const g = backOut((tt - c.d) / 0.25);
+          if (g <= 0) continue;
+          t2.copy(t1).addScaledVector(c.off, S);
+          prism(t2, c.dir, c.len * S * g, c.r * S * (1 - out), deep, col, (0.85 + 0.15 * Math.sin(e.t * 2 + c.spin)) * (1 - out), 4, c.spin);
+        }
+        // cold dust settling and a low mist at the feet
+        if (!reduce && Math.random() < dt * 14) { t1.set(e.base.x + rnd(-4, 4) * S, rnd(0.5, 8) * S, e.base.z + rnd(-2, 3) * S); spawn(t1, _pv.set(rnd(-0.3, 0.3), -rnd(0.3, 0.8), rnd(-0.3, 0.3)), Math.random() < 0.3 ? white : col, 0.3 * S, 1.4, G.dot); }
+        if (!reduce && Math.random() < dt * 4) { t1.set(e.base.x + rnd(-4, 4) * S, 0.4 * S, e.base.z + rnd(-2, 3) * S); puff(t1, _pv.set(rnd(-0.6, 0.6), 0.1, rnd(-0.3, 0.6)), mist, rnd(2, 3) * S, 1.8, 0.16); }
         return true;
       };
-      e.cleanup = () => { if (e.ice && e.ice.m) freeShell(e.ice); };
     };
 
     SP['electro-storm'] = (e, cs, tg) => {
@@ -1832,7 +1904,7 @@ Combat.FX = (() => {
           const go = ease(e.t / 0.3), k = e.t < 0.5 ? 1 : 1 - (e.t - 0.5) / 0.35;
           e.chanRe -= dt;
           if (e.chanRe <= 0) {
-            e.chanRe = 0.045;
+            e.chanRe = 0.14;
             for (let i = 0; i <= 18; i++) {
               const s2 = go * i / 18, sw = Math.sin(s2 * Math.PI) * (i && i < 18 ? 1 : 0);
               (e.chan[i] ||= new V()).lerpVectors(e.src, h0.set(t1.x, t1.y + 2.4 * S, t1.z), s2);
@@ -1840,13 +1912,21 @@ Combat.FX = (() => {
               e.chan[i].x += rnd(-1, 1) * 0.9 * sw; e.chan[i].y += rnd(-1, 1) * 0.9 * sw; e.chan[i].z += rnd(-1, 1) * 0.5 * sw;
             }
           }
-          line(e.chan, 0.5 * k, col, 0.35 * k, 0.5);
-          line(e.chan, 0.11 * k, core, 1.5 * k, 0.5);
+          line(e.chan, 0.3 * k, col, 0.35 * k, 0.5);
+          line(e.chan, 0.08 * k, core, 1.5 * k, 0.5);
           if (e.t < 0.3) flare(e.chan[18], col, 3, 0.05, 1, 0.1);
           if (e.t < 0.06) { flare(e.src, core, 3, 0.15, 1.2); light(e.src, col, 0.6, 0.2); }
         }
         // the cloud: dark puffs turning in a disk over the target, lit from inside now and then
         const cloudOn = e.t < last + 0.4, grow = Math.min(1, e.t / 0.7);
+        // (4 Dec 2026) the storm cell's crisp edge: two turning rings of light under the cloud, so it reads as a storm
+        // and not as grey smoke
+        if (e.t < last + 0.7) {
+          const rk = Math.min(1, e.t / 0.5) * (e.t > last + 0.4 ? 1 - (e.t - last - 0.4) / 0.3 : 1);
+          t2.set(t1.x, t1.y + 1.3 * S, t1.z);
+          circle(t2, UP, 7.2 * S * grow, 0.1 * S, col, 1.1 * rk, 40, e.t * 0.8, 0.7);
+          circle(t2, UP, 5.4 * S * grow, 0.06 * S, core, 0.9 * rk, 32, -e.t * 1.2, 0.55);
+        }
         if (cloudOn) {
           e.cloudAcc = (e.cloudAcc || 0) + dt * (reduce ? 16 : 40);
           for (; e.cloudAcc >= 1; e.cloudAcc--) {
@@ -1859,7 +1939,7 @@ Combat.FX = (() => {
             t2.set(t1.x + Math.cos(a) * r, t1.y + 2.4 * S + rnd(-0.8, 0.8) * S, t1.z + Math.sin(a) * r * 0.5);
             if (k === 0 && Math.random() < 0.6) spawn(t2, _pv.set(-Math.sin(a) * 2.5, 0, Math.cos(a) * 1.2), Math.random() < 0.3 ? col : dark, rnd(0.5, 0.9) * S, rnd(0.5, 0.9), G.dot);
           }
-          if (Math.random() < 0.3) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, col, 2.2 * S, 0.1, 0.6); light(t2, col, 0.4, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
+          if (Math.random() < dt * 2.5) { t2.set(t1.x + rnd(-7, 7) * S, t1.y + 2.4 * S + rnd(-1, 1) * S, t1.z + 1.5 * S); flare(t2, col, 2.2 * S, 0.1, 0.6); light(t2, col, 0.4, 0.1); if (e.t < 0.8 && !reduce) line(jag(t2, t3.copy(t2).add(_pv.set(rnd(-3, 3), rnd(-1, 1), 0).multiplyScalar(S)), 5, 0.3, e.tmpPts ||= []), 0.12 * S, core, 1.2); }
         }
         for (let b = e.bolts.length - 1; b >= 0; b--) {
           const B = e.bolts[b];
@@ -1868,7 +1948,7 @@ Combat.FX = (() => {
           if (B.t < 0) continue;
           if (B.chain && !B.lit) { B.lit = true; flare(B.to, core, 0.9 * S, 0.08, 0.8); flare(B.to, col, 1.8 * S, 0.14, 0.5); if (!reduce) burst(B.to, 10, 7, core, 0.28, 0.35, G.star, { drag: 3 }); }
           if (B.re <= 0) {
-            B.re = 0.045;
+            B.re = 1;   // a bolt keeps its shape for its whole life: no 20 Hz strobe (4 Dec 2026)
             jag(B.from, B.to, B.chain ? 7 : 14, B.chain ? 0.22 : 0.15, B.pts);
             for (const [fi, f] of B.forks.entries()) {
               const at = B.pts[2 + fi * 4];
@@ -1880,10 +1960,10 @@ Combat.FX = (() => {
           const u = B.t / B.life, k = u < 0.15 ? 1.3 : 1 - u * 0.8, wk = u < 0.15 ? 1.35 : 1 - u * 0.5;
           const w = (B.big ? 1.7 : B.chain ? B.w : 1.0) * S * wk;
           for (let i = 0; i < B.pts.length - 1; i++) {
-            if (u > 0.6 && ((i * 7 + Math.floor(B.t * 60)) % 3 === 0)) continue;
+            if (u > 0.6 && ((i * 7) % 3 === 0)) continue;
             const bend = 1 + 0.6 * Math.abs(Math.sin(i * 2.1));
-            seg(B.pts[i], B.pts[i + 1], 1.0 * w * bend, col, 0.2 * k);
-            seg(B.pts[i], B.pts[i + 1], 0.16 * w * bend, core, 1.0 * k);
+            seg(B.pts[i], B.pts[i + 1], 0.8 * w * bend, col, 0.3 * k);
+            seg(B.pts[i], B.pts[i + 1], 0.22 * w * bend, core, 1.3 * k);
           }
           for (const f of B.forks) { line(f, 0.7 * w, col, 0.5 * k, 0.6); line(f, 0.18 * w, core, 1.6 * k, 0.6); }
         }
@@ -1914,7 +1994,7 @@ Combat.FX = (() => {
             const f0 = s * 20 - e.t * 16 + st * Math.PI, f1 = s1 * 20 - e.t * 16 + st * Math.PI;
             e.p1.copy(e.a).addScaledVector(e.d, L * s).addScaledVector(e.x, Math.cos(f0) * r0).addScaledVector(e.y, Math.sin(f0) * r0);
             e.p2.copy(e.a).addScaledVector(e.d, L * s1).addScaledVector(e.x, Math.cos(f1) * r1).addScaledVector(e.y, Math.sin(f1) * r1);
-            seg(e.p1, e.p2, 0.17, c0, 1.5 * k);
+            seg(e.p1, e.p2, 0.22, c0, 1.6 * k);
           }
         }
         // the beam's core and its glow
@@ -1926,6 +2006,16 @@ Combat.FX = (() => {
           flare(e.b, hi, 4 * S, 0.2, 1.3); flare(e.b, col, 8 * S, 0.35, 0.8);
           burst(e.b, 30, 10 * S, col, 0.4, 0.6, G.ember, { drag: 2 }); light(e.b, col, 1.4, 0.3);
           react(tg, 'flash', 0); juice('shake', 0.2);
+        }
+        // once tied on: chevrons race down the thread to the target, the overclock running into it (4 Dec 2026)
+        if (reach >= 1) {
+          const cw = Math.max(0.5, 0.7 * S);
+          for (let c = 0; c < 5; c++) {
+            const sv = (e.t * 1.6 + c / 5) % 1, kk = k * Math.sin(Math.PI * sv) * 1.6;
+            t5.copy(e.a).addScaledVector(e.d, L * (0.12 + 0.8 * sv));
+            t6.copy(t5).addScaledVector(e.d, -0.55 * cw);
+            for (const sd of [-1, 1]) seg(h1.copy(t6).addScaledVector(e.x, sd * 0.5 * cw), t5, 0.13, c % 2 ? hi : col, kk);
+          }
         }
         return true;
       };
@@ -2185,7 +2275,7 @@ Combat.FX = (() => {
           const g = backOut((tt - p.d) / 0.15);
           if (g <= 0) continue;
           t2.set(t1.x + Math.sin(p.a) * 8 * S, t1.y + p.y * S, t1.z + Math.cos(p.a) * 5 * S);
-          const flick = Math.random() < 0.06 ? 0.2 : 1;
+          const flick = ((tt * 1.6 + p.d * 11) % 1) < 0.07 ? 0.35 : 1;   // a dropout about every 0.6 s, not a strobe
           panel(t2, t1, p.w * S * g, p.h * S * g, blue, 0.5 * flick * (1 - out));
           for (let l = 0; l < 3; l++) {
             t3.copy(t2).add(_pv.set(0, (0.5 - l * 0.45) * S, 0)).lerp(t1, 0.02);
@@ -2201,55 +2291,124 @@ Combat.FX = (() => {
       };
     };
 
+    // Root access (4 Dec 2026, Gid: "more distinct"): a key flies in and a big amber padlock locks onto the target's core,
+    // the rings of a lock's tumblers closing round it. On the hit the shackle springs open, the lock breaks apart and a
+    // shaft of amber light marks the weak point, then the root aura holds while it lasts.
+    const lockShape = (c, size, open, col, k, w) => {
+      camR.setFromMatrixColumn(camera.matrixWorld, 0); camU.setFromMatrixColumn(camera.matrixWorld, 1);
+      const pt = (x, y, out) => out.copy(c).addScaledVector(camR, x * size).addScaledVector(camU, y * size);
+      // the body
+      const B = [[-0.55, 0.1], [0.55, 0.1], [0.55, -0.75], [-0.55, -0.75], [-0.55, 0.1]];
+      for (let i = 1; i < B.length; i++) seg(pt(B[i - 1][0], B[i - 1][1], _ia), pt(B[i][0], B[i][1], _ib), w, col, k);
+      // the keyhole
+      circle(pt(0, -0.25, _ic), h5.subVectors(camera.position, c).normalize(), 0.11 * size, w * 0.7, col, k, 10);
+      seg(pt(0, -0.33, _ia), pt(0, -0.55, _ib), w * 0.8, col, k);
+      // the shackle: an arch on two legs, lifting and swinging open on the left leg's hinge
+      const lift = 0.32 * open, sw = 0.9 * open;
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI * i / 10, x0 = 0.36 * Math.cos(a), y0 = 0.42 + 0.36 * Math.sin(a) + lift;
+        const x = -0.36 + (x0 + 0.36) * Math.cos(sw), z = (x0 + 0.36) * Math.sin(sw);
+        pt(x, y0, h4).addScaledVector(h5.subVectors(camera.position, c).normalize(), z * size * -0.5);
+        if (i) seg(h3, h4, w, col, k);
+        h3.copy(h4);
+      }
+      seg(pt(-0.36, 0.1, _ia), pt(-0.36, 0.42 + lift, _ib), w, col, k);
+      if (open < 0.15) seg(pt(0.36, 0.1, _ia), pt(0.36, 0.42, _ib), w, col, k);
+    };
     SP['root-access'] = (e, cs, tg) => {
-      const S = sizeOf(tg) / 6, amber = C('#ffc46b'), hi = C('#fff2d6');
+      const S = sizeOf(tg) / 6, amber = C('#ffc46b'), hi = C('#fff2d6'), deep = C('#b8741c');
       sigil(cs, amber, 0.35, 1.8);
       P(cs, 'pos', t1);
-      comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.32, amber, 1.4, null, { delay: 0.12, arc: 2, glyph: G.key });
+      comet(t1, out => { P(tg, 'pos', out); out.z += 1.5 * S; return out; }, 0.32, amber, 1.2, null, { delay: 0.12, arc: 2, glyph: G.key, core: hi });
+      e.c = new V();
       e.strike = (i, h) => {
         P(tg, 'pos', t1); t1.z += 1.5 * S;
-        impact(t1, amber, 1.2 * S, { glyph: G.lock, shake: 0.3 });
-        burst(t1, 8, 5, hi, 1.1, 0.9, G.lock, { drag: 3, up: 0.3 });
+        impact(t1, amber, 1.0 * S, { glyph: G.key, shake: 0.35, noRing: true, noFlare: true });
+        flare(t1, hi, 2.4 * S, 0.1, 1.1);
         react(tg, 'flash', h.power); e.lit = e.t;
+        juice('stop', 55);
       };
       e.update = () => {
         strikes(e);
-        P(tg, 'pos', t1);
-        t2.subVectors(camera.position, t1).normalize();
-        const u = ease(e.t / 0.5);
-        const r = (6.5 - 4 * u) * S;
-        circle(t1, t2, r, 0.2 * S, amber, 1.4, 32, e.t * 4, 0.22);
-        circle(t1, t2, r, 0.2 * S, amber, 1.4, 32, e.t * 4 + Math.PI, 0.22);
-        circle(t1, t2, r * 1.25, 0.08 * S, hi, 0.9, 32, -e.t * 3, 0.15);
-        circle(t1, t2, r * 0.7, 0.06 * S, hi, 0.9 * u, 6, e.t * 2);
-        if (e.lit !== undefined) {
-          const k = 1 - (e.t - e.lit) / 0.6;
-          if (k > 0) { t3.copy(t1).setY(t1.y + 30); seg(t3, t1, 1.6 * S * k, amber, 0.6 * k); seg(t3, t1, 0.4 * S * k, hi, 1.6 * k); }
+        P(tg, 'pos', e.c); e.c.addScaledVector(t2.subVectors(camera.position, e.c).normalize(), 1.5 * S);
+        t2.subVectors(camera.position, e.c).normalize();
+        const u = ease(e.t / 0.5), lit = e.lit === undefined ? -1 : e.t - e.lit;
+        const fade = lit < 0.35 ? 1 : Math.max(0, 1 - (lit - 0.35) / 0.25);
+        if (fade > 0) {
+          // the tumblers: two broken rings closing in and turning, one fast and one slow
+          const r = (6 - 3.6 * u) * S;
+          circle(e.c, t2, r, 0.18 * S, amber, 1.3 * fade, 32, e.t * 3, 0.24);
+          circle(e.c, t2, r, 0.18 * S, amber, 1.3 * fade, 32, e.t * 3 + Math.PI, 0.24);
+          circle(e.c, t2, r * 1.2, 0.07 * S, hi, 0.9 * fade, 32, -e.t * 2, 0.16);
+          circle(e.c, t2, r * 1.2, 0.07 * S, hi, 0.9 * fade, 32, -e.t * 2 + Math.PI, 0.16);
+          // the lock: draws in from 0.15 s, opens on the hit
+          const g = clamp((e.t - 0.15) / 0.25, 0, 1);
+          if (g > 0) {
+            const open = lit < 0 ? 0 : ease(lit / 0.16);
+            const sz = 2.0 * S * (0.6 + 0.4 * backOut(g)) * (1 + 0.15 * Math.max(0, 1 - lit / 0.15) * (lit >= 0 ? 1 : 0));
+            lockShape(e.c, sz, open, deep, 0.5 * g * fade, 0.34 * S);
+            lockShape(e.c, sz, open, lit >= 0 && lit < 0.12 ? hi : amber, 1.5 * g * fade, 0.12 * S);
+          }
         }
-        if (Math.random() < 0.5) { const a = e.t * 6; spawn(t4.copy(t1).add(_pv.set(Math.cos(a) * 3 * S, -3 * S, Math.sin(a) * 2 * S)), _pv.set(0, 5 * S, 0), amber, 0.6 * S, 0.8, G.hash); }
-        return e.t < 1.2;
+        if (lit >= 0.35 && !e.broke) {
+          e.broke = true;
+          burst(e.c, 26, 8 * S, amber, 0.5, 0.8, G.box, { drag: 1.5, grav: 6 });
+          burst(e.c, 10, 5 * S, hi, 0.9, 0.9, G.lock, { drag: 3, up: 0.3 });
+          light(e.c, amber, 1, 0.3);
+        }
+        // the shaft of light on the weak point, from above, as the lock gives
+        if (lit >= 0) {
+          const k = 1 - lit / 0.7;
+          if (k > 0) { t3.copy(e.c).setY(e.c.y + 22 * S); seg(t3, e.c, 1.2 * S * k, amber, 0.5 * k); seg(t3, e.c, 0.3 * S * k, hi, 1.5 * k); }
+        }
+        if (Math.random() < 0.5 && fade > 0) { const a = e.t * 6; spawn(t4.copy(e.c).add(_pv.set(Math.cos(a) * 3 * S, -3 * S, Math.sin(a) * 2 * S)), _pv.set(0, 5 * S, 0), amber, 0.5 * S, 0.8, G.hash); }
+        return e.t < 1.3;
       };
       aura('root', true, { target: tg, ms: (e.effect && e.effect.ms) || 6000 });
     };
 
-    // two copies of you step out to the sides, trailing afterimages
+    // Quantum split (rebuilt 4 Dec 2026, Gid: "more distinct and flashier"): a bright seam splits down through your bot,
+    // and two lavender copies of it, wire diamonds the size of the bot, slide out to either side trailing afterimages.
+    // They lock in place with a flash and shrink into the two diamonds that guard your combo while it lasts.
+    const octa = (c, r, spin, col, k, w = 0.06, out = []) => {
+      const cs2 = Math.cos(spin), sn = Math.sin(spin);
+      const V6 = [[0, 1.5, 0], [0, -1.5, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+      for (let n = 0; n < 6; n++) { const [x, y, z] = V6[n]; (out[n] ||= new V()).set(c.x + (x * cs2 - z * sn) * r, c.y + y * r, c.z + (x * sn + z * cs2) * r); }
+      for (const [p, q] of [[0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3], [1, 4], [1, 5], [2, 4], [4, 3], [3, 5], [5, 2]]) seg(out[p], out[q], w, col, k);
+      return out;
+    };
     SP['quantum-split'] = (e, cs) => {
-      const col = C('#d6b8ff');
+      const col = C('#d6b8ff'), hi = C('#f4ecff'), pink = C('#ff9be6'), cya = C('#9fe9ff');
       sigil(cs, col, 0.3, 1.8);
       P(cs, 'pos', t1);
-      flare(t1, col, 7, 0.3); flare(t1, WHITE, 3, 0.1, 1.3);
-      burst(t1, 30, 6, col, 0.4, 0.6, G.hex, { drag: 2 });
+      flare(t1, hi, 1.4, 0.12, 1);
       light(t1, col, 1, 0.4);
+      e.pts = [];
+      const SLIDE = 0.42, LOCK = 0.5;
       e.update = () => {
         P(cs, 'pos', t1);
-        const u = e.t / 0.4; if (u >= 1) return false;
+        // the seam: a vertical line of light through the bot that opens out
+        const su = e.t / 0.28;
+        if (su < 1) {
+          const k = Math.sin(Math.PI * su);
+          seg(t2.set(t1.x, 0.05, t1.z), t3.set(t1.x, t1.y + 2.2, t1.z), 0.08 + 0.5 * su, col, 0.5 * k);
+          seg(t2, t3, 0.05, hi, 1.6 * k);
+        }
+        if (e.t > LOCK + 0.35) return false;
+        const u = ease(clamp(e.t / SLIDE, 0, 1)), lockK = e.t > LOCK ? 1 - (e.t - LOCK) / 0.35 : 1;
         for (const side of [-1, 1]) {
-          for (let j = 0; j < 4; j++) {
-            const uj = ease(clamp(u - j * 0.08, 0, 1));
+          const tint = side < 0 ? pink : cya;
+          // afterimages along the slide, oldest faintest
+          for (let j = 3; j >= 0; j--) {
+            const uj = ease(clamp(e.t / SLIDE - j * 0.12, 0, 1));
+            if (uj <= 0) continue;
             t2.set(t1.x + side * 2.4 * uj, t1.y + 0.4 * uj, t1.z - 0.4 * uj);
-            circle(t2, t3.set(0, 0, 1), 0.7, 0.06, col, (1.3 - j * 0.3) * (1 - u * 0.6), 6, e.t * 4);
+            const r = 0.9 - 0.3 * clamp((e.t - LOCK) / 0.35, 0, 1);
+            octa(t2, r, e.t * 3 * side, j ? tint : col, (j ? 0.55 - j * 0.12 : 1.5) * lockK, j ? 0.04 : 0.075, e.pts);
           }
-          seg(t1, t2, 0.05, WHITE, 1 - u);
+          t2.set(t1.x + side * 2.4 * u, t1.y + 0.4 * u, t1.z - 0.4 * u);
+          seg(t3.copy(t1).setY(t1.y + 0.2), t2, 0.04, hi, 0.9 * (1 - u * 0.6) * lockK);
+          if (e.t >= SLIDE && !e['lit' + side]) { e['lit' + side] = 1; flare(t2, hi, 1.6, 0.14, 1); burst(t2, 18, 5, tint, 0.3, 0.5, G.hex, { drag: 2.5 }); }
         }
         return true;
       };
@@ -2277,7 +2436,7 @@ Combat.FX = (() => {
         decal(t1, red, 34 * S, 2.6, 1, 0.3);
         if (!reduce) burst(t1, 40, 14 * S, CHIP, 0.6, 1.4, G.box, { up: 1.4, grav: 18, drag: 0.4 });
         react(tg, 'break', h.power);
-        juice('stop', 170); juice('glitch', 1, 0.9); juice('tint', '#ff3b4f', 0.35);
+        juice('stop', 170); juice('glitch', 0.8, 0.6); juice('tint', '#ff3b4f', 0.3);
       };
       e.update = () => {
         strikes(e);
@@ -2330,8 +2489,8 @@ Combat.FX = (() => {
         if (u >= 1.6) return false;
         if (u < 1) {
           const k = 1 - u;
-          seg(sky, t1, 9 * S * k, deep, 0.6 * k);
-          seg(sky, t1, 4 * S * k, red, 0.9 * k);
+          seg(sky, t1, 6 * S * k, deep, 0.45 * k);   // (4 Dec 2026) a harder lance, less red haze round it
+          seg(sky, t1, 3.2 * S * k, red, 1.0 * k);
           seg(sky, t1, 1.3 * S * k, hi, 2 * k);
           for (let w = 0; w < 3; w++) { const v = clamp(u * 1.3 - w * 0.15, 0, 1); if (v > 0 && v < 1) circle(t4.copy(t1).setY(0.15), UP, (2 + ease(v) * 34) * S, 0.5 * S, w === 1 ? hi : red, 2 * (1 - v), 48); }
         }
@@ -2346,7 +2505,7 @@ Combat.FX = (() => {
     function cast(id, ctx = {}) {
       const fn = SP[id];
       if (!fn) return null;
-      const e = add({ id, hits: ctx.hits || [], effect: ctx.effect || {}, strike: () => {} });
+      const e = add({ id, special: true, hits: ctx.hits || [], effect: ctx.effect || {}, strike: () => {} });
       try { fn(e, ctx.caster, ctx.target); } catch (err) { console.error(err); e.update = () => false; }
       const tier = (ctx.effect && ctx.effect.tier) || ctx.tier || 0;
       if (tier >= 25) flourish(tier, id, ctx);
@@ -2707,6 +2866,7 @@ Combat.FX = (() => {
       clock += dt;
       slow += ((dt > 0.034 ? 1 : 0) - slow) * Math.min(1, dt * 1.2);
       nSeg = 0; nCry = 0; nDrop = 0;
+      specialOn = live.some(e => e.special);
       for (let i = live.length - 1; i >= 0; i--) {
         const e = live[i];
         e.t += dt;
@@ -2752,13 +2912,14 @@ Combat.FX = (() => {
       pGeo.attributes.aGlyph.needsUpdate = true;
       const ph = o.pixelHeight ? o.pixelHeight() : 600;
       pMat.uniforms.uScale.value = ph / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      pMat.uniforms.uMaxPx.value = sMat.uniforms.uMaxPx.value = Math.max(24, ph * 0.13);
       for (const f of flares) {
         if (!f.m.visible) continue;
         f.t += dt;
         const u = f.t / f.life;
         if (u >= 1) { f.m.visible = false; continue; }
         f.m.scale.setScalar(f.size * (1 - f.grow + f.grow * 2 * ease(u)));
-        f.m.material.opacity = (1 - u);
+        f.m.material.opacity = (1 - u) * clamp((f.m.position.distanceTo(camera.position) - 1.5) / 3, 0, 1);
       }
       for (const s of shells) if (s.busy) s.m.material.uniforms.uTime.value = clock;
       bladeMat.uniforms.uTime.value = clock;
