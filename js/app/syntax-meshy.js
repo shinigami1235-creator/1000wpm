@@ -404,7 +404,8 @@ window.SyntaxMeshy = (() => {
           if (o.levelFist === false) continue;
           for (const x of fs) {
             if (!x.closing) continue;
-            const o3 = fs.filter(y => y !== x && y.closing); if (o3.length < 2) continue;
+            // only against a full fist: with a finger raised, two tops make a line that slopes wherever they happen to be
+            const o3 = fs.filter(y => y !== x && y.closing); if (o3.length < 3) continue;
             // the line through the others' tops, across the hand
             const mx = o3.reduce((a, y) => a + y.lat, 0) / o3.length, my = o3.reduce((a, y) => a + y.top, 0) / o3.length;
             const sxx = o3.reduce((a, y) => a + (y.lat - mx) ** 2, 0), sxy = o3.reduce((a, y) => a + (y.lat - mx) * (y.top - my), 0);
@@ -415,7 +416,8 @@ window.SyntaxMeshy = (() => {
             // still over: the whole finger slides back toward the wrist by what's left, by how closed it is, and tucks
             // in under the thumb
             const over = top(x, bA, tA) - limit, k = Math.min(1, Math.max(0, ((rec[x.r] ? rec[x.r][0] : 0) - 0.6) / 0.7));
-            if (over > 0) x.b.g.position.copy(x.b.home).addScaledVector(hl, -over * k);
+            // and never far enough to pull away from its knuckle
+            if (over > 0) x.b.g.position.copy(x.b.home).addScaledVector(hl, -Math.min(over, 0.009 * s) * k);
           }
         }
         // The thumb in a closing hand: its hinge can't turn it across the palm, so it is aimed instead. By how far the
