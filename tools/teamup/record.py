@@ -47,6 +47,14 @@ with sync_playwright() as pw:
         if os.path.exists(os.path.join(a.out, f'teamup_{tid}.mp4')): done.append(os.path.join(a.out, f'teamup_{tid}.mp4')); print('have', tid, flush=True); continue   # a rerun picks up where it stopped
         L = page.evaluate(f"Cine.list().find(x => x.id === 'team:{tid}').len") / 1000
         fdir = f'/tmp/turec-{tid}'; shutil.rmtree(fdir, ignore_errors=True); os.makedirs(fdir)
+        # in play a team-up is only called with no attack at you under 9 s away; wait for that here too, so a boss
+        # charging an attack (or its counter-shot) doesn't carry on into the recording
+        if not RUSH:
+            CLEAR = "(() => { const f = _ob.fight(), st = f && f.state && f.state(); return !st || !(st.targets || []).some(x => x.kind === 'block' && x.left != null && x.left < 9000); })()"
+            if not page.evaluate(CLEAR):
+                page.evaluate('_ob.hold(false)'); t1 = time.time()
+                while time.time() - t1 < 40 and not page.evaluate(CLEAR): time.sleep(0.3)
+                time.sleep(1.5); page.evaluate('_ob.hold(true)'); time.sleep(1)
         page.evaluate(f"""(() => {{ const sc = {SC}, m = ({MATES})[0]; Cine.manual = true;
             Cine.play('team:{tid}', Object.assign({{}}, sc.teamCtx(m && m.name), {{ mode: 'outbreak' }})); }})()""")
         n = int(L * a.fps) - 1; tt = time.time()
