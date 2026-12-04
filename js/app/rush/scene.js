@@ -1061,7 +1061,8 @@ window.RushScene = (() => {
       // the raid moves the helpers that have flown in (their first 1.4 s are the swoop to the flank)
       if (RH) {
         for (const m of mateList) if (!m.out && t - m.born > 1.4 && !RH.has(m.name)) RH.add(m.name, m.f, m.f.colour || '#9fd8ff');
-        RH.update(t, dt, { fight: !cine && !!fig && dying < 0 && !lost,   // (no helper moves while a cutscene plays) threatIn: windOn ? 0 : threatMs / 1000, n: mateList.filter(m => !m.out).length + 1, camPos: camera.position });
+        // (no helper moves while a cutscene plays)
+        RH.update(t, dt, { fight: !cine && !!fig && dying < 0 && !lost, threatIn: windOn ? 0 : threatMs / 1000, n: mateList.filter(m => !m.out).length + 1, camPos: camera.position });
         if (t - rhAt > 0.5) {
           rhAt = t; const r0 = host.getBoundingClientRect();
           rhRects = [...host.querySelectorAll('.wb-combo:not([hidden]), .wb-tip, .wb-banner:not([hidden]), .wb-status > *, .rush-over:not([hidden])')]
