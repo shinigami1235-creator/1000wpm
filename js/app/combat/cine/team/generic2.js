@@ -209,7 +209,7 @@
         last.copy(orb);
         let size = 0.5;
         if (t >= 1.0 && t < 1.4) { orb.copy(you.p).addScaledVector(v1.subVectors(core, you.p).normalize(), bs * 0.6); size = 0.5 * k(t, 1.0, 1.4); }
-        for (let i = 0; i < P.length; i++) {
+        for (let i = P.length - 1; i >= 0; i--) {   // the latest pass that has started (the one before it lingers until it does)
           const [a, b, s0, len] = P[i];
           if (t < s0 || t > s0 + len + (i === P.length - 1 ? 0 : 0.6)) continue;
           const u = Math.min(1, (t - s0) / len);
