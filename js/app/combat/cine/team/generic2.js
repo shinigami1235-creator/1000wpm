@@ -111,6 +111,7 @@
       const R = Math.max(S.F.dist * 0.85, H * 0.95);
       const HOT = '#ff8a3a', COOL = '#bfe9ff';
       const behind = you.home.clone().addScaledVector(D.dir, bs * 1.3).addScaledVector(D.side, bs * 0.7).addScaledVector(D.up, bs * 0.3);
+      const mateEnd = you.home.clone().addScaledVector(D.side, bs * 0.9);
       const v1 = new V(), v2 = new V(), v3 = new V(), chip = new V();
       // the blitz: points on a shell round the core, each dash crossing through the boss to the far side
       const r1 = Math.max(H * 0.5, bs * 3), pts = [];
@@ -131,7 +132,7 @@
         { at: 1.8, len: 2.6, cut: 1, push: 0.02, pose: (u, t, o) => { const a = 0.9 - u * 1.1; o.pos.copy(core).addScaledVector(D.dir, Math.cos(a) * R * 1.35).addScaledVector(D.side, Math.sin(a) * R * 1.35).setY(core.y + H * 0.3); o.look.copy(core); o.fov = 56; } },
         // the slam from below, looking up at it
         { at: 4.4, len: 1.5, cut: 1, push: 0.06, pose: (u, t, o) => { D.at(R * 0.95, -R * 0.35, H * 0.35, o.pos); o.look.lerpVectors(core, you.p, 0.7); o.fov = 52; } },
-        { at: 5.9, len: 1.9, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); D.two(v1, 1, o, 0.6); } },
+        { at: 5.9, len: 1.9, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4.4 - u * bs * 0.6).addScaledVector(D.up, bs * 0.9); o.look.copy(v1).addScaledVector(D.up, bs * 0.3); o.fov = 46; } },
       ]);
       function update(t, dt) {
         // ---------- where they are ----------
@@ -167,9 +168,10 @@
           D.put(mate, behind, core, 0);
         } else {
           // back out, steaming; the helper cools it
-          const u = D.go(k(t, 5.2, 6.0)), home = v2.copy(behind).addScaledVector(D.side, -bs * 1.6);
+          // side by side at the end, level with each other, so the last shot has both
+          const u = D.go(k(t, 5.2, 6.0)), home = v2.copy(you.home).addScaledVector(D.side, -bs * 0.9);
           D.fly(you, core, home, u, H * 0.25, u > 0.8 ? mate.p : home);
-          D.put(mate, behind, you.p, 0);
+          D.fly(mate, behind, mateEnd, D.go(k(t, 5.2, 5.9)), bs * 0.4, you.p, 0);
           if (t > 5.9 && t < 6.9) { D.act(mate, 'move:cast', k(t, 5.9, 6.9)); v3.subVectors(you.p, mate.p); const gap = v3.length(); v3.normalize(); if (Math.random() < 0.5) { const at = v1.copy(mate.p).addScaledVector(v3, bs * 0.4).clone(); kit.spawn('glow', at, v3.clone().multiplyScalar(gap * 1.6).add(new V().randomDirection().multiplyScalar(bs * 0.6)), '#5fd0ff', 0.1, 0.5, { drag: 1 }); } }
           if (t > 5.4 && t < 7.0 && Math.random() < 0.7) kit.spawn('dust', v1.copy(you.p).addScaledVector(D.up, bs * 0.3), v3.set((Math.random() - 0.5) * 1.2, 2.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1.2), '#8fa3ad', 0.4 + Math.random() * 0.3, 1.0, { a: 0.3, grow: 1.4, drag: 0.8 });
           if (t > 6.0 && t < 6.9) D.act(you, 'hurt:stiff', k(t, 6.0, 6.9));
