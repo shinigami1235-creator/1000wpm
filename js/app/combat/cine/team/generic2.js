@@ -155,7 +155,7 @@
           const u = D.go(k(t, 5.2, 6.0)), home = v2.copy(behind).addScaledVector(D.side, -bs * 1.6);
           D.fly(you, core, home, u, H * 0.25, u > 0.8 ? mate.p : home);
           D.put(mate, behind, you.p, 0);
-          if (t > 5.9 && t < 6.9) { D.act(mate, 'move:cast', k(t, 5.9, 6.9)); for (let j = 0; j < 3; j++) kit.spawn('glow', v1.copy(mate.p).addScaledVector(v3.subVectors(you.p, mate.p).normalize(), bs * 0.4), v3.clone().multiplyScalar(6).add(v1.randomDirection().multiplyScalar(1.5)), COOL, 0.2, 0.5, { drag: 1 }); }
+          if (t > 5.9 && t < 6.9) { D.act(mate, 'move:cast', k(t, 5.9, 6.9)); v3.subVectors(you.p, mate.p); const gap = v3.length(); v3.normalize(); for (let j = 0; j < 4; j++) { const at = v1.copy(mate.p).addScaledVector(v3, bs * 0.4).clone(); kit.spawn('glow', at, v3.clone().multiplyScalar(gap * 1.6).add(new V().randomDirection().multiplyScalar(bs * 0.5)), COOL, 0.22, 0.6, { drag: 1 }); } }
           if (t > 5.4 && t < 7.0 && Math.random() < 0.7) kit.spawn('dust', v1.copy(you.p).addScaledVector(D.up, bs * 0.3), v3.set((Math.random() - 0.5) * 1.2, 2.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1.2), '#8fa3ad', 0.4 + Math.random() * 0.3, 1.0, { a: 0.3, grow: 1.4, drag: 0.8 });
           if (t > 6.0 && t < 6.9) D.act(you, 'hurt:stiff', k(t, 6.0, 6.9));
           if (t > 7.0) { D.cheer(you); D.cheer(mate); }
