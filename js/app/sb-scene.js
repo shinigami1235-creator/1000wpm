@@ -768,7 +768,7 @@ window.SuperScene = (() => {
     function bossRock(dt) {
       if (!model) return;
       rockV += (-rock * 70 - rockV * 7.5) * dt; rock = clamp(rock + rockV * dt, -0.6, 1.6);
-      const rx = -rock * (motionOff ? 0.02 : 0.085), rz = rock * rockSide * (motionOff ? 0.01 : 0.04);
+      const rx = -rock * (motionOff ? 0.03 : 0.15), rz = rock * rockSide * (motionOff ? 0.015 : 0.08);
       model.group.rotation.x += rx - rockRX; model.group.rotation.z += rz - rockRZ; rockRX = rx; rockRZ = rz;
     }
     function spellDodge() {
