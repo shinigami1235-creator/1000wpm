@@ -146,24 +146,52 @@ if (Q.get('clip')) {
     const m = Mocap.bind(THREE, { root: kit.group, bones: B, map: SYN, parent: PAR, ends, anchor: true, twist: [['handR', 'foreR'], ['handL', 'foreL']],
       curl: (side, a) => B['claw' + (side === 'Left' ? 'R' : 'L')].rotation.set(-0.3 + 1.8 * a, 0, 0) });
     const old = mocap;
-    // reach=Y (Gid, 4 Dec 2026: "tilting the lower torso as the arm descends to maintain reach while the upper body
-    // reaches even more so it can go lower"): at the hit his hips pitch forward at the waist, which swings the tail
-    // back, and the spine bends further on top, until the fists are down at height Y. No dip: he keeps his height.
-    // The hit is the frame where the fists are lowest; the tilt builds over 0.45 s before it and eases off over 0.5 s.
-    let extraAt = () => null;
+    // reach=Y, a hammer blow down at the bots (Gid, 4 Dec 2026): while the arms are up the lower body tilts a little
+    // (hiptilt degrees); as the arms come down the upper body bends (bend degrees) and both arms straighten along the
+    // line from each shoulder to one point on the floor ahead at height Y, fists meeting in the middle ("the arms
+    // outstretched. not curling to the body. like an extended hammerfist"). All of it peaks on the hit and eases off
+    // over 0.5 s after. The hit is the clip's lowest fists; the top is the clip's highest fists before it.
+    let extraAt = () => null, fistK = 0;
     if (Q.get('reach')) {
       const fist = () => { kit.group.updateMatrixWorld(true); return (at(B.clawR).y + at(B.clawL).y) / 2; };
-      let hit = 0, low = 1e9;
-      for (let f = 0; f < clip.frames; f++) { m.play(clip, f / clip.fps); const y = fist(); if (y < low) { low = y; hit = f / clip.fps; } }
-      const X = new THREE.Vector3(1, 0, 0), want = +Q.get('reach'), share = num('hipshare', 0.45);
-      const turns = th => ({ hips: new THREE.Quaternion().setFromAxisAngle(X, th * share), spine: new THREE.Quaternion().setFromAxisAngle(X, th * (1 - share)) });
-      const at2 = th => { m.play(clip, hit, { extra: turns(th) }); return fist(); };
-      let a = 0, b = 1.6; for (let i = 0; i < 24; i++) { const c = (a + b) / 2; if (at2(c) > want) a = c; else b = c; }
-      const th = (a + b) / 2, ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-      extraAt = t => { const k = t < hit ? ease(1 - (hit - t) / 0.45) : ease(1 - (t - hit) / 0.5); return k > 0 ? turns(th * k) : null; };
-      window.__reach = { hit: +hit.toFixed(2), from: +low.toFixed(2), to: want, hips: Math.round(th * share * 180 / Math.PI), spine: Math.round(th * (1 - share) * 180 / Math.PI) };
+      const ys = []; for (let f = 0; f < clip.frames; f++) { m.play(clip, f / clip.fps); ys.push(fist()); }
+      let hf = 0; ys.forEach((y, f) => { if (y < ys[hf]) hf = f; });
+      let tf = 0; for (let f = 0; f <= hf; f++) if (ys[f] > ys[tf]) tf = f;
+      const hit = hf / clip.fps, top = tf / clip.fps, D = Math.PI / 180;
+      const X = new THREE.Vector3(1, 0, 0), Y0 = +Q.get('reach'), hipA = num('hiptilt', 12) * D, bend = num('bend', 40) * D;
+      const Q4 = a => new THREE.Quaternion().setFromAxisAngle(X, a), ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+      const len = k => at(B['fore' + k]).distanceTo(at(B['arm' + k])) + at(B['hand' + k]).distanceTo(at(B['fore' + k])) + at(B['claw' + k]).distanceTo(at(B['hand' + k]));
+      const aimAt = (t, kh, ks) => {
+        const ex = { hips: Q4(hipA * kh), spine: Q4(bend * ks) };
+        if (ks <= 0) return ex;
+        m.play(clip, t, { extra: ex }); kit.group.updateMatrixWorld(true);
+        // the floor point both fists aim for: straight ahead of the shoulders' middle, as far out as the arms reach
+        const sR = at(B.armR), sL = at(B.armL), mid = sR.clone().add(sL).multiplyScalar(0.5), L = (len('R') + len('L')) / 2;
+        // aim=deg: both arms straight out ahead, that far below level, fists meeting in the middle
+        const al = num('aim', 45) * D, half = Math.abs(sR.x - sL.x) / 2, reach = Math.sqrt(Math.max(0, L * L - half * half));
+        const P = new THREE.Vector3(0, mid.y - reach * Math.sin(al), mid.z + reach * Math.cos(al));
+        for (const [a, b] of [['arm', 'fore'], ['fore', 'hand']]) {
+          for (const k of ['R', 'L']) {
+            const want = P.clone().sub(at(B['arm' + k])).normalize();
+            const cur = at(B[b + k]).sub(at(B[a + k])).normalize();
+            ex[a + k] = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, want), ks);
+          }
+          m.play(clip, t, { extra: ex }); kit.group.updateMatrixWorld(true);
+        }
+        return ex;
+      };
+      extraAt = t => {
+        const out = t > hit ? ease(1 - (t - hit) / 0.5) : 1;
+        fistK = t <= hit ? ease((t - top) / Math.max(0.05, hit - top)) : out;   // a hammer blow lands with closed fists
+        const kh = t <= hit ? ease((t - (top - 0.3)) / 0.3) : out;
+        const ks = t <= hit ? ease((t - top) / Math.max(0.05, hit - top)) : out;
+        return kh > 0 || ks > 0 ? aimAt(t, kh, ks) : null;
+      };
+      extraAt(hit); m.play(clip, hit, { extra: extraAt(hit) });
+      window.__reach = { top: +top.toFixed(2), hit: +hit.toFixed(2), from: +ys[hf].toFixed(2), to: Y0, reached: +fist().toFixed(2), hips: Math.round(hipA / D), spine: Math.round(bend / D) };
     }
-    mocap = { apply: t => { old.apply(t); m.play(clip, t, { extra: extraAt(t) }); }, duration: clip.dur, facing: old.facing, restW: old.restW };
+    mocap = { apply: t => { old.apply(t); m.play(clip, t, { extra: extraAt(t) });
+      if (Q.get('reach')) for (const k of ['L', 'R']) B['claw' + k].rotation.x += (1.5 - B['claw' + k].rotation.x) * fistK; }, duration: clip.dur, facing: old.facing, restW: old.restW };
     window.__vs = t => { old.apply(t); const a = {}; for (const k in SYN) a[k] = B[k].quaternion.clone(); m.play(clip, t); const o = {};
       for (const k in SYN) o[k] = Math.round(a[k].angleTo(B[k].quaternion) * 180 / Math.PI); return o; };
   }

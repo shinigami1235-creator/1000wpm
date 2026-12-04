@@ -58,18 +58,19 @@ window.Mocap = (() => {
       const qa = new Qt(arr[a * 4], arr[a * 4 + 1], arr[a * 4 + 2], arr[a * 4 + 3]), qb = new Qt(arr[b * 4], arr[b * 4 + 1], arr[b * 4 + 2], arr[b * 4 + 3]); return qa.slerp(qb, k); };
     function play(clip, t, o = {}) {
       const T = tposeFor(clip), f = Math.max(0, Math.min(clip.frames - 1, t * clip.fps)), w = o.weight ?? 1;
-      const Ds = {}, Dt = {}, pq = new Qt();
+      const Ds = {}, Dt = {}, Ex = {}, pq = new Qt();
       for (const n of names) Ds[n] = clip.q[rig.map[n]] ? sample(clip.q[rig.map[n]], f) : new Qt();
       for (const n of names) {
         if (!T[n]) continue;
         const p = rig.parent[n];
         let d;
         if (!p) d = rig.anchor ? twistAbout(Ds[n], Y) : Ds[n].clone();
-        else if (rig.anchor && !rig.parent[p]) d = Ds[n].clone();
+        else if (rig.anchor && !rig.parent[p]) d = (Ex[p] ? Ex[p].clone() : new Qt()).multiply(Ds[n]);   // the hips' added turn still carries the body
         else d = Dt[p].clone().multiply(Ds[p].clone().invert()).multiply(Ds[n]);
+        // a turn added on top, in the root's space (a lean, a reach), carried down to every bone below
+        if (o.extra && o.extra[n]) { d.premultiply(o.extra[n]); Ex[n] = o.extra[n].clone(); }
         Dt[n] = d;
         const want = d.clone().multiply(T[n]);
-        if (o.extra && o.extra[n]) want.premultiply(o.extra[n]);   // a turn added on top, in the root's space (a lean, a reach)
         const bone = B[n];
         bone.parent.updateWorldMatrix(true, false);
         const local = inRoot(bone.parent).invert().multiply(want);
