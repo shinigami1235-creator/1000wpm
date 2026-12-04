@@ -100,6 +100,9 @@ window.SyntaxMeshy = (() => {
           if (bA + S <= bMax && !hit(bA + S, tA)) { bA += S; moved = true; }
           else if (t && Math.abs(tA + tS - tFrom) <= tMax + (t.thumb ? 0 : t.rest) && !hit(bA, tA + tS)) { tA += tS; moved = true; }
         }
+        // the tip then presses on round the bar a little further, the way fingertips dig in to hold it, sinking just
+        // under its surface
+        if (t && !t.thumb) tA = Math.min(tA + num(o.gripCurl, 0.45), TIP_MAX - t.rest + 0.4);
         out[b.name] = bA; if (t) out[t.name] = tA;
       }
       return out;
@@ -445,7 +448,7 @@ window.SyntaxMeshy = (() => {
           }
           th.g.quaternion.slerp(want, close);
           const tip = fingers.find(f => f.parent === th.name);
-          if (tip) tip.g.quaternion.setFromAxisAngle(tip.g.userData.axis, -tip.rest * (1 - close) - num(o.thumbTip, 0.35) * close);
+          if (tip) tip.g.quaternion.setFromAxisAngle(tip.g.userData.axis, -tip.rest * (1 - close) - num(o.thumbTip, gr ? 0.6 : 0.35) * close);
         }
       },
       dispose() {
