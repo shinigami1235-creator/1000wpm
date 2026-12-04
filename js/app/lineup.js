@@ -94,10 +94,12 @@ window.Lineup = (() => {
       root.innerHTML = `<div class="lu-box"></div>${html}<span class="lu-skip">Any key to skip</span>`;
       host.append(root);
       let over = false, st = null, frame = null, t0 = 0;
-      // the governor: every 8 frames over 18 ms on average, the resolution drops a fifth, down to MIN_DPR
-      let dpr = startDpr(), n = 0, sum = 0;
+      // the governor: every 8 frames over 18 ms on average, the resolution drops a fifth, down to MIN_DPR.
+      // The first 8 frames after it shows are skipped, since they run slow on every machine while it fades in.
+      let dpr = startDpr(), n = 0, sum = 0, skip = 8;
       const govern = dt => {
         if (!dt || dpr <= MIN_DPR) return;
+        if (skip > 0) { skip--; return; }
         n++; sum += dt;
         if (n < 8) return;
         if (sum / n > 0.018) { dpr = Math.max(MIN_DPR, dpr * 0.8); st.dpr(dpr); }
