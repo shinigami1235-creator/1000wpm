@@ -210,7 +210,7 @@
     const q = new URLSearchParams(location.search), v = window.Dev && Dev.on() ? q.get('battery') : null;
     if (v === 'off' || v === 'on') B.off(v === 'off');
     if (v === 'full') B.refill(ids());
-    if (q.has('streamer')) B.streamer(q.get('streamer') === '1');
+    if (q.has('streamer') && window.Dev && Dev.on()) B.streamer(q.get('streamer') === '1');   // owner access only
   } catch (e) {}
 
   // ---------- shared UI ----------
