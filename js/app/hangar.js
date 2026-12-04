@@ -161,7 +161,7 @@ Router.register('hangar', (() => {
     el.querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('rep', BotKit.ownsBot(b.dataset.bot) && Battery.info(b.dataset.bot).locked));
     box.innerHTML = `<div class="hg-bat-top"><span class="label">World Boss battery</span>${Battery.cell(i, 'bat-lg')}</div>
       ${Battery.panel(id)}
-      <div class="hg-bat-tests"><button type="button" class="btn out sm" data-bat-off aria-pressed="${Battery.off()}">Skip battery (test): ${Battery.off() ? 'on' : 'off'}</button><button type="button" class="btn out sm" data-bat-test>Test: refill all</button></div>`;
+      ${window.Dev && Dev.on() ? `<div class="hg-bat-tests"><button type="button" class="btn out sm" data-bat-off aria-pressed="${Battery.off()}">Skip battery (test): ${Battery.off() ? 'on' : 'off'}</button><button type="button" class="btn out sm" data-bat-test>Test: refill all</button></div>` : ''}`;
     const tag = el.querySelector('[data-reptag]');
     tag.hidden = !i.locked;
     if (i.locked) tag.innerHTML = 'Under repair';

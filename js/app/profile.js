@@ -72,6 +72,15 @@ Router.register('profile', (() => {
             <p class="dim" style="margin-bottom:12px">Coins, XP, runs and items are saved in this browser.</p>
             <button class="btn danger" type="button" data-reset>Reset progress</button>
           </section>
+          ${window.Dev ? `<section class="panel" aria-labelledby="dev-h">
+            <div class="ph" id="dev-h">// OWNER ACCESS</div>
+            ${Dev.on() ? `<p class="dim" style="margin-bottom:12px">On in this browser for ${Dev.who() === 'art' ? 'Art' : 'Gid'}: unlimited coins, every room and item, all six bots and no World Boss battery.</p>
+              <button class="btn out" type="button" data-dev-off>Turn off</button>`
+            : `<form class="dev-form" data-dev style="display:flex;gap:8px">
+              <label class="sr-only" for="dev-code">Owner code</label>
+              <input class="field" id="dev-code" type="password" autocomplete="off" placeholder="Owner code" style="flex:1;min-width:0">
+              <button class="btn out" type="submit">Unlock</button></form><p class="msg" data-dev-msg style="margin-top:8px"></p>`}
+          </section>` : ''}
           ${window.Buddy ? `<section class="panel">
             <div class="ph">// ${e(Buddy.NAME.toUpperCase())}</div>
             <button class="btn out" type="button" data-buddy-toggle>${Buddy.hidden() ? 'Show' : 'Hide'} ${e(Buddy.NAME)}</button>
@@ -91,6 +100,14 @@ Router.register('profile', (() => {
     operator(el.querySelector('[data-opst]'));
     const dlg = el.querySelector('[data-dialog]');
     el.querySelector('[data-reset]').addEventListener('click', () => dlg.showModal());
+    const devForm = el.querySelector('[data-dev]');
+    if (devForm) devForm.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const ok = await Dev.unlock(devForm.querySelector('input').value);
+      const m = el.querySelector('[data-dev-msg]'); if (m) m.textContent = ok ? 'Unlocked.' : 'That code is wrong.';
+    });
+    const devOff = el.querySelector('[data-dev-off]');
+    if (devOff) devOff.addEventListener('click', () => Dev.off());
     const bt = el.querySelector('[data-buddy-toggle]');
     if (bt) bt.addEventListener('click', () => { Buddy.setHidden(!Buddy.hidden()); paint(); });
     dlg.addEventListener('close', () => { if (dlg.returnValue === 'reset') WPM.reset(); });

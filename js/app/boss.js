@@ -348,7 +348,7 @@ Router.register('boss', (() => {
           <button class="wb-boardbtn wb-howbtn" type="button" data-k="howbtn" aria-controls="wb-guide">How to play</button>
         </div>
         <p class="wb-demo" data-k="demo">The other raiders are bots until the server is live.
-          <span class="wb-skip" data-k="skip">Skip to phase ${[2, 3, 4, 5].map(n => `<button type="button" data-p="${n - 1}">${n}</button>`).join('')}</span></p>
+          <span class="wb-skip" data-k="skip"${window.Dev && Dev.on() ? '' : ' hidden'}>Skip to phase ${[2, 3, 4, 5].map(n => `<button type="button" data-p="${n - 1}">${n}</button>`).join('')}</span></p>
       </div>
       <aside class="wb-drawer" id="wb-drawer" data-k="drawer" aria-label="Scoreboard" inert>
         <div class="wb-dhead">

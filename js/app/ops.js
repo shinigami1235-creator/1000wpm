@@ -30,7 +30,7 @@ window.Ops = (() => {
   // switching to a second bot is something a player earns.
   const BOT = { striker: 'nova', precision: 'pixel', hunter: 'raze', sentinel: 'orbit', ghost: 'kite', architect: 'beep' };
   function starter() { const s = load(); return BOT[s.first || s.division] || 'pixel'; }
-  function ownsBot(id) { return id === starter() || !!(window.WPM && WPM.owns && WPM.owns('bot-' + id)); }
+  function ownsBot(id) { return id === starter() || !!(window.Dev && Dev.on()) || !!(window.WPM && WPM.owns && WPM.owns('bot-' + id)); }
   function bots() { const s = starter(); return [s, ...Object.values(BOT).filter(b => b !== s && ownsBot(b))]; }
 
   function canSwitch() {

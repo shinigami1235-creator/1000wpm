@@ -24,8 +24,9 @@
   // the achievement case shows every trophy, and Visit a room lists a test room at each tier.
   // Turn it off before launch: set to false (or ?roomtest=off in the address for this browser).
   // js/room/tier-page.js reads RoomTiers.TEST for every gate it opens.
-  const TEST_ON = true;
-  const TEST = (() => { try { const q = /[?&#]roomtest=(on|off)/.exec(location.href); if (q) localStorage.setItem('wpm-roomtest', q[1]); const v = localStorage.getItem('wpm-roomtest'); return v ? v === 'on' : TEST_ON; } catch (e) { return TEST_ON; } })();
+  // Owner access only (js/app/dev.js, Gid 4 Dec 2026): on for Gid's and Art's browsers, off for everyone else
+  const TEST_ON = !!(window.Dev && Dev.on());
+  const TEST = (() => { if (!TEST_ON) return false; try { const q = /[?&#]roomtest=(on|off)/.exec(location.href); if (q) localStorage.setItem('wpm-roomtest', q[1]); const v = localStorage.getItem('wpm-roomtest'); return v ? v === 'on' : TEST_ON; } catch (e) { return TEST_ON; } })();
 
   // ------------------------------------------------------------------ the five rooms
   // q: four corners clockwise from top left. spot: [x, y] is where an item's bottom centre stands;

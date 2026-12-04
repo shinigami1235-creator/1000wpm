@@ -267,7 +267,9 @@ window.WPM = (() => {
   // test coins from the address, ?coins=test or ?coins=off
   try {
     const q = new URLSearchParams(location.search), v = q.get('coins');
-    if (v === 'test' || v === 'off') { testCoins(v === 'test'); q.delete('coins'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+    // test coins only with owner access (js/app/dev.js); a browser that had them on without it goes back to its real coins
+    if (data.test && !(window.Dev && Dev.on())) testCoins(false);
+    if ((v === 'test' || v === 'off') && window.Dev && Dev.on()) { testCoins(v === 'test'); q.delete('coins'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
   } catch (e) {}
   return {
     ART_BEST, on, record, track, events, now, day, progress, saveProgress: save,

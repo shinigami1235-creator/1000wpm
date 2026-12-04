@@ -1763,3 +1763,4 @@ dialog.gg .gg-op { --op-w: 190px; --op-top: 24px; --op-right: 22px; height: auto
 .sd.still .sd-bar, .sd.still .sd-line { display: none; }
 .sd.still.cut { background: #000; transition: background 300ms linear; }
 .sd.still .sd-boot::after { animation: none; }
+.page-boss .wb-skip[hidden] { display: none; }

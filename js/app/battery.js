@@ -174,7 +174,7 @@
   const owns = id => !!(window.WPM && WPM.owns && WPM.owns(id));
   // why this browser uses no battery: 'test' (the test switch), 'art' (Art's account), 'streamer', or ''
   const exemptWhy = () => {
-    if (store.get('wpm-battery-off', '0') === '1') return 'test';   // REMOVE BEFORE LAUNCH
+    if (window.Dev && Dev.on() && store.get('wpm-battery-off', '1') === '1') return 'test';   // owner access: no battery unless switched back on
     const p = window.WPM && WPM.profile ? WPM.profile() : {};
     return p.art ? 'art' : (p.streamer || store.get('wpm-streamer', '0') === '1') ? 'streamer' : '';
   };
@@ -204,10 +204,10 @@
   B.why = exemptWhy;
   // the test switch: no battery and no idle knockout in this browser. REMOVE BEFORE LAUNCH (this line, the
   // 'test' line in exemptWhy, ?battery=off|on|full below and the Hangar's test buttons)
-  B.off = on => { if (on === undefined) return store.get('wpm-battery-off', '0') === '1'; store.set('wpm-battery-off', on ? '1' : '0'); };
+  B.off = on => { if (on === undefined) return !!(window.Dev && Dev.on()) && store.get('wpm-battery-off', '1') === '1'; store.set('wpm-battery-off', on ? '1' : '0'); };
   // ?battery=off|on the test switch, ?battery=full refills every bot, ?streamer=1|0 streamer mode. REMOVE BEFORE LAUNCH
   try {
-    const q = new URLSearchParams(location.search), v = q.get('battery');
+    const q = new URLSearchParams(location.search), v = window.Dev && Dev.on() ? q.get('battery') : null;
     if (v === 'off' || v === 'on') B.off(v === 'off');
     if (v === 'full') B.refill(ids());
     if (q.has('streamer')) B.streamer(q.get('streamer') === '1');
