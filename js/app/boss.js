@@ -2343,7 +2343,7 @@ Router.register('boss', (() => {
   // the bot buttons on the cover and the lockout: a cell and the % or the repair countdown on each
   function botBtns(sel, only) {
     const Bt = BAT();
-    return Object.keys(BotKit.BOTS).filter(b => !only || only(b)).map(b => {
+    return Object.keys(BotKit.BOTS).filter(b => BotKit.ownsBot(b) && (!only || only(b))).map(b => {
       const j = Bt.info(b);
       return `<button type="button" data-rbot="${b}" class="${b === sel ? 'on' : ''}${j.locked ? ' rep' : ''}" aria-pressed="${b === sel}"><b>${esc(botName(b))}</b>${Bt.cell(j, 'bat-sm')}<span data-bat-short="${b}">${esc(Bt.short(j))}</span></button>`;
     }).join('');
@@ -2358,7 +2358,7 @@ Router.register('boss', (() => {
       join.disabled = false; return;
     }
     box.innerHTML = `<div class="wb-bat-me">Raiding with <b>${esc(botName(id))}</b>${Bt.cell(i, 'bat-lg')}<span class="wb-bat-pct" data-bat-line="${id}">${esc(Bt.status(i))}</span></div>
-      <div class="wb-bots" role="group" aria-label="Raid with" data-k="rbots">${botBtns(id)}</div>
+      ${window.Ops && Ops.bots().length > 1 ? `<div class="wb-bots" role="group" aria-label="Raid with" data-k="rbots">${botBtns(id)}</div>` : ''}
       ${i.locked ? Bt.panel(id) : ''}`;
     join.disabled = i.locked;
   }
@@ -2505,7 +2505,7 @@ Router.register('boss', (() => {
     const Bt = BAT(); if (!el || !batOut || !Bt) return;
     if (!outEl) { outEl = document.createElement('div'); outEl.className = 'wb-out'; outEl.setAttribute('role', 'dialog'); outEl.setAttribute('aria-modal', 'true'); outEl.setAttribute('aria-labelledby', 'wb-out-h'); el.append(outEl); outWire(); }
     const id = batId, i = Bt.info(id), nm = esc(botName(id));
-    const others = Object.keys(BotKit.BOTS).filter(b => b !== id && !Bt.info(b).locked);
+    const others = Object.keys(BotKit.BOTS).filter(b => b !== id && BotKit.ownsBot(b) && !Bt.info(b).locked);
     outEl.innerHTML = `<div class="wb-out-card">
       <small>${batOut.why === 'idle' ? 'Knocked out for idling' : 'Battery empty'}</small>
       <h2 id="wb-out-h">${nm} left the raid</h2>
@@ -2515,7 +2515,7 @@ Router.register('boss', (() => {
       ${others.length ? `<div class="wb-out-alt"><span class="label">Raid with another bot</span><div class="wb-bots" data-k="obots">${botBtns(null, b => others.includes(b))}</div></div>` : ''}
       <div class="wb-out-row"><a class="btn out" href="#/hangar">Hangar</a><a class="btn out" href="#/play">Other modes</a></div>
     </div>`;
-    const f = outEl.querySelector('[data-k="rejoin"]') || outEl.querySelector('[data-bat-rush]');
+    const f = outEl.querySelector('[data-k="rejoin"]') || outEl.querySelector('[data-bat-ad]:not([disabled])') || outEl.querySelector('[data-bat-rush]');
     if (f && matchMedia('(pointer: fine)').matches) f.focus({ preventScroll: true });
   }
   function outWire() {

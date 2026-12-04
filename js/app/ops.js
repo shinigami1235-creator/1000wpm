@@ -25,6 +25,14 @@ window.Ops = (() => {
   function perks() { const d = division(); return d ? { division: d.id, rank: rank() } : null; }
   function coinMult() { return P() ? P().coinMult(level()) : 1; }
 
+  // Bots (Gid, 4 Dec 2026): a new player owns one bot, the one of the first division they join, and buys
+  // the others with coins (REWARDS.shop.bots). An empty battery is charged by an ad or by waiting, since
+  // switching to a second bot is something a player earns.
+  const BOT = { striker: 'nova', precision: 'pixel', hunter: 'raze', sentinel: 'orbit', ghost: 'kite', architect: 'beep' };
+  function starter() { const s = load(); return BOT[s.first || s.division] || 'pixel'; }
+  function ownsBot(id) { return id === starter() || !!(window.WPM && WPM.owns && WPM.owns('bot-' + id)); }
+  function bots() { const s = starter(); return [s, ...Object.values(BOT).filter(b => b !== s && ownsBot(b))]; }
+
   function canSwitch() {
     const s = load();
     if (!s.division || level() >= 21) return { ok: true, left: 0 };
@@ -38,7 +46,7 @@ window.Ops = (() => {
     const c = canSwitch();
     if (!c.ok) return { ok: false, why: `You can switch again in ${Math.ceil(c.left / 3600000)} h` };
     // the first pick is free and starts no wait; switching starts the day's wait
-    save({ ...s, division: id, at: s.division ? Date.now() : 0 });
+    save({ ...s, division: id, first: s.first || s.division || id, at: s.division ? Date.now() : 0 });
     dispatchEvent(new CustomEvent('wpm-ops', { detail: { division: id } }));
     if (window.WPM && WPM.track) WPM.track('division_pick', { division: id });
     return { ok: true };
@@ -79,5 +87,5 @@ window.Ops = (() => {
     return { id: best, why: score[best][1] };
   }
 
-  return { division, pick, canSwitch, clearance, rank, perks, coinMult, number, suggest, level };
+  return { division, pick, canSwitch, clearance, rank, perks, coinMult, number, suggest, level, BOT, starter, ownsBot, bots };
 })();

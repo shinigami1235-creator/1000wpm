@@ -1,6 +1,8 @@
 // #/hangar: your bots (js/app/botkit.js). Pick a bot, then dress it by category: colour, face, head,
 // back, arm tool, trail, moves (emote and victory pose) and battle marks. Every bot keeps its own look,
-// saved as 'wpm-bot'. The bot you fight with is your division's (BotKit.DIV_BOT), so the hangar marks it.
+// saved as 'wpm-bot'. A new player owns one bot, their first division's (js/app/ops.js, Gid 4 Dec 2026), and buys
+// the others here (REWARDS.shop.bots); one you don't own can be looked at and dressed before you buy it. The bot
+// you fight with is the one picked here, if you own it, so the hangar marks it.
 // 28 Nov 2026 (Gid: "a premium character creator"): a lit studio with a spot, rim lights and shadows,
 // a turntable you can drag and zoom, the camera moving to the part you're choosing (the face, the back,
 // the arm), and a card with a picture for every part. Pointing at a card tries it on; clicking keeps it.
@@ -29,7 +31,12 @@ Router.register('hangar', (() => {
   let el = null, store = null, tab = 'Colour', hist = [], hi = 0, stage = null;
 
   const load = () => { const s = TT.store.get(KEY, null); return s && s.bots ? s : { active: fight(), bots: {} }; };
-  const fight = () => { const d = window.Ops && Ops.division(); return (d && BotKit.DIV_BOT[d.id]) || null; };
+  const fight = () => BotKit.mine().id;
+  const botItem = id => ((REWARDS.shop.bots || []).find(x => x.bot === id)) || { id: 'bot-' + id, bot: id, price: 12000 };
+  const botBtn = (id, b) => BotKit.ownsBot(id)
+    ? `<button type="button" data-bot="${id}"><b>${esc(b.name)}</b><span>${esc(b.role)}</span>${batCard(id)}</button>`
+    : `<button type="button" data-bot="${id}" class="locked"><b>${esc(b.name)}</b><span>${esc(b.role)}</span>${price(botItem(id))}</button>`;
+  const botList = () => Object.entries(BotKit.BOTS).map(([id, b]) => botBtn(id, b)).join('');
   const look = () => (store.bots[store.active] = { ...fresh(), ...(store.bots[store.active] || {}) });
   const glowOf = L => (L.livery === 'ctrl' ? '#1ee0f0' : !L.color || L.color === 'theme' ? Theme.hex('accent') : BotKit.FX[L.color] ? BotKit.FX[L.color].base : L.color);
   function commit() {
@@ -40,7 +47,7 @@ Router.register('hangar', (() => {
   function restore(s) { store = JSON.parse(s); TT.store.set(KEY, store); stage && stage.build(); paint(); }
 
   function mount(root) {
-    el = root; store = load(); if (!BotKit.BOTS[store.active]) store.active = fight() || 'pixel';
+    el = root; store = load(); if (!BotKit.ownsBot(store.active)) store.active = fight();
     if (window.IdleAudio) IdleAudio.music('hangar');
     hist = [JSON.stringify(store)]; hi = 0;
     el.classList.add('page-full');
@@ -59,7 +66,7 @@ Router.register('hangar', (() => {
         <section class="panel hg-panel" aria-labelledby="hg-h">
           <div class="ph" id="hg-h">// HANGAR</div>
           <div class="hg-bots" role="group" aria-label="Bot" data-bots>
-            ${Object.entries(BotKit.BOTS).map(([id, b]) => `<button type="button" data-bot="${id}"><b>${esc(b.name)}</b><span>${esc(b.role)}</span>${batCard(id)}</button>`).join('')}
+            ${botList()}
           </div>
           <p class="hg-fight" data-fight></p>
           <div class="hg-bat" data-bat></div>
@@ -77,6 +84,13 @@ Router.register('hangar', (() => {
     q('[data-reset]').addEventListener('click', () => { store.bots[store.active] = fresh(); commit(); stage && stage.build(); paint(); voice('whirr'); });
     q('[data-spin]').addEventListener('click', e => { if (!stage) return; const on = stage.toggleSpin(); e.currentTarget.classList.toggle('on', on); });
     q('[data-play]').addEventListener('click', () => { if (stage) { stage.emote(look().emote); voice('giggle'); } });
+    // buying the bot on show
+    q('[data-fight]').addEventListener('click', e => {
+      const b = e.target.closest('[data-buybot]'); if (!b) return;
+      const r = WPM.buy(botItem(b.dataset.buybot));
+      if (r.ok) { store.active = b.dataset.buybot; commit(); q('[data-bots]').innerHTML = botList(); paint(); paintBat(); voice('heart'); stage && stage.tryFace('heart'); }
+      else if (r.reason === 'coins') { const m = q('[data-botmsg]'); if (m) m.textContent = `You have ${UI.fmt(WPM.coins())} coins.`; voice('sad'); }
+    });
     // buying a part you're trying on
     q('[data-buy]').addEventListener('click', e => {
       const b = e.target.closest('[data-buyid]'); if (!b) return;
@@ -143,7 +157,8 @@ Router.register('hangar', (() => {
   function paintBat() {
     if (!el || !window.Battery) return;
     const id = store.active, i = Battery.info(id), box = el.querySelector('[data-bat]');
-    el.querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('rep', Battery.info(b.dataset.bot).locked));
+    box.hidden = !BotKit.ownsBot(id);
+    el.querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('rep', BotKit.ownsBot(b.dataset.bot) && Battery.info(b.dataset.bot).locked));
     box.innerHTML = `<div class="hg-bat-top"><span class="label">World Boss battery</span>${Battery.cell(i, 'bat-lg')}</div>
       ${Battery.panel(id)}
       <div class="hg-bat-tests"><button type="button" class="btn out sm" data-bat-off aria-pressed="${Battery.off()}">Skip battery (test): ${Battery.off() ? 'on' : 'off'}</button><button type="button" class="btn out sm" data-bat-test>Test: refill all</button></div>`;
@@ -167,9 +182,11 @@ Router.register('hangar', (() => {
     const L = look(), q = s => el.querySelector(s), f = fight(), B = BotKit.BOTS[store.active];
     el.querySelectorAll('[data-bot]').forEach(b => { b.classList.toggle('on', b.dataset.bot === store.active); b.classList.toggle('fights', b.dataset.bot === f); });
     el.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
-    q('[data-fight]').innerHTML = f
-      ? (store.active === f ? `${esc(B.name)} is the bot you fight with, since your division is ${esc(B.division)}.` : `You fight with ${esc(BotKit.BOTS[f].name)}, your ${esc(BotKit.BOTS[f].division)} bot. <a href="#/profile">Switch division</a> to fight with ${esc(B.name)}.`)
-      : `Pick a division in <a href="#/profile">Profile</a> and its bot fights for you. Until then you fight with the bot shown here.`;
+    const n = Object.keys(BotKit.BOTS).filter(BotKit.ownsBot).length, it = botItem(store.active);
+    q('[data-fight]').innerHTML = BotKit.ownsBot(store.active)
+      ? `${esc(B.name)} is the bot you fight with. You own ${n} of ${Object.keys(BotKit.BOTS).length} bots.`
+      : `You fight with ${esc(BotKit.BOTS[f].name)}. ${esc(B.name)} is yours to dress up here and joins your fights once it's bought.
+        <span class="hg-botbuy"><button type="button" class="btn sm" data-buybot="${store.active}">Buy ${esc(B.name)} ${price(it)}</button><small data-botmsg></small></span>`;
     q('[data-name]').textContent = L.name; q('[data-name]').style.color = glowOf(L);
     q('[data-info]').innerHTML = `<b>${esc(B.name)}</b>${esc(B.role)} · ${esc(B.division)}`;
     q('[data-play]').hidden = tab !== 'Moves';

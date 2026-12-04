@@ -68,3 +68,10 @@
 .hg-card .hg-price { margin: 0; }
 .hg-on { font: 400 10px/1 var(--f-mono); font-style: normal; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .hg-card { transition: none; } .hg-card:hover { transform: none; } }
+
+/* a bot you don't own yet (Gid, 4 Dec 2026): its price on the card, a Buy button under the bots */
+.hg-bots button.locked { border-style: dashed; }
+.hg-bots button.locked .hg-price { font-style: normal; font-size: 12px; color: var(--gold); display: inline-flex; align-items: center; gap: 4px; }
+.hg-botbuy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.hg-botbuy small { color: var(--ink-2); }
+.hg-botbuy .btn .hg-price { color: inherit; }

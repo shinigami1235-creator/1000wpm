@@ -8,6 +8,7 @@ window.REWARDS = {
   // of coins. Prices are proposals until Gid and Art settle them; payments need the server.
   shop: {
     payments: false,      // the CTRL Pass and coin packs stay hidden until this is true (Gid, 25 Nov)
+    brands: false,        // the makers' own keyboards (board: true here, brand: true in My Room) stay hidden until there's a deal with them (Gid, 4 Dec)
     pass: { name: 'CTRL Pass', coinMult: 2, days: 30, price: 'US$4.99 a month' },
     packs: [
       { id: 'pack-1200', coins: 1200, price: 'US$0.99' },
@@ -168,6 +169,10 @@ window.REWARDS = {
       { id: 'bot-livery-ctrl', name: 'CTRL livery', price: 12000, part: 'livery', v: 'ctrl' },
       { id: 'bot-orb-void', name: 'Void orb', price: 15000, part: 'orb', v: 'void' },
     ],
+    // The bots themselves (Gid, 4 Dec 2026). A new player owns one, the bot of the first division they join
+    // (js/app/ops.js), and buys the others in the hangar. A second bot means a second battery in the World
+    // Boss, so it costs more than a battery cell: about ten 30-minute raids.
+    bots: ['orbit', 'pixel', 'nova', 'kite', 'beep', 'raze'].map(b => ({ id: 'bot-' + b, bot: b, price: 12000 })),
     // Battery cells (imp/battery, 29 Nov 2026): a bigger World Boss battery for every bot you own
     // (js/app/battery.js). battery is what it adds to capacity; only the best cell you own counts.
     // A 30-minute raid pays about 1,200 coins, so the first cell is about seven raids.
@@ -307,3 +312,5 @@ window.KEYSPACE = {
     { words: 2500e6, name: '2.5B words', lon: -78, lat: 64 },
   ],
 };
+// the makers' boards are out of the shop and the Operator page until REWARDS.shop.brands is true; kb-shots still knows their shots
+if (!REWARDS.shop.brands) REWARDS.shop.gear = REWARDS.shop.gear.filter(g => !g.board);

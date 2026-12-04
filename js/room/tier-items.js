@@ -211,7 +211,9 @@
   // old 3D room shop that this item replaces (owners get it, see js/room/tier-page.js).
   // Props: hm is the height in metres they stand at; desk: desk only (too big for a shelf).
   const I = [];
-  const add = (type, list) => list.forEach(([id, name, price, more]) => I.push({ id, name, type, price, ...(more || {}) }));
+  // brand: a maker's own keyboard, left out until REWARDS.shop.brands is true (Gid, 4 Dec 2026: no deals with them yet)
+  const brandsOn = () => !!(window.REWARDS && REWARDS.shop && REWARDS.shop.brands);
+  const add = (type, list) => list.forEach(([id, name, price, more]) => { if (more && more.brand && !brandsOn()) return; I.push({ id, name, type, price, ...(more || {}) }); });
   add('view', [
     ['view-city', 'City at night', 0, { scene: null, desc: 'The view the room came with.' }],
     ['view-rain', 'Rainy afternoon', 500, { scene: 'rain' }],
@@ -347,12 +349,12 @@
   // keyboards for the desk, laid on the desk mat (the picture's own stays until you pick one); L: length in metres
   add('kb', [
     ['desk-kb-black', 'Black 75%', 300, { pic: 'top-kb-basic', L: 0.33 }],
-    ['desk-kb-shark', 'Attack Shark X68 HE', 1200, { pic: 'top-kb-attackshark-x68he', L: 0.31 }],
-    ['desk-kb-aula', 'AULA F99 Pro', 1400, { pic: 'top-kb-aula-f99', L: 0.39, desc: 'The board Art types on.' }],
-    ['desk-kb-womier', 'Womier SK61 HE', 1500, { pic: 'top-kb-womier-sk61he', L: 0.29, desc: 'From Art\'s collab.' }],
-    ['desk-kb-loga', 'LOGA Yaksa Pro 75', 1800, { pic: 'top-kb-loga-yaksa', L: 0.33 }],
-    ['desk-kb-chilkey', 'Chilkey SF60 Diamond', 2200, { pic: 'top-kb-chilkey-sf60', L: 0.29 }],
-    ['desk-kb-corsair', 'Corsair Vanguard 96', 2400, { pic: 'top-kb-corsair-vanguard96', L: 0.39 }],
+    ['desk-kb-shark', 'Attack Shark X68 HE', 1200, { brand: true, pic: 'top-kb-attackshark-x68he', L: 0.31 }],
+    ['desk-kb-aula', 'AULA F99 Pro', 1400, { brand: true, pic: 'top-kb-aula-f99', L: 0.39, desc: 'The board Art types on.' }],
+    ['desk-kb-womier', 'Womier SK61 HE', 1500, { brand: true, pic: 'top-kb-womier-sk61he', L: 0.29, desc: 'From Art\'s collab.' }],
+    ['desk-kb-loga', 'LOGA Yaksa Pro 75', 1800, { brand: true, pic: 'top-kb-loga-yaksa', L: 0.33 }],
+    ['desk-kb-chilkey', 'Chilkey SF60 Diamond', 2200, { brand: true, pic: 'top-kb-chilkey-sf60', L: 0.29 }],
+    ['desk-kb-corsair', 'Corsair Vanguard 96', 2400, { brand: true, pic: 'top-kb-corsair-vanguard96', L: 0.39 }],
   ]);
   add('mat', [
     ['mat-plain', 'Black mat', 0, { desc: 'Plain black cloth.' }],
@@ -442,7 +444,7 @@
   ]);
   add('holo', [
     ['holo-wing', 'CTRL lockup', 8000, { desc: 'The wing and the CTRL wordmark, turning.' }],
-    ['holo-kb', 'Keyboard', 10000, { desc: 'Art\'s AULA F99, turning slowly.' }],
+    ['holo-kb', 'Keyboard', 10000, { brand: true, desc: 'Art\'s AULA F99, turning slowly.' }],
     ['holo-bots', 'The six bots', 14000, { desc: 'The six CTRL bots, one after another.' }],
   ]);
   for (const it of I) it.art = it.type === 'prop' || it.type === 'pet' ? `assets/room/items/${it.id === 'pet-drone' ? 'drone' : it.pic || it.id}.webp` : it.type === 'kb' ? `assets/room/items/${it.pic}.webp` : null;

@@ -1346,11 +1346,14 @@ window.BotKit = (() => {
     for (const it of locked(L)) o[it.part] = it.part === 'blush' ? false : it.part === 'color' ? '' : it.part === 'top' || it.part === 'armor' || it.part === 'livery' ? 'none' : OPTIONS[it.part][0][0];
     return o;
   }
+  // bots this player owns (js/app/ops.js): the first division's bot, then the ones bought with coins
+  const ownsBot = id => !!BOTS[id] && (!window.Ops || !Ops.ownsBot || Ops.ownsBot(id));
+  const starter = () => (window.Ops && Ops.starter ? Ops.starter() : 'pixel');
+  // the bot you fight with: the one picked in the hangar, if you own it, else your first one.
   // pick: a bot id to use instead (the World Boss raids with the bot picked for its battery, js/app/battery.js)
   function mine(pick) {
     let st = null; try { st = window.TT && TT.store ? TT.store.get('wpm-bot', null) : null; } catch (e) {}
-    const d = window.Ops && Ops.division ? Ops.division() : null;
-    const id = (pick && BOTS[pick] && pick) || (d && DIV_BOT[d.id]) || (st && BOTS[st.active] ? st.active : 'pixel');
+    const id = (pick && ownsBot(pick) && pick) || (st && ownsBot(st.active) ? st.active : starter());
     return { id, look: lookOf(owned((st && st.bots && st.bots[id]) || {})) };
   }
   // about one other player in three charges a bought orb
@@ -1492,5 +1495,5 @@ window.BotKit = (() => {
     return { meshes, dispose() { keep.forEach(x => x.dispose && x.dispose()); meshes.forEach(m => m.dispose && m.dispose()); } };
   }
 
-  return { create, FX, ARMOR, BOTS, OPTIONS, STICKERS, DIV_BOT, HOVER, mine, random, actor, crowd, locked, owned, itemFor, icon, victoryPose };
+  return { create, FX, ARMOR, BOTS, OPTIONS, STICKERS, DIV_BOT, HOVER, mine, ownsBot, starter, random, actor, crowd, locked, owned, itemFor, icon, victoryPose };
 })();

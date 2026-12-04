@@ -1,0 +1,50 @@
+/* the division a new player joins (js/app/first-class.js) */
+.fc { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 20px; border: 0;
+  background: transparent; color: var(--ink); display: grid; place-items: center; overflow: auto; opacity: 0; transition: opacity .3s; }
+.fc.on { opacity: 1; }
+.fc.out { opacity: 0; transition-duration: .25s; }
+.fc::backdrop { background: rgba(var(--bg-0-rgb), .82); backdrop-filter: blur(3px); }
+.fc-in { width: min(1040px, 100%); padding: 22px 24px 20px; background: var(--bg-2); border: 1px solid var(--line);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  transform: translateY(10px); transition: transform .4s cubic-bezier(.2,.7,.2,1); }
+.fc.on .fc-in { transform: none; }
+.fc-head { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2);
+  font: 400 13px/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.fc-head span + span { color: var(--ink-2); }
+.fc h2 { margin: 16px 0 6px; font: 600 clamp(24px, 3vw, 34px)/1.1 var(--f-head); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-hi); }
+.fc-lead { margin: 0 0 16px; max-width: 68ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+
+.fc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fc-card { display: grid; grid-template-columns: 74px minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 12px; row-gap: 6px;
+  align-items: start; text-align: left; padding: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line-2);
+  border-radius: var(--r); cursor: pointer; font-family: var(--f-head); font-size: 15px; line-height: 1.4; text-transform: none; letter-spacing: normal; transition: border-color .15s, background .15s, transform .15s; }
+.fc-card:hover { border-color: var(--line); }
+.fc-card[aria-checked="true"] { border-color: var(--accent); background: rgba(var(--accent-rgb), .07); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .35); }
+.fc-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fc-card img { grid-row: 1 / 4; width: 74px; height: auto; align-self: center; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); transition: transform .25s; }
+.fc-card[aria-checked="true"] img { transform: translateY(-3px) scale(1.06); }
+.fc-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fc-name b { font: 600 16px/1.1 var(--f-head); letter-spacing: .06em; text-transform: uppercase; }
+.fc-name small { font: 400 12px/1 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.fc-sug { padding: 2px 6px; border: 1px solid var(--cyan); color: var(--cyan); font: 400 10.5px/1.2 var(--f-label); font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
+.fc-perk { font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+.fc-perk i { font-style: normal; color: var(--ink); }
+.fc-bot { font: 400 12.5px/1.2 var(--f-label); letter-spacing: .05em; color: var(--ink-2); }
+.fc-bot b { color: var(--accent); font-weight: 600; }
+
+.fc-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin-top: 16px; }
+.fc-note { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.fc-foot .btn { min-width: 240px; }
+
+@media (max-width: 900px) { .fc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .fc { padding: 10px; place-items: start center; }
+  .fc-in { padding: 16px 14px; }
+  .fc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .fc-card { grid-template-columns: 56px minmax(0, 1fr); padding: 10px; }
+  .fc-card img { width: 56px; }
+  .fc-foot .btn { width: 100%; }
+  .fc-foot { position: sticky; bottom: -10px; margin: 12px -14px -16px; padding: 12px 14px 24px; background: var(--bg-2); border-top: 1px solid var(--line-2); }
+  .fc-note { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .fc, .fc-in, .fc-card img { transition: none; } }

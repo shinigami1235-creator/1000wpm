@@ -488,8 +488,13 @@
       html.classList.remove('intro', 'intro-cover');
       if (run === R) run = null;
       if (dive !== false) ping(R.nd);
-      if (R.mode === 'full' && R.frozen == null) typemaster();
+      if (R.frozen == null) welcome(R.mode === 'full');
     }, R.calm ? 400 : fast ? 260 : 650);
+  }
+  // a player with no division picks one first (js/app/first-class.js), then Art meets them
+  function welcome(full) {
+    const tm = () => { if (full) typemaster(); };
+    if (window.FirstClass && FirstClass.needed()) FirstClass.open().then(tm); else tm();
   }
   // Art, the Typemaster, meets the new operator on the map, once per device (js/app/typemaster.js)
   function typemaster() {
