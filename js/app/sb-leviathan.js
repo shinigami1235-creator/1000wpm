@@ -1719,9 +1719,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     for (const sp of skullS) sp.w.copy(sp.c).applyQuaternion(head.quaternion).add(hp);
 
     // ----- the body: a rope from the neck socket, each segment leaning toward its place on the loop -----
+    // (5 Dec 2026, Gid: "during the freeze frame the lower half is still moving, then it starts seizing") with the clock
+    // stopped (the specials pick, a pause) the body holds exactly where it was: the solve below isn't a fixed point, so run
+    // frame after frame on no time it crept and knotted the tail, and the knot came loose in jerks when time ran again
+    const frozenB = dt < 1e-5 && sInit && !window.__levOldSpine;
+    if (frozenB) for (let i = 1; i < SEG; i++) q[i].copy(S2[i]);
+    const bi = dead && !fin ? SEG - 1 - Math.floor(Math.max(0, deadT - 0.2) * 18) : SEG;   // segments past bi have burst
+    if (!frozenB) {
     q[0].copy(SOCKET).applyQuaternion(head.quaternion).add(hp);
     P[0].copy(idleP);
-    const bi = dead && !fin ? SEG - 1 - Math.floor(Math.max(0, deadT - 0.2) * 18) : SEG;   // segments past bi have burst
     for (let i = 1; i < SEG; i++) {
       pathAt(serpS - i * GAPU, P[i]); PB[i].copy(P[i]);
       segKick[i] = Math.max(0, segKick[i] - dt * 2.2); segFlash[i] = Math.max(0, segFlash[i] - dt * 3);
@@ -1789,6 +1795,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (window.__levOldSpine) { if (!(atk && atk.kind === 'burrow')) for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity); }
     else spineSolve(dt, atk);
     if (sInit) for (let i = 1; i < SEG; i++) S2[i].copy(q[i]);
+    }
 
     if (PO) posedBody(PO);
 
