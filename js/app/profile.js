@@ -67,20 +67,11 @@ Router.register('profile', (() => {
           ${window.ProgressUI ? '<div class="prof-side" data-prog-side></div>' : ''}
           ${window.PlayStyle ? `<section class="panel" aria-labelledby="ps-h"><div class="ph" id="ps-h">// TYPING STYLES</div>${PlayStyle.shelf()}</section>` : ''}
           ${window.MultiUI ? '<section class="panel" data-multi-prof aria-label="Duels and party"></section>' : ''}
+          ${window.AccountUI ? '<section class="panel acct" data-acct aria-labelledby="acct-h"></section>' : ''}
           <section class="panel">
             <div class="ph">// PROGRESS</div>
-            <p class="dim" style="margin-bottom:12px">Coins, XP, runs and items are saved in this browser.</p>
             <button class="btn danger" type="button" data-reset>Reset progress</button>
           </section>
-          ${window.Dev ? `<section class="panel" aria-labelledby="dev-h">
-            <div class="ph" id="dev-h">// OWNER ACCESS</div>
-            ${Dev.on() ? `<p class="dim" style="margin-bottom:12px">On in this browser for ${Dev.who() === 'art' ? 'Art' : 'Gid'}: unlimited coins, every room and item, all six bots and no World Boss battery.</p>
-              <button class="btn out" type="button" data-dev-off>Turn off</button>`
-            : `<form class="dev-form" data-dev style="display:flex;gap:8px">
-              <label class="sr-only" for="dev-code">Owner code</label>
-              <input class="field" id="dev-code" type="password" autocomplete="off" placeholder="Owner code" style="flex:1;min-width:0">
-              <button class="btn out" type="submit">Unlock</button></form><p class="msg" data-dev-msg style="margin-top:8px"></p>`}
-          </section>` : ''}
           ${window.Buddy ? `<section class="panel">
             <div class="ph">// ${e(Buddy.NAME.toUpperCase())}</div>
             <button class="btn out" type="button" data-buddy-toggle>${Buddy.hidden() ? 'Show' : 'Hide'} ${e(Buddy.NAME)}</button>
@@ -91,7 +82,7 @@ Router.register('profile', (() => {
       <dialog class="confirm" data-dialog aria-labelledby="reset-title">
         <form method="dialog">
           <h2 id="reset-title">Reset progress?</h2>
-          <p>Resetting deletes your name, coins, XP, runs, achievements and room items on this device.</p>
+          <p>Resetting deletes your name, coins, XP, runs, achievements and room items${window.Account && Account.state().profile ? ' on this device and in your account' : ' on this device'}.</p>
           <div class="row"><button class="btn out" value="cancel" autofocus>Cancel</button><button class="btn danger" value="reset">Reset progress</button></div>
         </form>
       </dialog>`;
@@ -100,14 +91,7 @@ Router.register('profile', (() => {
     operator(el.querySelector('[data-opst]'));
     const dlg = el.querySelector('[data-dialog]');
     el.querySelector('[data-reset]').addEventListener('click', () => dlg.showModal());
-    const devForm = el.querySelector('[data-dev]');
-    if (devForm) devForm.addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const ok = await Dev.unlock(devForm.querySelector('input').value);
-      const m = el.querySelector('[data-dev-msg]'); if (m) m.textContent = ok ? 'Unlocked.' : 'That code is wrong.';
-    });
-    const devOff = el.querySelector('[data-dev-off]');
-    if (devOff) devOff.addEventListener('click', () => Dev.off());
+    if (window.AccountUI) AccountUI.mount(el.querySelector('[data-acct]'));
     const bt = el.querySelector('[data-buddy-toggle]');
     if (bt) bt.addEventListener('click', () => { Buddy.setHidden(!Buddy.hidden()); paint(); });
     dlg.addEventListener('close', () => { if (dlg.returnValue === 'reset') WPM.reset(); });

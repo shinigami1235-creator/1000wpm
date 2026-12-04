@@ -416,3 +416,18 @@ The sim backend tests these with `Net.test({ chatMode: 'quick' | 'off', chatRoom
 ## Outbreaks
 
 The Outbreak world (OUTBREAKS.md) is simulated in `js/net/outbreak-sim.js` and reached only through `js/net/outbreak-net.js` (`OutbreakNet`): `list`, `get`, `crew`, `join`, `report`, `kill` and the `spawn` event. A server replaces the inside of `outbreak-net.js`; OUTBREAKS.md, "The server", lists what it answers.
+
+## Accounts
+
+Sign-in and cloud saves run on Supabase (project `stormtyper`, Singapore), all of it in `js/net/account.js`, so a move to another backend means rewriting that file and copying the database. The tables and their row level security are in `server/supabase/001_accounts.sql`.
+
+| Table | Holds | Who can write |
+|---|---|---|
+| `profiles` | player name, date of birth, `owner` | the player, for their own name and birth date; `owner` only from the Supabase dashboard |
+| `saves` | every `wpm-` localStorage key except the device-only ones in `LOCAL`, plus `rev` | the player, for their own row |
+
+- Accounts are for players 13 and over. The date of birth comes before the email, and the database refuses a younger one.
+- Sign-in is an emailed link for now. Supabase's own mail sender is for testing and sends only a few emails an hour, so custom SMTP goes in before launch, which also lets the email show a 6-digit code instead of a link.
+- Google and Discord appear once their apps are set up in Supabase and listed in `PROVIDERS`.
+- Saves only write over the `rev` this browser last saw, so a newer save from another device wins.
+- Gid's and Art's owner access is `owner = true` on their profiles: `update profiles set owner = true where id = '<user id>';` in the SQL editor.

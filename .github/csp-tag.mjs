@@ -35,8 +35,8 @@ const policy = [
   ['style-src', "'self'", "'unsafe-inline'", ...styleHosts].join(' '),
   "img-src 'self' data: blob:",
   ['font-src', "'self'", 'data:', ...fontHosts].join(' '),
-  // blob: and data: for three.js loaders (GLTF textures, avatar pictures); add the game server here when it exists
-  "connect-src 'self' blob: data:",
+  // blob: and data: for three.js loaders (GLTF textures, avatar pictures); Supabase for accounts (js/net/account.js)
+  "connect-src 'self' blob: data: https://usbsqvozeamslyybdwie.supabase.co wss://usbsqvozeamslyybdwie.supabase.co",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

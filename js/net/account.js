@@ -1,0 +1,273 @@
+// Player accounts on Supabase (Gid, 5 Dec 2026). Every Supabase call in the game is in this file, so moving to
+// another backend later means rewriting this file and copying the database (server/supabase/*.sql).
+// Guests play as before with progress in this browser. The Supabase library (lib/supabase/supabase.js, 220 KB)
+// loads only for players who are signed in or signing in.
+//
+// Progress: every localStorage key that starts with 'wpm-' is copied into the player's row in the saves table,
+// except the ones in LOCAL. A sign-in on a new device loads the account's copy; a new account takes the guest
+// progress already in the browser. Signing out clears the account's progress from this browser.
+//
+//   Account.state()                 { status: 'off' | 'loading' | 'in', email, profile, needsProfile }
+//   Account.on(fn) -> off           fn(state) after every change
+//   Account.sendLink(email, create) -> Promise<{ ok, why }>   emails a sign-in link; create false for existing accounts only
+//   Account.signInWith(provider)    'google' | 'discord', leaves the page; Account.PROVIDERS lists the ones set up
+//   Account.setBirth(date)          'YYYY-MM-DD' typed before making an account; false when under 13
+//   Account.createProfile(date)     -> Promise<{ ok, why }>   for a signed-in player with no profile yet
+//   Account.signOut()               saves, clears this browser's copy and reloads
+//   Account.owner()                 true for Gid's and Art's accounts (owner column in profiles, set by hand)
+//   Account.age(date)               whole years
+window.Account = (() => {
+  const URL_ = 'https://usbsqvozeamslyybdwie.supabase.co';
+  // the publishable key is meant to be in the page; row level security on the tables does the protecting
+  const KEY = 'sb_publishable_ruWjB6tn1qRebwgG0CJ35g_SZUFxOxQ';
+  // switch a provider on here once its app is set up under Authentication > Sign In / Providers
+  const PROVIDERS = [];
+  const TOKEN = 'sb-usbsqvozeamslyybdwie-auth-token';
+  const META = 'wpm-account';          // { id, rev, owner, name } for the account whose progress is in this browser
+  const BIRTH = 'wpm-account-birth';   // the birth date typed before signing in for the first time
+  const BLOCK = 'wpm-age-block';       // set when someone under 13 tries to make an account on this device
+  const MIN_AGE = 13;
+  // keys that stay on this device
+  const LOCAL = new Set([META, BIRTH, BLOCK, 'wpm-dev', 'wpm-roomtest', 'wpm-battery-off', 'wpm-route', 'wpm-playing',
+    'wpm-net-sim-v1', 'wpm-entry', 'wpm-skip-intro']);
+
+  const ls = window.localStorage;
+  const rawSet = Storage.prototype.setItem, rawDel = Storage.prototype.removeItem;
+  const read = (k, d) => { try { const v = ls.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const write = (k, v) => { try { rawSet.call(ls, k, JSON.stringify(v)); } catch (e) {} };
+  const drop = k => { try { rawDel.call(ls, k); } catch (e) {} };
+  const synced = k => typeof k === 'string' && k.startsWith('wpm-') && !LOCAL.has(k);
+
+  let sb = null, booting = null, frozen = false, pushT = 0, pushing = null;
+  let st = { status: 'off', email: '', profile: null, needsProfile: false };
+  const subs = new Set();
+  const set = patch => { st = { ...st, ...patch }; subs.forEach(fn => { try { fn(st); } catch (e) { console.error(e); } }); };
+
+  function age(date) {
+    const b = new Date(date + 'T00:00:00'), n = new Date();
+    if (isNaN(b)) return -1;
+    let y = n.getFullYear() - b.getFullYear();
+    if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) y--;
+    return y;
+  }
+
+  // ---- this browser's copy of the progress ----
+  function snapshot() {
+    const out = {};
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (synced(k)) out[k] = ls.getItem(k); }
+    return out;
+  }
+  function wipe() {
+    const ks = [];
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (synced(k)) ks.push(k); }
+    ks.forEach(drop);
+  }
+  // replaces this browser's progress and reloads; pages that save on the way out are ignored from here on
+  function apply(data, meta) {
+    frozen = true;
+    wipe();
+    for (const [k, v] of Object.entries(data || {})) if (synced(k) && typeof v === 'string') { try { rawSet.call(ls, k, v); } catch (e) {} }
+    meta ? write(META, meta) : drop(META);
+    location.reload();
+  }
+  // any change to the progress queues a save to the account
+  Storage.prototype.setItem = function (k, v) {
+    if (this === ls && synced(k)) { if (frozen) return; rawSet.call(this, k, v); dirty(); return; }
+    return rawSet.call(this, k, v);
+  };
+  Storage.prototype.removeItem = function (k) {
+    if (this === ls && synced(k)) { if (frozen) return; rawDel.call(this, k); dirty(); return; }
+    return rawDel.call(this, k);
+  };
+  function dirty() {
+    if (st.status !== 'in' || !st.profile) return;
+    clearTimeout(pushT); pushT = setTimeout(push, 4000);
+  }
+
+  // ---- the Supabase side ----
+  function lib() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
+    return new Promise((ok, bad) => {
+      const s = document.createElement('script');
+      s.src = 'lib/supabase/supabase.js';
+      s.onload = () => ok(window.supabase); s.onerror = () => bad(new Error('The sign-in code could not load.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  function boot() {
+    if (booting) return booting;
+    set({ status: 'loading' });
+    booting = lib().then(S => {
+      sb = S.createClient(URL_, KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });
+      // Supabase asks for no awaited Supabase calls inside this callback, so the work runs on the next tick
+      sb.auth.onAuthStateChange((ev, session) => setTimeout(() => changed(ev, session), 0));
+      return sb.auth.getSession();
+    }).then(({ data }) => {
+      clearCode();
+      if (!data.session) set({ status: 'off' });
+      return sb;
+    }).catch(e => { console.error(e); set({ status: 'off' }); booting = null; throw e; });
+    return booting;
+  }
+
+  // the ?code= the sign-in link or Google adds comes off the address once Supabase has used it
+  function clearCode() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('code') && !q.has('error_description')) return;
+    const why = q.get('error_description');
+    if (why) set({ error: why });
+    ['code', 'error', 'error_code', 'error_description'].forEach(k => q.delete(k));
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+
+  let seenUser = '';
+  async function changed(ev, session) {
+    if (!session) {
+      seenUser = '';
+      if (st.status === 'in') {   // signed out somewhere else, or the session ran out
+        const m = read(META, null);
+        if (m) apply({}, null); else set({ status: 'off', email: '', profile: null, needsProfile: false });
+      } else set({ status: 'off' });
+      return;
+    }
+    const user = session.user;
+    if (user.id === seenUser) return;   // the first-load and signed-in events both arrive, then token refreshes
+    seenUser = user.id;
+    set({ status: 'loading', email: user.email || '' });
+    const { data: prof, error } = await sb.from('profiles').select('id, name, birth_date, owner').eq('id', user.id).maybeSingle();
+    if (error) { console.error(error); set({ status: 'in', profile: null, needsProfile: false, error: 'Your account could not load. Reload the page to try again.' }); return; }
+    if (!prof) {
+      const birth = read(BIRTH, '');
+      if (birth) { const r = await createProfile(birth); if (r.ok) return; }
+      set({ status: 'in', profile: null, needsProfile: true });
+      return;
+    }
+    set({ status: 'in', profile: prof, needsProfile: false });
+    await load(user.id, prof);
+  }
+
+  async function createProfile(birth) {
+    if (!sb) return { ok: false, why: 'Sign in first.' };
+    if (age(birth) < MIN_AGE) {
+      write(BLOCK, 1); drop(BIRTH);
+      await sb.auth.signOut().catch(() => {});
+      set({ status: 'off', email: '', profile: null, needsProfile: false });
+      return { ok: false, why: 'young' };
+    }
+    const { data: { session } } = await sb.auth.getSession();
+    const user = session && session.user;
+    if (!user) return { ok: false, why: 'Sign in first.' };
+    const name = (window.WPM ? WPM.profile().name : 'Guest').slice(0, 20) || 'Guest';
+    const { data: prof, error } = await sb.from('profiles').insert({ id: user.id, name, birth_date: birth }).select('id, name, birth_date, owner').single();
+    if (error) { console.error(error); return { ok: false, why: 'The account could not be made. Try again in a minute.' }; }
+    drop(BIRTH);
+    set({ status: 'in', profile: prof, needsProfile: false });
+    await load(user.id, prof);
+    return { ok: true };
+  }
+
+  // picks which copy wins when a player signs in
+  async function load(uid, prof) {
+    const meta = read(META, null);
+    const { data: row, error } = await sb.from('saves').select('data, rev').eq('user_id', uid).maybeSingle();
+    if (error) { console.error(error); return; }
+    const owner = !!prof.owner, name = prof.name;
+    if (!row) {
+      // a new account keeps the guest progress already here; another account's leftovers don't carry over
+      if (meta && meta.id && meta.id !== uid) wipe();
+      write(META, { id: uid, rev: 0, owner, name });
+      const { error: e2 } = await sb.from('saves').insert({ user_id: uid, data: snapshot(), rev: 1 });
+      if (e2) { console.error(e2); return; }
+      write(META, { id: uid, rev: 1, owner, name });
+      return ownerCheck(meta, owner);
+    }
+    if (meta && meta.id === uid && meta.rev >= row.rev) {
+      write(META, { ...meta, owner, name });
+      if (ownerCheck(meta, owner)) return;
+      return push();
+    }
+    apply(row.data, { id: uid, rev: row.rev, owner, name });
+  }
+
+  // owner switches (js/app/dev.js) are read once at page load, so a change of owner status reloads the page
+  function ownerCheck(meta, owner) {
+    if (!!(meta && meta.owner) === owner) return false;
+    if (owner && window.WPM && WPM.testCoins && !WPM.testing()) WPM.testCoins(true);
+    frozen = false;
+    setTimeout(() => location.reload(), 200);
+    return true;
+  }
+
+  async function push() {
+    clearTimeout(pushT);
+    if (!sb || st.status !== 'in' || !st.profile || frozen) return;
+    if (pushing) { dirty(); return pushing; }
+    const meta = read(META, null);
+    if (!meta || meta.id !== st.profile.id) return;
+    pushing = (async () => {
+      const name = window.WPM ? WPM.profile().name.slice(0, 20) : '';
+      if (name && name !== st.profile.name) {
+        const { error } = await sb.from('profiles').update({ name, updated_at: new Date().toISOString() }).eq('id', meta.id);
+        if (!error) { st.profile = { ...st.profile, name }; meta.name = name; }
+      }
+      // only writes over the copy this browser last saw; a newer save from another device wins and loads here
+      const { data, error } = await sb.from('saves').update({ data: snapshot(), rev: meta.rev + 1, updated_at: new Date().toISOString() })
+        .eq('user_id', meta.id).eq('rev', meta.rev).select('rev');
+      if (error) { console.error(error); return; }
+      if (data && data.length) { write(META, { ...meta, rev: data[0].rev }); return; }
+      const { data: row } = await sb.from('saves').select('data, rev').eq('user_id', meta.id).maybeSingle();
+      if (row) apply(row.data, { ...meta, rev: row.rev });
+    })().finally(() => { pushing = null; });
+    return pushing;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pushT) push(); });
+
+  async function sendLink(email, create) {
+    email = String(email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, why: 'That email address looks wrong.' };
+    try { await boot(); } catch (e) { return { ok: false, why: e.message }; }
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: !!create, emailRedirectTo: location.origin + location.pathname + '#/profile' } });
+    if (!error) return { ok: true };
+    console.error(error);
+    if (/signups? not allowed|not found/i.test(error.message)) return { ok: false, why: 'No account uses that email. Make one with Create account.' };
+    if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) return { ok: false, why: 'Too many sign-in emails. Wait a few minutes and send again.' };
+    return { ok: false, why: 'The email could not be sent. Try again in a minute.' };
+  }
+
+  async function signInWith(provider) {
+    if (!PROVIDERS.includes(provider)) return;
+    await boot();
+    await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname + '#/profile' } });
+  }
+
+  function setBirth(date) {
+    if (age(date) < MIN_AGE) { write(BLOCK, 1); return false; }
+    write(BIRTH, date);
+    return true;
+  }
+
+  // the account's progress leaves this browser with it; a player who never finished making an account keeps theirs
+  async function signOut() {
+    if (sb) { await push(); await sb.auth.signOut().catch(() => {}); }
+    drop(BIRTH);
+    if (read(META, null)) apply({}, null);
+    else set({ status: 'off', email: '', profile: null, needsProfile: false });
+  }
+
+  const owner = () => !!(read(META, {}) || {}).owner;
+
+  // a stored session or a sign-in coming back from the email link or Google: start Supabase now
+  try {
+    if (ls.getItem(TOKEN) || /[?&]code=/.test(location.search) || /[?&]error_description=/.test(location.search)) boot().catch(() => {});
+  } catch (e) {}
+
+  return {
+    PROVIDERS, MIN_AGE,
+    state: () => st,
+    on(fn) { subs.add(fn); return () => subs.delete(fn); },
+    sendLink, signInWith, setBirth, createProfile, signOut, owner, age, save: push,
+    blocked: () => !!read(BLOCK, 0),
+    birth: () => read(BIRTH, ''),
+  };
+})();

@@ -1,0 +1,16 @@
+/* the // ACCOUNT panel on #/profile and its sign-in dialog (js/app/account-ui.js) */
+.acct p { margin-bottom: 12px; }
+.acct b { color: var(--ink); font-weight: 600; word-break: break-all; }
+.acct-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.acct-row .btn { flex: 1 1 auto; }
+.acct-row .field { flex: 1 1 160px; color-scheme: dark; }
+.acct .msg:empty { display: none; }
+.acct .msg.err, .acct-dlg .msg { color: var(--red); min-height: 1.2em; margin: 8px 0 0; }
+
+dialog.acct-dlg { width: min(420px, calc(100vw - 32px)); }
+.acct-dlg .label { display: block; margin-bottom: 6px; }
+.acct-dlg .field { width: 100%; color-scheme: dark; }
+.acct-dlg .row { margin-top: 16px; }
+.acct-dlg b { color: var(--ink); word-break: break-all; }
+.acct-providers { display: grid; gap: 8px; }
+.acct-or { text-align: center; margin: 12px 0 !important; font-size: 13px; }

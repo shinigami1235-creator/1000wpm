@@ -10,6 +10,10 @@ The time zone to country table in the same file comes from the IANA time zone da
 
 `lib/anime/anime-lite.esm.min.js` is Anime.js 4.5.0 by Julian Garnier: only `animate`, `createAnimatable` and `scrambleText`, bundled with esbuild from the npm package (sha256 435466b04fe081c53b53a4076a2f481ef1b7ec96897c5a8b5fb2cf7985b75699) so no visitor loads it from a CDN and pages skip the 119 KB full bundle. MIT licence, in `lib/anime/LICENSE.md`. `js/app/motion.js` loads it after the page is up.
 
+## Supabase client
+
+`lib/supabase/supabase.js` is supabase-js 2.120.0, the browser build (`dist/umd/supabase.js`) copied from the npm package (sha256 41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474) so no visitor loads code from a CDN. It loads only for players who sign in. MIT licence, in `lib/supabase/LICENSE`.
+
 ## three.js
 
 `lib/three/` holds three.js 0.170.0 (the minified build and the 20 addon files the site imports), copied from the npm package so no visitor loads code from a CDN. MIT licence, in `lib/three/LICENSE`.
