@@ -44,6 +44,7 @@ window.WPM = (() => {
   // browser's save. REMOVE BEFORE LAUNCH: this block, the button in js/app/shop.js and .test-coins.
   const TEST_BAL = 9999999;
   function testCoins(on) {
+    if (server) return;   // signed in: the server economy has no test coins (owners own every item there)
     if (on && !data.test) { data.test = { real: data.coins, bought: [] }; data.coins = TEST_BAL; }
     else if (!on && data.test) {
       data.owned = data.owned.filter(id => !data.test.bought.includes(id));
@@ -52,6 +53,53 @@ window.WPM = (() => {
     save(); emit('coins', { coins: data.coins, delta: 0, reason: 'test' }); emit('inventory', {});
   }
   const testing = () => !!data.test;
+
+  // ---------- the server economy (SECURITY.md phase 2) ----------
+  // For a signed-in player js/net/account.js hands over `server` (useServer), and from then on coins, XP, owned items
+  // and loot box rolls live on the server (server/supabase/005_economy.sql). The page keeps working the same way:
+  // every change shows here at once and goes to the server behind it, and what the server answers replaces it
+  // (setWallet). Coins earned are sent with the reason the page gave, and the server caps them; a typing run goes
+  // as finish_run and the server works out its pay. Guests never get a server and play on this browser as before.
+  //   server: { earn(reason, coins, xp), daily(day, coins, xp), run(payload), buy(id), box(), spend(reason, n) -> ref,
+  //             refund(ref), gift(id), refresh() }
+  const STARTERS = ['desk-basic', 'chair-basic', 'monitor-basic', 'keyboard-basic'];
+  let server = null, quiet = 0, pendingEarn = null, lastSpend = null;
+  function useServer(s, w) {
+    server = s || null;
+    if (!server) return;
+    if (data.test) { delete data.test; }   // test coins never mix with the server; owners own every item there
+    if (w) setWallet(w);
+  }
+  // what the server says the player has; anything the page showed ahead of it is replaced
+  function setWallet(w) {
+    if (!w) return;
+    let coins = false, items = false;
+    if (Number.isFinite(w.coins) && w.coins !== data.coins) { data.coins = w.coins; coins = true; }
+    if (Number.isFinite(w.xp) && w.xp !== data.xp) { data.xp = w.xp; coins = true; }
+    if (Array.isArray(w.items)) {
+      const own = [...new Set([...STARTERS, ...w.items])];
+      if (own.length !== data.owned.length || own.some(id => !data.owned.includes(id))) { data.owned = own; items = true; }
+    }
+    if (Number.isFinite(w.pity)) { try { localStorage.setItem('wpm-box', JSON.stringify({ pity: w.pity, opened: w.opened || 0 })); } catch (e) {} }
+    if (coins || items) save();
+    if (coins) emit('coins', { coins: data.coins, delta: 0, reason: 'server' });
+    if (items) emit('inventory', {});
+  }
+  // coins and XP given together (a task's addCoins then addXP) go to the server as one reward
+  const SERVER_SIDE = new Set(['typing', 'level up', 'box', 'shop', 'test', 'server']);
+  function sendEarn(reason, coins, xp) {
+    if (!server || quiet) return;
+    if (pendingEarn && pendingEarn.reason !== reason && reason !== 'xp') flushEarn();
+    if (pendingEarn) { pendingEarn.coins += coins; pendingEarn.xp += xp; return; }
+    pendingEarn = { reason, coins, xp };
+    Promise.resolve().then(flushEarn);
+  }
+  function flushEarn() {
+    const e = pendingEarn; pendingEarn = null;
+    if (!e || !server || (!e.coins && !e.xp)) return;
+    if (e.reason === 'streak') server.daily(day(), e.coins, e.xp);
+    else server.earn(e.reason, e.coins, e.xp);
+  }
 
   // ---------- events ----------
   const subs = {};
@@ -113,20 +161,29 @@ window.WPM = (() => {
     if (!n) return data.coins;
     data.coins = Math.max(0, data.coins + n); save();
     emit('coins', { coins: data.coins, delta: n, reason });
+    if (server && !quiet && n > 0) {
+      // a refund gives back the last spend (a Superboss item that didn't land); the server pays it once
+      if (reason === 'refund') { if (lastSpend) server.refund(lastSpend); lastSpend = null; }
+      else if (!SERVER_SIDE.has(reason)) sendEarn(reason, n, 0);
+    }
     return data.coins;
   }
-  function spend(n) {
+  // reason (optional): what the coins went on, for the server's ledger ('battery', 'superboss')
+  function spend(n, reason) {
     if (testing()) { data.coins = TEST_BAL; save(); emit('coins', { coins: data.coins, delta: 0, reason: 'shop' }); return true; }
     if (data.coins < n) return false;
-    addCoins(-n, 'shop');
+    quiet++; try { addCoins(-n, 'shop'); } finally { quiet--; }
+    if (server) lastSpend = server.spend(reason || 'spend', Math.round(n));
     return true;
   }
 
   function addXP(n) {
     const before = levelInfo().level;
     data.xp += Math.round(n); save();
+    if (server && !quiet && n > 0) sendEarn('xp', 0, Math.round(n));
     const after = levelInfo().level;
-    if (after > before) { emit('level', { level: after }); addCoins(after * 50, 'level up'); }
+    // the server pays the level-up coins itself
+    if (after > before) { emit('level', { level: after }); quiet++; try { addCoins(after * 50, 'level up'); } finally { quiet--; } }
     return levelInfo();
   }
 
@@ -171,8 +228,14 @@ window.WPM = (() => {
     const coins = Math.round(base * (window.Ops ? Ops.coinMult() : 1) * rk);
     const xp = Math.round((words * accF * 2 + (run.wpm || 0) / 4) * rk);
     save();
-    addCoins(coins, 'typing');
-    addXP(xp);
+    quiet++;
+    try { addCoins(coins, 'typing'); addXP(xp); } finally { quiet--; }
+    // signed in: the server checks the run and pays it with the same formula (finish_run); its answer replaces these
+    if (server) {
+      server.run({ mode: run.mode, wpm: run.wpm || 0, acc: run.acc || 0, correct: run.correct || 0, keys: run.keys || 0,
+        ms: Math.round(run.ms || 0), mult: (window.Ops ? Ops.coinMult() : 1) * rk,
+        coins: run.coins !== undefined ? Math.round(run.coins) : null, seed: run.seed || null, log: run.log || null });
+    }
     const unlocked = [];
     const offA = on('achievement', a => unlocked.push(a.id));
     track('run', { ...s, newBest });
@@ -223,7 +286,12 @@ window.WPM = (() => {
   function owns(id) { return data.owned.includes(id); }
   function buy(item) {
     if (owns(item.id)) return { ok: false, reason: 'owned' };
-    if (!spend(item.price)) return { ok: false, reason: 'coins' };
+    if (server) {
+      // shown as bought straight away; the server's price and checks decide, and a refusal puts it back
+      if (data.coins < item.price) return { ok: false, reason: 'coins' };
+      quiet++; try { addCoins(-item.price, 'shop'); } finally { quiet--; }
+      server.buy(item.id);
+    } else if (!spend(item.price)) return { ok: false, reason: 'coins' };
     data.owned.push(item.id);
     if (testing()) data.test.bought.push(item.id);
     save();
@@ -234,11 +302,24 @@ window.WPM = (() => {
   // An item given for free, such as a gift.
   function grant(id, reason = 'gift') {
     if (owns(id)) return false;
+    // signed in: a gift is claimed on the server; a box item is already there (open_box), old room ids are mapped there
+    if (server && !quiet && reason === 'gift') server.gift(id);
     data.owned.push(id);
     if (testing() && reason === 'box') data.test.bought.push(id);   // a box opened with test coins is taken back with them
     save();
     emit('inventory', { id, reason });
     return true;
+  }
+  // a loot box rolled on the server (js/app/lootbox.js): pays, adds the item here and hands back the server's answer
+  function openBox() {
+    if (!server) return Promise.resolve({ ok: false, why: 'offline' });
+    return server.box().then(r => {
+      if (r && r.ok && !r.repeat) {
+        if (r.fresh && r.item && !owns(r.item)) { quiet++; try { grant(r.item, 'box'); } finally { quiet--; } }
+        setWallet({ coins: r.coins });
+      }
+      return r || { ok: false, why: 'server' };
+    });
   }
   function getRoom() { return data.room; }
   function setRoom(room) { data.room = room; save(); emit('room', room); track('room_save', { items: room && Array.isArray(room.items) ? room.items.length : 0 }); }
@@ -276,6 +357,8 @@ window.WPM = (() => {
     useAchievements, unlock, unlockedOn, grant, stats, streak, levelInfo, achievements,
     coins: () => data.coins, testing, testCoins, boost, addCoins, spend, addXP, xp: () => data.xp, pass, grantPass,
     owns, buy, owned: () => [...data.owned], getRoom, setRoom,
+    // the server economy for signed-in players (js/net/account.js); remote() is true once it's in charge
+    useServer, setWallet, remote: () => !!server, openBox,
     profile, setProfile, sessions: () => [...data.sessions], best: () => ({ ...data.best }),
     reset, exportData, learn, setLearn,
     modeData, setModeData,

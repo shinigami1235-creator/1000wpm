@@ -149,6 +149,8 @@ ok(await denied(db, A, `update public.profiles set owner = true where id = $1`, 
 ok(await denied(db, A, `select public.econ_pay($1, 100000, 0, 'x', null)`, [A]), 'calling the inside helper econ_pay refused');
 ok(await denied(db, A, `select public.econ_wallet($1)`, [B]), 'calling econ_wallet for another player refused');
 ok(await denied(db, A, `select public.owner_grant($1, null, 100000, 'me')`, [A]), 'owner_grant by a non-owner refused');
+ok((await db.query(`select public.owner_grant($1, 'holo-earth', 0, 'from the SQL editor') r`, [B])).rows[0].r.ok, 'owner_grant from the SQL editor works');
+await db.query(`delete from public.inventory where user_id = $1`, [B]);
 
 console.log("# another player's rows");
 let rows = (await as(db, A, 'select user_id from public.wallet')).rows;

@@ -1046,7 +1046,7 @@
     }
     async function buy(id) {
       const it = SuperData.item(id), p = SuperData.price(id);
-      if (busy || !WPM.spend(p)) { q('shopnote').textContent = `${it.name} costs ${p} coins.`; return { ok: false, reason: 'coins' }; }
+      if (busy || !WPM.spend(p, 'superboss')) { q('shopnote').textContent = `${it.name} costs ${p} coins.`; return { ok: false, reason: 'coins' }; }
       busy = true; paintShop();
       const r = await watch.buy(id, WPM.profile().name);
       busy = false;

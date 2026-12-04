@@ -665,14 +665,17 @@ end;
 $$;
 
 -- ---------------------------------------------------------------- owners
--- Gid and Art give or take back items and coins by hand (refunds, prizes, fixing a mistake). p_coins may be negative;
--- a wallet never goes below 0. Every grant writes the ledger with who gave it.
+-- Gid and Art give or take back items and coins by hand (refunds, prizes, fixing a mistake), from the page as an owner
+-- or from the SQL editor. p_coins may be negative; a wallet never goes below 0. Every grant writes the ledger with who
+-- gave it (empty from the SQL editor).
 create or replace function public.owner_grant(p_user uuid, p_item text default null, p_coins integer default 0, p_reason text default 'grant')
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me uuid := public.econ_uid(); w public.wallet; c bigint;
+declare me uuid := auth.uid(); w public.wallet; c bigint;
 begin
-  if not coalesce((select owner from public.profiles where id = me), false) then
+  -- the SQL editor and server code (not a player's role) are trusted; a player must be an owner
+  if coalesce(current_setting('role', true), 'none') in ('anon', 'authenticated')
+     and not coalesce((select owner from public.profiles where id = me), false) then
     raise exception 'owners only' using errcode = '42501';
   end if;
   if not exists (select 1 from public.profiles where id = p_user) then return jsonb_build_object('ok', false, 'why', 'no such player'); end if;
