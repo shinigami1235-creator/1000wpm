@@ -238,6 +238,7 @@ if (Q.get('clip')) {
       extraAt(hit); m.play(clip, hit, { extra: extraAt(hit), face: FACE });
       window.__reach = { top: +top.toFixed(2), hit: +hit.toFixed(2), from: +ys[hf].toFixed(2), to: Y0, reached: +fist().toFixed(2), hips: Math.round(hipA / D), spine: Math.round(bend / D) };
     }
+    window.__playClip = t => m.play(clip, t, { face: FACE }); window.__clipData = clip;
     mocap = { apply: t => { old.apply(t); m.play(clip, t, { extra: extraAt(t), face: FACE });
       if (Q.get('reach')) for (const k of ['L', 'R']) B['claw' + k].rotation.x += (1.5 - B['claw' + k].rotation.x) * fistK; }, duration: clip.dur, facing: old.facing, restW: old.restW };
     window.__vs = t => { old.apply(t); const a = {}; for (const k in SYN) a[k] = B[k].quaternion.clone(); m.play(clip, t); const o = {};
@@ -283,8 +284,18 @@ if (Q.get('focus')) {   // a close look at one bone (focus=handR), from the side
 }
 comp.render();
 // video: fit-video.py calls __at(seconds) for each frame
-window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); scene.updateMatrixWorld(true); comp.render(); };
+window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); if (props) props.update(t); scene.updateMatrixWorld(true); comp.render(); };
 window.__dur = mocap ? mocap.duration : 0;
+let props = null;
+if (Q.get('prop') && window.__playClip) {
+  const P = await import('./props.js');
+  props = await P.setup(THREE, { scene, kit, play: window.__playClip, clip: window.__clipData, kind: Q.get('prop'), at: o => kit.group.worldToLocal(o.getWorldPosition(new THREE.Vector3())), GLTFLoader });
+  window.__props = props.info;
+  // a still plays the clip up to its moment, so the prop has been grabbed, carried and thrown on the way
+  const tEnd = num('t', 0) * mocap.duration;
+  for (let f = 0; f <= Math.round(tEnd * 30); f++) { const t = Math.min(tEnd, f / 30); mocap.apply(t); fitted.update(); props.update(t); }
+  scene.updateMatrixWorld(true); comp.render();
+}
 // frames where a forearm or fist goes inside the chest or the waist: points along each forearm and hand, tested against
 // the chest's and the tail's boxes in their own space (shrunk 15% so touching the surface doesn't count)
 window.__through = () => {
@@ -318,6 +329,6 @@ window.__cmp = (t) => {
   return out;
 };
 window.__report = rep;
-window.__info = { pose, reach: window.__reach, guard: window.__guard, clip: mocap && { dur: mocap.duration, facing: mocap.facing, check: window.__mocapCheck, scan: window.__scan }, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
+window.__info = { pose, reach: window.__reach, guard: window.__guard, props: window.__props, clip: mocap && { dur: mocap.duration, facing: mocap.facing, check: window.__mocapCheck, scan: window.__scan }, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
 window.__ready = true;
 </script></body></html>

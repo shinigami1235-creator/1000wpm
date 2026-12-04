@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     p = c.new_page(); errs = []; p.on('pageerror', lambda e: errs.append(str(e)))
     p.goto('http://127.0.0.1:8812/tools/boss-model/fit.html?glb=/x/model.glb&joints=/x/joints.json&clip=/x/clip.fbx' + Q)
     p.wait_for_function('window.__ready', timeout=180000)
-    dur = p.evaluate('window.__dur'); n = int(dur * fps)
+    dur = min(p.evaluate('window.__dur'), float(os.environ.get('DUR', 1e9))); n = int(dur * fps)
     for i in range(n + 1):
         p.evaluate(f'window.__at({i / fps})'); p.screenshot(path=f'{d}/f{i:04d}.png')
     b.close()
