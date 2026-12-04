@@ -664,6 +664,21 @@ table.board { width: 100%; border-collapse: separate; border-spacing: 0 6px; fon
 .board .w { font: 600 22px/1 var(--f-mono); color: var(--accent); font-variant-numeric: tabular-nums; }
 .board td.n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .board tr.art td { border-color: rgba(62,230,255,.35); }
+/* the podium over the board (js/app/leaderboard.js): the top three on lit steps, names and scores under them;
+   the rows it stands for leave the table while it shows */
+.lb-pod { max-width: 640px; margin: 2px auto 8px; }
+.lb-pod-st { position: relative; height: 300px; }
+.lb-pod-st > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lb-pod-rk { position: absolute; transform: translate(-50%, -50%); font: 600 22px/1 var(--f-mono); color: var(--gold); text-shadow: 0 0 10px rgba(242,194,48,.5); pointer-events: none; }
+.lb-pod-labs { position: relative; height: 50px; border-top: 1px solid var(--line-2); }
+.lb-pod-lab { position: absolute; top: 9px; width: 112px; transform: translateX(-50%); display: grid; gap: 5px; text-align: center; }
+.lb-pod-lab b, .lb-pod-lab a { display: block; min-width: 0; font: 600 15px/1.1 var(--f-head); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-pod-lab a:hover b { color: var(--accent); }
+.lb-pod-lab span { font: 400 11px/1 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+.lb-pod-lab i { font: 600 16px/1 var(--f-mono); font-style: normal; letter-spacing: 0; color: var(--accent); }
+.lb-pod-on table.board tbody tr:nth-child(-n+3) { display: none; }
+.lb-pod-on table.board:not(:has(tbody tr:nth-child(4))) { display: none; }
+@media (max-width: 640px) { .lb-pod-st { height: 210px; } .lb-pod-lab { width: 84px; } .lb-pod-lab b { font-size: 13px; } .lb-pod-rk { font-size: 17px; } }
 .board tr.art .w { color: var(--cyan); text-shadow: 0 0 10px rgba(62,230,255,.45); }
 .board tr.mine-best td { border-color: var(--accent); background: rgba(var(--accent-rgb),.07); }
 .board .num-col { text-align: right; }
@@ -1620,6 +1635,24 @@ dialog.gg .gg-note { color: var(--gold); font-size: 14px; }
 .gg-share { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line-2); }
 .gg-share > span { font: 400 12px/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-right: auto; }
 .wb-res-share, .re-share, .sb-share { margin-top: 16px; }
+
+/* your operator on a result screen (GameGuard.operator, Gid 4 Dec 2026): beside the stats, never above them.
+   Each result makes room for it on the right (:has(> .res-op)) from 900 px up; narrower, it isn't shown */
+.res-op { position: absolute; top: var(--op-top, 14px); right: var(--op-right, 14px); width: var(--op-w, 190px); height: var(--op-h, 300px); pointer-events: none; z-index: 1; }
+.res-op canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .7s ease-out; }
+.res-op.on canvas { opacity: 1; }
+@media (max-width: 899.98px) { .res-op { display: none; } }
+@media (prefers-reduced-motion: reduce) { .res-op canvas { transition: none; } }
+dialog.gg .gg-op { --op-w: 190px; --op-top: 24px; --op-right: 22px; height: auto; bottom: 24px; max-height: 380px; }
+@media (min-width: 900px) {
+  dialog.gg[data-mode="result"]:has(> .res-op) { width: min(780px, calc(100% - 32px)); min-height: 330px; padding-right: 234px; }
+}
+/* the World Boss: right of the column when the stage has the room, else not at all */
+.page-boss .boss-down { container-type: inline-size; }
+.page-boss .boss-down-in { position: relative; }
+.page-boss .boss-down .res-op { --op-w: 200px; --op-h: 400px; --op-top: 0px; --op-right: 0px; }
+@container (min-width: 1000px) { .page-boss .boss-down-in:has(> .res-op) { width: min(940px, 100%); padding-right: 220px; } }
+@container (max-width: 999.98px) { .page-boss .boss-down .res-op { display: none; } }
 
 /* How to play, in the empty space left of the World Boss column. Open by default on wide screens;
    under that width it opens over the page from the "How to play" button */

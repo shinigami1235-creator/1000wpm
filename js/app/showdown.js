@@ -151,7 +151,14 @@ window.Showdown = (() => {
       window._sd = { scene: () => scene, m: () => m, words: () => words[m.round] || [], spell: () => spells[m.round], cur: i => cur(i), odSpell: () => odSpells[m.round], key: k => key(k), skip: () => { if (m.phase === 'type') m.at = m.clock - C.roundMs; },
         hold: on => { held = !!on; scene._impl() && scene._impl()._hold(held); }, ctl };   // tests
       const chars = [...new Set(words.flat().join(''))].join('');
-      Promise.race([scene.warm(chars), new Promise(r => setTimeout(r, 12000))]).then(() => { if (alive) countIn(1); });
+      // the face-off (js/app/lineup.js): the two operators, then the cut to the bots, when both loaded during the wait
+      Promise.race([scene.warm(chars), new Promise(r => setTimeout(r, 12000))]).then(() => {
+        const LU = window.Lineup;
+        if (!alive || !LU || !window.Operator) return null;
+        const sides = [0, 1].map(k => ({ preset: LU.presetOf(P[k], k === me), bot: bot[k], name: P[k].name, mmr: P[k].rating, color: cols[k] }));
+        if (!LU.ready(sides.map(x => x.preset)) || !LU.once('sd:' + seed)) return null;
+        return LU.faceoff(stage, sides);
+      }).then(() => { if (alive) countIn(1); });
       el.querySelector('[data-leave]').addEventListener('click', () => { if (me < 0) { location.hash = '#/duel/showdown'; return; } GameGuard.confirm(); });
       if (me >= 0) {
         const box = el.querySelector('[data-box]');
@@ -416,7 +423,7 @@ window.Showdown = (() => {
     function summary(winner, left) {
       const T = m.tot[me];
       return { label: 'SHOWDOWN', title: left ? 'You left the duel' : winner === me ? 'You won' : 'You lost', sub: `Counts as a loss against ${P[1 - me].name}.`,
-        stats: [['Rounds', m.rounds.length], ['Words', T.words], ['Damage', T.dmg]], coins: m.result && m.result.reward ? m.result.reward.coins : 0, xp: m.result && m.result.reward ? m.result.reward.xp : 0 };
+        op: left ? 'left' : winner === me ? 'win' : 'lose', stats: [['Rounds', m.rounds.length], ['Words', T.words], ['Damage', T.dmg]], coins: m.result && m.result.reward ? m.result.reward.coins : 0, xp: m.result && m.result.reward ? m.result.reward.xp : 0 };
     }
     function paintEnd() {
       if (!alive) return;
@@ -432,6 +439,7 @@ window.Showdown = (() => {
       const share = me >= 0 ? `${won ? 'I won' : 'I played'} a Showdown on Stormtyper against ${P[1 - me].art ? 'Art' : P[1 - me].name}, ${m.wins[me]}-${m.wins[1 - me]}, ${T[me].words} words at ${accT(me)}%.` : '';
       box.hidden = false;
       box.innerHTML = `<div class="panel hot du-end-card" role="dialog" aria-labelledby="sd-end-t">
+        ${won || lost ? GameGuard.opHtml(won) : ''}
         <h2 id="sd-end-t" class="${won ? 'green' : lost ? 'red' : ''}">${e(title)}</h2>
         ${rt ? `<p class="du-end-rt"><span class="label">Showdown MMR</span><b class="num">${rt.after}</b><em class="${rt.delta >= 0 ? 'green' : 'red'}">${rt.delta >= 0 ? '+' : ''}${rt.delta}</em></p>` : ''}
         ${reward ? `<p class="dim">You earned ${reward.coins} coins and ${reward.xp} XP.</p>` : ''}
@@ -451,6 +459,7 @@ window.Showdown = (() => {
       const again = box.querySelector('[data-again]');
       if (again) again.addEventListener('click', ev => { if (location.hash === again.getAttribute('href') && o.again) { ev.preventDefault(); o.again(); } });
       const h = box.querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true });
+      GameGuard.operator(box);   // your operator in its win pose or on its knees (Gid, 4 Dec 2026)
     }
 
     // ---------- drawing ----------

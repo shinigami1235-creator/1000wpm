@@ -225,6 +225,10 @@
 .du-end-card h2 { font: 700 clamp(26px, 3vw, 38px)/1.1 var(--f-head); }
 .du-end-card h2:focus { outline: none; }
 .du-end-card .du-tw { overflow-x: auto; }
+/* your operator right of the result (GameGuard.operator): the card widens so the tables keep their width */
+.du-end-card { position: relative; }
+.du-end-card .res-op { --op-w: 200px; --op-h: 340px; --op-top: 20px; --op-right: 20px; }
+@media (min-width: 900px) { .du-end-card:has(> .res-op) { width: min(1080px, 100%); padding-right: 236px; } }
 .du-end-rt { display: flex; align-items: baseline; gap: 12px; }
 .du-end-rt b { font: 600 34px/1 var(--f-mono); }
 .du-end-rt em { font: 600 var(--t-l)/1 var(--f-mono); font-style: normal; }
@@ -310,11 +314,13 @@
 .u-preview { margin-bottom: 14px; padding: 10px 14px; background: rgba(var(--accent-rgb),.07); font-size: var(--t-s); }
 .u-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .u-card { grid-row: span 2; display: grid; grid-template-columns: minmax(180px, 300px) 1fr; gap: 22px; align-items: start; }
-.u-av { position: relative; aspect-ratio: 1; width: 100%; background: radial-gradient(circle at 50% 40%, var(--bg-hi), var(--bg) 70%); }
-.u-av img { width: 100%; height: 100%; object-fit: cover; }
+.u-av { position: relative; width: 100%; height: 360px; overflow: hidden; background: radial-gradient(ellipse 60% 22% at 50% 97%, rgba(var(--accent-rgb),.14), transparent 70%), radial-gradient(circle at 50% 40%, var(--bg-hi), var(--bg) 70%); }
+.u-av img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.u-av > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .u-av .av-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .u-av.live img { visibility: hidden; }
-.u-av .mu-av.art.big { width: 100%; height: 100%; }
+.u-av .mu-av.art.big { width: 100%; aspect-ratio: 1; }
+.u-av.live .mu-av.art.big { visibility: hidden; }
 .u-id { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .u-id h1 { font: 700 clamp(26px, 3vw, 40px)/1.05 var(--f-head); overflow-wrap: anywhere; }
 .u-tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -445,7 +451,8 @@
   .pa-table .mu-who img { width: 28px; height: 28px; }
   .pa-seat .pa-ready { grid-column: 2; }
   .u-card { grid-template-columns: 1fr; }
-  .u-av { max-width: 280px; margin: 0 auto; }
+  .u-av { height: 230px; }
+  .u-av img, .u-av .mu-av.art.big { width: 230px; margin: 0 auto; }
   .mu-list li { grid-template-columns: 1fr auto auto; }
   .mu-list li .mu-st { display: none; }
   .u-modes li { grid-template-columns: 7.5em 1fr 3em; }

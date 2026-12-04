@@ -3178,7 +3178,7 @@ window.BossScene = (() => {
       const rnow = nowS(), cdt = Math.min(0.1, Math.max(0, rnow - lastReal)); lastReal = rnow;
       if (paused) dt = 0;
       if (cine) dt *= cine.world;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || (opts.hold && opts.hold())) return;   // nothing to see under the line-up
       // hit-stop slows everything but the shared clock for a few frames
       const pnow = performance.now();
       const adt = pnow < stopUntil ? dt * 0.08 : pnow < slowUntil ? dt * 0.35 : dt;
@@ -3643,7 +3643,8 @@ window.BossScene = (() => {
       if (liftY > 0) { gameLook.y += liftY * 0.85; gamePos.y += liftY * 0.35; gameFov *= 1 + liftY * 0.035; }
       let shotNow = 'game';
       if (director) {
-        if (!dirOpened && t - bornAt > 1.0 && BOT) { dirOpened = true; play('intro'); }
+        // opts.hold: the squad line-up (js/app/lineup.js) is over the arena, so the opening shot waits for the cut
+        if (!dirOpened && t - bornAt > 1.0 && BOT && !(opts.hold && opts.hold())) { dirOpened = true; play('intro'); }
         dirCtx.threatAt = threatAt(t);
         dirCtx.line = [root.position, raidPos[RAID]]; dirCtx.homeSide = 0;
         dirCtx.occluders = [{ c: anchorCore, r: bossH() * 0.3 }];

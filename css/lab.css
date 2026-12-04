@@ -63,3 +63,7 @@
 .lab-face > .btn { justify-self: start; margin-top: 4px; }
 .lab-sub { margin-top: 6px; font: 500 11px/1 var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 .lab-group[hidden] { display: none; }
+
+/* the win poses: Victory free, the shop's poses with their price until bought */
+.lab-poses button { display: inline-flex; align-items: center; gap: 8px; }
+.lab-poses .lab-lock { margin: 0; }

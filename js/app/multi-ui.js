@@ -5,6 +5,10 @@
 //   MultiLocal.profile()             this device's public profile, the same shape NetSim gives a simulated player
 //   MultiUI.look(p)                  an avatar look for a profile or player ({ art: true } for Art)
 //   MultiUI.img(p, size, show, attrs)
+//   MultiUI.preset(p)                a 3D operator preset for a player (Operator loaded): your own, theirs from the data,
+//                                    Art's Typemaster look (Lazy.need('typemaster') first; the male default without it),
+//                                    or Operator.random(id), the same look their portraits use
+//   MultiUI.needs(list)              loads what preset() needs for these players: Lazy.need('operator'), and 'typemaster' for Art
 //   MultiUI.tag(p)                   'You', 'Bot' or 'Ghost' (Art while his matches are simulated)
 //   MultiUI.name(p)                  escaped name with the tag
 //   MultiUI.ring(acc, { color, label, size })   SVG accuracy ring
@@ -45,6 +49,13 @@ window.MultiUI = (() => {
     if (p.id === 'me' || p.you) return window.Avatar ? Avatar.mine() : null;
     return window.Avatar ? Avatar.bot(p.id || p.name) : null;
   }
+  function preset(p) {
+    if (!p || p.id === 'me' || p.you) return Operator.mine();
+    if (p.operator) return Operator.clean(p.operator);
+    if (p.art || p.id === 'art') return window.Typemaster ? Typemaster.PRESET : Operator.defaults('male');
+    return Operator.random(p.id || p.name);
+  }
+  const needs = list => Promise.all([Lazy.need('operator'), ...(list.some(p => p && (p.art || p.id === 'art')) ? [Lazy.need('typemaster')] : [])]);
   function img(p, size = 68, show = 34, attrs = '') {
     if (p && (p.art || p.id === 'art')) return `<span class="mu-av art" style="width:${show}px;height:${show}px">${LOGO}</span>`;
     if (p && (p.id === 'me' || p.you)) return UI.meImg(size, show, attrs);
@@ -97,7 +108,8 @@ window.MultiUI = (() => {
 
   // The Duels tab on #/leaderboard: this device's record and everyone it has duelled,
   // ranked by rating. The global board needs the server.
-  function duelBoard(sub, board) {
+  // top(rows): the first three rows ({ p, rating }), for the podium
+  function duelBoard(sub, board, top) {
     sub.innerHTML = '<p class="dim lb-note">This device only. Operators from everywhere show here once the server is live.</p>';
     board.innerHTML = '<div class="loading-state">Loading</div>';
     Promise.all([Net.results.record(), Net.results.opponents()]).then(([r, opps]) => {
@@ -125,6 +137,7 @@ window.MultiUI = (() => {
         </table>
         ${hist.length ? `<div class="ph" style="margin-top:20px">// RECENT DUELS</div><ol class="du-last">${hist.map(h => `<li class="${h.score === 1 ? 'w' : h.score === 0 ? 'l' : ''}"><span>${h.score === 1 ? 'Won' : h.score === 0 ? 'Lost' : 'Draw'}</span> vs <a href="${link(h.opp)}">${e(h.opp.name)}</a>${tag(h.opp)} <span class="dim">${h.wins ? h.wins.join('-') : ''}, ${h.wpm} wpm, ${h.acc}%</span><em>${h.delta > 0 ? '+' : ''}${h.delta}</em></li>`).join('')}</ol>`
           : '<p class="empty">No duels on this device yet. <a class="green" href="#/duel">Start a duel</a> to get on the board.</p>'}`;
+      if (top) top(rows.slice(0, 3));
     }).catch(err => { board.innerHTML = `<p class="empty">${e(err.message)}</p>`; });
   }
 
@@ -142,5 +155,5 @@ window.MultiUI = (() => {
     }).catch(() => {});
   }
 
-  return { look, img, tag, name, link, ring, setRing, pop, country, spellName, LOGO, duelBoard, profilePanel };
+  return { look, preset, needs, img, tag, name, link, ring, setRing, pop, country, spellName, LOGO, duelBoard, profilePanel };
 })();

@@ -219,7 +219,7 @@ Router.register('boss', (() => {
           ${tr ? '<a class="wb-cover-alt" href="#/boss">Skip to the real raid</a>' : '<a class="wb-cover-alt" href="#/boss/training">First time? Try the training raid</a>'}
         </div>
       </section>`;
-    const go = () => { if (started || !el || !batCanJoin()) return; coverOff(); A.unlock(); begin(); };   // battery: a bot under repair can't join
+    const go = () => { if (started || !el || !batCanJoin()) return; coverOff(); if (window.Typemaster) Typemaster.hide(); A.unlock(); begin(); };   // battery: a bot under repair can't join
     const key = e => { if (e.key === 'Enter' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); go(); } };
     const btn = el.querySelector('[data-k="join"]');
     btn.addEventListener('click', go);
@@ -227,8 +227,22 @@ Router.register('boss', (() => {
     coverOff = () => document.removeEventListener('keydown', key);
     if (matchMedia('(pointer: fine)').matches) btn.focus({ preventScroll: true });
     if (!tr) batCoverWire();   // battery: the raid bot, its cell and the switcher
+    // the training cover, the first time: Art, the Typemaster, on what the boss is and what to type first (js/app/typemaster.js)
+    let tmOff = true;
+    try { tmOff = !tr || !!localStorage.getItem('wpm-tm-boss'); } catch (e) {}
+    if (!tmOff && window.Lazy) {
+      const cov = el.querySelector('.wb-cover');
+      Lazy.need('typemaster').then(() => { if (cov.isConnected && !started) Typemaster.show('boss', [
+        { text: `That's ${NAME}. It grew out of every typo nobody fixed, and it's the reason CTRL needs operators like you.`, anim: 'idle', once: 'cast' },
+        { text: "When it winds up an attack, a word in your line lights up red. Type it before the timer runs out and your bot blocks the hit.", anim: 'proud' },
+      ], { hold: 30000, phoneTop: true }); }).catch(() => {});
+    }
     // the arena's files load while the cover is up, so Enter goes straight in
-    if (window.Lazy && !(window.TypeOpts && TypeOpts.get('display') === 'terminal')) Lazy.need('boss').catch(() => {});
+    if (window.Lazy && !(window.TypeOpts && TypeOpts.get('display') === 'terminal')) {
+      Lazy.need('boss').catch(() => {});
+      // the squad line-up's operators (js/app/lineup.js) load now too, so it can play when you join
+      Lazy.need('lineup').then(() => Lineup.warm(Lineup.crowd)).catch(() => {});
+    }
     // Art's attack state: when a fight is already running, the cover shows it live
     if (!tr) WorldBossNet.peek().then(p => {
       if (!el || started || !p || p.defeatedAt || p.hp >= p.maxHp) return;
@@ -382,7 +396,7 @@ Router.register('boss', (() => {
     offs.push(WorldBossNet.onState(onState));
     offs.push(WorldBossNet.onHit(onHit));
     offs.push(WorldBossNet.onEvent(onEvent));
-    WorldBossNet.connect({ id: 'you', name: WPM.profile().name }).then(s => { makeSquad(); onState(s, true); });
+    const joined = WorldBossNet.connect({ id: 'you', name: WPM.profile().name }).then(s => { makeSquad(); onState(s, true); return s; });
 
     q('skip').addEventListener('click', e => {
       const b = e.target.closest('button[data-p]');
@@ -419,7 +433,7 @@ Router.register('boss', (() => {
       },
     });
     if (matchMedia('(pointer: fine)').matches) keys.focus();
-    countdown();
+    lineup(joined, () => countdown());
     const forward = e => {
       A.unlock();
       const a = document.activeElement;
@@ -456,7 +470,7 @@ Router.register('boss', (() => {
   function mountView() {
     const term = termOn(), S = term ? window.TermScene : window.BossScene;
     if (!S) { Lazy.need(term ? 'term' : 'boss').then(() => { if (el && started && !scene) mountView(); }).catch(() => {}); return; }
-    scene = S.mount(q('stage'), { onImpact, onFrame: placeLabels, onBoom: boom, bossId: 'syntax', peek: termPeek,
+    scene = S.mount(q('stage'), { onImpact, onFrame: placeLabels, onBoom: boom, bossId: 'syntax', peek: termPeek, hold: () => lining,
       onMenace: k => { if (k === 'stomp') sfx('stomp'); else if (k !== 'lean' && k !== 'taunt') sfx('swipe'); },
       onSfx: (n, a) => sfx(n, a),
       onGuard: kind => cSfx(kind === 'dodge' ? 'whiff' : 'parry') });
@@ -496,6 +510,28 @@ Router.register('boss', (() => {
     };
   }
 
+  // ---------- the squad line-up before the countdown (js/app/lineup.js, Gid 4 Dec 2026) ----------
+  // Your squad's operators in a row with their bots, then a push in on yours and a cut to the arena. Only when their
+  // models loaded behind the cover, once per raid per visit, never in Terminal mode; keys wait through it as they do
+  // through the count, and the arena's opening shot waits for it.
+  let lining = false;
+  function lineup(joined, go) {
+    const L = window.Lineup;
+    if (!L || termOn() || !L.allowed() || !window.Operator || !window.BotKit) { go(); return; }
+    lining = true;
+    const done = () => { lining = false; if (el) go(); };
+    Promise.race([joined, new Promise(r => setTimeout(r, 400))]).then(s => {
+      if (!el) return;
+      const ops = squad ? squad.members().slice(0, 4).map(m => ({
+        you: !!m.you, name: m.name,
+        preset: m.you ? Operator.mine() : Operator.random(m.name),
+        bot: m.you ? BotKit.mine(window.Battery && Battery.raidBotId ? Battery.raidBotId() : undefined) : BotKit.random(m.demoId || m.id),
+      })) : [];
+      if (!s || !ops.length || !L.ready(ops.map(o => o.preset)) || !L.once('boss:' + (training ? 'training' + Date.now() : s.bossId))) { done(); return; }
+      L.squad(q('stage'), ops).then(done);
+    }).catch(done);
+  }
+
   // ---------- the 3-second countdown after Join ----------
   // Keys wait until it ends; attacks can't hurt you either, since they only land on an active typist.
   let readyAt = 0;
@@ -517,7 +553,7 @@ Router.register('boss', (() => {
     };
     step();
   }
-  const counting = () => performance.now() < readyAt;
+  const counting = () => lining || performance.now() < readyAt;
 
   // ---------- typing ----------
   // A word goes to the first attack slot it matches, otherwise to the stack.
@@ -2059,6 +2095,7 @@ Router.register('boss', (() => {
     const bonus = r ? r.bonus : 0;
     box.innerHTML = `
       <div class="boss-down-in" data-k="result">
+        ${GameGuard.opHtml(true)}
         <h2>${esc(NAME)} is down</h2>
         <p class="wb-res-line">${line}</p>
         <div class="wb-res-main">
@@ -2083,6 +2120,7 @@ Router.register('boss', (() => {
     GameGuard.wire(box, shareLine(mineR ? mineR.damage : sess.dmg, true));
     if (instant) q('again').focus({ preventScroll: true });
     requestAnimationFrame(showWhole);
+    GameGuard.operator(box);   // your operator in its win pose, right of the result (Gid, 4 Dec 2026)
   }
   // the fight recap (Gid, 4 Dec 2026): words and accuracy, blocks made and missed, dodges, the specials by name
   function recapHtml() {
@@ -2228,6 +2266,7 @@ Router.register('boss', (() => {
       coins: r ? r.coins + (r.bonus || 0) : 0,
       rule: me && sess.keys && window.TypeOpts ? TypeOpts.scoreLine(me.rule, sess.good / sess.keys, me.hitBreak) : '',
       share: shareLine(sess.dmg || sess.letters, false),
+      op: 'left',   // you left with the boss still up: your operator standing, not beaten
     };
   }
 
@@ -2594,6 +2633,7 @@ Router.register('boss', (() => {
     batEnd();   // battery: the raid stops draining and the bot starts recharging
     GameGuard.stop();
     if (coverOff) { coverOff(); coverOff = null; }
+    if (window.Typemaster) Typemaster.hide();
     if (!started) { el = null; WorldBossNet.use(WorldBossNet.LocalDemo); return; }
     started = false;
     record(!!(st && st.defeatedAt));

@@ -234,6 +234,7 @@
     const rows = r.pay.rows.slice(0, 10);
     if (!rows.some(x => x.you)) rows.push(r.me);
     return `<div class="ob-sum ${r.won ? 'won' : 'lost'}" role="dialog" aria-labelledby="ob-sum-h">
+      ${GameGuard.opHtml(r.won)}
       <p class="ob-sum-l">// ${r.won ? 'OUTBREAK REPAIRED' : 'OUTBREAK STILL LIVE'}</p>
       <h2 id="ob-sum-h">${head}</h2>
       <p class="ob-sum-sub">${sub}</p>
@@ -261,7 +262,7 @@
   function leftSummary(r) {
     return { label: 'LEFT THE FIGHT', title: `You left ${r.name}`, sub: `${r.name} is still loose in ${r.place}. Your damage stays in the fight.`,
       stats: [['Time', shortClock(r.ms)], ['Your damage', Math.round(r.me.dmg)], ['Rank', `${r.me.rank} of ${r.pay.rows.length}`], ['wpm', r.sum ? r.sum.wpm : 0], ['Accuracy', (r.sum ? r.sum.acc : 0) + '%']],
-      coins: r.coins, xp: r.xp, share: shareText(r) };
+      coins: r.coins, xp: r.xp, share: shareText(r), op: 'left' };
   }
 
   // the team panel: you and the others in the fight, by damage, the pace and the battery
@@ -303,12 +304,27 @@
     const engine = X().SIZES[row.size].engine;
     host.innerHTML = '<div class="loading-state">Loading</div>';
     const need = engine === 'rush' ? Lazy.need('rush') : Lazy.need('page:superboss');
+    // the squad line-up's operators load beside the fight's files; if they're late the fight starts without it
+    if (engine === 'rush' || !termOn()) Lazy.need('lineup').then(() => Lineup.warm(Lineup.crowd)).catch(() => {});
     need.then(() => {
       if (dead) return;
       host.innerHTML = '';
       stop = engine === 'rush' ? rushFight(host, el, gid) : sbFight(host, gid);
     }).catch(e => { console.error(e); host.innerHTML = '<div class="loading-state">The fight did not load. Check the connection and reload.</div>'; });
     return () => { dead = true; if (stop) stop(); };
+  }
+
+  // ---------- the squad line-up before the fight (js/app/lineup.js, Gid 4 Dec 2026) ----------
+  // You and up to three of the operators already in the fight, each with its bot, then a push in on yours and the cut.
+  // Only with their models loaded, once per outbreak per visit, never in Terminal mode.
+  const termOn = () => !!(window.TypeOpts && TypeOpts.get('display') === 'terminal');
+  function lineup(L, host, go) {
+    const LU = window.Lineup;
+    if (!LU || !window.Operator || !window.BotKit || !host || !LU.allowed()) { go(); return; }
+    const names = L.team.present(L.at0).map(c => c.name).slice(0, 3);
+    const ops = [{ you: true, name: 'You', preset: Operator.mine(), bot: BotKit.mine() }, ...names.map(n => ({ name: n, preset: Operator.random(n), bot: BotKit.random(n) }))];
+    if (!LU.ready(ops.map(o => o.preset)) || !LU.once('ob:' + L.gid)) { go(); return; }
+    LU.squad(host, ops).then(go);
   }
 
   // ---------- a small outbreak: the Boss Rush page with the outbreak adapter ----------
@@ -321,6 +337,7 @@
     const ob = {
       plan() { plan = OF.rushPlan(s); return plan; },
       fightOpts: () => ({ maxHp: s.max, startHp: s.start, ref: s.ref }),
+      intro: (stage, go) => lineup(L, stage, go),
       head: () => ({ small: `Outbreak in ${row.place.name}`, name: row.name, line: `${opsLine(L.present.length)}. Beat it to repair ${row.place.name}.`, state: `${row.place.name} · ${sizeName(row)}` }),
       view(c) {
         ctx = c;
@@ -379,7 +396,7 @@
       sumShown = true;
       ctx.showOver(summaryHtml(r), 'back', 'again');
       const o = ctx.q('over');
-      if (o) { o.classList.add('ob-over'); GameGuard.wire(o, shareText(r)); }
+      if (o) { o.classList.add('ob-over'); GameGuard.wire(o, shareText(r)); GameGuard.operator(o); }
     }
     function end(how, sum) {
       GameGuard.stop();
@@ -465,7 +482,14 @@
     });
     arena.ready(`<b>${esc(row.name)} in ${esc(row.place.name)}</b><span>${opsLine(L.present.length || NET().get(gid).count)}. Press Enter to join the fight.</span>`);
     arena.state(fight.state());
-    function begin() { if (fight.status !== 'ready') return; arena.ready(''); SuperAudio.unlock(); fight.start(); }
+    let lining = false;
+    function begin() {
+      if (fight.status !== 'ready' || lining) return;
+      arena.ready(''); SuperAudio.unlock();
+      if (termOn()) { fight.start(); return; }
+      lining = true;
+      lineup(L, q('stage'), () => { lining = false; if (fight.status === 'ready' && host.isConnected) fight.start(); });
+    }
     const sumOf = r => (r ? { wpm: r.wpm, acc: r.acc, correct: r.correct, keys: r.keys } : null);
     function show(r) {
       if (sumShown) return;
@@ -473,6 +497,7 @@
       const w = UI.el(`<div class="ob-sumwrap">${summaryHtml(r)}</div>`);
       arena.root.append(w);
       GameGuard.wire(w, shareText(r));
+      GameGuard.operator(w);
       w.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'back') location.hash = '#/outbreaks'; if (b.dataset.act === 'again') Router.reload(); });
       const first = w.querySelector('[data-act="back"]'); if (first && matchMedia('(pointer: fine)').matches) first.focus({ preventScroll: true });
     }

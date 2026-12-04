@@ -130,6 +130,17 @@
   }
   window.RoomData = { mine, of, thumb, load, activeTier };
 
+  // the operator of the room's owner: a saved preset on the profile if it has one, else the same random
+  // look their portraits use (Avatar seeds Operator.random with the id)
+  function ownerOp(p) {
+    if (!p || p.id === 'me') return Operator.mine();
+    // Art: his Typemaster operator (js/app/typemaster.js)
+    if (p.art || p.id === 'art') return Lazy.need('typemaster').then(() => Typemaster.PRESET).catch(() => Operator.random('art'));
+    const pr = p.operator || p.preset;
+    if (pr) return Operator.locked(Operator.clean(pr));
+    return Operator.random(p.id || p.name);
+  }
+
   // ------------------------------------------------------------------ the page
   let root = null, view = null, offs = [], state = null;
 
@@ -149,7 +160,9 @@
     const phone = matchMedia('(max-width: 760px)');
     const d = visit ? of(visit) : mine();
     state = { visit, tab: 'view', slot: 'view', mode: 'custom', pending: null, phone, touched: false, bar: false, menu: false };
-    view = RV.create(stage, { ...d, interactive: !visit, fit: phone.matches ? 'height' : 'cover', onSlot: openSlot });
+    // the owner's operator stands in the room: yours (click it for the Operator page), or the visited player's
+    view = RV.create(stage, { ...d, interactive: !visit, fit: phone.matches ? 'height' : 'cover', onSlot: openSlot,
+      op: () => ownerOp(visit), onOp: visit ? null : () => { location.hash = '#/lab'; } });
     if (phone.matches) requestAnimationFrame(() => { stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) * RT.TIERS[d.tier].focus; });
     const onPhone = () => { if (!view) return; view.set({ fit: phone.matches ? 'height' : 'cover' }); };
     phone.addEventListener('change', onPhone); offs.push(() => phone.removeEventListener('change', onPhone));

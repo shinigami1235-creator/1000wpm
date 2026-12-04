@@ -33,7 +33,10 @@ window.Operator = (() => {
     split: 'Twin: your shots leave from both halves and cross on the target.',
     arc: 'Storm: your shots fly as forked lightning.',
   };
-  const ANIMS = [['idle', 'Idle'], ['walk', 'Walk'], ['type', 'Typing'], ['victory', 'Victory'], ['defeat', 'Down']];
+  const ANIMS = [['idle', 'Idle'], ['walk', 'Walk'], ['type', 'Typing'], ['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips'], ['defeat', 'Down']];
+  // the win poses a player can pick (Gid, 4 Dec 2026, from the Mixamo set: Victory, Cheering, Victory Idle). Victory is
+  // free; the others are sold in the shop (REWARDS.shop.gear, pose). Shown on result screens, the podium and profiles.
+  const CELEBRATIONS = [['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips']];
   // one-shots played over the current animation (28 Nov 2026: attack, cover, heal, revive and dodge added)
   const ONCE = [['attack', 'Attack'], ['cast', 'Cast'], ['cover', 'Cover'], ['heal', 'Heal'], ['revive', 'Revive'], ['dodge', 'Dodge'], ['hit', 'Hit']];
 
@@ -83,6 +86,7 @@ window.Operator = (() => {
       face: {},                              // the generated body's face shapes, -1 to 1 each (FACE); missing ones are 0
       skinTone: '',                          // '' keeps the model's own skin; a colour shifts it, keeping the texture's detail
       hair: { style: (HAIRS[base] || [[null]])[0][0], streak: '#943061' },   // the hairstyle (HAIRS) and its streak colour
+      celebrate: 'victory',                  // the win pose (CELEBRATIONS)
     };
   }
   // a saved or pasted preset with anything missing filled from the base's defaults
@@ -105,7 +109,8 @@ window.Operator = (() => {
     const st = p && hex(p.skinTone) && p.skinTone !== 'theme' ? p.skinTone : '';
     const h = (p && p.hair) || {}, styles = HAIRS[base] || [];
     const hair = { style: styles.some(([id]) => id === h.style) ? h.style : d.hair.style, streak: hex(h.streak) && h.streak !== 'theme' ? h.streak : d.hair.streak };
-    return { v: 1, base, colors, acc, kb, tint, body, face, skinTone: st, hair };
+    const celebrate = CELEBRATIONS.some(([id]) => id === (p && p.celebrate)) ? p.celebrate : 'victory';
+    return { v: 1, base, colors, acc, kb, tint, body, face, skinTone: st, hair, celebrate };
   }
 
   // generated bodies: full detail for you, lite for everyone else; the far crowd stays stand-ins.
@@ -177,7 +182,8 @@ window.Operator = (() => {
   // arm/leg: { flex: forward, abd: out to its side, twist: + rolls it inward }; elbow and knee: bend; wrist: bend forward
   // shiftX/shiftZ move the hips over the floor (a dodge), lift raises them (a hop); footL/footR turn a foot
   // from level to lying along its shin, top down (kneeling), 0 to 1
-  const BLANK = () => ({ lean: 0, side: 0, twist: 0, nod: 0, turn: 0, tilt: 0, shiftX: 0, shiftZ: 0, lift: 0, footL: 0, footR: 0,
+  // fistL/fistR: 0 open hand to 1 a closed fist (the generated bodies' finger bones; the stand-in has none)
+  const BLANK = () => ({ lean: 0, side: 0, twist: 0, nod: 0, turn: 0, tilt: 0, shiftX: 0, shiftZ: 0, lift: 0, footL: 0, footR: 0, fistL: 0, fistR: 0,
     armL: { flex: 0, abd: 0, twist: 0 }, armR: { flex: 0, abd: 0, twist: 0 }, elbowL: 0, elbowR: 0, wristL: 0, wristR: 0, proL: 0, proR: 0,
     legL: { flex: 0, abd: 0 }, legR: { flex: 0, abd: 0 }, kneeL: 0, kneeR: 0 });
   function mixPose(a, b, w) {
@@ -215,8 +221,26 @@ window.Operator = (() => {
       p.lean = -6; p.nod = -16; p.turn = Math.sin(t * 2) * 6;
       // both fists up in a V, upper arms rolled so the forearms come in over the head (Gid's references)
       p.armL = { flex: 142, abd: 38, twist: 50 }; p.armR = { flex: 142, abd: 38, twist: 50 };
-      p.elbowL = p.elbowR = 28 + b * 8; p.wristL = p.wristR = 0;
+      p.elbowL = p.elbowR = 28 + b * 8; p.wristL = p.wristR = 0; p.fistL = p.fistR = 1;
       p.legL = { flex: 4 + b * 10, abd: 9 }; p.legR = { flex: 4 + b * 10, abd: 9 }; p.kneeL = p.kneeR = 6 + b * 22;
+      return p;
+    },
+    // cheer: the right fist pumping overhead, the left fist pulled in at the chest, a bounce in the knees
+    cheer(t) {
+      const p = BLANK(), ph = t * Math.PI * 2 * 1.6, b = (1 - Math.cos(ph)) / 2;
+      p.lean = -4; p.nod = -12 + b * 3; p.turn = 6; p.twist = 4 * b;
+      p.armR = { flex: 140 + b * 14, abd: 18, twist: 30 }; p.elbowR = 22 + (1 - b) * 52; p.wristR = 0;
+      p.armL = { flex: 50, abd: 25, twist: 20 }; p.elbowL = 112; p.wristL = 4; p.fistL = p.fistR = 1;
+      p.legL = { flex: 4 + b * 6, abd: 8 }; p.legR = { flex: 4 + b * 6, abd: 8 }; p.kneeL = p.kneeR = 6 + b * 14;
+      return p;
+    },
+    // hands on hips, chest out, a slow look round (Victory Idle)
+    proud(t) {
+      const p = BLANK(), br = Math.sin(t * 1.4);
+      p.lean = -5 + br * 0.6; p.nod = -6; p.turn = Math.sin(t * 0.45) * 12; p.side = Math.sin(t * 0.3) * 2;
+      p.armL = { flex: -16, abd: 42, twist: 70 }; p.armR = { flex: -16, abd: 42, twist: 70 };
+      p.elbowL = p.elbowR = 100; p.wristL = p.wristR = -10;
+      p.legL = { flex: 0, abd: 9 }; p.legR = { flex: 0, abd: 9 }; p.kneeL = p.kneeR = 3;
       return p;
     },
     // down: on both knees, slumped over, the arms hanging; the breathing still shows
@@ -225,6 +249,7 @@ window.Operator = (() => {
       p.lean = 30 + br * 1.5; p.side = 4; p.nod = 30 + br; p.turn = -8; p.twist = 4;
       p.armL = { flex: 16, abd: 9, twist: 0 }; p.armR = { flex: 24, abd: 7, twist: 0 }; p.elbowL = 22; p.elbowR = 34; p.wristL = p.wristR = 12;
       p.legL = { flex: 4, abd: 7 }; p.legR = { flex: 2, abd: 7 }; p.kneeL = 92; p.kneeR = 95; p.footL = p.footR = 1;
+      p.lift = -0.095;   // the feet lie flat, so the ankles sit lower than standing: the knees and shins on the floor
       return p;
     },
     // one-shots: weight 0 to 1 and back over their length
@@ -622,6 +647,7 @@ window.Operator = (() => {
       group.add(built);
       paint(); showAcc();
       rest = {}; for (const n in B) rest[n] = B[n].position.clone();
+      curl = null;
       shape();
       // each limb's direction at rest, and the turn that straightens a rest bend in elbows and knees,
       // so 0 means a straight limb hanging down on both the stand-in and the model
@@ -785,6 +811,8 @@ window.Operator = (() => {
     const CHILD = { LeftArm: 'LeftForeArm', RightArm: 'RightForeArm', LeftForeArm: 'LeftHand', RightForeArm: 'RightHand',
       LeftUpLeg: 'LeftLeg', RightUpLeg: 'RightLeg', LeftLeg: 'LeftFoot', RightLeg: 'RightFoot' };
     let rest = {}, dirs = {}, straight = {}, legs = {};
+    let curl = null;
+    const FING = ['Index', 'Middle', 'Ring', 'Pinky'];
 
     // ---------- applying a pose ----------
     const qT = new THREE.Quaternion(), dir = new V(), q0 = new THREE.Quaternion(), qw = new THREE.Quaternion(), X = new V(1, 0, 0);
@@ -841,6 +869,37 @@ window.Operator = (() => {
         // kneeling: the foot lies back along the floor with its top down, instead of standing level
         const kf = s === 'Left' ? p.footL : p.footR;
         if (kf) ft.quaternion.multiply(qT.setFromAxisAngle(X, kf * 160 * R));
+      }
+      fists(p);
+    }
+    // fists: each finger curls toward the palm at all three knuckles, the thumb folds across. Bones have no rest
+    // rotation, so each finger's curl axis is worked out once from the rest pose: finger direction x palm normal.
+    function curlAxes() {
+      curl = {};
+      for (const s of ['Left', 'Right']) {
+        const i1 = rest[s + 'HandIndex1'], p1 = rest[s + 'HandPinky1'], i2 = rest[s + 'HandIndex2'];
+        if (!i1 || !p1 || !i2) continue;
+        const across = p1.clone().sub(i1), dI = i2.clone().normalize();
+        const n = s === 'Right' ? dI.clone().cross(across) : across.clone().cross(dI);
+        n.normalize();
+        const c = curl[s] = [];
+        for (const f of [...FING, 'Thumb']) {
+          const d = new THREE.Vector3();
+          for (const k of [2, 3, 4]) if (rest[s + 'Hand' + f + k]) d.add(rest[s + 'Hand' + f + k]);
+          if (d.lengthSq() < 1e-8) continue;
+          d.normalize();
+          // fingers curl about (direction x palm normal); the thumb folds across the front of the fingers about the
+          // palm normal itself, mirrored for the left hand so both fists match (checked on renders)
+          const ax = f === 'Thumb' ? n.clone().multiplyScalar(s === 'Right' ? 1 : -1) : d.clone().cross(n).normalize();
+          for (const k of [1, 2, 3]) { const b = B[s + 'Hand' + f + k]; if (b) c.push([b, ax, f === 'Thumb' ? (k === 1 ? 25 : 40) : (k === 1 ? 80 : k === 2 ? 95 : 60)]); }
+        }
+      }
+    }
+    function fists(p) {
+      if (!isModel || !B.RightHandIndex1) return;
+      if (!curl) curlAxes();
+      for (const [s, v] of [['Left', p.fistL || 0], ['Right', p.fistR || 0]]) {
+        for (const [b, ax, deg] of curl[s] || []) b.quaternion.setFromAxisAngle(ax, v * deg * R);
       }
     }
 
@@ -1050,8 +1109,9 @@ window.Operator = (() => {
     for (const g of G) {
       if (g.acc && P.acc[g.acc] && !has(g.id)) P.acc[g.acc] = false;
       if (g.kb && P.kb.style === g.kb && !has(g.id)) P.kb.style = 'slab';
+      if (g.pose && P.celebrate === g.pose && !has(g.id)) P.celebrate = 'victory';
       // a body from the shop (Catbyte): until it's bought you fight as the female base, with your own board
-      if (g.base && P.base === g.base && !has(g.id)) { const d = defaults('female'); d.kb = P.kb; d.body = P.body; d.face = P.face; d.skinTone = P.skinTone; return locked(d); }
+      if (g.base && P.base === g.base && !has(g.id)) { const d = defaults('female'); d.kb = P.kb; d.body = P.body; d.face = P.face; d.skinTone = P.skinTone; d.celebrate = P.celebrate; return locked(d); }
     }
     return P;
   }
@@ -1090,5 +1150,5 @@ window.Operator = (() => {
     return { meshes, dispose() { parts.forEach(g => g.dispose()); mat.dispose(); meshes.forEach(m => m.dispose && m.dispose()); } };
   }
 
-  return { create, defaults, clean, random, mine, locked, crowd, loadModels, MODELS, HAIRS, FACE, SKIN_TONES, KB_STYLES, KB_SIGS, ZONES, ACCESSORIES, ANIMS, ONCE, BASES, ONCE_LEN };
+  return { create, defaults, clean, random, mine, locked, crowd, loadModels, MODELS, HAIRS, FACE, SKIN_TONES, CELEBRATIONS, KB_STYLES, KB_SIGS, ZONES, ACCESSORIES, ANIMS, ONCE, BASES, ONCE_LEN };
 })();

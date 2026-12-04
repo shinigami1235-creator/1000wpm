@@ -52,6 +52,7 @@ window.TeamUp = (() => {
     const now = () => o.now();
     let nextAt = null, call = null, card = null, done = 0;
     const used = new Set();
+    if (window.TeamCutin) TeamCutin.prep();   // your face for the cut-in (cine/team/cutin.js), rendered before the fight
     // the next move: a boss's own most of the time, none twice until all have played
     function pick() {
       const all = list(o.boss), own = all.filter(d => d.boss), gen = all.filter(d => !d.boss);
@@ -72,6 +73,7 @@ window.TeamUp = (() => {
       call.lit = o.light ? o.light({ id: 'team:' + def.id, name: def.name, word: def.word, color: RULES.color, ms: RULES.window, helper: helper.name }) : null;
       if (o.light && call.lit == null) { call = null; return false; }
       paint(true);
+      if (window.TeamCutin) TeamCutin.prep(helper.name);   // the helper's face for the cut-in, while the call is up
       sfx('teamCall');
       return true;
     }

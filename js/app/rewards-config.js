@@ -29,6 +29,9 @@ window.REWARDS = {
     //   { id: 'kb-frost', name: 'Frost keyboard', price: 6000, kb: 'frost', from: '2026-12-15', until: '2027-01-05' }
     gear: [
       { id: 'op-mask', name: 'Face mask', price: 1200, acc: 'mask', icon: 'mask' },
+      // win poses (pose: Operator.CELEBRATIONS), shown on the result screens after a win; Victory is free (4 Dec 2026)
+      { id: 'op-pose-cheer', name: 'Cheer win pose', price: 1500, pose: 'cheer', icon: 'img:assets/operators/pose-cheer.webp', desc: 'Your operator pumps a fist over its head on the result screen after a win.' },
+      { id: 'op-pose-proud', name: 'Hands on hips win pose', price: 2000, pose: 'proud', icon: 'img:assets/operators/pose-proud.webp', desc: 'Your operator stands with its hands on its hips on the result screen after a win.' },
       // a whole operator body (base: js/app/operator3d.js BASES). Art's Catbyte, priced at the US$9.99 coin pack (4 Dec 2026)
       { id: 'op-catbyte', name: 'Catbyte', price: 14000, base: 'catbyte', icon: 'img:assets/operators/catbyte-card.webp', desc: 'Art\'s operator: crop top, cargo pants, headphones and long hair with pink streaks. Her pink details glow.' },
       { id: 'kb-compact', name: 'Compact keyboard', price: 1800, kb: 'compact', icon: 'kb-compact', desc: 'Needles: your shots fly as three thin bolts at once.' },

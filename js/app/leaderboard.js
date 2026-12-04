@@ -17,7 +17,7 @@ Router.register('leaderboard', (() => {
     { id: 'duel', name: 'Duels', custom: true },
   ];
   const LOGO = `<svg class="green" viewBox="0 0 64 64" style="width:34px;height:34px;border:1px solid var(--line);padding:3px;background:var(--bg)" aria-hidden="true"><use href="#i-logo"/></svg>`;
-  let el, tab = '60', chapter = 0, diff = 'all', endKind = 'endless', off = [], poll = 0;
+  let el, tab = '60', chapter = 0, diff = 'all', endKind = 'endless', off = [], poll = 0, pod = null, podSeq = 0;
   const DIFFS = [['all', 'All'], ['easy', 'Easy x0.6'], ['normal', 'Normal x1.0'], ['hard', 'Hard x1.5']];
   const diffSeg = (cur, opts = DIFFS) => `<div class="seg" style="margin-bottom:10px" role="group" aria-label="Difficulty">${opts.map(([k, n]) => `<button type="button" data-d="${k}" aria-pressed="${k === cur}">${n}</button>`).join('')}</div>`;
   // runs saved before difficulty existed count as Normal
@@ -67,6 +67,7 @@ Router.register('leaderboard', (() => {
             ${TABS.map(t => `<button type="button" role="tab" data-t="${t.id}">${t.name}</button>`).join('')}
           </div>
           <div data-sub></div>
+          <div class="lb-pod" data-pod hidden><div class="lb-pod-st" data-pod-st></div><div class="lb-pod-labs" data-pod-labs></div></div>
           <div class="board-wrap" data-board></div>
         </section>
       </div>`;
@@ -77,6 +78,7 @@ Router.register('leaderboard', (() => {
       paint();
     });
     off.push(WPM.on('session', paint));
+    pod = podium(el.querySelector('[data-pod]'));
     paint();
   }
 
@@ -86,10 +88,13 @@ Router.register('leaderboard', (() => {
     el.querySelectorAll('.lb-tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === T.id));
     const sub = el.querySelector('[data-sub]');
     clearInterval(poll); poll = 0;
-    if (T.id === 'rooms') return rooms(sub, el.querySelector('[data-board]'));
-    if (T.id === 'duel') return window.MultiUI ? MultiUI.duelBoard(sub, el.querySelector('[data-board]')) : null;
-    if (T.id === 'endless') return endless(sub, el.querySelector('[data-board]'));
-    if (T.id === 'rush') { const b = el.querySelector('[data-board]'); Lazy.provide('RushBoard').then(() => { if (el && window.RushBoard && b.isConnected) RushBoard.render(sub, b); }); return; }
+    // the podium waits for the board's own rows; a late answer from a tab left behind is dropped
+    const n = ++podSeq, top = list => { if (n === podSeq && pod) pod.show(list); };
+    pod.show(null);
+    if (T.id === 'rooms') return rooms(sub, el.querySelector('[data-board]'), top);
+    if (T.id === 'duel') return window.MultiUI ? MultiUI.duelBoard(sub, el.querySelector('[data-board]'), rows => top(rows.map(x => ({ p: x.p, name: x.p.name, v: x.rating, unit: 'MMR' })))) : null;
+    if (T.id === 'endless') return endless(sub, el.querySelector('[data-board]'), top);
+    if (T.id === 'rush') { const b = el.querySelector('[data-board]'); Lazy.provide('RushBoard').then(() => { if (el && window.RushBoard && b.isConnected) RushBoard.render(sub, b, runs => top(runs.map(r => ({ p: ME, v: r.score, unit: 'Score' })))); }); return; }
     if (T.id === 'boss') {
       ruleTab ||= window.TypeOpts ? TypeOpts.rule() : 'strict';
       const runs = WPM.sessions().filter(s => s.mode === 'world-boss' && ruleOfS(s) === ruleTab);
@@ -135,6 +140,7 @@ Router.register('leaderboard', (() => {
           <td class="rank ${i < 3 ? 'top' : ''}">${i + 1}</td>${cell(r)}</tr>`).join('')}</tbody>
       </table>
       ${runs.length ? '' : `<p class="empty">No runs in this mode yet. ${T.id === 'boss' ? '<a class="green" href="#/boss">Attack the world boss</a>' : T.id === 'breach' ? '<a class="green" href="#/play/breach">Play Breach</a>' : T.id === 'race' ? '<a class="green" href="#/play/race">Start a race</a>' : '<a class="green" href="#/type">Take a typing test</a>'} to get on the board.</p>`}`;
+    top(rows.slice(0, 3).map(r => r.kind === 'art' ? { p: ART, v: r.v, unit: T.label || 'WPM' } : { p: ME, v: r.v, unit: T.label || (T.score ? 'Score' : 'WPM') }));
   }
 
   // Waits for another agent's script to finish loading, then draws.
@@ -149,7 +155,7 @@ Router.register('leaderboard', (() => {
     }, 250);
   }
 
-  function rooms(sub, board) {
+  function rooms(sub, board, top) {
     sub.innerHTML = '<p class="dim lb-note">Rooms from other players show here once the server is live.</p>';
     when(() => window.Room && typeof window.Room.summary === 'function' && window.RoomItems, () => {
       if (!el) return;
@@ -173,10 +179,11 @@ Router.register('leaderboard', (() => {
           </tr></tbody>
         </table>
         <p class="empty"><a class="green" href="#/room">Open My Room</a> ${r.tier ? 'to dress it up.' : 'to add items or change its size.'}</p>`;
+      top([]);   // the table is the room: no podium here
     }, board, 'room');
   }
 
-  function endless(sub, board) {
+  function endless(sub, board, top) {
     const d = diff === 'all' ? 'normal' : diff;
     sub.innerHTML = `<div class="seg" style="margin-bottom:10px" role="group" aria-label="Run type">${[['endless', 'Endless'], ['daily', 'Daily run']].map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === endKind}">${n}</button>`).join('')}</div>${diffSeg(d, DIFFS.slice(1))}`;
     sub.querySelectorAll('button[data-k]').forEach(b => b.addEventListener('click', () => { endKind = b.dataset.k; paint(); }));
@@ -202,10 +209,85 @@ Router.register('leaderboard', (() => {
             <td class="n num-col hide-sm">${r.wpm != null ? UI.fmt(r.wpm) : ''}</td><td class="n hide-sm">${UI.esc(UI.date(/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date + 'T12:00' : r.date, false))}</td></tr>`).join('')}</tbody>
         </table>`
         : `<p class="empty">No ${endKind === 'daily' ? 'daily' : 'endless'} runs on ${d === 'easy' ? 'Easy' : d === 'hard' ? 'Hard' : 'Normal'} on this device yet. <a class="green" href="#/play/breach">Play Breach</a> and pick ${endKind === 'daily' ? 'Daily run' : 'Endless'} to get on the board.</p>`;
+      top(list.slice(0, 3).map(r => ({ p: ME, v: r.score, unit: 'Score' })));
     }, board, 'breach');
   }
 
-  function unmount() { clearInterval(poll); poll = 0; off.forEach(f => f()); off = []; el = null; }
+  // The podium: the board's top three on steps in their win poses, 1st in the middle and highest, names and
+  // scores under them. One OpStage for all three; a new tab swaps the operators with set(). The rows it
+  // stands for hide from the table while it shows (css/site.css, .lb-pod-on).
+  const ME = { id: 'me', you: true }, ART = { id: 'art', art: true, name: 'Art' };
+  const STEPS = [{ x: 0, h: 0.5, rot: 0 }, { x: -1.08, h: 0.34, rot: 0.32 }, { x: 1.08, h: 0.2, rot: -0.32 }];   // 1st, 2nd, 3rd
+  const STEP_W = 1.04, STEP_D = 0.7;
+  function podium(box) {
+    const host = box.querySelector('[data-pod-st]'), labs = box.querySelector('[data-pod-labs]');
+    const panel = box.closest('.panel');
+    let st = null, steps = [], shown = [], want, busy = false, dead = false;
+    const low = () => !!(window.TypeOpts && TypeOpts.get('gfx') === 'low');
+    // the steps: dark blocks with lit edges in the theme colour, rebuilt for 1, 2 or 3 entries
+    function build(k) {
+      const THREE = st.three;
+      for (const m of steps) { st.scene.remove(m); m.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); }
+      steps = [];
+      const acc = window.Theme ? Theme.hex('accent') : '#39ff88';
+      for (let i = 0; i < k; i++) {
+        const S = STEPS[i], g = new THREE.Group(), geo = new THREE.BoxGeometry(STEP_W, S.h, STEP_D);
+        g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#0c1210', roughness: 0.85, metalness: 0.1 })));
+        g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: acc, transparent: true, opacity: i ? 0.55 : 0.9 })));
+        g.position.set(S.x, S.h / 2, 0);
+        st.scene.add(g); steps.push(g);
+      }
+    }
+    // names and scores under each step, the rank on its face
+    function place() {
+      if (!st || !shown.length) return;
+      labs.querySelectorAll('[data-i]').forEach(l => {
+        const S = STEPS[+l.dataset.i];
+        const a = st.toScreen(S.x, 0, STEP_D / 2), f = st.toScreen(S.x, S.h / 2, STEP_D / 2);
+        l.style.left = a.x + 'px';
+        const r = box.querySelector(`[data-rk="${l.dataset.i}"]`);
+        if (r) { r.style.left = f.x + 'px'; r.style.top = f.y + 'px'; }
+      });
+    }
+    function labels(list) {
+      const e = UI.esc;
+      labs.innerHTML = list.map((x, i) => `<div class="lb-pod-lab${i ? '' : ' first'}" data-i="${i}">
+        ${x.p.you ? `<b>${e(WPM.profile().name)}</b>` : `<a href="${MultiUI.link(x.p)}"><b>${e(x.name || x.p.name || '')}</b></a>`}<span><i>${x.unit === 'MMR' ? x.v : UI.fmt(x.v)}</i> ${e(x.unit)}</span></div>`).join('');
+      host.querySelectorAll('[data-rk]').forEach(r => r.remove());
+      host.insertAdjacentHTML('beforeend', list.map((x, i) => `<span class="lb-pod-rk" data-rk="${i}" aria-hidden="true">${i + 1}</span>`).join(''));
+    }
+    async function apply(list) {
+      if (!list || !list.length) { shown = []; box.hidden = true; panel.classList.remove('lb-pod-on'); return; }
+      await MultiUI.needs(list.map(x => x.p));
+      if (dead) return;
+      const ops = list.map((x, i) => ({ preset: MultiUI.preset(x.p), anim: 'celebrate', x: STEPS[i].x, y: STEPS[i].h, rot: STEPS[i].rot, t: i * 0.7 }));
+      box.hidden = false;
+      if (!st) {
+        st = await OpStage.mount(host, { ops, frame: 'full', yaw: 0, fov: 24, still: low(), onFit: place });
+        if (dead) { st.dispose(); st = null; return; }
+      } else await st.set(ops);
+      if (dead) return;
+      build(list.length);
+      shown = list; labels(list);
+      st.render(); place();
+      panel.classList.add('lb-pod-on');
+    }
+    return {
+      // list: up to three { p, v, unit, name? } in rank order; null while the board loads
+      async show(list) {
+        if (!list) { box.hidden = !shown.length; panel.classList.remove('lb-pod-on'); return; }
+        want = list.slice(0, 3);
+        if (busy) return;
+        busy = true;
+        try { while (want) { const w = want; want = null; await apply(w); } }
+        catch (err) { console.warn(err); box.hidden = true; panel.classList.remove('lb-pod-on'); }
+        busy = false;
+      },
+      dispose() { dead = true; if (st) st.dispose(); st = null; },
+    };
+  }
+
+  function unmount() { clearInterval(poll); poll = 0; off.forEach(f => f()); off = []; if (pod) pod.dispose(); pod = null; el = null; }
 
   // #/leaderboard/duel opens that tab
   function update(params) { if (params && TABS.some(t => t.id === params[0])) { tab = params[0]; paint(); } }
