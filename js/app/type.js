@@ -367,6 +367,9 @@ Router.register('type', (() => {
     const acc = tt.accuracy();
     const cons = consistency(raws);
     const fixed = codeRepaired();
+    // the run's typing style (js/app/play-style.js), and its badge the first time
+    const style = window.PlayStyle ? PlayStyle.read({ wpm, raw, acc, cons, raws, samples, ms }) : null;
+    const freshStyle = style ? PlayStyle.earn(style.id) : false;
     const key = modeKey();
     const prevBest = WPM.best()[key];
     const weak = weakest(ks);
@@ -395,6 +398,7 @@ Router.register('type', (() => {
           <div class="stat"><span class="label">Accuracy</span><b class="mid">${acc}%</b></div>
           <div class="stat"><span class="label">Consistency</span><b class="mid">${cons == null ? '<span class="dim">n/a</span>' : cons + '%'}</b></div>
           <div class="stat" title="Words typed with no mistake. Every one repairs a piece of Keyspace's code."><span class="label">Code repaired</span><b class="mid cyan">${UI.fmt(fixed)} <small>${fixed === 1 ? 'word' : 'words'}</small></b></div>
+          ${style ? PlayStyle.result(style, freshStyle) : ''}
           <div class="stat"><span class="label">Coins</span><b class="mid gold">+${r.coins}</b></div>
           <div class="stat"><span class="label">XP</span><b class="mid green">+${r.xp}</b></div>
           <div class="stat weak-keys"><span class="label">Weakest keys</span>${weak.length

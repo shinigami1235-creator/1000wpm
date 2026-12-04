@@ -48,7 +48,7 @@ window.Lazy = (() => {
     // home draws without the network layer (and the combat code it needs); js/app/home.js loads it
     // once the browser is idle, for the player names and links on the map
     'page:home': { need: ['map', 'kb'], js: ['js/hero.js', 'js/app/home.js'] },
-    'page:type': { need: ['words'], css: ['css/modes.css'], js: ['js/app/type.js', 'js/app/type-tabs.js'] },
+    'page:type': { need: ['words'], css: ['css/modes.css', 'css/play-style.css'], js: ['js/app/play-style.js', 'js/app/type.js', 'js/app/type-tabs.js'] },
     'page:play': { need: ['race'], js: ['js/app/missions.js', 'js/app/play-picker.js', 'js/app/play.js'] },
     'page:boss': { need: () => (term() ? ['bossCore', 'term'] : ['boss']), js: ['js/app/boss.js'], pre: () => (term() ? [] : ['three', 'gltf']) },   // the raid is bots now, so the operator models (about 520 KB) aren't preloaded
     'page:superboss': { need: () => (term() ? ['sbCore', 'termSB'] : ['sb3d']), js: ['js/app/superboss.js'] },
@@ -67,7 +67,7 @@ window.Lazy = (() => {
     'page:hangar': { css: ['css/hangar.css', 'css/battery.css'], js: ['js/app/idle-audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/battery.js', 'js/app/hangar.js'], pre: ['three'] },
     'page:lab': { css: ['css/lab.css'], js: ['js/app/idle-audio.js', 'js/app/combat/sfx.js', 'js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/lab.js'], pre: ['three', 'gltf', 'model-full'] },
     firstClass: { css: ['css/ops.css', 'css/first-class.css'], js: ['js/app/ops-ui.js'] },
-    'page:profile': { need: ['net'], css: ['css/ops.css', 'css/outbreaks.css'], js: ['js/app/outbreak-data.js', 'js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/profile.js'] },
+    'page:profile': { need: ['net'], css: ['css/ops.css', 'css/outbreaks.css', 'css/play-style.css'], js: ['js/app/outbreak-data.js', 'js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/play-style.js', 'js/app/profile.js'] },
   };
   // need and pre can be functions, read when the group loads: the World Boss's depend on the Display mode
   const term = () => !!(window.TypeOpts && TypeOpts.get('display') === 'terminal');

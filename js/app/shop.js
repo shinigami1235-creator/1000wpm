@@ -201,8 +201,6 @@ Router.register('shop', (() => {
     const L = LB(); if (!L) return;
     const c = L.cfg(), table = L.odds(items());
     const pct = v => (v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3)).replace(/\.?0+$/, '') + '%';
-    // the shop prices of a rarity: "600 to 1,499 coins"
-    const band = r => { const nx = c.rarities[r.i + 1]; return !r.from ? `up to ${UI.fmt(nx.from - 1)} coins` : nx ? `${UI.fmt(r.from)} to ${UI.fmt(nx.from - 1)} coins` : `${UI.fmt(r.from)} coins and up`; };
     const d = document.createElement('dialog');
     d.className = 'lb-odds';
     d.setAttribute('aria-labelledby', 'lb-oh');
@@ -210,7 +208,7 @@ Router.register('shop', (() => {
       <div class="lb-odds-head"><h2 id="lb-oh">${UI.esc(c.name)} odds</h2><button type="button" class="btn out sm" data-x>Close</button></div>
       <p>A box rolls the rarity first, then gives one item of that rarity you don't own yet, each with the same chance. If you own every item of the rarity you roll, you get ${Math.round(c.refund * 100)}% of one item's price back in coins. The ${c.pity}th box since your last Epic or better is always Epic or better. ${UI.esc(pityText())}</p>
       ${table.map(t => `<details class="lb-row r-${t.r.id}">
-        <summary><b>${UI.esc(t.r.name)}</b><span>${pct(t.r.chance)}</span><small>${band(t.r)} · ${t.open.length} of ${t.items.length} not owned</small></summary>
+        <summary><b>${UI.esc(t.r.name)}</b><span>${pct(t.r.chance)}</span><small>${t.open.length} of ${t.items.length} not owned</small></summary>
         <ul>${t.items.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map(it => `<li><span>${UI.esc(it.name || it.id)}</span><em>${WPM.owns(it.id) ? 'Owned' : pct(t.each)}</em></li>`).join('')}</ul>
       </details>`).join('')}
     </div>`;

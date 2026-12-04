@@ -65,6 +65,7 @@ Router.register('profile', (() => {
 
         <div class="col">
           ${window.ProgressUI ? '<div class="prof-side" data-prog-side></div>' : ''}
+          ${window.PlayStyle ? `<section class="panel" aria-labelledby="ps-h"><div class="ph" id="ps-h">// TYPING STYLES</div>${PlayStyle.shelf()}</section>` : ''}
           ${window.MultiUI ? '<section class="panel" data-multi-prof aria-label="Duels and party"></section>' : ''}
           <section class="panel">
             <div class="ph">// PROGRESS</div>
