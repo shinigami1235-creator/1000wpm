@@ -33,7 +33,7 @@ window.Operator = (() => {
     split: 'Twin: your shots leave from both halves and cross on the target.',
     arc: 'Storm: your shots fly as forked lightning.',
   };
-  const ANIMS = [['idle', 'Idle'], ['walk', 'Walk'], ['type', 'Typing'], ['look', 'Look around'], ['think', 'Think'], ['phone', 'Phone'], ['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips'], ['defeat', 'Down']];
+  const ANIMS = [['idle', 'Idle'], ['walk', 'Walk'], ['type', 'Typing'], ['look', 'Look around'], ['cross', 'Arms crossed'], ['phone', 'Phone'], ['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips'], ['defeat', 'Down']];
   // the win poses a player can pick (Gid, 4 Dec 2026, from the Mixamo set: Victory, Cheering, Victory Idle). Victory is
   // free; the others are sold in the shop (REWARDS.shop.gear, pose). Shown on result screens, the podium and profiles.
   const CELEBRATIONS = [['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips']];
@@ -226,12 +226,13 @@ window.Operator = (() => {
       p.legL = { flex: 2, abd: 6 }; p.legR = { flex: -4, abd: 4 }; p.kneeL = 10; p.kneeR = 2;
       return p;
     },
-    // think: the right hand at the chin, the left arm across the waist holding the elbow, a slow look aside
-    think(t) {
+    // cross: arms folded across the chest, weight on one leg, a slow nod and a look aside (Gid, 4 Dec 2026: the hand at
+    // the chin read wrong, so thinking became folded arms)
+    cross(t) {
       const p = BLANK(), br = Math.sin(t * 1.4);
-      p.lean = 2 + br * 0.5; p.side = 3; p.nod = 8 + Math.sin(t * 0.6) * 3; p.turn = -10 + Math.sin(t * 0.35) * 8; p.twist = -4;
-      p.armR = { flex: 30, abd: -18, twist: 70 }; p.elbowR = 145; p.wristR = -15;
-      p.armL = { flex: 18, abd: -14, twist: 60 }; p.elbowL = 100;
+      p.lean = -2 + br * 0.5; p.side = 2; p.nod = 2 + Math.sin(t * 0.5) * 3; p.turn = -6 + Math.sin(t * 0.3) * 10;
+      p.armL = { flex: 22, abd: -12, twist: 95 }; p.armR = { flex: 24, abd: -14, twist: 95 };
+      p.elbowL = 70 + br * 1.5; p.elbowR = 74 + br * 1.5;
       p.legL = { flex: 2, abd: 7 }; p.legR = { flex: -3, abd: 5 }; p.kneeL = 6; p.kneeR = 2;
       return p;
     },

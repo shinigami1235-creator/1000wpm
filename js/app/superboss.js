@@ -818,7 +818,9 @@
         arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`, true);
         GameGuard.wire(q('arena'), shareText(r));
       };
-      if (r.won) arena.whenDone(show); else setTimeout(show, 1600);
+      // Art went down: the screen shuts down (GameGuard.shutdown) before the result card
+      if (r.won) arena.whenDone(show);
+      else setTimeout(() => GameGuard.shutdown({ boot: ["> Art's link ... restored"] }).then(() => { if (el && el.isConnected) show(); }), 900);
     }
     // leaving mid-fight asks first, Esc pauses, and ending shows the result (Gid, 28 Nov 2026)
     GameGuard.start({

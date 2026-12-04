@@ -2395,7 +2395,16 @@ Router.register('boss', (() => {
   }
   function batTick() {
     const pn = performance.now(), dt = Math.min(5000, pn - batLast); batLast = pn;   // a stall of up to 5 s still counts; longer gaps (sleep, a frozen tab) don't
-    if (batOut) { if (!outEl && pn >= batOut.showAt) { record(false); payOwed(); outShow(); } return; }   // the lockout, on the game clock
+    // the lockout, on the game clock: the screen shuts down first (GameGuard.shutdown), then the lockout card
+    if (batOut) {
+      if (!outEl && !batOut.sd && pn >= batOut.showAt) {
+        batOut.sd = true; record(false); payOwed();
+        const idle = batOut.why === 'idle';
+        GameGuard.shutdown({ first: idle ? 'SYSTEM CRITICAL' : 'POWER CELL DEPLETED', boot: [idle ? '> bot recovered to the hangar' : '> bot docked in the hangar to charge'] })
+          .then(() => { if (el && batOut) outShow(); });
+      }
+      return;
+    }
     if (!BAT() || !started || batHold) return;
     // raid time: not the countdown, the result, a hidden tab or the Esc menu
     const live = !counting() && st && !st.defeatedAt && !document.hidden && !(window.GameGuard && GameGuard.open());

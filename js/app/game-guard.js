@@ -231,5 +231,78 @@ window.GameGuard = (() => {
   // an End button on the page: asks first while there's something to lose
   function confirm() { if (!g) return; if (live()) ask(''); else finish(''); }
 
-  return { start, stop, confirm, result, shareHtml, wire, opHtml, operator, active: () => live(), open: () => !!(dlg && dlg.open) };
+  // ---------- losing the link: the screen shuts down (Gid, 4 Dec 2026) ----------
+  // When your bot goes down you lose your connection to it, so instead of a window popping up the whole screen dies:
+  //   1. the first line (SYSTEM CRITICAL, or POWER CELL DEPLETED when the battery ran out) in red over the fight,
+  //      the picture jerking sideways two or three times and a falling tone
+  //   2. CONNECTION TERMINATED, then an old TV switching off: black closes in from the top and bottom to a white
+  //      line, the line closes to a dot, the dot goes out
+  //   3. a moment of black, then boot lines typed out, and the overlay fades off the result underneath
+  // About 3.5 s the first time in a visit and 1.6 s after that; any key or click skips it after the first second
+  // and the key goes nowhere else. Reduce flashing drops the jerks; reduced motion only fades to black and back.
+  //   GameGuard.shutdown({ first: 'POWER CELL DEPLETED', boot: ['charging in the hangar'] }) -> Promise, resolved
+  //   as the result should appear
+  let shutSeen = false;
+  function shutdown(o = {}) {
+    const calm = (() => { try { return !!(window.TypeOpts && TypeOpts.calm && TypeOpts.calm()); } catch (e) { return true; } })();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const long = !shutSeen; shutSeen = true;
+    const k = long ? 1 : 0.45;                    // the short version runs each step at about half the length
+    const T = { red: 650 * k, cut: 450 * k, black: 700 * k, boot: 1300 * k, out: 260 };
+    const boot = ['> rebooting link...', ...(o.boot || ['> operator handshake ... OK']), '> loading report'];
+    const root = document.createElement('div');
+    root.className = 'sd' + (calm ? ' calm' : '') + (still ? ' still' : '');
+    root.setAttribute('role', 'alert');
+    root.innerHTML = `<i class="sd-tint"></i><i class="sd-bar t"></i><i class="sd-bar b"></i><i class="sd-bar l"></i><i class="sd-bar r"></i><i class="sd-line"></i>
+      <p class="sd-msg"><b>${esc(o.first || 'SYSTEM CRITICAL')}</b><span>CONNECTION TERMINATED</span></p><pre class="sd-boot" aria-hidden="true"></pre>`;
+    document.body.append(root);
+    const view = document.getElementById('view');
+    return new Promise(done => {
+      const t0 = performance.now(), timers = [], at = (ms, f) => timers.push(setTimeout(f, ms));
+      let over = false;
+      const finish = () => {
+        if (over) return; over = true;
+        timers.forEach(clearTimeout); removeEventListener('keydown', onKey, true); root.removeEventListener('pointerdown', onPtr);
+        if (view) view.classList.remove('sd-jolt');
+        done();
+        root.classList.add('out');
+        setTimeout(() => root.remove(), T.out + 40);
+      };
+      const skip = () => { if (performance.now() - t0 > 1000) finish(); };
+      const onKey = e => { e.preventDefault(); e.stopImmediatePropagation(); skip(); };
+      const onPtr = e => { e.preventDefault(); skip(); };
+      addEventListener('keydown', onKey, true); root.addEventListener('pointerdown', onPtr);
+      tone(long);
+      requestAnimationFrame(() => root.classList.add('on'));
+      // the picture jerks sideways two or three times (not with Reduce flashing)
+      if (!calm && !still && view) [80, 260, 430].forEach((ms, i) => at(ms * k, () => { view.style.setProperty('--sdx', `${[-14, 9, -5][i]}px`); view.classList.remove('sd-jolt'); void view.offsetWidth; view.classList.add('sd-jolt'); }));
+      at(T.red * 0.55, () => root.classList.add('term'));
+      at(T.red, () => root.classList.add('cut'));                        // the TV switching off
+      at(T.red + T.cut, () => root.classList.add('dark'));
+      const b0 = T.red + T.cut + T.black, pre = root.querySelector('.sd-boot');
+      boot.forEach((l, i) => at(b0 + (T.boot / boot.length) * i, () => { pre.textContent += (i ? '\n' : '') + l; }));
+      at(b0 + T.boot, finish);
+    });
+  }
+  // a falling tone and a click as the picture goes, quiet, only with the site's sound on
+  function tone(long) {
+    let on = true; try { on = !window.TT || !TT.soundOn || TT.soundOn(); } catch (e) {}
+    if (!on) return;
+    try {
+      const C = window.__sdAudio || (window.__sdAudio = new (window.AudioContext || window.webkitAudioContext)());
+      if (C.state === 'suspended') C.resume();
+      const t = C.currentTime, len = long ? 1.1 : 0.55;
+      const o = C.createOscillator(), g = C.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(38, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(200, t + len);
+      o.connect(f).connect(g).connect(C.destination); o.start(t); o.stop(t + len + 0.05);
+      // the click of the tube going off
+      const n = C.createBufferSource(), buf = C.createBuffer(1, C.sampleRate * 0.06, C.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const ng = C.createGain(); ng.gain.value = 0.12; n.buffer = buf; n.connect(ng).connect(C.destination); n.start(t + len * 0.6);
+    } catch (e) {}
+  }
+
+  return { start, stop, confirm, result, shareHtml, wire, opHtml, operator, shutdown, active: () => live(), open: () => !!(dlg && dlg.open) };
 })();

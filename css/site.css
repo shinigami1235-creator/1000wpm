@@ -1699,3 +1699,37 @@ dialog.gg .gg-op { --op-w: 190px; --op-top: 24px; --op-right: 22px; height: auto
   .page-boss:has(.wb-guide:not([hidden])) { padding-left: calc(clamp(250px, calc((100vw - 1200px) / 2 - 40px), 340px) + 32px); }
   .page-boss:has(.wb-guide:not([hidden])) .wb-guide { box-shadow: none; }
 }
+
+/* ---------- losing the link: the screen shuts down (game-guard.js shutdown, Gid 4 Dec 2026) ---------- */
+.sd { position: fixed; inset: 0; z-index: 2147483000; pointer-events: auto; overflow: hidden; font-family: var(--f-mono); cursor: default; }
+.sd-tint { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(60,0,8,.72), rgba(110,0,10,.85)); opacity: 0; transition: opacity 120ms linear; }
+.sd.on .sd-tint { opacity: 1; }
+.sd.calm .sd-tint { background: rgba(60,0,8,.45); }
+.sd-msg { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; display: grid; gap: 10px; justify-items: center; text-align: center; z-index: 3; pointer-events: none; }
+.sd-msg b { font: 700 clamp(28px, 5vw, 64px)/1 var(--f-mono); letter-spacing: .12em; color: #ff4d5e; text-shadow: 0 0 18px rgba(255,77,94,.7); opacity: 0; }
+.sd-msg span { font: 600 clamp(14px, 1.8vw, 22px)/1 var(--f-mono); letter-spacing: .3em; color: #ffd0d4; opacity: 0; }
+.sd.on .sd-msg b { opacity: 1; }
+.sd.term .sd-msg span { opacity: 1; }
+.sd.cut .sd-msg, .sd.dark .sd-msg { opacity: 0; transition: opacity 120ms linear; }
+/* the TV switching off: black bars close from top and bottom to a line, then from the sides to a dot */
+.sd-bar { position: absolute; background: #000; z-index: 2; }
+.sd-bar.t, .sd-bar.b { left: 0; right: 0; height: 50.2%; transform: scaleY(0); transition: transform 260ms cubic-bezier(.6,0,.9,.4); }
+.sd-bar.t { top: 0; transform-origin: top; } .sd-bar.b { bottom: 0; transform-origin: bottom; }
+.sd-bar.l, .sd-bar.r { top: 0; bottom: 0; width: 50.2%; transform: scaleX(0); transition: transform 170ms cubic-bezier(.6,0,.9,.4) 230ms; }
+.sd-bar.l { left: 0; transform-origin: left; } .sd-bar.r { right: 0; transform-origin: right; }
+.sd.cut .sd-bar { transform: none; }
+.sd-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: #fff; box-shadow: 0 0 14px 4px rgba(200,255,230,.9); z-index: 3; opacity: 0; transform: scaleX(1); }
+.sd.cut .sd-line { animation: sdLine 520ms linear forwards; }
+@keyframes sdLine { 0%, 38% { opacity: 0; transform: scaleX(1); } 45% { opacity: 1; transform: scaleX(1); } 78% { opacity: 1; transform: scaleX(.004); } 100% { opacity: 0; transform: scaleX(.004); } }
+.sd.dark { background: #000; }
+.sd-boot { position: absolute; left: 8vw; top: 40%; margin: 0; z-index: 4; font: 500 15px/1.7 var(--f-mono); color: var(--accent, #39ff88); white-space: pre; }
+.sd-boot::after { content: '_'; animation: sdBlink 0.9s steps(1) infinite; }
+@keyframes sdBlink { 50% { opacity: 0; } }
+.sd.out { opacity: 0; transition: opacity 260ms linear; pointer-events: none; }
+/* the picture jerking sideways, under the overlay */
+#view.sd-jolt { animation: sdJolt 120ms steps(2) both; }
+@keyframes sdJolt { 0% { transform: translateX(var(--sdx, -10px)); filter: hue-rotate(60deg) saturate(1.6); } 100% { transform: none; filter: none; } }
+/* reduced motion: a fade to black and back, the words and the boot lines */
+.sd.still .sd-bar, .sd.still .sd-line { display: none; }
+.sd.still.cut { background: #000; transition: background 300ms linear; }
+.sd.still .sd-boot::after { animation: none; }

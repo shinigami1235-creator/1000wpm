@@ -713,7 +713,7 @@ window.RoomView = (() => {
     }
     // -------- its life in the room (Gid, 4 Dec 2026: "ordinary walking or looking at the computer and stuff",
     // "smaller rooms, less walking and more idle activity"). Every 10 to 18 s it either changes what it's doing at
-    // its stop (the stop's acts: typing, looking round, the phone, thinking) or, less often, walks to another stop.
+    // its stop (the stop's acts: typing, looking round, the phone, arms crossed) or, less often, walks to another stop.
     // Clicking it makes it turn to you for a few seconds. None of it on Low graphics or reduced motion.
     const live = () => motion() && !lowGfx() && !(op && op.frozen);
     function opLive(first) {
@@ -807,7 +807,8 @@ window.RoomView = (() => {
       const behind = y < T.holo.y;
       if (behind === op.behind) return;
       op.behind = behind;
-      if (behind) h.before(op.wrap); else h.after(op.wrap);
+      // in front it goes back to the end of the room, over the wall's nameplate and posters as well as the hologram
+      if (behind) h.before(op.wrap); else room.insertBefore(op.wrap, op.hit && op.hit.parentNode === room ? op.hit : null);
     }
     // size and place the stage so the feet land on the spot and the body stands op.h metres tall there
     function opPlace() {

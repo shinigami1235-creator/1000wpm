@@ -558,14 +558,16 @@ window.RushPage = (() => {
     }
     function lost(sum) {
       if (!f) return;
-      if (ob) { A.play('roar'); typed = ''; target = null; renderQueue(); paintChips(true); wait(900, () => ob.lost(sum)); return; }
+      // your bot went down: the screen shuts down first (GameGuard.shutdown), then the lost screen
+      const down = then => wait(900, () => GameGuard.shutdown().then(() => { if (host.isConnected) then(); }));
+      if (ob) { A.play('roar'); typed = ''; target = null; renderQueue(); paintChips(true); down(() => ob.lost(sum)); return; }
       const rec = fightRecord(sum, false);
       dir.report(plan, sum);
       RushBoard.saveDirector(dir.model());
       A.play('roar');
       typed = ''; target = null;
       renderQueue(); paintChips(true); paintStrip();
-      wait(900, () => lostScreen(rec, sum));
+      down(() => lostScreen(rec, sum));
     }
 
     // ---------- overlays ----------
