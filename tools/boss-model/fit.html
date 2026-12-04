@@ -45,7 +45,7 @@ gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensit
 const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
 Object.assign(kit.POSES, extra);
 const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180,
-  gripR: Q.get('gripR') && +Q.get('gripR'), gripDown: Q.get('gripDown') && +Q.get('gripDown'), gripOut: Q.get('gripOut') && +Q.get('gripOut'), palmGive: Q.get('give') && +Q.get('give'), tipMax: Q.get('tipmax') && +Q.get('tipmax'), levelKnuckles: !Q.get('nolevel'), bumpUp: Q.get('bumpup') && +Q.get('bumpup') });
+  gripR: Q.get('gripR') && +Q.get('gripR'), gripDown: Q.get('gripDown') && +Q.get('gripDown'), gripOut: Q.get('gripOut') && +Q.get('gripOut'), palmGive: Q.get('give') && +Q.get('give'), tipMax: Q.get('tipmax') && +Q.get('tipmax'), levelKnuckles: !Q.get('nolevel'), bumpUp: Q.get('bumpup') && +Q.get('bumpup'), levelFist: !Q.get('nolevelfist'), moveBump: !Q.get('nobump') });
 window.__fitted = fitted;
 
 // inside his armour for real: a ray from the point crosses the chest's or the tail's surface an odd number of times
