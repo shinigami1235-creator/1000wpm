@@ -44,10 +44,94 @@ gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensit
 const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
 Object.assign(kit.POSES, extra);
 const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180 });
+// ---------- front and back marks, and the joint check, both taken at rest (every bone at 0, arms hanging) ----------
+// At rest he faces +z with his arms straight down, palms facing in toward his body and thumbs forward.
+// Front (anterior) of the upper arm and forearm = +z, the side the elbow bends toward. Palm = the side facing
+// his body (-x on the right hand, +x on the left), the side the fingers curl toward. Thumb = +z.
+//   green = front of the arm / the palm   red = back of the arm (the elbow's point) / the back of the hand   yellow = thumb
+const B = kit.bones, V = THREE.Vector3;
+const restRot = {}; for (const k in B) { restRot[k] = B[k].rotation.clone(); B[k].rotation.set(0, 0, 0); }
+kit.group.updateMatrixWorld(true);
+const JC = await import('../pose-editor/joint-check.js');
+const spec = {};
+for (const k of ['L', 'R']) {
+  const up = fitted.joints['shoulder' + k].distanceTo(fitted.joints['elbow' + k]);
+  spec['shoulder' + k] = { bone: B['arm' + k], tip: B['fore' + k], type: 'shoulder', label: (k === 'L' ? 'left' : 'right') + ' shoulder', noShape: true };
+  spec['elbow' + k] = { bone: B['fore' + k], tip: B['hand' + k], type: 'elbow', label: (k === 'L' ? 'left' : 'right') + ' elbow' };
+  spec['wrist' + k] = { bone: B['hand' + k], tip: { at: [0, -fitted.joints['wrist' + k].distanceTo(fitted.joints['knuckle' + k]) * 1.6, 0] }, type: 'wrist', label: (k === 'L' ? 'left' : 'right') + ' wrist', noShape: true };
+}
+spec.spine = { bone: B.spine, tip: B.chest, type: 'spine' };
+spec.chest = { bone: B.chest, tip: B.neck, type: 'spine' };
+spec.head = { bone: B.head, tip: { at: [0, 2, 0] }, type: 'head' };
+const rig = JC.describe(THREE, kit.group, spec, { ground: 0 });
+JC.captureRest(rig);
+// the anatomical directions of each hand, in the hand bone's own space at rest
+const hand = {};
+for (const k of ['L', 'R']) { const sx = k === 'R' ? 1 : -1; hand[k] = { palm: new V(-sx, 0, 0), thumb: new V(0, 0, 1) }; }
+const marks = [];
+if (Q.get('marks')) {
+  const dot = (bone, at, c, r = 0.32) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, depthTest: false })); m.renderOrder = 9; m.position.copy(at); bone.add(m); marks.push(m); };
+  for (const k of ['L', 'R']) {
+    const sx = k === 'R' ? 1 : -1;
+    const up = B['fore' + k].position.length(), lo = B['hand' + k].position.length(), hl = fitted.joints['wrist' + k].distanceTo(fitted.joints['knuckle' + k]);
+    for (const [b, len, rad] of [['arm' + k, up, 1.3], ['fore' + k, lo, 1.15]]) {
+      dot(B[b], new V(0, -len * 0.5, rad), '#33ff66'); dot(B[b], new V(0, -len * 0.5, -rad), '#ff3344');
+    }
+    dot(B['fore' + k], new V(0, 0, -1.3), '#ff3344', 0.45);          // the elbow's point
+    dot(B['hand' + k], new V(-sx * 0.9, -hl * 0.55, 0), '#33ff66', 0.38);   // the palm
+    dot(B['hand' + k], new V(sx * 0.9, -hl * 0.55, 0), '#ff3344', 0.38);    // the back of the hand
+    dot(B['hand' + k], new V(0, -hl * 0.35, 1.2), '#ffd400', 0.38);   // the thumb side
+  }
+}
+for (const k in B) B[k].rotation.copy(restRot[k]);
 kit.group.rotation.y = num('yaw', 0) * Math.PI / 180;
 scene.add(kit.group);
+
+// every pose through the joint check, plus the hands: the thumb has to stay forward of the palm (no more than
+// 100 degrees of turn between the forearm's front and the thumb) and a closed claw has to curl toward the palm
+function report() {
+  const out = {}, q = new THREE.Quaternion(), fwd = new V(), th = new V(), tip = new V(), base = new V(), pn = new V();
+  for (const p of Object.keys(kit.POSES)) {
+    if (p.endsWith('_body')) continue;
+    for (const k in B) B[k].rotation.set(0, 0, 0);
+    kit.rehip(fitted.joints.hips.y); kit.pose(p, 1); fitted.update(); kit.group.updateMatrixWorld(true);
+    const r = JC.check(rig, p).map(x => x.msg);
+    for (const k of ['L', 'R']) {
+      const side = k === 'L' ? 'left' : 'right';
+      B['fore' + k].getWorldQuaternion(q); fwd.set(0, 0, 1).applyQuaternion(q);
+      B['hand' + k].getWorldQuaternion(q); th.copy(hand[k].thumb).applyQuaternion(q); pn.copy(hand[k].palm).applyQuaternion(q);
+      const turn = Math.acos(Math.max(-1, Math.min(1, fwd.dot(th)))) * 180 / Math.PI;
+      if (turn > 100) r.push(`${side} hand turned ${Math.round(turn)}°: the thumb faces back and the palm faces out`);
+      const c = B['claw' + k];
+      if (Math.abs(c.rotation.x) > 0.3) {
+        c.localToWorld(tip.set(0, -1.5, 0)); c.getWorldPosition(base);
+        const curl = tip.sub(base).normalize().dot(pn);
+        if ((c.rotation.x > 0) !== (curl > 0)) r.push(`${side} claw curls toward the back of the hand`);
+      }
+    }
+    out[p] = r;
+  }
+  for (const k in B) B[k].rotation.set(0, 0, 0);
+  return out;
+}
+const rep = Q.get('check') ? report() : null;
 const pose = Q.get('pose') || 'idle';
-kit.pose(pose, 1); fitted.update();
+kit.rehip(fitted.joints.hips.y);
+let mocap = null;
+if (Q.get('clip')) {
+  const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+  const M = await import('./mocap.js');
+  const fbx = await new FBXLoader().loadAsync(Q.get('clip'));
+  mocap = M.setup(THREE, kit, fbx);
+  if (Q.get('scan')) {   // every frame of the clip through the joint check: { message: [first time, frames] }
+    const seen = {}, n = Math.round(mocap.duration * 30);
+    for (let i = 0; i <= n; i++) { mocap.apply(i / 30); kit.group.updateMatrixWorld(true); for (const m of JC.check(rig, 'clip')) { const k = m.msg.replace(/\d+°/g, 'N°'); (seen[k] = seen[k] || { first: +(i / 30).toFixed(2), frames: 0, worst: m.value }).frames++; seen[k].worst = Math.abs(m.value) > Math.abs(seen[k].worst) ? m.value : seen[k].worst; } }
+    window.__scan = { frames: n + 1, seen };
+  }
+  mocap.apply(num('t', 0) * mocap.duration);
+  window.__mocapCheck = JC.check(rig, 'clip').map(x => x.msg);
+} else kit.pose(pose, 1);
+fitted.update();
 if (Q.get('code')) {
   const k2 = BossKit.create(THREE, 'syntax', { scale: 1.08 }); Object.assign(k2.POSES, extra);
   k2.group.position.x = -16; k2.group.rotation.y = kit.group.rotation.y; scene.add(k2.group); k2.pose(pose, 1);
@@ -59,6 +143,7 @@ const h = Math.max(sz.y, sz.x * 0.8) * (Q.get('code') ? 1.6 : 1), z = num('zoom'
 cam.position.set(Q.get('code') ? 0 : c.x, box.min.y + sz.y * ly + h * 0.05, c.z + h * 2.5 / z);
 cam.lookAt(Q.get('code') ? 0 : c.x, box.min.y + sz.y * ly, c.z);
 comp.render();
-window.__info = { pose, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
+window.__report = rep;
+window.__info = { pose, clip: mocap && { dur: mocap.duration, facing: mocap.facing, check: window.__mocapCheck, scan: window.__scan }, scale: fitted.scale, box: [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(2))), poses: Object.keys(kit.POSES).length };
 window.__ready = true;
 </script></body></html>
