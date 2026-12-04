@@ -190,7 +190,7 @@
       let rings = 0, hitAt = 0, landed = false;
       D.shots([
         // tilt up with your bot as it climbs
-        { at: 0, len: 1.2, cut: 1, push: 0, pose: (u, t, o) => { o.pos.copy(you.p).addScaledVector(D.side, bs * 2.4).addScaledVector(D.dir, bs * 2.2).addScaledVector(D.up, -bs * 1.1); o.look.copy(you.p).addScaledVector(D.up, bs * 0.6).lerp(core, 0.15); o.fov = 50; } },   // riding up with it, the boss below
+        { at: 0, len: 1.2, cut: 1, push: 0, pose: (u, t, o) => { o.pos.copy(you.p).addScaledVector(D.side, bs * 2.6).addScaledVector(D.dir, bs * 2.6).addScaledVector(D.up, bs * 1.5); o.look.copy(you.p).lerp(core, 0.3);   // from above, with the lit arena floor behind the bot (from below it climbed into black sky) o.fov = 50; } },   // riding up with it, the boss below
         { at: 1.2, len: 1.6, cut: 1, pose: (u, t, o) => { D.at(R * 1.0 + u, R * 0.85, H * 0.4, o.pos); o.look.lerpVectors(ground, high, 0.42); o.fov = 58; } },
         // over its shoulder, circling, looking down at the target on the floor
         { at: 2.8, len: 0.8, cut: 1, push: 0.12, pose: (u, t, o) => { const a = -0.6 + u * 0.8; o.pos.copy(high).addScaledVector(D.dir, Math.cos(a) * bs * 2.6).addScaledVector(D.side, Math.sin(a) * bs * 2.6).addScaledVector(D.up, bs * 1.6); o.look.lerpVectors(high, floor, 0.65); o.fov = 60; } },
