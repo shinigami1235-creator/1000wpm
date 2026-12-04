@@ -366,6 +366,7 @@ Router.register('type', (() => {
     const raw = Math.round((tt.typed / 5) / (ms / 60000));
     const acc = tt.accuracy();
     const cons = consistency(raws);
+    const dmg = bossDamage();
     const key = modeKey();
     const prevBest = WPM.best()[key];
     const weak = weakest(ks);
@@ -393,7 +394,7 @@ Router.register('type', (() => {
           <div class="stat"><span class="label">Raw wpm</span><b class="mid">${raw}</b></div>
           <div class="stat"><span class="label">Accuracy</span><b class="mid">${acc}%</b></div>
           <div class="stat"><span class="label">Consistency</span><b class="mid">${cons == null ? '<span class="dim">n/a</span>' : cons + '%'}</b></div>
-          <div class="stat"><span class="label">Vs Art</span><b class="mid cyan">${pct}%</b></div>
+          <div class="stat" title="What these words would deal in the World Boss: one damage per letter of every word typed with no mistake"><span class="label">Boss damage</span><b class="mid cyan">${UI.fmt(dmg)}</b></div>
           <div class="stat"><span class="label">Coins</span><b class="mid gold">+${r.coins}</b></div>
           <div class="stat"><span class="label">XP</span><b class="mid green">+${r.xp}</b></div>
           <div class="stat weak-keys"><span class="label">Weakest keys</span>${weak.length
@@ -420,6 +421,16 @@ Router.register('type', (() => {
   }
   let stopTab = () => {};
 
+  // The run in World Boss terms (Gid, 4 Dec 2026: in place of the Vs Art stat): a word typed with no mistake
+  // deals one damage per letter there (js/app/boss.js), so this counts the letters of the words typed clean.
+  function bossDamage() {
+    let n = 0;
+    tt.el.querySelectorAll('.w').forEach(w => {
+      const L = [...w.children].filter(s => !s.classList.contains('sp'));
+      if (L.length && L.every(s => s.classList.contains('ok'))) n += L.length;
+    });
+    return n;
+  }
   // per-key results for this run, keyed by the character the text asked for
   function noteKey(want, ok) {
     const k = want === ' ' ? ' ' : want.toLowerCase();
