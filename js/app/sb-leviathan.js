@@ -89,6 +89,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const SEG = 28, GAPU = 0.165;
   const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(m); return m; };
   const segs = inst(segArmor, plateMat, SEG), bellies = inst(segBelly, bellyMat, SEG), glows = inst(segGlow, glowMat, SEG);
+  // the joint between two plates (5 Dec 2026, Gid): a narrow ribbed sleeve, unit length along +y, that stretches and bends
+  // while the plates either side stay rigid
+  const jointGeo = lathe([[0.62, -0.5], [0.5, -0.36], [0.56, -0.2], [0.46, 0], [0.56, 0.2], [0.5, 0.36], [0.62, 0.5]], 10);
+  const joints = inst(jointGeo, bellyMat, SEG);
   const spines = inst(spineGeo, finMat, SEG), fins = inst(finGeo, finMat, SEG * 2);
   glows.setColorAt(0, new THREE.Color()); glows.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const fluke = new THREE.Mesh(flukeGeo, finMat); fluke.matrixAutoUpdate = false; group.add(fluke);
@@ -442,8 +446,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // loop in for a close pass in front of Art's bot. The near side never comes closer than the front of his patch.
   let closeK = 0, closeTo = 0, closeT = 9, surge = 0, surgeT = 4, surgeUntil = 0;
   const DIPS = [0.12, Math.PI + 0.12], TAU = Math.PI * 2;
-  const dipAt = u => { let k = 0; for (const d of DIPS) { const x = (((u - d) % TAU) + TAU * 1.5) % TAU - Math.PI; k = Math.max(k, Math.exp(-x * x / 0.07)); } return k; };
-  const pathAt = (u, out) => out.set(Math.cos(u) * (16.5 - closeK * 3.5), 2.6 + Math.sin(u * 3) * 5.2 - 11 * dipAt(u), -8 + closeK * 6 + Math.sin(u) * (12 - closeK * 1.5));
+  const dipAt = u => { let k = 0; for (const d of DIPS) { const x = (((u - d) % TAU) + TAU * 1.5) % TAU - Math.PI; k = Math.max(k, Math.exp(-x * x / 0.35)); } return k; };
+  // (5 Dec 2026) the rises and dives are long enough for the rigid plates: their tightest curve (about 11 units across)
+  // needs under 20 degrees at each joint, inside every joint's limit, so the body follows the line instead of bunching
+  const pathAt = (u, out) => out.set(Math.cos(u) * (16.5 - closeK * 3.5), 2.4 + Math.sin(u * 2) * 4.2 - 8.5 * dipAt(u), -8 + closeK * 6 + Math.sin(u) * (12 - closeK * 1.5));
   // a frame whose +y is f and whose +z leans toward hint
   function basis(f, hint, outQ) {
     yA.copy(f).normalize();
@@ -477,6 +483,130 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   const radiusOf = i => (i < 5 ? 1.75 + i * 0.17 : i < 9 ? 2.6 : 2.6 - (i - 9) / (SEG - 10) * 1.85) * (dead ? 1 : 1);
 
+  // ---------- the spine (5 Dec 2026, Gid: "it's bumping on to each other and fusing during some movements") ----------
+  // Every segment is a vertebra with a frame and five points: its centre, and points over its back, under its belly and
+  // on both flanks. Those outer points are its solid shell, and no shell may enter another segment's plate. Between two
+  // vertebrae sit a rigid armour plate (fixed length, never stretched) and a short narrow joint: the joint is where it
+  // bends, slides and twists, each with a limit. The gap a joint leaves sets how far it can bend before the plates'
+  // inner edges would meet: bend = 2 atan(gap / (2 x the plate's end radius)).
+  //   REST[i]  centre to centre, segment i to the one in front of it      PL[i]  its plate's length (rigid)
+  //   BENDJ[i] the most joint i may bend                                  STRETCH the most a joint may stretch or squeeze
+  const REST = new Float32Array(SEG), PL = new Float32Array(SEG), BENDJ = new Float32Array(SEG), GAPJ = new Float32Array(SEG);
+  const STRETCH = [0.88, 1.16], TWISTJ = 9 * Math.PI / 180, END = 0.62;   // END: a plate's end radius over its middle's
+  for (let i = 1; i < SEG; i++) {
+    const r = radiusOf(i), u = Math.max(0, (i - 12) / (SEG - 13));
+    REST[i] = i === 1 ? 3.3 : 3.1 - u * 0.9;
+    BENDJ[i] = (i <= 2 ? 60 : i <= 4 ? 46 : i > SEG - 8 ? 42 : 34) * Math.PI / 180;   // the neck bends most: the head looks round while the body swims on
+    GAPJ[i] = Math.max(0.55, 2 * END * r * Math.tan(BENDJ[i] / 2));
+    PL[i] = Math.max(1.1, REST[i] - GAPJ[i]);
+  }
+  // the shell's reach from the centre: over the back (with its plates), under the belly, across the flanks
+  const SH = { up: 1.06, down: 0.97, side: 1.0 };
+  const spA = new V(), spB = new V(), spC = new V(), spD = new V(), spE = new V(), spX = new V(), spZ = new V(), spQ = new Q(), spQ2 = new Q();
+  const shellPts = Array.from({ length: SEG }, () => Array.from({ length: 15 }, () => new V()));
+  const spAx = Array.from({ length: SEG }, () => new V());
+  // follow-the-leader with the limits: each vertebra at its rest length (within STRETCH of what it was) behind the one in
+  // front, turned at most BENDJ against it. bendK widens every limit (the coil's tight ring)
+  // each vertebra's direction last frame, and how fast it may swing (degrees a second): a heavy body turns at its own pace,
+  // so a target that jumps can't whip a segment round in one frame (the neck is quickest, the middle slowest)
+  const prevAx = Array.from({ length: SEG }, () => new V()), SWING = new Float32Array(SEG);
+  let prevOk = false, spDt = 1 / 60;
+  for (let i = 1; i < SEG; i++) SWING[i] = (i <= 3 ? 520 : i <= 10 ? 330 : i <= 20 ? 300 : 380) * Math.PI / 180;
+  function spineChain(from, bendK, swing, swingTo = SEG) {
+    for (let i = Math.max(1, from); i < SEG; i++) {
+      spA.copy(q[i]).sub(q[i - 1]); let d = spA.length();
+      if (d < 1e-4) { spA.copy(i >= 2 ? spAx[i - 1] : hBack); d = REST[i]; } else spA.divideScalar(d);
+      if (swing && prevOk && i < swingTo) {
+        const a0 = Math.acos(clamp(spA.dot(prevAx[i]), -1, 1)), mx = SWING[i] * spDt * bendK;
+        if (a0 > mx) { spQ2.setFromUnitVectors(prevAx[i], spA); spQ.slerpQuaternions(qI, spQ2, mx / a0); spA.copy(prevAx[i]).applyQuaternion(spQ); }
+      }
+      const B = Math.min(70 * Math.PI / 180, BENDJ[i] * bendK);
+      if (i >= 2) {
+        spB.copy(q[i - 1]).sub(q[i - 2]).normalize();
+        const ang = Math.acos(clamp(spA.dot(spB), -1, 1));
+        if (ang > B) { spQ2.setFromUnitVectors(spB, spA); spQ.slerpQuaternions(qI, spQ2, B / ang); spA.copy(spB).applyQuaternion(spQ); }
+      } else {
+        // the first joint against the back of the skull: only kept from folding forward into it (the skull's spheres do
+        // the rest), since the head looks round at Art while the body swims on
+        spB.copy(hBack);
+        const ang = Math.acos(clamp(spA.dot(spB), -1, 1)), B1 = 110 * Math.PI / 180;
+        if (ang > B1) { spQ2.setFromUnitVectors(spB, spA); spQ.slerpQuaternions(qI, spQ2, B1 / ang); spA.copy(spB).applyQuaternion(spQ); }
+      }
+      const L = clamp(d, REST[i] * STRETCH[0], REST[i] * STRETCH[1]);
+      q[i].copy(q[i - 1]).addScaledVector(spA, L);
+      spAx[i].copy(spA);
+    }
+  }
+  // the shell points of vertebra i: centre, the two plate ends on its axis, and back, belly and flanks
+  function shellOf(i) {
+    const S = shellPts[i], r = radiusOf(i), ax = spAx[i];
+    spZ.copy(segZ[i]).addScaledVector(ax, -segZ[i].dot(ax)); if (spZ.lengthSq() < 1e-6) spZ.set(0, 1, 0).addScaledVector(ax, -ax.y); spZ.normalize();
+    spX.crossVectors(ax, spZ);
+    S[0].copy(q[i]); S[1].copy(q[i]).addScaledVector(ax, -PL[i] * 0.5); S[2].copy(q[i]).addScaledVector(ax, PL[i] * 0.5);
+    S[3].copy(q[i]).addScaledVector(spZ, r * SH.up); S[4].copy(q[i]).addScaledVector(spZ, -r * SH.down);
+    S[5].copy(q[i]).addScaledVector(spX, r * SH.side); S[6].copy(q[i]).addScaledVector(spX, -r * SH.side);
+    // and the rims at both plate ends, where a bent neighbour's armour meets it first
+    let k = 7;
+    for (const e of [-0.5, 0.5]) for (const [cx, cz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) S[k++].copy(q[i]).addScaledVector(ax, PL[i] * e).addScaledVector(spX, cx * r * END).addScaledVector(spZ, cz * r * END * (cz > 0 ? SH.up : SH.down));
+    return S;
+  }
+  // how far point p sits inside vertebra i's plate (a cylinder of its radius round its axis, the plate's length long): the
+  // push out of it into out, and the depth (0 when clear)
+  function inPlate(i, p, out) {
+    spC.copy(p).sub(q[i]); const along = spC.dot(spAx[i]);
+    const h = PL[i] * 0.5;
+    if (Math.abs(along) > h + 0.15) return 0;
+    // the plate narrows from its middle to END at its ends
+    out.copy(spC).addScaledVector(spAx[i], -along); const rd = out.length(), r = radiusOf(i) * 1.02 * (1 - (1 - END) * Math.min(1, Math.abs(along) / h) ** 2);
+    if (rd >= r) return 0;
+    if (rd < 1e-4) out.copy(segZ[i]); else out.divideScalar(rd);
+    return r - rd;
+  }
+  let spineLog = { pen: 0, n: 0 };
+  // one solve: the chain, then any shell inside another segment's plate pushes that segment out (the one further down the
+  // body gives way, so the head keeps its line), then the chain again so every limit still holds
+  const spS = Array.from({ length: SEG }, () => new V());
+  const spPre = Array.from({ length: SEG }, () => new V());
+  function spineSolve(dt, a) {
+    for (let i = 0; i < SEG; i++) spPre[i].copy(q[i]);
+    spDt = clamp(dt, 1 / 240, 1 / 20);
+    const bendK = a && a.kind === 'coil' ? 1.3 : 1, swingTo = a && a.kind === 'sweep' ? SEG - 12 : SEG;   // the tail sweep drives the tail itself
+    // a sharp corner in the line it's given spreads over the joints round it (two passes toward each neighbour pair's
+    // middle), so no single joint sits on its limit while the next ones stay straight: a curve instead of a kink
+    if (window.__levSpread && !(a && a.kind === 'burrow')) for (let it = 0; it < 2; it++) {
+      for (let i = 2; i < SEG - 1; i++) spS[i].copy(q[i - 1]).add(q[i + 1]).multiplyScalar(0.5);
+      for (let i = 2; i < SEG - 1; i++) q[i].lerp(spS[i], 0.45);
+      q[SEG - 1].lerp(spS[SEG - 2].copy(q[SEG - 2]).multiplyScalar(2).sub(q[SEG - 3]), 0.3);
+    }
+    spineChain(1, bendK, true, swingTo);
+    let worst = 0, n = 0;
+    const burrow = a && a.kind === 'burrow';
+    for (let it = 0; it < 6; it++) {
+      let moved = false;
+      // the skull is an obstacle too: a vertebra in it is pushed out, and the chain carries the rest behind it
+      if (!burrow) for (let i = 3; i < SEG; i++) if (clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity)) moved = true;
+      for (let i = 1; i < SEG; i++) shellOf(i);
+      for (let i = 1; i < SEG; i++) for (let j = i + 2; j < SEG; j++) {
+        if (q[i].distanceTo(q[j]) > radiusOf(i) + radiusOf(j) + PL[i] * 0.5 + PL[j] * 0.5) continue;
+        // both give way, the one further down the body more (the head keeps most of its line)
+        const kj = i >= 3 ? 0.65 : 1, ki = 1 - kj;
+        for (const pt of shellPts[j]) {
+          const dep = inPlate(i, pt, spD);
+          if (dep > 0) { const m = dep * 0.9 + 0.02; q[j].addScaledVector(spD, m * kj); if (ki) q[i].addScaledVector(spD, -m * ki); worst = Math.max(worst, dep); n++; moved = true; break; }
+        }
+        for (const pt of shellPts[i]) {
+          const dep = inPlate(j, pt, spD);
+          if (dep > 0) { const m = dep * 0.9 + 0.02; q[j].addScaledVector(spD, -m * kj); if (ki) q[i].addScaledVector(spD, m * ki); worst = Math.max(worst, dep); n++; moved = true; break; }
+        }
+      }
+      if (!moved) break;
+      spineChain(1, bendK, false);   // a push out of another plate wins over the swing speed
+    }
+    spineLog = { pen: worst, n };
+    for (let i = 1; i < SEG; i++) prevAx[i].copy(spAx[i]);
+    prevOk = !(a && a.kind === 'burrow');   // the burrow runs on its track; after it the swing starts from where it ended
+  }
+
   // ---------- one heavy body (1 Dec 2026, Gid: "sometimes the body flails around and it doesn't look smooth") ----------
   // The rope above is worked out fresh every frame: each segment points from the one in front toward its place on the
   // swim loop. When the body crosses its own loop (an attack pulls the head far off it) that direction flips from one
@@ -502,6 +632,19 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     for (; k > 0 && L < TRLMAX; k--) L += TRL[k].distanceTo(TRL[k - 1]);
     if (k > 0) TRL.splice(0, k);
     trlLen = L;
+  }
+  // the trail relaxes behind the neck (5 Dec 2026): each point eases toward the middle of its neighbours, more the older it
+  // is, so a sharp turn the head made rounds off by the time the body behind gets there and the tail never hooks
+  const trM = new V();
+  function trailRelax(dt) {
+    const n = TRL.length; if (n < 5) return;
+    let L = 0;
+    for (let i = n - 2; i >= 1; i--) {
+      L += TRL[i + 1].distanceTo(TRL[i]);
+      if (L < 4) continue;
+      const k = 1 - Math.exp(-dt * Math.min(9, 1.5 + L * 0.12));
+      trM.copy(TRL[i - 1]).add(TRL[i + 1]).multiplyScalar(0.5); TRL[i].lerp(trM, k);
+    }
   }
   const D = Array.from({ length: SEG }, () => new V()), PD = Array.from({ length: SEG }, () => new V()), PB = Array.from({ length: SEG }, () => new V()), tw = new V();
   // where each segment wants to be: on the head's own trail, its length after the one in front, so the body follows the
@@ -531,10 +674,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
   function smoothBody(dt, a) {
     // each segment's length: the swim's spacing (eased), a little longer at the neck so the first segments clear the skull
-    for (let i = 1; i < SEG; i++) { const Lr = Math.max(restL[i] || 2.4, i <= 4 ? 2.6 : 0); lenS[i] = lenS[i] > 0 ? lenS[i] + (Lr - lenS[i]) * (1 - Math.exp(-dt * 0.8)) : Lr; }
+    for (let i = 1; i < SEG; i++) lenS[i] = REST[i];   // rigid plates: the body keeps its length (5 Dec 2026)
     // the trail starts as the body itself, tail to neck, so nothing has to grow in
     if (!sInit && !TRL.length) for (let i = SEG - 1; i >= 1; i--) TRL.push(q[i].clone());
-    trailPush(q[0]);
+    trailPush(q[0]); if (window.__levTrailRelax) trailRelax(dt);
     if (!sInit || window.__levRawBody || poseO || dt <= 0 || (a && a.kind === 'burrow') || burW > 0) { for (let i = 0; i < SEG; i++) S2[i].copy(q[i]); sInit = true; return; }
     const coil = a && a.kind === 'coil', sweep = a && a.kind === 'sweep';
     desired(a);
@@ -546,6 +689,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       if (tight) D[i].copy(q[i]);
       const rate = tight ? 60 : 24 - 10 * (i / SEG);
       v1.copy(S2[i]).lerp(D[i], 1 - Math.exp(-dt * rate));
+      // the spine (spineSolve) takes it from here: each vertebra only eases toward its place, and the solver keeps the
+      // lengths, the joint limits, the skull and the shells
+      if (!window.__levOldSpine) { S2[i].copy(v1); continue; }
       sdN.copy(v1).sub(S2[i - 1]); let d = sdN.length();
       if (d < 1e-4) sdN.copy(D[i]).sub(S2[i - 1]), d = sdN.length() || 1;
       sdN.divideScalar(d);
@@ -619,7 +765,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // a polyline's length to a point
   const trackLen = () => TR.c[TR.c.length - 1];
   function burrowStart(a) {
-    for (let i = 1; i < SEG; i++) segL[i] = Math.max(1.6, q[i].distanceTo(q[i - 1]));
+    for (let i = 1; i < SEG; i++) segL[i] = REST[i];
     const side = a.side;
     // where it goes in: out in front of the boss, left of centre or near it (the right of the stream is under the chat and
     // the camera slot); where it comes out: in front of Art's bot, far enough out that the game shot sees the jaws over it
@@ -955,13 +1101,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   function coilAt(a, t, i, out) {
     const u = clamp((t - a.t0) / a.len, 0, 1);
     let w = !a.done ? smooth(u / 0.3) : a.how === 'cancel' ? 1 - smooth((t - a.t1) / 1.2) : 1 - (a.unwind || 0);
-    const R = Math.max(3.4, a.R), ai = a.ah - i * 2.85 / R, turns = (a.ah - ai) / TAU;
+    // (5 Dec 2026) the ring is wide enough for the rigid plates (each joint inside its limit) and each turn rises clear of
+    // the one under it, so the coils stack instead of passing through each other
+    const old = window.__levOldSpine, R = Math.max(old ? 3.4 : 4.8, a.R), ai = a.ah - i * (old ? 2.85 : 3.1) / R, turns = (a.ah - ai) / TAU;
     w *= 1 - smooth((turns - 1.05) / 0.35);
     if (w <= 0) return;
     const tight = smooth((6.5 - R) / 2.6);
     const sink = smooth((-Math.cos(ai) - 0.05) / 0.45);
     const y = (1.7 + Math.sin(ai * 3 + t * 4) * 0.35) * (1 - sink) - 3.4 * sink;
-    v4.set(art.x + Math.sin(ai) * R, y * (1 - tight) + ((1.4 + turns * 2.6) * (1 - sink) - 2.4 * sink) * tight, art.z - Math.cos(ai) * R);
+    v4.set(art.x + Math.sin(ai) * R, y * (1 - tight) + ((1.4 + turns * (old ? 2.6 : 5.6)) * (1 - sink) - 2.4 * sink) * tight, art.z - Math.cos(ai) * R);
     out.lerp(v4, w);
   }
 
@@ -1487,7 +1635,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     // a lunge or the finish pulls the neck down into the sea behind the head; a breach takes it straight down
     for (let i = 1; i < SEG; i++) {
-      const L = P[i].distanceTo(P[i - 1]); restL[i] = L;
+      const L = REST[i]; restL[i] = L;
       v5.copy(P[i]);
       const nd = neckDive * (smooth((i - 1) / 2) * (1 - smooth((i - 9) / 5)));
       if (nd > 0) v5.y = v5.y * (1 - nd) - 12 * nd;
@@ -1539,7 +1687,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
     }
     smoothBody(dt, atk);
-    if (!(atk && atk.kind === 'burrow')) for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity);
+    if (window.__levOldSpine) { if (!(atk && atk.kind === 'burrow')) for (let k = 0; k < 3; k++) for (let i = 3; i < SEG; i++) clearHead(q[i], radiusOf(i) + 0.8, q[i - 1], Infinity); }
+    else spineSolve(dt, atk);
     if (sInit) for (let i = 1; i < SEG; i++) S2[i].copy(q[i]);
 
     if (PO) posedBody(PO);
@@ -1550,13 +1699,32 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       const p = q[i], f = v1.copy(q[i - 1]).sub(p), len = f.length() || 1;
       // the back is carried from the segment in front, pulled gently toward the sky so it never rolls over
       v2.copy(i === 1 ? v3.set(0, 1, 0).applyQuaternion(head.quaternion) : segZ[i - 1]).multiplyScalar(2).add(UP);
-      basis(f, v2, segQ[i]); segZ[i].copy(zA);
+      basis(f, v2, segQ[i]);
+      // a joint twists at most TWISTJ: the back stays within that of the one in front, carried along the turn
+      if (i > 1 && !window.__levOldSpine) {
+        spE.copy(segZ[i - 1]).addScaledVector(yA, -segZ[i - 1].dot(yA));
+        if (spE.lengthSq() > 1e-6) { spE.normalize(); const tw2 = Math.acos(clamp(spE.dot(zA), -1, 1)); if (tw2 > TWISTJ) { zA.lerp(spE, 1 - TWISTJ / tw2).normalize(); basis(f, zA, segQ[i]); } }
+      }
+      segZ[i].copy(zA);
       const r = radiusOf(i) * (1 + 0.03 * Math.sin(t * 2.2 - i * 0.45)) * (i === weakI ? 1.08 : 1);
       segR[i] = r;
       const gone = (dead && !fin && i > bi) || (fin && finGone[i]) || (PO && PO.gone && PO.gone.includes(i));
       const show = gone ? 0 : 1;
-      m4.compose(p, segQ[i], sc.set(r * show, len / 1.22 * show, r * show));
+      // the plate is rigid: its own length, never the gap's
+      m4.compose(p, segQ[i], sc.set(r * show, (window.__levOldSpine ? len / 1.22 : PL[i] / 1.5) * show, r * show));
       segs.setMatrixAt(i, m4); bellies.setMatrixAt(i, m4); glows.setMatrixAt(i, m4);
+      // the joint: from this plate's front end to the back end of the plate in front (or the skull's socket)
+      if (window.__levOldSpine) joints.setMatrixAt(i, m4.makeScale(0, 0, 0));
+      else {
+        v4.copy(p).addScaledVector(yA, PL[i] * 0.5);
+        if (i === 1) v5.copy(q[0]); else v5.copy(q[i - 1]).addScaledVector(yA.set(0, 1, 0).applyQuaternion(segQ[i - 1]), -PL[i - 1] * 0.5);
+        yA.set(0, 1, 0).applyQuaternion(segQ[i]);
+        const jl = v4.distanceTo(v5), rj = (r + (segR[i - 1] || r)) * 0.5;
+        spE.copy(v5).sub(v4); if (spE.lengthSq() > 1e-6) { spE.normalize(); basis(spE, segZ[i], spQ2); } else spQ2.copy(segQ[i]);
+        m4.compose(v3.copy(v4).add(v5).multiplyScalar(0.5), spQ2, sc.set(rj * show, Math.max(0.05, jl) * show, rj * show));
+        joints.setMatrixAt(i, m4);
+        basis(f, segZ[i], segQ[i]);   // basis() reuses xA/yA/zA: put this segment's axes back for the spine, fins and glow below
+      }
       // dorsal spine
       tmpO.position.copy(p).addScaledVector(zA, r * 1.05); tmpO.quaternion.copy(segQ[i]); tmpO.scale.setScalar(r * 0.75 * spineK * show * (i > SEG - 4 ? 0.6 : 1)); tmpO.updateMatrix(); spines.setMatrixAt(i, tmpO.matrix);
       // fins on every third segment, flapping
@@ -1595,9 +1763,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     for (let k = nCol; k < NC; k++) { collars.setMatrixAt(k, m4.makeScale(0, 0, 0)); cK[k] = 0; }
     collars.instanceMatrix.needsUpdate = true; colGeo.attributes.aK.needsUpdate = true; colGeo.attributes.aSeed.needsUpdate = true;
-    for (const m of [segs, bellies, glows, spines]) m.setMatrixAt(0, m4.makeScale(0, 0, 0));
+    for (const m of [segs, bellies, glows, spines, joints]) m.setMatrixAt(0, m4.makeScale(0, 0, 0));
     fins.setMatrixAt(0, m4); fins.setMatrixAt(1, m4);
-    for (const m of [segs, bellies, glows, spines, fins]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [segs, bellies, glows, spines, fins, joints]) m.instanceMatrix.needsUpdate = true;
     glows.instanceColor.needsUpdate = true;
     // the tail fluke on the last segment
     const L = SEG - 1;
@@ -1766,6 +1934,6 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   return { group, props, update, event, apply, packets: (list, t) => { if (!lineMode) packets(list, t); }, anchor, worldOf, attacker, subj, reset, dispose() {}, height: 15, width: 42, focus: new V(0, 6.5, -6), face: 'head', killFlash: 0, killShed: '#3ee6ff', shots, finisher, clearance, pose: o => { poseO = o; if (!o) weakI = -1; if (o && o.fx) o.fx(K, { THREE, q, segR, head, mouthW, weakR, burstWater, ripple, boil, boilMat, ctx, now: () => tNow, crackIn, crackOut, crackSet, rubble, debris, warnSet }); },
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
     track: () => TR.p.map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]),
-    body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind }),
+    body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind, pl: Array.from(PL), rest: Array.from(REST), ax: spAx.map(v => [v.x, v.y, v.z]), z: segZ.map(v => [v.x, v.y, v.z]), pen: spineLog.pen, bendj: Array.from(BENDJ), pre: spPre.map(v => [v.x, v.y, v.z]), D: D.map(v => [v.x, v.y, v.z]) }),
     info: () => ({ bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
