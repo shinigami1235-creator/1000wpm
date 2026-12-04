@@ -56,7 +56,11 @@ export function setup(THREE, kit, src) {
       // turn and put his own parent's on (they differ where his hips sway less), so an arm stays on its side of
       // the chest however the body turns
       const pb = PARENT[b];
-      if (!pb) d.copy(Ds[b]).slerp(new Qt(), 1 - (o.hips ?? 1));   // o.hips below 1 damps the body's sway
+      // His waist and tail hold steady (Gid, 4 Dec 2026: "the lower torso should hold steady while the upper body
+      // arches"): the hips keep only the clip's turn about the vertical, and the spine takes the clip's own turn in
+      // space, so the lean and arch the clip puts in its hips land in his spine above the waist instead
+      if (!pb) d.copy(o.anchor === false ? Ds[b] : twistAbout(Ds[b], Y));
+      else if (pb === 'hips' && o.anchor !== false) d.copy(Ds[b]);
       else d.copy(Dt[pb]).multiply(Ds[pb].clone().invert()).multiply(Ds[b]);
       Dt[b] = d.clone();
       const want = d.clone().multiply(T[b]);                                             // his bone's turn, boss space
