@@ -113,7 +113,7 @@ window.AccountUI = (() => {
       if (!r.ok) { btn.disabled = false; msg.textContent = r.why; return; }
       dlg.innerHTML = `
         <h2 id="acct-dlg-h">Check your email</h2>
-        <p>We sent a sign-in link to <b>${e(email)}</b>. Open it in this browser, since the link only works where you asked for it.</p>
+        <p>Open the link we sent to <b>${e(email)}</b> in this browser.</p>
         <div class="row"><button class="btn" type="button" data-x>OK</button></div>`;
       dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
     });
