@@ -107,6 +107,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const OLDN = !!window.__hydraOldNeck, SEGS = OLDN ? 15 : 10, PLH = 1.05;   // PLH: a plate's length
   const jointGeoH = (() => { const g = new THREE.LatheGeometry([[0.6, -0.5], [0.48, -0.3], [0.55, -0.1], [0.46, 0.1], [0.55, 0.3], [0.6, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 9); g.computeVertexNormals(); return K.own(g.toNonIndexed()); })();
   const pistonGeoH = G.merge([0, 2.1, -2.1].map(a => [K.own(new THREE.CylinderGeometry(0.065, 0.065, 1, 6)), [Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6]]));
+  const ringC = new THREE.Color();
   const lastNeck = {}, jP0 = { p: new V(), q: new Q(), r: 1 }, ja = new V(), jb = new V(), jd = new V(), jm = new V(), jq = new Q();   // each neck's vertebrae last frame: { p, r } (the other necks keep clear of them)
   const necks = {}, heads = {};
   const DEF = {
@@ -343,7 +344,13 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // attack variants (28 Nov 2026, Gid: "range projectiles, multi-head lunges"): the rules' breath and tidal slam each
   // have a second look, taken in turn so the streamer's page and every viewer draw the same one. Root's breath is a
   // beam or a volley of bolts; the slam is the hull and the wave or all three heads lunging one after another.
-  let breathN = 0, slamN = 0;
+  let breathN = 0, slamN = 0, phaseN = 1, steamT = 0;
+  // ---------- what each phase brings (5 Dec 2026, Gid: "give me something new per phase ... final phase best intensity") ----------
+  //   phase 1  the pit: the bands round the necks glow each head's colour
+  //   phase 2  the pit boils: steam rises off the water round the hull, gold pulses run up the necks to the heads,
+  //            the crests and the collar rings flare
+  //   phase 3  the kernel burns: it glows red-hot, embers pour off the hull, the bands flicker red, and every second
+  //            breath is the tri-breath (all three heads charge together and their beams meet on Art's bot)
   const bolts = [];   // the volley in flight: { from, to, side, t0, len, hit, done }
   let neckOpen = false, chestOpen = 0;
   let roarT = -9, dead = false, deadT = 0, finishing = false, bigFlash = 0;
@@ -367,8 +374,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
   function startAct(s, kind, ms, t) {
     s.act = kind; s.actT = t; s.actLen = ms / 1000; s.strikeT = -1; s.fired = false;
     if (kind === 'breath') {
-      s.orb = K.fx.orb(HC.root, out => mouthWorld('root', out));
-      s.mark = K.fx.mark(underArt(v1), 3.2, '#ff4d5e', 1);
+      s.orb = K.fx.orb(HC[s.id], out => mouthWorld(s.id, out));
+      if (s.id === 'root') s.mark = K.fx.mark(underArt(v1), 3.2, '#ff4d5e', 1);
     }
     if (kind === 'mend') s.orb = K.fx.orb(HC.patch, out => mouthWorld('patch', out));
   }
@@ -387,7 +394,13 @@ SuperModels.hydra = function (THREE, K, ctx) {
   function event(n, d, t) {
     if (n === 'windup') {
       if (d.kind === 'bite' && st.fork.up) startAct(st.fork, 'bite', d.ms, t);
-      if (d.kind === 'breath' && st.root.up) { startAct(st.root, 'breath', d.ms, t); st.root.variant = breathN++ % 2 ? 'volley' : 'beam'; if (ctx.variant) ctx.variant('breath', st.root.variant); }
+      if (d.kind === 'breath' && st.root.up) {
+        startAct(st.root, 'breath', d.ms, t);
+        st.root.variant = phaseN >= 3 && breathN % 2 === 0 ? 'tri' : breathN % 2 ? 'volley' : 'beam'; breathN++;
+        // the tri-breath: the two side heads stop what they're doing and charge with Root
+        if (st.root.variant === 'tri') for (const id of ['fork', 'patch']) { const h = st[id]; if (h.up && !h.lunge) { endAct(h, null, t); startAct(h, 'breath', d.ms, t); h.tri = true; } }
+        if (ctx.variant) ctx.variant('breath', st.root.variant === 'tri' ? 'beam' : st.root.variant);
+      }
       if (d.kind === 'mend' && st.patch.up) startAct(st.patch, 'mend', d.ms, t);
       if (d.kind === 'slam') {
         slam = { t0: t, len: d.ms / 1000, slammed: false, variant: slamN++ % 2 ? 'wave' : 'lunge' }; wave = null; slam.mark = K.fx.mark(underArt(v1), 3.6, '#ff4d5e', 1);
@@ -444,6 +457,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   function fireBreath(hitArt, cancelled, t) {
     const s = st.root;
     if (cancelled || !s.up) {
+      for (const id of ['fork', 'patch']) if (st[id].tri) { st[id].tri = false; if (st[id].act === 'breath') endAct(st[id], 'reel', t); }
       if (s.orb) { mouthWorld('root', v1); K.fx.burst(v1, 60, '#bfefff', { speed: 12, g: 2, life: 0.6, size: 0.35 }); K.fx.shock(v1, C('#3ee6ff'), 0.5, 7, 0.5, { flat: false, face: ctx.camPos }); }
       endAct(s, 'reel', t); return;
     }
@@ -461,6 +475,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
     }
     const stop = hitArt ? ctx.artAim(v2) : ctx.shieldAt(v2);
     s.fireAt = hitArt ? 'art' : 'shield';
+    if (s.variant === 'tri') for (const id of ['fork', 'patch']) {
+      const h = st[id]; if (!h.tri) continue; h.tri = false;
+      if (!h.up || h.act !== 'breath') continue;
+      const end = stop.clone(); mouthWorld(id, v3);
+      const b2 = h.beam = K.fx.beam(v3, end, HC[id], 0.8, 0.6, { grow: 0.1, follow: (a, b) => { if (!h.up) { b2.t = b2.life; return; } mouthWorld(id, a); if (hitArt) ctx.artAim(b); else b.copy(end); } });
+      h.fireAt = s.fireAt; endAct(h, 'fire', t); h.kbV += hitArt ? 0.5 : 3;
+    }
+    if (s.variant === 'tri') { K.fx.burst(stop, 120, '#ffffff', { speed: 18, g: 6, life: 0.8, size: 0.4 }); K.fx.shock(stop, C(hitArt ? '#ff4d5e' : '#ffffff'), 0.7, 9, 0.5, { flat: false, face: ctx.camPos }); ctx.juice.shake(hitArt ? 0.8 : 0.5); }
     // the beam stays in the mouth while the head recoils, and on Art's bot while it is thrown back
     const bm = s.beam = K.fx.beam(v1, stop, '#3ee6ff', 0.95, 0.6, { grow: 0.1, follow: (a, b) => { if (!s.up) { bm.t = bm.life; return; } mouthWorld('root', a); if (hitArt) ctx.artAim(b); } });
     K.fx.burst(stop, hitArt ? 80 : 70, hitArt ? '#ff8a8a' : '#bfefff', { speed: 14, g: 8, life: 0.7, size: 0.35, dir: v3.set(0, 0.6, hitArt ? 0.3 : -0.5), dirK: 0.6 });
@@ -748,6 +770,13 @@ SuperModels.hydra = function (THREE, K, ctx) {
   let lastT = 0;
   function update(t, dt, S) {
     finishing = !!S.finishing;
+    phaseN = S.phase || 1;
+    // the pit boils from phase 2; the kernel throws embers in phase 3
+    if (phaseN >= 2 && !dead && !finishing) {
+      steamT += dt * (phaseN >= 3 ? 34 : 18);
+      while (steamT > 1) { steamT--; const a = rnd(0, Math.PI * 2), R = rnd(7, 16); v1.set(BODY.x + Math.cos(a) * R * 1.2, 0.2, BODY.z + Math.sin(a) * R * 0.7 + 2); K.fx.spark(v1, v2.set(rnd(-0.4, 0.4), rnd(1.5, 3.5), rnd(-0.4, 0.4)), C(phaseN >= 3 ? '#ffb38a' : '#cfefff', 0.35), { size: 1.1, end: 2.2, life: 1.6, g: -0.5, drag: 1.2 }); }
+      if (phaseN >= 3 && Math.random() < dt * 22) { v1.copy(BODY).add(v2.set(rnd(-6, 6), rnd(1, 4.5), rnd(-2, 5))); K.fx.spark(v1, v2.set(rnd(-1.5, 1.5), rnd(4, 9), rnd(-1, 1)), C(Math.random() < 0.6 ? '#ff6a3d' : '#ffd28a', 1.6), { size: 0.25, life: 1.1, g: 3 }); }
+    }
     if (S.dead && !dead) { dead = true; deadT = 0; }
     if (!S.dead && dead && !S.lost) { dead = false; deadT = 0; reset(true); }
     if (dead) deadT += dt;
@@ -799,14 +828,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const deathGlow = dead ? clamp(deadT / 2.6, 0, 1) : 0;
     bigFlash = Math.max(0, bigFlash - dt * 5);
     const cK = (neckOpen ? 2.4 + Math.sin(t * 14) * 0.4 : 1) + bigFlash + (finishing ? 1.4 + Math.sin(t * 9) * 0.6 : 0) + deathGlow * 3;
-    coreMat.color.copy(C(neckOpen || finishing ? '#ffffff' : '#bfffe0', 1.4 * cK));
+    coreMat.color.copy(C(neckOpen || finishing ? '#ffffff' : phaseN >= 3 ? '#ff7a3d' : '#bfffe0', 1.4 * cK * (phaseN >= 3 && !neckOpen ? 1.4 + Math.sin(t * 11) * 0.3 : 1)));
     coreGem.rotation.set(t * 0.7, t * 1.1, 0);
     coreHalo.scale.setScalar(0.8 + chestOpen * 0.5 + (finishing ? 0.3 + Math.sin(t * 9) * 0.1 : 0) + deathGlow);
     coreShell.uniforms.uT.value = t; coreShell.uniforms.uC.value.copy(ctx.pal.a).multiplyScalar(1 + chestOpen + deathGlow * 2);
     // seams follow the phase colour; the hull cracks open with light as it dies
     const heat = dead ? smooth((deadT - 0.6) / 2.2) * (deadT < 6 ? 1 : 0) : finishing ? 0.25 + Math.sin(t * 6) * 0.08 : 0;
     for (const m of [hullMat, boneMat, hullPlateMat]) { m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === hullMat ? 1.2 : 0.6); if (m === hullPlateMat) m.userData.u.uRim.value.setRGB(1, 1, 1).lerp(ctx.pal.a, 0.35).multiplyScalar(0.45); else m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.4); m.userData.u.uFlash.value = bigFlash * 0.5; m.userData.u.uHeat.value = heat; }
-    hullLineMat.color.copy(ctx.pal.a).multiplyScalar(1.6 + bigFlash * 2);
+    hullLineMat.color.copy(phaseN >= 3 ? v1.set(1, 0.3, 0.15) : ctx.pal.a).multiplyScalar((1.6 + bigFlash * 2) * (phaseN >= 2 ? 1.3 + Math.max(0, Math.sin(t * (phaseN >= 3 ? 8 : 3))) * 0.8 : 1));
     // the stagger: the hull spits sparks from its seams
     if (finishing && Math.random() < dt * 14) { v1.copy(BODY).add(v2.set(rnd(-6, 6), rnd(0.5, 3.5), rnd(-2, 5))); K.fx.spark(v1, v2.set(rnd(-2, 2), rnd(2, 5), rnd(-1, 2)), C(Math.random() < 0.5 ? '#ffd28a' : '#cfefff', 1.4), { size: 0.22, life: 0.6, g: 12 }); }
     if (dead && deadT > 2.6 && !body.userData.boom) {
@@ -921,7 +950,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         jaw = 0.2 + 0.85 * smooth(u * 1.2); eyeK = 1 + 3 * u; mouthK = 0.6 + 2.5 * u;
         if (s.orb) s.orb.grow(0.3 + u * 0.75);
         if (s.mark) s.mark.set(u);
-        if (Math.random() < dt * (20 + u * 60)) { mouthWorld(id, v2); K.fx.suck(v2, 3.5, 2, HC.root, 0.45, 0.25); }
+        if (Math.random() < dt * (20 + u * 60)) { mouthWorld(id, v2); K.fx.suck(v2, 3.5, 2, HC[id], 0.45, 0.25); }
         if (at > s.actLen + 0.8) endAct(s, null, t);
       } else if (s.act === 'fire') {
         const u = clamp(at / 0.75, 0, 1);
@@ -1032,6 +1061,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const bh = s.blastT != null ? Math.max(0, 1 - Math.max(0, t - s.blastT - 0.15) * 0.9) : 0;
       headMat[id].userData.u.uHeat.value = Math.max(heat * 0.7, bh);
       darkMat[id].userData.u.uFlash.value = s.flash; darkMat[id].userData.u.uHeat.value = headMat[id].userData.u.uHeat.value;
+      darkMat[id].userData.u.uSeam.value.copy(phaseN >= 3 ? v4.set(1, 0.3, 0.15) : HC[id]).multiplyScalar(phaseN >= 2 ? 1.6 + Math.sin(t * 6 + DEF[id].dir) * 0.5 : 0.8);
       Hg.updateMatrixWorld();
       // the neck: a curve from the hull to the back of the skull
       const n = necks[id];
@@ -1149,6 +1179,12 @@ SuperModels.hydra = function (THREE, K, ctx) {
         // the glowing band round each vertebra (none across the cut, where it would float over the face)
         const rk = cutOn && Math.abs(u - C2.u) < segU * 1.6 ? 0.001 : 1;
         m4.compose(wp, wq, tmpO.scale.set(r * 1.04 * rk, 0.09 * rk, r * 1.04 * rk)); n.ring.setMatrixAt(i, m4);
+        // phase 2: gold pulses running up the neck to the head; phase 3: fast red flicker
+        const run = Math.pow(Math.max(0, Math.sin(i * 0.8 - t * (phaseN >= 3 ? 10 : 5))), 6);
+        if (phaseN >= 3) ringC.setRGB(1, 0.25, 0.15).multiplyScalar(0.7 + run * 1.8 + (Math.random() < 0.05 ? 1.2 : 0));
+        else if (phaseN === 2) ringC.setRGB(1, 1, 1).lerp(v4.set(1, 0.76, 0.19), run);
+        else ringC.setRGB(1, 1, 1);
+        n.ring.setColorAt(i, ringC);
         // the spike on the back of each vertebra, tilted back along the neck
         tmpO.position.copy(wp); tmpO.quaternion.copy(wq); tmpO.translateZ(-r * 0.85); tmpO.rotateX(-1.25); tmpO.scale.setScalar(r * 0.7 * rk); tmpO.updateMatrix();
         n.sp.setMatrixAt(i, tmpO.matrix);
@@ -1167,6 +1203,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       }
       if (!OLDN) n.j.instanceMatrix.needsUpdate = n.pi.instanceMatrix.needsUpdate = true;
       n.v.count = id === 'root' ? nLo : SEGS; n.sp.count = n.ring.count = SEGS;
+      if (n.ring.instanceColor) n.ring.instanceColor.needsUpdate = true;
       if (id === 'root') {
         neckHi.count = nHi; neckHi.instanceMatrix.needsUpdate = true;
         const U1 = neckMat.root.userData.cut, U2 = neckHiMat.userData.cut;

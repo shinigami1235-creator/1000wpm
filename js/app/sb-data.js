@@ -59,7 +59,7 @@ window.SuperData = (() => {
       phases: [
         'Each word hits the head in its colour. Heads left alone heal.',
         'Patch now brings cut heads back at half HP, so cut Patch first.',
-        'The heads grow back in 6 seconds and Root\'s breath needs two words to block.',
+        'The heads grow back in 6 seconds and Root\'s breath needs two words to block. Every second breath, all three heads fire together.',
       ],
       finish: ['sever every head', 'cut the kernel loose', 'no head grows back'],
       music: ['sb-hydra-1', 'sb-hydra-2', 'sb-hydra-3'],
