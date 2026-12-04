@@ -411,12 +411,14 @@ window.SyntaxMeshy = (() => {
               for (const p of x.t.samples) d = Math.max(d, v.copy(p).applyQuaternion(qt).add(x.t.g.position).applyQuaternion(qb).add(x.b.g.position).dot(hl)); }
             return d;
           };
-          for (const x of fs) { x.lat = x.b.g.position.dot(kax); x.top = top(x, x.b.applied || 0, x.t ? x.t.applied || 0 : 0); x.closing = (rec[x.r] ? rec[x.r][0] : 0) > 0.6; }
+          for (const x of fs) { x.lat = x.b.g.position.dot(kax); x.top = top(x, x.b.applied || 0, x.t ? x.t.applied || 0 : 0); x.closing = (rec[x.r] ? rec[x.r][0] : 0) > 0.6; if ((rec[x.r] ? rec[x.r][0] : 0) > 1.3) x.b.fistTop = x.top; }
           if (o.levelFist === false) continue;
           for (const x of fs) {
             if (!x.closing) continue;
-            // only against a full fist: with a finger raised, two tops make a line that slopes wherever they happen to be
-            const o3 = fs.filter(y => y !== x && y.closing); if (o3.length < 3) continue;
+            // against the full fist: a raised finger counts at the height its top had the last time the hand was closed,
+            // so lifting one finger leaves the others where they were
+            const o3 = fs.filter(y => y !== x).map(y => ({ lat: y.lat, top: y.closing ? y.top : y.b.fistTop })).filter(y => y.top != null);
+            if (o3.length < 3) continue;
             // the line through the others' tops, across the hand
             const mx = o3.reduce((a, y) => a + y.lat, 0) / o3.length, my = o3.reduce((a, y) => a + y.top, 0) / o3.length;
             const sxx = o3.reduce((a, y) => a + (y.lat - mx) ** 2, 0), sxy = o3.reduce((a, y) => a + (y.lat - mx) * (y.top - my), 0);
