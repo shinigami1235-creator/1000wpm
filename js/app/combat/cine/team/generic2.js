@@ -115,7 +115,7 @@
         // the blitz: a slow orbit round the boss, wide enough to see every dash
         { at: 1.8, len: 2.6, cut: 1, push: 0.02, pose: (u, t, o) => { const a = 0.9 - u * 1.1; o.pos.copy(core).addScaledVector(D.dir, Math.cos(a) * R * 1.35).addScaledVector(D.side, Math.sin(a) * R * 1.35).setY(core.y + H * 0.3); o.look.copy(core); o.fov = 56; } },
         // the slam from below, looking up at it
-        { at: 4.4, len: 0.8, cut: 1, push: 0.1, pose: (u, t, o) => { D.at(R * 1.1, -R * 0.4, H * 0.12, o.pos); o.look.lerpVectors(core, top, 0.55); o.fov = 58; } },
+        { at: 4.4, len: 0.8, cut: 1, push: 0.1, pose: (u, t, o) => { D.at(R * 0.95, -R * 0.35, H * 0.35, o.pos); o.look.lerpVectors(core, you.p, 0.7); o.fov = 52; } },
         { at: 5.2, len: 2.6, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); D.two(v1, 1, o, 0.6); } },
       ]);
       function update(t, dt) {
