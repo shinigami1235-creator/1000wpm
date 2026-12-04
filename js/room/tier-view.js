@@ -658,7 +658,8 @@ window.RoomView = (() => {
         ts.push(n);
         if (ts.length < 60) { op.raf = requestAnimationFrame(f); return; }
         const d = ts.slice(1).map((v, i) => v - ts[i]).sort((a, b) => a - b);
-        if (d[d.length >> 1] > 40) op.st.pause(true);
+        // and stops walking, so a frozen figure never slides across the floor
+        if (d[d.length >> 1] > 40) { op.st.pause(true); op.frozen = true; walkStop(); op.at = 0; if (T.op) opDepth(T.op.at[1]); }
       };
       op.raf = requestAnimationFrame(f);
     }
@@ -669,21 +670,21 @@ window.RoomView = (() => {
         op = { wrap: document.createElement('div'), box: document.createElement('div'), sh: document.createElement('div'), hit: null, st: null, fr: null, key: '', h: 1.75, at: 0 };
         op.wrap.className = 'rv-opw'; op.box.className = 'rv-op'; op.sh.className = 'rv-opsh';
         op.box.style.cssText = `width:${300 * OPA}px;height:300px;visibility:hidden`;
-        if (opt.onOp) {
-          op.hit = document.createElement('button'); op.hit.type = 'button'; op.hit.className = 'rv-ophit'; op.hit.title = 'Operator'; op.hit.setAttribute('aria-label', 'Operator');
-          op.hit.addEventListener('click', () => opt.onOp());
-          op.hit.addEventListener('pointerenter', () => opAct(6000));
-        }
+        // clicking it makes it turn and look at you (Gid, 4 Dec 2026: it shouldn't open the Operator page)
+        op.hit = document.createElement('button'); op.hit.type = 'button'; op.hit.className = 'rv-ophit'; op.hit.title = 'Operator'; op.hit.setAttribute('aria-label', 'Your operator');
+        op.hit.addEventListener('click', () => opReact());
       }
       op.box.hidden = op.sh.hidden = false;
       op.box.classList.toggle('mood', !!look && !!look.mood && look.mood !== 'mood-night');   // the room's mood tints it like the cut-outs
       op.wrap.append(op.sh, op.box);
-      if (op.hit) op.wrap.append(op.hit);
-      room.append(op.wrap);
+      // the click area stays last in the room, above the slots' own, even when the figure goes behind the hologram
+      room.append(op.wrap, op.hit);
+      op.behind = null;
+      if (op.st && !op.walking) { const S = stops(); if (S[op.at]) opDepth(S[op.at][1]); }
       opPose();
     }
     async function opPose() {
-      const o = op, sp = T.op, key = `${sp.anim}:${sp.rot}`;
+      const o = op, sp = T.op, key = `${opt.tier}:${sp.anim}:${sp.rot}`;
       opPlace();
       if (o.key === key || o.busy) return;
       o.busy = true;
@@ -693,36 +694,55 @@ window.RoomView = (() => {
           if (disposed) return;
           o.preset = await (typeof opt.op === 'function' ? opt.op() : opt.op);
           if (disposed) return;
-          // live: the poses blend into each other, so its actions (opAct) don't snap
+          // live: the poses blend into each other, so its walks and changes of activity don't snap
           const st = await OpStage.mount(o.box, { ops: [{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }], light: 'room', yaw: 0, headroom: 0.3, fps: 30, exposure: 0.92, still: lowGfx(), live: true });
           if (disposed) { st.dispose(); return; }
           o.st = st;
           setTimeout(opWatch, 1500);
         } else await o.st.set([{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }]);
         if (disposed) return;
+        walkStop(); o.at = 0; o.act = sp.anim;
         o.st.play(0, sp.anim);
-        walkStop(); o.at = 0;
-        opIdle(); walkLater(true);
+        opDepth(sp.at[1]);
+        opLive(true);
         o.key = key; o.fr = o.st.where(0); o.h = o.st.ops[0].height();
         o.dpr = 0; fit(); opPlace();
       } catch (e) { console.error(e); }
       finally { o.busy = false; }
-      if (!disposed && T.op && `${T.op.anim}:${T.op.rot}` !== o.key) opPose();   // the tier changed while it loaded
+      if (!disposed && T.op && `${opt.tier}:${T.op.anim}:${T.op.rot}` !== o.key) opPose();   // the tier changed while it loaded
     }
-    // its actions (Gid, 4 Dec 2026: "do some actions"): every 14 to 24 s, and when the pointer comes onto it, it
-    // strikes its win pose for a few seconds and goes back to what it was doing. Not on Low graphics or reduced motion.
-    function opAct(gap = 0) {
-      const o = op; if (!o || !o.st || o.busy || o.walking || lowGfx() || !motion()) return;
-      const t = performance.now();
-      if (o.actUntil && t < o.actUntil + gap) return;
-      o.actUntil = t + 2800;
-      o.st.play(0, 'celebrate');
-      clearTimeout(o.actT); o.actT = setTimeout(() => { if (!disposed && op === o && o.st && T.op && !o.walking) o.st.play(0, stops()[o.at][4] || 'idle'); }, 2800);
-    }
-    function opIdle() {
+    // -------- its life in the room (Gid, 4 Dec 2026: "ordinary walking or looking at the computer and stuff",
+    // "smaller rooms, less walking and more idle activity"). Every 10 to 18 s it either changes what it's doing at
+    // its stop (the stop's acts: typing, looking round, the phone, thinking) or, less often, walks to another stop.
+    // Clicking it makes it turn to you for a few seconds. None of it on Low graphics or reduced motion.
+    const live = () => motion() && !lowGfx() && !(op && op.frozen);
+    function opLive(first) {
       const o = op; if (!o) return;
-      clearTimeout(o.idleT);
-      o.idleT = setTimeout(() => { if (disposed || op !== o) return; if (!document.hidden) opAct(); opIdle(); }, 14000 + Math.random() * 10000);
+      clearTimeout(o.lifeT);
+      if (!live()) return;
+      o.lifeT = setTimeout(() => {
+        if (disposed || op !== o) return;
+        if (!document.hidden && o.st && !o.busy && !o.walking && !o.reacting) {
+          const S = stops(), walkP = S.length < 2 ? 0 : opt.tier <= 2 ? 0.18 : 0.3;
+          if (Math.random() < walkP) { walkNext(); return; }
+          const acts = S[o.at][4] || ['idle'], pick = acts.filter(x => x !== o.act);
+          if (pick.length) { o.act = pick[Math.floor(Math.random() * pick.length)]; o.st.play(0, o.act); }
+        }
+        opLive();
+      }, (first ? 6000 : 10000) + Math.random() * 8000);
+    }
+    function opReact() {
+      const o = op; if (!o || !o.st || o.walking || o.reacting || !live()) return;
+      const g = o.st.ops[0] && o.st.ops[0].group; if (!g) return;
+      const S = stops(), back = S[o.at][3] || 0;
+      o.reacting = true;
+      o.st.play(0, 'idle');
+      turnTo(g, 0, 450, () => {
+        o.reactT = setTimeout(() => {
+          if (disposed || op !== o) return;
+          turnTo(g, back, 500, () => { o.reacting = false; o.st.play(0, o.act || 'idle'); });
+        }, 2600);
+      });
     }
     // -------- walking (Gid, 4 Dec 2026: "maybe it can walk around?"). Each tier lists stops on open floor (T.walk:
     // [x, y, ppm, rot, anim]); now and then it turns, walks to one at about 1 m/s and settles there, and half the time
@@ -730,19 +750,11 @@ window.RoomView = (() => {
     // under its feet, and it faces the way it walks: F is the picture's focal length in pixels, which turns a change
     // in ppm into metres toward or away from the camera. The whole figure (stage, shadow, click area) moves as one
     // layer (.rv-opw), scaled about its own spot, so the canvas is never resized while it walks.
-    const F = 1100, SPEED = 0.95;
-    const stops = () => { const o = T.op; return [[o.at[0], o.at[1], o.ppm, o.rot, o.anim], ...(T.walk || [])]; };
-    function walkStop() { if (!op) return; clearTimeout(op.walkT); cancelAnimationFrame(op.walkRaf); op.walking = false; if (op.wrap) op.wrap.style.transform = ''; }
-    function walkLater(first) {
-      const o = op; if (!o) return;
-      clearTimeout(o.walkT);
-      if (!T.walk || !T.walk.length || !motion() || lowGfx()) return;
-      const wait = o.at === 0 ? (first ? 8000 : 16000) + Math.random() * 12000 : 6000 + Math.random() * 5000;
-      o.walkT = setTimeout(walkNext, wait);
-    }
+    const F = 1100, SPEED = 0.9;
+    const stops = () => { const o = T.op; return [[o.at[0], o.at[1], o.ppm, o.rot, o.acts || [o.anim]], ...(T.walk || [])]; };
+    function walkStop() { if (!op) return; clearTimeout(op.lifeT); clearTimeout(op.reactT); cancelAnimationFrame(op.walkRaf); op.walking = op.reacting = false; if (op.wrap) op.wrap.style.transform = op.hit.style.transform = ''; }
     function walkNext() {
       const o = op; if (!o || !o.st || disposed) return;
-      if (document.hidden || o.busy || (o.actUntil && performance.now() < o.actUntil)) { walkLater(); return; }
       const S = stops(), from = o.at;
       let to = 0;
       if (from === 0 || Math.random() < 0.5) { do to = 1 + Math.floor(Math.random() * (S.length - 1)); while (to === from && S.length > 2); }
@@ -758,19 +770,21 @@ window.RoomView = (() => {
       const o = op, g = o.st.ops[0] && o.st.ops[0].group; if (!g) return;
       const [x0, y0, k0] = a, [x1, y1, k1] = b, km = (k0 + k1) / 2;
       const dx = (x1 - x0) / km, dz = F / k1 - F / k0, dist = Math.hypot(dx, dz);
-      const ms = dist / SPEED * 1000, face = Math.atan2(dx, -dz);
+      const ms = dist / SPEED * 1000 + 500, face = Math.atan2(dx, -dz);
       o.walking = true;
       o.st.play(0, 'walk');
       turnTo(g, face, 350, () => {
         const t0 = performance.now();
         const step = n => {
           if (disposed || op !== o) return;
-          const u = Math.min(1, (n - t0) / ms);
-          walkPlace(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, k0 + (k1 - k0) * u);
+          // eased at both ends, so it sets off and stops instead of sliding at full speed
+          const u = Math.min(1, (n - t0) / ms), e = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
+          const k = 0.5 * u + 0.5 * e;
+          walkPlace(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, k0 + (k1 - k0) * k);
           if (u < 1) { o.walkRaf = requestAnimationFrame(step); return; }
-          o.at = to;
-          o.st.play(0, b[4] || 'idle');
-          turnTo(g, b[3] || 0, 450, () => { o.walking = false; walkLater(); });
+          o.at = to; o.act = (b[4] || ['idle'])[0];
+          o.st.play(0, o.act);
+          turnTo(g, b[3] || 0, 500, () => { o.walking = false; opLive(); });
         };
         o.walkRaf = requestAnimationFrame(step);
       });
@@ -779,8 +793,17 @@ window.RoomView = (() => {
     function walkPlace(x, y, k) {
       const sp = T.op; if (!op || !sp) return;
       const [hx, hy] = sp.at;
-      op.wrap.style.transformOrigin = `${hx}px ${hy}px`;
-      op.wrap.style.transform = `translate(${(x - hx).toFixed(1)}px,${(y - hy).toFixed(1)}px) scale(${(k / sp.ppm).toFixed(4)})`;
+      const tf = `translate(${(x - hx).toFixed(1)}px,${(y - hy).toFixed(1)}px) scale(${(k / sp.ppm).toFixed(4)})`;
+      for (const e of [op.wrap, op.hit]) { e.style.transformOrigin = `${hx}px ${hy}px`; e.style.transform = tf; }
+      opDepth(y);
+    }
+    // behind the hologram when its feet are further back than the pad's front, in front of it otherwise
+    function opDepth(y) {
+      const h = T.holo && room.querySelector('.rv-holo'); if (!op || !h) return;
+      const behind = y < T.holo.y;
+      if (behind === op.behind) return;
+      op.behind = behind;
+      if (behind) h.before(op.wrap); else h.after(op.wrap);
     }
     // size and place the stage so the feet land on the spot and the body stands op.h metres tall there
     function opPlace() {
@@ -788,7 +811,7 @@ window.RoomView = (() => {
       const [x, y] = sp.at, k = sp.ppm, f = op.fr;
       op.sh.style.cssText = `left:${x - 0.45 * k}px;top:${y - 0.075 * k}px;width:${0.9 * k}px;height:${0.17 * k}px`;
       // the whole body and its arms, so a click on a shoulder or a hand on a hip opens the Operator page too
-      if (op.hit) op.hit.style.cssText = `left:${x - 0.32 * k}px;top:${y - 1.04 * op.h * k}px;width:${0.64 * k}px;height:${1.04 * op.h * k}px`;
+      if (op.hit) Object.assign(op.hit.style, { left: `${x - 0.32 * k}px`, top: `${y - 1.04 * op.h * k}px`, width: `${0.64 * k}px`, height: `${1.04 * op.h * k}px` });
       if (!f) return;
       const H = op.h * k / (f.feet[1] - f.head[1]), W = H * OPA;
       op.box.style.cssText = `left:${(x - f.feet[0] * W).toFixed(1)}px;top:${(y - f.feet[1] * H).toFixed(1)}px;width:${W.toFixed(1)}px;height:${H.toFixed(1)}px`;
@@ -848,13 +871,14 @@ window.RoomView = (() => {
     const api = {
       el: box,
       // walk to stop i of T.walk (0 is its own spot) now, for tests and clips: document.querySelector('.rv')._rv.walk(1)
-      walk(i) { if (!op || !op.st || op.walking) return false; const S = stops(); if (!S[i] || i === op.at) return false; clearTimeout(op.walkT); walkTo(S[op.at], S[i], i); return true; },
+      opState: () => op && { at: op.at, act: op.act, walking: !!op.walking, reacting: !!op.reacting, rot: op.st && op.st.ops[0] ? +op.st.ops[0].group.rotation.y.toFixed(2) : null, live: live() },
+      walk(i) { if (!op || !op.st || op.walking) return false; const S = stops(); if (!S[i] || i === op.at) return false; clearTimeout(op.lifeT); walkTo(S[op.at], S[i], i); return true; },
       set(n) { const re = n.tier !== undefined && n.tier !== opt.tier; opt = { ...opt, ...n }; if (re) sel = null; build(); },
       preview(slot, item) { previewing = slot ? { slot, item } : null; build(); },
       select(id) { select(id); },
       fit,
       get tier() { return opt.tier; },
-      dispose() { disposed = true; if (op) { cancelAnimationFrame(op.raf); clearTimeout(op.actT); clearTimeout(op.idleT); walkStop(); if (op.st) op.st.dispose(); } op = null; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis); box.remove(); },
+      dispose() { disposed = true; if (op) { cancelAnimationFrame(op.raf); walkStop(); if (op.st) op.st.dispose(); } op = null; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis); box.remove(); },
     };
     box._rv = api;
     return api;

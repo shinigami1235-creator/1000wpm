@@ -37,10 +37,11 @@
     1: { name: 'Bunk room', level: 1, w: 1377, h: 768, size: [3, 3], focus: 0.62, dim: 0.72,
       // where the owner's operator stands (Gid, 4 Dec 2026): feet at [x, y] on the picture's floor, ppm there,
       // rot (radians, 0 faces the camera, + turns it to the right of the picture) and the animation
-      op: { at: [545, 722], ppm: 242, rot: 0.35, anim: 'idle' },
-      // where it walks to now and then (Gid, 4 Dec 2026): [x, y, ppm, rot on arrival, animation], each on open floor
-      // in front of the furniture near it, since the operator is drawn over the picture
-      walk: [[720, 700, 234, 2.4], [330, 740, 249, -2.6]],
+      // acts: what it does at its spot, switching every 10 to 18 s (Gid, 4 Dec 2026: "more idle activity")
+      op: { at: [545, 722], ppm: 242, rot: 0.35, anim: 'idle', acts: ['idle', 'look', 'phone', 'think'] },
+      // where it walks to now and then: [x, y, ppm, rot on arrival, acts there], each on open floor in front of the
+      // furniture near it, since the operator is drawn over the picture. Small rooms get one stop and walk less.
+      walk: [[720, 700, 234, 2.4, ['type', 'look']]],
       glass: [304, 119, 195.5, 234.5],
       posters: [[[663, 185], [760, 175], [760, 349], [663, 350]]],
       screens: [{ q: [[941, 326], [1106, 324], [1106, 432], [941, 432]], glow: [1015, 400, 300, 220] }],
@@ -58,8 +59,8 @@
       mat: { q: [[906, 442], [1108, 447], [1112, 473], [901, 469]], kb: [0.02, 0.06, 0.74, 0.94], mouse: [0.86, 0.55] },
     },
     2: { name: 'Field room', level: 10, w: 1376, h: 768, size: [3.5, 4], focus: 0.5, dim: 0.8,
-      op: { at: [585, 700], ppm: 170, rot: 0.5, anim: 'type' },
-      walk: [[330, 720, 174, -2.5], [640, 600, 151, 3]],
+      op: { at: [585, 700], ppm: 170, rot: 0.5, anim: 'type', acts: ['type', 'type', 'look', 'phone'] },
+      walk: [[640, 600, 151, 3, ['type', 'think']]],
       glass: [203, 101, 108.5, 342.5],
       posters: [[[50, 131], [151, 162], [151, 402], [50, 402]], [[1118, 217], [1164, 194], [1165, 406], [1119, 399]]],
       screens: [{ q: [[690, 351], [821, 351], [821, 428], [690, 428]], glow: [755, 410, 260, 200] }],
@@ -75,8 +76,8 @@
     },
     3: { name: 'Ops den', level: 25, w: 1376, h: 768, size: [5, 4.5], focus: 0.45, dim: 0.85,
       // at the desk, typing with its back half to us: by the bed it covered the wall screen and the trophy case
-      op: { at: [540, 744], ppm: 212, rot: 3.45, anim: 'type' },
-      walk: [[870, 700, 197, 2.6], [1100, 715, 202, -0.5]],
+      op: { at: [540, 744], ppm: 212, rot: 3.45, anim: 'type', acts: ['type', 'type', 'think'] },
+      walk: [[870, 700, 197, 2.6, ['look', 'phone']], [1100, 715, 202, -0.5, ['phone', 'idle', 'think']]],
       glass: [506, 132, 222.5, 309.5],
       posters: [[[54, 121], [234, 148], [236, 402], [54, 404]], [[1192, 240], [1299, 231], [1300, 388], [1192, 389]]],
       // the plant hanging in front of the left frame, cut out of the picture (tools/room-front.py) and
@@ -101,8 +102,8 @@
       mat: { q: [[428, 474], [612, 466], [624, 485], [434, 501]], kb: [0.08, 0.1, 0.72, 0.85], mouse: [0.86, 0.45] },
     },
     4: { name: 'The loft', level: 45, w: 1380, h: 752, size: [7, 6], focus: 0.5, dim: 0.78,
-      op: { at: [600, 586], ppm: 138, rot: 0.5, anim: 'type' },
-      walk: [[720, 700, 165, 2.2], [560, 730, 172, -2.4]],
+      op: { at: [600, 586], ppm: 138, rot: 0.5, anim: 'type', acts: ['type', 'type', 'think'] },
+      walk: [[720, 700, 165, 2.2, ['look', 'idle']], [560, 730, 172, -2.4, ['look', 'phone']]],
       glass: [171, 0, 428.5, 527.5],
       posters: [[[389, 109], [469, 125], [469, 258], [389, 249]], [[393, 298], [466, 304], [466, 419], [393, 421]]],
       screens: [{ q: [[832, 402], [901, 402], [901, 450], [832, 450]], glow: [870, 430, 220, 140] }, { q: [[906, 402], [958, 402], [958, 450], [906, 450]] }],
@@ -121,9 +122,9 @@
       rug: [[625, 650], [990, 644], [1040, 728], [585, 734]],
     },
     5: { name: 'Command deck', level: 75, w: 1376, h: 768, size: [10, 8], focus: 0.55, dim: 0.85,
-      op: { at: [882, 574], ppm: 150, rot: -0.3, anim: 'idle' },
-      // the second stop is on the holo pad, where it strikes its win pose
-      walk: [[730, 612, 165, 0.2, 'celebrate'], [1150, 640, 176, 1.9], [900, 700, 199, -0.2]],
+      op: { at: [882, 574], ppm: 150, rot: -0.3, anim: 'idle', acts: ['idle', 'look', 'phone', 'think'] },
+      // to the desk it walks behind the hologram's pad (Gid, 4 Dec 2026: it stood on the pad and blocked the hologram)
+      walk: [[500, 605, 162, 2.8, ['type', 'think']], [1150, 640, 176, 1.9, ['look', 'idle']]],
       glass: [94, 29, 733.5, 472.5],
       // the right wall and the shelf wall both turn away to the left (vanishing point about (-697, 386)
       // for the right wall, (-128, 386) for the shelf unit's face): the poster frames' inner edges, the

@@ -162,7 +162,7 @@
     state = { visit, tab: 'view', slot: 'view', mode: 'custom', pending: null, phone, touched: false, bar: false, menu: false };
     // the owner's operator stands in the room: yours (click it for the Operator page), or the visited player's
     view = RV.create(stage, { ...d, interactive: !visit, fit: phone.matches ? 'height' : 'cover', onSlot: openSlot,
-      op: () => ownerOp(visit), onOp: visit ? null : () => { location.hash = '#/lab'; } });
+      op: () => ownerOp(visit) });
     if (phone.matches) requestAnimationFrame(() => { stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) * RT.TIERS[d.tier].focus; });
     const onPhone = () => { if (!view) return; view.set({ fit: phone.matches ? 'height' : 'cover' }); };
     phone.addEventListener('change', onPhone); offs.push(() => phone.removeEventListener('change', onPhone));

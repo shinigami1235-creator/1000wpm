@@ -33,7 +33,7 @@ window.Operator = (() => {
     split: 'Twin: your shots leave from both halves and cross on the target.',
     arc: 'Storm: your shots fly as forked lightning.',
   };
-  const ANIMS = [['idle', 'Idle'], ['walk', 'Walk'], ['type', 'Typing'], ['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips'], ['defeat', 'Down']];
+  const ANIMS = [['idle', 'Idle'], ['walk', 'Walk'], ['type', 'Typing'], ['look', 'Look around'], ['think', 'Think'], ['phone', 'Phone'], ['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips'], ['defeat', 'Down']];
   // the win poses a player can pick (Gid, 4 Dec 2026, from the Mixamo set: Victory, Cheering, Victory Idle). Victory is
   // free; the others are sold in the shop (REWARDS.shop.gear, pose). Shown on result screens, the podium and profiles.
   const CELEBRATIONS = [['victory', 'Victory'], ['cheer', 'Cheer'], ['proud', 'Hands on hips']];
@@ -205,14 +205,43 @@ window.Operator = (() => {
       p.legL = { flex: 2, abd: 4 }; p.legR = { flex: -2, abd: 4 }; p.kneeL = p.kneeR = 4;
       return p;
     },
+    // Gid, 4 Dec 2026: the walk read stiff. Now the hips bob twice a cycle and sway over the standing leg, the chest
+    // turns against the hips, the arms swing wider with the elbows easing, and the head steadies against the bob
     walk(t) {
-      const p = BLANK(), ph = t * Math.PI * 2 / 1.05, s = Math.sin(ph), c = Math.cos(ph);
-      p.lean = 4; p.twist = 5 * s; p.nod = 2; p.turn = -2 * s;
-      p.legL = { flex: 21 * s, abd: 3 }; p.legR = { flex: -21 * s, abd: 3 };
+      const p = BLANK(), ph = t * Math.PI * 2 / 1.2, s = Math.sin(ph), c = Math.cos(ph);
+      p.lean = 5; p.twist = -6 * s; p.side = 3 * c; p.nod = 3 - 1.5 * Math.cos(2 * ph); p.turn = 3 * s;
+      p.lift = 0.012 * (1 - Math.cos(2 * ph)) / 2;
+      p.legL = { flex: 19 * s, abd: 3 }; p.legR = { flex: -19 * s, abd: 3 };
       // the knee bends through the swing on a smooth curve, with no corner where it starts
-      p.kneeL = 6 + 50 * Math.pow((1 + c) / 2, 2); p.kneeR = 6 + 50 * Math.pow((1 - c) / 2, 2);
-      p.armL = { flex: -18 * s, abd: 8, twist: 0 }; p.armR = { flex: 18 * s, abd: 8, twist: 0 };
-      p.elbowL = 16 + 14 * Math.pow((1 - s) / 2, 2); p.elbowR = 16 + 14 * Math.pow((1 + s) / 2, 2); p.wristL = p.wristR = 5;
+      p.kneeL = 6 + 46 * Math.pow((1 + c) / 2, 2); p.kneeR = 6 + 46 * Math.pow((1 - c) / 2, 2);
+      p.armL = { flex: -24 * s, abd: 7, twist: 0 }; p.armR = { flex: 24 * s, abd: 7, twist: 0 };
+      p.elbowL = 14 + 22 * Math.pow((1 - s) / 2, 2); p.elbowR = 14 + 22 * Math.pow((1 + s) / 2, 2); p.wristL = p.wristR = 6;
+      return p;
+    },
+    // idle things to do in My Room (Gid, 4 Dec 2026: "ordinary walking or looking at the computer and stuff")
+    // look: the weight on one leg, the head and chest turning slowly round the room
+    look(t) {
+      const p = A.idle(t), sw = Math.sin(t * 0.45), sw2 = Math.sin(t * 0.45 + 0.9);
+      p.turn = 32 * sw; p.twist = 9 * sw2; p.nod = -3 + 4 * Math.sin(t * 0.3); p.side = 3;
+      p.legL = { flex: 2, abd: 6 }; p.legR = { flex: -4, abd: 4 }; p.kneeL = 10; p.kneeR = 2;
+      return p;
+    },
+    // think: the right hand at the chin, the left arm across the waist holding the elbow, a slow look aside
+    think(t) {
+      const p = BLANK(), br = Math.sin(t * 1.4);
+      p.lean = 2 + br * 0.5; p.side = 3; p.nod = 8 + Math.sin(t * 0.6) * 3; p.turn = -10 + Math.sin(t * 0.35) * 8; p.twist = -4;
+      p.armR = { flex: 30, abd: -18, twist: 70 }; p.elbowR = 145; p.wristR = -15;
+      p.armL = { flex: 18, abd: -14, twist: 60 }; p.elbowL = 100;
+      p.legL = { flex: 2, abd: 7 }; p.legR = { flex: -3, abd: 5 }; p.kneeL = 6; p.kneeR = 2;
+      return p;
+    },
+    // phone: both hands up in front of the chest, palms up, head down reading, a thumb tapping now and then
+    phone(t) {
+      const p = BLANK(), tap = Math.max(0, Math.sin(t * 5)) * (Math.sin(t * 0.7) > 0.3 ? 1 : 0);
+      p.lean = 4; p.nod = 24 + Math.sin(t * 0.5) * 2; p.turn = 4;
+      p.armR = { flex: 30, abd: 2, twist: 25 }; p.elbowR = 105 + tap * 4; p.wristR = -15 - tap * 6; p.proR = -50;
+      p.armL = { flex: 26, abd: -2, twist: 30 }; p.elbowL = 98; p.wristL = -10; p.proL = -40;
+      p.legL = { flex: 2, abd: 6 }; p.legR = { flex: -2, abd: 6 }; p.kneeL = p.kneeR = 4;
       return p;
     },
     type(t) { return typePose(t, strokes(t)); },
