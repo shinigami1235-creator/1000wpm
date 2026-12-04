@@ -576,7 +576,7 @@
           else if (d.crit) A.play('crit');
           else { A.play('hit', d.tier || 0); if (d.tier >= 1) c('shot' + Math.min(4, d.tier)); }
           break;
-        case 'cast': if (!d.cine) c(d.sound || d.spell); if (d.tier) c('tierCast', Combat.Specials.tierIndex(d.tier)); if (d.rarity >= 3) A.duck(0.5, d.rarity >= 4 ? 3.2 : 2.4); break;
+        case 'cast': if (!d.cine) c(d.sound || d.spell); if (d.tier) c('tierCast', Combat.Specials.tierIndex(d.tier)); if (d.rarity >= 3 && !d.cine) A.duck(0.75, 1.2); break;   // Gid, 5 Dec 2026: the music halved for 3 s after every big special read as the sound dropping out
         case 'fizzle': c('fizzle'); break;
         case 'tier': c('tierUp', d.tier); break;
         case 'comboDrop': if (d.from >= 10) c('break'); break;

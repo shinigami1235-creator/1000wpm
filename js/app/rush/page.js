@@ -433,7 +433,7 @@ window.RushPage = (() => {
       WPM.track('spell_cast', { spell: sp.id, mode: 'rush' });
       if (!r.cineDone) cSfx(r.sound || sp.id);
       if (r.tier && !r.cineDone) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
-      if (sp.rarity >= 3) { A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4); document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' })); }
+      if (sp.rarity >= 3) { if (!r.cineDone) A.duck(0.75, 1.2); document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' })); }
       if (!r.cineDone) scene.cast(sp.id, { hits: r.hits, effect: r.effect });
       if (r.effect && r.effect.debuff === 'stun') scene.react('stun', r.effect.ms);
       if (r.effect && r.effect.debuff === 'freeze') scene.react('freeze', r.effect.ms);

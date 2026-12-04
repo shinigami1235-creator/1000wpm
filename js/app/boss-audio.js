@@ -174,13 +174,21 @@ window.BossAudio = (() => {
     cur = prev = thr = fo = null; cutBack = 0; clearTimeout(cutTimer); cutTimer = 0; cutName = '';
     if (fallback) { fallback.pause(); fallback = null; }
   }
+  // The music holds at `level` for `s` seconds and comes back over the last 0.4 s. A duck that lands while another is on
+  // keeps the deeper level and the later end (Gid, 5 Dec 2026: "audio drops especially after combos". A cast's duck used to
+  // cut a cutscene's short, and each duck climbed back slowly over its whole length, so the music sat low for seconds)
+  let dkK = 1, dkUntil = 0;
   function duck(level, s) {
     if (!ac || !musicBus) return;
     const t = ac.currentTime;
-    musicBus.gain.cancelScheduledValues(t);
-    musicBus.gain.setValueAtTime(musicBus.gain.value, t);
-    musicBus.gain.linearRampToValueAtTime(MUSIC_VOL * level, t + 0.08);
-    musicBus.gain.linearRampToValueAtTime(MUSIC_VOL, t + s);
+    if (dkUntil > t) { level = Math.min(level, dkK); s = Math.max(s, dkUntil - t); }
+    dkK = level; dkUntil = t + s;
+    const g = musicBus.gain, back = Math.max(t + 0.1, dkUntil - 0.4);
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(MUSIC_VOL * level, t + 0.08);
+    g.setValueAtTime(MUSIC_VOL * level, back);
+    g.linearRampToValueAtTime(MUSIC_VOL, Math.max(back + 0.05, dkUntil));
   }
   // The Typing of the Dead cuts its music for 0.5 to 1.8 s before a threat and brings it back
   // 16 to 22 dB louder on the hit, and brightens the top end while a word is up. Here the music

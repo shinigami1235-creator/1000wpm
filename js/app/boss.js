@@ -1014,7 +1014,7 @@ Router.register('boss', (() => {
     const e = r.effect, t = now();
     if (!r.cineDone) cSfx(r.sound || sp.id);
     if (r.tier && !r.cineDone) cSfx('tierCast', Combat.Specials.tierIndex(r.tier));
-    if (sp.rarity >= 3) A.duck(0.5, sp.rarity >= 4 ? 3.2 : 2.4);
+    if (sp.rarity >= 3 && !r.cineDone) A.duck(0.75, 1.2);   // Gid, 5 Dec 2026: the music halved for 3 s after every big special read as the sound dropping out
     if (scene && !r.cineDone) scene.cast(sp.id, { hits: r.hits, effect: e });
     pop(sp.word, 'spell');
     if (sp.rarity >= 3) document.dispatchEvent(new CustomEvent('buddy', { detail: 'fast' }));
@@ -1051,7 +1051,7 @@ Router.register('boss', (() => {
     });
   }
   function selPause(on) {
-    if (on) { selAt = now(); selLast = selAt; selQ = []; if (A.duck) A.duck(0.55, 1.2); return; }
+    if (on) { selAt = now(); selLast = selAt; selQ = []; if (A.duck) A.duck(0.8, 1.2); return; }
     if (!selAt) return;
     const t = now(), d = t - selAt;
     if (st) for (const e of R.eventsAt(st, t, 60000)) {

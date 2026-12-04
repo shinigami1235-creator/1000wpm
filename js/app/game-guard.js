@@ -178,7 +178,7 @@ window.GameGuard = (() => {
       await Lazy.need('operator');
       if (!host.isConnected) return null;
       const st = await OpStage.mount(host, {
-        ops: [{ preset: Operator.mine(), anim: won ? 'celebrate' : left ? 'idle' : 'defeat', rot: won || left ? -0.25 : -0.45, t: 0.5 }],
+        ops: [{ preset: Operator.mine(), anim: won ? 'celebrate' : left ? 'idle' : 'defeat', rot: won || left ? 0.25 : 0.45, t: 0.5 }],   // left of the stats, turned toward them (Gid, 5 Dec 2026)
         frame: won || left ? host.dataset.frame || 'full' : 'kneel', shadow: true, still: !!(g && g.level === 'low'), fps: 30, maxDpr: 1.25,
       });
       if (!host.isConnected) { st.dispose(); return null; }

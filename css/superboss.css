@@ -259,12 +259,19 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-stage .sb-card .sb-gain { margin: 0; }
 .sb-stage .sb-alert { max-width: 84cqh; }
 
-/* your operator (GameGuard.operator): right of the stats above the top supporters, or from the hips up in the top corner
+/* your operator (GameGuard.operator): left of the stats above the top supporters, or from the hips up in the top corner
    when the card sits right of Art's bot */
 .sb-card { position: relative; }
-.sb-card > .res-op, .sb-stage .sb-card > .res-op { grid-column: auto; --op-w: 20cqh; --op-h: 16cqh; --op-top: 1.6cqh; --op-right: 3cqh; }
+.sb-card > .res-op, .sb-stage .sb-card > .res-op { grid-column: auto; --op-w: 20cqh; --op-h: 16cqh; --op-top: 1.6cqh; --op-left: 3cqh; }
 .sb-stage .sb-result:not(.side) .sb-card > .res-op { --op-w: 28cqh; --op-h: 44cqh; --op-top: 2.4cqh; }
-@media (min-width: 900px) { .sb-card:has(> .res-op) > .sb-card-h { padding-right: 21cqh; } .sb-stage .sb-result:not(.side) .sb-card:has(> .res-op) > .sb-card-h { padding-right: 27cqh; } }
+@media (min-width: 900px) { .sb-card:has(> .res-op) > .sb-card-h { padding-left: 21cqh; } .sb-stage .sb-result:not(.side) .sb-card:has(> .res-op) > .sb-card-h { padding-left: 27cqh; } }
+/* the full card (no live bot beside it): mirrored, your operator in the left column and the stats on the right (Gid, 5 Dec 2026) */
+@media (min-width: 900px) {
+  .sb-stage .sb-result:not(.side) .sb-card:has(> .res-op) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); }
+  .sb-stage .sb-result:not(.side) .sb-card:has(> .res-op) > .sb-card-h { padding-left: 0; grid-column: 2; }
+  .sb-stage .sb-result:not(.side) .sb-card:has(> .res-op) > .sb-stats { grid-column: 2; }
+  .sb-stage .sb-result:not(.side) .sb-card:has(> .res-op) > .sb-top3 { grid-column: 1; }
+}
 
 /* the Compiler's code, laid over its screen */
 .sb-code { position: absolute; z-index: 2; display: grid; grid-template-rows: auto 1fr; gap: 1cqh; padding: 1.4cqh 2cqh; background: rgba(2,8,6,.55); pointer-events: none; overflow: hidden; }

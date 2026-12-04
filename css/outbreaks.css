@@ -136,10 +136,10 @@
 .ob-rank small { color: #f2c27a; }
 .ob-sum-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .ob-sum-share .gg-share { justify-content: flex-start; }
-/* your operator right of the card (GameGuard.operator): the card widens to keep the stats as wide as before */
+/* your operator left of the card (GameGuard.operator): the card widens to keep the stats as wide as before */
 .ob-sum { position: relative; }
-.ob-sum .res-op { --op-w: 180px; --op-h: 300px; --op-top: 22px; --op-right: 20px; }
-@media (min-width: 900px) { .ob-sum:has(> .res-op) { width: min(840px, 94%); padding-right: 224px; } }
+.ob-sum .res-op { --op-w: 180px; --op-h: 300px; --op-top: 22px; --op-left: 20px; }
+@media (min-width: 900px) { .ob-sum:has(> .res-op) { width: min(840px, 94%); padding-left: 224px; } }
 /* Boss Rush shows it in its own overlay; the Superboss in one over the arena */
 .rush-over.ob-over { display: grid; place-items: center; padding: 12px; }
 .ob-sumwrap { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 2cqh; background: rgba(1,4,4,.55); }
@@ -153,3 +153,11 @@
 .ob-say-in { animation: ob-say-in 160ms ease-out; }
 @keyframes ob-say-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ob-say-in { animation: none; } }
+/* a won Superboss outbreak (Gid, 5 Dec 2026): your bot stays live on the left of the arena (sb-scene.js resultShot), the
+   card on the right half, your operator from the hips up in its top-left corner */
+.ob-sumwrap.side { justify-items: end; padding-right: 2.5cqw; background: linear-gradient(90deg, rgba(1,4,4,0) 30%, rgba(1,4,4,.55) 62%, rgba(1,4,4,.55)); }
+.ob-sumwrap.side .ob-sum { margin: auto 0; width: min(50cqw, 760px); max-height: 94cqh; overflow: auto; animation: ob-side-in 500ms cubic-bezier(.2,.9,.3,1); }
+.ob-sumwrap.side .ob-sum .res-op { --op-w: 104px; --op-h: 100px; --op-top: 12px; --op-left: 14px; }
+@media (min-width: 900px) { .ob-sumwrap.side .ob-sum:has(> .res-op) { padding-left: 24px; } .ob-sumwrap.side .ob-sum:has(> .res-op) > .ob-sum-l, .ob-sumwrap.side .ob-sum:has(> .res-op) > h2, .ob-sumwrap.side .ob-sum:has(> .res-op) > .ob-sum-sub { margin-left: 112px; } .ob-sumwrap.side .ob-sum:has(> .res-op) > .ob-sum-stats { margin-top: 14px; } }
+@keyframes ob-side-in { from { transform: translateX(6cqw); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ob-sumwrap.side .ob-sum { animation: none; } }

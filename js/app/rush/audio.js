@@ -63,13 +63,19 @@ window.RushAudio = (() => {
     } catch (e) {}
   }
   function level() { return MUSIC_VOL * quietK; }
+  // held at k for secs, back over the last 0.4 s; an overlapping duck keeps the deeper level and the later end (as BossAudio)
+  let dkK = 1, dkUntil = 0;
   function duck(k, secs) {
     const o = out(); if (!o) return;
     const t = o.context.currentTime;
+    if (dkUntil > t) { k = Math.min(k, dkK); secs = Math.max(secs, dkUntil - t); }
+    dkK = k; dkUntil = t + secs;
+    const back = Math.max(t + 0.1, dkUntil - 0.4);
     o.gain.cancelScheduledValues(t);
     o.gain.setValueAtTime(o.gain.value, t);
     o.gain.linearRampToValueAtTime(level() * k, t + 0.08);
-    o.gain.linearRampToValueAtTime(level(), t + secs);
+    o.gain.setValueAtTime(level() * k, back);
+    o.gain.linearRampToValueAtTime(level(), Math.max(back + 0.05, dkUntil));
   }
   // the breather keeps the loop going under the stats at a lower level
   function quiet(q) {

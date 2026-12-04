@@ -495,6 +495,8 @@
       if (sumShown) return;
       sumShown = true;
       const w = UI.el(`<div class="ob-sumwrap">${summaryHtml(r)}</div>`);
+      // a win holds your bot on the left of the live arena with the card on the right, as the Superboss does (Gid, 5 Dec 2026)
+      if (r.won && arena.scene.resultShot && arena.scene.resultShot()) { w.classList.add('side'); const h = w.querySelector('[data-res-op]'); if (h) h.dataset.frame = 'waist'; }
       arena.root.append(w);
       GameGuard.wire(w, shareText(r));
       GameGuard.operator(w);

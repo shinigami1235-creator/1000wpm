@@ -225,10 +225,10 @@
 .du-end-card h2 { font: 700 clamp(26px, 3vw, 38px)/1.1 var(--f-head); }
 .du-end-card h2:focus { outline: none; }
 .du-end-card .du-tw { overflow-x: auto; }
-/* your operator right of the result (GameGuard.operator): the card widens so the tables keep their width */
+/* your operator left of the result (GameGuard.operator): the card widens so the tables keep their width */
 .du-end-card { position: relative; }
-.du-end-card .res-op { --op-w: 200px; --op-h: 340px; --op-top: 20px; --op-right: 20px; }
-@media (min-width: 900px) { .du-end-card:has(> .res-op) { width: min(1080px, 100%); padding-right: 236px; } }
+.du-end-card .res-op { --op-w: 200px; --op-h: 340px; --op-top: 20px; --op-left: 20px; }
+@media (min-width: 900px) { .du-end-card:has(> .res-op) { width: min(1080px, 100%); padding-left: 236px; } }
 .du-end-rt { display: flex; align-items: baseline; gap: 12px; }
 .du-end-rt b { font: 600 34px/1 var(--f-mono); }
 .du-end-rt em { font: 600 var(--t-l)/1 var(--f-mono); font-style: normal; }
