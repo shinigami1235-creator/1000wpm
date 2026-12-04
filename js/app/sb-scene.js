@@ -455,10 +455,11 @@ window.SuperScene = (() => {
         if (k === 'flash' || k === 'flinch') hitGlow = Math.max(hitGlow, 0.35); if (k === 'stagger' || k === 'break') { hitGlow = Math.max(hitGlow, 0.6); recoil = 1; }
         // in a cutscene there are no fight hits, so the hit is sent to the boss itself: its heads, segments or body take it
         // as they take a real one (Gid, 4 Dec: "boss doesnt seem to react to hits?")
-        if (cine && model && (k === 'flinch' || k === 'stagger' || k === 'break')) {
-          const big = k !== 'flinch';
-          knock(k === 'break' ? 2.2 : k === 'stagger' ? 1.4 : 0.5);
-          try { model.event('hit', { amount: big ? 170 : 70, crit: big, src: 'cine' }, clock.t); } catch (e) {}
+        // (Gid, 4 Dec, again: "more recoil, i dont even see the boss flinch. apply for all impact for all abilities"):
+        // every ability's impact throws the whole body back hard, and in a cutscene the heads or segments take it too
+        if (k === 'flinch' || k === 'stagger' || k === 'break') {
+          knock(k === 'break' ? 11 : k === 'stagger' ? 8 : 4.5);
+          if (cine && model) for (let i = 0, n = k === 'break' ? 3 : k === 'stagger' ? 2 : 1; i < n; i++) try { model.event('hit', { amount: 200, crit: true, src: 'cine' }, clock.t); } catch (e) {}
         }
         spellReact(k, p, x);
       },

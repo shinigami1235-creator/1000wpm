@@ -14,24 +14,28 @@
       const { you, mate, H, bs } = D, core = D.core;
       const R = Math.max(S.F.dist * 0.85, H * 0.95);
       const mid = you.home.clone().addScaledVector(D.side, bs * 0.75), mateStart = you.home.clone().addScaledVector(D.side, bs * 1.5);
-      // the X (Gid, 4 Dec: "make the attacks form an x trail and that one explodes"): two diagonal strokes across the
-      // boss's front, yours top-left to bottom-right and the helper's top-right to bottom-left, crossing on its core.
-      // Each blade draws its stroke as it goes; the X hangs, then bursts from the crossing out along both arms.
+      // the X (Gid, 4 Dec: "make the attacks form an x trail and that one explodes", then "end at the back of the boss
+      // with the back shown and the x exploding"): two diagonal strokes that dive in from the two top corners in front,
+      // cross on the boss and come out low behind it, yours left to right and the helper's right to left. They land
+      // behind it facing the camera, the X hangs on its back, and blows from the crossing.
       const w = R * 0.55, h = Math.min(w * 0.8, H * 0.42);
-      const C = core.clone().addScaledVector(D.dir, R * 0.32); C.y = Math.max(C.y, D.B.y + bs * 1.2 + h);   // high enough that the bottom arms clear the floor
-      const end = (sd, sv, out) => out.copy(C).addScaledVector(D.side, sd * w).addScaledVector(D.up, sv * h);
-      // a hair apart toward and away from the camera, so the two bots pass each other at the crossing
-      const yS = end(-1, 1, new V()).addScaledVector(D.dir, bs * 0.5), yE = end(1, -1, new V()).addScaledVector(D.dir, bs * 0.5);
-      const mS = end(1, 1, new V()).addScaledVector(D.dir, -bs * 0.5), mE = end(-1, -1, new V()).addScaledVector(D.dir, -bs * 0.5);
-      const lineY = [end(-1, 1, new V()), end(1, -1, new V())], lineM = [end(1, 1, new V()), end(-1, -1, new V())];
+      const C = core.clone().addScaledVector(D.dir, -R * 0.35); C.y = Math.max(C.y, D.B.y + bs * 1.2 + h);
+      const end = (sd, sv, dd, out) => out.copy(C).addScaledVector(D.side, sd * w).addScaledVector(D.up, sv * h).addScaledVector(D.dir, dd);
+      const IN = R * 0.9, OUT = -R * 0.55;
+      // a hair apart up and down, so the two bots pass each other at the crossing
+      const lineY = [end(-1, 1, IN, new V()), end(1, -1, OUT, new V())], lineM = [end(1, 1, IN, new V()), end(-1, -1, OUT, new V())];
+      const yS = lineY[0].clone().addScaledVector(D.up, bs * 0.3), yE = lineY[1].clone().addScaledVector(D.up, bs * 0.3);
+      const mS = lineM[0].clone().addScaledVector(D.up, -bs * 0.3), mE = lineM[1].clone().addScaledVector(D.up, -bs * 0.3);
       const v1 = new V(), v2 = new V(), v3 = new V(), tipY = new V(), tipM = new V(), headY = new V(), headM = new V();
       const blade = (a, len, out) => out.copy(a.p).addScaledVector(v1.set(Math.sin(a.g ? a.g.rotation.y : 0), 0, Math.cos(a.g ? a.g.rotation.y : 0)), bs * 0.4).addScaledVector(D.up, len);
-      const T0 = 1.25, T1 = 1.65;   // the strokes
+      const T0 = 1.25, T1 = 1.7;   // the strokes
+      // the back: behind the two bots as they land, the boss's back filling the middle
+      const back = (u, o, d0) => { o.pos.copy(C).addScaledVector(D.dir, OUT - R * (d0 + 0.12 * u)).addScaledVector(D.up, -h * 0.35).addScaledVector(D.side, R * 0.08); o.look.copy(C).addScaledVector(D.up, h * 0.1); o.fov = 64; };
       D.shots([
         { at: 0, len: 1.0, cut: 1, pose: (u, t, o) => twoShot(D, mid, -bs * 3.4 + u * 0.5, bs * 0.5, o) },
-        { at: 1.0, len: 1.2, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, R * 1.35 - u * R * 0.1).addScaledVector(D.side, R * 0.18).addScaledVector(D.up, h * 0.15); o.look.copy(C); o.fov = 60; } },
-        { at: 2.2, len: 1.0, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, R * 1.15 - u * R * 0.12).addScaledVector(D.side, -R * 0.3).addScaledVector(D.up, h * 0.3); o.look.copy(C); o.fov = 56; } },
-        { at: 3.2, len: 1.8, cut: 1, push: 0.03, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, R * 1.3 + u * R * 0.15).addScaledVector(D.side, R * 0.12).addScaledVector(D.up, h * 0.2); o.look.copy(C); o.fov = 62; } },
+        { at: 1.0, len: 0.85, cut: 1, pose: (u, t, o) => { o.pos.copy(C).addScaledVector(D.dir, IN + R * 0.75 - u * R * 0.15).addScaledVector(D.side, R * 0.2).addScaledVector(D.up, h * 0.2); o.look.copy(C).addScaledVector(D.dir, IN * 0.5); o.fov = 62; } },
+        { at: 1.85, len: 1.35, cut: 1, pose: (u, t, o) => back(u, o, 0.75) },
+        { at: 3.2, len: 1.8, cut: 1, push: 0.04, pose: (u, t, o) => back(u, o, 0.9) },
         { at: 5.0, len: 2.4, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4 + R * 0.4 * (1 - S.smooth(u * 1.4))).addScaledVector(D.up, bs * 0.9); o.look.copy(v1); o.fov = 46; } },
       ]);
       let blown = false;
@@ -49,13 +53,13 @@
           const u = Math.pow(k(t, T0, T1), 0.85);
           D.fly(you, yS, yE, u, 0, yE, 0.9); D.fly(mate, mS, mE, u, 0, mE, 0.9);
         } else if (t < 5.0) {
-          // at the bottom corners, turned away from it while the X hangs
-          D.put(you, yE, v1.copy(yE).multiplyScalar(2).sub(C).setY(yE.y), 0);
-          D.put(mate, mE, v2.copy(mE).multiplyScalar(2).sub(C).setY(mE.y), 0);
+          // landed behind it, turned away from it (toward the camera) while the X hangs
+          D.put(you, yE, v1.copy(yE).addScaledVector(D.dir, -R), 0);
+          D.put(mate, mE, v2.copy(mE).addScaledVector(D.dir, -R), 0);
         } else {
           const u = smooth(k(t, 5.0, 6.2));
-          D.fly(you, yE, you.home, u, H * 0.3, u > 0.85 ? mate.p : you.home);
-          D.fly(mate, mE, mateStart, u, H * 0.3, u > 0.85 ? you.p : mateStart);
+          D.fly(you, yE, you.home, u, H * 0.75, u > 0.85 ? mate.p : you.home);   // back over the top of it
+          D.fly(mate, mE, mateStart, u, H * 0.75, u > 0.85 ? you.p : mateStart);
           if (u > 0 && u < 0.9) { D.trail(you, you.col, v1.subVectors(you.home, yE)); D.trail(mate, mate.col, v1.subVectors(mateStart, mE)); }
         }
         // the blades: up from each bot's front, out while they cut, flicked off in the quiet
@@ -384,7 +388,7 @@
       let landed = false, through = false;
       D.shots([
         { at: 0, len: 1.8, cut: 1, pose: (u, t, o) => { o.pos.copy(front).addScaledVector(D.dir, R * 0.6).addScaledVector(D.side, R * 0.55).addScaledVector(D.up, tall * 0.9); o.look.copy(front).setY(tall * 0.6).lerp(core, 0.25); o.fov = 50; } },
-        { at: 1.8, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(pull).addScaledVector(D.dir, bs * 3.2).addScaledVector(D.side, bs * 1.4).addScaledVector(D.up, bs * 0.9); o.look.lerpVectors(pull, core, 0.45); o.fov = 48 - u * 4; } },
+        { at: 1.8, len: 1.6, cut: 1, pose: (u, t, o) => { o.pos.copy(pull).addScaledVector(D.dir, bs * 3.4).addScaledVector(D.side, bs * 0.45).addScaledVector(D.up, bs * 1.1); o.look.lerpVectors(pull, core, 0.45); o.fov = 48 - u * 4; } },
         { at: 3.4, len: 0.7, cut: 1, pose: (u, t, o) => { D.at(R * 0.5, R * 1.25, H * 0.45, o.pos); o.look.lerpVectors(front, core, 0.6).setY(core.y); o.fov = 58; } },
         { at: 4.1, len: 1.3, cut: 1, pose: (u, t, o) => { D.at(R * 0.45, R * 1.05, H * 0.85, o.pos); o.look.copy(core); o.fov = 56; } },
         { at: 5.4, len: 2.0, cut: 1, pose: (u, t, o) => { v1.lerpVectors(you.p, mate.p, 0.5); o.pos.copy(v1).addScaledVector(D.dir, bs * 4).addScaledVector(D.up, bs * 0.8); o.look.copy(v1); o.fov = 44; } },
@@ -414,11 +418,13 @@
         } else { const u = D.go(k(t, 4.4, 5.6)); D.fly(you, exit, v1.copy(front).setY(you.home.y).addScaledVector(D.side, -bs * 0.6), u, H * 0.5, u > 0.85 ? mate.p : core); }
         if (t > 5.0) D.fly(mate, v2.copy(mate.p), v1.copy(front).setY(you.home.y).addScaledVector(D.side, bs * 0.8), D.go(k(t, 5.0, 5.8)), 0.3, you.p);
         // the band: tip to seat to tip, tight before the release, gone after
-        // the band runs from each tip round the back of your bot (the side away from the boss), never through it
+        // the band runs from each tip into a pouch that cups the back of your bot (the side away from the boss): an arc
+        // centred on the bot itself, so the bot sits in the middle of the curve (Gid, 4 Dec)
         if (up > 0.6 && t < 3.45) {
-          const w = 0.1 + 0.08 * draw, bk = v2.copy(pull).addScaledVector(D.dir, bs * 0.75);
-          const pL = new V().copy(bk).addScaledVector(D.side, -bs * 0.5).addScaledVector(D.dir, -bs * 0.15), pR = new V().copy(bk).addScaledVector(D.side, bs * 0.5).addScaledVector(D.dir, -bs * 0.15);
-          for (const [p0, p1] of [[tipA, pL], [pL, bk], [bk, pR], [pR, tipB]]) { kit.seg(p0, p1, w, mate.col, 0.95); kit.seg(p0, p1, w * 0.3, D.HI, 1); }
+          const w = 0.1 + 0.08 * draw, r = bs * 0.62, N = 9, pts = [tipA];
+          for (let i = 0; i < N; i++) { const a = -Math.PI * 0.55 + (Math.PI * 1.1 * i) / (N - 1); pts.push(new V().copy(you.p).addScaledVector(D.dir, Math.cos(a) * r).addScaledVector(D.side, Math.sin(a) * r)); }
+          pts.push(tipB);
+          for (let i = 1; i < pts.length; i++) { kit.seg(pts[i - 1], pts[i], w, mate.col, 0.95); kit.seg(pts[i - 1], pts[i], w * 0.3, D.HI, 1); }
         }
         if (t > 3.4 && t < 3.7) { const f = 1 - k(t, 3.4, 3.7); kit.seg(tipA, tipB, 0.12, mate.col, f); }
         if (up > 0.6) { kit.flare(tipA, mate.col, 0.7, 0.05, 1); kit.flare(tipB, mate.col, 0.7, 0.05, 1); }

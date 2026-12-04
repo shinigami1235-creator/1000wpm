@@ -2467,7 +2467,7 @@ window.BossScene = (() => {
       if (dead) return;
       const t = nowS();
       if (kind === 'flinch') {
-        recoilV -= Math.min(0.8, 0.12 + power * 0.008);
+        recoilV -= Math.min(1.8, 0.3 + power * 0.012);
         hitGlow = Math.max(hitGlow, calm ? 0.25 : 0.45);
         scatter(Math.min(6, 1 + Math.floor(power / 15)), 0.8);
       } else if (kind === 'stagger') {

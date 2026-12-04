@@ -1420,7 +1420,7 @@ window.RushScene = (() => {
     function react(kind, power = 0, extra) {
       if (!fig || dying >= 0) return;
       if (kind === 'flinch') {
-        recoilV -= Math.min(1.3, 0.3 + power * 0.012); flash = Math.max(flash, calm ? 0.25 : 0.4);
+        recoilV -= Math.min(2.4, 0.5 + power * 0.016); flash = Math.max(flash, calm ? 0.25 : 0.4);
         if (fig.P.T && fig.P.T.hit) fig.P.T.hit(clamp(power / 8, 0.1, 1));
         jolt = Math.min(0.85, jolt + Math.min(0.45, 0.12 + power * 0.008));
       } else if (kind === 'stagger') {
@@ -1432,10 +1432,10 @@ window.RushScene = (() => {
         if (bot && mine) { bot.brace(false); bot.block(); if (!fig.P.T) shieldFx(); if (fig.P.set && fig.P.set.cover) fig.P.set.cover(); }
         if (fig.P.T) fig.P.T.strike(false);
         if (mine) want('block');
-        recoilV -= 2.4; shake = Math.max(shake, 0.6); stopUntil = Math.max(stopUntil, pnow() + 110);
+        recoilV -= 3.2; shake = Math.max(shake, 0.6); stopUntil = Math.max(stopUntil, pnow() + 110);
         if (canFlash()) flash = calm ? 0.5 : 1;
       } else if (kind === 'flash') { recoilV -= 0.35; if (canFlash()) flash = calm ? 0.5 : 1; }
-      else if (kind === 'break') { recoilV -= 2.4; shake = Math.max(shake, 0.9); if (canFlash()) flash = 1; }
+      else if (kind === 'break') { recoilV -= 3.6; shake = Math.max(shake, 0.9); if (canFlash()) flash = 1; }
       else if (kind === 'stun') stunUntil = Math.max(stunUntil, nowS() + power / 1000);
       else if (kind === 'freeze') freezeUntil = nowS() + power / 1000;
       else if (kind === 'pull') recoilV += 0.4;
