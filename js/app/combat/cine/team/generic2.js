@@ -7,14 +7,23 @@
 
   // Pincer: 0 both draw blades; 1.0 they dash past the boss from opposite sides, crossing behind it; 1.6 they stop back
   // to back behind it; 2.4 a beat of quiet, blades flicked off; 3.2 both cuts open on it in an X; 5.0 they come round
-  // the point just off the back of the boss's body at that height: a ray from far behind it toward the front, first
-  // hit on the boss's own meshes within reach of its core (a neck or tail further back is passed over)
+  // the plane just off the back of the boss's body: rays from far behind it toward the front, at several heights and
+  // across its width, and the furthest-back hit on its own meshes near its core (a neck or tail further back is passed
+  // over), so the whole X stands clear of the body wherever the body bulges out
   function backOfBoss(ctx, D, R, at) {
     const THREE = ctx.THREE, g = ctx.boss && ctx.boss.group, fallback = at.clone().addScaledVector(D.dir, -R * 0.35);
     if (!g) return fallback;
-    const rc = new THREE.Raycaster(at.clone().addScaledVector(D.dir, -R * 3), D.dir.clone(), 0, R * 3);
-    const hit = rc.intersectObject(g, true).find(x => x.object.visible !== false && x.point.distanceTo(at) < R * 0.9);
-    return hit ? hit.point.clone().addScaledVector(D.dir, -D.bs * 0.6).setY(at.y) : fallback;
+    const rc = new THREE.Raycaster(), o = new THREE.Vector3();
+    let best = null;
+    for (const dy of [-0.3, -0.15, 0, 0.15, 0.3]) for (const ds of [-0.3, 0, 0.3]) {
+      o.copy(at).addScaledVector(D.up, dy * D.H).addScaledVector(D.side, ds * R);
+      if (o.y < D.B.y + 0.2) continue;
+      const from = o.clone().addScaledVector(D.dir, -R * 3);
+      rc.set(from, D.dir.clone()); rc.far = R * 3;
+      const hit = rc.intersectObject(g, true).find(x => x.object.visible !== false && x.point.distanceTo(o) < R * 0.9);
+      if (hit) { const d = hit.point.clone().sub(at).dot(D.dir); if (best == null || d < best) best = d; }
+    }
+    return best == null ? fallback : at.clone().addScaledVector(D.dir, best - D.bs * 0.8);
   }
   TeamUp.register('pincer', {
     name: 'Pincer', word: 'pincer', len: 7400, power: 0, hits: [{ at: 3200, power: 1 }], share: 0.05,
