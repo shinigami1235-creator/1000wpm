@@ -123,8 +123,9 @@
     },
     5: { name: 'Command deck', level: 75, w: 1376, h: 768, size: [10, 8], focus: 0.55, dim: 0.85,
       op: { at: [882, 574], ppm: 150, rot: -0.3, anim: 'idle', acts: ['idle', 'look', 'phone', 'think'] },
-      // to the desk it walks behind the hologram's pad (Gid, 4 Dec 2026: it stood on the pad and blocked the hologram)
-      walk: [[500, 605, 162, 2.8, ['type', 'think']], [1150, 640, 176, 1.9, ['look', 'idle']]],
+      // to the desk it walks behind the hologram's pad (Gid, 4 Dec 2026: it stood on the pad and blocked the hologram);
+      // the trophy stop stands well off the wall, since closer in its arms went through the cases
+      walk: [[500, 605, 162, 2.8, ['type', 'think']], [1040, 690, 196, 1.7, ['look', 'idle']]],
       glass: [94, 29, 733.5, 472.5],
       // the right wall and the shelf wall both turn away to the left (vanishing point about (-697, 386)
       // for the right wall, (-128, 386) for the shelf unit's face): the poster frames' inner edges, the

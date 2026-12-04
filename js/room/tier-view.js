@@ -672,7 +672,7 @@ window.RoomView = (() => {
         op.box.style.cssText = `width:${300 * OPA}px;height:300px;visibility:hidden`;
         // clicking it makes it turn and look at you (Gid, 4 Dec 2026: it shouldn't open the Operator page)
         op.hit = document.createElement('button'); op.hit.type = 'button'; op.hit.className = 'rv-ophit'; op.hit.title = 'Operator'; op.hit.setAttribute('aria-label', 'Your operator');
-        op.hit.addEventListener('click', () => opReact());
+        op.hit.addEventListener('click', e => { opReact(); if (e.detail) op.hit.blur(); });   // a mouse click leaves no focus ring
       }
       op.box.hidden = op.sh.hidden = false;
       op.box.classList.toggle('mood', !!look && !!look.mood && look.mood !== 'mood-night');   // the room's mood tints it like the cut-outs
@@ -794,7 +794,11 @@ window.RoomView = (() => {
       const sp = T.op; if (!op || !sp) return;
       const [hx, hy] = sp.at;
       const tf = `translate(${(x - hx).toFixed(1)}px,${(y - hy).toFixed(1)}px) scale(${(k / sp.ppm).toFixed(4)})`;
-      for (const e of [op.wrap, op.hit]) { e.style.transformOrigin = `${hx}px ${hy}px`; e.style.transform = tf; }
+      // both scale about the operator's own spot: the layer sits at the room's corner, the click area at its own
+      // left and top, so its origin is the spot less those (Gid, 4 Dec 2026: the click outline drifted off the body)
+      op.wrap.style.transformOrigin = `${hx}px ${hy}px`;
+      op.hit.style.transformOrigin = `${hx - parseFloat(op.hit.style.left || 0)}px ${hy - parseFloat(op.hit.style.top || 0)}px`;
+      op.wrap.style.transform = op.hit.style.transform = tf;
       opDepth(y);
     }
     // behind the hologram when its feet are further back than the pad's front, in front of it otherwise
