@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card prototype · Boss No. 001</title>
+<script type="importmap">
+{ "imports": {
+  "three": "../../lib/three/build/three.module.min.js",
+  "three/addons/": "../../lib/three/examples/jsm/"
+} }
+</script>
+<style>
+  @font-face { font-family: 'Chakra Petch'; font-weight: 400; src: url(../../fonts/chakra-petch-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Chakra Petch'; font-weight: 600; src: url(../../fonts/chakra-petch-latin-600-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Chakra Petch'; font-weight: 700; src: url(../../fonts/chakra-petch-latin-700-normal.woff2) format('woff2'); }
+  html, body { margin: 0; height: 100%; background: #060408; overflow: hidden; }
+  body { font: 14px 'Chakra Petch', system-ui, sans-serif; color: #d9d6dc; }
+  canvas#view { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  canvas#view.drag { cursor: grabbing; }
+  .ui { position: fixed; left: 20px; bottom: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .ui b { color: #ff3048; font-weight: 600; letter-spacing: .08em; }
+  .ui span { opacity: .6; }
+  .ui button, .ui input { font: inherit; color: #eee; background: #140c10; border: 1px solid #4a1520; padding: 7px 12px; }
+  .ui button { cursor: pointer; }
+  .ui button:hover { border-color: #ff3048; }
+  .ui input { width: 130px; }
+  body.shot .ui { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="ui">
+  <b>BOSS CARD 001</b><span>Drag to turn. Double-click to flip.</span>
+  <button id="flip" type="button">Flip</button>
+  <label>Top operator <input id="op" maxlength="16" spellcheck="false"></label>
+</div>
+<script type="module" src="card.js"></script>
+</body>
+</html>
