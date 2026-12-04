@@ -300,6 +300,9 @@ body.term-on #rain { display: none; }
 .wbt .fw:is(.t-add, .t-crowd, .t-fix, .t-weak) { --kc: #ffb020; }
 .wbt .fw.t-spell { --kc: var(--tw); font-weight: 600; }
 .wbt .fw.done[class*="was-"] i.ok { color: var(--tg); }
+/* a special's name is white, the same white as typed letters, so its typed letters go green (Gid, 4 Dec 2026: the
+   name didn't change colour as he typed it) */
+.wbt .fw:is(.t-spell, .t-crowd) i.ok { color: var(--tg); }
 /* the selector in green: the tier colours stay on the 3D view */
 .page-boss .wbt .spx { --tc: var(--tg) !important; }
 .page-boss .wbt .spx-card { --sc: var(--tg) !important; }
