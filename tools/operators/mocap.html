@@ -17,7 +17,7 @@ const rim = new THREE.DirectionalLight('#9fdcff', 1.6); rim.position.set(2, 2, -
 const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#1a1e23', roughness: 0.9 }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 
-const gl = await new GLTFLoader().loadAsync('../../assets/operators/' + (Q.get('body') || 'female') + '.glb');
+const gl = await new GLTFLoader().loadAsync(Q.get('glb') || '../../assets/operators/' + (Q.get('body') || 'female') + '.glb');
 const root = gl.scene; scene.add(root);
 const B = {}; root.traverse(o => { if (o.isBone) B[o.name.replace(/^mixamorig\d*:?/, '')] = o; });
 root.traverse(o => { if (o.isMesh && o.geometry.attributes.position.count < 100) o.visible = false; });   // the stand-in marker
@@ -61,11 +61,17 @@ function pose(t) {
 function aim() {
   const v = Q.get('view') || 'full', yaw = num('yaw', 20) * Math.PI / 180;
   if (v === 'full') {
-    const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), h = b.max.y - b.min.y;
+    // framed once, on the first frame drawn, so a video holds still while the body moves
+    if (!aim.f) { const b = new THREE.Box3().setFromObject(root); aim.f = { c: b.getCenter(new THREE.Vector3()), h: Math.max(1.75, b.max.y - b.min.y) }; aim.f.c.y = Math.max(aim.f.c.y, 0.85); }
+    const { c, h } = aim.f;
     cam.position.set(c.x + Math.sin(yaw) * h * 2.3, c.y + h * 0.05, c.z + Math.cos(yaw) * h * 2.3); cam.lookAt(c);
+  } else if (v === 'joint') {   // view=joint&j=BoneName&dist=metres: a close look at one joint
+    const c = B[Q.get('j')].getWorldPosition(new THREE.Vector3());
+    cam.position.set(c.x + Math.sin(yaw) * num('dist', 0.7), c.y + 0.05, c.z + Math.cos(yaw) * num('dist', 0.7)); cam.lookAt(c);
   } else {
     const s = v === 'handR' ? 'Right' : 'Left';   // hand = the character's own left, handR = her right
-    const c = B[s + 'Hand'].getWorldPosition(new THREE.Vector3()).lerp(B[s + 'HandMiddle2'].getWorldPosition(new THREE.Vector3()), 0.6);
+    const c0 = B[s + 'Hand'].getWorldPosition(new THREE.Vector3()).lerp(B[s + 'HandMiddle2'].getWorldPosition(new THREE.Vector3()), 0.6);
+    const c = aim.h = aim.h ? aim.h.lerp(c0, 0.35) : c0;   // eased frame to frame
     cam.position.set(c.x + Math.sin(yaw) * 0.45, c.y + 0.12, c.z + Math.cos(yaw) * 0.45); cam.lookAt(c);
   }
 }
