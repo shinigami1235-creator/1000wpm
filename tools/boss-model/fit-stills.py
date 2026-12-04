@@ -4,7 +4,7 @@ import os, sys, time, mimetypes, json
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
-EXTRA = {'/x/model.glb': sys.argv[1], '/x/joints.json': sys.argv[2], '/x/clip.fbx': os.environ.get('CLIP', '')}; out = sys.argv[3]
+EXTRA = {'/x/model.glb': sys.argv[1], '/x/joints.json': sys.argv[2], '/x/clip.fbx': os.environ.get('CLIP', ''), '/x/baked.json': os.environ.get('BAKED', '')}; out = sys.argv[3]
 shots = [s.split(':') for s in sys.argv[4].split(',')]; Q = sys.argv[5] if len(sys.argv) > 5 else ''
 def serve(route):
     path = '/' + route.request.url.split('://', 1)[1].split('/', 1)[1].split('?')[0]

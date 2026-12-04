@@ -18,7 +18,8 @@
 //     anchor    true for a floating rig: the hips keep only the turn about the vertical and the spine above
 //               takes the clip's own turn in space, so the waist holds while the upper body arches
 //   }
-//   m.play(clip, seconds, { weight })    poses the rig at that moment (weight blends from its current pose)
+//   m.play(clip, seconds, { weight, extra })  poses the rig at that moment (weight blends from its current pose; extra:
+//                                        { name: Quaternion } adds a turn to a bone on top of the clip, in the root's space)
 // Call it with the rig at rest (every bone at its bind turn) so the rest frames are measured right.
 window.Mocap = (() => {
   function bind(THREE, rig) {
@@ -68,6 +69,7 @@ window.Mocap = (() => {
         else d = Dt[p].clone().multiply(Ds[p].clone().invert()).multiply(Ds[n]);
         Dt[n] = d;
         const want = d.clone().multiply(T[n]);
+        if (o.extra && o.extra[n]) want.premultiply(o.extra[n]);   // a turn added on top, in the root's space (a lean, a reach)
         const bone = B[n];
         bone.parent.updateWorldMatrix(true, false);
         const local = inRoot(bone.parent).invert().multiply(want);
