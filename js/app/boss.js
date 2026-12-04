@@ -233,7 +233,7 @@ Router.register('boss', (() => {
     if (!tmOff && window.Lazy) {
       const cov = el.querySelector('.wb-cover');
       Lazy.need('typemaster').then(() => { if (cov.isConnected && !started) Typemaster.show('boss', [
-        { text: `That's ${NAME}. It grew out of every typo nobody fixed, and it's the reason CTRL needs operators like you.`, anim: 'idle', once: 'cast' },
+        { text: `That's ${NAME}, the biggest corruption in Keyspace. It's too big for any one typist to repair and that's why CTRL sends every operator it has against it.`, anim: 'idle', once: 'cast' },
         { text: "When it winds up an attack, a word in your line lights up red. Type it before the timer runs out and your bot blocks the hit.", anim: 'proud' },
       ], { hold: 30000, phoneTop: true }); }).catch(() => {});
     }
