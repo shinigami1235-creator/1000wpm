@@ -266,7 +266,7 @@ with sync_playwright() as pw:
     boot(p, fake)
     ok(wait(p, f"() => WPM.remote() && WPM.owned().length >= {len(CAT)}"), f'the owner owns all {len(CAT)} items', p.evaluate('WPM.owned().length'))
     ok(p.evaluate("WPM.owns('holo-rush') && WPM.owns('bot-armor-ember') && WPM.owns('bot-raze')"), 'room, bot part and bot all owned')
-    ok(p.evaluate("WPM.testCoins(true), WPM.testing()") is False, 'test coins do nothing with the server economy')
+    ok(p.evaluate("typeof WPM.testCoins !== 'function' || (WPM.testCoins(true), !WPM.testing())") is True, 'test coins do nothing with the server economy (or are gone)')
     ok(not p.query_selector('[data-test]'), 'no test coins button in the shop')
     p.context.close()
 
