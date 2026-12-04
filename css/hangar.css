@@ -75,3 +75,4 @@
 .hg-botbuy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
 .hg-botbuy small { color: var(--ink-2); }
 .hg-botbuy .btn .hg-price { color: inherit; }
+.hg-bots button span.hg-div { color: var(--accent-dim, var(--ink-2)); }

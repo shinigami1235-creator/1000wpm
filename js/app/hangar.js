@@ -34,8 +34,8 @@ Router.register('hangar', (() => {
   const fight = () => BotKit.mine().id;
   const botItem = id => ((REWARDS.shop.bots || []).find(x => x.bot === id)) || { id: 'bot-' + id, bot: id, price: 12000 };
   const botBtn = (id, b) => BotKit.ownsBot(id)
-    ? `<button type="button" data-bot="${id}"><b>${esc(b.name)}</b><span>${esc(b.role)}</span>${batCard(id)}</button>`
-    : `<button type="button" data-bot="${id}" class="locked"><b>${esc(b.name)}</b><span>${esc(b.role)}</span>${price(botItem(id))}</button>`;
+    ? `<button type="button" data-bot="${id}"><b>${esc(b.name)}</b><span>${esc(b.role)}</span><span class="hg-div">${esc(b.division)}</span>${batCard(id)}</button>`
+    : `<button type="button" data-bot="${id}" class="locked"><b>${esc(b.name)}</b><span>${esc(b.role)}</span><span class="hg-div">${esc(b.division)}</span>${price(botItem(id))}</button>`;
   const botList = () => Object.entries(BotKit.BOTS).map(([id, b]) => botBtn(id, b)).join('');
   const look = () => (store.bots[store.active] = { ...fresh(), ...(store.bots[store.active] || {}) });
   const glowOf = L => (L.livery === 'ctrl' ? '#1ee0f0' : !L.color || L.color === 'theme' ? Theme.hex('accent') : BotKit.FX[L.color] ? BotKit.FX[L.color].base : L.color);

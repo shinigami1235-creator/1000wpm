@@ -53,6 +53,19 @@ window.TeamUp = (() => {
     let nextAt = null, call = null, card = null, done = 0;
     const used = new Set();
     if (window.TeamCutin) TeamCutin.prep();   // your face for the cut-in (cine/team/cutin.js), rendered before the fight
+    // the helpers' faces too, one at a time in a quiet moment, so a call never renders one mid-fight
+    // (Gid, 4 Dec 2026: it rendered when the helper called the move, about 11 s before the cut-in needed it)
+    const faced = new Set();
+    let faceAt = 0;
+    function faceNext(t, quiet) {
+      if (!window.TeamCutin || t < faceAt || faced.size >= 12) return;
+      const h = ((o.helpers && o.helpers()) || []).find(x => x && x.name && !faced.has(x.name));
+      if (!h) { faceAt = t + 2000; return; }
+      if (!quiet) return;
+      faced.add(h.name); faceAt = t + 1500;
+      TeamCutin.prep(h.name);
+    }
+    try { ((o.helpers && o.helpers()) || []).forEach(h => { if (h && h.name && window.TeamCutin) { faced.add(h.name); TeamCutin.prep(h.name); } }); } catch (e) {}
     // the next move: a boss's own most of the time, none twice until all have played
     function pick() {
       const all = list(o.boss), own = all.filter(d => d.boss), gen = all.filter(d => !d.boss);
@@ -73,7 +86,7 @@ window.TeamUp = (() => {
       call.lit = o.light ? o.light({ id: 'team:' + def.id, name: def.name, word: def.word, color: RULES.color, ms: RULES.window, helper: helper.name }) : null;
       if (o.light && call.lit == null) { call = null; return false; }
       paint(true);
-      if (window.TeamCutin) TeamCutin.prep(helper.name);   // the helper's face for the cut-in, while the call is up
+      if (window.TeamCutin && !faced.has(helper.name)) { faced.add(helper.name); TeamCutin.prep(helper.name); }   // only if faceNext hadn't got to them
       sfx('teamCall');
       return true;
     }
@@ -127,6 +140,7 @@ window.TeamUp = (() => {
       const t = now();
       if (nextAt == null) nextAt = t + RULES.firstAt;
       if (!call) {
+        faceNext(t, !(o.free) || o.free());
         if (t >= nextAt) {
           const hs = (o.helpers && o.helpers()) || [];
           if (!hs.length || !(o.free && o.free())) { nextAt = t + 2000; return; }
