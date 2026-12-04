@@ -40,7 +40,10 @@ for (const n in map) {
   const nx = B[NEXT[n]];
   ends[n] = nx ? inRoot(nx) : inRoot(B[n]).add(new THREE.Vector3(0, 0.1, 0));
 }
-const m = Mocap.bind(THREE, { root, bones: B, map, parent, ends, twist: [['LeftHand', 'LeftForeArm'], ['RightHand', 'RightForeArm']] });
+// the upper arms keep part of their roll (armtwist, default 0.2): their sleeve has no twist bones to spread it
+const AT = num('armtwist', 0.2);
+const m = Mocap.bind(THREE, { root, bones: B, map, parent, ends, twist: [['LeftHand', 'LeftForeArm'], ['RightHand', 'RightForeArm']],
+  twistScale: { LeftArm: AT, RightArm: AT } });
 const hip0 = B.Hips.position.clone(), toes = Math.min(inRoot(B.LeftToeBase).y, inRoot(B.RightToeBase).y), hipH = inRoot(B.Hips).y - toes;
 const hipScale = 1 / B.Hips.parent.getWorldScale(new THREE.Vector3()).x * root.getWorldScale(new THREE.Vector3()).x;
 function pose(t) {
@@ -82,6 +85,14 @@ if (Q.get('bones')) for (const n of ['Hips', 'Spine2', 'Neck', 'Head', 'LeftArm'
   d.renderOrder = 9; scene.add(d); (window.__dots = window.__dots || []).push([B[n], d]);
 }
 window.__at = t => { if (!Q.get('rest')) pose(t); aim(); for (const [b, d] of window.__dots || []) b.getWorldPosition(d.position); r.render(scene, cam); };
+// twist(t): how far each arm bone has rolled about its own length from rest, in degrees
+const rest0 = {}; for (const n in B) rest0[n] = B[n].quaternion.clone();
+window.__twist = t => { pose(t); const o = {};
+  for (const n of ['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) {
+    const nx = B[NEXT[n]]; if (!nx) continue; const ax = nx.position.clone().normalize();
+    const rel = rest0[n].clone().invert().multiply(B[n].quaternion), p = ax.multiplyScalar(ax.x * rel.x + ax.y * rel.y + ax.z * rel.z);
+    o[n] = Math.round(2 * Math.atan2(p.length() * Math.sign(p.dot(nx.position) || 1), rel.w) * 57.3); }
+  return o; };
 window.__dur = clip.dur;
 window.__at(num('t', 0));
 window.__ready = true;

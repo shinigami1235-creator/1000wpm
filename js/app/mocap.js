@@ -17,6 +17,7 @@
 //     curl      (side, amount 0..1) => {} sets a hand's fingers, side 'Left' or 'Right' as Mixamo names them
 //     fingers   (side, { Thumb: [j1, j2, j3], Index, Middle, Ring, Pinky }) => {} every joint's bend toward the palm
 //     lockTwist ['foreR', ...]           bones that never turn along their own length (forearms, hands)
+//     twistScale { name: k }            bones that keep only k (0..1) of their turn along their own length
 //     anchor    true for a floating rig: the hips keep only the turn about the vertical and the spine above
 //               takes the clip's own turn in space, so the waist holds while the upper body arches
 //   }
@@ -92,6 +93,14 @@ window.Mocap = (() => {
           // the swing away from its rest, so a forearm never rolls and a hand only bends at the wrist
           const rel = restLocal[n].clone().invert().multiply(local);
           local.copy(restLocal[n]).multiply(twistAbout(rel, along[n]).invert().premultiply(rel.clone()).normalize());
+        }
+        // rig.twistScale { name: k }: a bone keeps only k of its roll about its own length (the rest goes to its child,
+        // whose own turn is still exact). An upper arm with no twist bones turns its whole sleeve with the roll, and the
+        // shoulder skin wrung like jelly on the operators' thumbs up (Gid, 5 Dec 2026)
+        if (rig.twistScale && rig.twistScale[n] != null) {
+          const rel = restLocal[n].clone().invert().multiply(local), tw = twistAbout(rel, along[n]);
+          const keepTw = new Qt().slerp(tw, rig.twistScale[n]);
+          local.copy(restLocal[n]).multiply(rel.multiply(tw.clone().invert()).multiply(keepTw).normalize());
         }
         bone.quaternion.slerp(local, w);
         bone.updateMatrixWorld(true);
