@@ -1,0 +1,25 @@
+/* #/collection (js/app/collection.js): the 3D card fills the left, the set sits on the right. */
+.coll { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 420px); gap: 18px;
+  height: calc(100svh - var(--top-h, 56px) - 74px); min-height: 480px; }
+.coll-stage { position: relative; min-width: 0; border: 1px solid var(--line, #24302a); background: #060408; overflow: hidden; }
+.coll-stage.loading::after { content: 'Loading card'; position: absolute; inset: 0; display: grid; place-items: center; color: #8a8790; font-size: 13px; letter-spacing: .12em; }
+.coll-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
+.coll-side .title-block { margin: 0; }
+.coll-side .title-block h1 { font-size: clamp(26px, 2.5vw, 46px); white-space: nowrap; }
+.coll-set-h { margin: 4px 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+.coll-set-h small { margin-left: 8px; opacity: .6; font-weight: 400; }
+.coll-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.coll-slot { display: block; width: 100%; padding: 6px 6px 4px; background: transparent; border: 1px solid transparent; color: inherit; font: inherit; cursor: pointer; }
+.coll-slot canvas { display: block; width: 100%; height: auto; }
+.coll-slot small { display: block; margin-top: 4px; font-size: 11px; letter-spacing: .1em; opacity: .7; }
+.coll-slot:hover:not(:disabled), .coll-slot:focus-visible { border-color: var(--line, #24302a); }
+.coll-slot[aria-pressed="true"] { border-color: #ff2a40; }
+.coll-slot.soon { cursor: default; opacity: .75; }
+.coll-info h3 { margin: 0 0 6px; font-size: 16px; }
+.coll-info h3 small { margin-left: 6px; opacity: .6; font-weight: 400; font-size: 12px; }
+.coll-info p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+@media (max-width: 860px) {
+  .coll { grid-template-columns: 1fr; height: auto; }
+  .coll-stage { height: min(70svh, 560px); }
+  .coll-grid { grid-template-columns: repeat(5, 1fr); }
+}

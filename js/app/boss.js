@@ -2089,6 +2089,11 @@ Router.register('boss', (() => {
       if (st.lastHit) line += `${who(lastYou, st.lastHit)} landed the last hit. `;
       if (mvp) line += `${who(mvp.you, mvp.name)} dealt the most damage with ${fmt(mvp.damage)}.`;
     }
+    // being in the raid at the kill earns boss card 001; its back names this kill's top damage dealer (js/app/cards.js)
+    if (sess && sess.words > 0 && !training && mvp && window.Lazy) {
+      const top = mvp.you ? WPM.profile().name : mvp.name;
+      Lazy.need('page:collection').then(() => window.Cards && Cards.earn('001', top)).catch(err => console.warn(err));
+    }
     const box = q('down');
     box.hidden = false;
     q('stage').classList.add('is-down');
