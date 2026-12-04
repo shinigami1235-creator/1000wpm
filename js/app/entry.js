@@ -214,7 +214,7 @@
           <p class="en-strong"></p>
           <div class="en-check" hidden>
             <div class="en-check-h"><span>Clearance check</span><span class="en-live" aria-hidden="true"></span></div>
-            <p class="en-phrase" aria-label="Type this line: ${esc(phrase)}">${[...phrase].map(c => `<span>${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</p>
+            <p class="en-phrase" aria-label="Type this line: ${esc(phrase)}">${[...phrase].map(c => (c === ' ' ? '<span>&nbsp;</span><wbr>' : `<span>${esc(c)}</span>`)).join('')}</p>
             <div class="en-check-f"><span class="en-hint"><span class="en-k">Type the line to pass.</span> <button type="button" class="en-pass">Enter skips the check</button></span><a class="en-auth" href="#/profile">Authenticate</a></div>
           </div>
           <p class="en-result" hidden></p>
