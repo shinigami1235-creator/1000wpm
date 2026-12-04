@@ -1673,3 +1673,29 @@ dialog.gg .gg-op { --op-w: 190px; --op-top: 24px; --op-right: 22px; height: auto
 .wb-guide-x:hover { color: var(--ink-hi); }
 .wb-howbtn { margin-left: 8px; }
 @media (max-width: 1599px) { .wb-guide { box-shadow: 0 20px 60px rgba(0,0,0,.6); } }
+
+/* ---------- the World Boss on a laptop or desktop screen (Gid, 4 Dec 2026: "if it's 100% the whole map should fit
+   16:9 screen", "whenever there's some empty space left on the side, it looks weird") ----------
+   From 1280 px wide the squad, the stats and the demo note move into a column on the right, so the arena takes the full
+   height the page has and the whole fight fits the window with nothing below it to scroll to. With How to play open
+   on a wide screen, the fight starts right of it instead of sitting under it. */
+@media (min-width: 1280px) {
+  .page-boss .wb:not(.wbt):not(.rush-fight) {
+    --side-w: clamp(250px, 17vw, 330px);
+    max-width: none; margin: 0; display: grid; column-gap: 16px;
+    grid-template-columns: minmax(0, 1fr) var(--side-w);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: "hp hp" "stage squad" "type strip" "type demo";
+  }
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .boss-hpbox { grid-area: hp; }
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .boss-stage { grid-area: stage; --stage-h: clamp(300px, calc(100svh - var(--reserve)), 1100px); }
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .boss-type { grid-area: type; }
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .wb-squad { grid-area: squad; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; }
+  .page-boss .wb:not(.wbt):not(.rush-fight) .wb-sqh { writing-mode: horizontal-tb; transform: none; align-self: start; padding: 2px 0 2px; }
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .wb-strip { grid-area: strip; justify-content: flex-start; align-content: flex-start; gap: 8px 18px; padding: 10px 0 0; }
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .wb-demo { grid-area: demo; justify-content: flex-start; text-align: left; align-self: start; }
+}
+@media (min-width: 1600px) {
+  .page-boss:has(.wb-guide:not([hidden])) { padding-left: calc(clamp(250px, calc((100vw - 1200px) / 2 - 40px), 340px) + 32px); }
+  .page-boss:has(.wb-guide:not([hidden])) .wb-guide { box-shadow: none; }
+}
