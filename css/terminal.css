@@ -187,6 +187,9 @@ body.term-on #rain { display: none; }
 .wbt .wbt-tier.done b { color: var(--tg-2); }
 .wbt .wbt-tier.on { border-color: var(--tg); color: var(--tg); background: color-mix(in srgb, var(--tg) 8%, transparent); }
 .wbt .wbt-tier.on b, .wbt .wbt-tier.on span { color: var(--tg); }
+/* the tier you're on glows (Gid, 4 Dec 2026: "some shadow behind the combo that I am currently on") */
+.wbt .wbt-tier.on { box-shadow: 0 0 20px 2px color-mix(in srgb, var(--tg) 45%, transparent), inset 0 0 18px -4px color-mix(in srgb, var(--tg) 50%, transparent); z-index: 1; }
+.wbt .wbt-tier.on b, .wbt .wbt-tier.on span, .wbt .wbt-tier.on em { text-shadow: 0 0 10px color-mix(in srgb, var(--tg) 65%, transparent); }
 
 /* ---------- the status strip ---------- */
 .page-boss .wbt .wb-strip { grid-area: strip; margin: 0; padding: 0 2px; min-height: 0; gap: 18px; font: 400 11px/1.6 var(--f-mono); color: var(--td); border: 0; }
@@ -365,3 +368,11 @@ body.term-on .page-boss .wb-out-card .btn { background: none; border: 1px solid 
   100% { transform: translate(-0.00%, -2.50%); }
 }
 @media (prefers-reduced-motion: reduce) { .wbt .wbt-pre.wbt-live { animation: none; } }
+
+/* the damage number a hit leaves on the portrait (term-kit.js float): it rises and fades */
+.wbt .wbt-dmg { position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none; font: 600 13px/1 var(--f-mono); color: var(--tw); white-space: nowrap;
+  text-shadow: 0 0 3px var(--tbg), 0 0 6px var(--tbg); animation: wbtDmg 900ms ease-out forwards; }
+.wbt .wbt-dmg.big { font-size: 17px; color: var(--tr); }
+@keyframes wbtDmg { 0% { opacity: 0; transform: translate(-50%, -30%); } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -230%); } }
+@media (prefers-reduced-motion: reduce) { .wbt .wbt-dmg { animation: wbtDmgStill 900ms linear forwards; } }
+@keyframes wbtDmgStill { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

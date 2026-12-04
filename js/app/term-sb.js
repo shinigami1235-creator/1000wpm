@@ -113,10 +113,10 @@ window.TermSB = (() => {
         case 'hit': {
           dps.push({ t, a: d.amount || 0 });
           if (d.src === 'spell') return;   // a spell's hits are on its own [EXEC] line
-          if (d.src && d.src !== 'word' && d.src !== 'stack' && d.src !== 'head' && d.src !== 'dodge') { line('DMG', `${{ sever: 'Head cut', weak: 'Weak point', packet: 'Packet back', fix: 'Bug fixed', counter: 'Counter', clash: 'Clash' }[d.src] || d.src}: -${fmt(d.amount)}${d.crit ? ' crit' : ''}`, 'you'); art.kick(d.src === 'sever' || d.src === 'clash' || d.src === 'counter' ? 3 : 2); return; }
+          if (d.src && d.src !== 'word' && d.src !== 'stack' && d.src !== 'head' && d.src !== 'dodge') { line('DMG', `${{ sever: 'Head cut', weak: 'Weak point', packet: 'Packet back', fix: 'Bug fixed', counter: 'Counter', clash: 'Clash' }[d.src] || d.src}: -${fmt(d.amount)}${d.crit ? ' crit' : ''}`, 'you'); art.kick(d.src === 'sever' || d.src === 'clash' || d.src === 'counter' ? 3 : 2, `-${fmt(d.amount)}`); return; }
           burst ||= { n: 0, dmg: 0, crit: 0, at: t };
           burst.n++; burst.dmg += d.amount || 0; if (d.crit) burst.crit++;
-          art.kick(d.crit ? 2 : 1);
+          art.kick(d.crit ? 2 : 1, `-${fmt(d.amount || 0)}`);
           if (t - burst.at > 1400 || burst.n >= 6) flush();
           return;
         }

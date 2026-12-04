@@ -290,7 +290,7 @@ window.TermScene = (() => {
       hit(h) {
         addDmg(h.dmg || 0, !!h.you);
         // your spells knock it back hard, a raid crit a little; the raid's other hits leave it be
-        if (h.you) art.kick(2); else if (h.crit) art.kick(1);
+        if (h.you) art.kick(2, `-${fmt(h.dmg || 0)}`); else if (h.crit) art.kick(1);
         if (h.you && h.kind === 'spell') exec(`-${fmt(h.dmg)}`, 'big');
         if (opts.onImpact) opts.onImpact(h, null, null);
       },
@@ -299,7 +299,7 @@ window.TermScene = (() => {
         const T = window.Combat ? Combat.TIERS : null;
         if (onLand) onLand(null, null);
         paintPayload(0);
-        art.kick(h && (h.crit || h.weak) ? 2 : 1);
+        art.kick(h && (h.crit || h.weak) ? 2 : 1, h ? `-${fmt(h.dmg)}` : undefined);
         if (!h) return;
         addDmg(h.dmg, true);
         const tn = T && h.tier ? `  x${T[h.tier].mult} ${snake(T[h.tier].name)}` : '';

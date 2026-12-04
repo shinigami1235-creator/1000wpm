@@ -8,7 +8,9 @@
 //                                   hot (the glow cells in alert red), dim (the glow cells unlit), over ({ key, draw }:
 //                                   a drawing held over the picture until it is cleared, redrawn when key changes)
 //     .fx(kind, ms)  .paint(t)  .fit()  .set(data)   kind: a name below, or a function u -> cells
-//     .kick(power)                  a hit knocks it back: 1 a raid hit, 2 your payload or a crit, 3 a stagger or armour off
+//     .kick(power, label)           a hit knocks it back: 1 a raid hit, 2 your payload or a crit, 3 a stagger or armour off.
+//                                   It also sparks where it lands (cracks at 2, falling debris at 3) and label ('-900')
+//                                   floats up from there
 //     .windup(ms)  .strike()        it pulls back with its glow lit for ms, then lunges (strike() early ends it)
 //     .hold(on)                     stops the motion (the game paused)
 //   The portrait moves (Art, 4 Dec 2026: "moving a bit more", "react more whenever it gets attacked"): it drifts round
@@ -40,8 +42,9 @@ window.TermKit = (() => {
     if (moves) pre.classList.add('wbt-live');
     let lap = -1, kickAt = 0, wind = null, windT = 0;
     const play = (frames, o) => { try { return pre.animate(frames, { composite: 'add', ...o }); } catch (e) { return null; } };
-    function kick(power = 1) {
+    function kick(power = 1, label) {
       const t = performance.now();
+      spark(power, label, t);
       st.jolt = Math.max(st.jolt, t + 120 + 60 * power);
       paint(t); setTimeout(() => paint(), 140 + 60 * power);
       if (!moves || (power < 2 && t - kickAt < 450)) return;
@@ -49,6 +52,56 @@ window.TermKit = (() => {
       const x = 2 + 2.5 * power;
       play([{ transform: 'none' }, { transform: `translateX(${x}%) scale(${1 - 0.02 * power}) rotate(${0.7 * power}deg)`, offset: 0.25 },
         { transform: `translateX(${-x * 0.25}%)`, offset: 0.65 }, { transform: 'none' }], { duration: 260 + 90 * power, easing: 'ease-out' });
+    }
+    // ---- hit sparks (Gid, 4 Dec 2026: "add some visual effects to the bosses hit") ----
+    // a star where it lands, a ring of strokes, then dots flying out; your big hits leave red cracks, a stagger
+    // drops debris. Never more than about two small ones a second, and drawn at 12 frames a second while any is live.
+    const sparks = [];
+    let sparkAt = 0, sparkT = 0;
+    const RING1 = [[-1, -2, '\\'], [-1, 0, '|'], [-1, 2, '/'], [0, -2, '-'], [0, 2, '-'], [1, -2, '/'], [1, 0, '|'], [1, 2, '\\']];
+    function spark(power, label, t) {
+      if (!order || !order.length || st.dead > 0) return;
+      if (power < 2 && t - sparkAt < 450) return;
+      sparkAt = t;
+      // a cell on the body, from the part of the shuffle that damage wears away last
+      const k = order[order.length - 1 - ((Math.random() * order.length * 0.6) | 0)], r = (k / AW) | 0, c = k % AW;
+      const sp = { r, c, t0: t, ms: 320 + 160 * power, p: power, crack: [], debris: [] };
+      if (power >= 2) { let rr = r, cc = c; for (let i = 0; i < 2 + 2 * power; i++) { rr += ((i * 7 + c) % 3) - 1; cc += (i % 2 ? 1 : -1) * (1 + (i % 3 === 0)); sp.crack.push([rr, cc, i % 2 ? '#' : '%']); } }
+      if (power >= 3) for (let i = 0; i < 6; i++) sp.debris.push([c - 5 + i * 2, ',.\'`;:'[i]]);
+      sparks.push(sp);
+      if (sparks.length > 5) sparks.shift();
+      if (label) float(label, r, c, power);
+      if (!sparkT) sparkLoop();
+    }
+    function sparkLoop() { sparkT = setTimeout(() => { sparkT = 0; paint(); if (sparks.length) sparkLoop(); }, 80); }
+    function sparkCells(t, g, red) {
+      const o = [];
+      const put = (r, c, ch) => { if (r >= 0 && r < AH && c >= 0 && c < AW) (o[r] ||= [])[c] = ch; };
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i], u = (t - sp.t0) / sp.ms;
+        // the cracks stay a little longer than the spark, in the boss's red
+        if (u >= 1.8) { sparks.splice(i, 1); continue; }
+        for (const [r, c, ch] of sp.crack) if (r >= 0 && r < AH && c >= 0 && c < AW && u < 1.8) { g[r][c] = ch; red[r][c] = true; }
+        if (u >= 1) continue;
+        const { r, c, p } = sp, w = p >= 2 ? 2 : 1;
+        if (u < 0.25) { put(r, c, '*'); if (p >= 2) { put(r, c - 1, '<'); put(r, c + 1, '>'); } }
+        else if (u < 0.55) for (const [dr, dc, ch] of RING1) put(r + dr * w, c + dc * w, ch);
+        else for (const [dr, dc] of RING1) put(r + dr * (w + 1), c + dc * (w + 1), p >= 2 ? '*' : '.');
+        for (const [dc, ch] of sp.debris) put(r + Math.round(u * 6), dc, ch);
+      }
+      return o;
+    }
+    // the damage number: rises from the hit and fades (a still fade with reduced motion)
+    function float(label, r, c, power) {
+      const box = pre.parentNode; if (!box || !AW) return;
+      if (box.querySelectorAll('.wbt-dmg').length >= 4) return;
+      const el = document.createElement('span');
+      el.className = 'wbt-dmg' + (power >= 2 ? ' big' : '');
+      el.textContent = label;
+      el.style.left = (pre.offsetLeft + ((c + 0.5) / AW) * pre.offsetWidth).toFixed(0) + 'px';
+      el.style.top = (pre.offsetTop + (r / AH) * pre.offsetHeight).toFixed(0) + 'px';
+      box.append(el);
+      setTimeout(() => el.remove(), 900);
     }
     const PULL = 'translateY(-3%) scale(1.06)';
     function windup(ms) {
@@ -120,12 +173,14 @@ window.TermKit = (() => {
     function paint(t = performance.now()) {
       const { g, red } = grid();
       let hot = null;
+      const sp = sparks.length ? sparkCells(t, g, red) : null;
       if (fxNow) { const u = (t - fxNow.t0) / fxNow.ms; if (u >= 1) fxNow = null; else hot = fxNow.draw(u, AW, AH); }
       // a held drawing under the short effect
       if (st.over) { const o = st.over.cells || (st.over.cells = st.over.draw(AW, AH)); if (hot) for (const r in o) for (const c in o[r]) { hot[r] ||= []; if (hot[r][c] == null) hot[r][c] = o[r][c]; } else hot = o; }
+      if (sp) { if (!hot) hot = []; else if (hot === (st.over && st.over.cells)) hot = hot.map(x => x && x.slice()); for (const r in sp) for (const c in sp[r]) { hot[r] ||= []; hot[r][c] = sp[r][c]; } }
       // a hit knocks it back: the whole picture shifts one cell for a moment
       const jolt = t < st.jolt ? 1 : 0;
-      const k = (fxNow ? 'fx' + Math.floor(t / 120) : '') + (st.over ? 'o' + st.over.key : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt + st.hide + st.drop + st.hot + st.dim;
+      const k = (fxNow ? 'fx' + Math.floor(t / 120) : '') + (sp ? 's' + Math.floor(t / 80) : '') + (st.over ? 'o' + st.over.key : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt + st.hide + st.drop + st.hot + st.dim;
       if (k === key) return;
       key = k;
       if (moves) {
