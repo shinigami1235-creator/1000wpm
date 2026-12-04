@@ -35,7 +35,7 @@ window.Account = (() => {
   const BLOCK = 'wpm-age-block';       // set when someone under 13 tries to make an account on this device
   const MIN_AGE = 13;
   // keys that stay on this device
-  const LOCAL = new Set([META, BIRTH, BLOCK, 'wpm-dev', 'wpm-roomtest', 'wpm-battery-off', 'wpm-route', 'wpm-playing',
+  const LOCAL = new Set([META, BIRTH, BLOCK, 'wpm-dev', 'wpm-route', 'wpm-playing',
     'wpm-net-sim-v1', 'wpm-entry', 'wpm-skip-intro']);
 
   const ls = window.localStorage;
@@ -234,10 +234,10 @@ window.Account = (() => {
     apply({}, { id: k.uid, rev: 1, owner: k.owner, name: k.name, number: k.number });
   }
 
-  // owner switches (js/app/dev.js) are read once at page load, so a change of owner status reloads the page
+  // owner access (js/app/dev.js: every item, room and bot, no battery) is read once at page load, so a change of
+  // owner status reloads the page
   function ownerCheck(meta, owner) {
     if (!!(meta && meta.owner) === owner) return false;
-    if (owner && window.WPM && WPM.testCoins && !WPM.testing()) WPM.testCoins(true);
     frozen = false;
     setTimeout(() => location.reload(), 200);
     return true;

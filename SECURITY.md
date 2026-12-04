@@ -32,7 +32,7 @@ Progress lives in the browser (`wpm-player-v1` and the other `wpm-` keys, js/sta
 | Bot sign-ups | Open. Supabase allows 30 sign-up emails an hour, which also caps the damage | Phase 1: Cloudflare Turnstile on the sign-up and sign-in forms, switched on in Supabase |
 | Account takeover by guessing the email code | A code is 6 digits and lasts 1 hour. Supabase allows 30 code checks per 5 minutes per IP address, and asking for a new code needs a 60-second wait | Phase 1: cut the code life to 10 minutes. Turnstile also stops scripted guessing |
 | The publishable key in js/net/account.js | Fine. It's made to be in the page and only identifies the project. What a request can do comes from row level security and the player's own token. The secret key never goes in the page or the repo | Keep it that way. A leaked secret key gets rotated in Supabase at once |
-| The owner flag | Players can't set it. Owners get test coins and unlocks in their own browser only | Phase 2: owner-only actions (grants, refunds) become server functions that check `owner` in the database |
+| The owner flag | Players can't set it. Owners own every item, room and bot and use no battery, in their own browser only (the test switches went before launch, 5 Dec 2026) | Phase 2: owner-only actions (grants, refunds) become server functions that check `owner` in the database |
 
 ## Already safe
 

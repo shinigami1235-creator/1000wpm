@@ -28,10 +28,10 @@
     WPM.setRoom(r);
   }
   const level = () => WPM.levelInfo().level;
-  // The test switch (RoomTiers.TEST in js/room/tier-items.js, Gid 28 Nov): every room, tab, slot and
-  // item open to look at and place without the level or the coins. Each gate it opens says TEST below.
-  const TEST = !!RT.TEST;
-  const openTier = () => (TEST ? 5 : RT.tierFor(level()));   // TEST: rooms open whatever the level
+  // Owner accounts (Gid and Art, profiles.owner through js/app/dev.js) have every room open whatever their level and
+  // own every item (WPM.owns). This replaced the RoomTiers.TEST switch before launch (5 Dec 2026).
+  const OWNER = !!(window.Dev && Dev.on());
+  const openTier = () => (OWNER ? 5 : RT.tierFor(level()));
   // the room shown: the one picked in Room tiers, or the highest the player's level opens
   const activeTier = (r = load()) => Math.min(openTier(), r.tier || RT.tierFor(level()));
 
@@ -76,12 +76,11 @@
     const runs = WPM.sessions().filter(s => s.wpm).slice(-30).map(s => Math.round(s.wpm));
     const dmg = c.bossDmg || 0;
     const eq = { ...(r.eq[tier] || {}) };
-    if (!TEST) for (const [k, id] of Object.entries(eq)) if (id && !RT.owns(id)) delete eq[k];   // placed while testing, not bought
+    for (const [k, id] of Object.entries(eq)) if (id && !RT.owns(id)) delete eq[k];   // placed without being owned (an old test switch, or no longer an owner)
     const dv = window.Ops && Ops.division ? Ops.division() : null;
     return {
       tier, equip: eq,
-      // TEST: the case shows every trophy, so a full case can be checked
-      earned: TEST ? RT.TROPHIES.map(t => t.id) : RT.TROPHIES.filter(t => t.has(ctx)).map(t => t.id),
+      earned: RT.TROPHIES.filter(t => t.has(ctx)).map(t => t.id),
       data: { name, level: L.level, xp: L.next ? L.into / L.next : 0, best: st.bestWpm, avg: st.avgWpm, acc: st.accuracy || 0, runs: runs.length > 1 ? runs : [0, st.bestWpm],
         dmgS: dmg >= 1e6 ? (dmg / 1e6).toFixed(1) + 'M' : dmg >= 1e3 ? (dmg / 1e3).toFixed(1) + 'k' : String(dmg), board: board(name, st.bestWpm), ...bossHp(),
         streak, streakN: window.Progress ? Progress.streak().n : 0, miss, rush: { bosses: rush.bosses, score: rush.score, beat: [...rush.beat] }, online: 18 + new Date().getHours() % 9,
@@ -96,11 +95,9 @@
   function rng(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
   function of(p) {
     if (!p || p.id === 'me') return mine();
-    // TEST: test_room_t<n> is a dressed room at tier n, for checking visits to every tier
-    const tst = TEST && /^test_room_t([1-5])$/.exec(p.id);
-    const art = !!p.art, lv = art ? 99 : tst ? RT.LEVELS[tst[1] - 1] + 2 : p.level || 1, tier = RT.tierFor(lv), r = rng('room:' + p.id);
+    const art = !!p.art, lv = art ? 99 : p.level || 1, tier = RT.tierFor(lv), r = rng('room:' + p.id);
     const pick = (type, f = () => true) => { const l = RT.ITEMS.filter(i => i.type === type && !i.gift && f(i)); return l[Math.floor(r() * l.length)]; };
-    const fill = tst ? 1 : Math.min(1, 0.35 + lv / 40);   // how much of the room they have dressed
+    const fill = Math.min(1, 0.35 + lv / 40);   // how much of the room they have dressed
     const eq = {};
     for (const sl of RT.slots(tier)) {
       if (r() > fill && sl.kind !== 'screen') continue;
@@ -236,7 +233,7 @@
 
   // ---------- the shop bar
   // Four shelves (Walls, Desk, Lighting, Decor), each with its tabs, then the slots of the tab picked.
-  // A tab whose slot this room doesn't have shows the level its room opens at; TEST: it opens that room.
+  // A tab whose slot this room doesn't have shows the level its room opens at; an owner (every room open) jumps to it.
   function kindsHere(t) {
     const sl = RT.slots(t);
     return RT.KINDS.map(k => ({ ...k, slots: sl.filter(s => s.kind === k.id), at: [1, 2, 3, 4, 5].find(n => RT.slots(n).some(s => s.kind === k.id)) }))
@@ -253,9 +250,9 @@
     const inGroup = ks.filter(x => x.group === state.group);
     const tabBtn = x => x.slots.length
       ? `<button type="button" role="tab" data-k="${x.id}" aria-selected="${x.id === state.tab}">${esc(x.name)}</button>`
-      : TEST ? `<button type="button" class="jump" data-jump="${x.id}" title="Opens room ${x.at}">${esc(x.name)} <small>room ${x.at}</small></button>`
+      : OWNER ? `<button type="button" class="jump" data-jump="${x.id}" title="Opens room ${x.at}">${esc(x.name)} <small>room ${x.at}</small></button>`
         : `<button type="button" class="lock" disabled title="Opens at level ${RT.TIERS[x.at].level}">${esc(x.name)} ${LOCK}${RT.TIERS[x.at].level}</button>`;
-    const n = ui('rm-bar', `<div class="rm-tabs rm-groups" role="tablist"><button type="button" class="rm-close" data-close aria-label="Close the shop">&times;</button>${RT.GROUPS.map(g => `<button type="button" role="tab" data-g="${g.id}" aria-selected="${g.id === state.group}">${esc(g.name)}</button>`).join('')}${TEST ? '<span class="rm-test" title="RoomTiers.TEST in js/room/tier-items.js">Test: all open</span>' : ''}</div>
+    const n = ui('rm-bar', `<div class="rm-tabs rm-groups" role="tablist"><button type="button" class="rm-close" data-close aria-label="Close the shop">&times;</button>${RT.GROUPS.map(g => `<button type="button" role="tab" data-g="${g.id}" aria-selected="${g.id === state.group}">${esc(g.name)}</button>`).join('')}</div>
       <div class="rm-sub"><div class="rm-kinds">${inGroup.map(tabBtn).join('')}</div>
       ${k.slots.length > 1 ? `<div class="rm-slots">${k.slots.map((s, i) => `<button type="button" data-s="${s.id}" aria-pressed="${s.id === state.slot}">${esc(s.name || `${k.id === 'wall' ? 'Wall' : k.name.replace(/s$/, '')} ${i + 1}`)}</button>`).join('')}</div>` : ''}</div>
       <div class="rm-items" data-items></div><p class="rm-msg" data-msg role="status"></p>`);
@@ -268,9 +265,9 @@
     view.select(state.touched ? state.slot : null);
     paintItems();
   }
-  // TEST: a tab this room lacks opens the first room that has it
+  // owners: a tab this room lacks opens the first room that has it
   function jump(k) {
-    if (!TEST || !k || !k.at) return;
+    if (!OWNER || !k || !k.at) return;
     cancelPending();
     const r = load(); r.tier = k.at; save(r);
     const d = mine(); view.set({ tier: d.tier, equip: d.equip, earned: d.earned, data: d.data });
@@ -294,8 +291,8 @@
   function equipped() { const r = load(), t = view.tier; return (r.eq[t] || {}); }
   function optionsFor(kind, slot) {
     const k = RT.kind(kind);
-    // TEST: gift-only and streak items show too
-    let list = RT.ITEMS.filter(i => i.type === k.type && (TEST || ((!i.gift || WPM.owns(i.id)) && (!i.bonus || RT.owns(i.id)))));
+    // gift-only and streak items show once owned (owners own every gift-only item)
+    let list = RT.ITEMS.filter(i => i.type === k.type && (!i.gift || WPM.owns(i.id)) && (!i.bonus || RT.owns(i.id)));
     if (kind === 'shelf') list = list.filter(i => !i.desk);
     if (kind === 'wall') list = list.filter(i => i.id !== 'scr-logo');
     if (kind === 'screen') list = list.filter(i => i.id !== 'scr-card');
@@ -312,7 +309,7 @@
     const { list, optional } = optionsFor(state.tab, state.slot);
     const pend = state.pending;
     const card = (it) => {
-      const own = RT.owns(it.id), on = cur === it.id, can = own || TEST || WPM.coins() >= it.price || WPM.testing();
+      const own = RT.owns(it.id), on = cur === it.id, can = own || WPM.coins() >= it.price;
       const status = on ? '<small class="own">Placed</small>' : own ? '<small class="own">Owned</small>' : `<small>${coin()}${fmt(it.price)}</small>`;
       return `<button type="button" class="rm-it${on ? ' on' : ''}${pend === it.id ? ' on' : ''}${can ? '' : ' cant'}" data-i="${it.id}" title="${esc(it.desc || it.name)}"><span class="th ${it.type}">${thumbHtml(it)}</span><span class="nm">${esc(it.name)}</span>${status}</button>`;
     };
@@ -346,15 +343,13 @@
   function choose(id) {
     if (id === null || RT.owns(id)) { state.pending = null; place(id); sfx(true); paintItems(); msg(''); return; }
     const it = RT.get(id);
-    // TEST: placed without buying; it comes off again when the switch is turned off
-    if (TEST) { state.pending = null; place(id); sfx(true); paintItems(); msg(`${esc(it.name)}: <b>${fmt(it.price)}</b> coins. Placed free while testing.`); return; }
     // not owned: show it in the room first, then buy
     state.pending = id;
     view.preview(state.slot, id);
     view.select(state.slot);
     paintItems();
     const short = it.price - WPM.coins();
-    if (short > 0 && !WPM.testing()) { msg(`${esc(it.name)} costs <b>${fmt(it.price)}</b>. You need ${fmt(short)} more coins.`); return; }
+    if (short > 0) { msg(`${esc(it.name)} costs <b>${fmt(it.price)}</b>. You need ${fmt(short)} more coins.`); return; }
     const m = msg(`${esc(it.name)}, <b>${fmt(it.price)}</b> coins.<button type="button" data-buy>Buy and place</button><button type="button" data-no>Cancel</button>`);
     m.querySelector('[data-buy]').addEventListener('click', () => {
       const res = WPM.buy(it);
@@ -397,18 +392,16 @@
       list.innerHTML = '';
       for (const p of ps) {
         const a = document.createElement('a'); a.className = 'rm-v'; a.href = `#/u/${encodeURIComponent(p.id)}/room`;
-        const tier = RT.tierFor(p.art ? 99 : p.level || 1);   // a test room's level is set for its tier
+        const tier = RT.tierFor(p.art ? 99 : p.level || 1);
         a.innerHTML = `<span class="pic"></span><span class="cap">${esc(p.name)}<small>Level ${p.art ? 99 : p.level || 1} · ${esc(RT.TIERS[tier].name)}</small></span>`;
         list.append(a);
         thumb(a.querySelector('.pic'), p);
       }
     };
     const art = { id: 'art', name: 'Art', art: true, level: 99, stats: { bestWpm: 204, avgWpm: 204, acc: 98.5 } };
-    // TEST: one dressed room at each tier
-    const tests = TEST ? [1, 2, 3, 4, 5].map(n => ({ id: `test_room_t${n}`, name: `Test room ${n}`, level: RT.LEVELS[n - 1] + 2, stats: { bestWpm: 80 + n * 20, avgWpm: 70 + n * 20, acc: 95 } })) : [];
     (window.Lazy ? Lazy.need('net') : Promise.reject()).then(() => Net.profiles.online()).then(on => Promise.all(on.slice(0, 11).map(p => Net.profiles.get(p.id).catch(() => p))))
-      .then(ps => show([art, ...tests, ...ps.sort((a, b) => (b.level || 0) - (a.level || 0))]))
-      .catch(() => show([art, ...tests]));
+      .then(ps => show([art, ...ps.sort((a, b) => (b.level || 0) - (a.level || 0))]))
+      .catch(() => show([art]));
   }
 
   // ---------- someone else's room
@@ -420,7 +413,7 @@
     if (me) return;
     n.setAttribute('aria-label', 'Visiting');
     const mineT = activeTier(), L = level();
-    if (d.tier > mineT && !TEST) ui('rm-op', `<div class="l">Your room</div><div class="lv">Tier <b>${mineT}</b></div><div class="next">${LOCK}<span>${esc(T.name)} unlocks at <b>level ${T.level}</b>. You're level ${L}.</span></div>`);
+    if (d.tier > mineT) ui('rm-op', `<div class="l">Your room</div><div class="lv">Tier <b>${mineT}</b></div><div class="next">${LOCK}<span>${esc(T.name)} unlocks at <b>level ${T.level}</b>. You're level ${L}.</span></div>`);
   }
 
   function unmount() {

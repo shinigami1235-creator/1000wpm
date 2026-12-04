@@ -56,7 +56,6 @@
 .hg-bat-top { display: flex; align-items: center; gap: 10px; }
 .hg-bat-top .label { margin-right: auto; }
 .hg-bat-top b { font: 600 14px/1 var(--f-mono); color: var(--ink-hi); font-variant-numeric: tabular-nums; }
-.hg-bat-tests { display: flex; flex-wrap: wrap; gap: 6px; }
 .hg-rep-tag { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); padding: 6px 12px; font: 600 12px/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: var(--red); border: 1px solid rgba(255,77,94,.5); background: rgba(10,4,6,.75); white-space: nowrap; pointer-events: none; }
 .hg-rep-tag span { color: var(--ink-2); font-weight: 400; }
 

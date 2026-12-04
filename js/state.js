@@ -37,21 +37,19 @@ window.WPM = (() => {
     catch (e) { if (!saveFailed) { saveFailed = true; console.warn('progress not saved', e); emit('save-failed', e); } }
   };
 
-  // ---------- test coins (Gid, 25 Nov 2026) ----------
-  // The "Test coins" button in the shop (or ?coins=test in the address) sets the balance to
-  // 9,999,999 and makes everything free. Turning it off (the button again, or ?coins=off) puts the
-  // real balance back and takes back what was bought with test coins. It only touches this
-  // browser's save. REMOVE BEFORE LAUNCH: this block, the button in js/app/shop.js and .test-coins.
-  const TEST_BAL = 9999999;
-  function testCoins(on) {
-    if (on && !data.test) { data.test = { real: data.coins, bought: [] }; data.coins = TEST_BAL; }
-    else if (!on && data.test) {
-      data.owned = data.owned.filter(id => !data.test.bought.includes(id));
-      data.coins = data.test.real; delete data.test;
-    } else return;
-    save(); emit('coins', { coins: data.coins, delta: 0, reason: 'test' }); emit('inventory', {});
+  // ---------- owner accounts (Gid and Art) ----------
+  // An owner account owns every item, room and bot (Gid, 5 Dec 2026: full unlocks after the test switches went).
+  // The flag comes from the account (profiles.owner, kept in 'wpm-account' by js/net/account.js and read by
+  // js/app/dev.js); a change of owner reloads the page, so it's read once. Nothing is written into the save, so an
+  // account that stops being owner keeps only what it bought. With the server economy (economy-server branch) the
+  // server also puts every catalogue item in an owner's inventory, so this and the server agree.
+  const OWNER = !!(window.Dev && Dev.on());
+  // a browser that still has the old test coins on goes back to its real balance and real items, once
+  if (data.test) {
+    data.owned = data.owned.filter(id => !(data.test.bought || []).includes(id));
+    data.coins = data.test.real; delete data.test;
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
   }
-  const testing = () => !!data.test;
 
   // ---------- events ----------
   const subs = {};
@@ -116,7 +114,6 @@ window.WPM = (() => {
     return data.coins;
   }
   function spend(n) {
-    if (testing()) { data.coins = TEST_BAL; save(); emit('coins', { coins: data.coins, delta: 0, reason: 'shop' }); return true; }
     if (data.coins < n) return false;
     addCoins(-n, 'shop');
     return true;
@@ -220,12 +217,11 @@ window.WPM = (() => {
   const achievements = () => achList();
 
   // ---------- inventory and room ----------
-  function owns(id) { return data.owned.includes(id); }
+  function owns(id) { return OWNER || data.owned.includes(id); }
   function buy(item) {
     if (owns(item.id)) return { ok: false, reason: 'owned' };
     if (!spend(item.price)) return { ok: false, reason: 'coins' };
     data.owned.push(item.id);
-    if (testing()) data.test.bought.push(item.id);
     save();
     emit('inventory', { id: item.id });
     track('item_buy', { id: item.id, price: item.price });
@@ -235,7 +231,6 @@ window.WPM = (() => {
   function grant(id, reason = 'gift') {
     if (owns(id)) return false;
     data.owned.push(id);
-    if (testing() && reason === 'box') data.test.bought.push(id);   // a box opened with test coins is taken back with them
     save();
     emit('inventory', { id, reason });
     return true;
@@ -264,17 +259,10 @@ window.WPM = (() => {
   // The progress module's own saved state. It changes the object and then calls saveProgress().
   const progress = () => (data.prog ||= {});
 
-  // test coins from the address, ?coins=test or ?coins=off
-  try {
-    const q = new URLSearchParams(location.search), v = q.get('coins');
-    // test coins only with owner access (js/app/dev.js); a browser that had them on without it goes back to its real coins
-    if (data.test && !(window.Dev && Dev.on())) testCoins(false);
-    if ((v === 'test' || v === 'off') && window.Dev && Dev.on()) { testCoins(v === 'test'); q.delete('coins'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
-  } catch (e) {}
   return {
     ART_BEST, on, record, track, events, now, day, progress, saveProgress: save,
     useAchievements, unlock, unlockedOn, grant, stats, streak, levelInfo, achievements,
-    coins: () => data.coins, testing, testCoins, boost, addCoins, spend, addXP, xp: () => data.xp, pass, grantPass,
+    coins: () => data.coins, owner: () => OWNER, boost, addCoins, spend, addXP, xp: () => data.xp, pass, grantPass,
     owns, buy, owned: () => [...data.owned], getRoom, setRoom,
     profile, setProfile, sessions: () => [...data.sessions], best: () => ({ ...data.best }),
     reset, exportData, learn, setLearn,

@@ -140,11 +140,6 @@ Router.register('hangar', (() => {
     if (window.Battery) {
       const bat = q('[data-bat]');
       Battery.wire(bat, kind => { paintBat(); voice(kind === 'rush' ? 'heart' : 'happy'); stage && stage.tryFace('happy'); });
-      // the test switch, like Test coins in the shop: REMOVE BEFORE LAUNCH
-      bat.addEventListener('click', e => {
-        if (e.target.closest('[data-bat-test]')) { Battery.refill(Battery.ids()); paintBat(); voice('whirr'); }
-        if (e.target.closest('[data-bat-off]')) { Battery.off(!Battery.off()); paintBat(); voice('whirr'); }
-      });
       // a bot under repair shows its Offline face on the stand
       batTimer = setInterval(() => { if (!el) return; if (Battery.refresh(el)) paintBat(); if (stage && Battery.info(store.active).locked) stage.tryFace('x'); }, 1000);
     }
@@ -160,8 +155,7 @@ Router.register('hangar', (() => {
     box.hidden = !BotKit.ownsBot(id);
     el.querySelectorAll('[data-bot]').forEach(b => b.classList.toggle('rep', BotKit.ownsBot(b.dataset.bot) && Battery.info(b.dataset.bot).locked));
     box.innerHTML = `<div class="hg-bat-top"><span class="label">World Boss battery</span>${Battery.cell(i, 'bat-lg')}</div>
-      ${Battery.panel(id)}
-      ${window.Dev && Dev.on() ? `<div class="hg-bat-tests"><button type="button" class="btn out sm" data-bat-off aria-pressed="${Battery.off()}">Skip battery (test): ${Battery.off() ? 'on' : 'off'}</button><button type="button" class="btn out sm" data-bat-test>Test: refill all</button></div>` : ''}`;
+      ${Battery.panel(id)}`;
     const tag = el.querySelector('[data-reptag]');
     tag.hidden = !i.locked;
     if (i.locked) tag.innerHTML = 'Under repair';

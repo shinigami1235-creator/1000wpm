@@ -347,8 +347,7 @@ Router.register('boss', (() => {
           <button class="wb-boardbtn" type="button" data-k="boardbtn" aria-expanded="false" aria-controls="wb-drawer">Scoreboard <kbd>Tab</kbd></button>
           <button class="wb-boardbtn wb-howbtn" type="button" data-k="howbtn" aria-controls="wb-guide">How to play</button>
         </div>
-        <p class="wb-demo" data-k="demo">The other raiders are bots until the server is live.
-          <span class="wb-skip" data-k="skip"${window.Dev && Dev.on() ? '' : ' hidden'}>Skip to phase ${[2, 3, 4, 5].map(n => `<button type="button" data-p="${n - 1}">${n}</button>`).join('')}</span></p>
+        <p class="wb-demo" data-k="demo">The other raiders are bots until the server is live.</p>
       </div>
       <aside class="wb-drawer" id="wb-drawer" data-k="drawer" aria-label="Scoreboard" inert>
         <div class="wb-dhead">
@@ -398,11 +397,6 @@ Router.register('boss', (() => {
     offs.push(WorldBossNet.onEvent(onEvent));
     const joined = WorldBossNet.connect({ id: 'you', name: WPM.profile().name }).then(s => { makeSquad(); onState(s, true); return s; });
 
-    q('skip').addEventListener('click', e => {
-      const b = e.target.closest('button[data-p]');
-      const d = WorldBossNet.demo();
-      if (b && d) { d.jumpTo(+b.dataset.p); if (keys) keys.focus(); }
-    });
     q('again').addEventListener('click', again);
     q('boardbtn').addEventListener('click', () => { drawer(); if (keys) keys.focus(); });
     el.insertAdjacentHTML('beforeend', guideHtml());
