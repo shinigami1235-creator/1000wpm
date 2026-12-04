@@ -119,6 +119,18 @@ Router.register('settings', (() => {
       <span class="fw">great</span><span class="fw">through</span><span class="fw">school</span><span class="fw">number</span><span class="fw">another</span><span class="fw">world</span><span class="fw">place</span>
     </div></div>`;
   }
+  // the site's colour theme (Gid, 4 Dec 2026: moved here from the Operator ID page, where he couldn't find it)
+  function themeRow() {
+    if (!window.Theme) return '';
+    return `<div class="to-row to-theme" data-search="${e(('colour color theme ' + Theme.list.map(t => t.name).join(' ')).toLowerCase())}">
+      <div class="to-txt"><b>Colour theme</b><p>The colours of the whole site. The page reloads when you pick one.</p></div>
+      <div class="theme-pick" role="group" aria-label="Colour theme">
+        ${Theme.list.map(t => `<button type="button" class="theme-sw" data-theme-id="${t.id}" aria-pressed="${t.id === Theme.id()}" style="--sw-bg:${t.bg};--sw-a:${t.accent};--sw-ink:${t.ink}">
+          <span class="theme-prev" aria-hidden="true"><i>&gt; ${e(t.name.toLowerCase())}_</i><b></b></span>
+          <span class="theme-name">${e(t.name)}</span><span class="theme-note">${e(t.note)}</span></button>`).join('')}
+      </div>
+    </div>`;
+  }
   function groupSec(g, extra = '') {
     const rows = O().OPTS.filter(o => o.group === g.id).map(row).join('');
     return `<section class="panel to-sec" id="to-${g.id}" aria-labelledby="to-${g.id}-h"><div class="ph" id="to-${g.id}-h">// ${e(g.name.toUpperCase())}</div>${extra}${rows}</section>`;
@@ -139,7 +151,7 @@ Router.register('settings', (() => {
       <div class="to-main">
         ${ruleSec()}${listsSec()}${fxSec()}
         ${groupSec(G.find(g => g.id === 'typing'))}
-        ${groupSec(G.find(g => g.id === 'look'), preview())}
+        ${groupSec(G.find(g => g.id === 'look'), themeRow() + preview())}
         ${groupSec(G.find(g => g.id === 'graphics'))}
         ${groupSec(G.find(g => g.id === 'sound'))}
         <p class="to-none" hidden>No option matches that.</p>
@@ -166,6 +178,8 @@ Router.register('settings', (() => {
   function onClick(ev) {
     const b = ev.target.closest('button, a[data-go]');
     if (!b || !el.contains(b)) return;
+    // a new theme reloads the page, since canvases and 3D scenes read their colours when they load
+    if (b.dataset.themeId) { if (b.dataset.themeId !== Theme.id()) { Theme.set(b.dataset.themeId); location.reload(); } return; }
     if (b.dataset.go) { ev.preventDefault(); const s = el.querySelector('#' + b.dataset.go); if (s) s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
     if (b.dataset.opt) { O().set(b.dataset.opt, b.dataset.v); keepScroll(paint); return; }
     if (b.dataset.mode) { mode = b.dataset.mode; keepScroll(paint); el.querySelector(`[data-mode="${mode}"]`).focus(); return; }

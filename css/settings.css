@@ -16,6 +16,7 @@
 
 /* a setting: name and its line on the left, the choices on the right */
 .to-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+.to-row.to-theme { grid-template-columns: minmax(0, 1fr); }   /* the theme swatches take the full width under their label */
 .ph + .to-row, .to-prev + .to-row { border-top: 0; padding-top: 2px; }
 .to-txt b { display: block; font: 600 16px/1.3 var(--f-head); color: var(--ink); }
 .to-txt p { margin: 3px 0 0; color: var(--ink-2); font-size: 14px; max-width: 58ch; }
