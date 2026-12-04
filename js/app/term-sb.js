@@ -85,6 +85,7 @@ window.TermSB = (() => {
       <section class="wbt-p wbt-squad sbt-ops"><h3 data-t="opsh">// OPERATORS</h3><div data-t="ops"></div></section>
       <section class="wbt-p wbt-net"><h3>// NETWORK TRAFFIC <span>dmg/s</span></h3><canvas data-t="net" aria-hidden="true"></canvas><div class="wbt-sub"></div></section>
       <section class="wbt-p wbt-sys"><h3>// SYSTEM</h3><dl data-t="sys"></dl></section>
+      ${K().ME_HTML}
       <div class="wbt-brand"><b>CTRL</b><span>Control the chaos.</span><span>Terminal mode</span></div>`;
     root.prepend(nav);
     const tiers = document.createElement('div');
@@ -129,6 +130,7 @@ window.TermSB = (() => {
       const rows = [['WPM', `${wpm}`, Math.min(1, wpm / 200)], ['ACC', `${acc}%`, acc / 100], ['INTEG', `${s.art.hp}`, ah], ['COMBO', `${combo}`, Math.min(1, combo / 200)]];
       const sys = rows.map(([k, v, f]) => `<div class="${k === 'INTEG' && ah < 0.35 ? 'low' : ''}"><dt>${k}</dt><dd>${esc(v)}</dd><dd class="wbt-cells">${tbar(f, 10)}</dd></div>`).join('');
       if (sys !== sysKey) { sysKey = sys; n.sys.innerHTML = sys; }
+      K().me(nav.querySelector('[data-t="me"]'));
     }
 
     // the arena's own parts that read better inside a panel: moved in now, put back on dispose

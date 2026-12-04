@@ -277,7 +277,7 @@ window.TermKit = (() => {
     const html = `<div class="wbt-combo"><span>COMBO</span><b>${c.combo}</b><em>${c.tier ? `x${T[c.tier].mult}` : 'x1'}</em></div>` + T.slice(1).map((x, i) => {
       const k = i + 1, cur = c.tier === k, done = c.tier > k, nextUp = c.tier === k - 1;
       const prog = nextUp ? Math.max(0, Math.min(1, (c.combo - T[k - 1].at) / Math.max(1, x.at - T[k - 1].at))) : done || cur ? 1 : 0;
-      return `<div class="wbt-tier${cur ? ' on' : ''}${done ? ' done' : ''}"><small>[${k}]</small><b>${x.at}</b><span>${esc(snake(x.name))}</span><em>x${x.mult}</em><i><i style="width:${(prog * 100).toFixed(0)}%"></i></i></div>`;
+      return `<div class="wbt-tier${cur ? ' on' : ''}${done ? ' done' : ''}"><small>[${k}]</small><b>${x.at}</b><span>${esc(snake(x.name))}</span><em>x${x.mult}</em>${done || cur ? '<s class="wbt-ok" aria-label="reached">✓</s>' : ''}<i><i style="width:${(prog * 100).toFixed(0)}%"></i></i></div>`;
     }).join('');
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
   }
@@ -285,5 +285,17 @@ window.TermKit = (() => {
   // the alert row's warning sign
   const WARN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L22 20 H2 Z"/><path d="M12 9 V14 M12 16.5 V17.5"/></svg>';
 
-  return { esc, fmt, pad, clock, snake, file, tbar, on, FX_OF, WARN_SVG, art, log, net, tiers };
+  // ---------- your status: level, clearance and EXP to the next level (the reference mockup Gid sent, 4 Dec 2026) ----------
+  const ME_HTML = '<section class="wbt-p wbt-me"><h3>// YOUR STATUS</h3><div class="wbt-me-b" data-t="me"></div></section>';
+  function me(el) {
+    if (!el || !window.WPM || !WPM.levelInfo) return;
+    const lv = WPM.levelInfo(), cl = window.Ops && Ops.clearance ? Ops.clearance() : null, p = WPM.profile ? WPM.profile() : {};
+    const f = lv.next ? lv.into / lv.next : 0;
+    const html = `<div class="wbt-row"><span>${esc((p.name || 'operator').toLowerCase())}</span><b>LV ${lv.level}</b></div>` +
+      `<div class="wbt-sub">${esc(cl ? `${cl.cl} ${cl.name}`.toUpperCase() : 'OPERATOR')}</div>` +
+      `<div class="wbt-bar"><i style="width:${(100 * f).toFixed(1)}%"></i></div><div class="wbt-sub">EXP ${fmt(lv.into)} / ${fmt(lv.next)}</div>`;
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+
+  return { esc, fmt, pad, clock, snake, file, tbar, on, FX_OF, WARN_SVG, art, log, net, tiers, me, ME_HTML };
 })();

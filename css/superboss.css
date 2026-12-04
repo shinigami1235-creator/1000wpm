@@ -296,7 +296,19 @@ body:has(.page-superboss[data-view="stream"]) .buddy { display: none; }
 .sb-cam { position: relative; aspect-ratio: 16 / 9; background: #000; flex: none; overflow: hidden; box-shadow: 0 0 0 .22cqh var(--accent), 0 0 2.4cqh rgba(var(--accent-rgb),.3); }
 .sb-stage .sb-cam[data-slot="frame"] { background: rgba(0,0,0,.6); }
 .sb-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sb-camoff { position: absolute; inset: 0; display: grid; place-items: center; font: 400 2cqh/1 var(--f-label); letter-spacing: .06em; color: var(--ink-2); }
+.sb-camoff { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .8cqh; padding: 1.2cqh 1.4cqh; font: 400 2cqh/1 var(--f-label); letter-spacing: .06em; color: var(--ink-2); }
+.sb-camoff[hidden] { display: none; }
+.sb-camoff-t { font-size: .75em; color: var(--ink-3); letter-spacing: .1em; text-transform: uppercase; }
+/* the simulated stream events in the empty camera slot */
+.sb-camfeed { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: .8cqh 1cqh; background: rgba(var(--bg-0-rgb, 2,6,4), .72); }
+.sb-camfeed > b { font: 600 1.5cqh/1.2 var(--f-head); color: var(--ink); margin-bottom: .6cqh; }
+.sb-camfeed > b small { font: 400 1.2cqh/1 var(--f-label); color: var(--ink-3); margin-left: .6em; letter-spacing: .06em; }
+.sb-camfeed ol { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: .5cqh; }
+.sb-camfeed li { flex: none; }
+.sb-camfeed li { font: 400 1.5cqh/1.25 var(--f-head); color: var(--ink-2); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-camfeed li b { font-weight: 600; color: var(--accent); }
+.sb-camfeed li:last-child { color: var(--ink); }
+.sbt-on .sb-camfeed li, body.term-on .sb-camfeed li, body.term-on .sb-camfeed > b { font-family: var(--f-mono); }
 .sb-cam[data-slot="green"] { background: #00ff00; }
 .sb-cam[data-slot="clear"] { background: transparent; }
 .sb-cam[data-slot="green"] .sb-camoff, .sb-cam[data-slot="clear"] .sb-camoff { display: none; }

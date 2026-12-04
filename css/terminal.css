@@ -40,7 +40,7 @@ body.term-on #rain { display: none; }
 .wbt .cy { color: var(--tc2); }
 
 /* ---------- the side column ---------- */
-.wbt .wbt-side { grid-area: side; display: grid; grid-template-rows: auto auto minmax(90px, 1fr) auto auto; gap: 8px; min-height: 0; }
+.wbt .wbt-side { grid-area: side; display: grid; grid-template-rows: auto auto minmax(90px, 1fr) auto auto auto; gap: 8px; min-height: 0; }
 .wbt .wbt-side .wbt-net { display: flex; flex-direction: column; }
 .wbt .wbt-tree ul { list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; color: var(--td); }
 .wbt .wbt-tree li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -376,3 +376,10 @@ body.term-on .page-boss .wb-out-card .btn { background: none; border: 1px solid 
 @keyframes wbtDmg { 0% { opacity: 0; transform: translate(-50%, -30%); } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -230%); } }
 @media (prefers-reduced-motion: reduce) { .wbt .wbt-dmg { animation: wbtDmgStill 900ms linear forwards; } }
 @keyframes wbtDmgStill { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* your status (level, clearance, EXP) and a tick on each combo tier reached (Gid's reference mockup, 4 Dec 2026) */
+.wbt .wbt-me .wbt-me-b { display: grid; gap: 3px; }
+.wbt .wbt-me .wbt-row span { color: var(--tw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbt .wbt-me .wbt-row b { font-size: 16px; }
+.wbt .wbt-tier .wbt-ok { position: absolute; right: 8px; top: 6px; text-decoration: none; color: var(--tg); font-size: 13px; line-height: 1; }
+.wbt .wbt-tier.done .wbt-ok { color: var(--tg-2); }

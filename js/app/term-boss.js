@@ -66,6 +66,7 @@ window.TermScene = (() => {
       <section class="wbt-p wbt-squad"><h3>// SQUAD</h3><ol data-t="squad"></ol></section>
       <section class="wbt-p wbt-net"><h3>// NETWORK TRAFFIC <span>dmg/s</span></h3><canvas data-t="net" aria-hidden="true"></canvas><div class="wbt-sub"></div></section>
       <section class="wbt-p wbt-sys"><h3>// SYSTEM</h3><dl data-t="sys"></dl></section>
+      ${K().ME_HTML}
       <div class="wbt-brand"><b>CTRL</b><span>Control the chaos.</span><span>Terminal mode</span></div>`;
     wb.prepend(side);
 
@@ -253,7 +254,7 @@ window.TermScene = (() => {
       const t = performance.now();
       if (p) {
         pullFeed(p);
-        paintId(p); paintOps(p); paintSquad(p); paintTree(p); paintSys(p); K().tiers(tiers, p.combat); paintAlert(p);
+        paintId(p); paintOps(p); paintSquad(p); paintTree(p); paintSys(p); K().me(side.querySelector('[data-t="me"]')); K().tiers(tiers, p.combat); paintAlert(p);
         if (fo && p.now > fo.end) fo = null;
         for (const [id, e] of evs) if (p.now > (e.end || e.hit || 0) + 4000) evs.delete(id);
       }

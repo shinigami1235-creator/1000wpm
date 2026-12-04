@@ -496,7 +496,7 @@
   // ---------- the side column: camera slot, hype train and chat ----------
   function Side(host, { mode, onSay }) {
     host.innerHTML = `
-      <div class="sb-cam" data-s="cam"><video muted playsinline autoplay data-s="video" hidden></video><span class="sb-camoff" data-s="camoff">Camera off</span></div>
+      <div class="sb-cam" data-s="cam"><video muted playsinline autoplay data-s="video" hidden></video><div class="sb-camoff" data-s="camoff"><span class="sb-camoff-t">Camera off</span><div class="sb-camfeed"><b>Stream events <small>simulated</small></b><ol data-s="camfeed" aria-live="off"></ol></div></div></div>
       <div class="sb-hype"><div class="sb-hype-h"><b>Hype train</b><span data-s="hypen">0 / 300</span></div><i class="sb-hypebar"><i data-s="hypefill"></i></i></div>
       <div class="sb-chat">
         <div class="sb-chat-h"><b>Simulated viewers</b><span data-s="watching"></span></div>
@@ -521,7 +521,30 @@
     }
     function hype(h) { g('hypen').textContent = `${h.n} / ${h.goal}`; g('hypefill').style.width = (100 * h.n / h.goal) + '%'; }
     function watching(n, sim) { g('watching').textContent = `${fmt(n)} watching${sim ? '' : ''}`; }
-    return { chat, hype, watching, cam: g('cam'), video: g('video'), camoff: g('camoff') };
+    // the camera slot with no camera in it (Gid, 4 Dec 2026: "if you created space for art's streaming then have
+    // simulated events so he won't see it's blank"): follows, subs, bits and raids come in every few seconds, like the
+    // chat beside it, until a real feed is wired
+    const EV_NAMES = ['kbd_kai', 'typo_tamer', 'hotswap_hana', 'keycap_kid', 'fn_layer.jo', 'thockwave', 'solderboy', 'inkline', 'clackattack', 'sprintkey', 'homerow_hero', 'nightowl_ns', 'lube_lord', 'pbt_pixel', 'switch_sam'];
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const EV = [
+      n => `<b>${n}</b> followed`,
+      n => `<b>${n}</b> subscribed for ${2 + Math.floor(Math.random() * 22)} months`,
+      n => `<b>${n}</b> gifted ${pick([1, 1, 5, 5, 10])} subs`,
+      n => `<b>${n}</b> cheered ${pick([100, 100, 250, 500, 1000])} bits`,
+      n => `<b>${n}</b> is raiding with ${12 + Math.floor(Math.random() * 180)} viewers`,
+      n => `<b>${n}</b> followed`,
+    ];
+    function camEvent() {
+      const list = g('camfeed'); if (!list) return;
+      const li = document.createElement('li');
+      li.innerHTML = pick(EV)(esc(pick(EV_NAMES)));
+      list.append(li);
+      while (list.children.length > 7) list.firstElementChild.remove();
+    }
+    for (let i = 0; i < 4; i++) camEvent();
+    let evT = 0;
+    (function next() { evT = setTimeout(() => { if (!host.isConnected) return; camEvent(); next(); }, 3500 + Math.random() * 4000); })();
+    return { chat, hype, watching, cam: g('cam'), video: g('video'), camoff: g('camoff'), stop: () => clearTimeout(evT) };
   }
 
   // ---------- sound for both views ----------
