@@ -1294,7 +1294,7 @@ window.SuperScene = (() => {
         boss: { group: g || null, parts: model && model.cineParts ? model.cineParts() : [], height: (model && model.height) || 16, pos: out => out.copy(anchors.core), top: out => out.copy(anchors.head), base: out => out.set(anchors.core.x, 0, anchors.core.z), react: target.react },
         caster: { group: art ? art.group : null, bot: art, pos: out => (bots ? bots.aim(out) : out.copy(artPos).setY(2.6)), place: () => {} },
         allies: [],
-        audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,
+        audio: window.SuperAudio ? { ac: () => SuperAudio.combat().ac, out: () => SuperAudio.combat().bus, on: () => SuperAudio.on !== false, duck: (k, s2) => SuperAudio.duck(k, s2) } : null,
       };
     }
     // a team-up (js/app/combat/teamup.js): the 100 cutscene's hold, plus the helper who called it; the other helpers sit it out

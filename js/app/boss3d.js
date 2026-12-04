@@ -3822,7 +3822,7 @@ window.BossScene = (() => {
         stage: true,
         quiet: () => { if (kit && kit.arcs) kit.arcs.tick(99); },
         hide: [sparks, boltMesh, youRing, ...squadRings, ...scene.children.filter(o => o.isLine || o.isLineSegments || (o.geometry && (o.geometry.type === 'RingGeometry' || o.geometry.type === 'CircleGeometry')))],
-        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => BossAudio.duck(k, s2) } : null,
+        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, out: () => BossAudio.out().bus, on: () => BossAudio.on, duck: (k, s2) => BossAudio.duck(k, s2) } : null,
       };
     }
     // a team-up (js/app/combat/teamup.js): your bot and the squad mate who called it, on the boss, the rest of the raid off stage.

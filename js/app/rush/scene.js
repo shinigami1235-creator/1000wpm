@@ -1712,7 +1712,7 @@ window.RushScene = (() => {
         boss: { group: fig ? fig.root : null, height: bossH(), pos: out => coreWorld(out), top: out => target.top(out), base: out => target.base(out), react },
         caster: { group: bot ? bot.group : null, bot: bot ? bot.f : null, pos: out => out.copy(bot ? bot.at : YOU), place: () => {} },
         allies: [],
-        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => (window.RushAudio ? RushAudio.duck(k, s2) : BossAudio.duck(k, s2)) } : null,
+        audio: window.BossAudio ? { ac: () => BossAudio.out().ac, out: () => BossAudio.out().bus, on: () => BossAudio.on, duck: (k, s2) => (window.RushAudio ? RushAudio.duck(k, s2) : BossAudio.duck(k, s2)) } : null,
       }),
       live: () => visible && !document.hidden,
       setBoss,

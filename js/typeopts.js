@@ -76,8 +76,8 @@ window.TypeOpts = (() => {
     // the site's sound switch (TT.soundOn, the speaker button in the menu), and a volume for each kind of sound (Gid, 4 Dec 2026)
     { id: 'sound', group: 'sound', name: 'Sound', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'Every sound on the site. The speaker button in the menu does the same.' },
-    { id: 'volMusic', group: 'sound', name: 'Music', def: '100', range: true, values: VOLS, line: 'The fight music and the 100-combo cutscenes.' },
-    { id: 'volFx', group: 'sound', name: 'Effects', def: '100', range: true, values: VOLS, line: 'Shots, hits, spells, blocks, alerts and key clicks.' },
+    { id: 'volMusic', group: 'sound', name: 'Music', def: '100', range: true, values: VOLS, line: 'The fight music.' },
+    { id: 'volFx', group: 'sound', name: 'Effects', def: '100', range: true, values: VOLS, line: 'Shots, hits, spells, the 100-combo cutscenes, blocks, alerts and key clicks.' },
     { id: 'volVoice', group: 'sound', name: 'Voices', def: '100', range: true, values: VOLS, line: 'Boss roars and the crowd.' },
     { id: 'clicks', group: 'sound', name: 'Key sounds', def: 'on', values: [['on', 'On'], ['off', 'Off']],
       line: 'The click of your keyboard on every key.' },

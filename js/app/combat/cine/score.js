@@ -588,13 +588,22 @@ window.CineScore = (() => {
     let ac = null;
     try { ac = audio.ac(); } catch (e) { return null; }
     if (!ac || (audio.on && !audio.on())) return null;
-    // the cutscene score counts as music: the typing options' Music slider (WPMAudio.out, js/core.js)
-    const B = bus(ac, window.WPMAudio && WPMAudio.out ? WPMAudio.out(ac, 'music') : ac.destination), I = kit(ac, B);
+    // out: the mode's own effects bus, the path its spell sounds already play through (Gid, 5 Dec 2026: Doom played silent
+    // in his Chrome on the site's Music output); else the typing options' Music slider (WPMAudio.out, js/core.js)
+    let dest = null, via = 'speakers';
+    try { dest = audio.out ? audio.out() : null; if (dest) via = 'fight effects'; } catch (e) { dest = null; }
+    if (!dest || dest.context !== ac) { dest = window.WPMAudio && WPMAudio.out ? WPMAudio.out(ac, 'music') : ac.destination; via = window.WPMAudio ? 'site music' : 'speakers'; }
+    const B = bus(ac, dest), I = kit(ac, B);
+    // the level coming out of the score, in dB, for the cutscene's check that it made a sound
+    const an = ac.createAnalyser(); an.fftSize = 2048; B.out.connect(an);
+    const buf = new Float32Array(2048);
+    let peak = -120;
+    const tap = setInterval(() => { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; peak = Math.max(peak, 10 * Math.log10(s / buf.length + 1e-12)); }, 100);
     return {
-      ac,
+      ac, via, level: () => peak,
       cue(name, off = 0) { const f = CUES[name]; if (f) f(I, ac.currentTime + 0.05 - off); },
       play(fn) { fn(I, ac.currentTime + 0.02); },
-      close() { const t = ac.currentTime; B.out.gain.setTargetAtTime(0, t + 0.5, 0.4); setTimeout(() => { try { B.out.disconnect(); } catch (e) {} }, 3000); },
+      close() { clearInterval(tap); const t = ac.currentTime; B.out.gain.setTargetAtTime(0, t + 0.5, 0.4); setTimeout(() => { try { B.out.disconnect(); } catch (e) {} }, 3000); },
     };
   }
   function render(name, secs) {

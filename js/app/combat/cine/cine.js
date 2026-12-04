@@ -395,8 +395,9 @@ window.Cine = (() => {
     let scored = false;
     if (music && def.score) { try { music.cue(def.score, 0); scored = true; } catch (e) { why += (why ? '; ' : '') + 'the cue failed: ' + (e && e.message); console.error(e); } }
     if (music && music.ac && music.ac.state !== 'running') why += (why ? '; ' : '') + 'the sound was ' + music.ac.state;
-    // the fight music only goes down when the score is there to take its place
-    if (raw.audio && raw.audio.duck && (scored || !def.score)) raw.audio.duck(0.06, def.len / 1000 + 0.8);
+    // the fight music carries on under the cutscene at its own level (Gid, 5 Dec 2026)
+    // a score that ran but made no sound is reported too, with the context's details
+    if (scored && music.level) setTimeout(() => { const db = music.level(); if (db < -70) { const w = `the score made no sound (${music.ac.state}, ${music.ac.sampleRate} Hz, ${music.via})`; Cine.lastAudio.why = w; console.warn('[cine] ' + (def.name || id) + ' sound:', w); document.dispatchEvent(new CustomEvent('cine-audio', { detail: { name: def.name || id, why: w, scored: false } })); } }, 2500);
     Cine.lastAudio = { id, scored, why, ctx: music && music.ac ? music.ac.state : 'none', at: new Date().toISOString() };
     if (why && def.score) { console.warn('[cine] ' + (def.name || id) + ' sound:', why); document.dispatchEvent(new CustomEvent('cine-audio', { detail: { name: def.name || id, why, scored } })); }
     try { if (raw.renderer) raw.renderer.compile(raw.scene, raw.camera); } catch (e) {}

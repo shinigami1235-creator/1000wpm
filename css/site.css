@@ -1721,9 +1721,12 @@ dialog.gg .gg-op { --op-w: 190px; --op-top: 24px; --op-left: 22px; height: auto;
     --side-w: clamp(250px, 17vw, 330px);
     max-width: none; margin: 0; display: grid; column-gap: 16px;
     grid-template-columns: minmax(0, 1fr) var(--side-w);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    grid-template-areas: "hp hp" "stage squad" "type strip" "type demo";
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "hp hp" "stage squad" "type type";
   }
+  /* the words run the full width under the arena; the stats strip and the demo note under the squad go (Gid, 5 Dec 2026:
+     "the lower portion may not be needed so the text can be full screen to type"). The scoreboard stays on Tab */
+  .page-boss .wb:not(.wbt):not(.rush-fight) > .wb-strip, .page-boss .wb:not(.wbt):not(.rush-fight) > .wb-demo { display: none; }
   .page-boss .wb:not(.wbt):not(.rush-fight) > .boss-hpbox { grid-area: hp; }
   .page-boss .wb:not(.wbt):not(.rush-fight) > .boss-stage { grid-area: stage; --stage-h: clamp(300px, calc(100svh - var(--reserve)), 1100px); }
   .page-boss .wb:not(.wbt):not(.rush-fight) > .boss-type { grid-area: type; }

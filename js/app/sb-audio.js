@@ -189,7 +189,9 @@ window.SuperAudio = (() => {
     duckG.gain.setValueAtTime(duckG.gain.value, t);
     duckG.gain.linearRampToValueAtTime(k, t + (k < duckG.gain.value ? 0.06 : 0.35));
   }
+  // no ducking: the music keeps its level and everything plays on top (Gid, 5 Dec 2026: "Can we just continue the sounds and add the sound effects on top? the lowering makes it sound like stutters"). Only the streamer's mic still lowers it
   function duck(level, secs) {
+    return;
     if (!ac) return;
     evDuck = Math.min(level, performance.now() < evUntil ? evDuck : 1);
     evUntil = Math.max(evUntil, performance.now() + secs * 1000);

@@ -179,6 +179,7 @@ window.BossAudio = (() => {
   // cut a cutscene's short, and each duck climbed back slowly over its whole length, so the music sat low for seconds)
   let dkK = 1, dkUntil = 0;
   function duck(level, s) {
+    return;   // no ducking: the music keeps its level and the effects play on top (Gid, 5 Dec 2026: "Can we just continue the sounds and add the sound effects on top? the lowering makes it sound like stutters")
     if (!ac || !musicBus) return;
     const t = ac.currentTime;
     if (dkUntil > t) { level = Math.min(level, dkK); s = Math.max(s, dkUntil - t); }
@@ -210,7 +211,7 @@ window.BossAudio = (() => {
     clearTimeout(cutTimer);
     cutTimer = cutName ? setTimeout(cutSwitch, Math.max(0, (back - now - 0.3) * 1000)) : 0;
   }
-  const CUT_K = 0.55;
+  const CUT_K = 1;   // no dip before a hit any more (Gid, 5 Dec 2026); the cut still times a phase change to the hit
   function cutSwitch() {
     cutTimer = 0;
     if (!cur || !ac || cutBack <= ac.currentTime || !cutName) return;

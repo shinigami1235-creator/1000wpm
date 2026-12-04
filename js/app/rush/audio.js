@@ -66,6 +66,7 @@ window.RushAudio = (() => {
   // held at k for secs, back over the last 0.4 s; an overlapping duck keeps the deeper level and the later end (as BossAudio)
   let dkK = 1, dkUntil = 0;
   function duck(k, secs) {
+    return;   // no ducking: the music keeps its level and the effects play on top (Gid, 5 Dec 2026: "Can we just continue the sounds and add the sound effects on top? the lowering makes it sound like stutters")
     const o = out(); if (!o) return;
     const t = o.context.currentTime;
     if (dkUntil > t) { k = Math.min(k, dkK); secs = Math.max(secs, dkUntil - t); }
