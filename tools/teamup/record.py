@@ -50,11 +50,13 @@ with sync_playwright() as pw:
         # in play a team-up is only called with no attack at you under 9 s away; wait for that here too, so a boss
         # charging an attack (or its counter-shot) doesn't carry on into the recording
         if not RUSH:
-            CLEAR = "(() => { const f = _ob.fight(), st = f && f.state && f.state(); return !st || !(st.targets || []).some(x => x.kind === 'block' && x.left != null && x.left < 9000); })()"
+            # (and the boss not in the middle of a move: a wind-up starts its charge the moment the attack is queued)
+            CLEAR = ("(() => { const f = _ob.fight(), st = f && f.state && f.state(); if (st && (st.targets || []).some(x => x.kind === 'block' && x.left != null && x.left < 9000)) return false;"
+                     " const i = _ob.arena().scene.info(), a = i && i.acts && i.acts.acts; return !a || Object.values(a).every(v => v == null || v === 'reel'); })()")
             if not page.evaluate(CLEAR):
                 page.evaluate('_ob.hold(false)'); t1 = time.time()
-                while time.time() - t1 < 40 and not page.evaluate(CLEAR): time.sleep(0.3)
-                time.sleep(1.5); page.evaluate('_ob.hold(true)'); time.sleep(1)
+                while time.time() - t1 < 60 and not page.evaluate(CLEAR): time.sleep(0.1)
+                page.evaluate('_ob.hold(true)'); time.sleep(2.5)
         page.evaluate(f"""(() => {{ const sc = {SC}, m = ({MATES})[0]; Cine.manual = true;
             Cine.play('team:{tid}', Object.assign({{}}, sc.teamCtx(m && m.name), {{ mode: 'outbreak' }})); }})()""")
         n = int(L * a.fps) - 1; tt = time.time()
