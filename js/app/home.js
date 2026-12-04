@@ -47,7 +47,7 @@ Router.register('home', (() => {
                 <p class="hm-kicker">Incoming transmission</p>
                 <h1 id="map-h">CTRL needs operators.</h1>
                 <p class="hm-lede">You don't need to be the fastest. You need to keep typing. Founded by Art, 10000wpm.</p>
-                <div class="hm-go"><a class="btn" href="#/type">Start typing</a><button class="hm-race" type="button" data-to-race>Race Art</button></div>
+                <div class="hm-go"><a class="btn" href="#/type">Start typing</a></div>
               </div>
               <div class="hm-stage" data-map-stage>
                 <div class="hm-map" data-map>
@@ -82,16 +82,13 @@ Router.register('home', (() => {
           </div>
         </section>
 
-        <section class="hero-race" id="race" aria-labelledby="race-h">
-          <h2 id="race-h">Race Art</h2>
-          <div class="typebox idle" data-race tabindex="-1"></div>
-          <div class="hr-bar">
-            <div class="hr-pace">
-              <div class="score you"><b data-you>0</b><span>Your wpm</span></div>
-              <div class="score art"><b data-art>${TT.ART_WPM}</b><span>Art's wpm</span></div>
-            </div>
-            <p class="hint" data-hint>Start typing to race. Press <kbd>Tab</kbd> to start over.</p>
-          </div>
+        <section class="home-welcome" id="welcome" aria-labelledby="welcome-h">
+          <p class="hw-kicker">[ WELCOME TO THE CTRL NETWORK ]</p>
+          <h2 id="welcome-h">Welcome, Operator.</h2>
+          <p>Our mission is to defend the network against digital threats. We fight not as individuals, but as one collective force.</p>
+          <p>Every operator matters. Every keystroke makes a difference. No matter your speed or experience, your contribution brings us closer to victory.</p>
+          <p class="hw-need">The network needs you.</p>
+          <a class="btn hw-join" href="#/boss">[ JOIN THE RAID ]</a>
         </section>
 
         <section class="home-art" aria-label="Art">
@@ -149,12 +146,6 @@ Router.register('home', (() => {
       </div>`;
 
     stops.push(WorldMap.mount(el.querySelector('.hero-map')));
-    stops.push(HeroRace.mount(el.querySelector('.hero-race')));
-    el.querySelector('[data-to-race]').addEventListener('click', () => {
-      const r = el.querySelector('.hero-race');
-      r.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      document.activeElement.blur();   // with nothing focused, the next key starts the race
-    });
     // the keyboards sit far below the map, so three.js loads when they come near the screen
     const stage = el.querySelector('[data-stage]');
     let stopKb = null;
@@ -175,7 +166,7 @@ Router.register('home', (() => {
     nudge(el);
   }
 
-  // the line under the race for players with no runs, no placement test and no lessons yet.
+  // the line under the welcome for players with no runs, no placement test and no lessons yet.
   // Hide keeps it hidden on this device.
   function nudge(el) {
     const l = WPM.learn();
@@ -183,8 +174,8 @@ Router.register('home', (() => {
     const p = UI.el(`<p class="home-nudge"><span>New to typing? The <a href="#/type/learn">academy</a> teaches it from the home row.</span>
       <button type="button" aria-label="Hide this line"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></p>`);
     p.querySelector('button').addEventListener('click', () => { TT.store.set('wpm-learn-nudge', 'off'); p.remove(); });
-    const race = el.querySelector('.hero-race');
-    if (race) race.after(p); else el.prepend(p);
+    const hi = el.querySelector('.home-welcome');
+    if (hi) hi.after(p); else el.prepend(p);
   }
 
   function unmount() {

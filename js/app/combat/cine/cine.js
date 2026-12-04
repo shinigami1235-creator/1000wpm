@@ -212,12 +212,19 @@ window.Cine = (() => {
     }
     function expand(on) {
       if (!host || !raw.expand) return;
+      // the site's top bar stays on screen above the cutscene (Gid, 4 Dec: "the menu header disappears during world
+      // boss ... keep it"): pinned to the top over the fight, and the cutscene fills the window below it
+      const bar = document.querySelector('header.top');
       if (on) {
         for (const k of ['position', 'inset', 'zIndex', 'background', 'width', 'height', 'maxWidth', 'maxHeight', 'margin', 'borderRadius']) saved[k] = host.style[k];
-        Object.assign(host.style, { position: 'fixed', inset: '0', zIndex: '80', background: '#000', width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', margin: '0', borderRadius: '0' });
+        const bh = bar ? bar.offsetHeight : 0;
+        if (bar) { saved.bar = [bar.style.position, bar.style.top, bar.style.left, bar.style.right, bar.style.zIndex, bar.style.transform]; Object.assign(bar.style, { position: 'fixed', top: '0', left: '0', right: '0', zIndex: '81', transform: 'none' }); }
+        Object.assign(host.style, { position: 'fixed', inset: `${bh}px 0 0 0`, zIndex: '80', background: '#000', width: '100vw', height: `calc(100vh - ${bh}px)`, maxWidth: 'none', maxHeight: 'none', margin: '0', borderRadius: '0' });
         window.dispatchEvent(new Event('resize'));
       } else {
-        Object.assign(host.style, saved);
+        if (bar && saved.bar) { const [p, t, l, r, z, tf] = saved.bar; Object.assign(bar.style, { position: p, top: t, left: l, right: r, zIndex: z, transform: tf }); saved.bar = null; }
+        const { bar: _b, ...rest } = saved;
+        Object.assign(host.style, rest);
         window.dispatchEvent(new Event('resize'));
       }
     }

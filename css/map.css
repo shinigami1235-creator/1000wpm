@@ -235,7 +235,7 @@
 /* the plain list of modes, phone only */
 .page-home .hm-modes { display: none; }
 
-.page-home .hero-race { margin-top: 72px; }
+.page-home .home-welcome { margin-top: 72px; }
 
 @media (prefers-reduced-motion: reduce) {
   .page-home .hm-feed li.in, .page-home .hm-call { animation: none; }
@@ -279,7 +279,7 @@
   .page-home .hm-modes .hex svg { width: 16px; height: 16px; }
   .page-home .hm-modes b { display: block; font: 600 var(--t-m)/1.2 var(--f-head); color: var(--ink); }
   .page-home .hm-modes small { display: block; font: 400 var(--t-xs)/1.35 var(--f-head); color: var(--ink-2); }
-  .page-home .hero-race { margin-top: 48px; }
+  .page-home .home-welcome { margin-top: 48px; }
 }
 
 /* ---------- Outbreaks (OUTBREAKS.md): red dots on their cities, a tag each, the card with Join ---------- */

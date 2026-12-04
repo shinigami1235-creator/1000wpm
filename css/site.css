@@ -435,19 +435,14 @@ body:has(.page-duel) #rain, body:has(.page-party) #rain { opacity: .035; }
 .page-home p a:hover { color: var(--accent); text-decoration-color: currentColor; }
 .page-home kbd { font: 400 var(--t-xs)/1 var(--f-mono); color: var(--ink-2); background: rgba(255,255,255,.06); border: 0; padding: 3px 5px; }
 
-/* the race: a typing field with a solid fill so the falling code stops behind it */
-.page-home .hero-race h1, .page-home .hero-race h2 { font: 600 var(--t-l)/1.2 var(--f-head); color: var(--ink); letter-spacing: .01em; margin: 0 0 12px; }
-.page-home .hero-race .typebox {
-  padding: 30px 36px 32px; background: linear-gradient(var(--tint), var(--tint)), var(--solid);
-}
-.page-home .hero-race .typetext { font-size: var(--t-hero); line-height: 1.6; letter-spacing: 0; color: var(--ink-3); }
-.page-home .hero-race .typetext .demo { color: var(--ink); text-shadow: none; }
-.page-home .hero-race .typetext .ok { color: var(--accent); text-shadow: none; }
-.page-home .hero-race .typetext .bad { color: var(--red); text-shadow: none; text-underline-offset: 6px; }
-.page-home .hero-race .typetext .bad.sp { background: rgba(255,77,94,.25); }
-.page-home .hero-race .caret { width: 2px; box-shadow: none; }
-.page-home .hero-race .ghost { width: 2px; box-shadow: none; opacity: 1; }
-.page-home .hero-race .ghost::after { left: 5px; top: -1.25em; font: 500 var(--t-xs)/1 var(--f-head); letter-spacing: .02em; }
+/* the welcome to a new operator: a solid panel so the falling code stops behind it */
+.page-home .home-welcome { max-width: 760px; margin-inline: auto; padding: 30px 36px 32px; background: linear-gradient(var(--tint), var(--tint)), var(--solid); border-left: 2px solid var(--accent); }
+.page-home .home-welcome .hw-kicker { margin: 0 0 14px; font: 500 var(--t-xs)/1.2 var(--f-mono); letter-spacing: .14em; color: var(--accent); }
+.page-home .home-welcome h2 { font: 600 var(--t-l)/1.2 var(--f-head); color: var(--ink); letter-spacing: .01em; margin: 0 0 14px; }
+.page-home .home-welcome p { max-width: 62ch; margin: 0 0 12px; font: 400 var(--t-m)/1.55 var(--f-head); color: var(--ink-2); }
+.page-home .home-welcome .hw-need { margin: 18px 0 20px; color: var(--ink); font-weight: 600; }
+.page-home .home-welcome .hw-join { font-family: var(--f-mono); letter-spacing: .08em; }
+@media (max-width: 640px) { .page-home .home-welcome { padding: 22px 20px 24px; } }
 
 /* you against Art, then the hint */
 .page-home .hr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; margin-top: 16px; padding: 0 2px; }
@@ -537,7 +532,6 @@ body:has(.page-duel) #rain, body:has(.page-party) #rain { opacity: .035; }
 @media (max-width: 640px) {
   .page.page-home { padding: 20px 14px 32px; }
   .page-home { --t-hero: 21px; }
-  .page-home .hero-race .typebox { padding: 18px 16px 20px; }
   .page-home .hr-bar { gap: 10px 24px; }
   .page-home .hr-pace { gap: 32px; }
   .page-home .hint { margin-left: 0; text-align: left; }

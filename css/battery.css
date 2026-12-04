@@ -106,7 +106,7 @@
 .page-boss .boss-type.bat-out .wb-over { display: none; }
 /* nothing reaches a bot that's out, so the punch's break bar goes too */
 .page-boss .boss-stage.bat-out .wb-break { display: none; }
-.page-boss .wb-out { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 40%, rgba(20,4,8,.55), rgba(2,2,3,.88)); animation: wb-out-in .5s ease-out both; }
+.page-boss .wb-out { position: fixed; inset: var(--top-h, 44px) 0 0 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 40%, rgba(20,4,8,.55), rgba(2,2,3,.88)); animation: wb-out-in .5s ease-out both; }
 @keyframes wb-out-in { from { opacity: 0; } }
 .page-boss .wb-out-card { display: grid; gap: 12px; width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 18px 20px; background: rgba(var(--bg-2-rgb), .96); border: 1px solid rgba(255,77,94,.45); box-shadow: 0 0 40px rgba(0,0,0,.6), 0 0 18px rgba(255,42,58,.15); }
 .page-boss .wb-out-card > small { font: 400 12px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; color: var(--red); }
