@@ -9,7 +9,8 @@
 //
 //   Account.state()                 { status: 'off' | 'loading' | 'in', email, profile, needsProfile }
 //   Account.on(fn) -> off           fn(state) after every change
-//   Account.sendLink(email, create) -> Promise<{ ok, why }>   emails a sign-in link; create false for existing accounts only
+//   Account.sendLink(email, create) -> Promise<{ ok, why }>   emails a 6-digit code and a link; create false for existing accounts only
+//   Account.verifyCode(email, code) -> Promise<{ ok, why }>   signs in with the code
 //   Account.signInWith(provider)    'google' | 'discord', leaves the page; Account.PROVIDERS lists the ones set up
 //   Account.setBirth(date)          'YYYY-MM-DD' typed before making an account; false when under 13
 //   Account.createProfile(date)     -> Promise<{ ok, why }>   for a signed-in player with no profile yet
@@ -231,8 +232,20 @@ window.Account = (() => {
     if (!error) return { ok: true };
     console.error(error);
     if (/signups? not allowed|not found/i.test(error.message)) return { ok: false, why: 'No account uses that email. Make one with Create account.' };
-    if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) return { ok: false, why: 'Too many sign-in emails. Wait a few minutes and send again.' };
+    if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) return { ok: false, why: 'Too many codes asked for. Wait a minute and send again.' };
     return { ok: false, why: 'The email could not be sent. Try again in a minute.' };
+  }
+
+  // the code from the email; signs in on any device, unlike the link
+  async function verifyCode(email, code) {
+    code = String(code || '').replace(/\D/g, '');
+    if (code.length < 6) return { ok: false, why: 'Type the 6-digit code from the email.' };
+    try { await boot(); } catch (e) { return { ok: false, why: e.message }; }
+    const { error } = await sb.auth.verifyOtp({ email: String(email).trim(), token: code, type: 'email' });
+    if (!error) return { ok: true };
+    console.error(error);
+    if (error.status === 429) return { ok: false, why: 'Too many tries. Wait a few minutes and try again.' };
+    return { ok: false, why: 'That code is wrong or has run out. Check the newest email.' };
   }
 
   async function signInWith(provider) {
@@ -266,7 +279,7 @@ window.Account = (() => {
     PROVIDERS, MIN_AGE,
     state: () => st,
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
-    sendLink, signInWith, setBirth, createProfile, signOut, owner, age, save: push,
+    sendLink, verifyCode, signInWith, setBirth, createProfile, signOut, owner, age, save: push,
     blocked: () => !!read(BLOCK, 0),
     birth: () => read(BIRTH, ''),
   };

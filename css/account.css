@@ -14,3 +14,4 @@ dialog.acct-dlg { width: min(420px, calc(100vw - 32px)); }
 .acct-dlg b { color: var(--ink); word-break: break-all; }
 .acct-providers { display: grid; gap: 8px; }
 .acct-or { text-align: center; margin: 12px 0 !important; font-size: 13px; }
+.acct-dlg .acct-code { font: 700 26px/1 var(--f-mono, monospace); letter-spacing: .35em; text-align: center; padding: 12px; }

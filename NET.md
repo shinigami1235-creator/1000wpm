@@ -427,7 +427,7 @@ Sign-in and cloud saves run on Supabase (project `stormtyper`, Singapore), all o
 | `saves` | every `wpm-` localStorage key except the device-only ones in `LOCAL`, plus `rev` | the player, for their own row |
 
 - Accounts are for players 13 and over. The date of birth comes before the email, and the database refuses a younger one.
-- Sign-in is an emailed link for now. Supabase's own mail sender is for testing and sends only a few emails an hour, so custom SMTP goes in before launch, which also lets the email show a 6-digit code instead of a link.
+- Sign-in is a 6-digit code emailed from noreply@stormtyper.com through Resend (free: 3,000 emails a month, 100 a day), set as custom SMTP in Supabase. The email also has a link that works in the browser that asked. The email templates are in `server/supabase/emails/`. Supabase allows 30 auth emails an hour until the limit is raised under Authentication > Rate Limits.
 - Google and Discord appear once their apps are set up in Supabase and listed in `PROVIDERS`.
 - Saves only write over the `rev` this browser last saw, so a newer save from another device wins.
 - Gid's and Art's owner access is `owner = true` on their profiles: `update profiles set owner = true where id = '<user id>';` in the SQL editor.

@@ -100,7 +100,7 @@ window.AccountUI = (() => {
         <label class="label" for="acct-email">Email</label>
         <input class="field" id="acct-email" type="email" required autocomplete="email" spellcheck="false" placeholder="you@example.com">
         <p class="msg" data-msg></p>
-        <div class="row"><button class="btn out" type="button" data-x>Cancel</button><button class="btn" type="submit">Send sign-in link</button></div>
+        <div class="row"><button class="btn out" type="button" data-x>Cancel</button><button class="btn" type="submit">Send code</button></div>
       </form>`;
     dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
     dlg.querySelectorAll('[data-prov]').forEach(b => b.addEventListener('click', () => { b.disabled = true; Account.signInWith(b.dataset.prov); }));
@@ -111,13 +111,33 @@ window.AccountUI = (() => {
       btn.disabled = true; msg.textContent = 'Sending…';
       const r = await Account.sendLink(email, mode === 'create');
       if (!r.ok) { btn.disabled = false; msg.textContent = r.why; return; }
-      dlg.innerHTML = `
-        <h2 id="acct-dlg-h">Check your email</h2>
-        <p>Open the link we sent to <b>${e(email)}</b> in this browser.</p>
-        <div class="row"><button class="btn" type="button" data-x>OK</button></div>`;
-      dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
+      codeStep(email);
     });
     setTimeout(() => { const i = dlg.querySelector('#acct-email'); if (i) i.focus(); }, 0);
+  }
+
+  function codeStep(email) {
+    dlg.innerHTML = `
+      <form data-step="code">
+        <h2 id="acct-dlg-h">Check your email</h2>
+        <p>Type the code we sent to <b>${e(email)}</b>.</p>
+        <label class="sr-only" for="acct-code">Code</label>
+        <input class="field acct-code" id="acct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required placeholder="123456">
+        <p class="msg" data-msg></p>
+        <div class="row"><button class="btn out" type="button" data-x>Cancel</button><button class="btn" type="submit">Sign in</button></div>
+      </form>`;
+    dlg.querySelector('[data-x]').addEventListener('click', () => dlg.close());
+    const f = dlg.querySelector('form'), inp = f.querySelector('input');
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, ''); });
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const btn = f.querySelector('[type=submit]'), msg = f.querySelector('[data-msg]');
+      btn.disabled = true; msg.textContent = 'Signing in…';
+      const r = await Account.verifyCode(email, inp.value);
+      if (r.ok) { dlg.close(); return; }
+      btn.disabled = false; msg.textContent = r.why;
+    });
+    setTimeout(() => inp.focus(), 0);
   }
 
   return { mount, open };
