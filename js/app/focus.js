@@ -17,10 +17,25 @@ window.Focus = (() => {
     return name === 'play' && sub === 'race';
   }
 
-  let fadeT = 0, want = false;
+  // The typing test also goes full screen while focus mode is on (Art, 5 Dec 2026: "please make it full screen"),
+  // from the first key, which counts as the press a browser needs. It leaves full screen on the result, on Esc and on
+  // a new route, but not when the mouse only peeks at the top bar.
+  let fadeT = 0, want = false, wentFull = false;
+  const testPage = () => { const [name = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('/'); return name === 'type' && !sub; };
+  function goFull() {
+    const d = document.documentElement;
+    if (!testPage() || document.fullscreenElement || !d.requestFullscreen) return;
+    d.requestFullscreen({ navigationUI: 'hide' }).then(() => { wentFull = true; }).catch(() => {});
+  }
+  function leaveFull() {
+    if (wentFull && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    wentFull = false;
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wentFull) { wentFull = false; end(); } });
   function start(box) {
     if (!enabled() || !here() || want) return;
     want = true;
+    goFull();
     // on a short screen the text can sit low with the panels above it gone, so bring it up
     if (box && box.getBoundingClientRect().top > innerHeight * 0.45) {
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,7 +46,8 @@ window.Focus = (() => {
     // one frame later, so the transition is in place before the values change
     requestAnimationFrame(() => { if (want) html.classList.add('focus-typing'); });
   }
-  function end() {
+  function end(peek) {
+    if (!peek) leaveFull();
     if (!html.classList.contains('focus-fade')) return;
     want = false;
     html.classList.remove('focus-typing');
@@ -56,9 +72,9 @@ window.Focus = (() => {
     if (!active()) return;
     const top = document.querySelector('header.top');
     const h = top ? top.offsetHeight : 70;
-    if (e.clientY <= h + 8) end();
+    if (e.clientY <= h + 8) end(true);
   }, { passive: true });
 
-  addEventListener('wpm-route', end);
+  addEventListener('wpm-route', () => end());
   return { start, end, active, enabled, setEnabled };
 })();
