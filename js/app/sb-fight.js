@@ -1009,9 +1009,9 @@ window.SuperFight = (() => {
           if (F.phase >= 2 && at >= nextGrab && !F.targets.some(x => x.kind === 'block')) {
             const w = F.pick(['cyber', 'common'], [5, 8]);
             const ms = F.win(w.length, 1.7) + 700;
-            F.addTarget('block', w, ms, { owner: 'arm', attack: 'grab', dmg: soft([0, 0, 11, 13][F.phase]) });
+            F.addTarget('block', w, ms, { owner: 'arm', attack: 'grab', dmg: soft([0, 0, 8, 9][F.phase]) });
             F.emit('windup', { kind: 'grab', owner: 'arm', ms, side: F.rng() < 0.5 ? -1 : 1 });
-            nextGrab = at + ms + F.gap([0, 0, 13000, 10500][F.phase]);
+            nextGrab = at + ms + F.gap([0, 0, 17000, 14000][F.phase]);
             nextLaser = Math.max(nextLaser, at + ms + 2200); nextOverflow = Math.max(nextOverflow, at + ms + 2200);
             nextTubes = Math.max(nextTubes, at + ms + 2500); nextWall = Math.max(nextWall, at + ms + 2500);
           }
