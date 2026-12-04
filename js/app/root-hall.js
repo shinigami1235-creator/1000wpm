@@ -8,6 +8,10 @@
 //   pop(at, n)          floor plates burst up round a big impact and tumble
 //   throwPlate(a, b, s) the boss tears a floor plate up and throws it (phase 4 volleys)
 //   vent(k)             the cooling towers blow steam; they vent harder as the fight heats up
+//   view(fn)            a cutscene's camera: fn(x, z) true sinks the rack standing there, fast; view(null) gives the
+//                       hall back to the game camera
+//   prop(kind)          one free-standing 'rack' or 'tower' in the hall's look, for a cutscene to move about
+//                       (js/app/combat/cine/team/syntax-wb.js): { group, glow, dispose } or null before the models load
 // The arena turns under the camera (boss3d orbit), so the racks live in the turning floor group and
 // any rack that would stand between the camera and the fight sinks into the floor until the view moves on.
 //
@@ -74,7 +78,7 @@
     }));
     const bodyMat = outlineMat(0.9, true);
     const glowMat = keep(new THREE.MeshBasicMaterial({ color: pal.a.clone() }));
-    let rackBody = null, rackGlow = null;
+    let rackBody = null, rackGlow = null, propGeo = null, viewFn = null;
     const rackK = new Float32Array(N).fill(1);
 
     // ---------- cable trenches: lines in the floor along the aisles, with data running in to the boss ----------
@@ -173,6 +177,7 @@
         const m = new M4(), q = new THREE.Quaternion(), s = new V();
         towerAt.forEach((w, i) => { m.compose(new V(w.x, 0, w.z), q, s.setScalar(w.s)); towerBody.setMatrixAt(i, m); towerGlow.setMatrixAt(i, m); });
         for (const t of [towerBody, towerGlow]) { t.frustumCulled = false; env.add(t); }
+        propGeo = { rack: [rg, rackGlow.geometry], tower: [towerBody.geometry, towerGlow.geometry] };
         loaded = true;
       })
       .catch(e => console.warn('root hall: models did not load', e));
@@ -269,13 +274,13 @@
           const rk = racks[i];
           let want;
           if (rk.cover) want = rk.on && t < rk.until ? 1 : 0;
-          else { toWorld(rk.x, rk.z, w1); want = inView(w1.x, w1.z, cz) ? 0 : 1; }
+          else { toWorld(rk.x, rk.z, w1); want = (viewFn ? viewFn(w1.x, w1.z) : inView(w1.x, w1.z, cz)) ? 0 : 1; }
           if (rk.reset !== undefined) {
             // sink, put upright, rise
             want = 0;
             if (rk.rise <= 0.01) { rk.tip = 0; rk.tipAt = -1; rk.reset = undefined; }
           }
-          const rate = rk.cover ? (want ? 3.2 : 2) : 1.6;
+          const rate = rk.cover ? (want ? 3.2 : 2) : viewFn ? 14 : 1.6;
           rk.rise += clamp(want - rk.rise, -dt * rate, dt * rate);
           if (rk.cover && rk.rise <= 0.001 && t > rk.until) rk.on = false;
           // toppling: each rack falls once the one before it has hit it
@@ -375,6 +380,21 @@
       for (const p of pl) p.on = false;
       ventBoost = 0;
     }
+    // one rack or tower on its own: the same models and shader, as a one-instance mesh (the shader reads the instance
+    // matrix), under a group the caller moves. Its glow material is its own, so a cutscene can tint or dim it
+    function prop(kind) {
+      if (!propGeo || !propGeo[kind]) return null;
+      const [bg, gg] = propGeo[kind];
+      const body = bg.clone();
+      if (kind === 'rack') body.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array([1]), 1));
+      const bm = kind === 'rack' ? bodyMat : towerMat;
+      const gm = new THREE.MeshBasicMaterial({ color: (kind === 'rack' ? pal.a : pal.b).clone().multiplyScalar(kind === 'rack' ? 1 : 1.6) });
+      const group = new THREE.Group(), id = new M4();
+      const mb = new THREE.InstancedMesh(body, bm, 1), mg = new THREE.InstancedMesh(gg, gm, 1);
+      for (const m of [mb, mg]) { m.setMatrixAt(0, id); m.frustumCulled = false; group.add(m); }
+      return { group, glow: gm, dispose() { if (group.parent) group.parent.remove(group); body.dispose(); gm.dispose(); } };
+    }
+    function view(fn) { viewFn = typeof fn === 'function' ? fn : null; }
     function setDetail(d) { detail = d; steam.visible = d > 0.5; if (towerGlow) towerGlow.visible = d > 0.4; }
     let dead = false;
     function dispose() { dead = true; for (const m of [trench, steam, plates, rackBody, rackGlow, towerBody, towerGlow]) if (m && m.parent) m.parent.remove(m); }
@@ -382,7 +402,7 @@
       return { loaded, camZ: camZf(), sunk: racks.filter(r => !r.cover && r.rise < 0.5).length, up: racks.filter(r => !r.cover && r.rise > 0.5).length, down: racks.filter(r => r.tip > 0.3).length, cover: racks.filter(r => r.cover && r.on).length,
         plates: pl.filter(p => p.on).length, steam: Array.from(stLife).filter(x => x < 1).length };
     }
-    return { ready, frame, topple, cover, coverHit, pop, throwPlate, vent, flash, reset, detail: setDetail, dispose, info };
+    return { ready, frame, topple, cover, coverHit, pop, throwPlate, vent, flash, reset, detail: setDetail, dispose, info, prop, view };
   }
   window.RootHall = { create };
 })();

@@ -90,6 +90,8 @@ window.BossScene = (() => {
       dbg: () => impl && impl.dbg(),
       aq: () => impl && impl.aq(),   // tests: the scene, camera, renderer and the dress
       cineCtx: by => impl && impl.cineCtx(by),   // by: the raider who cast it, when you're watching someone else's   // a 100-combo cutscene's hold on the scene (js/app/combat/cine/cine.js)
+      teamCtx: by => impl && impl.teamCtx(by),   // a team-up's cutscene (js/app/combat/teamup.js): cineCtx plus the squad mate who called it
+      mates: () => (impl ? impl.mates() : []),     // your squad mates on stage now: [{ id, slot }]
       raidInfo: () => impl && impl.raidInfo(),
       // with no scene (WebGL off or still loading) the release lands at once
       release: (tier, power, onLand) => { if (impl && impl.live()) impl.release(tier, power, onLand); else if (onLand) onLand(null, null); },
@@ -1606,7 +1608,7 @@ window.BossScene = (() => {
     const side = { next: 9, k: 2, seq: 0 };
     const SIDE_KINDS = ['lunge', 'laser', 'sweep', 'slam', 'lunge', 'laser', 'quake', 'scan', 'rain', 'grab'];
     function sideTick(t) {
-      if (!flight || reduce || dead || SHOWN < ONSCREEN || t < side.next) return;
+      if (!flight || reduce || dead || SHOWN < ONSCREEN || t < side.next || teamHold) return;
       const busy = evs.some(x => x.type === 'slam' && (x.side ? t < x.e : x.e > t - 0.5 && x.s < t + 4.5)) ||
         current(t, 'adds') || current(t, 'shield') || current(t, 'volley') || locks.some(l => t < l.h + 0.5) || t - roarAt < 2.6 || (fo && t < fo.e + 1.5);
       if (busy) { side.next = t + 0.8; return; }
@@ -3177,7 +3179,8 @@ window.BossScene = (() => {
       // the World Boss; recordings step the clock by hand, so they never showed it)
       const rnow = nowS(), cdt = Math.min(0.1, Math.max(0, rnow - lastReal)); lastReal = rnow;
       if (paused) dt = 0;
-      if (cine) dt = cine.dt ? cine.dt(dt) : dt * cine.world;
+      // (capped as live play is: a team-up runs the world at full speed, and a recording's stepped clock can hand it several seconds at once)
+      if (cine) dt = Math.min(0.1, cine.dt ? cine.dt(dt) : dt * cine.world);
       if (!visible || document.hidden || (opts.hold && opts.hold())) return;   // nothing to see under the line-up
       // hit-stop slows everything but the shared clock for a few frames
       const pnow = performance.now();
@@ -3822,6 +3825,88 @@ window.BossScene = (() => {
         audio: window.BossAudio ? { ac: () => BossAudio.out().ac, on: () => BossAudio.on, duck: (k, s2) => BossAudio.duck(k, s2) } : null,
       };
     }
+    // a team-up (js/app/combat/teamup.js): your bot and the squad mate who called it, on the boss, the rest of the raid off stage.
+    // The boss keeps moving and recoiling (the team-up runs the arena's world at full speed) but takes no swing at anyone:
+    // attacks winding up on a flank squad, lock-ons and shots in flight are put aside for the film and come back after it,
+    // with any whose moment passed during it settled quietly (the raid fought on; its rules never read this scene)
+    let teamHold = null;
+    const hvD = new V();
+    function mates() { return crew.filter(c => c.id !== 'you' && c.slot !== RAID && c.slot < ONSCREEN && !c.down && !(flight && flight.isDown(c.slot))).map(c => ({ id: c.id, slot: c.slot })); }
+    function teamCtx(by) {
+      const c = cineCtx();
+      const ms = crew.filter(x => x.id !== 'you' && x.slot !== RAID && x.slot < ONSCREEN && !x.down && !(flight && flight.isDown(x.slot)));
+      const m = ms.find(x => x.id === by) || ms[0];
+      if (m && m.op) {
+        c.partner = { slot: m.slot, bot: m.op, group: m.op.group, pos: out => out.copy(raidPos[m.slot]), place: v => { if (v) cineAt.set(m.slot, v.clone()); else cineAt.delete(m.slot); } };
+        c.allies = c.allies.filter(a => a.slot !== m.slot);
+      }
+      c.others = crew.filter(x => x !== m && x.id !== 'you' && x.op).map(x => x.op.group);
+      if (crowd) c.others.push(...crowd.meshes);
+      // the raid's loose effects (hit glows, sight lines, rings left from the fight) stay off for the film: the world runs on
+      // and keeps spawning them where the raid stood, and the film's camera goes places the game's never does
+      const keepSet = new Set([root, env, ...(crowd ? crowd.meshes : [])]);
+      for (const o of scene.children) {
+        if (keepSet.has(o) || o.isLight || o.isCamera || o.name === 'cine') continue;
+        if (!(o.isSprite || o.isLine || o.isLineSegments || o.isPoints)) continue;
+        if (o.geometry) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere && o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 30) continue; }
+        c.hide.push(o);
+      }
+      // Syntax Error's own team-ups (js/app/combat/cine/team/syntax-wb.js) use the hall's racks and towers and pull its power
+      c.hall = hall;
+      // every light on the boss at k of its own brightness (0 dark, 1 as it was): glows, seams, lines, its floating blocks.
+      // The colours are read when the dimming starts and put back exactly at lights(1)
+      let lit = null;
+      c.boss.lights = k => {
+        if (k >= 1) { if (lit) { for (const [col, v] of lit) col.copy(v); lit = null; } return; }
+        if (!lit) {
+          lit = []; const seen = new Set(), add = col => { if (col && col.isColor && !lit.some(x => x[0] === col)) lit.push([col, col.clone()]); };
+          root.traverse(o => { for (const mt of [].concat(o.material || [])) {
+            if (!mt || seen.has(mt)) continue; seen.add(mt);
+            if (mt.isMeshBasicMaterial || mt.isLineBasicMaterial || mt.isPointsMaterial || mt.isSpriteMaterial) add(mt.color);
+            if (mt.emissive) add(mt.emissive);
+            for (const n in mt.uniforms || {}) add(mt.uniforms[n].value);
+            if (mt.userData && mt.userData.uSeam) add(mt.userData.uSeam.value);
+          } });
+        }
+        for (const [col, v] of lit) col.copy(v).multiplyScalar(Math.max(0, k));
+      };
+      // the page holds you from the moment it asks for this (boss.js playTeam, the cut-in comes first): an attack at your
+      // squad comes back after the film shifted by the time it took, as the rules shift your timers; a flank squad's that
+      // landed in the meantime is settled quietly
+      const t0 = nowS(), q0 = c.quiet;
+      c.quiet = () => {
+        if (q0) q0();
+        teamHold = { evs: evs.splice(0), locks: locks.splice(0) };
+        if (fx && fx.clear) fx.clear();   // your typing charge's orb, left where your bot stood
+        // racks between the film's camera and the boss sink into the floor (the game camera's own rule only knows its view)
+        if (hall && hall.view) hall.view((x, z) => {
+          camera.getWorldDirection(hvD); hvD.y = 0; if (hvD.lengthSq() < 1e-6) return false; hvD.normalize();
+          const dx = x - camera.position.x, dz = z - camera.position.z, along = dx * hvD.x + dz * hvD.z;
+          const reach = Math.max(14, Math.hypot(root.position.x - camera.position.x, root.position.z - camera.position.z)) + 4;   // to the boss, or past a two-shot of the bots
+          return along > -2 && along < reach && Math.abs(dx * hvD.z - dz * hvD.x) < 3.2 + along * 0.2;
+        });
+        for (const s of shots) if (s.on) { s.on = false; s.g.visible = false; }
+      };
+      const end0 = c.end;
+      c.end = () => {
+        end0();
+        if (hall && hall.view) hall.view(null);
+        if (c.boss.lights) c.boss.lights(1);
+        if (!teamHold) return;
+        const t = nowS(), d = t - t0, h = teamHold; teamHold = null;
+        const sh = x => { for (const k of ['s', 'e', 'h', 'blocked', 'u']) if (typeof x[k] === 'number' && x[k] > t0) x[k] += d;
+          for (const z of x.shots || []) { if (z.l > t0) z.l += d; if (z.a > t0) z.a += d; } for (const z of x.adds || []) { if (z.s > t0) z.s += d; if (z.u > t0) z.u += d; } };
+        for (const x of h.evs) {
+          if (!x.side) { sh(x); if (t > x.e + 0.5) continue; evs.push(x); continue; }
+          if (t > x.e + 0.5) continue;
+          if (t >= x.h) x.hitDone = x.cutDone = x.covered = true;
+          evs.push(x);
+        }
+        for (const l of h.locks) { if (l.h > t0) { l.h += d; l.t0 += d; } if (t < l.h + 0.5) locks.push(l); }
+        side.next = Math.max(side.next, t + 3);
+      };
+      return c;
+    }
     function pause(on) { paused = !!on; }
     function stats() { return window.Warm3D ? Warm3D.stats(scene) : null; }
     function info() { return { hall: hall ? hall.info() : null, phase, palTo, stage, dead, shots: shots.filter(s => s.on).length, adds: adds.filter(a => a.on).length, evs: evs.length, x: mv.x, z: mv.z, fx: fx ? fx.info() : null, calls: lastCalls, tris: lastTris }; }
@@ -3830,7 +3915,7 @@ window.BossScene = (() => {
     applyPal(1);
     // for tests: where the raid's bots are, the target zone's centre, who is down
     const raidInfo = () => ({ crew: crew.map(c => c.id), locks: locks.map(l => ({ slot: l.slot, out: l.outcome, fired: l.fired })), side: evs.filter(z => z.side).map(z => ({ k: z.side, kind: z.kind, out: z.outcome, cut: !!z.cut, hit: z.hitDone })), st: flight ? [0, 1, 2].map(i => { const s = flight.S[i]; return { run: !!s.run, down: s.downAt, rep: s.repairOf, by: s.repairBy }; }) : null, threat: (() => { const x = own(nowS()); return x ? { id: x.id, toHit: +(x.h - nowS()).toFixed(2), cut: !!x.cut } : null; })(), aim: aim.toArray(), pos: raidPos.slice(0, ONSCREEN).concat([raidPos[RAID]]).map(p => p.toArray().map(x => +x.toFixed(2))), down: flight ? raidPos.map((_, i) => flight.isDown(i) ? i : -1).filter(i => i >= 0) : [] });
-    return { cineCtx, eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, stats, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
+    return { cineCtx, teamCtx, mates, eject, faceoffPower, faceoffResult, foInfo: () => (fo ? { s: fo.s, c: fo.c, x: fo.x, r: fo.r, e: fo.e, power: fo.power, win: fo.win, point: foS, now: nowS() } : null), press, raidInfo, breakCharge, setHit, wave, live, setPhase, setFrac, event, hit, returnShot, killAdd, block, stagger, hurt, setShield, setWeak, defeat, revive, screen, info, stats, dispose, cast, fizzle, aura, fxEvent, react, freezeAttack, pause, charge: chargeOrb, feed, release, crew: setCrew, act, lock, sideAttack, orbitInfo: () => ({ phi: orbit.phi, w: orbit.w, turn: bossTurn }), director: () => director,
       aq: () => (aq ? aq.state() : null),
       dbg: () => ({ THREE, scene, camera, renderer, composer, grabTell, sightTell, sight, evs, flight, raidPos, dress, kit, root, extras: [dust, decals, rainMesh, retMesh, guide, scanBeam, scanHot, ...qWalls.map(w => w.m)], liftY, gameLook: gameLook.clone(), lookCur: lookCur.clone(), adv, curY: cur.y }) };
   }

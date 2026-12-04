@@ -45,6 +45,7 @@ window.BossKit = (() => {
       if (RICH) return richSeamed(m, k);
       m.onBeforeCompile = sh => {
         sh.uniforms.uSeam = { value: G.clone().multiplyScalar((S.seam || 1.0) * k * 0.9) };
+        m.userData.uSeam = sh.uniforms.uSeam;   // reachable from outside (boss3d.js dims every light for the Hard Reset team-up)
         sh.uniforms.uSeed = { value: rnd(0, 50) };
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP; varying vec3 vSN;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = position; vSN = normal;');

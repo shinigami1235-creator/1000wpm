@@ -569,7 +569,7 @@ Router.register('boss', (() => {
   // space then clears it as TOO LATE without spending the stack word or the combo.
   function retarget() { target = { stack: true }; }
   function onChar(ch) {
-    if (!st || st.defeatedAt || counting()) return;
+    if (!st || st.defeatedAt || counting() || teamOn) return;
     if (batKey()) return;   // battery: resets the idle clock; nothing to type once your bot is out
     const t = performance.now();
     lastKeyAt = now();
@@ -591,6 +591,7 @@ Router.register('boss', (() => {
     renderQueue();
   }
   function onBack(whole) {
+    if (teamOn) return;
     if (batKey()) return;   // battery
     if (!typed) return;
     typed = whole ? '' : typed.slice(0, -1);
@@ -753,6 +754,7 @@ Router.register('boss', (() => {
       ok = r.ok;
     }
     if (tag.kind === 'spell') { if (ok) hit(); else missWord(word); castSpell(tag.spell, ok && wasClean); return; }
+    if (tag.kind === 'team') { if (ok) hit(); else missWord(word); if (team) { if (ok) team.typed(tag.src); else team.missed(tag.src); } return; }
     if (!ok) { missWord(word); return; }
     hit();
     if (tag.kind === 'assist') {
@@ -885,7 +887,7 @@ Router.register('boss', (() => {
     if (st && !st.defeatedAt && !isDown) foresee(t); else soon = [];
     const live = new Map([...soon, ...mech].map(m => [m.id, m]));
     for (let i = 1; i < tags.length; i++) {
-      const g = tags[i]; if (!g || g.kind === 'spell') continue;
+      const g = tags[i]; if (!g || g.kind === 'spell' || g.kind === 'team') continue;
       const m = live.get(g.src);
       // a cover word placed behind your block waits while the block is still to type
       if (!m && g.kind === 'assist' && g.ev && (live.has(g.ev.id) || armed.has(g.ev.id))) continue;
@@ -1085,6 +1087,67 @@ Router.register('boss', (() => {
     // a raid hold ends for everyone at once: wait for its countdown to start
     if (g.group && g.until) { const wait = g.until - COUNT_MS - Date.now(); if (wait > 0) await new Promise(res => setTimeout(res, wait)); }
   }
+  // ---------- team-ups (js/app/combat/teamup.js; Gid, 4 Dec 2026) ----------
+  // One of your squad mates calls one now and then: its word lights orange in your line, the mate types its side, and
+  // when you've both typed it a film plays of your two bots on Syntax Error. Like the specials picker it holds only you:
+  // your line and the attacks at you wait (selPause), the raid fights on. Then the boss takes the hit, as a spell of yours.
+  // Damage is half a Doom (power 1200 against Doom's 2400): a raid boss has a raid's HP, so the Outbreaks' 5% of its HP
+  // would be far too much here.
+  const TEAM_POWER = 1200;
+  let team = null, teamOn = false;
+  const mateId = m => m.demoId || m.id;
+  function makeTeam() {
+    if (team || !window.TeamUp || !squad || !scene || !scene.teamCtx) return;
+    team = TeamUp.create({
+      boss: 'syntax-wb', now,
+      helpers: () => {
+        const on = new Set((scene && scene.mates ? scene.mates() : []).map(x => x.id));
+        return squad ? squad.members().filter(m => !m.you && !m.down && on.has(mateId(m))).map(m => ({ name: m.name, id: mateId(m), wpm: TeamUp.wpmOf(m.name) })) : [];
+      },
+      free: () => teamFree(),
+      light: c => {
+        const src = 'team:' + c.id.replace(/^team:/, '') + ':' + Math.round(now());
+        const at = place(1, { kind: 'team', src, color: c.color, label: c.name.toUpperCase(), due: now() + c.ms, total: c.ms }, NEAR + 1, gapWords());
+        if (at < 0) return null;
+        renderQueue();
+        return src;
+      },
+      dark: id => { for (let i = 0; i < tags.length; i++) if (tags[i] && tags[i].src === id) tags[i] = null; renderQueue(); },
+      play: c => playTeam(c),
+      host: () => q('stage'),
+      sfx: n => { const m = { teamCall: 'offer', teamYou: 'selKey', teamMate: 'selKey', teamGo: 'sting', teamMiss: 'fizzle' }[n]; if (m) cSfx(m); },
+    });
+  }
+  // a call may start: you're in the fight and up, nothing is held, no face-off is near, the boss isn't locked on to you
+  // and nothing aimed at you lands in the next 2.5 s. The raid's attacks overlap almost all the time (in the last phase
+  // there's hardly ever a 2 s gap), so a raid call can't wait for a quiet moment the way an Outbreak's does; the film
+  // holds you instead, as the specials picker does: every attack at you waits for you, the raid fights on.
+  function teamFree() {
+    if (!st || st.defeatedAt || batOut || selAt || watching || teamOn || foE || foSaved || (window.Cine && Cine.active())) return false;
+    if (squad && squad.down()) return false;
+    const t = now(), y = squad && squad.me && squad.me();
+    if (y && y.lockUntil && y.lockUntil > t - 500) return false;
+    if (mech.some(m => m.kind === 'dodge' || (m.due && m.due - t < 2500))) return false;
+    if (soon.some(m => m.opens <= t + 2500 && m.due - t < 2500)) return false;
+    if (R.faceoffsNear && R.faceoffsNear(st, t).some(f => f.start - t < 20000 && f.end > t)) return false;
+    return true;
+  }
+  async function playTeam(c) {
+    if (!window.Cine || !scene || !scene.teamCtx || !st || st.defeatedAt) return null;
+    const m = squad ? squad.members().find(x => x.name === c.helper.name) : null;
+    teamOn = true; selPause(true);
+    typed = ''; target = null; renderQueue();
+    pushFeed({ text: `${c.helper.name} and you: ${c.def.name}`, cls: 'you' });
+    const ctx = Object.assign({}, scene.teamCtx(m ? mateId(m) : null), { mode: 'boss' });
+    await Promise.resolve(Cine.play(c.cine, ctx)).catch(() => null);
+    selPause(false); teamOn = false;
+    if (!el || !st || st.defeatedAt) return null;
+    const acc = me && me.state ? (me.state().acc ?? 1) : 1;
+    const pw = c.def.wbPower || TEAM_POWER, d = Combat.Damage ? Combat.Damage.spell(pw, { acc }) : { amount: pw };
+    WorldBossNet.sendDamage(d.amount, { kind: 'spell', spell: 'team:' + c.id, pierce: true });
+    later(300, () => { if (el) pushFeed({ text: `${c.def.name} with ${c.helper.name} dealt ${fmt(d.amount)}`, cls: 'you' }); });
+    return null;
+  }
   // another raider's cutscene holds the raid: your keys stop, you watch it, then 3, 2, 1 with everyone
   let watching = null;
   function watchCine(e) {
@@ -1235,6 +1298,8 @@ Router.register('boss', (() => {
     const t = now();
     if (selAt) { selHold(t); return; }
     if (watching) return;
+    if (!team) makeTeam();
+    if (team) team.update();
     if (me) me.tick();
     if (squad && !st.defeatedAt && !batOut) squad.tick(t, st.phase || 0);
     const isDown = !!(squad && squad.down()) || !!batOut;   // battery: once your bot is out, nothing reaches you
@@ -2629,6 +2694,9 @@ Router.register('boss', (() => {
       special: id => { const r = me && me.debug.special(id); if (r) runCast(r.spell, r); return !!r; },
       spx: () => spx && spx.sel,
       paused: () => !!selAt,
+      team: () => { if (!team) makeTeam(); return team; },   // team-ups: state(), force(id, helper), mateNow()
+      teamFree: () => teamFree(),
+      teamHold: on => { if (on) { teamOn = true; selPause(true); } else { selPause(false); teamOn = false; } },   // tools: the hold a team-up's film plays under
       // casts a spell as if it had been offered and typed cleanly
       cast: id => { const sp = Combat.spell(id); if (!sp || !me) return false; me.debug.offer([id]); typed = ''; target = null; castSpell(sp, true); return true; },
       // a fizzle of it, as if typed with a typo; how picks the block or dodge ('shield' | 'swat' | 'dodge')
@@ -2654,6 +2722,7 @@ Router.register('boss', (() => {
     payOwed();
     spellT.forEach(clearTimeout); spellT = [];
     if (spx) { spx.off(); spx = null; } selAt = 0;
+    if (team) { team.dispose(); team = null; } teamOn = false;
     if (me) me.bus.clear();
     me = null; cSnd = null; words = null; chg = null;
     squadOffs.forEach(f => f()); squadOffs = [];

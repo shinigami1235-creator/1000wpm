@@ -310,6 +310,16 @@ window.Cine = (() => {
         a.place(at);
         return { ...a, pos: out => out.copy(at) };
       });
+      // a team-up's partner (js/app/combat/teamup.js) stands beside the caster, and both bots are there from the first
+      // frame (the scene moves them to their new places only on its next frame, and a team-up reads where they stand now)
+      if (raw.partner) {
+        const pg = raw.partner.group, at = F.C.clone().addScaledVector(F.side, 5.5).addScaledVector(F.dir, 0.6);
+        if (pg) at.y = pg.position.y;
+        if (raw.partner.place) raw.partner.place(at);
+        if (pg) pg.position.set(at.x, pg.position.y, at.z);
+        ctx.partner = { ...raw.partner, pos: out => out.copy(at) };
+      }
+      if (raw.caster.group) raw.caster.group.position.set(F.C.x, raw.caster.group.position.y, F.C.z);
       F.dist = want;
     }
     ctx.caster = caster; ctx.allies = allies;

@@ -16,4 +16,4 @@ and the init script that skips the intro (see `home.py`).
 | `sbs2.py` | The Superboss stream view (the camera slot and its simulated events) |
 | `probe.py` | Traces fx, model and raid calls while a cutscene plays, to find what fires a stray effect |
 
-Team-up renders use `tools/teamup/record.py` (one team-up per run, under `flock /home/claude/wt/render.lock`).
+World Boss raid team-up stills use `tools/teamup/wb-stills.py`, which serves the repo's files itself (no web server). Team-up renders use `tools/teamup/record.py` (one team-up per run, under `flock /home/claude/wt/render.lock`).

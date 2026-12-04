@@ -526,3 +526,7 @@ html.sb-clear .sb-arena .spx-panel { right: calc(var(--edge, 4cqh) * 1.5); }
 .rush .tu-card, .ob-rushpage .tu-card { top: auto; bottom: 48px; left: auto; right: 16px; transform: translateY(8px); }
 .rush .tu-card.in, .ob-rushpage .tu-card.in { transform: none; }
 .rush .tu-card.go, .rush .tu-card.off { transform: translateY(-6px); }
+/* the World Boss raid: the card sits in the stage's top-left corner, clear of the boss and the scoreboard */
+.page-boss .tu-card { top: 14px; left: 14px; transform: translateY(-8px); }
+.page-boss .tu-card.in { transform: none; }
+.page-boss .tu-card.go, .page-boss .tu-card.off { transform: translateY(-6px); }
