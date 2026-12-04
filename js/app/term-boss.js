@@ -279,6 +279,9 @@ window.TermScene = (() => {
         if (!e || evs.has(e.id)) return;
         evs.set(e.id, e);
         const p = peek(), NAMEA = (p && p.attackName) || {};
+        // a wind-up: it pulls back with its glow lit until the attack lands, then lunges (term-kit.js windup)
+        if (e.type === 'slam' || e.type === 'charge') art.windup(e.hit - now);
+        else if (e.type === 'faceoff') art.windup(e.clash - now);
         if (e.type === 'slam') line('WARN', `${NAMEA[e.kind] || 'attack'} winding up: ${((e.hit - now) / 1000).toFixed(1)}s to impact`, 'warn');
         else if (e.type === 'charge') line('WARN', `${NAMEA.charge || 'charge'} charging: ${((e.hit - now) / 1000).toFixed(1)}s. Every word breaks it`, 'warn');
         else if (e.type === 'volley') line('WARN', `${e.shots.length} packets launched`, 'warn');
@@ -286,6 +289,8 @@ window.TermScene = (() => {
       },
       hit(h) {
         addDmg(h.dmg || 0, !!h.you);
+        // your spells knock it back hard, a raid crit a little; the raid's other hits leave it be
+        if (h.you) art.kick(2); else if (h.crit) art.kick(1);
         if (h.you && h.kind === 'spell') exec(`-${fmt(h.dmg)}`, 'big');
         if (opts.onImpact) opts.onImpact(h, null, null);
       },
@@ -294,7 +299,7 @@ window.TermScene = (() => {
         const T = window.Combat ? Combat.TIERS : null;
         if (onLand) onLand(null, null);
         paintPayload(0);
-        A.jolt = performance.now() + 160;
+        art.kick(h && (h.crit || h.weak) ? 2 : 1);
         if (!h) return;
         addDmg(h.dmg, true);
         const tn = T && h.tier ? `  x${T[h.tier].mult} ${snake(T[h.tier].name)}` : '';
@@ -304,9 +309,9 @@ window.TermScene = (() => {
       returnShot() {},
       killAdd() {},
       block(id) { blocked.add(id); },
-      stagger() { A.jolt = performance.now() + 300; art.fx('slash', 700); },
-      breakCharge() { line('OK', 'Overflow punch broken', 'ok'); art.fx('ring', 800); },
-      setHit() { A.jolt = performance.now() + 220; },
+      stagger() { art.strike(true); art.kick(3); art.fx('slash', 700); },
+      breakCharge() { line('OK', 'Overflow punch broken', 'ok'); art.strike(true); art.kick(3); art.fx('ring', 800); },
+      setHit() { art.kick(1); },
       hurt() {
         const t = performance.now();
         if (t - hurtAt < 600) return;   // a hit flashes the alert row once; never more than twice a second
@@ -324,9 +329,9 @@ window.TermScene = (() => {
       aura() {},
       wave() { art.fx('ring', 1200); },
       fxEvent(k) { if (k === 'ward') line('SYS', 'Safe mode took the hit', 'sys'); },
-      react(k) { if (k === 'break') { line('DMG', 'Armour plates torn off', 'hit'); art.fx('slash', 900); A.jolt = performance.now() + 400; } },
+      react(k) { if (k === 'break') { line('DMG', 'Armour plates torn off', 'hit'); art.fx('slash', 900); art.kick(3); } },
       freezeAttack(id) { frozen.add(id); },
-      pause(on) { paused = !!on; },
+      pause(on) { paused = !!on; art.hold(paused); },
       charge(level) { paintPayload(level); },
       feed() {},
       crew() {},
@@ -343,6 +348,7 @@ window.TermScene = (() => {
       cineCtx: () => ({ terminal: true, host, log: (tag, text) => line(tag, text, 'exec'), artFx: art.fx }),
       defeat(instant) {
         line('SYS', 'Target down. Process terminated', 'sys');
+        art.strike(true);
         if (instant) { A.dead = 1; return; }
         const t0 = performance.now();
         clearInterval(defeatT);
@@ -352,11 +358,12 @@ window.TermScene = (() => {
           if (u >= 1) { clearInterval(defeatT); if (!gone && opts.onBoom) opts.onBoom(); }
         }, 120);
       },
-      revive() { clearInterval(defeatT); A.dead = 0; A.frac = 1; A.phase = 0; lastStageF = 1; blocked.clear(); frozen.clear(); evs.clear(); fo = null; line('SYS', 'New target online', 'sys'); },
+      revive() { art.strike(true); clearInterval(defeatT); A.dead = 0; A.frac = 1; A.phase = 0; lastStageF = 1; blocked.clear(); frozen.clear(); evs.clear(); fo = null; line('SYS', 'New target online', 'sys'); },
       screen: () => null,
       info: () => ({ terminal: true, log: n.log.children.length }),
       dispose() {
         gone = true;
+        art.strike(true);
         clearInterval(timer); clearInterval(defeatT); clearTimeout(execT);
         removeEventListener('resize', art.fit);
         for (const [x, parent, next] of moved.reverse()) { if (parent.isConnected) parent.insertBefore(x, next && next.parentNode === parent ? next : null); }

@@ -8,6 +8,12 @@
 //                                   hot (the glow cells in alert red), dim (the glow cells unlit), over ({ key, draw }:
 //                                   a drawing held over the picture until it is cleared, redrawn when key changes)
 //     .fx(kind, ms)  .paint(t)  .fit()  .set(data)   kind: a name below, or a function u -> cells
+//     .kick(power)                  a hit knocks it back: 1 a raid hit, 2 your payload or a crit, 3 a stagger or armour off
+//     .windup(ms)  .strike()        it pulls back with its glow lit for ms, then lunges (strike() early ends it)
+//     .hold(on)                     stops the motion (the game paused)
+//   The portrait moves (Art, 4 Dec 2026: "moving a bit more", "react more whenever it gets attacked"): it drifts round
+//   a slow oval inside its panel, quicker each phase, and its glow breathes. It is motion and no flashes, so it runs
+//   with Reduce flashing on; with the OS's reduced motion it holds still and a hit only shifts it one cell.
 //   TermKit.log(olEl)               .line(tag, text, cls, time)  .trim()
 //   TermKit.net(canvas, label)      .add(dmg, mine)  .paint()   damage a second, the last 90 s
 //   TermKit.tiers(el, state)        the five combo tiers from Combat.TIERS, state { combo, tier }
@@ -27,7 +33,43 @@ window.TermKit = (() => {
     'cryo-lock': 'lock', 'safe-mode': 'frame', 'combo-shield': 'frame', 'hyper-thread': 'scan', 'system-purge': 'scan', frenzy: 'scan', 'void-sphere': 'ring', 'kernel-panic': 'lock', 'root-access': 'scan', 'quantum-split': 'frame' };
 
   // ---------- the ASCII portrait ----------
+  const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const DRIFT = [8, 7, 6, 5, 4];   // seconds a lap of the oval takes, by phase
   function art(pre, data) {
+    const moves = !still() && !!pre.animate;
+    if (moves) pre.classList.add('wbt-live');
+    let lap = -1, kickAt = 0, wind = null, windT = 0;
+    const play = (frames, o) => { try { return pre.animate(frames, { composite: 'add', ...o }); } catch (e) { return null; } };
+    function kick(power = 1) {
+      const t = performance.now();
+      st.jolt = Math.max(st.jolt, t + 120 + 60 * power);
+      paint(t); setTimeout(() => paint(), 140 + 60 * power);
+      if (!moves || (power < 2 && t - kickAt < 450)) return;
+      kickAt = t;
+      const x = 2 + 2.5 * power;
+      play([{ transform: 'none' }, { transform: `translateX(${x}%) scale(${1 - 0.02 * power}) rotate(${0.7 * power}deg)`, offset: 0.25 },
+        { transform: `translateX(${-x * 0.25}%)`, offset: 0.65 }, { transform: 'none' }], { duration: 260 + 90 * power, easing: 'ease-out' });
+    }
+    const PULL = 'translateY(-3%) scale(1.06)';
+    function windup(ms) {
+      if (!(ms > 0)) return;
+      strike(true);
+      st.hot = true; paint();
+      if (moves) wind = play([{ transform: 'none' }, { transform: PULL }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+      windT = setTimeout(() => strike(), ms);
+    }
+    function strike(quiet) {
+      clearTimeout(windT);
+      const was = !!wind || st.hot;
+      if (wind) { wind.cancel(); wind = null; }
+      if (!was) return;
+      st.hot = false; paint();
+      if (!quiet && moves) play([{ transform: PULL }, { transform: 'translateY(2%) scale(1.12)', offset: 0.3 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+    }
+    function hold(on) {
+      pre.style.animationPlayState = on ? 'paused' : '';
+      for (const a of pre.getAnimations ? pre.getAnimations() : []) if (a.playState !== 'finished') on ? a.pause() : a.play();
+    }
     let ART, AH, AW, order;
     const GLYPH = '01#/\\<>{}[]=+*';
     const st = { frac: 1, phase: 0, weak: false, dead: 0, jolt: 0, hide: null, drop: 0, hot: false, dim: false, over: null };
@@ -86,6 +128,11 @@ window.TermKit = (() => {
       const k = (fxNow ? 'fx' + Math.floor(t / 120) : '') + (st.over ? 'o' + st.over.key : '') + st.frac.toFixed(3) + st.phase + st.weak + st.dead.toFixed(2) + jolt + st.hide + st.drop + st.hot + st.dim;
       if (k === key) return;
       key = k;
+      if (moves) {
+        const l = DRIFT[Math.min(DRIFT.length - 1, st.phase | 0)];
+        if (l !== lap) { lap = l; pre.style.setProperty('--drift', l + 's'); }
+        pre.style.animationPlayState = st.dead > 0 ? 'paused' : '';
+      }
       let html = '';
       for (let r = 0; r < AH; r++) {
         let line = '', run = '', cls = '';
@@ -106,12 +153,13 @@ window.TermKit = (() => {
     function fit() {
       const box = pre.parentNode; if (!box || !AW) return;
       const w = box.clientWidth - 10, h = box.clientHeight - 10;
-      const fs = Math.max(3, Math.min(w / (AW * 0.602), h / AH));
+      // 0.86 of the panel when it moves, so the oval and a knock-back stay inside it
+      const fs = Math.max(3, Math.min(w / (AW * 0.602), h / AH) * (moves ? 0.86 : 1));
       pre.style.fontSize = fs.toFixed(2) + 'px';
       key = '';
     }
     set(data);
-    return { state: st, fx, paint, fit, set, size: () => ({ w: AW, h: AH }) };
+    return { state: st, fx, paint, fit, set, kick, windup, strike, hold, size: () => ({ w: AW, h: AH }) };
   }
 
   // ---------- the operation log: newest at the bottom, whole lines only ----------

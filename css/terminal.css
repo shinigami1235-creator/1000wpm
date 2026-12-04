@@ -338,3 +338,27 @@ body.term-on .page-boss .wb-out-card :is(h2, p, small, span, b) { font-family: v
 body.term-on .page-boss .wb-out-card .btn { background: none; border: 1px solid var(--tg); color: var(--tg); box-shadow: none; clip-path: none; font-family: var(--f-mono); }
 /* phones: the site puts the words first in the typing panel; the panel's header stays on top */
 .page-boss .wbt .boss-type > .wbt-typehead { order: -1; }
+
+/* the portrait's motion (term-kit.js art, Art 4 Dec 2026): a slow oval round its panel, a lap of --drift (8 s, then
+   quicker each phase), and the glow breathing every 2.8 s. Knock-backs and wind-ups are added on top from the script. */
+@property --wbt-glow { syntax: '<number>'; inherits: true; initial-value: 0; }
+.wbt .wbt-pre.wbt-live { animation: wbtDrift var(--drift, 8s) linear infinite, wbtGlow 2.8s ease-in-out infinite; will-change: transform; }
+.wbt .wbt-pre.wbt-live b.r, .wbt .wbt-pre.wbt-live b.h { text-shadow: 0 0 calc(var(--wbt-glow) * .55em) currentColor; }
+.wbt .wbt-pre b.h { color: var(--tw); }
+@keyframes wbtGlow { 50% { --wbt-glow: 1; } }
+@keyframes wbtDrift {
+  0% { transform: translate(0.00%, -2.50%); }
+  8.33% { transform: translate(2.50%, -2.17%); }
+  16.67% { transform: translate(4.33%, -1.25%); }
+  25% { transform: translate(5.00%, -0.00%); }
+  33.33% { transform: translate(4.33%, 1.25%); }
+  41.67% { transform: translate(2.50%, 2.17%); }
+  50% { transform: translate(0.00%, 2.50%); }
+  58.33% { transform: translate(-2.50%, 2.17%); }
+  66.67% { transform: translate(-4.33%, 1.25%); }
+  75% { transform: translate(-5.00%, 0.00%); }
+  83.33% { transform: translate(-4.33%, -1.25%); }
+  91.67% { transform: translate(-2.50%, -2.17%); }
+  100% { transform: translate(-0.00%, -2.50%); }
+}
+@media (prefers-reduced-motion: reduce) { .wbt .wbt-pre.wbt-live { animation: none; } }
