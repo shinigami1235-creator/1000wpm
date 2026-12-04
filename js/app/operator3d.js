@@ -234,12 +234,14 @@ window.Operator = (() => {
       p.legL = { flex: 4 + b * 6, abd: 8 }; p.legR = { flex: 4 + b * 6, abd: 8 }; p.kneeL = p.kneeR = 6 + b * 14;
       return p;
     },
-    // hands on hips, chest out, a slow look round (Victory Idle)
+    // hands on hips, chest out, a slow look round (Victory Idle). Gid, 4 Dec 2026: the hands sat at the middle of the
+    // belt, so the upper arms go further back and roll further in and the elbows bend less, which puts the hands on
+    // the sides of the hips
     proud(t) {
       const p = BLANK(), br = Math.sin(t * 1.4);
       p.lean = -5 + br * 0.6; p.nod = -6; p.turn = Math.sin(t * 0.45) * 12; p.side = Math.sin(t * 0.3) * 2;
-      p.armL = { flex: -16, abd: 42, twist: 70 }; p.armR = { flex: -16, abd: 42, twist: 70 };
-      p.elbowL = p.elbowR = 100; p.wristL = p.wristR = -10;
+      p.armL = { flex: -22, abd: 40, twist: 85 }; p.armR = { flex: -22, abd: 40, twist: 85 };
+      p.elbowL = p.elbowR = 80; p.wristL = p.wristR = -10;
       p.legL = { flex: 0, abd: 9 }; p.legR = { flex: 0, abd: 9 }; p.kneeL = p.kneeR = 3;
       return p;
     },
@@ -280,11 +282,12 @@ window.Operator = (() => {
       const wind = smooth(t / 0.1), strike = ease((t - 0.1) / 0.07);
       return { pose: strike > 0 ? mixPose(up, down, strike) : mixPose(p, up, wind), base: p };
     },
-    // cover: forearms up and crossed in front of the face, knees bent, chin down behind them
+    // cover: forearms up and crossed in front of the face, knees bent, chin down behind them. Gid, 4 Dec 2026: with
+    // the upper arms rolled in only 15 the forearms stood up beside the head (hands up), so they roll in 70 and cross
     cover(t) {
       const br = Math.sin(t * 9) * 0.6;
       const p = { ...BLANK(), lean: 8, nod: 12, twist: -4,
-        armL: { flex: 72, abd: -10, twist: 15 }, armR: { flex: 76, abd: -14, twist: 15 }, elbowL: 118 + br, elbowR: 126 + br, wristL: -8, wristR: -8, proL: 40, proR: 40,
+        armL: { flex: 75, abd: -5, twist: 70 }, armR: { flex: 78, abd: -8, twist: 70 }, elbowL: 115 + br, elbowR: 120 + br, wristL: -8, wristR: -8,
         legL: { flex: 18, abd: 9 }, legR: { flex: 4, abd: 9 }, kneeL: 30, kneeR: 22 };
       return { pose: p, base: A.idle(t) };
     },

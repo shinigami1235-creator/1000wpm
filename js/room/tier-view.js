@@ -669,7 +669,11 @@ window.RoomView = (() => {
         op = { box: document.createElement('div'), sh: document.createElement('div'), hit: null, st: null, fr: null, key: '', h: 1.75 };
         op.box.className = 'rv-op'; op.sh.className = 'rv-opsh';
         op.box.style.cssText = `width:${300 * OPA}px;height:300px;visibility:hidden`;
-        if (opt.onOp) { op.hit = document.createElement('button'); op.hit.type = 'button'; op.hit.className = 'rv-ophit'; op.hit.title = 'Operator'; op.hit.setAttribute('aria-label', 'Operator'); op.hit.addEventListener('click', () => opt.onOp()); }
+        if (opt.onOp) {
+          op.hit = document.createElement('button'); op.hit.type = 'button'; op.hit.className = 'rv-ophit'; op.hit.title = 'Operator'; op.hit.setAttribute('aria-label', 'Operator');
+          op.hit.addEventListener('click', () => opt.onOp());
+          op.hit.addEventListener('pointerenter', () => opAct(6000));
+        }
       }
       op.box.hidden = op.sh.hidden = false;
       op.box.classList.toggle('mood', !!look && !!look.mood && look.mood !== 'mood-night');   // the room's mood tints it like the cut-outs
@@ -688,24 +692,43 @@ window.RoomView = (() => {
           if (disposed) return;
           o.preset = await (typeof opt.op === 'function' ? opt.op() : opt.op);
           if (disposed) return;
-          const st = await OpStage.mount(o.box, { ops: [{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }], light: 'room', yaw: 0, headroom: 0.1, fps: 30, exposure: 0.92, still: lowGfx() });
+          // live: the poses blend into each other, so its actions (opAct) don't snap
+          const st = await OpStage.mount(o.box, { ops: [{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }], light: 'room', yaw: 0, headroom: 0.3, fps: 30, exposure: 0.92, still: lowGfx(), live: true });
           if (disposed) { st.dispose(); return; }
           o.st = st;
           setTimeout(opWatch, 1500);
         } else await o.st.set([{ preset: o.preset, anim: sp.anim, rot: sp.rot, t: 0.6 }]);
         if (disposed) return;
+        o.st.play(0, sp.anim);
+        opIdle();
         o.key = key; o.fr = o.st.where(0); o.h = o.st.ops[0].height();
         o.dpr = 0; fit(); opPlace();
       } catch (e) { console.error(e); }
       finally { o.busy = false; }
       if (!disposed && T.op && `${T.op.anim}:${T.op.rot}` !== o.key) opPose();   // the tier changed while it loaded
     }
+    // its actions (Gid, 4 Dec 2026: "do some actions"): every 14 to 24 s, and when the pointer comes onto it, it
+    // strikes its win pose for a few seconds and goes back to what it was doing. Not on Low graphics or reduced motion.
+    function opAct(gap = 0) {
+      const o = op; if (!o || !o.st || o.busy || lowGfx() || !motion()) return;
+      const t = performance.now();
+      if (o.actUntil && t < o.actUntil + gap) return;
+      o.actUntil = t + 2800;
+      o.st.play(0, 'celebrate');
+      clearTimeout(o.actT); o.actT = setTimeout(() => { if (!disposed && op === o && o.st && T.op) o.st.play(0, T.op.anim); }, 2800);
+    }
+    function opIdle() {
+      const o = op; if (!o) return;
+      clearTimeout(o.idleT);
+      o.idleT = setTimeout(() => { if (disposed || op !== o) return; if (!document.hidden) opAct(); opIdle(); }, 14000 + Math.random() * 10000);
+    }
     // size and place the stage so the feet land on the spot and the body stands op.h metres tall there
     function opPlace() {
       const sp = T.op; if (!op || !sp) return;
       const [x, y] = sp.at, k = sp.ppm, f = op.fr;
       op.sh.style.cssText = `left:${x - 0.45 * k}px;top:${y - 0.075 * k}px;width:${0.9 * k}px;height:${0.17 * k}px`;
-      if (op.hit) op.hit.style.cssText = `left:${x - 0.2 * k}px;top:${y - op.h * k}px;width:${0.4 * k}px;height:${op.h * k}px`;
+      // the whole body and its arms, so a click on a shoulder or a hand on a hip opens the Operator page too
+      if (op.hit) op.hit.style.cssText = `left:${x - 0.32 * k}px;top:${y - 1.04 * op.h * k}px;width:${0.64 * k}px;height:${1.04 * op.h * k}px`;
       if (!f) return;
       const H = op.h * k / (f.feet[1] - f.head[1]), W = H * OPA;
       op.box.style.cssText = `left:${(x - f.feet[0] * W).toFixed(1)}px;top:${(y - f.feet[1] * H).toFixed(1)}px;width:${W.toFixed(1)}px;height:${H.toFixed(1)}px`;
@@ -769,7 +792,7 @@ window.RoomView = (() => {
       select(id) { select(id); },
       fit,
       get tier() { return opt.tier; },
-      dispose() { disposed = true; if (op) { cancelAnimationFrame(op.raf); if (op.st) op.st.dispose(); } op = null; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis); box.remove(); },
+      dispose() { disposed = true; if (op) { cancelAnimationFrame(op.raf); clearTimeout(op.actT); clearTimeout(op.idleT); if (op.st) op.st.dispose(); } op = null; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', onVis); box.remove(); },
     };
   }
 
