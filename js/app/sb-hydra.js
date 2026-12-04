@@ -27,11 +27,17 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // ---------- materials ----------
   const HC = { fork: C(Theme.hex('accent')), root: C('#3ee6ff'), patch: C('#f2c230') };
   const hullMat = K.armor({ color: '#1d2329', seam: '#39ff88', seamK: 1.1, rim: '#39ff88', rimK: 0.35, metal: 0.7, rough: 0.42, scale: 0.42 });
-  const boneMat = K.armor({ color: '#2c343c', seam: '#39ff88', seamK: 0.6, rimK: 0.25, metal: 0.65, rough: 0.48, scale: 0.9, density: 0.3 });
-  const headMat = {}, ringMat = {}, neckMat = {};
+  const boneMat = K.armor({ color: '#141b21', seam: '#39ff88', seamK: 0.5, rimK: 0.3, metal: 0.6, rough: 0.4, scale: 0.9, density: 0.3 });
+  // (5 Dec 2026, Gid: the same redesign as the Leviathan) pale steel heads, necks and back plates over a dark hull and
+  // dark joints, with lines of each head's own colour along it, so the three read against the pit
+  const STEEL = { fork: '#8694a2', root: '#8a99a6', patch: '#a2998a' };
+  const hullPlateMat = K.armor({ env: 0.6, color: '#7c8b98', seam: '#39ff88', seamK: 0.8, rim: '#ffffff', rimK: 0.45, metal: 0.45, rough: 0.3, scale: 0.6, density: 0.3 });
+  const hullLineMat = K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
+  const headMat = {}, ringMat = {}, neckMat = {}, darkMat = {};
   for (const id of ['fork', 'root', 'patch']) {
-    headMat[id] = K.armor({ color: id === 'patch' ? '#37322a' : '#2a323a', seam: HC[id], seamK: 0.9, rim: HC[id], rimK: 0.3, metal: 0.8, rough: 0.32, scale: 1.1, density: 0.28 });
-    neckMat[id] = K.armor({ color: '#2a3138', seam: HC[id], seamK: 0.5, rim: HC[id], rimK: 0.22, metal: 0.75, rough: 0.38, scale: 0.7, density: 0.1 });
+    headMat[id] = K.armor({ env: 0.6, color: STEEL[id], seam: HC[id], seamK: 0.7, rim: C('#ffffff').lerp(HC[id], 0.35), rimK: 0.55, metal: 0.45, rough: 0.28, scale: 1.1, density: 0.25 });
+    darkMat[id] = K.armor({ color: '#141b21', seam: HC[id], seamK: 0.8, rim: HC[id], rimK: 0.5, metal: 0.6, rough: 0.35, scale: 1.2, density: 0.3 });
+    neckMat[id] = K.armor({ env: 0.6, color: STEEL[id], seam: HC[id], seamK: 0.5, rim: C('#ffffff').lerp(HC[id], 0.35), rimK: 0.45, metal: 0.45, rough: 0.32, scale: 0.7, density: 0.1 });
     ringMat[id] = K.glow(HC[id], 1.7);
   }
   const toothMat = new THREE.MeshStandardMaterial({ color: '#c9d2cc', metalness: 0.3, roughness: 0.35, flatShading: true });
@@ -51,8 +57,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
     // scutes down the back and over the shoulders, each laid on the hull's surface
     const plate = G.cbox(1.7, 0.34, 1.35, 0.12, 0.8, 1);
     const n = new V(), up = new V(0, 1, 0), q = new Q();
-    for (let row = 0; row < 4; row++) {
-      const lat = 0.35 + row * 0.27, cnt = 9 - row;
+    const pale = [], lines = [];
+    for (let row = 0; row < 3; row++) {
+      const lat = 0.38 + row * 0.32, cnt = 7 - row;
       for (let i = 0; i < cnt; i++) {
         const lon = -Math.PI * 0.95 + (i + 0.5) / cnt * Math.PI * 0.9 + row * 0.08;
         n.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
@@ -60,17 +67,20 @@ SuperModels.hydra = function (THREE, K, ctx) {
         n.set(n.x / 1.45, n.y / 0.82, n.z / 1.1).normalize();
         q.setFromUnitVectors(up, n);
         const e = new THREE.Euler().setFromQuaternion(q);
-        const s = 1.15 - row * 0.15;
-        parts.push([plate, p.addScaledVector(n, 0.12).toArray(), [e.x, e.y, e.z], [s, 1, s]]);
+        const s = 1.4 - row * 0.15;
+        pale.push([plate, p.addScaledVector(n, 0.12).toArray(), [e.x, e.y, e.z], [s, 0.7, s]]);
       }
     }
     // shoulder collars where the necks leave the hull
-    for (const [x, y, z] of [[-3.8, 3.4, 2.4], [0, 4.4, 1.2], [3.8, 3.4, 2.4]]) parts.push([G.cbox(2.6, 1.1, 2.6, 0.3, 0.8, 1.1), [x, y, z], [0.45, 0, x * -0.08]]);
+    const collarRing = G.own(new THREE.TorusGeometry(1.25, 0.07, 4, 24).rotateX(Math.PI / 2).translate(0, 0.58, 0));
+    for (const [x, y, z] of [[-3.8, 3.4, 2.4], [0, 4.4, 1.2], [3.8, 3.4, 2.4]]) { pale.push([G.cbox(2.6, 1.1, 2.6, 0.3, 0.8, 1.1), [x, y, z], [0.45, 0, x * -0.08]]); lines.push([collarRing, [x, y, z], [0.45, 0, x * -0.08]]); }
     // the ribcage in front that holds the kernel
     const rib = G.horn(3.6, 0.28, 1.6, 5, 6);
     for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) parts.push([rib, [sd * 0.5, 2.6 - i * 0.75, 4.2 - i * 0.2], [0.2, sd * (1.25 + i * 0.05), sd * 0.4]]);
     const hull = new THREE.Mesh(G.merge(parts), hullMat);
     body.add(hull);
+    body.add(new THREE.Mesh(G.merge(pale), hullPlateMat));
+    body.add(new THREE.Mesh(G.merge(lines), hullLineMat));
   }
   // the kernel: a faceted core behind the ribs, brighter when the neck is open
   const core = new THREE.Group(); core.position.set(0, 2.4, 4.6); body.add(core);
@@ -82,7 +92,11 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const TAILN = 12;
   const vert = (() => { const g = new THREE.LatheGeometry([new THREE.Vector2(0.62, -0.62), new THREE.Vector2(0.86, -0.5), new THREE.Vector2(1.08, -0.18), new THREE.Vector2(1.04, 0.2), new THREE.Vector2(0.84, 0.62), new THREE.Vector2(0.6, 0.66)], 9); g.computeVertexNormals(); return K.own(g.toNonIndexed()); })();
   vert.computeVertexNormals();
-  const spikeGeo = G.horn(1.2, 0.3, 0.5, 5, 3);
+  const spikeGeo = (() => {
+    const g = new THREE.BoxGeometry(0.07, 0.5, 1.0, 1, 1, 3).translate(0, 0, 0.5), q2 = g.attributes.position;
+    for (let i = 0; i < q2.count; i++) { const u = q2.getZ(i); q2.setY(i, q2.getY(i) * (1 - 0.8 * u) + u * 0.25); }
+    const x = g.toNonIndexed(); g.dispose(); x.computeVertexNormals(); return K.own(x);
+  })();
   const tail = new THREE.InstancedMesh(vert, boneMat, TAILN); tail.frustumCulled = false; group.add(tail);
   const tailSp = new THREE.InstancedMesh(spikeGeo, boneMat, TAILN); tailSp.frustumCulled = false; group.add(tailSp);
 
@@ -92,6 +106,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // window.__hydraOldNeck before the page loads draws the old necks.
   const OLDN = !!window.__hydraOldNeck, SEGS = OLDN ? 15 : 10, PLH = 1.05;   // PLH: a plate's length
   const jointGeoH = (() => { const g = new THREE.LatheGeometry([[0.6, -0.5], [0.48, -0.3], [0.55, -0.1], [0.46, 0.1], [0.55, 0.3], [0.6, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 9); g.computeVertexNormals(); return K.own(g.toNonIndexed()); })();
+  const pistonGeoH = G.merge([0, 2.1, -2.1].map(a => [K.own(new THREE.CylinderGeometry(0.065, 0.065, 1, 6)), [Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6]]));
   const lastNeck = {}, jP0 = { p: new V(), q: new Q(), r: 1 }, ja = new V(), jb = new V(), jd = new V(), jm = new V(), jq = new Q();   // each neck's vertebrae last frame: { p, r } (the other necks keep clear of them)
   const necks = {}, heads = {};
   const DEF = {
@@ -104,8 +119,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
       v: new THREE.InstancedMesh(vert, neckMat[id], SEGS), sp: new THREE.InstancedMesh(spikeGeo, boneMat, SEGS),
       ring: new THREE.InstancedMesh(K.own(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true)), ringMat[id], SEGS),
       j: new THREE.InstancedMesh(jointGeoH, boneMat, SEGS),
+      pi: new THREE.InstancedMesh(pistonGeoH, neckMat[id], SEGS),
     };
-    n.j.count = OLDN ? 0 : SEGS;
+    n.j.count = n.pi.count = OLDN ? 0 : SEGS;
     lastNeck[id] = Array.from({ length: SEGS }, () => ({ p: new V(), r: 0, on: false }));
     for (const m of Object.values(n)) { m.frustumCulled = false; group.add(m); }
     necks[id] = n;
@@ -229,35 +245,39 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // ---------- heads ----------
   function buildHead(id) {
     const h = new THREE.Group();
-    const skull = [];
+    const skull = [], dark = [], lines = [];
     skull.push([G.rock(1.1, 1, 0.07, 1.0, 0.72, 1.3, 3 + id.length), [0, 0.38, -0.2]]);                // cranium
     skull.push([G.taperZ(G.rock(1, 1, 0.05, 0.72, 0.42, 1.55, 5), 3.1, 0.55, 0.7, 0.25), [0, 0.16, 1.7]]);   // snout, drooping to the nose
     skull.push([G.taperZ(G.cbox(0.7, 0.22, 2.6, 0.08), 2.6, 0.4, 0.8, 0.28), [0, 0.6, 1.6], [0.06, 0, 0]]);   // the ridge down the nose
-    for (let i = 0; i < 3; i++) skull.push([G.cbox(1.1 - i * 0.2, 0.16, 0.9, 0.06, 0.7, 1), [0, 1.02 - i * 0.05, -0.75 - i * 0.6], [-0.3 - i * 0.12, 0, 0]]);   // crest plates
+    for (let i = 0; i < 2; i++) dark.push([G.cbox(1.0 - i * 0.2, 0.14, 0.9, 0.06, 0.7, 1), [0, 1.0 - i * 0.05, -0.8 - i * 0.65], [-0.3 - i * 0.12, 0, 0]]);   // crest plates
     for (const sd of [-1, 1]) {
-      skull.push([G.horn(1.7, 0.26, 0.35, 4, 3), [sd * 0.58, 0.88, 0.75], [-0.42, Math.PI + sd * 0.32, sd * 0.2]]);   // brow ridge sweeping back over the eye
+      dark.push([G.taperZ(G.cbox(0.1, 0.22, 1.7, 0.03), 1.7, 0.3, 0.4, 0), [sd * 0.58, 0.9, 0.2], [-0.25, sd * 0.3, 0]]);   // a thin brow blade back over the eye
       skull.push([G.taperZ(G.cbox(0.34, 0.8, 1.7, 0.08), 1.7, 0.6, 0.5, 0), [sd * 0.92, 0.02, 0.45], [0, sd * 0.14, 0]]);   // cheek
-      skull.push([G.horn(1.2, 0.2, -0.3, 4, 3), [sd * 0.98, -0.12, -0.2], [0.1, Math.PI + sd * 0.55, 0]]);          // jaw spike
-      skull.push([G.cbox(0.26, 0.22, 0.5, 0.05), [sd * 0.34, 0.38, 3.15], [0.25, 0, 0]]);                         // nostril
+      dark.push([G.cbox(0.26, 0.22, 0.5, 0.05), [sd * 0.34, 0.38, 3.15], [0.25, 0, 0]]);                         // nostril
+      dark.push([K.own(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 12).rotateZ(Math.PI / 2)), [sd * 1.04, -0.15, -0.2]]);   // jaw servo
+      lines.push([K.own(new THREE.TorusGeometry(0.16, 0.028, 4, 14).rotateY(Math.PI / 2)), [sd * 1.1, -0.15, -0.2]]);
+      lines.push([K.own(new THREE.BoxGeometry(0.045, 0.045, 1.1)), [sd * 0.4, 0.72, 0.55], [0.05, sd * 0.35, 0]]);   // the visor, back from each eye
+      lines.push([K.own(new THREE.BoxGeometry(0.045, 0.045, 1.9)), [sd * 0.74, 0.18, 1.65], [0.04, sd * 0.15, 0]]);   // along each cheek
     }
+    lines.push([K.own(new THREE.BoxGeometry(0.05, 0.045, 2.4)), [0, 0.73, 1.6], [0.06, 0, 0]]);   // down the middle of the snout
     // crests that tell the three apart
     if (id === 'fork') {
       for (const sd of [-1, 1]) {
-        skull.push([G.horn(3.8, 0.5, 0.8, 6, 8), [sd * 0.62, 0.95, -0.7], [-0.5, Math.PI + sd * 0.38, 0]]);
-        skull.push([G.horn(1.9, 0.28, 0.6, 5, 5), [sd * 1.15, 1.7, -1.6], [-1.2, Math.PI + sd * 0.75, 0]]);   // the fork's second tine
-        skull.push([G.horn(0.8, 0.14, 0.2, 5, 2), [sd * 1.05, 0.2, -0.4], [0.2, Math.PI + sd * 1.2, 0]]);
+        dark.push([G.horn(3.8, 0.32, 0.8, 5, 8), [sd * 0.62, 0.95, -0.7], [-0.5, Math.PI + sd * 0.38, 0]]);
+        dark.push([G.horn(1.9, 0.18, 0.6, 5, 5), [sd * 1.15, 1.7, -1.6], [-1.2, Math.PI + sd * 0.75, 0]]);   // the fork's second tine
       }
     } else if (id === 'root') {
-      for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.2; skull.push([G.horn(2.2 + (i % 2) * 0.9, 0.17, 0.4, 5, 5), [Math.sin(a) * 0.8, 1.05, -0.7], [-0.7 - Math.cos(a) * 0.15, Math.PI + a * 0.55, 0]]); }
-      for (let i = 0; i < 4; i++) skull.push([G.horn(0.45, 0.1, 0, 4, 1), [0, 0.78, 1.3 + i * 0.45], [-1.2, 0, 0]]);
+      for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 2.0; dark.push([G.horn(2.2 + (i % 2) * 0.9, 0.12, 0.4, 5, 5), [Math.sin(a) * 0.8, 1.05, -0.7], [-0.7 - Math.cos(a) * 0.15, Math.PI + a * 0.55, 0]]); }
     } else {
       // a frill of spines with a membrane between them, held together with staples, and a plate over the left eye
-      for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.2; skull.push([G.horn(2.4 - Math.abs(a) * 0.35, 0.24, -0.25, 5, 4), [0, 0.6, -0.9], [-Math.PI / 2 - 0.6, 0, -a, 'ZYX']]); }
-      for (let i = 0; i < 6; i++) { const a = (i / 5 - 0.5) * 1.8; skull.push([G.cbox(0.34, 0.08, 0.06, 0.02), [Math.sin(a) * 1.3, 0.6 + Math.cos(a) * 1.1, -0.9 - Math.cos(a) * 0.68], [-0.6, 0, -a, 'ZYX']]); }   // staples
-      skull.push([G.cbox(0.8, 0.6, 0.2, 0.06), [-0.6, 0.64, 1.18], [0.1, -0.4, 0]]);
+      for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.2; dark.push([G.horn(2.4 - Math.abs(a) * 0.35, 0.16, -0.25, 5, 4), [0, 0.6, -0.9], [-Math.PI / 2 - 0.6, 0, -a, 'ZYX']]); }
+      for (let i = 0; i < 6; i++) { const a = (i / 5 - 0.5) * 1.8; lines.push([G.cbox(0.34, 0.08, 0.06, 0.02), [Math.sin(a) * 1.3, 0.6 + Math.cos(a) * 1.1, -0.9 - Math.cos(a) * 0.68], [-0.6, 0, -a, 'ZYX']]); }   // lit staples
+      dark.push([G.cbox(0.8, 0.6, 0.2, 0.06), [-0.6, 0.64, 1.18], [0.1, -0.4, 0]]);
     }
     const sk = new THREE.Mesh(G.merge(skull), headMat[id]);
     h.add(sk);
+    h.add(new THREE.Mesh(G.merge(dark), darkMat[id]));
+    h.add(new THREE.Mesh(G.merge(lines), ringMat[id]));
     // upper teeth
     const teeth = [];
     for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) { const z = 0.8 + i * 0.36, w = 0.66 - i * 0.065; teeth.push([G.tooth(i === 5 ? 0.8 : 0.36 + (i % 2) * 0.1, i === 5 ? 0.12 : 0.07), [sd * w, -0.12 - z * 0.06, z]]); }
@@ -275,7 +295,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const jp = [[G.taperZ(G.cbox(1.3, 0.38, 3.0, 0.1), 3.0, 0.42, 0.7, -0.12), [0, -0.18, 1.45]]];
     for (const sd of [-1, 1]) jp.push([G.cbox(0.35, 0.6, 1.0, 0.08), [sd * 0.62, -0.05, 0.1]]);
     if (id === 'root') for (const sd of [-1, 1]) jp.push([G.horn(2.4, 0.08, -0.8, 4, 6), [sd * 0.45, -0.38, 0.6], [1.9, sd * 0.25, 0]]);   // hanging cables
-    jaw.add(new THREE.Mesh(G.merge(jp), headMat[id]));
+    jaw.add(new THREE.Mesh(G.merge(jp), darkMat[id]));
     const lt = [];
     for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) { const t = G.tooth(0.32 + (i === 4 ? 0.25 : 0), 0.07); lt.push([t, [sd * (0.52 - i * 0.065), 0.08, 0.6 + i * 0.4], [Math.PI, 0, 0]]); }
     jaw.add(new THREE.Mesh(G.merge(lt), toothMat));
@@ -785,7 +805,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
     coreShell.uniforms.uT.value = t; coreShell.uniforms.uC.value.copy(ctx.pal.a).multiplyScalar(1 + chestOpen + deathGlow * 2);
     // seams follow the phase colour; the hull cracks open with light as it dies
     const heat = dead ? smooth((deadT - 0.6) / 2.2) * (deadT < 6 ? 1 : 0) : finishing ? 0.25 + Math.sin(t * 6) * 0.08 : 0;
-    for (const m of [hullMat, boneMat]) { m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === hullMat ? 1.2 : 0.6); m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.3); m.userData.u.uFlash.value = bigFlash * 0.5; m.userData.u.uHeat.value = heat; }
+    for (const m of [hullMat, boneMat, hullPlateMat]) { m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === hullMat ? 1.2 : 0.6); if (m === hullPlateMat) m.userData.u.uRim.value.setRGB(1, 1, 1).lerp(ctx.pal.a, 0.35).multiplyScalar(0.45); else m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.4); m.userData.u.uFlash.value = bigFlash * 0.5; m.userData.u.uHeat.value = heat; }
+    hullLineMat.color.copy(ctx.pal.a).multiplyScalar(1.6 + bigFlash * 2);
     // the stagger: the hull spits sparks from its seams
     if (finishing && Math.random() < dt * 14) { v1.copy(BODY).add(v2.set(rnd(-6, 6), rnd(0.5, 3.5), rnd(-2, 5))); K.fx.spark(v1, v2.set(rnd(-2, 2), rnd(2, 5), rnd(-1, 2)), C(Math.random() < 0.5 ? '#ffd28a' : '#cfefff', 1.4), { size: 0.22, life: 0.6, g: 12 }); }
     if (dead && deadT > 2.6 && !body.userData.boom) {
@@ -1010,6 +1031,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       // the blasted head glows hot from the beam until it breaks off and cools as it flies
       const bh = s.blastT != null ? Math.max(0, 1 - Math.max(0, t - s.blastT - 0.15) * 0.9) : 0;
       headMat[id].userData.u.uHeat.value = Math.max(heat * 0.7, bh);
+      darkMat[id].userData.u.uFlash.value = s.flash; darkMat[id].userData.u.uHeat.value = headMat[id].userData.u.uHeat.value;
       Hg.updateMatrixWorld();
       // the neck: a curve from the hull to the back of the skull
       const n = necks[id];
@@ -1132,18 +1154,18 @@ SuperModels.hydra = function (THREE, K, ctx) {
         n.sp.setMatrixAt(i, tmpO.matrix);
         // the joint below this plate: from the end of the one under it to this one's start (none across the cut)
         if (!OLDN) {
-          if (i === 0 || (cutOn && Math.abs(u - C2.u) < segU * 1.6)) n.j.setMatrixAt(i, m4.makeScale(0, 0, 0));
+          if (i === 0 || (cutOn && Math.abs(u - C2.u) < segU * 1.6)) { n.j.setMatrixAt(i, m4.makeScale(0, 0, 0)); n.pi.setMatrixAt(i, m4); }
           else {
             const pp = jPrev.p, pq = jPrev.q, hy = (OLDN ? 0 : PLH / 1.28 * Math.min(1.25, jPrev.r)) * 0.64;
             ja.set(0, hy, 0).applyQuaternion(pq).add(pp); jb.set(0, -sy * 0.62, 0).applyQuaternion(wq).add(wp);
             const jl = ja.distanceTo(jb), rj = (r + jPrev.r) * 0.5;
             jd.copy(ja).sub(jb); if (jl > 1e-4) jq.setFromUnitVectors(UP, jd.divideScalar(jl)); else jq.copy(wq);
-            m4.compose(jm.copy(ja).add(jb).multiplyScalar(0.5), jq, tmpO.scale.set(rj, Math.max(0.05, jl), rj)); n.j.setMatrixAt(i, m4);
+            m4.compose(jm.copy(ja).add(jb).multiplyScalar(0.5), jq, tmpO.scale.set(rj, Math.max(0.05, jl), rj)); n.j.setMatrixAt(i, m4); n.pi.setMatrixAt(i, m4);
           }
           jPrev.p.copy(wp); jPrev.q.copy(wq); jPrev.r = r;
         }
       }
-      if (!OLDN) n.j.instanceMatrix.needsUpdate = true;
+      if (!OLDN) n.j.instanceMatrix.needsUpdate = n.pi.instanceMatrix.needsUpdate = true;
       n.v.count = id === 'root' ? nLo : SEGS; n.sp.count = n.ring.count = SEGS;
       if (id === 'root') {
         neckHi.count = nHi; neckHi.instanceMatrix.needsUpdate = true;
@@ -1173,7 +1195,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         }
         cutFaces[0].visible = cutFaces[1].visible = !!cutOn;
       }
-      if (id === 'root' && fin && fin.stumpGone) { n.v.count = n.sp.count = n.ring.count = n.j.count = 0; neckHi.count = 0; cutFaces[0].visible = cutFaces[1].visible = false; Hg.visible = false; }
+      if (id === 'root' && fin && fin.stumpGone) { n.v.count = n.sp.count = n.ring.count = n.j.count = n.pi.count = 0; neckHi.count = 0; cutFaces[0].visible = cutFaces[1].visible = false; Hg.visible = false; }
       // the head goes with the cut-off part of its neck
       if (C2 && (C2.off.lengthSq() > 0 || C2.tilt)) { Hg.position.sub(n.cutP).applyQuaternion(cutQ).add(n.cutP).add(C2.off); Hg.quaternion.premultiply(cutQ); Hg.updateMatrixWorld(); }
       n.v.instanceMatrix.needsUpdate = n.sp.instanceMatrix.needsUpdate = n.ring.instanceMatrix.needsUpdate = true;
