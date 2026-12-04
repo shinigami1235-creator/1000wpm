@@ -44,7 +44,8 @@ const [gl, J] = await Promise.all([new GLTFLoader().loadAsync(Q.get('glb')), (aw
 gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensity = 2.4; });
 const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
 Object.assign(kit.POSES, extra);
-const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180 });
+const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180,
+  gripR: Q.get('gripR') && +Q.get('gripR'), gripDown: Q.get('gripDown') && +Q.get('gripDown'), gripOut: Q.get('gripOut') && +Q.get('gripOut'), palmGive: Q.get('give') && +Q.get('give'), tipMax: Q.get('tipmax') && +Q.get('tipmax'), levelKnuckles: !Q.get('nolevel') });
 window.__fitted = fitted;
 
 // inside his armour for real: a ray from the point crosses the chest's or the tail's surface an odd number of times
@@ -356,10 +357,40 @@ function handCam() {
   const along = mid.g.getWorldPosition(new THREE.Vector3()).sub(B.handR.getWorldPosition(new THREE.Vector3())).normalize();
   const flat = new THREE.Vector3().crossVectors(ax, along).normalize();
   const dir = hv === 'side' ? ax : hv === 'palm' ? flat : flat.clone().negate();
-  cam.position.copy(c).addScaledVector(dir, size * num('dist', 1.6)); cam.up.copy(along).negate(); cam.lookAt(c);
+  cam.position.copy(c).addScaledVector(dir, size * num('dist', 1.6)); cam.up.copy(along); cam.lookAt(c);
 }
 window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); if (props) props.update(t); handCam(); scene.updateMatrixWorld(true); comp.render(); };
 window.__dur = mocap ? mocap.duration : 0;
+// fingertest=1: the right hand on its own, no clip. A fist, then each finger raised and lowered in turn (index, middle,
+// ring, pinky, thumb), the hand opened and the fingers wiggled, then a hilt in the palm and the hand closing on it.
+if (Q.get('fingertest')) {
+  const OPEN = { Thumb: [0, 0, 0], Index: [0, 0, 0], Middle: [0, 0, 0], Ring: [0, 0, 0], Pinky: [0, 0, 0] };
+  const FIST = { Thumb: [-0.17, 0.6, 1.2], Index: [1.5, 1.95, 1.5], Middle: [1.5, 1.95, 1.5], Ring: [1.55, 1.9, 1.5], Pinky: [1.6, 1.8, 1.6] };
+  const ORDER = ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'], ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const hilt = fitted.hiltFor('R');
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(hilt.radius, hilt.radius, hilt.length, 24), new THREE.MeshStandardMaterial({ color: '#6b7a8c', metalness: 0.6, roughness: 0.35 }));
+  bar.position.copy(hilt.center); bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hilt.dir); bar.visible = false; B.handR.add(bar);
+  const T = { fist: 0.8, each: 1.0, start: 0.8, wiggle: 2.4 }, tOpen = T.start + ORDER.length * T.each, tWig = tOpen + 0.5, tGrip = tWig + T.wiggle + 0.4;
+  window.__dur = tGrip + 1.8;
+  window.__phase = t => t < T.start ? 'fist' : t < tOpen ? ORDER[Math.floor((t - T.start) / T.each)] + ' raised' : t < tWig ? 'open' : t < tGrip - 0.4 ? 'wiggle' : 'grip';
+  window.__at = t => {
+    let b;
+    if (t < tGrip - 0.4) {
+      fitted.setGrip('R', null); bar.visible = false;
+      if (t < T.start) b = Object.fromEntries(ORDER.map(r => [r, mix(OPEN[r], FIST[r], ease(t / T.fist))]));
+      else if (t < tOpen) {
+        const i = Math.floor((t - T.start) / T.each), u = (t - T.start) / T.each - i, up = u < 0.4 ? ease(u / 0.4) : u < 0.6 ? 1 : 1 - ease((u - 0.6) / 0.4);
+        b = Object.fromEntries(ORDER.map(r => [r, r === ORDER[i] ? mix(FIST[r], OPEN[r], up) : FIST[r]]));
+      } else if (t < tWig) b = Object.fromEntries(ORDER.map(r => [r, mix(FIST[r], OPEN[r], ease((t - tOpen) / 0.5))]));
+      else b = Object.fromEntries(ORDER.map((r, i) => { const w = 0.5 * (1 - Math.cos(2 * Math.PI * 1.5 * (t - tWig) - i * 1.1)) * Math.min(1, (t - tWig) / 0.3);
+        return [r, r === 'Thumb' ? [0, 0.4 * w, 0.6 * w] : [0.7 * w, 0.8 * w, 0.5 * w]]; }));
+      fitted.setFingers('R', b);
+    } else { bar.visible = true; fitted.setGrip('R', hilt, ease((t - tGrip) / 0.8)); }
+    fitted.update(); handCam(); scene.updateMatrixWorld(true); comp.render();
+  };
+  window.__at(0);
+}
 // each finger segment at time t: its role, its rest bend and the angle it is set to (degrees)
 window.__fing = t => { window.__at(t); return fitted.fingers.filter(f => f.side === 'R').map(f => [f.name, f.role, f.joints.join(''), Math.round(f.rest * 57.3), Math.round(2 * Math.acos(Math.min(1, Math.abs(f.g.quaternion.w))) * 57.3 * Math.sign(f.g.quaternion.x * f.g.userData.axis.x + f.g.quaternion.y * f.g.userData.axis.y + f.g.quaternion.z * f.g.userData.axis.z || 1))]); };
 let props = null;
