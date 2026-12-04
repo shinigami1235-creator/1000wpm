@@ -1,6 +1,7 @@
 // #/shop: operator gear (REWARDS.shop.gear) and room items from window.RoomItems, bought with
 // coins through WPM.buy, plus the
-// CTRL Pass and coin packs from REWARDS.shop (js/app/rewards-config.js).
+// CTRL Pass and coin packs from REWARDS.shop (js/app/rewards-config.js). The loot box (js/app/lootbox.js) sits at
+// the top: its odds, the opening, and each item's rarity on its card.
 Router.register('shop', (() => {
   const thumbs = new Map();       // id -> dataURL, kept between visits
   let el, off = [], io = null, cancel = null, queue = [], busy = false;
@@ -69,6 +70,7 @@ Router.register('shop', (() => {
     const list = catalog();
     body.innerHTML = `
       ${storeHtml()}
+      ${boxHtml()}
       <div class="shop">
         <aside class="panel">
           <div class="ph">// CATEGORIES</div>
@@ -103,7 +105,119 @@ Router.register('shop', (() => {
     const q = body.querySelector('[data-search]'); q.value = search;
     q.addEventListener('input', () => { search = q.value.trim().toLowerCase(); paintItems(true); });
     io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { io.unobserve(en.target); want(en.target); } }), { rootMargin: '200px' });
+    wireBox(body);
     paintItems(true);
+  }
+
+  // ---------- the loot box (js/app/lootbox.js) ----------
+  const LB = () => window.LootBox && window.REWARDS && REWARDS.shop.box ? LootBox : null;
+  const items = () => catalog().map(x => x.item);
+  const crate = `<svg class="lb-crate" viewBox="0 0 120 120" aria-hidden="true">
+      <path class="lb-c-top" d="M60 14 104 36 60 58 16 36z"/>
+      <path class="lb-c-l" d="M16 36 60 58v48L16 84z"/><path class="lb-c-r" d="M104 36 60 58v48l44-22z"/>
+      <path class="lb-c-seam" d="M16 50 60 72 104 50M60 58v48"/>
+      <path class="lb-c-mark" d="M60 26 76 34 60 42 44 34z"/></svg>`;
+  function pityText() {
+    const L = LB(); if (!L) return '';
+    const n = L.pityLeft();
+    return n <= 1 ? 'Your next box is Epic or better.' : `Epic or better within ${n} boxes.`;
+  }
+  function boxHtml() {
+    const L = LB(); if (!L) return '';
+    const c = L.cfg();
+    return `<section class="panel lb" aria-labelledby="lb-h">
+      <div class="lb-art">${crate}</div>
+      <div class="lb-text">
+        <h2 id="lb-h">${UI.esc(c.name)}</h2>
+        <p>Anything in the shop can drop from a box. You get something you don't own yet as long as the rarity you pull has one left.</p>
+        <p class="lb-pity" data-pity>${pityText()}</p>
+      </div>
+      <div class="lb-act">
+        <button type="button" class="btn" data-box-open>Open for <span class="price">${UI.coin()}${UI.fmt(c.price)}</span></button>
+        <button type="button" class="btn out sm" data-box-odds>See the odds</button>
+        <p class="msg" data-box-msg aria-live="polite"></p>
+      </div>
+    </section>`;
+  }
+  function wireBox(body) {
+    if (!LB()) return;
+    body.querySelector('[data-box-open]').addEventListener('click', () => openBox());
+    body.querySelector('[data-box-odds]').addEventListener('click', () => showOdds());
+  }
+  function paintBox() {
+    if (!el) return;
+    const p = el.querySelector('[data-pity]'); if (p) p.textContent = pityText();
+  }
+  // the opening: the crate shakes and its seams take the rarity's colour, then it bursts and the item comes out
+  let dlg = null;
+  function openBox() {
+    const L = LB(); if (!L || !el) return;
+    const r = L.open(items());
+    if (!r.ok) {
+      const m = el.querySelector('[data-box-msg]');
+      if (m) m.textContent = r.reason === 'coins' ? `You need ${UI.fmt(L.cfg().price - WPM.coins())} more coins.` : 'The box is empty.';
+      return;
+    }
+    paintBox();
+    const pic = render(r.item);
+    if (dlg) dlg.remove();
+    dlg = document.createElement('dialog');
+    dlg.className = `lb-open r-${r.rarity.id}`;
+    dlg.setAttribute('aria-label', `${L.cfg().name}: ${r.rarity.name}, ${r.item.name}`);
+    const where = r.item.category === 'Bots' ? ['#/hangar', 'Hangar'] : r.item.kb || r.item.acc || r.item.category === 'Operator' ? ['#/lab', 'Operator'] : ['#/room', 'My Room'];
+    dlg.innerHTML = `
+      <div class="lb-stage">
+        <div class="lb-burst" aria-hidden="true"></div>
+        <div class="lb-box">${crate}</div>
+        <div class="lb-card">
+          <span class="lb-rar">${UI.esc(r.rarity.name)}</span>
+          <div class="lb-pic"></div>
+          <h3>${UI.esc(r.item.name || r.item.id)}</h3>
+          <p class="lb-got">${r.fresh ? (r.pity ? 'New. The pity counter guaranteed this one.' : 'New.') : `You own this already and got ${UI.fmt(r.refund)} coins back.`}</p>
+          <div class="lb-btns">
+            <button type="button" class="btn" data-again>Open another for <span class="price">${UI.coin()}${UI.fmt(L.cfg().price)}</span></button>
+            ${r.fresh ? `<a class="btn out" href="${where[0]}" data-go>${where[1]}</a>` : ''}
+            <button type="button" class="btn out" data-done>Done</button>
+          </div>
+          <p class="lb-pity">${UI.esc(pityText())}</p>
+        </div>
+      </div>`;
+    document.body.append(dlg);
+    dlg.showModal();
+    pic.then(url => { const b = dlg && dlg.querySelector('.lb-pic'); if (b && url) b.innerHTML = `<img src="${url}" alt="">`; });
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const show = () => { if (!dlg || dlg.classList.contains('out')) return; dlg.classList.add('out'); TT.click(true); };
+    const t = setTimeout(show, still ? 200 : 1500);
+    requestAnimationFrame(() => dlg && dlg.classList.add('go'));
+    dlg.addEventListener('click', e => {
+      if (!dlg.classList.contains('out')) { clearTimeout(t); show(); return; }
+      if (e.target.closest('[data-again]')) { openBox(); return; }
+      if (e.target.closest('[data-done]') || e.target.closest('[data-go]')) close();
+    });
+    dlg.addEventListener('close', () => { if (dlg) { dlg.remove(); dlg = null; } });
+  }
+  function close() { if (dlg) { dlg.close(); } }
+  function showOdds() {
+    const L = LB(); if (!L) return;
+    const c = L.cfg(), table = L.odds(items());
+    const pct = v => (v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3)).replace(/\.?0+$/, '') + '%';
+    // the shop prices of a rarity: "600 to 1,499 coins"
+    const band = r => { const nx = c.rarities[r.i + 1]; return !r.from ? `up to ${UI.fmt(nx.from - 1)} coins` : nx ? `${UI.fmt(r.from)} to ${UI.fmt(nx.from - 1)} coins` : `${UI.fmt(r.from)} coins and up`; };
+    const d = document.createElement('dialog');
+    d.className = 'lb-odds';
+    d.setAttribute('aria-labelledby', 'lb-oh');
+    d.innerHTML = `<div class="lb-odds-in">
+      <div class="lb-odds-head"><h2 id="lb-oh">${UI.esc(c.name)} odds</h2><button type="button" class="btn out sm" data-x>Close</button></div>
+      <p>A box rolls the rarity first, then gives one item of that rarity you don't own yet, each with the same chance. If you own every item of the rarity you roll, you get ${Math.round(c.refund * 100)}% of one item's price back in coins. The ${c.pity}th box since your last Epic or better is always Epic or better. ${UI.esc(pityText())}</p>
+      ${table.map(t => `<details class="lb-row r-${t.r.id}">
+        <summary><b>${UI.esc(t.r.name)}</b><span>${pct(t.r.chance)}</span><small>${band(t.r)} · ${t.open.length} of ${t.items.length} not owned</small></summary>
+        <ul>${t.items.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map(it => `<li><span>${UI.esc(it.name || it.id)}</span><em>${WPM.owns(it.id) ? 'Owned' : pct(t.each)}</em></li>`).join('')}</ul>
+      </details>`).join('')}
+    </div>`;
+    document.body.append(d);
+    d.showModal();
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); });
+    d.addEventListener('close', () => d.remove());
   }
 
   // The CTRL Pass and coin packs (REWARDS.shop). Payments go through the server, so the
@@ -135,9 +249,15 @@ Router.register('shop', (() => {
     const card = queue.shift(), id = card.dataset.id;
     if (thumbs.has(id)) { setThumb(card, thumbs.get(id)); return pump(); }
     busy = true;
-    Promise.resolve().then(() => card._item.icon ? gearIcon(card._item.icon) : window.RoomItems.thumbnail(id)).then(url => {
-      if (url) { thumbs.set(id, url); setThumb(card, url); }
-    }).catch(e => console.warn('thumbnail', id, e)).finally(() => { busy = false; pump(); });
+    render(card._item).then(url => { if (url) setThumb(card, url); }).catch(e => console.warn('thumbnail', id, e)).finally(() => { busy = false; pump(); });
+  }
+  // one picture at a time, for the cards and the box alike
+  let chain = Promise.resolve();
+  function render(item) {
+    if (thumbs.has(item.id)) return Promise.resolve(thumbs.get(item.id));
+    const p = chain.then(() => (item.icon ? gearIcon(item.icon) : window.RoomItems.thumbnail(item.id))).then(url => { if (url) thumbs.set(item.id, url); return url; });
+    chain = p.catch(() => null);
+    return p;
   }
   // Stand-in pictures for operator gear until the generated models have their own renders
   function gearIcon(kind) {
@@ -209,6 +329,8 @@ Router.register('shop', (() => {
     const premium = !!(item.premium || (S && (item.price || 0) >= S.premiumFrom));
     card.classList.toggle('premium', premium);
     if (premium && !card.querySelector('.prem')) card.querySelector('.body').insertAdjacentHTML('afterbegin', '<span class="prem">Premium</span>');
+    const rar = LB() && LB().pool([item]).length ? LB().rarity(item) : null;
+    if (rar && !card.querySelector('.rar')) card.querySelector('.body').insertAdjacentHTML('afterbegin', `<span class="rar r-${rar.id}">${UI.esc(rar.name)}</span>`);
     if (item.until && !WPM.owns(item.id) && !card.querySelector('.ltd')) {
       const left = Math.max(0, Math.round((new Date(item.until + 'T23:59:59') - Date.now()) / 86400000));
       card.querySelector('.body').insertAdjacentHTML('afterbegin', `<span class="ltd">Limited: ${left ? `${left} ${left === 1 ? 'day' : 'days'} left` : 'last day'}</span>`);
@@ -251,6 +373,7 @@ Router.register('shop', (() => {
     if (cancel) cancel();
     off.forEach(f => f()); off = [];
     if (io) io.disconnect();
+    if (dlg) { dlg.remove(); dlg = null; }
     io = null; queue = []; el = null;
   }
 

@@ -169,6 +169,25 @@ window.REWARDS = {
       { id: 'bot-livery-ctrl', name: 'CTRL livery', price: 12000, part: 'livery', v: 'ctrl' },
       { id: 'bot-orb-void', name: 'Void orb', price: 15000, part: 'orb', v: 'void' },
     ],
+    // Loot boxes (Gid, 4 Dec 2026). Everything sold in the shop can drop from a box except the bots, battery cells,
+    // free items, gifts and limited items. An item's shop price decides its rarity (from: the lowest price of each).
+    // A pull rolls the rarity first by its chance, then picks one item of that rarity the player doesn't own yet,
+    // each with the same chance, so adding items to a rarity never changes the rarity chances. If the player owns
+    // every item of the rolled rarity, they get refund (30%) of one of those items' price in coins instead. pity: the box
+    // that many since the last Epic or better rolls only Epic, Legendary or Mythical. js/app/lootbox.js.
+    // Boxes are bought with coins only. Before coin packs go on sale (payments: true), paid boxes need the country
+    // switch (off in Belgium, the Netherlands and Brazil; Gid's decision of 4 Dec).
+    box: {
+      name: 'Loot box', price: 1000, pity: 30, refund: 0.3, pityFrom: 'epic',
+      rarities: [
+        { id: 'common', name: 'Common', from: 0, chance: 50 },
+        { id: 'uncommon', name: 'Uncommon', from: 600, chance: 28 },
+        { id: 'rare', name: 'Rare', from: 1500, chance: 14 },
+        { id: 'epic', name: 'Epic', from: 5000, chance: 5.5 },
+        { id: 'legendary', name: 'Legendary', from: 12000, chance: 2 },
+        { id: 'mythical', name: 'Mythical', from: 25000, chance: 0.5 },
+      ],
+    },
     // The bots themselves (Gid, 4 Dec 2026). A new player owns one, the bot of the first division they join
     // (js/app/ops.js), and buys the others in the hangar. A second bot means a second battery in the World
     // Boss, so it costs more than a battery cell: about ten 30-minute raids.

@@ -234,7 +234,9 @@ window.WPM = (() => {
   // An item given for free, such as a gift.
   function grant(id, reason = 'gift') {
     if (owns(id)) return false;
-    data.owned.push(id); save();
+    data.owned.push(id);
+    if (testing() && reason === 'box') data.test.bought.push(id);   // a box opened with test coins is taken back with them
+    save();
     emit('inventory', { id, reason });
     return true;
   }

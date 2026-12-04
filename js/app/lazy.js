@@ -60,7 +60,7 @@ window.Lazy = (() => {
     'page:u': { need: ['net'], js: ['js/app/players.js'] },
     'page:commons': { need: ['net'], css: ['css/commons.css'], js: ['js/app/player-card.js', 'js/app/commons.js'] },
     'page:leaderboard': { need: ['net'], js: ['js/app/leaderboard.js'] },
-    'page:shop': { css: ['css/kbtry.css'], js: ['js/app/botkit.js', 'js/app/kb-shots.js', 'js/app/kb-try.js', 'js/app/shop.js'] },
+    'page:shop': { css: ['css/kbtry.css', 'css/lootbox.css'], js: ['js/app/botkit.js', 'js/app/kb-shots.js', 'js/app/kb-try.js', 'js/app/lootbox.js', 'js/app/shop.js'] },
     'page:room': { js: ['js/app/room.js'] },
     'page:collection': { css: ['css/collection.css'], js: ['js/app/cards.js', 'js/app/card3d.js', 'js/app/collection.js'], pre: ['three'] },
     'page:settings': { need: ['words'], css: ['css/settings.css', 'css/combat.css'], js: ['js/app/wordflow.js', 'js/app/settings.js'] },
