@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#0b0d10;overflow:hidden}</style>
+<script type="importmap">{ "imports": { "three": "../../lib/three/build/three.module.min.js", "three/addons/": "../../lib/three/examples/jsm/" } }</script>
+</head><body><script src="../../js/app/mocap.js"></script><script type="module">
+// An operator body playing a baked Mixamo clip through js/app/mocap.js, every finger joint included (their Meshy
+// bodies carry Mixamo's own finger bones). ?body=female|male|catbyte &clip=/x/clip.json &t=seconds
+// &view=full|hand|handL &yaw=deg. window.__at(t) poses and renders a moment (fit-video.py drives it).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) == null ? d : +Q.get(k));
+const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b0d10');
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.01, 50);
+scene.add(new THREE.HemisphereLight('#dfe6ee', '#202428', 1.4));
+const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(-1.5, 3, 3); scene.add(key);
+const rim = new THREE.DirectionalLight('#9fdcff', 1.6); rim.position.set(2, 2, -2.5); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#1a1e23', roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+const gl = await new GLTFLoader().loadAsync('../../assets/operators/' + (Q.get('body') || 'female') + '.glb');
+const root = gl.scene; scene.add(root);
+const B = {}; root.traverse(o => { if (o.isBone) B[o.name.replace(/^mixamorig\d*:?/, '')] = o; });
+root.traverse(o => { if (o.isMesh && o.geometry.attributes.position.count < 100) o.visible = false; });   // the stand-in marker
+const clip = await (await fetch(Q.get('clip'))).json();
+
+// the rig for the shared player: every bone the clip has, pointing at its next joint
+const NEXT = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'HeadTop_End' };
+for (const s of ['Left', 'Right']) {
+  Object.assign(NEXT, { [s + 'Shoulder']: s + 'Arm', [s + 'Arm']: s + 'ForeArm', [s + 'ForeArm']: s + 'Hand', [s + 'Hand']: s + 'HandMiddle1',
+    [s + 'UpLeg']: s + 'Leg', [s + 'Leg']: s + 'Foot', [s + 'Foot']: s + 'ToeBase', [s + 'ToeBase']: s + 'Toe_End' });
+  for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) for (let j = 1; j <= 3; j++) NEXT[s + 'Hand' + f + j] = s + 'Hand' + f + (j + 1);
+}
+root.updateMatrixWorld(true);
+const inRoot = o => root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+const map = {}, parent = {}, ends = {};
+for (const n in clip.q) if (B[n]) map[n] = n;
+for (const n in map) {
+  let p = B[n].parent; while (p && !(p.isBone && map[p.name.replace(/^mixamorig\d*:?/, '')])) p = p.parent;
+  if (p && p.isBone) parent[n] = p.name.replace(/^mixamorig\d*:?/, '');
+  const nx = B[NEXT[n]];
+  ends[n] = nx ? inRoot(nx) : inRoot(B[n]).add(new THREE.Vector3(0, 0.1, 0));
+}
+const m = Mocap.bind(THREE, { root, bones: B, map, parent, ends, twist: [['LeftHand', 'LeftForeArm'], ['RightHand', 'RightForeArm']] });
+const hip0 = B.Hips.position.clone(), toes = Math.min(inRoot(B.LeftToeBase).y, inRoot(B.RightToeBase).y), hipH = inRoot(B.Hips).y - toes;
+const hipScale = 1 / B.Hips.parent.getWorldScale(new THREE.Vector3()).x * root.getWorldScale(new THREE.Vector3()).x;
+function pose(t) {
+  m.play(clip, t, { face: !!Q.get('face') });
+  if (clip.hips && !Q.get('nohips')) {
+    const f = Math.min(clip.frames - 1, Math.round(t * clip.fps)), h = clip.hips;
+    // the hips move as the recording's did, scaled to this body's leg length (a seated clip sits down)
+    B.Hips.position.set(hip0.x + h[f * 3] * hipH * hipScale, hip0.y + h[f * 3 + 1] * hipH * hipScale, hip0.z + h[f * 3 + 2] * hipH * hipScale);
+  }
+  root.updateMatrixWorld(true);
+  // the lower foot stands on the floor: the recording's legs are a different length from this body's, so its hip
+  // height alone would leave the feet floating or sunk
+  if (!Q.get('noplant')) {
+    let low = Infinity; for (const n of ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase', 'LeftToe_End', 'RightToe_End']) if (B[n]) low = Math.min(low, inRoot(B[n]).y);
+    B.Hips.position.y += (toes - low) * hipScale; root.updateMatrixWorld(true);
+  }
+}
+function aim() {
+  const v = Q.get('view') || 'full', yaw = num('yaw', 20) * Math.PI / 180;
+  if (v === 'full') {
+    const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), h = b.max.y - b.min.y;
+    cam.position.set(c.x + Math.sin(yaw) * h * 2.3, c.y + h * 0.05, c.z + Math.cos(yaw) * h * 2.3); cam.lookAt(c);
+  } else {
+    const s = v === 'handR' ? 'Right' : 'Left';   // hand = the character's own left, handR = her right
+    const c = B[s + 'Hand'].getWorldPosition(new THREE.Vector3()).lerp(B[s + 'HandMiddle2'].getWorldPosition(new THREE.Vector3()), 0.6);
+    cam.position.set(c.x + Math.sin(yaw) * 0.45, c.y + 0.12, c.z + Math.cos(yaw) * 0.45); cam.lookAt(c);
+  }
+}
+// bones=1: each main joint as a dot drawn over the body (rest=1 keeps the body in its own rest pose)
+if (Q.get('bones')) for (const n of ['Hips', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) {
+  if (!B[n]) continue;
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshBasicMaterial({ color: /Leg|Foot|Hips/.test(n) ? '#ffcc33' : '#33ddff', depthTest: false }));
+  d.renderOrder = 9; scene.add(d); (window.__dots = window.__dots || []).push([B[n], d]);
+}
+window.__at = t => { if (!Q.get('rest')) pose(t); aim(); for (const [b, d] of window.__dots || []) b.getWorldPosition(d.position); r.render(scene, cam); };
+window.__dur = clip.dur;
+window.__at(num('t', 0));
+window.__ready = true;
+</script></body></html>
