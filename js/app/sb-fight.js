@@ -808,12 +808,12 @@ window.SuperFight = (() => {
       const TWO = ['{w}.send({w2});', 'if ({w}) {w2}();', 'const {w} = {w2}(cfg);', 'return {w} + {w2};', '{w}.merge({w2});', 'emit({w}, {w2});'];
       const slowDial = T.wpm < 100;   // Casual and Normal hit softer, the same way the Hydra's slam does
       const soft = n => Math.round(n * (slowDial ? 0.7 : 1));
-      let lines = [], nextLine = 0, nextOverflow = 0, nextLaser = Infinity, nextBomb = Infinity, nextTubes = Infinity, nextWall = Infinity, lid = 0;
+      let lines = [], nextLine = 0, nextOverflow = 0, nextLaser = Infinity, nextBomb = Infinity, nextTubes = Infinity, nextWall = Infinity, nextGrab = Infinity, lid = 0;
       let tubes = null, wall = null;
       const busy = () => !!(tubes || wall);
       const attackLive = () => F.targets.some(x => x.kind === 'block' || x.kind === 'packet');
       // the other attacks wait until a pressure attack is over
-      const holdAll = until => { nextOverflow = Math.max(nextOverflow, until); nextLaser = Math.max(nextLaser, until); nextBomb = Math.max(nextBomb, until); nextLine = Math.max(nextLine, until - 1200); };
+      const holdAll = until => { nextOverflow = Math.max(nextOverflow, until); nextLaser = Math.max(nextLaser, until); nextGrab = Math.max(nextGrab, until); nextBomb = Math.max(nextBomb, until); nextLine = Math.max(nextLine, until - 1200); };
       function mutate(w) {
         for (let k = 0; k < 12; k++) {
           const r = F.rng(), n = w.length;
@@ -1002,7 +1002,17 @@ window.SuperFight = (() => {
             F.addTarget('block', w, ms, { owner: 'eye', attack: 'laser', dmg: [0, 10, 10, 12][F.phase] });
             F.emit('windup', { kind: 'laser', owner: 'eye', ms });
             nextLaser = at + ms + F.gap([0, 11000, 11000, 9500][F.phase]);
-            nextOverflow = Math.max(nextOverflow, at + ms + 2200);
+            nextOverflow = Math.max(nextOverflow, at + ms + 2200); nextGrab = Math.max(nextGrab, at + ms + 2200);
+            nextTubes = Math.max(nextTubes, at + ms + 2500); nextWall = Math.max(nextWall, at + ms + 2500);
+          }
+          // the grab (5 Dec 2026, phase 2 on): an arm draws back, the eye locks on the bot and the claw lunges. Block it
+          if (F.phase >= 2 && at >= nextGrab && !F.targets.some(x => x.kind === 'block')) {
+            const w = F.pick(['cyber', 'common'], [5, 8]);
+            const ms = F.win(w.length, 1.7) + 700;
+            F.addTarget('block', w, ms, { owner: 'arm', attack: 'grab', dmg: soft([0, 0, 11, 13][F.phase]) });
+            F.emit('windup', { kind: 'grab', owner: 'arm', ms, side: F.rng() < 0.5 ? -1 : 1 });
+            nextGrab = at + ms + F.gap([0, 0, 13000, 10500][F.phase]);
+            nextLaser = Math.max(nextLaser, at + ms + 2200); nextOverflow = Math.max(nextOverflow, at + ms + 2200);
             nextTubes = Math.max(nextTubes, at + ms + 2500); nextWall = Math.max(nextWall, at + ms + 2500);
           }
           // fork bomb (phase 3): two processes fly at Art. Type each one to kill it
@@ -1017,11 +1027,11 @@ window.SuperFight = (() => {
           // the phase break drops the targets of a running tube slam or wall trap (sb-fight.js setPhase)
           tubes = null; wall = null;
           nextLine = Math.max(nextLine, at + 2500); nextOverflow = Math.max(nextOverflow, at + 4000);
-          if (n >= 2) { nextLaser = at + F.gap(n === 2 ? 7000 : 9000); nextWall = at + F.gap(n === 2 ? 12000 : 8000); }
+          if (n >= 2) { nextLaser = at + F.gap(n === 2 ? 7000 : 9000); nextWall = at + F.gap(n === 2 ? 12000 : 8000); nextGrab = at + F.gap(n === 2 ? 10000 : 6000); }
           nextTubes = Math.max(nextTubes, at + F.gap(n === 2 ? 22000 : 15000));
           if (n >= 3) nextBomb = at + F.gap(5000);
         },
-        resume() { const at = F.now(); lines = []; tubes = null; wall = null; nextLine = at + 1200; nextOverflow = at + 4000; nextLaser = at + 8000; nextBomb = at + 6000; nextTubes = at + 10000; nextWall = at + 14000; },
+        resume() { const at = F.now(); lines = []; tubes = null; wall = null; nextLine = at + 1200; nextOverflow = at + 4000; nextLaser = at + 8000; nextBomb = at + 6000; nextTubes = at + 10000; nextWall = at + 14000; nextGrab = at + 11000; },
         stackAt: () => 'core',
         spellAt: () => 'core',
         clearAdds() {

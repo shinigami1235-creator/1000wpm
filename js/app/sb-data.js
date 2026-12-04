@@ -80,7 +80,7 @@ window.SuperData = (() => {
       core: 'Type the lit word before its line compiles.',
       phases: [
         'Type the lit word before its line compiles.',
-        'Some lines have two bugs. Fix them left to right.',
+        'Some lines have two bugs. Fix them left to right. Its arms reach for your bot, so block the grab.',
         'Lines compile faster and two can arrive at once.',
       ],
       finish: ['exit with code zero', 'build failed for good', 'end of program'],

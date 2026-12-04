@@ -38,9 +38,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
   const tmpO = new THREE.Object3D(), qInv = new THREE.Quaternion(), col = new THREE.Color();
 
   // ---------- materials (shared by every part) ----------
-  const frameMat = K.armor({ color: '#20262c', seam: '#3ee6ff', seamK: 0.9, rim: '#3ee6ff', rimK: 0.35, metal: 0.8, rough: 0.34, scale: 0.6, density: 0.35 });
+  // (5 Dec 2026, Gid: "compiler needs better look designs") the same pale steel as the Leviathan and the Hydra over dark
+  // inner parts, with light lines along its edges, a helm round the eye, crown spires and shoulder guards, so it reads
+  // as a machine with a face and shoulders instead of a dark wall
+  const frameMat = K.armor({ env: 0.6, color: '#8494a2', seam: '#3ee6ff', seamK: 0.7, rim: '#ffffff', rimK: 0.45, metal: 0.45, rough: 0.3, scale: 0.6, density: 0.3 });
+  const trimMat = K.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }));
   const darkMat = K.armor({ color: '#14181c', seam: '#3ee6ff', seamK: 0.5, rimK: 0.2, metal: 0.6, rough: 0.5, scale: 0.9, density: 0.25 });
-  const armMat = K.armor({ color: '#2b3139', seam: '#3ee6ff', seamK: 0.8, rim: '#3ee6ff', rimK: 0.3, metal: 0.85, rough: 0.3, scale: 1.0, density: 0.3 });
+  const armMat = K.armor({ env: 0.6, color: '#8f9dab', seam: '#3ee6ff', seamK: 0.7, rim: '#ffffff', rimK: 0.45, metal: 0.45, rough: 0.28, scale: 1.0, density: 0.3 });
   let pipesMesh = null, sinkFins = null;
   const pipeMat = K.armor({ color: '#6b4428', seam: '#ff9a4d', seamK: 0.25, rim: '#ffb070', rimK: 0.25, metal: 0.95, rough: 0.28, scale: 2.2, density: 0.15 });
   const ledMat = K.glow('#3ee6ff', 1.8);
@@ -87,7 +91,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // ---------- the monitor ----------
   const tower = new THREE.Group(); group.add(tower);
   // every static part goes into one list per material, merged into one mesh each at the end (fewer draw calls)
-  const SP = { frame: [], dark: [], led: [] };
+  const SP = { frame: [], dark: [], led: [], trim: [] };
   // plain boxes for the small parts (LEDs, keys, vents, fins): 12 triangles instead of a rounded box's 108
   const bx = (w, h, d) => G.own(new THREE.BoxGeometry(w, h, d));
   const bolt = G.own(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 6).rotateX(Math.PI / 2));
@@ -112,10 +116,19 @@ SuperModels.compiler = function (THREE, K, ctx) {
     for (const sd of [-1, 1]) for (const k of [0, 1]) parts.push([G.cbox(1.6, 1.4, 2.2, 0.2, 0.7, 1), [x + sd * (5 + k * 4), 1.2, z + 4.4]]);
     parts.push([G.cbox(4, y - h / 2 - 3, 2.6, 0.3), [x, 3.4 + (y - h / 2 - 3.4) / 2, z - 1]]);   // the neck down to the pedestal
     // the head unit that holds the eye: a CPU housing with shoulders and a heatsink on top
-    parts.push([G.cbox(9, 4.6, 4.2, 0.6, 0.8, 1), [x, y + h / 2 + 3.4, z - 0.6]]);
-    parts.push([G.cbox(7.4, 0.5, 3.6, 0.15), [x, y + h / 2 + 5.75, z - 0.6]]);   // heatsink base plate
-    for (const sd of [-1, 1]) parts.push([G.cbox(2.6, 1.2, 3.6, 0.3), [x + sd * 5.2, y + h / 2 + 2.6, z - 0.6], [0, 0, sd * -0.35]]);
-    for (const sd of [-1, 1]) parts.push([G.horn(3.4, 0.4, 0.5, 5, 4), [x + sd * 4.6, y + h / 2 + 4.9, z - 1.6], [-1.1, sd * 0.4, sd * 0.45]]);   // antennae
+    const hy = y + h / 2;
+    parts.push([G.taperZ(G.cbox(9, 4.6, 4.4, 0.5, 0.85, 1), 4.4, 0.82, 0.9, 0), [x, hy + 3.4, z - 0.6]]);   // the helm, narrower at the face
+    parts.push([G.cbox(7.4, 0.5, 3.6, 0.15), [x, hy + 5.75, z - 0.6]]);   // heatsink base plate
+    for (const sd of [-1, 1]) {
+      parts.push([G.cbox(2.6, 1.2, 3.6, 0.3), [x + sd * 5.2, hy + 2.6, z - 0.6], [0, 0, sd * -0.35]]);
+      SP.dark.push([G.horn(5.6, 0.26, 0.75, 4, 6), [x + sd * 3.9, hy + 5.4, z - 1.9], [-1.0, sd * 0.32, sd * 0.38]]);   // crown spires
+      SP.dark.push([G.taperZ(G.cbox(1.1, 3.4, 3.0, 0.2), 3.0, 0.5, 0.75, 0), [x + sd * 4.15, hy + 2.9, z + 0.9], [0, sd * -0.32, 0]]);   // cheek guards
+      SP.trim.push([bx(2.4, 0.14, 0.1), [x + sd * 3.45, hy + 3.55, z + 1.62], [0, 0, sd * -0.12]]);   // the visor line out from the eye
+      SP.trim.push([bx(0.1, 2.6, 0.1), [x + sd * 4.6, hy + 2.9, z + 2.35], [0, sd * -0.32, 0]]);   // down the front of each cheek guard
+    }
+    SP.dark.push([G.cbox(6.6, 0.55, 2.0, 0.15), [x, hy + 5.25, z + 1.3], [0.32, 0, 0]]);   // the brow over the eye
+    SP.trim.push([bx(5.6, 0.1, 0.1), [x, hy + 5.0, z + 2.3], [0.32, 0, 0]]);
+    SP.trim.push([bx(4.6, 0.12, 0.1), [x, hy + 1.35, z + 1.4]]);   // the chin line under the eye
     // the lens hood around the eye
     parts.push([K.own(new THREE.CylinderGeometry(2.35, 2.6, 1.1, 10, 1, true).rotateX(Math.PI / 2)), [x, y + h / 2 + 3.4, z + 1.65]]);
     SP.frame.push(...parts);
@@ -124,6 +137,8 @@ SuperModels.compiler = function (THREE, K, ctx) {
     for (let i = 0; i < 26; i++) leds.push([bx(0.5, 0.18, 0.1), [x - 12 + i * 0.96, y - h / 2 - 0.55, bz + d / 2 + 0.05]]);
     for (const sd of [-1, 1]) { leds.push([bx(w + 0.5, 0.1, 0.1), [x, y + sd * (h / 2 + 0.12), bz + d / 2 + 0.03]]); leds.push([bx(0.1, h + 0.3, 0.1), [x + sd * (w / 2 + 0.12), y, bz + d / 2 + 0.03]]); }
     SP.led.push(...leds);
+    for (const sd of [-1, 1]) { SP.trim.push([bx(w + b * 2 + 0.4, 0.12, 0.12), [x, y + sd * (h / 2 + b + 0.02) + (sd < 0 ? -b * 0.4 : 0), bz + d / 2 + 0.05]]); SP.trim.push([bx(0.12, h + b * 2, 0.12), [x + sd * (w / 2 + b + 0.02), y, bz + d / 2 + 0.05]]); }
+    SP.trim.push([bx(w * 0.95, 0.12, 0.12), [x, 1.02, z + 4.97]]);
     const vents = [];
     for (let i = 0; i < 14; i++) vents.push([bx(0.9, 0.16, 0.1), [x - 9.1 + i * 1.4, y + h / 2 + b / 2, bz + d / 2 + 0.03]]);
     for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) vents.push([bx(0.12, 0.7, 2.6), [x + sd * (4.52), y + h / 2 + 2.6 + i * 0.0, z - 0.6 + (i - 1.5) * 0.75]]);   // slots in the head's sides
@@ -299,6 +314,11 @@ SuperModels.compiler = function (THREE, K, ctx) {
       // the shoulder housing the arm hangs from
       parts.push([G.cbox(3.2, 3, 2.2, 0.4, 0.85, 1), [x, 17.6, T.z + 0.4]]);
       for (const [bx, by] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) parts.push([bolt, [x + bx, 17.6 + by, T.z + 1.55]]);
+      // a guard over the shoulder, tilted out, with a lit edge; lit lines down the rack's front corners
+      parts.push([G.cbox(5.4, 1.0, 3.6, 0.3, 0.8, 1), [x + sd * 0.7, 19.2, T.z + 1.0], [0.3, 0, sd * -0.3]]);
+      dark.push([G.cbox(4.6, 0.8, 3.0, 0.25, 0.8, 1), [x + sd * 1.2, 18.3, T.z + 1.3], [0.3, 0, sd * -0.42]]);
+      SP.trim.push([bx(5.2, 0.12, 0.12), [x + sd * 0.7, 19.0, T.z + 2.85], [0.3, 0, sd * -0.3]]);
+      for (const k of [-1, 1]) SP.trim.push([bx(0.12, 15.5, 0.12), [x + k * 2.23, 9.6, fz + 0.04]]);
       // the hatch frame on top
       parts.push([G.cbox(3.4, 0.3, 0.4, 0.08), [x, 20, T.z - 1.4 + 1.7]]); parts.push([G.cbox(3.4, 0.3, 0.4, 0.08), [x, 20, T.z - 1.4 - 1.7]]);
     }
@@ -325,7 +345,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     for (const sd of [-1, 1]) { const c = new THREE.CatmullRomCurve3([new V(T.x + sd * 6, T.y + 4, T.z - 2.6), new V(T.x + sd * 10, T.y + 1, T.z - 3.4), new V(T.x + sd * 13.5, T.y + 3, T.z - 3.4)]); parts.push([K.own(new THREE.TubeGeometry(c, 10, 0.55, 6, false))]); }
     SP.dark.push(...parts);
   }
-  tower.add(new THREE.Mesh(G.merge(SP.frame), frameMat), new THREE.Mesh(G.merge(SP.dark), darkMat), new THREE.Mesh(G.merge(SP.led), ledMat));
+  tower.add(new THREE.Mesh(G.merge(SP.frame), frameMat), new THREE.Mesh(G.merge(SP.dark), darkMat), new THREE.Mesh(G.merge(SP.led), ledMat), new THREE.Mesh(G.merge(SP.trim), trimMat));
   const BEADS = 30;
   const beads = new THREE.InstancedMesh(bx(0.3, 0.3, 0.6), K.glow('#ffffff', 2.2), BEADS); beads.frustumCulled = false; tower.add(beads);
   const beadMat = beads.material;
@@ -363,8 +383,10 @@ SuperModels.compiler = function (THREE, K, ctx) {
     keys.push([bx(1.2, 0.18, 1.2), [sd * -2.95, 0.25, 0.05]]);   // the enter key, the one it slams
     kb.add(new THREE.Mesh(G.merge(keys), keyMat));
     kb.position.set(T.x + sd * (T.w / 2 + 1.5), 4.2, T.z + 4.8); kb.rotation.set(0.25, -sd * 0.35, 0);
-    for (const m of [up, fo, jS, jE, ring, pist, rod, hand, kb]) group.add(m);
-    return { sd, sh, up, fo, jS, jE, ring, pist, rod, hand, fingers, kb, elbow: new V(), wrist: new V(), target: new V(), cur: new V(), limp: 0, fallV: new V(), fallen: false, shW: new V(), pole: new V(), throwT: -9, flinch: 0 };
+    // the grab's cable: the claw leaves the wrist and flies out on it (the bot is out of the arm's reach)
+    const cable = new THREE.Mesh(K.own(new THREE.CylinderGeometry(0.09, 0.09, 1, 6)), ledMat); cable.visible = false;
+    for (const m of [up, fo, jS, jE, ring, pist, rod, hand, kb, cable]) group.add(m);
+    return { cable, clawOut: 0, clawTo: new V(), sd, sh, up, fo, jS, jE, ring, pist, rod, hand, fingers, kb, elbow: new V(), wrist: new V(), target: new V(), cur: new V(), limp: 0, fallV: new V(), fallen: false, shW: new V(), pole: new V(), throwT: -9, flinch: 0 };
   });
   // two-bone IK: the elbow sits on the side of the pole (behind and out), so the arm bends forward
   function solveArm(a, target, pole) {
@@ -1542,6 +1564,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   }
   const FB2 = new V();
   // ---------- state ----------
+  let grab = null;   // the grab (phase 2 on): one arm draws back, the eye locks a red line on the bot, the claw lunges
   let stack = null, laser = null, compileT = -9, compileArm = 0, compileX = 0, roarT = -9, bootT = -9, bombT = -9, dead = false, deadT = 0, finishing = false, lost = false;
   let bigFlash = 0, screenPulse = 0, screenRed = 0, screenHit = 0, glitch = 0, towerKb = 0, towerKbV = 0, headKb = 0, headKbV = 0, eyeBlink = 0, lookAway = null, nextGlance = 3, phaseNow = 1;
   let scorch = 0, stackHitDone = true, weakT = -99, weakForce = null, laneOver = null;
@@ -1554,7 +1577,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   function event(n, d, t) {
     pressureEvent(n, d, t);
     if (n === 'countdown') { bootT = t; sfx('boot'); weakT = -99; }
-    if (n === 'stagger') { weakT = t; sfx('panic'); endLaser(); endStack(true); }
+    if (n === 'stagger') { weakT = t; sfx('panic'); endLaser(); endStack(true); endGrab(); }
     if (n === 'finisherBeat') finBeat(d.beat, t, d.skip);
     if (n === 'finishFail' || n === 'go') weakT = -99;
     if (n === 'windup' && d.kind === 'overflow') { endStack(true); stack = { t0: t, len: d.ms / 1000, n: [0, 0], thrown: false, mark: K.fx.mark(v1.copy(art).setY(0.06), 3.4, '#ff4d5e', 1) }; stack.mark.track(out => out.copy(art)); sfx('servo', 0.5); }
@@ -1565,11 +1588,27 @@ SuperModels.compiler = function (THREE, K, ctx) {
       laser.orb = K.fx.orb('#ff4d5e', out => eye.getWorldPosition(out).add(v4.set(0, 0, 0.8)));
       laser.mark = K.fx.mark(v1.copy(art).setY(0.06), 3, '#ff4d5e', 1); laser.mark.track(out => out.copy(art));
     }
+    if (n === 'windup' && d.kind === 'grab') {
+      endGrab();
+      const a = arms[(d.side || (Math.random() < 0.5 ? -1 : 1)) < 0 ? 0 : 1];
+      grab = { t0: t, len: d.ms / 1000, a, fired: false, fT: -9, hit: false, off: false, done: false, mark: K.fx.mark(v1.copy(art).setY(0.06), 3, '#ff4d5e', 1) };
+      grab.mark.track(out => out.copy(art));
+      // the lock: a thin red sight line from the open claw to the bot for the whole wind-up (from the claw beside the
+      // screen, not the eye, so it never crosses the code lines)
+      grab.aim = K.fx.beam(v1.copy(a.hand.position), ctx.artAim(v2), '#ff4d5e', 0.08, grab.len, { grow: 0.3, follow: (p0, p1) => { p0.copy(a.hand.position); ctx.artAim(p1); } });
+      sfx('servo', 0.5);
+    }
     if (n === 'windup' && d.kind === 'bomb') { bombT = t; for (const a of arms) a.launch = t; sfx('launch'); }
     if (n === 'block' || n === 'blockFail' || n === 'cancel') {
       const hit = n === 'blockFail', off = n === 'cancel';
       if (d.attack === 'overflow') throwStack(hit, off, t);
       if (d.attack === 'laser') fireLaser(hit, off, t);
+      if (d.attack === 'grab' && grab && !grab.fired) {
+        grab.fired = true; grab.fT = t; grab.hit = hit; grab.off = off;
+        if (grab.mark) { grab.mark.off(); grab.mark = null; }
+        if (grab.aim) { grab.aim.t = grab.aim.life; grab.aim = null; }
+        if (!off) sfx('servo', 1);
+      }
     }
     if (n === 'packet') { fate.set(d.id, d.returned ? 'back' : 'hit'); lastFate = { f: d.returned ? 'back' : 'hit', at: performance.now() }; }
     if (n === 'compile') {
@@ -1584,7 +1623,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       K.fx.light(v2, '#ff4d5e', 40, 5);
     }
     if (n === 'fix') { screenPulse = Math.max(screenPulse, 0.6); screenHit = 1; }
-    if (n === 'phase') { roarT = t; phaseNow = d.n || phaseNow + 1; sfx('panic'); sfx('roar'); endStack(true); endLaser(); for (const s of satS) s.kick = 6; }
+    if (n === 'phase') { endGrab(); roarT = t; phaseNow = d.n || phaseNow + 1; sfx('panic'); sfx('roar'); endStack(true); endLaser(); for (const s of satS) s.kick = 6; }
     if (n === 'hit') {
       const imp = Math.min(2.4, 0.35 + (d.amount || 0) * 0.012) * (d.crit ? 1.5 : 1);
       if (d.at && d.at.startsWith('line:')) {
@@ -1601,6 +1640,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
       if (d.crit || d.src === 'counter') bigFlash = 0.8;
     }
     if (n === 'win') { dead = true; deadT = FN.on ? 1.2 : 0; endStack(true); endLaser(); Object.keys(deathFx).forEach(k => { deathFx[k] = false; }); if (FN.on) finKill(t); else sfx('panic'); }
+  }
+
+  function endGrab() {
+    if (!grab) return;
+    if (grab.mark) grab.mark.off();
+    if (grab.aim) grab.aim.t = grab.aim.life;
+    grab = null;
   }
 
   // ---------- the stack overflow ----------
@@ -1749,12 +1795,15 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const hum = Math.sin(t * 1.1) * 0.06;
     const shiver = (bigFlash * 0.12 + roar * 0.12 + panic * 0.1 + (dead && deadT < 1.25 ? 0.14 : 0));
     tower.position.set(Math.sin(t * 37) * shiver, hum - sag * 0.8 - fall * 14, -rec);
+    // the face-off: it leans in toward the bot while the grab locks on
+    if (grab && !grab.fired) tower.position.z += ease(clamp((t - grab.t0) / grab.len, 0, 1)) * 1.1;
     tower.rotation.set(-sag * 0.06 + weak * 0.11 + fall * 0.32 - towerKb * 0.012, weak * 0.05, (finishing ? Math.sin(t * 1.6) * 0.02 : 0) - weak * 0.075 + fall * 0.12 + Math.sin(t * 31) * shiver * 0.01 + weak * Math.sin(t * 43) * 0.004);
     // colours: the phase palette, hotter with each phase
     const hot = ph >= 3 ? 1 : ph === 2 ? 0.35 : 0;
     for (const m of [frameMat, darkMat, armMat, sinkMat]) {
-      m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === darkMat ? 0.5 : 0.9);
-      m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.3);
+      const pale = m === frameMat || m === armMat;
+      m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === darkMat ? 0.6 : pale ? 0.6 : 0.9);
+      if (pale) m.userData.u.uRim.value.setRGB(1, 1, 1).lerp(ctx.pal.a, 0.35).multiplyScalar(0.4); else m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.4);
       m.userData.u.uFlash.value = bigFlash * 0.5 + (S.hit || 0) * 0.22;
       m.userData.u.uHeat.value = dead ? smooth((deadT - 0.1) / 1.1) : finishing ? 0.2 + Math.sin(t * 7) * 0.08 : 0;
     }
@@ -1767,10 +1816,13 @@ SuperModels.compiler = function (THREE, K, ctx) {
     if (grabHeat > 0 && Math.random() < 0.5) { v1.set(T.x + (Math.random() < 0.5 ? -12 : 12), T.y + T.h / 2 + 4.4, T.z - 1.6).add(tower.position); K.fx.light(v1, '#ffb070', 45, 1.5, 26); if (Math.random() < dt * 40) K.fx.burst(v1, 3, '#ffc080', { speed: 6, g: 8, life: 0.5, size: 0.24 }); }
     const flick = finishing ? Math.sin(t * 9) * 0.35 : 0;
     // while an attack winds up at Art the trim and the screen's edge pulse red, faster as it closes in
-    const warnU = stack ? clamp((t - stack.t0) / stack.len, 0, 1) : laser && !laser.fired ? clamp((t - laser.t0) / laser.len, 0, 1) : 0;
+    const warnU = stack ? clamp((t - stack.t0) / stack.len, 0, 1) : laser && !laser.fired ? clamp((t - laser.t0) / laser.len, 0, 1) : grab && !grab.fired ? clamp((t - grab.t0) / grab.len, 0, 1) : 0;
     const warn = warnU > 0 ? (0.45 + 0.55 * warnU) * (0.5 + 0.5 * Math.sin(t * (7 + warnU * 16))) : 0;
     ledMat.color.copy(ctx.pal.a).lerp(RED, Math.min(1, warnU * 1.5)).multiplyScalar(1.4 + Math.sin(t * 5) * 0.3 + flick + warn * 0.8);
     keyMat.color.copy(ctx.pal.a).multiplyScalar(0.9);
+    // the trim: steady in phase 1, glitching in phase 2, running hot and red in phase 3; red while an attack winds up
+    const tg = ph === 2 && Math.sin(t * 3.1) * Math.sin(t * 7.7) > 0.6 ? 0.35 : 1;
+    trimMat.color.copy(ph >= 3 ? col.set('#ff5a3d') : ctx.pal.a).lerp(RED, Math.min(1, warnU * 1.5)).multiplyScalar((1.5 + warn + bigFlash * 2 + roar * 2 + (ph >= 3 ? Math.max(0, Math.sin(t * 6)) * 0.8 : 0)) * tg * (dead ? Math.max(0, 1 - deadT) : 1));
     ventMat.color.copy(ctx.pal.a).lerp(RED, hot * 0.4).multiplyScalar(1 + hot * 1.2 + Math.sin(t * 4) * 0.3 * hot + roar * 2);
     fanMat.color.copy(ctx.pal.a).multiplyScalar(0.8);
     beadMat.color.copy(ctx.pal.a).lerp(WHITE, 0.4).multiplyScalar(1.8);
@@ -1911,6 +1963,35 @@ SuperModels.compiler = function (THREE, K, ctx) {
         v2.set(T.x + sd * 14, 9, T.z + 10.5);
         a.target.lerp(v2, clamp(sw, 0, 1));
       }
+      // the grab: the arm draws back over its shoulder, claw open and trembling, then lunges at the bot. Blocked, the
+      // claw hits the shield and is thrown back; missed, it closes on the bot and squeezes before letting go
+      let gS = -1;
+      if (grab && a === grab.a) {
+        if (!grab.fired) {
+          const u = clamp((t - grab.t0) / grab.len, 0, 1), e = ease(Math.min(1, u * 2.2));
+          v2.copy(a.sh).add(v3.set(sd * 3.5, 4.5 + u, -2.5 - u)); v2.x += Math.sin(t * 31) * 0.18 * u; v2.y += Math.sin(t * 27) * 0.14 * u;
+          a.target.lerp(v2, e);
+        } else if (!grab.off) {
+          gS = t - grab.fT;
+          const at2 = grab.hit ? ctx.artAim(v2) : ctx.shieldAt(v2);
+          // the arm swings out toward the bot as far as it reaches, and the claw flies the rest of the way on its cable
+          const hold = grab.hit ? 0.9 : 0.45;
+          // (the arm keeps beside the screen and low, so neither it nor the cable crosses the code lines)
+          v4.set(T.x + sd * 15, 3.5, T.z + 12);
+          a.target.lerp(v4, gS < hold ? 1 : 1 - smooth((gS - hold) / 0.6));
+          a.clawTo.copy(at2); if (!grab.hit && gS > 0.18) a.clawTo.add(v3.set(0, 1.2, -2).multiplyScalar(smooth((gS - 0.18) / 0.27)));
+          a.clawOut = gS < 0.18 ? ease(gS / 0.18) : gS < hold ? 1 : 1 - smooth((gS - hold) / 0.45);
+          if (gS >= 0.18 && !grab.done) {
+            grab.done = true;
+            if (grab.hit) { K.fx.burst(at2, 60, '#ff8a8a', { speed: 11, g: 8, life: 0.6, size: 0.3 }); K.fx.light(at2, '#ff4d5e', 50, 4); ctx.juice.shake(0.6); sfx('cxClang', 0); }
+            else { K.fx.burst(at2, 70, '#e8f4ff', { speed: 14, g: 6, life: 0.5, size: 0.3 }); K.fx.shock(at2, WHITE, 0.6, 6, 0.4, { flat: false, face: ctx.camPos }); K.fx.light(at2, '#cfe8ff', 45, 4); a.flinch = 1; ctx.juice.shake(0.35); sfx('cxClang', 1); }
+          }
+          if (grab.hit && gS > 0.18 && gS < 0.9 && Math.random() < dt * 30) K.fx.spark(at2, v3.set(rnd(-3, 3), rnd(1, 4), rnd(-3, 3)), C('#ffb38a', 1.4), { size: 0.25, life: 0.4, g: 10 });
+          if (gS > 1.6) endGrab();
+        } else endGrab();
+        a.grabGrip = !grab ? 0 : !grab.fired ? -0.7 : 1.0;
+        if (!grab || !grab.fired) a.clawOut = 0;
+      } else { a.grabGrip = 0; a.clawOut = 0; }
       // the phase change: arms flung wide
       if (roar > 0) { v2.set(T.x + sd * 25, T.y + 11, T.z + 6); a.target.lerp(v2, roar); }
       // fork bomb: a hand points at Art as the drones launch
@@ -1925,7 +2006,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
       if (gr >= 0 && gr < 1.2) { ctx.artAim(v2); a.target.lerp(v2, ease(gr / 0.4) * 0.85); }
       if (a.limp) a.target.set(a.sh.x + sd * 2.5, 1.6 + Math.sin(t * 7 + sd) * 0.25, a.sh.z + 2.5);
       if (lost && !dead) a.target.set(a.sh.x + sd * 4, a.sh.y + 4 + Math.sin(t * 3 + sd) * 0.6, a.sh.z + 4);
-      a.cur.lerp(a.target, Math.min(1, dt * (sw >= 0 && sw < 0.5 ? 16 : tu < 0.4 ? 22 : st ? 6 : 10)));
+      a.cur.lerp(a.target, Math.min(1, dt * (gS >= 0 && gS < 0.3 ? 26 : sw >= 0 && sw < 0.5 ? 16 : tu < 0.4 ? 22 : st ? 6 : 10)));
       // the shoulder moves with the tower
       const shW = a.shW;
       shW.copy(a.sh).add(tower.position);
@@ -1969,7 +2050,14 @@ SuperModels.compiler = function (THREE, K, ctx) {
       a.pist.position.copy(v3); a.pist.lookAt(v4); const pl = v3.distanceTo(v4); a.pist.scale.set(1, 1, pl * 0.55);
       a.rod.position.copy(v4); a.rod.lookAt(v3); a.rod.scale.set(1, 1, pl * 0.55);
       a.hand.position.copy(fW); tmpO.position.copy(fE); tmpO.lookAt(fW); a.hand.quaternion.copy(tmpO.quaternion); a.hand.rotateX(st ? -0.3 : 0.5);
-      const grip = st ? 0.9 : tu < 0.5 ? -0.3 : 0;
+      a.cable.visible = a.clawOut > 0.01;
+      if (a.cable.visible) {
+        a.hand.position.lerpVectors(fW, a.clawTo, a.clawOut);
+        tmpO.position.copy(fW); tmpO.lookAt(a.clawTo); a.hand.quaternion.copy(tmpO.quaternion);
+        v3.copy(a.hand.position).sub(fW); const cl = v3.length();
+        a.cable.position.copy(fW).addScaledVector(v3, 0.5); a.cable.quaternion.setFromUnitVectors(v4.set(0, 1, 0), v3.normalize()); a.cable.scale.set(1, Math.max(0.01, cl), 1);
+      }
+      const grip = a.grabGrip ? a.grabGrip : st ? 0.9 : tu < 0.5 ? -0.3 : 0;
       a.hand.updateMatrixWorld();
       a.fingers.forEach((f, i) => { f.rotation.x = 0.4 + grip + (st || tu < 0.5 ? 0 : Math.max(0, Math.sin(t * 9 + i * 1.3 + sd)) * 0.5 * burst) + (finishing ? 0.7 : 0); f.updateMatrix(); fingerIM.setMatrixAt((sd < 0 ? 0 : 5) + i, fm4.multiplyMatrices(a.hand.matrixWorld, f.matrix)); });
       a.kb.visible = !dead || deadT < 0.6;
@@ -2207,6 +2295,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   function attacker(attack, owner, out) {
     if (attack === 'overflow') return out.set(T.x + (Math.random() < 0.5 ? -17 : 17), 16, T.z + 6);
     if (attack === 'laser' && laser) return out.copy(laser.R2);
+    if (attack === 'grab' && grab) return out.copy(grab.a.wrist);
     return eye.getWorldPosition(out);
   }
   const subjects = { core: new V(), top: new V(T.x, 24, T.z), body: new V(T.x, T.y, T.z) };
