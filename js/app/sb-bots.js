@@ -866,7 +866,7 @@ window.SuperBots = (() => {
       if (H && n !== 'key' && n !== 'mates') H.event(n, d);
       // the Hydra's open neck and the Leviathan's weak point are openings: a team-up beam
       if (H && ((n === 'neck' && d.on) || n === 'weakOpen')) H.event('opening');
-      if (n === 'teamHit' && d.who && !fin) { const a = allies.find(x => x.mate && x.name === d.who && x.state === 'fight'); if (a && (!H || H.free(a.name))) allyShot(a); }
+      if (n === 'teamHit' && d.who && !fin && !offStage) { const a = allies.find(x => x.mate && x.name === d.who && x.state === 'fight'); if (a && (!H || H.free(a.name))) allyShot(a); }
       if (n === 'key' && bot && !fin) { if (d.good) { keys++; bot.key(d.finish ? 1 : keys / (keys + 4)); } else { bot.typo(); jink(rnd(-1, 1) * 1.5, 1.5); } }
       if (n === 'hit' && bot && d.src !== 'spell' && d.src !== 'sever' && !(o.quiet && o.quiet())) {
         bot.attack(clamp((d.tier || 1) - 1, 0, 3)); keys = 0;
