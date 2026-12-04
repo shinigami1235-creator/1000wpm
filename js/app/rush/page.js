@@ -997,6 +997,12 @@ window.RushPage = (() => {
         tags.set(p.id, { kind: p.kind, el, word: p.word, due: p.due, total: p.total, typed: null, bar: el.querySelector('.rt-bar i') });
       }
       paintTags(true);
+      // on a phone the arena is too narrow for the right column, so a pop-up there is pulled back inside
+      const pop = p.kind === 'popup' && tags.get(p.id);
+      if (pop && pop.el.parentElement) {
+        const el = pop.el, over = el.offsetLeft + el.offsetWidth + 4 - el.parentElement.clientWidth;
+        if (over > 0) el.style.left = Math.max(4, el.offsetLeft - over) + 'px';
+      }
       if (!tagRaf) tagRaf = requestAnimationFrame(moveTags);
     }
     function dropTag(id, how) {
