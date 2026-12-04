@@ -464,7 +464,7 @@ window.SuperScene = (() => {
         spellReact(k, p, x);
       },
     };
-    let recoil = 0;
+    let recoil = 0, teamOn = false;   // teamOn: a team-up's cutscene is playing (teamCtx)
 
     // the boss models (sb-hydra.js, ...): each builds its body, props and actions with the kit
     let model = null, release = null, neckOpen = 0;
@@ -792,6 +792,9 @@ window.SuperScene = (() => {
 
     function event(n, d = {}) {
       const t = clock.t;   // the scene's own clock, which the rigs read
+      // a team-up holds the fight: anything the fight sends while it plays (a late wind-up, a helper's tick) would start
+      // a boss move or a shot behind the cutscene, so it's dropped; the fight resumes from where it was held
+      if (teamOn && n !== 'win' && n !== 'lose') return;
       if (n === 'win') { finStart(d); sup.event(n, d); if (aset) { const a = aset; setTimeout(() => a.react('die'), 2500); } return; }
       if (aset) {
         if (n === 'hurt') aset.react('slam'); else if (n === 'block') aset.react('block'); else if (n === 'phase') aset.react('stage');
@@ -1293,9 +1296,9 @@ window.SuperScene = (() => {
       c.others = ms.filter(x => x !== m).map(x => x.f.group).filter(Boolean);
       // what was in flight when the fight froze (the helpers' moves, sights and strands, shots) is put away
       // and the arena's bots, items and auras leave the stage (the cutscene shows its two bots itself) until it ends
-      c.quiet = () => { try { if (bots && bots.raid) bots.raid.clear(); if (fx && fx.clear) fx.clear(); if (K.fx && K.fx.clear) K.fx.clear(); laters.length = 0; if (bots && bots.offStage) bots.offStage(true); } catch (e) {} };
+      c.quiet = () => { teamOn = true; try { if (bots && bots.raid) bots.raid.clear(); if (fx && fx.clear) fx.clear(); if (K.fx && K.fx.clear) K.fx.clear(); laters.length = 0; if (bots && bots.offStage) bots.offStage(true); } catch (e) {} };
       const end0 = c.end;
-      c.end = () => { if (bots && bots.offStage) bots.offStage(false); end0(); };
+      c.end = () => { teamOn = false; if (bots && bots.offStage) bots.offStage(false); end0(); };
       return c;
     }
     function info() { return { mem: { ...renderer.info.memory, programs: renderer.info.programs ? renderer.info.programs.length : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }, bots: bots ? bots.info() : null, kit: K.info(), acts: model && model.info ? model.info() : null, aq: aq ? aq.state() : null, shot: cam.shot(), camlog: cam.log().slice(-12), boss: bossId, phase, blocks: nB, debris: debris.length, dead, weakI, frontI, packets: packets.size, fx: fx ? fx.info() : null }; }
