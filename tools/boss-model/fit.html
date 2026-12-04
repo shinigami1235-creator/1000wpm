@@ -44,6 +44,7 @@ gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensit
 const kit = BossKit.create(THREE, 'syntax', { scale: 1.08 });
 Object.assign(kit.POSES, extra);
 const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: num('height', 19), floor: num('floor', -1), palm: num('palm', 0) * Math.PI / 180 });
+window.__fitted = fitted;
 
 // inside his armour for real: a ray from the point crosses the chest's or the tail's surface an odd number of times
 const _rc = new THREE.Raycaster(), _dir = new THREE.Vector3(1, 0.13, 0.07).normalize();
@@ -160,7 +161,8 @@ if (Q.get('clip')) {
       shL: 'RightShoulder', armL: 'RightArm', foreL: 'RightForeArm', handL: 'RightHand' };
     const PAR = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', shR: 'chest', armR: 'shR', foreR: 'armR', handR: 'foreR', shL: 'chest', armL: 'shL', foreL: 'armL', handL: 'foreL' };
     const m = Mocap.bind(THREE, { root: kit.group, bones: B, map: SYN, parent: PAR, ends, anchor: true, twist: [], lockTwist: ['foreR', 'foreL', 'handR', 'handL'],
-      curl: (side, a) => B['claw' + (side === 'Left' ? 'R' : 'L')].rotation.set(-0.3 + 1.8 * a, 0, 0) });
+      curl: (side, a) => B['claw' + (side === 'Left' ? 'R' : 'L')].rotation.set(-0.3 + 1.8 * a, 0, 0),
+      fingers: Q.get('nofingers') ? null : (side, bends) => fitted.setFingers(side === 'Left' ? 'R' : 'L', bends) });
     const old = mocap, FACE = !!Q.get('face');
     // reach=Y, a hammer blow down at the bots (Gid, 4 Dec 2026): while the arms are up the lower body tilts a little
     // (hiptilt degrees); as the arms come down the upper body bends (bend degrees) and both arms straighten along the
@@ -274,18 +276,39 @@ const wide = Q.get('code') || Q.get('src'); const h = Math.max(sz.y, sz.x * 0.8)
 cam.position.set(wide ? -3 : c.x, box.min.y + sz.y * ly + h * 0.05, c.z + h * 2.5 / z);
 cam.lookAt(wide ? -3 : c.x, box.min.y + sz.y * ly, c.z);
 if (Q.get('fcolor')) {   // each finger segment its own colour: 0 red, 1 orange, 2 yellow, 3 green, 4 cyan, 5 blue, 6 magenta
-  const C = ['#ff2020', '#ff9020', '#ffee20', '#30ff40', '#20f0ff', '#3050ff', '#ff30ff'];
+  const C = ['#ff2020', '#ff9020', '#ffee20', '#30ff40', '#20f0ff', '#3050ff', '#ff30ff', '#8a5a2a', '#ffffff'];
   for (const [n, ms] of Object.entries(fitted.pieces)) { const i = /^claw[LR](\d)$/.exec(n); if (i) for (const m of ms) m.material = new THREE.MeshBasicMaterial({ color: C[+i[1]] }); }
 }
 if (Q.get('focus')) {   // a close look at one bone (focus=handR), from the side the yaw faces
-  const f = B[Q.get('focus')].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -1.6, 0));
-  const dir = new THREE.Vector3(Math.sin(num('cy', 0) * Math.PI / 180), 0.15, Math.cos(num('cy', 0) * Math.PI / 180)).normalize();
+  // from the side the hand is on, a little in front of him, so his own armour isn't in the way
+  const f = B[Q.get('focus')].getWorldPosition(new THREE.Vector3()), ch = B.chest.getWorldPosition(new THREE.Vector3());
+  const out = f.clone().sub(ch).setY(0).normalize(), fr = new THREE.Vector3(0, 0, 1).applyQuaternion(kit.group.quaternion);
+  const dir = out.multiplyScalar(1).add(fr.multiplyScalar(0.8)).add(new THREE.Vector3(0, 0.35, 0)).normalize();
   cam.position.copy(f).addScaledVector(dir, num('dist', 11)); cam.lookAt(f);
 }
+handCam();
 comp.render();
 // video: fit-video.py calls __at(seconds) for each frame
-window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); if (props) props.update(t); scene.updateMatrixWorld(true); comp.render(); };
+// hv=side|palm|back: a camera on the right hand alone, the rest of him hidden. side looks along the middle finger's
+// hinge, so every bend shows at its true angle; palm and back look at the hand's flat faces.
+function handCam() {
+  const hv = Q.get('hv'); if (!hv) return;
+  const mid = fitted.fingers.find(f => f.side === 'R' && f.role === 'Middle' && f.parent === 'palm'); if (!mid) return;
+  if (!handCam.hid) { handCam.hid = true; const keep = new Set(); B.handR.traverse(o => keep.add(o));
+    scene.traverse(o => { if (o.isMesh && o.userData.meshy && !keep.has(o)) o.visible = false; }); }
+  scene.updateMatrixWorld(true);
+  const q = mid.g.parent.getWorldQuaternion(new THREE.Quaternion()), ax = mid.g.userData.axis.clone().applyQuaternion(q);
+  const hb = new THREE.Box3(); B.handR.traverse(o => { if (o.isMesh && o.visible) hb.expandByObject(o); });
+  const c = hb.getCenter(new THREE.Vector3()), size = hb.getSize(new THREE.Vector3()).length();
+  const along = mid.g.getWorldPosition(new THREE.Vector3()).sub(B.handR.getWorldPosition(new THREE.Vector3())).normalize();
+  const flat = new THREE.Vector3().crossVectors(ax, along).normalize();
+  const dir = hv === 'side' ? ax : hv === 'palm' ? flat : flat.clone().negate();
+  cam.position.copy(c).addScaledVector(dir, size * num('dist', 1.6)); cam.up.copy(along).negate(); cam.lookAt(c);
+}
+window.__at = t => { if (!mocap) return; mocap.apply(t); fitted.update(); if (props) props.update(t); handCam(); scene.updateMatrixWorld(true); comp.render(); };
 window.__dur = mocap ? mocap.duration : 0;
+// each finger segment at time t: its role, its rest bend and the angle it is set to (degrees)
+window.__fing = t => { window.__at(t); return fitted.fingers.filter(f => f.side === 'R').map(f => [f.name, f.role, f.joints.join(''), Math.round(f.rest * 57.3), Math.round(2 * Math.acos(Math.min(1, Math.abs(f.g.quaternion.w))) * 57.3 * Math.sign(f.g.quaternion.x * f.g.userData.axis.x + f.g.quaternion.y * f.g.userData.axis.y + f.g.quaternion.z * f.g.userData.axis.z || 1))]); };
 let props = null;
 if (Q.get('prop') && window.__playClip) {
   const P = await import('./props.js');

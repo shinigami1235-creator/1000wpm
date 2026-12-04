@@ -15,6 +15,7 @@
 //     front     { name: Vector3 }        optional: a bone's front at rest when it isn't +z (a palm-forward hand)
 //     twist     [['handR', 'foreR'], ...] hand turns about its length that go to the forearm
 //     curl      (side, amount 0..1) => {} sets a hand's fingers, side 'Left' or 'Right' as Mixamo names them
+//     fingers   (side, { Thumb: [j1, j2, j3], Index, Middle, Ring, Pinky }) => {} every joint's bend toward the palm
 //     lockTwist ['foreR', ...]           bones that never turn along their own length (forearms, hands)
 //     anchor    true for a floating rig: the hips keep only the turn about the vertical and the spine above
 //               takes the clip's own turn in space, so the waist holds while the upper body arches
@@ -102,6 +103,12 @@ window.Mocap = (() => {
         const tw = twistAbout(B[hand].quaternion, ax);
         B[fore].quaternion.multiply(tw); B[fore].updateMatrixWorld(true);
         B[hand].quaternion.copy(inRoot(B[hand].parent).invert().multiply(want)); B[hand].updateMatrixWorld(true);
+      }
+      // every finger joint's bend toward the palm, for rigs that have fingers: rig.fingers(side, { Thumb: [j1, j2, j3], ... })
+      if (rig.fingers && clip.fingers) for (const s of ['Left', 'Right']) if (clip.fingers[s]) {
+        const out = {}, i = Math.min(clip.frames - 1, Math.floor(f)), j = Math.min(clip.frames - 1, i + 1), u = f - Math.floor(f);
+        for (const fn in clip.fingers[s]) { const a = clip.fingers[s][fn]; out[fn] = [0, 1, 2].map(k => a[i * 3 + k] * (1 - u) + a[j * 3 + k] * u); }
+        rig.fingers(s, out);
       }
       if (rig.curl && clip.curl) for (const s of ['Left', 'Right']) if (clip.curl[s]) {
         const a = clip.curl[s], i = Math.min(a.length - 1, Math.round(f)); rig.curl(s, a[i]);

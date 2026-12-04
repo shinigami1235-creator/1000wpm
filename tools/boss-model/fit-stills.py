@@ -24,7 +24,9 @@ with sync_playwright() as pw:
         try: p.wait_for_function('window.__ready', timeout=180000)
         except Exception as e: print(pose, 'timeout', errs[:3]); p.close(); continue
         time.sleep(0.3); f = f'{out}_{pose}_{yaw}.png'; p.screenshot(path=f)
-        print(pose, yaw, json.dumps(p.evaluate('window.__info'))[:3000], errs[:3]); p.close()
+        print(pose, yaw, json.dumps(p.evaluate('window.__info'))[:3000], errs[:3])
+        if os.environ.get('EVAL'): print('EVAL', json.dumps(p.evaluate(os.environ['EVAL'])))
+        p.close()
         im = Image.open(f).convert('RGB'); ImageDraw.Draw(im).text((12, 10), f'{pose}  {yaw}', fill=(220, 220, 220)); ims.append(im)
     b.close()
 n = len(ims); cols = min(n, 4); rows = (n + cols - 1) // cols

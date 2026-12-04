@@ -86,12 +86,16 @@ for k, sx in (('R', 1), ('L', -1)):
         return o2
     def rec(o):
         vs = [o.matrix_world @ v.co for v in o.data.vertices]; return (o, len(vs), cen(vs), vs)
-    lo1 = cut(palm[0], z1); palm = rec(palm[0])
+    # just below the knuckle line, so the strip the other fingers hang from stays on the palm
+    z1 -= float(__import__('os').environ.get('KNUCKLE_DROP', '0.007'))
+    lo1 = cut(palm[0], z1); palm = rec(palm[0]); fused = []
     if len(lo1.data.vertices) > 12:
         lo2 = cut(lo1, z2)
-        fr += [rec(lo1)] + ([rec(lo2)] if len(lo2.data.vertices) > 12 else [])
+        fused = [rec(lo1)] + ([rec(lo2)] if len(lo2.data.vertices) > 12 else [])
     print('fused finger cut', k, round(z1, 4), round(z2, 4), len(lo1.data.vertices))
     trees = {id(r): kdtree.KDTree(len(r[3])) for r in [palm] + fr}
+    fr += fused
+    trees.update({id(r): kdtree.KDTree(len(r[3])) for r in fused})
     for r in [palm] + fr:
         t = trees[id(r)]; [t.insert(v, i) for i, v in enumerate(r[3])]; t.balance()
     near = lambda a, b: min(trees[id(b)].find(v)[2] for v in a[3])
@@ -103,6 +107,25 @@ for k, sx in (('R', 1), ('L', -1)):
                 if id(r) in placed or near(r, par) > 0.0025: continue
                 placed[id(r)] = 'claw%s%d' % (k, len(order)); order.append((r, par)); nxt.append(r)
         frontier = nxt
+    # the finger cut off the palm hangs from the palm and its tip from it, whatever else they touch
+    order = [(r, palm if fused and r is fused[0] else fused[0] if len(fused) > 1 and r is fused[1] else par) for r, par in order]
+    # a finger still in one piece gets cut where the other fingers' bases end, so it bends at two places like them
+    top = lambda r: max(v.z for v in r[3])
+    tb = min(fr, key=lambda r: -r[2].z) if fr else None
+    has_kid = {id(par) for r, par in order}
+    steps = sorted(top(par) - top(r) for r, par in order if par is not palm and par is not tb)
+    if steps:
+        L = steps[len(steps) // 2]
+        for i, (r, par) in enumerate(list(order)):
+            if par is not palm or r is tb or id(r) in has_kid: continue
+            lo = cut(r[0], top(r) - L)
+            if len(lo.data.vertices) <= 12: continue
+            up, dn = rec(r[0]), rec(lo)
+            for x in (up, dn):
+                t = trees[id(x)] = kdtree.KDTree(len(x[3])); [t.insert(v, j) for j, v in enumerate(x[3])]; t.balance()
+            placed[id(up)] = placed.pop(id(r)); order[i] = (up, par)
+            placed[id(dn)] = 'claw%s%d' % (k, len(order)); order.append((dn, up))
+            print('one-piece finger cut', k, placed[id(up)], round(L, 4))
     pnorm = Vector((-sx, 0, 0)); J.setdefault('fingers', {})[k] = []
     thumb_base = min(fr, key=lambda r: -r[2].z) if fr else None   # the thumb's base sits highest on the palm
     for r, par in order:
@@ -110,7 +133,19 @@ for k, sx in (('R', 1), ('L', -1)):
         dd = sorted(r[3], key=lambda v: trees[id(par)].find(v)[2]); piv = cen(dd[:max(4, len(dd) // 8)])
         d = (r[2] - piv).normalized(); ax = d.cross(pnorm).normalized()
         thumb = r is thumb_base or (placed[id(par)] != 'palm' and par is thumb_base)
-        J['fingers'][k].append({'name': nm, 'parent': placed[id(par)], 'pivot': piv, 'axis': ax, 'thumb': thumb, 'seg': 0 if placed[id(par)] == 'palm' else 1})
+        J['fingers'][k].append({'name': nm, 'parent': placed[id(par)], 'pivot': piv, 'axis': ax, 'thumb': thumb, 'seg': 0 if placed[id(par)] == 'palm' else 1, 'front': -r[2].y})
+    # which finger each is: the thumb, then the rest front to back (the thumb side is the front) as index to pinky.
+    # A segment copies the clip's bends for its joints: a base with a tip on it takes joint 1, the tip joints 2 and 3,
+    # a finger in one piece all three; the thumb's base takes joints 1 and 2, its tip joint 3
+    fl = J['fingers'][k]; byname = {f['name']: f for f in fl}
+    bases = sorted([f for f in fl if f['seg'] == 0 and not f['thumb']], key=lambda f: -f['front'])
+    for f, role in zip(bases, ['Index', 'Middle', 'Ring', 'Pinky']): f['role'] = role
+    for f in fl:
+        kids = [g for g in fl if g['parent'] == f['name']]
+        if f['seg'] == 0: f['joints'] = ([1, 2] if f['thumb'] else [1]) if kids else [1, 2, 3]
+        else: f['role'] = byname[f['parent']].get('role'); f['joints'] = [3] if f['thumb'] else [2, 3]
+        if f['thumb']: f['role'] = 'Thumb'
+        del f['front']
     # the knuckle line: the bottom of the palm
     pv = sorted(palm[3], key=lambda v: v.z); J['knuckle' + k] = cen(pv[:max(4, len(pv) // 4)])
 
