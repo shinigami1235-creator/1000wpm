@@ -1303,6 +1303,7 @@ window.SuperScene = (() => {
       const c = cineCtx(), ms = mateList(), m = ms.find(x => x.name === name) || ms[0];
       if (m) c.partner = { name: m.name, color: m.color, group: m.f.group, bot: m.f, pos: out => out.copy(m.f.group.position), place: () => {} };
       c.others = ms.filter(x => x !== m).map(x => x.f.group).filter(Boolean);
+      c.props = () => (aset && aset.group ? aset.group.children : []);   // the set pieces a shot can hide when one is in the way (duo.js)
       // what was in flight when the fight froze (the helpers' moves, sights and strands, shots) is put away
       // and the arena's bots, items and auras leave the stage (the cutscene shows its two bots itself) until it ends
       c.quiet = () => { teamOn = true; try { if (bots && bots.raid) bots.raid.clear(); if (fx && fx.clear) fx.clear(); if (K.fx && K.fx.clear) K.fx.clear(); laters.length = 0; if (bots && bots.offStage) bots.offStage(true); } catch (e) {} };

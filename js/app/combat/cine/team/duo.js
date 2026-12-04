@@ -152,10 +152,31 @@ window.Duo = (() => {
     const kFlare = kit.flare, kRing = kit.ring;
     kit.flare = (at, col, size, life = 0.3, k = 1) => (life < 0.1 ? glow(at, col, size, k) : kFlare(at, col, size, life, k));
     kit.ring = (at, nrm, col, r0, r1, life = 0.8, w = 0.12, fin = 0) => (life < 0.1 ? halo(at, nrm, col, r1, w) : kRing(at, nrm, col, r0, r1, life, w, fin));
+    // ---------- the arena's set pieces out of the way ----------
+    // (Gid's notes on Pincer and Lockdown: a tower in the foreground blocked the shot.) A piece of the arena's set that
+    // stands between the camera and a bot or the boss is hidden for that frame; the rest of the skyline stays. Checked
+    // on the camera's own pose for the frame, so a cut never shows the piece for one frame first.
+    const props = (ctx.props ? ctx.props() : []) || [], propWas = props.map(g => g.visible);
+    const pBox = new THREE.Box3(), pSph = new THREE.Sphere(), pv2 = new V(), pv3 = new V();
+    function blocks(cam, to, sph) {
+      pv2.subVectors(to, cam); const L = pv2.length(); if (L < 1e-3) return false; pv2.divideScalar(L);
+      const s = pv3.subVectors(sph.center, cam).dot(pv2);
+      if (s < 0 || s > L - sph.radius * 0.3) return false;
+      return pv3.copy(cam).addScaledVector(pv2, s).distanceTo(sph.center) < sph.radius * 0.95;
+    }
+    function clearView(o) {
+      for (let i = 0; i < props.length; i++) {
+        const g = props[i]; if (!propWas[i]) continue;
+        g.visible = true; pBox.setFromObject(g); pBox.getBoundingSphere(pSph);
+        const inside = pSph.center.distanceTo(o.pos) < pSph.radius;
+        g.visible = !(inside || blocks(o.pos, you.p, pSph) || blocks(o.pos, mate.p, pSph) || blocks(o.pos, F.core, pSph) || blocks(o.pos, o.look, pSph));
+      }
+    }
     // ---------- shots with life ----------
     function shots(list) {
       S.cam.shots(list.map((sh, i) => ({ ...sh, pose: (u, t, o) => {
         sh.pose(u, t, o);
+        clearView(o);
         // never right on top of a bot: its thruster and glow fill the lens (a yellow blob in the review cut). The camera
         // backs off along its line of sight until both bots are at least 1.8 of their size away
         for (const a of [you, mate]) { const d0 = o.pos.distanceTo(a.p), min = bs * 1.8; if (d0 < min) { v2.subVectors(o.pos, o.look).normalize(); o.pos.addScaledVector(v2, min - d0); } }
@@ -181,7 +202,7 @@ window.Duo = (() => {
           for (const sh of shields) sh.visible = false;
           for (const a of [you, mate]) { const ps = a.bot && a.bot.parts; if (ps && ps.exhaust) { ps.exhaust.scale.set(1, 0.95, 1); if (ps.exMat) ps.exMat.opacity = 0.36; } }
         },
-        dispose() { try { if (dispose) dispose(); } catch (e) {} for (const [o, key, f, own] of held) { if (own) o[key] = f; else delete o[key]; } kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); glowMap.dispose(); },
+        dispose() { try { if (dispose) dispose(); } catch (e) {} props.forEach((g, i) => { g.visible = propWas[i]; }); for (const [o, key, f, own] of held) { if (own) o[key] = f; else delete o[key]; } kit.flare = kFlare; kit.ring = kRing; ctx.scene.remove(root); gMats.forEach(m => m.dispose()); haloGeo.dispose(); glowMap.dispose(); },
       };
     }
     function fly(a, from, to, u, arc = 0, look = null, lean = 0.25) {
