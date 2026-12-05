@@ -164,6 +164,30 @@ Router.register('home', (() => {
     }, 250);
     stops.push(() => clearInterval(iv));
     nudge(el);
+    raidCall(el);
+  }
+  // Sybil's raid call, from Art's mock-up (Gid, 5 Dec 2026): once a day on the map, for a player who has had her
+  // first-visit intro (js/app/entry.js). It waits out the way in and any other transmission that is up.
+  function raidCall(el) {
+    let tries = 0;
+    const t = setInterval(() => {
+      if (!el.isConnected || ++tries > 12) return clearInterval(t);
+      if (document.documentElement.classList.contains('intro') || (window.Typemaster && Typemaster.active())) return;
+      clearInterval(t);
+      try { if (!localStorage.getItem('wpm-tm-home') || localStorage.getItem('wpm-tm-raid') === UI.day()) return; } catch (e) { return; }
+      if (!window.Lazy) return;
+      Lazy.need('typemaster').then(() => {
+        if (!el.isConnected || Typemaster.active()) return;
+        try { localStorage.setItem('wpm-tm-raid', UI.day()); } catch (e) {}
+        Typemaster.show('raid', [
+          { text: "New intel just came in. Multiple nodes are under attack and we're rallying operators for the next raid.", anim: 'idle' },
+          { text: "Your typing is more than speed\u2014 it's our weapon. Every word you type helps us push back and secure the network.", anim: 'proud' },
+        ], { force: true, big: true, title: 'Welcome back, operator.', ask: 'Ready to join the operation?',
+          actions: [{ label: 'View news', href: '#/commons/news', icon: 'doc' }, { label: 'Join raid', href: '#/boss', icon: 'go' }],
+          at: el.querySelector('.hm-mapwrap'), atMin: 960 });
+      }).catch(() => {});
+    }, 2000);
+    stops.push(() => clearInterval(t));
   }
 
   // the line under the welcome for players with no runs, no placement test and no lessons yet.

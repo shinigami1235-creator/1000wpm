@@ -499,14 +499,11 @@
   // Sybil meets the new operator on the map, once per device (js/app/typemaster.js)
   function typemaster() {
     if (store.get('wpm-tm-home') || !window.Lazy) return;
-    // the lines after the Typemaster's are Art's, from his mock-up of this panel (Gid, 5 Dec 2026)
     setTimeout(() => Lazy.need('typemaster').then(() => Typemaster.show('home', [
       { text: "I'm Sybil. You're in Keyspace, the network under every phone and computer in the city. A typo pulled you in, same as the rest of us.", anim: 'proud' },
       { text: "The Typemaster rolled back the update that started all this and has been missing ever since. The typos it left behind are still in here and they keep growing.", anim: 'idle', once: 'cast' },
-      { text: "New intel just came in. Multiple nodes are under attack and we're rallying operators for the next raid.", anim: 'idle' },
-      { text: "Your typing is more than speed— it's our weapon. Every word you type helps us push back and secure the network.", anim: 'proud' },
-    ], { big: true, title: 'Welcome to CTRL, operator.', ask: 'Ready to join the operation?',
-      actions: [{ label: 'View news', href: '#/commons/news', icon: 'doc' }, { label: 'Join raid', href: '#/boss', icon: 'go' }],
+      { text: "CTRL's operators hunt them down and you're one of them now. Every word you type right repairs a piece of Keyspace, so keep typing.", anim: 'proud' },
+    ], { big: true, title: 'Welcome to CTRL, operator.', actions: [{ label: 'Start typing', href: '#/type', icon: 'go' }],
       at: document.querySelector('.hm-mapwrap'), atMin: 960 })).catch(() => {}), 900);
   }
   function skip() { if (run && !run.ending) finish(true); }
