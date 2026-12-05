@@ -92,6 +92,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
   const tower = new THREE.Group(); group.add(tower);
   // every static part goes into one list per material, merged into one mesh each at the end (fewer draw calls)
   const SP = { frame: [], dark: [], led: [], trim: [] };
+  // the armour that blows off in phase 3 (shoulder guards, cheek guards, brow), one set per side, built apart from the rest
+  // so it can fly; what's under it glows (Gid, 5 Dec: "i need really big differences to know the game is getting more intense")
+  const ARM = { [-1]: { frame: [], dark: [], trim: [], core: [] }, [1]: { frame: [], dark: [], trim: [], core: [] } };
   // plain boxes for the small parts (LEDs, keys, vents, fins): 12 triangles instead of a rounded box's 108
   const bx = (w, h, d) => G.own(new THREE.BoxGeometry(w, h, d));
   const bolt = G.own(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 6).rotateX(Math.PI / 2));
@@ -117,17 +120,17 @@ SuperModels.compiler = function (THREE, K, ctx) {
     parts.push([G.cbox(4, y - h / 2 - 3, 2.6, 0.3), [x, 3.4 + (y - h / 2 - 3.4) / 2, z - 1]]);   // the neck down to the pedestal
     // the head unit that holds the eye: a CPU housing with shoulders and a heatsink on top
     const hy = y + h / 2;
-    parts.push([G.taperZ(G.cbox(9, 4.6, 4.4, 0.5, 0.85, 1), 4.4, 0.82, 0.9, 0), [x, hy + 3.4, z - 0.6]]);   // the helm, narrower at the face
+    SP.dark.push([G.taperZ(G.cbox(9, 4.6, 4.4, 0.5, 0.85, 1), 4.4, 0.82, 0.9, 0), [x, hy + 3.4, z - 0.6]]);   // the helm, dark so the eye and the head stand off the pale frame
     parts.push([G.cbox(7.4, 0.5, 3.6, 0.15), [x, hy + 5.75, z - 0.6]]);   // heatsink base plate
     for (const sd of [-1, 1]) {
       parts.push([G.cbox(2.6, 1.2, 3.6, 0.3), [x + sd * 5.2, hy + 2.6, z - 0.6], [0, 0, sd * -0.35]]);
       SP.dark.push([G.horn(5.6, 0.26, 0.75, 4, 6), [x + sd * 3.9, hy + 5.4, z - 1.9], [-1.0, sd * 0.32, sd * 0.38]]);   // crown spires
-      SP.dark.push([G.taperZ(G.cbox(1.1, 3.4, 3.0, 0.2), 3.0, 0.5, 0.75, 0), [x + sd * 4.15, hy + 2.9, z + 0.9], [0, sd * -0.32, 0]]);   // cheek guards
+      ARM[sd].frame.push([G.taperZ(G.cbox(1.1, 3.4, 3.0, 0.2), 3.0, 0.5, 0.75, 0), [x + sd * 4.15, hy + 2.9, z + 0.9], [0, sd * -0.32, 0]]);   // cheek guards
+      ARM[sd].core.push([bx(0.6, 2.8, 2.2), [x + sd * 4.0, hy + 2.9, z + 0.6], [0, sd * -0.32, 0]]);
       SP.trim.push([bx(2.4, 0.14, 0.1), [x + sd * 3.45, hy + 3.55, z + 1.62], [0, 0, sd * -0.12]]);   // the visor line out from the eye
-      SP.trim.push([bx(0.1, 2.6, 0.1), [x + sd * 4.6, hy + 2.9, z + 2.35], [0, sd * -0.32, 0]]);   // down the front of each cheek guard
+      ARM[sd].trim.push([bx(0.1, 2.6, 0.1), [x + sd * 4.6, hy + 2.9, z + 2.35], [0, sd * -0.32, 0]]);   // down the front of each cheek guard
     }
-    SP.dark.push([G.cbox(6.6, 0.55, 2.0, 0.15), [x, hy + 5.25, z + 1.3], [0.32, 0, 0]]);   // the brow over the eye
-    SP.trim.push([bx(5.6, 0.1, 0.1), [x, hy + 5.0, z + 2.3], [0.32, 0, 0]]);
+    for (const sd of [-1, 1]) { ARM[sd].frame.push([G.cbox(3.3, 0.55, 2.0, 0.15), [x + sd * 1.65, hy + 5.25, z + 1.3], [0.32, 0, 0]]); ARM[sd].trim.push([bx(2.8, 0.1, 0.1), [x + sd * 1.45, hy + 5.0, z + 2.3], [0.32, 0, 0]]); }   // the brow over the eye, in two halves
     SP.trim.push([bx(4.6, 0.12, 0.1), [x, hy + 1.35, z + 1.4]]);   // the chin line under the eye
     // the lens hood around the eye
     parts.push([K.own(new THREE.CylinderGeometry(2.35, 2.6, 1.1, 10, 1, true).rotateX(Math.PI / 2)), [x, y + h / 2 + 3.4, z + 1.65]]);
@@ -288,7 +291,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
   // ---------- the eye ----------
   const EYE0 = new V(T.x, T.y + T.h / 2 + 3.4, T.z + 1.6);
   const eye = new THREE.Group(); eye.position.copy(EYE0); tower.add(eye);
-  const lensRing = new THREE.Mesh(K.own(new THREE.TorusGeometry(1.75, 0.38, 8, 28)), armMat); eye.add(lensRing);
+  const lensRing = new THREE.Mesh(K.own(new THREE.TorusGeometry(1.75, 0.38, 8, 28)), darkMat); eye.add(lensRing);
   const lensGlow = new THREE.Mesh(K.own(new THREE.TorusGeometry(2.05, 0.07, 4, 40)), ledMat); eye.add(lensGlow);
   const irisMat = K.glow('#3ee6ff', 1.6);
   const iris = new THREE.Mesh(K.own(new THREE.CircleGeometry(1.45, 32)), irisMat); iris.position.z = 0.05; eye.add(iris);
@@ -315,9 +318,10 @@ SuperModels.compiler = function (THREE, K, ctx) {
       parts.push([G.cbox(3.2, 3, 2.2, 0.4, 0.85, 1), [x, 17.6, T.z + 0.4]]);
       for (const [bx, by] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) parts.push([bolt, [x + bx, 17.6 + by, T.z + 1.55]]);
       // a guard over the shoulder, tilted out, with a lit edge; lit lines down the rack's front corners
-      parts.push([G.cbox(5.4, 1.0, 3.6, 0.3, 0.8, 1), [x + sd * 0.7, 19.2, T.z + 1.0], [0.3, 0, sd * -0.3]]);
-      dark.push([G.cbox(4.6, 0.8, 3.0, 0.25, 0.8, 1), [x + sd * 1.2, 18.3, T.z + 1.3], [0.3, 0, sd * -0.42]]);
-      SP.trim.push([bx(5.2, 0.12, 0.12), [x + sd * 0.7, 19.0, T.z + 2.85], [0.3, 0, sd * -0.3]]);
+      ARM[sd].frame.push([G.cbox(5.4, 1.0, 3.6, 0.3, 0.8, 1), [x + sd * 0.7, 19.2, T.z + 1.0], [0.3, 0, sd * -0.3]]);
+      ARM[sd].dark.push([G.cbox(4.6, 0.8, 3.0, 0.25, 0.8, 1), [x + sd * 1.2, 18.3, T.z + 1.3], [0.3, 0, sd * -0.42]]);
+      ARM[sd].trim.push([bx(5.2, 0.12, 0.12), [x + sd * 0.7, 19.0, T.z + 2.85], [0.3, 0, sd * -0.3]]);
+      ARM[sd].core.push([bx(4.2, 0.5, 2.6), [x + sd * 0.7, 18.6, T.z + 0.9], [0.3, 0, sd * -0.3]]);
       for (const k of [-1, 1]) SP.trim.push([bx(0.12, 15.5, 0.12), [x + k * 2.23, 9.6, fz + 0.04]]);
       // the hatch frame on top
       parts.push([G.cbox(3.4, 0.3, 0.4, 0.08), [x, 20, T.z - 1.4 + 1.7]]); parts.push([G.cbox(3.4, 0.3, 0.4, 0.08), [x, 20, T.z - 1.4 - 1.7]]);
@@ -346,6 +350,41 @@ SuperModels.compiler = function (THREE, K, ctx) {
     SP.dark.push(...parts);
   }
   tower.add(new THREE.Mesh(G.merge(SP.frame), frameMat), new THREE.Mesh(G.merge(SP.dark), darkMat), new THREE.Mesh(G.merge(SP.led), ledMat), new THREE.Mesh(G.merge(SP.trim), trimMat));
+  // each side's armour as its own group, its centre as the pivot it tumbles round when it blows off
+  const coreMat = K.glow('#ff7a3d', 2.2);
+  const armour = [-1, 1].map(sd => {
+    const A = ARM[sd], g = new THREE.Group(), all = [...A.frame, ...A.dark, ...A.trim];
+    const c = all.reduce((acc, e) => acc.add(new V(...e[1])), new V()).multiplyScalar(1 / all.length);
+    const off = e => [e[0], [e[1][0] - c.x, e[1][1] - c.y, e[1][2] - c.z], e[2]];
+    g.position.copy(c); tower.add(g);
+    g.add(new THREE.Mesh(G.merge(A.frame.map(off)), frameMat));
+    if (A.dark.length) g.add(new THREE.Mesh(G.merge(A.dark.map(off)), darkMat));
+    g.add(new THREE.Mesh(G.merge(A.trim.map(off)), trimMat));
+    const core = new THREE.Mesh(G.merge(A.core), coreMat); core.visible = false; tower.add(core);
+    return { sd, g, c, core, v: new V(), w: new V(), t: -1 };
+  });
+  // phase 2: red alarm beacons turning on the rack tops and two searchlights sweeping the floor from the shoulders
+  const sweepMat = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    uniforms: { uC: { value: new THREE.Color('#ff4d5e') }, uA: { value: 0 } },
+    vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vY; void main() { gl_FragColor = vec4(uC, pow(vY, 1.6) * 0.32 * uA); }' }));
+  const sweepGeo = K.own(new THREE.CylinderGeometry(0.25, 3.6, 34, 18, 1, true).translate(0, -17, 0));
+  const lights2 = [-1, 1].map(sd => {
+    const base = new V(T.x + sd * (T.w / 2 + 4.2), 21.6, T.z - 0.4);
+    const beacon = new THREE.Mesh(K.own(new THREE.CylinderGeometry(0.45, 0.55, 0.8, 10)), K.glow('#ff4d5e', 2.4)); beacon.position.copy(base); beacon.visible = false; tower.add(beacon);
+    const sweep = new THREE.Mesh(sweepGeo, sweepMat); sweep.position.copy(base).add(new V(0, 0.3, 0.8)); sweep.visible = false; tower.add(sweep);
+    return { sd, base, beacon, sweep };
+  });
+  // phase 3: cracks of fire across the floor from the tower's foot
+  const cracks = [];
+  for (let i = 0; i < 12; i++) {
+    const a = -Math.PI * 0.9 + (i / 11) * Math.PI * 0.8 + rnd(-0.08, 0.08), r0 = rnd(4, 8), len = rnd(6, 16);
+    let px = T.x + Math.cos(a) * r0, pz = T.z + 5 + Math.sin(a) * -r0 * 0.4 + 2, ang = Math.atan2(Math.cos(a), Math.sin(a) * -1);
+    for (let k = 0; k < 3; k++) { const l = len / 3, ax = ang + rnd(-0.5, 0.5); cracks.push([bx(0.18, 0.04, l), [px + Math.sin(ax) * l / 2, 0.04, pz + Math.cos(ax) * l / 2], [0, ax, 0]]); px += Math.sin(ax) * l; pz += Math.cos(ax) * l; }
+  }
+  const crackMat = K.glow('#ff7a3d', 2);
+  const floorCracks = new THREE.Mesh(G.merge(cracks), crackMat); floorCracks.visible = false; group.add(floorCracks);
+  let armourT = -1, ph3Seen = false;
   const BEADS = 30;
   const beads = new THREE.InstancedMesh(bx(0.3, 0.3, 0.6), K.glow('#ffffff', 2.2), BEADS); beads.frustumCulled = false; tower.add(beads);
   const beadMat = beads.material;
@@ -1802,7 +1841,7 @@ SuperModels.compiler = function (THREE, K, ctx) {
     const hot = ph >= 3 ? 1 : ph === 2 ? 0.35 : 0;
     for (const m of [frameMat, darkMat, armMat, sinkMat]) {
       const pale = m === frameMat || m === armMat;
-      m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === darkMat ? 0.6 : pale ? 0.6 : 0.9);
+      m.userData.u.uSeam.value.copy(S.phase >= 3 ? col.set('#ff7a3d') : ctx.pal.a).multiplyScalar((m === darkMat ? 0.6 : pale ? 0.6 : 0.9) * (S.phase >= 3 ? 1.8 : 1));
       if (pale) m.userData.u.uRim.value.setRGB(1, 1, 1).lerp(ctx.pal.a, 0.35).multiplyScalar(0.4); else m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.4);
       m.userData.u.uFlash.value = bigFlash * 0.5 + (S.hit || 0) * 0.22;
       m.userData.u.uHeat.value = dead ? smooth((deadT - 0.1) / 1.1) : finishing ? 0.2 + Math.sin(t * 7) * 0.08 : 0;
@@ -1852,6 +1891,41 @@ SuperModels.compiler = function (THREE, K, ctx) {
     }
     tower.updateMatrixWorld();
 
+    // ----- phase 2: alarm beacons and searchlights; phase 3: the armour blows off, the cores under it burn, the floor cracks -----
+    for (const L2 of lights2) {
+      const on = ph >= 2 && !dead;
+      L2.beacon.visible = on; L2.sweep.visible = on;
+      if (on) {
+        L2.beacon.rotation.y = t * 3;
+        const sw = Math.sin(t * 0.7 + L2.sd * 1.3);
+        L2.sweep.rotation.set(-0.55 + Math.sin(t * 0.45 + L2.sd) * 0.18, 0, L2.sd * (0.35 + sw * 0.45));
+        L2.sweep.rotation.order = 'YXZ'; L2.sweep.rotation.y = L2.sd * 0.25;
+      }
+    }
+    sweepMat.uniforms.uA.value = ph >= 3 ? 1.4 : 1;
+    sweepMat.uniforms.uC.value.copy(ph >= 3 ? col.set('#ff7a3d') : col.set('#ff4d5e'));
+    if (ph >= 3 && !ph3Seen && !dead) { ph3Seen = true; armourT = t; }
+    for (const A of armour) {
+      if (armourT < 0) { A.g.visible = true; A.core.visible = false; continue; }
+      const s2 = t - armourT - (A.sd > 0 ? 0.25 : 0.05);
+      if (s2 < 0) continue;
+      if (A.t < 0) {
+        A.t = t; A.v.set(A.sd * rnd(9, 13), rnd(10, 14), rnd(5, 9)); A.w.set(rnd(-4, 4), rnd(-3, 3), A.sd * rnd(3, 6));
+        v1.copy(A.c).add(tower.position);
+        K.fx.burst(v1, 90, '#ffb38a', { speed: 16, g: 10, life: 0.8, size: 0.35 }); K.fx.light(v1, '#ff7a3d', 60, 5); K.fx.shock(v1, C('#ff7a3d'), 0.6, 9, 0.5, { flat: false, face: ctx.camPos });
+        ctx.juice.shake(0.6); sfx('shatter');
+      }
+      const age = t - A.t;
+      A.v.y -= 22 * dt; A.g.position.addScaledVector(A.v, dt); A.g.rotation.x += A.w.x * dt; A.g.rotation.y += A.w.y * dt; A.g.rotation.z += A.w.z * dt;
+      A.g.visible = age < 1.6; A.g.scale.setScalar(Math.max(0.01, 1 - smooth((age - 1.1) / 0.5)));
+      A.core.visible = !dead;
+    }
+    coreMat.color.set('#ff7a3d').multiplyScalar(2 + Math.max(0, Math.sin(t * 5)) * 1.2);
+    floorCracks.visible = armourT > 0 && !dead;
+    if (floorCracks.visible) {
+      const cu = clamp((t - armourT) / 1.2, 0, 1); crackMat.color.set('#ff7a3d').multiplyScalar((1.2 + Math.max(0, Math.sin(t * 2.3)) * 1.2) * cu);
+      if (Math.random() < dt * 30) K.fx.spark(v1.set(T.x + rnd(-18, 18), 0.2, T.z + rnd(2, 16)), v2.set(rnd(-0.5, 0.5), rnd(3, 7), rnd(-0.5, 0.5)), C(Math.random() < 0.6 ? '#ff6a3d' : '#ffd28a', 1.6), { size: 0.22, life: 1.2, g: 2 });
+    }
     // vents on the head open from phase 2 (and blast on a phase break); phase 3 leaks steam
     const open = Math.max(ph >= 2 ? 1 : 0, roar);
     for (const f of flaps) f.pv.rotation.y = f.sd * (0.1 + open * 0.9) * (dead ? 1.4 : 1);
@@ -1969,7 +2043,9 @@ SuperModels.compiler = function (THREE, K, ctx) {
       if (grab && a === grab.a) {
         if (!grab.fired) {
           const u = clamp((t - grab.t0) / grab.len, 0, 1), e = ease(Math.min(1, u * 2.2));
-          v2.copy(a.sh).add(v3.set(sd * 3.5, 4.5 + u, -2.5 - u)); v2.x += Math.sin(t * 31) * 0.18 * u; v2.y += Math.sin(t * 27) * 0.14 * u;
+          // (Gid: "the hand suddenly jerks ... fuses with the column") drawn up and forward, out past the rack, never back
+          // behind the shoulder where the arm flipped and went through the column
+          v2.copy(a.sh).add(v3.set(sd * 5.5, 2.5 + u, 4 + u)); v2.x += Math.sin(t * 31) * 0.12 * u; v2.y += Math.sin(t * 27) * 0.1 * u;
           a.target.lerp(v2, e);
         } else if (!grab.off) {
           gS = t - grab.fT;
@@ -2219,8 +2295,10 @@ SuperModels.compiler = function (THREE, K, ctx) {
     drawPressure(t);
     // ---------- light on the floor ----------
     ctx.lightPool(2, v1.set(T.x, 3, T.z + 4), ctx.pal.a, (0.5 + screenPulse * 0.8) * (boot < 3 ? pulse(boot, 0.35, 1.2) : 1) * (dead ? Math.max(0, 1 - deadT * 0.3) : 1));
-    ctx.lightPool(3, v1.set(T.x - 14, 4, T.z + 2), ctx.pal.a, 0.35 + hot * 0.15);
-    ctx.lightPool(4, v1.set(T.x + 14, 4, T.z + 2), ctx.pal.a, 0.35 + hot * 0.15);
+    // the side pools turn into the alarm in phase 2 (red, turning with the beacons) and the fire in phase 3
+    const alarmC = S.phase >= 3 ? '#ff7a3d' : S.phase === 2 ? '#ff4d5e' : ctx.pal.a, alarmK = S.phase >= 2 ? 0.9 + 0.8 * Math.max(0, Math.sin(t * 3)) : 0.35;
+    ctx.lightPool(3, v1.set(T.x - 14, 4, T.z + 2), alarmC, alarmK + hot * 0.15);
+    ctx.lightPool(4, v1.set(T.x + 14, 4, T.z + 2), alarmC, (S.phase >= 2 ? 0.9 + 0.8 * Math.max(0, Math.sin(t * 3 + Math.PI)) : 0.35) + hot * 0.15);
     if (screenRed > 0.5) ctx.lightPool(5, v1.set(T.x, T.y, T.z + 2), '#ff4d5e', screenRed);
     else if (laser && !laser.fired) ctx.lightPool(5, laser.R2, '#ff4d5e', 0.6);
     if (scorch > 0.01) ctx.lightPool(0, scorchAt, '#ff4d5e', scorch * 1.4);
