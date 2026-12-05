@@ -29,7 +29,6 @@ window.REWARDS = {
     // money only buys coins or the pass, never an item.
     //   { id: 'kb-frost', name: 'Frost keyboard', price: 6000, kb: 'frost', from: '2026-12-15', until: '2027-01-05' }
     gear: [
-      { id: 'op-mask', name: 'Face mask', price: 1200, acc: 'mask', icon: 'mask' },
       // win poses (pose: Operator.CELEBRATIONS), shown on the result screens after a win; Victory is free (4 Dec 2026)
       { id: 'op-pose-cheer', name: 'Cheer win pose', price: 1500, pose: 'cheer', icon: 'img:assets/operators/pose-cheer.webp', desc: 'Your operator pumps a fist over its head on the result screen after a win.' },
       { id: 'op-pose-proud', name: 'Hands on hips win pose', price: 2000, pose: 'proud', icon: 'img:assets/operators/pose-proud.webp', desc: 'Your operator stands with its hands on its hips on the result screen after a win.' },

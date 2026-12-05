@@ -21,7 +21,7 @@ window.Operator = (() => {
     ['boots', 'Boots'], ['gloves', 'Gloves'], ['straps', 'Straps'], ['beanie', 'Beanie'], ['scarf', 'Scarf'], ['glow', 'Glow'],
   ];
   const ACCESSORIES = [
-    ['beanie', 'Beanie'], ['visor', 'Visor'], ['scarf', 'Scarf'], ['mask', 'Face mask'],
+    ['beanie', 'Beanie'], ['visor', 'Visor'], ['scarf', 'Scarf'],   // the face mask is gone (Gid, 5 Dec 2026: it drew as a giant black box)
     ['wrist', 'Wrist device'], ['pouches', 'Belt pouches'], ['harness', 'Harness'],
   ];
   // the virtual keyboard each operator types on: their weapon, so its shape and colour are theirs to pick
@@ -638,7 +638,7 @@ window.Operator = (() => {
     }
     function showAcc() {
       for (const [a] of ACCESSORIES) if (accs[a]) accs[a].visible = !!P.acc[a];
-      if (accs.mask && P.acc.mask && accs.scarf) accs.scarf.visible = false;   // the scarf pulled up is the mask
+      if (accs.mask) accs.mask.visible = false;
     }
 
     // merge the pieces that hang on the same bone and share a material into one mesh, so a
@@ -1127,7 +1127,7 @@ window.Operator = (() => {
     for (const z of Object.keys(PAL)) p.colors[z] = pick(PAL[z]);
     p.colors.beanie = pick(['#3c3d2e', '#26282b', '#5a2b2b', '#2b3a4a']);
     p.kb = { style: pick(KB_STYLES)[0], color: r() < 0.5 ? 'theme' : pick(['#39ff88', '#4fd8ff', '#ff4fd8', '#ffb84f', '#b48cff', '#ff5a5a']) };
-    p.acc.beanie = r() < 0.5; p.acc.visor = r() < 0.7; p.acc.mask = r() < 0.25; p.acc.harness = r() < 0.6; p.acc.pouches = r() < 0.7;
+    p.acc.beanie = r() < 0.5; p.acc.visor = r() < 0.7; p.acc.harness = r() < 0.6; p.acc.pouches = r() < 0.7;
     // on the generated bodies: a skin tone and a few face shapes nudged, so a crowd of helpers differ. They keep
     // the default hairstyle, so a fight never fetches a second hair model halfway through.
     p.skinTone = pick(['', ...SKIN_TONES]);
