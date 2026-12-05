@@ -129,11 +129,12 @@ Router.register('home', (() => {
             <div class="br-how">
               <p>The Typemaster types on new keyboards on camera for his 25.5K followers on Instagram. Each board gets its own reel of him typing on Monkeytype with the sound up.</p>
               <ol>
-                <li>Message The Typemaster on Instagram with the board and your launch date.</li>
+                <li>Send the board and your launch date to his Instagram.</li>
                 <li>The Typemaster types on it and posts the reel.</li>
                 <li>Your board is added to the 3D keyboards on this site with its specs and a link to your store.</li>
               </ol>
-              <a class="btn" href="https://ig.me/m/10000wpm" target="_blank" rel="noopener">Message The Typemaster on Instagram</a>
+              <a class="btn" href="https://ig.me/m/10000wpm" target="_blank" rel="noopener">Try to contact the Typemaster</a>
+              <p class="dim">Nobody knows if he still reads them.</p>
             </div>
             <div class="br-list">
               <h3>Boards the Typemaster has typed on</h3>
