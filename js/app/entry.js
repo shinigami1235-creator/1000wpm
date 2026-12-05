@@ -500,7 +500,7 @@
   function typemaster() {
     if (store.get('wpm-tm-home') || !window.Lazy) return;
     setTimeout(() => Lazy.need('typemaster').then(() => Typemaster.show('home', [
-      { text: "Welcome to CTRL, operator. I'm Sybil, and I run things here.", anim: 'proud' },
+      { text: "Welcome to CTRL, operator. I'm Sybil.", anim: 'proud' },
       { text: "Typos are breaking this world apart, and every word you type right repairs a piece of its code, so keep typing.", anim: 'idle', once: 'cast' },
     ])).catch(() => {}), 900);
   }

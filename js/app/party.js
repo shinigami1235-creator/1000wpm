@@ -536,8 +536,8 @@ Router.register('party', (() => {
       case 'late': if (ev.id === 'me') pop('Taken already', 'block'); break;
       case 'art': {
         const box = el.querySelector('[data-art]'); box.hidden = false;
-        banner('The Typemaster joined your run', 'art', 2600);
-        if (window.Toast) Toast('t-level', `${MultiUI.LOGO}<span><b>The Typemaster</b> joined your run</span>`, 3500);
+        banner('The Typemaster\'s ghost joined your run', 'art', 2600);
+        if (window.Toast) Toast('t-level', `${MultiUI.LOGO}<span><b>The Typemaster's ghost</b> joined your run</span>`, 3500);
         break;
       }
       case 'callout': { const p = el.querySelector('[data-call]'); if (p) { p.textContent = ev.text; p.parentElement.classList.remove('say'); void p.offsetWidth; p.parentElement.classList.add('say'); } break; }
@@ -584,7 +584,7 @@ Router.register('party', (() => {
     if (st.relink > 0) status.push(`<span class="pa-st red">Drop the other one <b class="num">${(st.relink / 1000).toFixed(1)} s</b></span>`);
     if (st.overclock > 0) status.push(`<span class="pa-st cyan">Overclock <b class="num">${(st.overclock / 1000).toFixed(1)} s</b></span>`);
     if (st.firewall) status.push('<span class="pa-st cyan">Firewall up</span>');
-    if (st.art) status.push(`<span class="pa-st art">${MultiUI.LOGO}The Typemaster is in</span>`);
+    if (st.art) status.push(`<span class="pa-st art">${MultiUI.LOGO}The Typemaster's ghost is in</span>`);
     const sb = el.querySelector('[data-status]'), sh = status.join('');
     if (sb.dataset.v !== sh) { sb.innerHTML = sh; sb.dataset.v = sh; }
     const mine = st.players.find(p => p.id === 'me');
@@ -741,7 +741,7 @@ Router.register('party', (() => {
     box.hidden = false;
     box.innerHTML = `<div class="panel hot du-end-card" role="dialog" aria-labelledby="pa-end-t">
       <h2 id="pa-end-t" class="${r.won ? 'green' : 'red'}">${r.won ? 'Run cleared' : `The team went down in ${e(lostAt ? lostAt.area : 'the run')}`}</h2>
-      <p class="dim">${r.cleared} of ${r.of} fights cleared in ${UI.clock(Math.round((r.ms || 0) / 1000))}. Best team combo ${r.teamBest}.${r.art ? ' The Typemaster joined the run and rewards were 1.5 times.' : ''}</p>
+      <p class="dim">${r.cleared} of ${r.of} fights cleared in ${UI.clock(Math.round((r.ms || 0) / 1000))}. Best team combo ${r.teamBest}.${r.art ? ' The Typemaster\'s ghost joined the run and rewards were 1.5 times.' : ''}</p>
       ${reward ? `<p class="dim">You earned ${reward.coins} coins and ${reward.xp} XP.</p>` : ''}
       ${reward && reward.ruleLine ? `<p class="gg-rule">${e(reward.ruleLine)}</p>` : ''}
       <div class="du-tw"><table class="du-sum pa-sum"><thead><tr><th scope="col">Operator</th><th scope="col">Role</th><th scope="col" class="r">Damage</th><th scope="col" class="r">wpm</th><th scope="col" class="r">Accuracy</th><th scope="col" class="r hide-sm">Healed</th><th scope="col" class="r hide-sm">Blocks</th><th scope="col" class="r hide-sm">Revives</th><th scope="col" class="r hide-sm">Downs</th><th scope="col" class="hide-sm">Spells</th></tr></thead>

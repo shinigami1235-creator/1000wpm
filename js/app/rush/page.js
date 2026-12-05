@@ -21,7 +21,7 @@ window.RushPage = (() => {
     spell: { name: 'Which one is spelled right?', how: 'Type the right spelling.', text: 'Shows 3 spellings of a word. Type the right one to stun it for 6 s.' },
     volley: { name: 'Packets', how: 'Type each packet to send it back.', text: 'Fires 4 packets. Type each one to send it back for triple damage. Each one that lands hits you for 6.' },
   };
-  const LABEL = { block: 'Block', gift: 'Gift', fix: 'Spell it right', speaker: 'Mute', answer: 'Spelled right?', packet: 'Send back', boost: 'Boost from the Typemaster', weak: 'Weak point' };
+  const LABEL = { block: 'Block', gift: 'Gift', fix: 'Spell it right', speaker: 'Mute', answer: 'Spelled right?', packet: 'Send back', boost: 'Typemaster boost', weak: 'Weak point' };
   const CLS = { block: 'block', gift: 'add', speaker: 'add', packet: 'return', fix: 'fix', answer: 'fix', boost: 'boost', weak: 'weak' };
   const ORDER = { block: 0, answer: 1, fix: 1, speaker: 2, packet: 3, gift: 4, boost: 5, spell: 6, weak: 7, sign: 2, page: 2, byte: 2, decoy: 9, popup: 3, mute: 3 };
   // the signature move's words live in the arena, on the thing they belong to, not in the chip row
@@ -515,7 +515,7 @@ window.RushPage = (() => {
         case 'returned': scene.returnShot(p.id); A.play('returned'); break;
         case 'speaker': scene.speakerOff(p.order); A.play('addKill'); break;
         case 'wrongAnswer': pop('WRONG', 'red'); break;
-        case 'boostOffer': pop('The Typemaster sent you a boost', 'boost'); A.play('milestone'); break;
+        case 'boostOffer': pop('You found one of the Typemaster\'s old boosts', 'boost'); A.play('milestone'); break;
         case 'boost': scene.cast('glitch-blade', { hits: [{ at: 230, power: 70 }], effect: {} }); cSfx('glitch-blade'); break;
         case 'won': wait(0, () => won(p)); break;
         case 'lost': A.titanStop(); scene.lose(); wait(0, () => lost(p)); break;

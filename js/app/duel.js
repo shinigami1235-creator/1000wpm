@@ -304,7 +304,7 @@ Router.register('duel', (() => {
           <span><b class="num" data-s="dmg">0</b> damage</span><span><b class="num" data-s="best">0</b> best combo</span>
           <button class="btn out sm" type="button" data-leave>${me >= 0 ? 'Leave duel' : 'Stop watching'}</button>
         </div>
-        <p class="du-note">${P.some(p => p.bot && !p.art) ? 'Bots are simulated players until the server is live.' : 'The Typemaster is a ghost on his race pace until his live matches are on the server.'}</p>
+        <p class="du-note">${P.some(p => p.bot && !p.art) ? 'Bots are simulated players until the server is live.' : 'The Typemaster is a ghost of his old record runs.'}</p>
         <div class="du-end" data-end hidden></div>
       </div>`;
     const stage = el.querySelector('[data-stage]');

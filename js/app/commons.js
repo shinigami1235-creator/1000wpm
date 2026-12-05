@@ -62,7 +62,7 @@ Router.register('commons', (() => {
             <button class="btn sm cm-jump" type="button" data-jump hidden>Jump to newest</button>
           </div>
           <footer class="cm-say" data-say>
-            <p class="cm-ro" data-ro hidden>Only the Typemaster and the moderators post here.</p>
+            <p class="cm-ro" data-ro hidden>Only CTRL and the moderators post here.</p>
             <p class="cm-ro" data-qnote hidden>This account sends quick phrases only.</p>
             <div class="cm-reply" data-reply hidden><span data-rtext></span><button class="btn out sm" type="button" data-rcancel>Cancel reply</button></div>
             <div class="cm-quick" data-quick role="group" aria-label="Quick phrases">${ChatRules.QUICK.map(t => `<button class="cm-qp" type="button" data-qp="${e(t)}">${e(t)}</button>`).join('')}</div>

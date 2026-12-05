@@ -20,7 +20,7 @@ window.LEARN = (() => {
   const SENTENCES = [
     'The cat sat on the warm desk.', 'We type a little every day.', 'Rest your hands on the home row.', 'Look at the screen and keep going.',
     'She found her keys under the bed.', 'The bus was late again today.', 'He made tea and sat by the window.', 'My new keyboard is very quiet.',
-    'Rain fell on the roof all night.', 'They walked to the park after lunch.', 'The Typemaster types fast on every keyboard.', 'Our team won the game last week.',
+    'Rain fell on the roof all night.', 'They walked to the park after lunch.', 'The Typemaster typed fast on every keyboard.', 'Our team won the game last week.',
     'The shop opens at nine.', 'I left my phone at home.', 'Put the cups back on the shelf.', 'The dog ran after the ball.',
   ];
 

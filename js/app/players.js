@@ -61,7 +61,7 @@ Router.register('u', (() => {
               ${me || art ? '' : '<button class="btn out" type="button" data-ufriend disabled>Add friend</button>'}
             </div>
             ${p.bot && !art ? '<p class="dim u-note">A simulated player. Real players show here once the server is live.</p>' : ''}
-            ${art ? '<p class="dim u-note">Duels with the Typemaster use a ghost on his 204 wpm race pace until his live matches are on the server.</p>' : ''}
+            ${art ? '<p class="dim u-note">Duels with the Typemaster use a ghost of his old record runs at 204 wpm.</p>' : ''}
           </div>
         </section>
         <section class="panel" aria-label="Typing">
@@ -78,7 +78,7 @@ Router.register('u', (() => {
         <section class="panel" aria-label="Duels">
           <div class="ph">// DUELS${me ? '<span class="meta">THIS DEVICE</span>' : ''}</div>
           ${d.rating ? `<div class="du-rating"><b class="big">${d.rating}</b><span class="label">MMR</span>${t ? `<span class="mu-tier ${t.id}">${t.name}</span>` : ''}</div>` : ''}
-          ${art ? '<p class="dim">The Typemaster\'s MMR is fixed at 2400 while his matches are simulated.</p>' : `<dl class="kv">
+          ${art ? '<p class="dim">The Typemaster\'s MMR is fixed at 2400.</p>' : `<dl class="kv">
             <dt>Wins</dt><dd>${d.wins || 0}</dd><dt>Losses</dt><dd>${d.losses || 0}</dd>
             <dt>Best streak</dt><dd>${d.bestStreak || 0}</dd><dt>Vs Typemaster</dt><dd>${d.vsArt ? `${d.vsArt.w} won, ${d.vsArt.l} lost` : '-'}</dd>
           </dl>`}

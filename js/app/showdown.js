@@ -140,7 +140,7 @@ window.Showdown = (() => {
             <span><b class="num" data-s="dmg">0</b> damage</span><span><b class="num" data-s="hp">${C.hp}</b> HP left</span>
             <button class="btn out sm" type="button" data-leave>${me >= 0 ? 'Leave duel' : 'Stop watching'}</button>
           </div>
-          <p class="du-note">${P.some(p => p.art) ? 'The Typemaster is a ghost on his race pace until his live matches are on the server.' : 'Bots are simulated players until the server is live.'}</p>
+          <p class="du-note">${P.some(p => p.art) ? 'The Typemaster is a ghost of his old record runs.' : 'Bots are simulated players until the server is live.'}</p>
           <div class="du-end" data-end hidden></div>
         </div>`;
       UI.play('duel', true);

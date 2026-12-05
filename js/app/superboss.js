@@ -637,7 +637,7 @@
           <a class="btn out" data-k="watch" href="#/superboss/watch">Watch the stream</a>
           </div>
         </div>
-        <p class="sb-lede">The Typemaster fights these bosses live on stream. Viewers watch here and spend coins to help him or make the fight harder.</p>
+        <p class="sb-lede">CTRL replays the Typemaster's old stream fights here. Spend coins to help him or make the fight harder.</p>
         <div class="sb-pick">
           <ol class="sb-bosses" aria-label="Bosses">
             ${SuperData.BOSSES.map(b => `<li><button type="button" class="sb-bossbtn" data-b="${b.id}"><span class="sb-bn">0${b.n}</span><span class="sb-bt"><b>${esc(b.name)}</b><span>${esc(b.core)}</span><small>3 phases, enrages at ${clock(b.enrageS * 1000)}</small></span></button></li>`).join('')}
@@ -1009,7 +1009,7 @@
           <h1 data-k="title">The Typemaster vs ${esc(B.name)}</h1>
           <span class="sb-party"><b data-k="party">0</b> in the watch party</span>
         </div>
-        <p class="sb-simnote" data-k="simnote" hidden>The Typemaster isn't live yet. A bot types for him and the chat and other buyers are bots too.</p>
+        <p class="sb-simnote" data-k="simnote" hidden>This is a replay. A bot types at his recorded pace and the chat and other buyers are bots too.</p>
         <div class="sb-wgrid">
           <div class="sb-warena" data-k="arena"></div>
           <aside class="sb-wside">
@@ -1062,7 +1062,7 @@
     });
     coins();
     // Art's camera: the real stream carries it; until then his avatar sits in the corner of the arena
-    const pip = UI.el(`<div class="sb-pip" aria-hidden="true"><img alt="" width="96" height="96" src="${UI.avatar(0, 160)}"><span>The Typemaster's camera shows here when he is live</span></div>`);
+    const pip = UI.el(`<div class="sb-pip" aria-hidden="true"><img alt="" width="96" height="96" src="${UI.avatar(0, 160)}"><span>Camera feed lost</span></div>`);
     arena.root.append(pip);
 
     const watch = SuperStream.watch({
