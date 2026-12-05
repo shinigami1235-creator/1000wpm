@@ -499,11 +499,13 @@
   // Sybil meets the new operator on the map, once per device (js/app/typemaster.js)
   function typemaster() {
     if (store.get('wpm-tm-home') || !window.Lazy) return;
+    // Gid's own words for her intro (5 Dec 2026); STORY/WORLD.md has the story they set
     setTimeout(() => Lazy.need('typemaster').then(() => Typemaster.show('home', [
-      { text: "I'm Sybil. You're in Keyspace, the network under every phone and computer in the city. A typo pulled you in, same as the rest of us.", anim: 'proud' },
-      { text: "The Typemaster rolled back the update that started all this and has been missing ever since. The typos it left behind are still in here and they keep growing.", anim: 'idle', once: 'cast' },
-      { text: "CTRL's operators hunt them down and you're one of them now. Every word you type right repairs a piece of Keyspace, so keep typing.", anim: 'proud' },
-    ], { big: true, title: 'Welcome to CTRL, operator.', actions: [{ label: 'Start typing', href: '#/type', icon: 'go' }],
+      { text: "I'm Sybil, the Admin for CTRL. Welcome to the Keyspace, the cyber network behind every phone and computer in the world.", anim: 'proud' },
+      { text: "The situation right now is serious. Corrupted typos are overwriting the system and are trying to take over the Keyspace. If they succeed, it may be the end of the internet as we know it.", anim: 'idle' },
+      { text: "Our founder the Typemaster was engaging one of the biggest sources of the typos. He sent a warning beacon and has been MIA since. The typos keep growing and we need your help restoring them from corruption.", anim: 'idle', once: 'cast' },
+      { text: "CTRL sends operators all over the world to assist in missions to clear them out. I hope you'll be a great asset to us someday. Together we're here to take back control!", anim: 'proud' },
+    ], { big: true, actions: [{ label: 'Start typing', href: '#/type', icon: 'go' }],
       at: document.querySelector('.hm-mapwrap'), atMin: 960 })).catch(() => {}), 900);
   }
   function skip() { if (run && !run.ending) finish(true); }

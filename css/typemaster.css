@@ -149,3 +149,5 @@
 .tm.big.at .tm-id { margin-top: auto; }
 .tm.big.at .tm-end { margin-bottom: auto; padding-top: 6px; }
 @media (min-height: 821px) { .tm.big.at .tm-line { font-size: 13.5px; } .tm.big.at .tm-title { font-size: 18px; } }
+.tm-acts .btn { white-space: nowrap; }
+.tm-acts .btn:only-child { grid-column: 1 / -1; }

@@ -40,6 +40,21 @@ Decided by Gid, 21 Nov 2026: the network is called Keyspace. Players can leave K
 - **What staying behind means.** A player who leaves stays in Keyspace as their avatar. It shows on the world map, in lobbies and in rooms other players can visit.
 - How Art's NPC lines relate to Art's real streams (live messages later, simulated now) is not decided.
 
+## The site story now (Gid, 5 Dec 2026)
+This replaces the parts of the site story above where Art stays in the network as the guide. Gid wrote Sybil's intro himself and it sets the story:
+
+> I'm Sybil, the Admin for CTRL. Welcome to the Keyspace, the cyber network behind every phone and computer in the world.
+> The situation right now is serious. Corrupted typos are overwriting the system and are trying to take over the Keyspace. If they succeed, it may be the end of the internet as we know it.
+> Our founder the Typemaster was engaging one of the biggest sources of the typos. He sent a warning beacon and has been MIA since. The typos keep growing and we need your help restoring them from corruption.
+> CTRL sends operators all over the world to assist in missions to clear them out. I hope you'll be a great asset to us someday. Together we're here to take back control!
+
+- **Keyspace:** the cyber network behind every phone and computer in the world, not one city's.
+- **CTRL:** founded by the Typemaster. It sends operators all over the world on missions to clear the typos out. The player joins as a new operator.
+- **The Typemaster (Art):** CTRL's founder, and Breach is the run that made him the Typemaster. He was engaging one of the biggest sources of the typos, sent a warning beacon and has been missing in action since. He is never shown speaking as if present. His races and duels are ghosts of his old record runs, and Superboss plays his old stream fights.
+- **Sybil:** CTRL's Admin. She greets new operators (the first-visit intro on the map), guides the academy and the first raid, and posts the daily raid call (Art's lines from his mock-up).
+- **The Developer (Gid):** shown only as a silhouette with a red question mark, where needed.
+- **Open:** which source the Typemaster was fighting when he went missing, and where his warning beacon came from. Syntax Error, "the biggest corruption in Keyspace", is the obvious candidate if Gid wants the World Boss tied to it.
+
 ## Places
 Each chapter is a network or system the update passed through, in reverse order from Art's stream back to its source. Each area has its own palette, floor grid, fog and music.
 

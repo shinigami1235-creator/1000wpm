@@ -1,4 +1,4 @@
-// Sybil, CTRL's main operator, the guide in Keyspace (Gid, 5 Dec 2026: she greets newcomers and welcomes them to CTRL;
+// Sybil, CTRL's admin, the guide in Keyspace (Gid, 5 Dec 2026: she greets newcomers and welcomes them to CTRL;
 // the Typemaster, Art, is a figure from CTRL's past whose whereabouts are unknown). She shows as a 3D operator in a small "transmission" panel in the bottom-right corner, with his
 // name and his line typed out, in a few places where the site already explains something to a new player:
 //   home     after the way in (js/app/entry.js), the first time on a device
@@ -25,7 +25,7 @@ window.Typemaster = (() => {
     body: { height: 0.3, build: 0 }, face: {}, skinTone: '', hair: { style: 'wave', streak: '#39ff88' },
     celebrate: 'proud',
   };
-  const NAME = 'Sybil', TITLE = 'Main Operator';
+  const NAME = 'Sybil', TITLE = 'Admin';
   // the welcome's button icons: a page of news, and a double chevron to go
   const ICON = {
     doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z M15 3v4h4 M9 11h7 M9 14.5h7 M9 18h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
@@ -60,7 +60,7 @@ window.Typemaster = (() => {
       <div class="tm-view" aria-hidden="true"><div class="tm-scan"></div></div>
       <div class="tm-body">
         <header class="tm-head"><span class="tm-tag">Incoming transmission // CTRL</span><button type="button" class="tm-x" aria-label="Close">&times;</button></header>
-        <div class="tm-id"><svg class="tm-mark" aria-hidden="true"><use href="#i-ctrl"/></svg><p class="tm-name"><b>Operator ${NAME}</b><span>${TITLE} // CTRL</span></p></div>
+        <div class="tm-id"><svg class="tm-mark" aria-hidden="true"><use href="#i-ctrl"/></svg><p class="tm-name"><b>${NAME}</b><span>${TITLE} // CTRL</span></p></div>
         ${o.title ? `<h2 class="tm-title">${esc(o.title)}</h2>` : ''}
         <div class="tm-line" aria-hidden="true"></div>
         <div class="tm-end">${o.ask ? `<p class="tm-ask">${esc(o.ask)}</p>` : ''}${(o.actions || []).length ? `<div class="tm-acts">${o.actions.map((a, i) => `<a class="btn${i ? ' out' : ''}" href="${esc(a.href)}">${ICON[a.icon] || ''}${esc(a.label)}</a>`).join('')}</div>` : ''}</div>
