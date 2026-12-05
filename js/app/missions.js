@@ -24,19 +24,19 @@ window.Missions = (() => {
   const LIST = [
     { id: 'boss', name: 'World Boss', tag: 'Syntax Error', href: '#/boss', icon: 'boss', color: '#ff4d5e', big: true, side: 'r',
       desc: 'Everyone online fights Syntax Error at once.' },
-    { id: 'superboss', name: 'Superboss', tag: 'The Keymaster\'s stream', href: '#/superboss', icon: 'live', color: '#b48cff', lon: 101, lat: 15, side: 'r',
-      desc: 'The Keymaster fights these bosses on his stream. Watch, chat and send him support with your coins.' },
+    { id: 'superboss', name: 'Superboss', tag: 'The Typemaster\'s stream', href: '#/superboss', icon: 'live', color: '#b48cff', lon: 101, lat: 15, side: 'r',
+      desc: 'The Typemaster fights these bosses on his stream. Watch, chat and send him support with your coins.' },
     { id: 'rush', name: 'Boss rush', href: '#/play/rush', icon: 'rush', color: '#ff9f43', lon: 16, lat: 50, side: 'r',
-      desc: 'Every boss the Keymaster has beaten, one after another, each harder than the last.' },
+      desc: 'Every boss the Typemaster has beaten, one after another, each harder than the last.' },
     { id: 'breach', name: 'Breach', href: '#/play/breach', icon: 'breach', color: Theme.hex('accent'), lon: 139, lat: 37, side: 'l',
       desc: 'Five chapters with a boss at the end of each, plus endless and a daily run.' },
     { id: 'duel', name: 'Duel', href: '#/duel', icon: 'duel', color: '#3ee6ff', lon: -100, lat: 40, side: 'l',
-      desc: 'Type against another player, best of 3 rounds. Challenge the Keymaster at 204 wpm.' },
+      desc: 'Type against another player, best of 3 rounds. Challenge the Typemaster at 204 wpm.' },
     // Party was folded into Outbreaks (3 Dec 2026); the outbreaks themselves are the red dots (js/app/worldmap.js)
     { id: 'outbreaks', name: 'Outbreaks', tag: 'Live now', href: '#/outbreaks', icon: 'outbreak', color: '#ff6b5e', lon: -52, lat: -11, side: 'r',
       desc: 'Bosses breaking out across Keyspace. Beat one alone in 10 to 20 minutes, or join others fighting it now.' },
-    { id: 'race', name: 'Race The Keymaster', href: '#/play/race', icon: 'race', color: Theme.hex('ink'), lon: 134, lat: -25, side: 'l',
-      desc: 'Your car\'s speed comes from your typing speed. Race the Keymaster, your best run or a friend.' },
+    { id: 'race', name: 'Race The Typemaster', href: '#/play/race', icon: 'race', color: Theme.hex('ink'), lon: 134, lat: -25, side: 'l',
+      desc: 'Your car\'s speed comes from your typing speed. Race the Typemaster, your best run or a friend.' },
     { id: 'commons', name: 'Open Port', tag: 'Chat', href: '#/commons', icon: 'chat', color: '#ff8fc8', lon: -72, lat: 5, side: 'l',
       desc: 'Talk with other players in one shared space.' },
     { id: 'training', name: 'Training', href: '#/type', icon: 'keys', color: '#3cf2b4', lon: 22, lat: 4, side: 'l', cluster: true,
@@ -69,7 +69,7 @@ window.Missions = (() => {
       }
       if (id === 'duel') return count(/^duel/) ? `Duels played: ${count(/^duel/)}` : null;
       if (id === 'outbreaks') { const d = WPM.modeData && WPM.modeData('outbreak'), n = d && d.defeated ? Object.values(d.defeated).reduce((a, x) => a + x.kills, 0) : 0; return n ? `Outbreaks repaired: ${n}` : null; }
-      if (id === 'race') return best['race-art'] ? `Your best against the Keymaster: ${best['race-art']} wpm` : null;
+      if (id === 'race') return best['race-art'] ? `Your best against the Typemaster: ${best['race-art']} wpm` : null;
       if (id === 'test' || id === 'training') { const b = top(/^(time|words)-/); return b ? `Your best: ${b} wpm` : null; }
       if (id === 'academy') {
         const l = WPM.learn(), n = Object.values(l.lessons || {}).filter(x => x && x.stars).length;

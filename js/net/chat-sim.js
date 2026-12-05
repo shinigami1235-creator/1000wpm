@@ -278,7 +278,7 @@
         const room = byId[id];
         if (!room) return refuse('No such room.', 'room');
         if (mode() === 'off') return refuse('Chat is off for this account.', 'off');
-        if (room.readOnly) return refuse('Only the Keymaster and the moderators post here.', 'readonly');
+        if (room.readOnly) return refuse('Only the Typemaster and the moderators post here.', 'readonly');
         if (room.kind === 'posts') return refuse('Post a party with the form.', 'posts');
         const a = allowed(); if (a && !a.includes(id)) return refuse('Your school limits chat to the Learn rooms.', 'school');
         if (mode() === 'quick' && !(quick && root.ChatRules.QUICK.includes(text))) return refuse('This account sends quick phrases only.', 'quick');

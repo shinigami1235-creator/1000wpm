@@ -277,7 +277,7 @@ window.LearnPage = (() => {
       let acts;
       if (!st) acts = `<button class="btn" type="button" data-again>Try again</button><a class="btn out" href="#/type/learn">Academy</a>`;
       else if (next) acts = `<a class="btn" href="#/type/learn/${next.id}" data-main>Next lesson: ${e(next.title)}</a><button class="btn out" type="button" data-again>Try again</button>`;
-      else acts = `<a class="btn" href="#/type" data-main>Go to the typing test</a><a class="btn out" href="#/play/race">Race The Keymaster</a><button class="btn out" type="button" data-again>Try again</button>`;
+      else acts = `<a class="btn" href="#/type" data-main>Go to the typing test</a><a class="btn out" href="#/play/race">Race The Typemaster</a><button class="btn out" type="button" data-again>Try again</button>`;
       const tip = LEARN.TIPS[L.id];
       el.querySelector('[data-stage]').innerHTML = `
         <div class="lx-result${st ? ' pass' : ' fail'}" aria-live="polite">
@@ -365,7 +365,7 @@ window.LearnPage = (() => {
       let msg, acts;
       if (at >= LS().length) {
         msg = 'You can already type. Every lesson is open and the typing test is your next step.';
-        acts = `<a class="btn" href="#/type" data-main>Go to the typing test</a><a class="btn out" href="#/play/race">Race The Keymaster</a><a class="btn out" href="#/type/learn">Academy</a>`;
+        acts = `<a class="btn" href="#/type" data-main>Go to the typing test</a><a class="btn out" href="#/play/race">Race The Typemaster</a><a class="btn out" href="#/type/learn">Academy</a>`;
       } else {
         msg = at ? `Lessons 1 to ${at} are open. Start at lesson ${at + 1}, ${L.title}.` : `Start at lesson 1, ${L.title}.`;
         acts = `<a class="btn" href="#/type/learn/${L.id}" data-main>Start lesson ${at + 1}</a><a class="btn out" href="#/type/learn">Academy</a>`;

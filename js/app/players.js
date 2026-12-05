@@ -56,12 +56,12 @@ Router.register('u', (() => {
               ${p.joined && !art ? `<dt>Joined</dt><dd>${e(UI.date(p.joined + 'T12:00:00', false))}</dd>` : ''}
             </dl>
             <div class="u-actions">
-              ${me ? '<a class="btn" href="#/lab">Edit operator</a>' : `<a class="btn" href="#/duel/${art ? 'art' : 'vs/' + encodeURIComponent(p.id)}">${art ? 'Challenge The Keymaster' : 'Challenge to a duel'}</a>`}
+              ${me ? '<a class="btn" href="#/lab">Edit operator</a>' : `<a class="btn" href="#/duel/${art ? 'art' : 'vs/' + encodeURIComponent(p.id)}">${art ? 'Challenge The Typemaster' : 'Challenge to a duel'}</a>`}
               ${art ? '<a class="btn out" href="https://www.instagram.com/10000wpm/" target="_blank" rel="noopener">Instagram</a>' : `<a class="btn out" href="#/u/${encodeURIComponent(p.id)}/room">${me ? 'See your room' : 'Visit room'}</a>`}
               ${me || art ? '' : '<button class="btn out" type="button" data-ufriend disabled>Add friend</button>'}
             </div>
             ${p.bot && !art ? '<p class="dim u-note">A simulated player. Real players show here once the server is live.</p>' : ''}
-            ${art ? '<p class="dim u-note">Duels with the Keymaster use a ghost on his 204 wpm race pace until his live matches are on the server.</p>' : ''}
+            ${art ? '<p class="dim u-note">Duels with the Typemaster use a ghost on his 204 wpm race pace until his live matches are on the server.</p>' : ''}
           </div>
         </section>
         <section class="panel" aria-label="Typing">
@@ -78,9 +78,9 @@ Router.register('u', (() => {
         <section class="panel" aria-label="Duels">
           <div class="ph">// DUELS${me ? '<span class="meta">THIS DEVICE</span>' : ''}</div>
           ${d.rating ? `<div class="du-rating"><b class="big">${d.rating}</b><span class="label">MMR</span>${t ? `<span class="mu-tier ${t.id}">${t.name}</span>` : ''}</div>` : ''}
-          ${art ? '<p class="dim">The Keymaster\'s MMR is fixed at 2400 while his matches are simulated.</p>' : `<dl class="kv">
+          ${art ? '<p class="dim">The Typemaster\'s MMR is fixed at 2400 while his matches are simulated.</p>' : `<dl class="kv">
             <dt>Wins</dt><dd>${d.wins || 0}</dd><dt>Losses</dt><dd>${d.losses || 0}</dd>
-            <dt>Best streak</dt><dd>${d.bestStreak || 0}</dd><dt>Vs Keymaster</dt><dd>${d.vsArt ? `${d.vsArt.w} won, ${d.vsArt.l} lost` : '-'}</dd>
+            <dt>Best streak</dt><dd>${d.bestStreak || 0}</dd><dt>Vs Typemaster</dt><dd>${d.vsArt ? `${d.vsArt.w} won, ${d.vsArt.l} lost` : '-'}</dd>
           </dl>`}
         </section>
         ${`<section class="panel u-room" aria-label="Room" data-uroom><div class="ph">// ${me ? 'YOUR ROOM' : 'ROOM'}<span class="meta" data-tag></span></div><a class="rm-thumb big" href="#/u/${encodeURIComponent(p.id)}/room" data-pic aria-label="${me ? 'See your room' : 'Visit ' + e(p.name) + "'s room"}"></a></section>`}

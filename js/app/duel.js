@@ -77,7 +77,7 @@ Router.register('duel', (() => {
       <div class="du-menu">
         <div class="du-modes">
           <a class="panel du-mode" href="#/duel/showdown/quick"><span class="label">&gt; Quick match</span><h3>A typist near your MMR</h3><p>Picked within about 100 of your Showdown MMR.</p></a>
-          <a class="panel du-mode art" href="#/duel/showdown/art"><span class="label">&gt; Challenge The Keymaster</span><h3>The Keymaster's ghost, ${NetRating.ART} MMR</h3><p>204 wpm on his race pace. Finish before him to strike first.</p></a>
+          <a class="panel du-mode art" href="#/duel/showdown/art"><span class="label">&gt; Challenge The Typemaster</span><h3>The Typemaster's ghost, ${NetRating.ART} MMR</h3><p>204 wpm on his race pace. Finish before him to strike first.</p></a>
           <a class="panel du-mode" href="#/duel/showdown/watch"><span class="label">&gt; Watch</span><h3>Two bots</h3><p>See a few rounds before you play.</p></a>
         </div>
         <section class="panel du-rec" aria-label="Your Showdown record"><div class="ph">// YOUR SHOWDOWN RECORD<span class="meta">THIS DEVICE</span></div><div data-rec></div></section>
@@ -110,7 +110,7 @@ Router.register('duel', (() => {
       <div class="du-menu">
         <div class="du-modes">
           <a class="panel du-mode" href="#/duel/quick"><span class="label">&gt; Quick match</span><h3>A bot near your MMR</h3><p>Picked within about 100 MMR of yours.</p></a>
-          <a class="panel du-mode art" href="#/duel/art"><span class="label">&gt; Challenge The Keymaster</span><h3>The Keymaster's ghost, ${NetRating.ART} MMR</h3><p>His pace from the race ghost, with spells.</p></a>
+          <a class="panel du-mode art" href="#/duel/art"><span class="label">&gt; Challenge The Typemaster</span><h3>The Typemaster's ghost, ${NetRating.ART} MMR</h3><p>His pace from the race ghost, with spells.</p></a>
           <a class="panel du-mode" href="#/duel/watch"><span class="label">&gt; Watch</span><h3>Two bots duel</h3><p>See how the accuracy rings and spells work before you play.</p></a>
         </div>
         <section class="panel du-rec" aria-label="Your Clash record"><div class="ph">// YOUR CLASH RECORD<span class="meta">THIS DEVICE</span></div><div data-rec><div class="loading-state">Loading</div></div></section>
@@ -153,7 +153,7 @@ Router.register('duel', (() => {
       <div class="du-rating"><b class="big">${r.rating}</b><span class="label">MMR</span><span class="mu-tier ${t.id}">${t.name}</span></div>
       <dl class="kv">
         <dt>Wins</dt><dd>${r.wins}</dd><dt>Losses</dt><dd>${r.losses}</dd>
-        <dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Keymaster</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
+        <dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Typemaster</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
       </dl>
       ${last.length ? `<ol class="du-last">${last.map(h => `<li class="${h.score === 1 ? 'w' : h.score === 0 ? 'l' : ''}"><span>${h.score === 1 ? 'Won' : h.score === 0 ? 'Lost' : 'Draw'}</span> vs ${e(h.opp.name)}${h.opp.bot && !h.opp.art ? ' <span class="mu-tag bot">Bot</span>' : ''}<em>${h.delta > 0 ? '+' : ''}${h.delta}</em></li>`).join('')}</ol>` : '<p class="dim">No Showdowns yet.</p>'}`;
   }
@@ -169,7 +169,7 @@ Router.register('duel', (() => {
         <div class="du-rating"><b class="big">${r.rating}</b><span class="label">MMR</span><span class="mu-tier ${t.id}">${t.name}</span></div>
         <dl class="kv">
           <dt>Wins</dt><dd>${r.wins}</dd><dt>Losses</dt><dd>${r.losses}</dd>
-          <dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Keymaster</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
+          <dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Typemaster</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
         </dl>
         ${last.length ? `<ol class="du-last">${last.map(h => `<li class="${h.score === 1 ? 'w' : h.score === 0 ? 'l' : ''}"><span>${h.score === 1 ? 'Won' : h.score === 0 ? 'Lost' : 'Draw'}</span> vs <a href="${MultiUI.link(h.opp)}">${e(h.opp.name)}</a>${h.opp.bot && !h.opp.art ? ' <span class="mu-tag bot">Bot</span>' : ''}<em>${h.delta > 0 ? '+' : ''}${h.delta}</em></li>`).join('')}</ol>` : '<p class="dim">No duels yet.</p>'}`;
     });
@@ -247,7 +247,7 @@ Router.register('duel', (() => {
   function start(o) {
     mode = 'search'; waitC = null; incoming = null; clearTimeout(incT);
     warmOps();
-    const label = o.mode === 'art' ? 'Loading The Keymaster\'s ghost' : o.mode === 'watch' ? 'Finding two bots' : o.mode === 'player' ? 'Starting the duel' : 'Finding a bot at your level';
+    const label = o.mode === 'art' ? 'Loading The Typemaster\'s ghost' : o.mode === 'watch' ? 'Finding two bots' : o.mode === 'player' ? 'Starting the duel' : 'Finding a bot at your level';
     el.innerHTML = `<div class="du-wait panel"><div class="loading-state">${label}</div><a class="btn out" href="#/duel">Cancel</a></div>`;
     const want = o;
     Net.match.queue(o).then(i => { if (mode === 'search' && want === o) fight(i); }).catch(err => { if (el) el.innerHTML = `<div class="panel du-wait"><p>${e(err.message)}</p><a class="btn out" href="#/duel">Back to duels</a></div>`; });
@@ -304,7 +304,7 @@ Router.register('duel', (() => {
           <span><b class="num" data-s="dmg">0</b> damage</span><span><b class="num" data-s="best">0</b> best combo</span>
           <button class="btn out sm" type="button" data-leave>${me >= 0 ? 'Leave duel' : 'Stop watching'}</button>
         </div>
-        <p class="du-note">${P.some(p => p.bot && !p.art) ? 'Bots are simulated players until the server is live.' : 'The Keymaster is a ghost on his race pace until his live matches are on the server.'}</p>
+        <p class="du-note">${P.some(p => p.bot && !p.art) ? 'Bots are simulated players until the server is live.' : 'The Typemaster is a ghost on his race pace until his live matches are on the server.'}</p>
         <div class="du-end" data-end hidden></div>
       </div>`;
     const stage = el.querySelector('[data-stage]');
@@ -781,7 +781,7 @@ Router.register('duel', (() => {
       </table></div>` : ''}
       ${me >= 0 && r.forfeit == null ? GameGuard.shareHtml(shareLine(r, won)) : ''}
       <div class="row">
-        ${me >= 0 ? `<a class="btn" href="#/duel/${info.mode === 'art' ? 'art' : info.mode === 'player' ? 'vs/' + encodeURIComponent(P[1 - me].id) : 'quick'}" data-again>${info.mode === 'art' ? 'Challenge The Keymaster again' : info.mode === 'player' ? 'Rematch' : 'Next match'}</a>` : '<a class="btn" href="#/duel/watch" data-again>Watch another</a>'}
+        ${me >= 0 ? `<a class="btn" href="#/duel/${info.mode === 'art' ? 'art' : info.mode === 'player' ? 'vs/' + encodeURIComponent(P[1 - me].id) : 'quick'}" data-again>${info.mode === 'art' ? 'Challenge The Typemaster again' : info.mode === 'player' ? 'Rematch' : 'Next match'}</a>` : '<a class="btn" href="#/duel/watch" data-again>Watch another</a>'}
         <a class="btn out" href="#/duel">Back to duels</a>
         ${me >= 0 && !P[1 - me].art ? `<a class="btn out" href="${MultiUI.link(P[1 - me])}">${e(P[1 - me].name)}'s profile</a>` : ''}
       </div>
@@ -797,7 +797,7 @@ Router.register('duel', (() => {
 
   function shareLine(r, won) {
     const me = info.you, opp = info.players[1 - me], s = (r.sides && r.sides[me]) || {};
-    return `${won ? 'I won' : 'I played'} a Clash duel on Stormtyper against ${opp.art ? 'The Keymaster' : opp.name}, ${r.wins[me]}-${r.wins[1 - me]}, at ${s.wpm || 0} wpm and ${s.acc || 0}% accuracy.`;
+    return `${won ? 'I won' : 'I played'} a Clash duel on Stormtyper against ${opp.art ? 'The Typemaster' : opp.name}, ${r.wins[me]}-${r.wins[1 - me]}, at ${s.wpm || 0} wpm and ${s.acc || 0}% accuracy.`;
   }
 
   // ---------- leaving ----------

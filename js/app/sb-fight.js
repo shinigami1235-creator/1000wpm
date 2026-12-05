@@ -439,7 +439,7 @@ window.SuperFight = (() => {
       if (status === 'finish' || status === 'stagger') return 'Chaos is off during the finish.';
       if (status !== 'fight') return 'The fight is not running.';
       if (at - t0 < S.CHAOS.quietStartMs) return 'Chaos opens 8 seconds into the fight.';
-      if (art.hp / art.max < S.CHAOS.minArtHp) return 'The Keymaster is under 30% HP.';
+      if (art.hp / art.max < S.CHAOS.minArtHp) return 'The Typemaster is under 30% HP.';
       if (at < chaos.fogUntil || at < chaos.speedUntil) return 'Another chaos item is running.';
       if (at - chaos.lastEnd < S.CHAOS.gapMs) return 'Chaos is cooling down.';
       if (chaos.perPhase[phase] >= S.CHAOS.perPhase) return 'Two chaos items already hit this phase.';
@@ -466,10 +466,10 @@ window.SuperFight = (() => {
       // (Gid, 28 Nov 2026: "they drop in the actual arena and Art's bot makes its way to it ... only then does it
       // activate"). The trip takes 1 to 4 s, shorter the faster and cleaner Art is typing. The checks run now, so
       // the coins are spent on an item that always lands; a fight that ends first applies it at once.
-      if (id === 'shield' && sup.shield + drops.filter(x => x.id === 'shield').length >= 2) return { ok: false, reason: 'The Keymaster already has 2 shields.' };
+      if (id === 'shield' && sup.shield + drops.filter(x => x.id === 'shield').length >= 2) return { ok: false, reason: 'The Typemaster already has 2 shields.' };
       if (id === 'heal') {
         if (at - sup.healAt < 8000) return { ok: false, reason: 'A heal landed in the last 8 seconds.' };
-        if (art.hp >= art.max) return { ok: false, reason: 'The Keymaster is at full HP.' };
+        if (art.hp >= art.max) return { ok: false, reason: 'The Typemaster is at full HP.' };
         sup.healAt = at;
       }
       const q = Math.min(1, wpmNow() / 160) * Math.pow(stats.keys ? stats.good / stats.keys : 1, 3);

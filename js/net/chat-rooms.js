@@ -18,13 +18,13 @@ window.CHAT_ROOMS = {
     { id: 'keyspace', name: 'Keyspace', rooms: [
       { id: 'lobby', name: 'Lobby', topic: 'Talk about anything on the site.', lang: 'en', busy: 18 },
       { id: 'intro', name: 'Introductions', topic: 'New here? Say hi and how fast you type.', lang: 'en', busy: 4 },
-      { id: 'news', name: 'Announcements', topic: 'Site updates from the Keymaster and the moderators.', lang: 'en', readOnly: true, busy: 3 },
+      { id: 'news', name: 'Announcements', topic: 'Site updates from the Typemaster and the moderators.', lang: 'en', readOnly: true, busy: 3 },
     ] },
     { id: 'battles', name: 'Battles', rooms: [
       { id: 'boss', name: 'Syntax Error', topic: 'The World Boss everyone fights together. Call attacks, blocks and damage.', lang: 'en', busy: 14 },
       { id: 'rush', name: 'Boss Rush', topic: 'Runs, scores and how to beat each boss.', lang: 'en', busy: 6 },
       { id: 'duels', name: 'Duels', topic: 'Find someone to duel and talk about matches.', lang: 'en', busy: 7 },
-      { id: 'stream', name: 'Superboss', topic: "The Keymaster's stream fights. Chat while he plays.", lang: 'en', busy: 5 },
+      { id: 'stream', name: 'Superboss', topic: "The Typemaster's stream fights. Chat while he plays.", lang: 'en', busy: 5 },
     ] },
     { id: 'party', name: 'Find a party', rooms: [
       { id: 'party', name: 'Party finder', topic: 'Post a party or join one. Posts close after 15 minutes.', lang: 'en', kind: 'posts', busy: 4 },

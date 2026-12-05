@@ -398,7 +398,7 @@
         thumb(a.querySelector('.pic'), p);
       }
     };
-    const art = { id: 'art', name: 'The Keymaster', art: true, level: 99, stats: { bestWpm: 204, avgWpm: 204, acc: 98.5 } };
+    const art = { id: 'art', name: 'The Typemaster', art: true, level: 99, stats: { bestWpm: 204, avgWpm: 204, acc: 98.5 } };
     (window.Lazy ? Lazy.need('net') : Promise.reject()).then(() => Net.profiles.online()).then(on => Promise.all(on.slice(0, 11).map(p => Net.profiles.get(p.id).catch(() => p))))
       .then(ps => show([art, ...ps.sort((a, b) => (b.level || 0) - (a.level || 0))]))
       .catch(() => show([art]));
@@ -409,7 +409,7 @@
     const T = RT.TIERS[d.tier];
     const me = p.id === 'me';
     const n = ui('rm-visitbar', `<h1>${me ? 'Your room' : `${esc(d.data.name || p.name)}'s room`}</h1><p>Tier ${d.tier} // ${esc(T.name)} · Level ${p.art ? 99 : d.data.level}</p>
-      <div class="row"><a class="btn out sm" href="#/u/${encodeURIComponent(p.id)}">Profile</a>${me ? '' : p.art ? '<a class="btn sm" href="#/duel/art">Challenge The Keymaster</a>' : `<a class="btn sm" href="#/duel/vs/${encodeURIComponent(p.id)}">Challenge to a duel</a>`}<a class="btn out sm" href="#/room">${me ? 'Customise' : 'My Room'}</a></div>`);
+      <div class="row"><a class="btn out sm" href="#/u/${encodeURIComponent(p.id)}">Profile</a>${me ? '' : p.art ? '<a class="btn sm" href="#/duel/art">Challenge The Typemaster</a>' : `<a class="btn sm" href="#/duel/vs/${encodeURIComponent(p.id)}">Challenge to a duel</a>`}<a class="btn out sm" href="#/room">${me ? 'Customise' : 'My Room'}</a></div>`);
     if (me) return;
     n.setAttribute('aria-label', 'Visiting');
     const mineT = activeTier(), L = level();

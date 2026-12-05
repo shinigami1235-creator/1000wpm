@@ -46,7 +46,7 @@ window.Showdown = (() => {
     if (mine && window.BotKit) return BotKit.mine();
     if (p.bot && p.bot.id && p.bot.look) return p.bot;   // a real player's own bot, when the match data carries it
     const b = BotKit.random(p.art ? 'art' : p.lookSeed || p.name || p.id);
-    b.look = { ...b.look, color: p.art ? ART_COL : color, ...(p.art ? { name: 'The Keymaster' } : {}) };
+    b.look = { ...b.look, color: p.art ? ART_COL : color, ...(p.art ? { name: 'The Typemaster' } : {}) };
     return b;
   }
   // the colour a side shows in the arena: your bot's own glow, amber for the other side, Art's cyan
@@ -60,7 +60,7 @@ window.Showdown = (() => {
   const kbOf = seed => (window.KbShots ? KbShots.random(seed) : 'slab');
 
   async function opponent(mode, id, salt = '') {
-    if (mode === 'art') return { id: 'art', name: 'The Keymaster', art: true, bot: true, rating: NetRating.ART, typing: { wpm: 204, acc: 0.985 } };
+    if (mode === 'art') return { id: 'art', name: 'The Typemaster', art: true, bot: true, rating: NetRating.ART, typing: { wpm: 204, acc: 0.985 } };
     if (mode === 'vs' && id) {
       const p = await Net.profiles.get(id);
       const t = p.typing || { wpm: (p.stats && p.stats.avgWpm) || 60, acc: ((p.stats && p.stats.acc) || 95) / 100 };
@@ -83,7 +83,7 @@ window.Showdown = (() => {
     // held: tests step the arena's clock by hand (window._sd.hold), so the match waits too
     const later = (ms, f) => { const id = setTimeout(() => { timers.delete(id); if (!alive) return; if (held) later(50, f); else f(); }, ms); timers.add(id); return id; };
     const ctl = { stop };
-    el.innerHTML = `<div class="du-wait panel"><div class="loading-state">${o.mode === 'art' ? 'Loading The Keymaster\'s ghost' : o.mode === 'watch' ? 'Finding two bots' : 'Finding a typist at your level'}</div><a class="btn out" href="#/duel/showdown">Cancel</a></div>`;
+    el.innerHTML = `<div class="du-wait panel"><div class="loading-state">${o.mode === 'art' ? 'Loading The Typemaster\'s ghost' : o.mode === 'watch' ? 'Finding two bots' : 'Finding a typist at your level'}</div><a class="btn out" href="#/duel/showdown">Cancel</a></div>`;
     const meP = () => ({ id: 'me', name: (WPM.profile && WPM.profile().name) || 'You', bot: false, rating: record().rating });
     const pick = o.mode === 'watch'
       ? Promise.all([opponent('quick', null, ':a'), opponent('quick', null, ':b')])
@@ -140,7 +140,7 @@ window.Showdown = (() => {
             <span><b class="num" data-s="dmg">0</b> damage</span><span><b class="num" data-s="hp">${C.hp}</b> HP left</span>
             <button class="btn out sm" type="button" data-leave>${me >= 0 ? 'Leave duel' : 'Stop watching'}</button>
           </div>
-          <p class="du-note">${P.some(p => p.art) ? 'The Keymaster is a ghost on his race pace until his live matches are on the server.' : 'Bots are simulated players until the server is live.'}</p>
+          <p class="du-note">${P.some(p => p.art) ? 'The Typemaster is a ghost on his race pace until his live matches are on the server.' : 'Bots are simulated players until the server is live.'}</p>
           <div class="du-end" data-end hidden></div>
         </div>`;
       UI.play('duel', true);
@@ -436,7 +436,7 @@ window.Showdown = (() => {
         : won ? `You won ${m.wins[me]}-${m.wins[1 - me]}` : lost ? `${P[1 - me].name} won ${m.wins[1 - me]}-${m.wins[me]}` : 'Draw';
       const T = m.tot, accT = k => (T[k].good + T[k].bad ? Math.round(T[k].good / (T[k].good + T[k].bad) * 100) : 0);
       const row = (label, f) => `<tr><th scope="row">${label}</th>${[0, 1].map(k => `<td class="num">${f(k)}</td>`).join('')}</tr>`;
-      const share = me >= 0 ? `${won ? 'I won' : 'I played'} a Showdown on Stormtyper against ${P[1 - me].art ? 'The Keymaster' : P[1 - me].name}, ${m.wins[me]}-${m.wins[1 - me]}, ${T[me].words} words at ${accT(me)}%.` : '';
+      const share = me >= 0 ? `${won ? 'I won' : 'I played'} a Showdown on Stormtyper against ${P[1 - me].art ? 'The Typemaster' : P[1 - me].name}, ${m.wins[me]}-${m.wins[1 - me]}, ${T[me].words} words at ${accT(me)}%.` : '';
       box.hidden = false;
       box.innerHTML = `<div class="panel hot du-end-card" role="dialog" aria-labelledby="sd-end-t">
         ${won || lost ? GameGuard.opHtml(won) : ''}
@@ -452,7 +452,7 @@ window.Showdown = (() => {
           <tbody>${m.rounds.map(x => `<tr><td class="num">${x.round}</td><td>${x.winner >= 0 ? e(x.winner === me ? 'You' : P[x.winner].name) : 'Draw'}</td>${[0, 1].map(k => `<td class="num r">${x.sides[k].words} words${x.sides[k].od ? ` +${x.sides[k].od} afterburn` : ''}, ${x.sides[k].acc}%, ${x.sides[k].dmg} dmg</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
         ${share ? GameGuard.shareHtml(share) : ''}
         <div class="row">
-          ${me >= 0 ? `<a class="btn" href="#/duel/showdown/${o.mode === 'art' ? 'art' : o.mode === 'vs' ? 'vs/' + encodeURIComponent(P[1].id) : 'quick'}" data-again>${o.mode === 'art' ? 'Challenge The Keymaster again' : o.mode === 'vs' ? 'Rematch' : 'Next match'}</a>` : '<a class="btn" href="#/duel/showdown/watch" data-again>Watch another</a>'}
+          ${me >= 0 ? `<a class="btn" href="#/duel/showdown/${o.mode === 'art' ? 'art' : o.mode === 'vs' ? 'vs/' + encodeURIComponent(P[1].id) : 'quick'}" data-again>${o.mode === 'art' ? 'Challenge The Typemaster again' : o.mode === 'vs' ? 'Rematch' : 'Next match'}</a>` : '<a class="btn" href="#/duel/showdown/watch" data-again>Watch another</a>'}
           <a class="btn out" href="#/duel/showdown">Back to duels</a>
         </div></div>`;
       if (share) GameGuard.wire(box, share);

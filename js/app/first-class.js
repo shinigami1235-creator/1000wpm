@@ -1,5 +1,5 @@
 // The division a new player joins (Gid, 4 Dec 2026: "the new player get to choose class when they first get into
-// the game"). It opens once the way in (js/app/entry.js) has dived into the map, before the Keymaster's welcome, and on the
+// the game"). It opens once the way in (js/app/entry.js) has dived into the map, before the Typemaster's welcome, and on the
 // home or play page for anyone who still has no division. Every division shows its perk and its bot, since the
 // bot of the first division joined is the only one a new player owns (js/app/ops.js); the others are bought in
 // the hangar. There's no way to close it without picking, and the suggested division (Ops.suggest) starts

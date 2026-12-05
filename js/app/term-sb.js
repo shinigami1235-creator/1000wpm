@@ -66,7 +66,7 @@ window.TermSB = (() => {
         <div class="wbt-row"><span>TARGET INTEGRITY</span><b class="red" data-t="hpp">100.0%</b></div>
         <div class="wbt-bar red"><i data-t="hpbar"></i><s style="left:33.3%"></s><s style="left:66.6%"></s></div>
         <div class="wbt-sub" data-t="hpn"></div>
-        <div class="wbt-row"><span>${esc((opts.who || 'The Keymaster').toUpperCase())} INTEGRITY</span><b data-t="artp">100</b></div>
+        <div class="wbt-row"><span>${esc((opts.who || 'The Typemaster').toUpperCase())} INTEGRITY</span><b data-t="artp">100</b></div>
         <div class="wbt-bar" data-t="artbarbox"><i data-t="artbar"></i></div>
         <div class="wbt-sub" data-t="artn"></div>
       </section>
@@ -122,7 +122,7 @@ window.TermSB = (() => {
       const tree = `<li class="d">▸ .ops/  .payloads/  .logs/</li><li class="d open">▾ ${ob ? 'outbreaks' : 'superboss'}/</li><li class="d open sub ${dead ? '' : 'on'}">▾ ${esc(snake(B.name))}/</li>${files}<li class="d">▸ operators/</li>`;
       if (tree !== treeKey) { treeKey = tree; n.tree.innerHTML = tree; }
       if (!opsBox) {
-        const ah = s.art.max ? s.art.hp / s.art.max : 1, who = opts.who || 'The Keymaster';
+        const ah = s.art.max ? s.art.hp / s.art.max : 1, who = opts.who || 'The Typemaster';
         const html = `<ol><li class="you"><b>${esc(who.toLowerCase())}</b><span class="wbt-hpt">${tbar(ah, 8)}</span><em>${s.art.hp}/${s.art.max}</em></li></ol>`;
         if (html !== opsKey) { opsKey = html; n.ops.innerHTML = html; }
       }
@@ -165,7 +165,7 @@ window.TermSB = (() => {
           if (t - burst.at > 1400 || burst.n >= 6) flush();
           return;
         }
-        case 'hurt': line('WARN', `The Keymaster hit: -${fmt(d.amount)}${d.src && d.src !== 'attack' ? ` (${String(d.src).toLowerCase()})` : ''}. ${d.hp} left`, 'warn'); call(`-${fmt(d.amount)}`, 'red'); flashAlert(); return;
+        case 'hurt': line('WARN', `The Typemaster hit: -${fmt(d.amount)}${d.src && d.src !== 'attack' ? ` (${String(d.src).toLowerCase()})` : ''}. ${d.hp} left`, 'warn'); call(`-${fmt(d.amount)}`, 'red'); flashAlert(); return;
         case 'windup': {
           const ms = d.ms || 1500;
           winds.set(d.kind, { until: t + ms, total: ms, d });
@@ -187,10 +187,10 @@ window.TermSB = (() => {
         case 'compile': line('WARN', 'A line compiled with its bug in it', 'warn'); return;
         case 'fix': if (!d.auto) line('OK', d.inOrder ? 'Line fixed' : 'Line fixed out of order', 'ok'); return;
         case 'order': line('WARN', 'Bugs fixed out of order: combo floor down', 'warn'); return;
-        case 'packet': if (!d.auto) line(d.returned ? 'OK' : 'WARN', d.returned ? 'Packet sent back' : 'A packet hit the Keymaster', d.returned ? 'ok' : 'warn'); return;
+        case 'packet': if (!d.auto) line(d.returned ? 'OK' : 'WARN', d.returned ? 'Packet sent back' : 'A packet hit the Typemaster', d.returned ? 'ok' : 'warn'); return;
         case 'weakOpen': weakUntil = t + (d.ms || 1500); line('OK', 'Weak point open', 'ok'); return;
         case 'weak': if (d.hit) { art.fx('ring', 700); weakUntil = 0; } return;
-        case 'decoy': line('WARN', 'Decoy hit: The Keymaster takes 8', 'warn'); return;
+        case 'decoy': line('WARN', 'Decoy hit: The Typemaster takes 8', 'warn'); return;
         case 'cast': {
           const hits = d.hits ? d.hits.length : 0;
           line('EXEC', `${d.word || d.spell}${hits ? `: ${hits} ${hits === 1 ? 'hit' : 'hits'}` : ''}${d.crowd ? ' (from the crowd)' : ''}`, 'exec');
@@ -206,12 +206,12 @@ window.TermSB = (() => {
           line(d.kind === 'chaos' ? 'WARN' : 'INFO', `${d.buyer} sent ${it ? it.name : d.id}`, d.kind === 'chaos' ? 'warn' : '');
           return;
         }
-        case 'hype': if (d.full && window.Combat) { const sp = Combat.spell(d.spell); line('COMBO', `Hype train: the crowd gave the Keymaster ${sp ? sp.word : 'a spell'}`, 'combo'); } return;
+        case 'hype': if (d.full && window.Combat) { const sp = Combat.spell(d.spell); line('COMBO', `Hype train: the crowd gave the Typemaster ${sp ? sp.word : 'a spell'}`, 'combo'); } return;
         case 'attack': if (boss === 'sovereign') sov.attack(d); return;
         case 'go': line('SYS', 'Fight on', 'sys'); sov.reset(); return;
         case 'countdown': line('SYS', `${B.name}: link up. 3 seconds`, 'sys'); return;
         case 'win': finisher(d); return;
-        case 'lose': flush(); line('WARN', 'The Keymaster is down. Fight lost', 'warn'); art.fx('scan', 1200); return;
+        case 'lose': flush(); line('WARN', 'The Typemaster is down. Fight lost', 'warn'); art.fx('scan', 1200); return;
         default: return;
       }
     }
@@ -282,7 +282,7 @@ window.TermSB = (() => {
       }
       // his sword on the floor beside him while he is down
       const floorSword = (W, H) => { const o = []; '<=========+-'.split('').forEach((ch, i) => put(o, W, H, H - 1, W - 14 + i, ch)); return o; };
-      const pushBar = (k, w) => `<span class="wbt-al-n sbt-push">KEYMASTER ${tbar(Math.max(0, Math.min(1, (k + 1) / 2)), w)} ${esc(snake(B.name).replace(/_PROTOCOL$/, ''))}</span>`;
+      const pushBar = (k, w) => `<span class="wbt-al-n sbt-push">TYPEMASTER ${tbar(Math.max(0, Math.min(1, (k + 1) / 2)), w)} ${esc(snake(B.name).replace(/_PROTOCOL$/, ''))}</span>`;
 
       function look() {
         if (!s) return;
@@ -397,7 +397,7 @@ window.TermSB = (() => {
         else if (down) stance = row('weak', 'STANCE', 'down, sword on the floor', `${(b.knocked / 1000).toFixed(1)}s`);
         else stance = row('', 'STANCE', 'on guard, sword in hand', '');
         const k = c ? Math.max(0, Math.min(1, (c.pos + 1) / 2)) : 0.5;
-        const push = c ? row(c.pos >= 0 ? 'weak' : 'decoy', 'CLASH', `KEYMASTER ${tbar(k, 12)} HIM`, `${Math.round(k * 100)}%`)
+        const push = c ? row(c.pos >= 0 ? 'weak' : 'decoy', 'CLASH', `TYPEMASTER ${tbar(k, 12)} HIM`, `${Math.round(k * 100)}%`)
           : row('none', 'CLASH', s.phase >= 2 ? (s.phase >= 3 ? 'two locks, from a portal' : 'can come with his charge') : 'from phase 2', '');
         const lodged = c ? c.lodged : b.volley && b.volley.rain ? b.volley.lodged : 0;
         const floor = lodged ? row('weak', 'FLOOR', `${lodged} ${lodged === 1 ? 'blade' : 'blades'} stuck`, c ? `+${lodged * 8}%` : '') : '';
@@ -434,7 +434,7 @@ window.TermSB = (() => {
     function paintAlert() {
       const th = threat();
       if (!th) {
-        const msg = !s ? '' : s.status === 'won' ? 'TARGET DOWN' : s.status === 'lost' ? `${esc((opts.who || 'The Keymaster').toUpperCase())} ${opts.who === 'You' ? 'ARE' : 'IS'} DOWN` : s.enraged ? 'no active threat. enraged' : `no active threat. enrage in ${Math.floor(Math.max(0, s.enrageIn) / 60000)}:${pad(Math.floor(Math.max(0, s.enrageIn) / 1000) % 60, 2)}`;
+        const msg = !s ? '' : s.status === 'won' ? 'TARGET DOWN' : s.status === 'lost' ? `${esc((opts.who || 'The Typemaster').toUpperCase())} ${opts.who === 'You' ? 'ARE' : 'IS'} DOWN` : s.enraged ? 'no active threat. enraged' : `no active threat. enrage in ${Math.floor(Math.max(0, s.enrageIn) / 60000)}:${pad(Math.floor(Math.max(0, s.enrageIn) / 1000) % 60, 2)}`;
         const html = `<span class="wbt-al-t">// THREAT MONITOR</span><span class="wbt-al-n">${esc(msg)}</span>`;
         if (alertKey !== html) { alertKey = html; n.alert.dataset.s = 'calm'; n.alert.innerHTML = html; }
         return;

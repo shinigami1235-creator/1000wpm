@@ -26,7 +26,7 @@ window.ProgressData = (() => {
     { id: 'modes3', ev: 'run', tier: 'medium', n: 3, distinct: e => modeGroup(e.mode), text: 'Play {n} different modes', hint: 'Typing test, Race, Breach and the World Boss each count once.' },
     { id: 'race1', ev: 'race_done', tier: 'easy', n: 1, text: 'Finish a race' },
     { id: 'race3', ev: 'race_done', tier: 'medium', n: 3, text: 'Finish {n} races' },
-    { id: 'racewin', ev: 'race_done', tier: 'hard', n: 1, when: e => e.won, text: 'Win a race against the Keymaster or your best run' },
+    { id: 'racewin', ev: 'race_done', tier: 'hard', n: 1, when: e => e.won, text: 'Win a race against the Typemaster or your best run' },
     { id: 'boss150', ev: 'boss_hit', tier: 'easy', n: 150, add: e => e.dmg || 0, text: 'Deal {n} damage to Syntax Error' },
     { id: 'boss500', ev: 'boss_hit', tier: 'medium', n: 500, add: e => e.dmg || 0, text: 'Deal {n} damage to Syntax Error' },
     { id: 'block3', ev: 'boss_hit', tier: 'medium', n: 3, when: e => e.kind === 'block', text: "Block {n} of Syntax Error's attacks" },
@@ -84,7 +84,7 @@ window.ProgressData = (() => {
     { id: 'wpm100', group: 'Speed', tier: 2, name: '100 wpm', text: 'Type 100 wpm in any run.', goal: 100, val: (c, w) => best(w), bar: false },
     { id: 'wpm120', group: 'Speed', tier: 2, name: '120 wpm', text: 'Type 120 wpm in any run.', goal: 120, val: (c, w) => best(w), bar: false },
     { id: 'wpm150', group: 'Speed', tier: 3, name: '150 wpm', text: 'Type 150 wpm in any run.', goal: 150, val: (c, w) => best(w), bar: false },
-    { id: 'beatart', group: 'Speed', tier: 3, name: 'Faster than the Keymaster', text: "Type more than the Keymaster's 204 wpm.", goal: 205, val: (c, w) => best(w), bar: false },
+    { id: 'beatart', group: 'Speed', tier: 3, name: 'Faster than the Typemaster', text: "Type more than the Typemaster's 204 wpm.", goal: 205, val: (c, w) => best(w), bar: false },
     // accuracy
     { id: 'acc95', group: 'Accuracy', tier: 1, name: 'Steady hands', text: 'Finish a typing test at 95% accuracy or higher.', goal: 1, val: c => c.acc95 },
     { id: 'clean', group: 'Accuracy', tier: 2, name: 'Clean run', text: 'Finish a test of 30 seconds or more at 100% accuracy.', goal: 1, val: c => c.clean },
@@ -131,7 +131,7 @@ window.ProgressData = (() => {
     { id: 'endless10', group: 'Breach', tier: 2, name: 'Level 10', text: 'Reach level 10 in Breach endless.', goal: 10, val: c => c.endlessLvl, bar: false },
     // race
     { id: 'race1', group: 'Race', tier: 1, name: 'Off the line', text: 'Finish a race.', goal: 1, val: c => c.races },
-    { id: 'racewin', group: 'Race', tier: 2, name: 'Overtake', text: 'Win a race against the Keymaster.', goal: 1, val: c => c.raceArtWins },
+    { id: 'racewin', group: 'Race', tier: 2, name: 'Overtake', text: 'Win a race against the Typemaster.', goal: 1, val: c => c.raceArtWins },
     { id: 'race50', group: 'Race', tier: 2, name: '50 races', text: 'Finish 50 races.', goal: 50, val: c => c.races },
     { id: 'duo', group: 'Race', tier: 1, name: 'Two players', text: 'Finish a 2-player race.', goal: 1, val: c => c.duo },
     // academy, spells and pvp: shown once their modes register the event
@@ -154,7 +154,7 @@ window.ProgressData = (() => {
     // hidden: the name and goal show once earned
     { id: 'h-night', group: 'Hidden', tier: 2, hidden: true, name: 'Night shift', text: 'Finish a run between midnight and 4 am.', goal: 1, val: c => c.night },
     { id: 'h-100', group: 'Hidden', tier: 2, hidden: true, name: 'Round number', text: 'Finish a run at exactly 100 wpm.', goal: 1, val: c => c.round100 },
-    { id: 'h-204', group: 'Hidden', tier: 3, hidden: true, name: 'Photo finish', text: "Finish a run at exactly the Keymaster's 204 wpm.", goal: 1, val: c => c.exact204 },
+    { id: 'h-204', group: 'Hidden', tier: 3, hidden: true, name: 'Photo finish', text: "Finish a run at exactly the Typemaster's 204 wpm.", goal: 1, val: c => c.exact204 },
     { id: 'h-quote', group: 'Hidden', tier: 2, hidden: true, name: 'Word for word', text: 'Finish a quote test at 100% accuracy.', goal: 1, val: c => c.quoteClean },
     { id: 'h-back', group: 'Hidden', tier: 2, hidden: true, name: 'Back online', text: 'Sign in again after 7 days or more away.', goal: 1, val: c => c.comeback },
   ];

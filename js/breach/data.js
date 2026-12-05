@@ -72,7 +72,7 @@ window.BreachData = (() => {
   // A note is a message or log that shows when the camera reaches the wave.
   const CHAPTERS = [
     {
-      id: 'live', title: 'Live', place: "The Keymaster's stream chat, 9:00 pm", theme: 'chat', music: 'stage1',
+      id: 'live', title: 'Live', place: "The Typemaster's stream chat, 9:00 pm", theme: 'chat', music: 'stage1',
       color: '#39ff88', color2: '#a35bff', fog: '#07040d', base: '#05030a', cell: 1,
       waves: [
         { path: 'FF', foes: [['drone', 4, 'ahead'], ['bug', 3, 'side']],
@@ -88,13 +88,13 @@ window.BreachData = (() => {
       ],
       bossPath: 'DFA',
       intro: [
-        'The Keymaster is live on stream, typing one word for each of his followers.',
+        'The Typemaster is live on stream, typing one word for each of his followers.',
         'At 9:00 pm every phone and computer in the city installs the Fixword update.',
         'Halfway through the count, the typos in his chat come alive and his screen pulls him into the chat after them.',
       ],
       outro: [
         'The last message in the chat came from an account called fixword_otto with a link to the update.',
-        'The Keymaster follows the link out of the chat to see how far the update has spread.',
+        'The Typemaster follows the link out of the chat to see how far the update has spread.',
       ],
       boss: {
         name: 'The Spam', art: 'spam', hp: 1000,
@@ -127,10 +127,10 @@ window.BreachData = (() => {
       intro: [
         "The link from fixword_otto opens the market's shop network.",
         'Every shop listing in the market has a spelling mistake in it and every mistake is walking.',
-        "A noodle seller named Pim messages the Keymaster from her shop's order page. She says the typos came out of people's phones the moment the update finished.",
+        "A noodle seller named Pim messages the Typemaster from her shop's order page. She says the typos came out of people's phones the moment the update finished.",
         "The update reached her shop through the transit control system, five stops from Fixword's servers.",
       ],
-      outro: ['Pim sends the Keymaster the code from her transit card and tells him the trains are still running.'],
+      outro: ['Pim sends the Typemaster the code from her transit card and tells him the trains are still running.'],
       boss: {
         name: 'The Signboard', art: 'sign', hp: 1250,
         loop: ['core', 'fixsign', 'windup', 'barrage', 'core', 'windup', 'summon'],
@@ -156,11 +156,11 @@ window.BreachData = (() => {
       ],
       bossPath: 'FLA',
       intro: [
-        "The code from Pim's transit card gets the Keymaster into the Line 2 control system.",
+        "The code from Pim's transit card gets the Typemaster into the Line 2 control system.",
         'The control system has stopped every train on Line 2 between two stations.',
         'The screens on the line fill with garbled announcements and the announcements climb down out of the screens.',
       ],
-      outro: ["The Keymaster follows a maintenance link out of the control system into the firmware of the old Brenn keyboard factory, where Fixword keeps its servers."],
+      outro: ["The Typemaster follows a maintenance link out of the control system into the firmware of the old Brenn keyboard factory, where Fixword keeps its servers."],
       boss: {
         name: 'The Announcer', art: 'announcer', hp: 1500,
         loop: ['core', 'speakers', 'windup', 'barrage', 'summon', 'windup'],
@@ -189,7 +189,7 @@ window.BreachData = (() => {
         'The factory still makes keyboards.',
         'The firmware on the assembly line prints the wrong letters on every keycap and every wrong letter walks out of the code.',
       ],
-      outro: ['The Keymaster finds a staff login for Otto Brenn, who wrote Fixword. A letter is saved with it.'],
+      outro: ['The Typemaster finds a staff login for Otto Brenn, who wrote Fixword. A letter is saved with it.'],
       letter: [
         'My daughter Mina was stuck on Canal Road last June with the water up to the car windows. She texted for help. Fixword changed Canal Road to Coral Road and the rescue boat went to Coral Road on the other side of the city. They found her car the next morning.',
         'I wrote Fixword. I spent twenty years teaching it to fix spelling for people and now nobody checks what they send.',
@@ -226,9 +226,9 @@ window.BreachData = (() => {
         'He says he will roll the update back for anyone who can type through his machine without a mistake.',
       ],
       outro: [
-        'The Keymaster types the rollback and the update comes off every phone in the city. The typos fall apart into loose letters on the floor.',
+        'The Typemaster types the rollback and the update comes off every phone in the city. The typos fall apart into loose letters on the floor.',
         'Otto stays at the Fixword servers until the police arrive.',
-        'The Keymaster comes back out through his own stream and finishes the follower count.',
+        'The Typemaster comes back out through his own stream and finishes the follower count.',
       ],
       boss: {
         name: 'The Correction', art: 'correction', hp: 2200,

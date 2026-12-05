@@ -311,7 +311,7 @@ window.KB3D = (() => {
       <dl>${kb.specs.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
       <div class="price">${esc(kb.price)}</div>
       <div class="links">
-        <a class="btn" href="${esc(kb.video)}" target="_blank" rel="noopener">Watch The Keymaster type on it</a>
+        <a class="btn" href="${esc(kb.video)}" target="_blank" rel="noopener">Watch The Typemaster type on it</a>
         <a class="btn out" href="${esc(kb.src[0])}" target="_blank" rel="noopener">Maker page</a>
       </div>`;
   }

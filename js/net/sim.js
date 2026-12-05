@@ -56,7 +56,7 @@
     };
   }
   const ART = {
-    id: 'art', name: 'The Keymaster', art: true, bot: true, country: 'TH', level: 99, joined: '2026-01-01', handle: '@10000wpm',
+    id: 'art', name: 'The Typemaster', art: true, bot: true, country: 'TH', level: 99, joined: '2026-01-01', handle: '@10000wpm',
     stats: { bestWpm: 204, avgWpm: 204, acc: 98.5, runs: null, modes: null, achievements: null },
     duel: { rating: 2400, games: null, wins: null, losses: null, bestStreak: null, vsArt: null },
     room: null, typing: { wpm: 204, acc: 0.985 },

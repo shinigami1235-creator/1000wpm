@@ -1,5 +1,5 @@
-// Art as the Typemaster, the guide in Keyspace (STORY/WORLD.md: Art stayed in the network to guide the people
-// who fall in). He shows as a 3D operator in a small "transmission" panel in the bottom-right corner, with his
+// Sybil, the CTRL admin, the guide in Keyspace (Gid, 5 Dec 2026: she greets newcomers and welcomes them to CTRL;
+// the Typemaster, Art, is a figure from CTRL's past whose whereabouts are unknown). She shows as a 3D operator in a small "transmission" panel in the bottom-right corner, with his
 // name and his line typed out, in a few places where the site already explains something to a new player:
 //   home     after the way in (js/app/entry.js), the first time on a device
 //   academy  lesson 1 of the academy (js/app/learn.js); he cheers when the player passes it
@@ -13,18 +13,19 @@
 //   Typemaster.react('cheer', 'Passed.')             a gesture and a line on the panel that is up, if any
 //   Typemaster.hide()
 window.Typemaster = (() => {
-  // his look: the male base in a near-black outfit with gold light, a gold keyboard, hands on hips to win
+  // her look until the Sybil model is made (Gid, 5 Dec 2026): the female base in a black CTRL uniform with green
+  // light, long hair, a black keyboard, hands on hips to win
   const PRESET = {
-    v: 1, base: 'male',
-    colors: { skin: '#c49477', hair: '#1b1612', jacket: '#121317', shirt: '#17171a', pants: '#0e0f11', boots: '#1a1b1e', gloves: '#121315',
-      straps: '#3b3322', beanie: '#1c1c20', scarf: '#141417', glow: '#f2c230' },
+    v: 1, base: 'female',
+    colors: { skin: '#d9b39a', hair: '#141012', jacket: '#0e1110', shirt: '#121614', pants: '#0b0d0c', boots: '#141716', gloves: '#0f1211',
+      straps: '#1f3a2a', beanie: '#1c1c20', scarf: '#141417', glow: '#39ff88' },
     acc: { beanie: false, visor: false, scarf: false, mask: false, wrist: true, pouches: false, harness: true },
-    kb: { style: 'slab', color: '#f2c230' },
-    tint: { color: '#34353c', k: 0.6 },
-    body: { height: 0.4, build: 0.3 }, face: {}, skinTone: '', hair: { style: 'crop', streak: '#943061' },
+    kb: { style: 'slab', color: '#39ff88' },
+    tint: { color: '#1e2a24', k: 0.6 },
+    body: { height: 0.3, build: 0 }, face: {}, skinTone: '', hair: { style: 'wave', streak: '#39ff88' },
     celebrate: 'proud',
   };
-  const NAME = 'The Keymaster', TITLE = 'Typemaster';
+  const NAME = 'Sybil', TITLE = 'CTRL Admin';
   const KEY = p => 'wpm-tm-' + p;
   const CPS = 38;                       // letters a second as his line types out
   const store = {

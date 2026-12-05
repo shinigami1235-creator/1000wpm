@@ -491,16 +491,16 @@
       if (R.frozen == null) welcome(R.mode === 'full');
     }, R.calm ? 400 : fast ? 260 : 650);
   }
-  // a player with no division picks one first (js/app/first-class.js), then the Keymaster meets them
+  // a player with no division picks one first (js/app/first-class.js), then Sybil meets them
   function welcome(full) {
     const tm = () => { if (full) typemaster(); };
     if (window.FirstClass && FirstClass.needed()) FirstClass.open().then(tm); else tm();
   }
-  // the Keymaster meets the new operator on the map, once per device (js/app/typemaster.js)
+  // Sybil meets the new operator on the map, once per device (js/app/typemaster.js)
   function typemaster() {
     if (store.get('wpm-tm-home') || !window.Lazy) return;
     setTimeout(() => Lazy.need('typemaster').then(() => Typemaster.show('home', [
-      { text: "Welcome to Keyspace, operator. I'm the Keymaster, and I'll be your guide while you're in here.", anim: 'proud' },
+      { text: "Welcome to CTRL, operator. I'm Sybil, and I run things here.", anim: 'proud' },
       { text: "Typos are breaking this world apart, and every word you type right repairs a piece of its code, so keep typing.", anim: 'idle', once: 'cast' },
     ])).catch(() => {}), 900);
   }

@@ -22,7 +22,7 @@
 
   // Art's pace while no recorded run exists: the same shape js/core.js uses for his ghost in the
   // race (TT.paceTimes at 204 wpm). A recorded key log can replace it: NetBot.ART_TAPE = [ms between keys].
-  const ART = { name: 'The Keymaster', wpm: 204, acc: 0.985, react: [160, 300], spell: 0.95, pause: 0.02, fix: 0.95 };
+  const ART = { name: 'The Typemaster', wpm: 204, acc: 0.985, react: [160, 300], spell: 0.95, pause: 0.02, fix: 0.95 };
 
   function create(o = {}) {
     const r = root.NetCore.rng(o.seed || 'bot');
