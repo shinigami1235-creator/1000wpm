@@ -782,7 +782,7 @@
       offs.push(fight.on('*', (n, d) => {
         arena.event(n, d);
         sound.event(n, d);
-        if (n === 'phase' && B.id === 'sovereign') phaseTx(d);
+        if (n === 'phase') phaseTx(d);
         if (n === 'support') { /* counted in the result */ }
         if (n === 'cast' && window.WPM) WPM.track('spell_cast', { spell: d.spell, mode: 'superboss' });
         if (n === 'win' || n === 'lose') end(d);

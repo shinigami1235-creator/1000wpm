@@ -512,10 +512,10 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (d.attack === 'slam') { if (slam && slam.variant === 'lunge') lungeAll(hitArt, n === 'cancel', t); else breakWave(hitArt, n === 'cancel', t); }
     }
     if (n === 'sever') sever(d.head, t);
-    if (n === 'emerge') emergeFx(d.head, t);
+    if (n === 'emerge') txEmerge[d.head] = t + 1.0;   // it comes out 1 s into the phase cutscene (txFrame)
     if (n === 'regrow') { const s = st[d.head]; if (s) { s.up = true; s.grow = 0; s.down = 0; s.act = null; heads[d.head].g.visible = true; regrowFx(d.head); } }
     if (n === 'neck') neckOpen = !!d.on;
-    if (n === 'phase') { roarT = t; ctx.sfx('roar'); for (const id in st) if (st[id].up && !st[id].act) st[id].act = null; }
+    if (n === 'phase') { if (TX_LEN[d.n] && !dead) txStart(d.n, t); else { roarT = t; ctx.sfx('roar'); } }
     if (n === 'hit') {
       const id = d.at && d.at.startsWith('head:') ? d.at.slice(5) : null;
       const imp = Math.min(2.4, 0.35 + (d.amount || 0) * 0.012) * (d.crit ? 1.5 : 1);
@@ -599,8 +599,9 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const S = streams[i];
       if (S.el === 'sky') {
         if (t - S.t0 > S.len) { streams.splice(i, 1); continue; }
-        if (t >= S.cutAt) { S.cutAt = t + 0.04; zapPath(S.a, S.b, 14, 4, S.pts); }
-        for (let k = 0; k < S.pts.length - 1; k++) zapBar(S.pts[k], S.pts[k + 1], 0.35);
+        if (t >= S.cutAt) { S.cutAt = t + 0.04; zapPath(S.a, S.b, 14, Math.min(4, S.a.distanceTo(S.b) * 0.12), S.pts); }
+        if (t < S.t0) continue;
+        for (let k = 0; k < S.pts.length - 1; k++) zapBar(S.pts[k], S.pts[k + 1], S.w || 0.35);
         continue;
       }
       const s = st[S.id];
@@ -690,6 +691,15 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // the bot's from the other, with a slow push in on the knot
   const cA = new V(), cB = new V(), cR = new V();
   const shots = {
+    // the cutscenes: on the socket the new head comes out of, then wide as it roars
+    hyTx2: { pri: 5, free: true, parts: [{ len: 3.4, fov: 50, omega: 3.5, pose: (c, out) => {
+      const W = txCam.copy(DEF.fork.base).add(body.position).sub(BODY);
+      out.pos.copy(W).add(cA.set(-12, 3, 20)); out.look.copy(W).add(cA.set(0, 4, 0));
+      if (st.fork.up) out.look.lerp(st.fork.pos, smooth(clamp((c.u - 0.3) / 0.4, 0, 1)) * 0.7);
+    } }] },
+    hyTx3: { pri: 5, free: true, parts: [{ len: 3.8, fov: 56, omega: 3, pose: (c, out) => {
+      out.pos.set(BODY.x + 8, 3.2, BODY.z + 36 - 4 * clamp(c.u, 0, 1)); out.look.set(BODY.x, 8, BODY.z);
+    } }] },
     hyClash: { pri: 4, duringThreat: true, parts: [{ len: 6, fov: 44, omega: 3, pose: (c, out) => {
       ctx.artAim(cA); cB.copy(st.root.up ? st.root.pos : BODY);
       const mid = out.look.copy(cA).lerp(cB, 0.5); mid.y = Math.max(4, mid.y);
@@ -804,6 +814,56 @@ SuperModels.hydra = function (THREE, K, ctx) {
     K.fx.burst(v1, 60, HC[id], { speed: 12, g: 6, life: 0.8, size: 0.35 });
     K.fx.shock(v2.copy(v1).setY(0.1), C('#cfefff'), 1, 10, 0.8); K.fx.light(v1, HC[id], 60, 4);
     ctx.juice.shake(0.6); ctx.sfx('roar'); ctx.sfx('splash');
+  }
+  // ---------- the phase cutscenes (5 Dec 2026, Gid: "the different phases of the bosses and transitions") ----------
+  // The fight waits TX_LEN seconds (superboss.js phaseTx) while one plays:
+  //   to phase 2  Root roars, the hull shudders and sparks spit from the empty socket, then Fork tears out of it with
+  //               lightning arcing off it and roars a bolt up into the sky
+  //   to phase 3  the hull heaves up out of the water, Patch bursts out of its socket in a column of water, and all three
+  //               heads roar together as the storm breaks
+  // The new head comes out 1 s in (txEmerge holds it back till then). window.__hydraTx = n plays one for review clips
+  const TX_LEN = { 2: 3.4, 3: 3.8 };
+  let txV = null, txLift = 0;
+  const txEmerge = {};
+  const txCam = new V();
+  function txStart(n, t) {
+    txV = { n, t0: t, len: TX_LEN[n], id: n === 2 ? 'fork' : 'patch', beats: {} };
+    txEmerge[txV.id] = t + 1.0;
+    for (const id in st) if (st[id].up) { const h = st[id]; if (h.mark) { h.mark.off(); h.mark = null; } if (h.orb) { h.orb.pop(); h.orb = null; } h.act = null; }
+    streams.length = 0; combo = null; storm = null; weaves.length = 0; clashStop();
+    if (ctx.want) ctx.want(n === 2 ? 'hyTx2' : 'hyTx3');
+  }
+  function txFrame(t, dt) {
+    const x = txV, s = t - x.t0, B = x.beats, once = k => (B[k] ? false : (B[k] = true));
+    x.e = s;
+    const W = v1.copy(DEF[x.id].base).add(body.position).sub(BODY);
+    if (x.n === 2) {
+      if (s < 1.0) {
+        bodyShake = Math.max(bodyShake, 0.6 * s);
+        if (s > 0.3 && Math.random() < dt * 30) K.fx.burst(W, 4, Math.random() < 0.5 ? '#ffffff' : HC.fork, { speed: 9, g: 8, life: 0.4, size: 0.2 });
+        if (s > 0.5 && Math.random() < dt * 12) streams.push({ id: '_sky', el: 'sky', t0: t, len: 0.12, a: W.clone(), b: W.clone().add(v2.set(rnd(-4, 4), rnd(1, 5), rnd(-2, 3))), pts: [], br: [], cutAt: 0, w: 0.12 });
+      }
+      if (s > 1.0 && once('out')) { emergeFx('fork', t); bigFlash = 0.6; }
+      if (s > 1.0 && s < 2.4 && Math.random() < dt * 16) {
+        const f = st.fork.up ? mouthWorld('fork', v2) : W;
+        streams.push({ id: '_sky', el: 'sky', t0: t, len: 0.14, a: f.clone(), b: f.clone().add(v3.set(rnd(-6, 6), rnd(-3, 6), rnd(-2, 5))), pts: [], br: [], cutAt: 0, w: 0.14 });
+      }
+      if (s > 2.1 && once('roar')) {
+        roarT = t; ctx.sfx('roar'); ctx.sfx('thunder'); ctx.juice.shake(0.9); skyF = 1;
+        if (st.fork.up) { const f = mouthWorld('fork', v2); streams.push({ id: '_sky', el: 'sky', t0: t, len: 0.6, a: f.clone(), b: f.clone().add(v3.set(rnd(-3, 3), 34, -14)), pts: [], br: [], cutAt: 0, w: 0.4 }); }
+      }
+    } else {
+      txLift = 3.2 * smooth(s / 1.1) * (1 - smooth((s - (x.len - 0.7)) / 0.7));
+      bodyShake = Math.max(bodyShake, s < 1.2 ? 0.5 : 0);
+      if (s < 1.6 && Math.random() < dt * 60) K.fx.spark(v2.copy(body.position).add(v3.set(rnd(-9, 9), rnd(1, 4), rnd(-6, 8))), v3.set(rnd(-1, 1), rnd(-2, 0), rnd(-1, 1)), C('#cfefff'), { size: rnd(0.2, 0.4), life: 0.8, g: 18, floor: 0.05 });
+      if (s > 1.0 && once('out')) { emergeFx('patch', t); bigFlash = 0.5; }
+      if (s > 1.0 && s < 2.1) for (let k = Math.round(dt * 260); k > 0; k--) K.fx.spark(W, v2.set(rnd(-2.5, 2.5), rnd(18, 30), rnd(-2.5, 2.5)), Math.random() < 0.5 ? C('#e8fbff') : C('#5fd8ff'), { size: rnd(0.3, 0.6), life: 1.2, g: 22, floor: 0.05 });
+      if (s > 2.2 && once('roar')) {
+        roarT = t; ctx.sfx('roar'); ctx.sfx('thunder'); ctx.juice.shake(1.1); skyF = 1; bigFlash = 0.6;
+        for (let k = 0; k < 3; k++) { const a = v2.set(rnd(-30, 30), 40, rnd(-55, -30)); streams.push({ id: '_sky', el: 'sky', t0: t + k * 0.18, len: 0.3, a: a.clone(), b: a.clone().setY(0), pts: [], br: [], cutAt: 0 }); }
+      }
+    }
+    if (s > x.len) txV = null;
   }
   function regrowFx(id) {
     const s = st[id];
@@ -1091,8 +1151,10 @@ SuperModels.hydra = function (THREE, K, ctx) {
     hullCracks.visible = plateT > 0 && !dead;
     if (hullCracks.visible) crackMatH.color.set('#ff7a3d').multiplyScalar((1.2 + Math.max(0, Math.sin(t * 2.3)) * 1.2) * clamp((t - plateT) / 1.2, 0, 1));
     bodyShake = Math.max(0, bodyShake - dt * 2.5);
+    if (window.__hydraTx) { const n = window.__hydraTx; window.__hydraTx = 0; txStart(n, t); }
+    if (txV) txFrame(t, dt); else txLift = 0;
     const sink = dead ? easeIn(clamp((deadT - 2.6) / 3, 0, 1)) * 9 : finishing ? 0.8 : 0;
-    body.position.set(BODY.x + Math.sin(t * 40) * bodyShake * 0.25, BODY.y + breathe + bodyLift - sink - (finishing ? Math.sin(t * 2) * 0.2 : 0), BODY.z - rec * 0.6 - kb * 1.6);
+    body.position.set(BODY.x + Math.sin(t * 40) * bodyShake * 0.25, BODY.y + breathe + bodyLift + txLift - sink - (finishing ? Math.sin(t * 2) * 0.2 : 0), BODY.z - rec * 0.6 - kb * 1.6);
     body.rotation.set(-bodyLift * 0.06 + (finishing ? 0.12 + 0.05 * Math.max(0, 1 - (t - stagT) / 0.6) : 0) + (dead ? clamp(deadT - 1.5, 0, 3) * 0.08 : 0), Math.sin(t * 0.3) * 0.03, dead ? Math.sin(deadT * 7) * 0.03 * clamp(3 - deadT, 0, 1) : 0);
     body.updateMatrixWorld();
 
@@ -1198,7 +1260,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const D = DEF[id], s = st[id], H = heads[id];
       // (5 Dec 2026, Gid: one head in phase 1, two in phase 2, three in phase 3) a head that hasn't come yet is nowhere:
       // no head, no neck, nothing for the other necks to keep clear of. When its phase comes it grows out of its socket
-      if (!window.__hydraAllHeads && phaseN < ARRIVE[id] && !dead) {
+      if (!window.__hydraAllHeads && (phaseN < ARRIVE[id] || (txEmerge[id] && t < txEmerge[id])) && !dead) {
         s.up = false; s.absent = true; s.grow = 0; s.act = null; s.feint = -1; H.g.visible = false;
         const n = necks[id]; n.v.count = n.sp.count = n.ring.count = n.j.count = n.pi.count = 0;
         for (const L of lastNeck[id]) L.on = false;
@@ -1697,7 +1759,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // (Root's neck: each vertebra where it is drawn, on the stump or on the part that slid off)
   const neckDbg = id => Array.from({ length: SEGS }, (_, i) => { if (id === 'root') dm.copy(dbgM[i]); else necks[id].v.getMatrixAt(i, dm); dm.decompose(dp, dq, ds); return [dp.x, dp.y, dp.z, dq.x, dq.y, dq.z, dq.w].map(x => +x.toFixed(4)); });
   const neckShells = () => Object.fromEntries(Object.entries(lastNeck).map(([k, L]) => [k, { up: !!(st[k] && st[k].up), head: st[k] ? st[k].pos.toArray() : null, v: necks[k].v.count ? cutPose.map((_, i) => null) : [] }]));
-  return { group, props, update, event, anchor, worldOf, attacker, glance: glanceAt, subj, reset, dispose, finisher, shots, neckDbg, neckShells, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
+  return { group, props, update, event, anchor, worldOf, attacker, glance: glanceAt, subj, reset, dispose, finisher, shots, txLen: n => TX_LEN[n] || 0, neckDbg, neckShells, deathSecs: 3.2, ring: 17, height: 16, width: 38, focus: new V(0, 7.6, -3), face: 'root', info: () => ({ tx: txV ? { n: txV.n, e: +(txV.e || 0).toFixed(2) } : null, acts: Object.fromEntries(Object.entries(st).map(([k, s]) => [k, s.act])), slam: !!slam,
     // for tests: where each head is, where its mouth is and which way its snout points
     heads: Object.fromEntries(Object.keys(st).map(k => { const g = heads[k].g, m = mouthWorld(k, new V()), f = new V(0, 0, 1).applyQuaternion(g.quaternion); return [k, { up: st[k].up, act: st[k].act, pos: g.position.toArray().map(x => +x.toFixed(2)), mouth: m.toArray().map(x => +x.toFixed(2)), fwd: f.toArray().map(x => +x.toFixed(3)), orb: st[k].orb ? st[k].orb.pos.toArray().map(x => +x.toFixed(2)) : null }]; })) }) };
 };

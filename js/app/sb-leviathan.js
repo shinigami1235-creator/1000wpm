@@ -588,6 +588,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const waves = [];   // hit ripples running down the body: { i, t0, k }
   let serpS = 0, frontI = 8, weakI = -1, decoyI = -1, phaseN = 1, spineK = 1, crackK = 0, lureCol = new THREE.Color('#39ff88');
   let atk = null, fin = null, lastHY = 5, weakT = -9, weakRoll = 0;
+  // the phase cutscenes (5 Dec 2026, Gid: "the different phases of the bosses and transitions"). The fight waits for
+  // TX_LEN seconds (superboss.js phaseTx) while one plays:
+  //   to phase 2  it dives and the sea goes still, then breaches straight up in front of the bot, gold light running down
+  //               the body from the head, roars at the top and dives back
+  //   to phase 3  it rears high, a bolt strikes its head, pink cracks run down the body and it roars at the bot
+  // txRun is the segment the light front has reached (-1 when none); window.__levTx = n plays one for review clips
+  const TX_LEN = { 2: 3.9, 3: 3.7 };
+  let tx = null, txRun = -1, txFast = false;
+  const txO = {}, txCamV = new V();
   let spitT = -9, roarT = -9, dead = false, deadT = 0, finishing = false, bigFlash = 0, headFlash = 0, blinkT = 3, blink = 0, idleT = 6, idle = null, stare = null, stareT = 14;
   let kbH = 0, kbHV = 0, tilt = 0, tiltV = 0, lastS = null, splashedHead = false;
   const headPos = new V(), headLook = new V(), hFwd = new V(0, 0, 1), aimV = new V(), mouthV = new V();
@@ -788,7 +797,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // re-pushing the newest points, which jerked the neck back and forth
     // the leap never pulls it in: the head turns round and runs off under the sea, and the body has to follow that new
     // path instead of backing up along the old one (it hung in the air and paused while the trail ran backward)
-    while (!(atk && atk.kind === 'leap') && TRL.length > 1 && p.distanceTo(TRL[TRL.length - 1]) > 0.3 && p.distanceTo(TRL[TRL.length - 2]) < TRL[TRL.length - 1].distanceTo(TRL[TRL.length - 2])) TRL.pop();
+    while (!(atk && atk.kind === 'leap') && !txFast && TRL.length > 1 && p.distanceTo(TRL[TRL.length - 1]) > 0.3 && p.distanceTo(TRL[TRL.length - 2]) < TRL[TRL.length - 1].distanceTo(TRL[TRL.length - 2])) TRL.pop();
     const last = TRL[TRL.length - 1];
     if (p.distanceTo(last) > 0.3) TRL.push(TRL.length > 400 ? TRL.shift().copy(p) : p.clone());
     // keep about one and a half bodies of it
@@ -839,6 +848,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       else if (i >= 6 && !(a && a.kind === 'burrow')) clearHead(D[i], radiusOf(i) + 0.8, D[i - 1], Infinity);
       // the leap's lurk: the whole body slips under the surface while the head circles
       if (ok && a && a.kind === 'leap' && !a.done) { const k = smooth((tNow - a.t0) / (a.len * 0.4)); D[i].y = Math.min(D[i].y, D[i].y + (-6 - D[i].y) * k); }
+      // the phase 2 cutscene's dive: the whole body sinks under with the head before the breach
+      if (ok && tx && tx.n === 2) { const s2 = tNow - tx.t0, k = smooth(s2 / 0.9) * (1 - smooth((s2 - 1.45) / 0.2)); D[i].y = Math.min(D[i].y, D[i].y + (-8 - D[i].y) * k); }
     }
   }
   function smoothBody(dt, a) {
@@ -856,7 +867,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       const L = lenS[i];
       const tight = sweep && i > SEG - 13 ? 1 : 0;
       if (tight) D[i].copy(q[i]);
-      const rate = tight || (a && a.kind === 'leap' && a.done) ? 60 : 22;   // the same ease all down the body, so a fast swim can't pull the spacing apart (5 Dec 2026); in the leap's flight the body keeps right on the head's arc
+      const rate = tight || txFast || (a && a.kind === 'leap' && a.done) ? 60 : 22;   // the same ease all down the body, so a fast swim can't pull the spacing apart (5 Dec 2026); in the leap's flight the body keeps right on the head's arc
       v1.copy(S2[i]).lerp(D[i], 1 - Math.exp(-dt * rate));
       // the spine (spineSolve) takes it from here: each vertebra only eases toward its place, and the solver keeps the
       // lengths, the joint limits, the skull and the shells
@@ -1112,6 +1123,16 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       out.pos.copy(stagCam).lerp(headPos, k);
       out.look.copy(headPos).lerp(art, 0.35).setY(2.6);
     } }] },
+    // the cutscenes: from behind and beside the bot, low, looking up at where it comes out of the sea
+    levTx2: { pri: 5, free: true, parts: [{ len: 3.9, fov: 62, omega: 3.5, pose: (c, out) => {
+      const E = tx ? tx.E : art;
+      out.pos.set(art.x + 14, 3, art.z + 15);
+      out.look.copy(E).setY(clamp(headPos.y * 0.85, 1, 20)); out.look.x += (headPos.x - E.x) * 0.5;
+    } }] },
+    levTx3: { pri: 5, free: true, parts: [{ len: 3.7, fov: 54, omega: 3, pose: (c, out) => {
+      out.pos.set(art.x + 13, 3, art.z + 15).lerp(txCamV.copy(headPos).setY(5), 0.12 * clamp(c.u, 0, 1));
+      out.look.copy(headPos).setY(headPos.y - 2);
+    } }] },
     levCoil: { pri: 3, duringThreat: true, parts: [{ len: 4, fov: 37, omega: 4.5, pose: (c, out) => {
       const k = smooth(c.u / 0.12) * (1 - smooth((c.u - 0.84) / 0.16));
       out.pos.copy(coilCam.pos).lerp(coilCam.hi.set(art.x + 2, 19, art.z + 33), k);
@@ -1206,9 +1227,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (n === 'decoy' && decoyR.i >= 0) { segFlash[decoyR.i] = 1; K.fx.burst(decoyR.core.getWorldPosition(v1), 50, '#ff4d5e', { speed: 11, g: 4, life: 0.6, size: 0.35 }); }
     if (n === 'phase') {
       for (const [, r] of pk) r.m.visible = false; pk.clear();
-      roarT = t; lightning(true); sfx('levRoar'); want('levRoar');
-      ripple(v1.copy(headPos).setY(0), 9, 1.3, 1.6); ripple(v1, 5, 1, 1.2);
       if (atk) { const o2 = orb; orb = null; clearAtk(); orb = o2; }
+      if (TX_LEN[d.n] && !dead) txStart(d.n, t);
+      else { roarT = t; lightning(true); sfx('levRoar'); want('levRoar'); ripple(v1.copy(headPos).setY(0), 9, 1.3, 1.6); }
     }
     if (n === 'countdown') want('levRise');
     if (n === 'hit') {
@@ -1224,6 +1245,64 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (n === 'stagger') { stagCam.copy(ctx.camPos); clearAtk(); for (const [, r] of pk) r.m.visible = false; pk.clear(); weakT = t; }
     if (n === 'finisherBeat') finBeat(d, t);
     if (n === 'botHit') finHit(d.k);
+  }
+  function txStart(n, t) {
+    stare = null; idle = null; surgeUntil = 0;
+    const side = headPos.x >= art.x ? 1 : -1;
+    tx = { n, t0: t, len: TX_LEN[n], from: headPos.clone(), side, E: new V(clamp(art.x, -6, 6), 0, art.z - 24), R: new V(clamp(headPos.x, -12, 12), 17, Math.min(headPos.z, art.z - 18)), beats: {} };
+    want(n === 2 ? 'levTx2' : 'levTx3');
+    sfx('levSurface');
+  }
+  // what the cutscene asks of the head this frame: it fills o (target, look, jaw, throat, eyes, lures, follow, neck)
+  function txFrame(t, dt, o) {
+    const x = tx, s = t - x.t0, B = x.beats;
+    const once = k => (B[k] ? false : (B[k] = true));
+    txRun = -1;
+    if (x.n === 2) {
+      const D0 = v4.copy(x.E).add(v5.set(x.side * 14, -12, -10));
+      if (s < 1.1) { o.target.copy(x.from).lerp(D0, smooth(s / 1.1)); o.look.copy(D0).add(v5.set(0, -6, 0)); o.neckDown = 1; o.follow = 6; }
+      else if (s < 1.5) {
+        // under: the sea goes flat and a ring of light swells where it will come up
+        o.target.copy(D0).lerp(v5.copy(x.E).setY(-13), smooth((s - 1.1) / 0.4)); o.look.copy(x.E).setY(20); o.neckDown = 1;
+        if (Math.random() < dt * 14) ripple(v5.copy(x.E).add(v3.set(rnd(-2, 2), 0, rnd(-2, 2))), rnd(2, 5), 1, 0.8);
+        ctx.lightPool(4, v5.copy(x.E).setY(0.5), ctx.pal.c, 1.2 * smooth((s - 1.1) / 0.4));
+      } else if (s < 2.5) {
+        // the breach: straight up out of the sea, the body pouring out behind
+        const u = (s - 1.5) / 1.0, e = 1 - Math.pow(1 - u, 2.2);
+        o.target.copy(x.E).add(v5.set(0, -13 + 36 * e, 5 * u)); o.look.copy(o.target).add(v5.set(0, 10, 6)); o.jaw = 0.4 + 0.6 * u; o.eye = 3; o.lure = 3; o.fast = true; o.follow = 14;
+        if (once('up')) { burstWater(x.E, true, t); sfx('levRush'); ctx.juice.shake(0.7); ripple(x.E, 10, 1.4, 1.8); }
+        txRun = u * (SEG + 4) - 2;
+        ctx.lightPool(4, v5.copy(x.E).setY(2), ctx.pal.c, 1.6 * (1 - u));
+      } else if (s < 3.05) {
+        // the top: it bends over toward the bot and roars down at it
+        const u = (s - 2.5) / 0.55;
+        o.target.copy(x.E).add(v5.set(0, 23 - 3 * u, 5 + 7 * u)); o.look.copy(aimV).setY(aimV.y + 2); o.jaw = 1.2; o.throat = 3.5; o.eye = 3.5; o.lure = 3.5; o.fast = true; o.follow = 10;
+        if (once('roar')) { sfx('levRoar'); lightning(true); ctx.juice.shake(0.8); bigFlash = 0.7; }
+        txRun = SEG + 2;
+      } else {
+        // and down again beside it, into the sea in front of the bot
+        const u = clamp((s - 3.05) / (x.len - 3.05), 0, 1), e = u * u;
+        o.target.copy(x.E).add(v5.set(x.side * 11 * e, 20 - 32 * e, 12 + 6 * e)); o.look.copy(o.target).add(v5.set(x.side * 4, -10, 4)); o.jaw = 0.5; o.fast = true; o.follow = 12;
+        if (headPos.y < 0.5 && once('in')) { burstWater(v5.copy(headPos).setY(0), true, t); sfx('splash'); ctx.juice.shake(0.5); }
+      }
+    } else {
+      if (s < 1.1) {
+        // it rears high, looking up at the storm
+        o.target.copy(x.from).lerp(x.R, smooth(s / 1.1)); o.look.copy(x.R).add(v5.set(0, 14, -8)); o.follow = 7; o.eye = 1 + 2 * s; o.lure = 1 + s;
+      } else if (s < 2.7) {
+        // the bolt hits its head; the cracks run down the body and it roars at the bot
+        o.target.copy(x.R).add(v5.set(Math.sin(t * 31) * 0.25, Math.sin(t * 2) * 0.4, 0));
+        const r = smooth((s - 1.25) / 0.3) * (1 - smooth((s - 2.4) / 0.3));
+        o.look.copy(x.R).add(v5.set(0, 14, -8)).lerp(v3.copy(aimV).setY(aimV.y + 2), smooth((s - 1.2) / 0.3)); o.jaw = 1.2 * r; o.throat = 1 + 3 * r; o.eye = 3.5; o.lure = 3.5;
+        if (once('bolt')) { boltTo(v5.copy(headPos), true); bigFlash = 1; headFlash = 1; skyFlash = 1; ctx.juice.shake(1); kbHV += 5; }
+        if (s > 1.3 && once('roar')) { sfx('levRoar'); ctx.juice.shake(0.7); ripple(v5.copy(headPos).setY(0), 10, 1.3, 1.6); }
+        txRun = (s - 1.15) / 1.2 * (SEG + 4) - 2;
+        if (Math.random() < dt * 25) { mouthW(v5); K.fx.spark(v5, v3.set(rnd(-3, 3), rnd(2, 6), rnd(-3, 3)), C('#ff4da6', 1.6), { size: 0.35, life: 0.5, g: 6 }); }
+      } else {
+        const u = smooth((s - 2.7) / (x.len - 2.7));
+        o.target.copy(x.R).lerp(o.idle, u); o.look.copy(aimV); o.jaw = 0.3; o.follow = 6;
+      }
+    }
   }
   function clearAtk() { if (atk) { if ((atk.kind === 'vortex' || atk.kind === 'twister') && ctx.bot) ctx.bot.goTo(null); if (atk.mark) atk.mark.off(); if (atk.orb) atk.orb.pop(); if (atk.kind === 'burrow' && atk.sH != null) { burS = atk.sH; burV = 15; burW = 1; decIn.end = decIn.end < 0 ? tNow : decIn.end; decOut.end = decOut.end < 0 ? tNow : decOut.end; } } atk = null; if (orb) { orb.pop(); orb = null; } }
 
@@ -1569,7 +1648,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     boltMat.opacity = boltK > 0.6 ? 1 : boltK * (Math.random() < 0.5 ? 1 : 0.3);
     if (S.phase >= 2 && !dead && Math.random() < dt * (S.phase >= 3 ? 0.09 : 0.05)) lightning(Math.random() < 0.35);
     // bursts of speed between attacks, and a close pass now and then
-    const calm = !atk && !dead && !finishing && !fin;
+    const calm = !atk && !tx && !dead && !finishing && !fin;
     surgeT -= dt; closeT -= dt;
     // (1 Dec 2026, Gid: "at times it should move much faster") a surge is now a sprint: about three and a half times the
     // swim for two seconds or so, easing in and out
@@ -1625,6 +1704,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         }
       }
     }
+    // the phase cutscene drives the head instead of the swim or an attack
+    if (window.__levTx) { const n = window.__levTx; window.__levTx = 0; if (atk) clearAtk(); txStart(n, t); }
+    if (tx && (t - tx.t0 > tx.len || dead)) { tx = null; txRun = -1; }
+    if (tx) {
+      const o = txO; o.target = target; o.look = look; o.idle = idleP; o.jaw = jawK; o.throat = throat; o.eye = eyeK; o.lure = lureK; o.follow = follow; o.neckDown = 0; o.fast = false;
+      txFrame(t, dt, o);
+      jawK = o.jaw; throat = o.throat; eyeK = o.eye; lureK = o.lure; follow = o.follow; neckDown = o.neckDown; txFast = o.fast;
+    } else txFast = false;
     // forward: partly along the swim, partly toward Art
     const a = atk;
     if (a) {
@@ -2092,6 +2179,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         if (phaseN >= 3) tmpC.set('#ff4da6').multiplyScalar(0.9 + run * 2.6 + (Math.random() < 0.06 ? 1.5 : 0));
         else if (phaseN === 2) tmpC.copy(ctx.pal.c).multiplyScalar(0.35 + run * 2.2);
         else tmpC.copy(ctx.pal.a).multiplyScalar(0.22 + run * 0.35);
+        // a phase cutscene's light front running down the body
+        if (txRun > -1) { const f = Math.max(0, 1 - Math.abs(i - txRun) / 2.5); if (i < txRun || f > 0) tmpC.set(tx && tx.n === 3 ? '#ff4da6' : '#f2c230').multiplyScalar(i < txRun ? 1.2 + f * 4 : f * 5); }
         jointBand.setColorAt(i, tmpC);
         basis(f, segZ[i], segQ[i]);   // basis() reuses xA/yA/zA: put this segment's axes back for the spine, fins and glow below
       }
@@ -2351,5 +2440,6 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // test hook: the body's segment centres and radii, for the smoothness checks (tools/superboss/lev_smooth.py)
     track: () => TR.p.map(v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]),
     body: () => ({ q: q.map(v => [v.x, v.y, v.z]), r: Array.from(segR), head: headPos.toArray(), atk: atk && atk.kind, stare: stare ? +(tNow - stare.t0).toFixed(2) : null, stareT: +stareT.toFixed(2), pl: Array.from(PL), rest: Array.from(REST), ax: spAx.map(v => [v.x, v.y, v.z]), z: segZ.map(v => [v.x, v.y, v.z]), pen: spineLog.pen, bendj: Array.from(BENDJ), pre: spPre.map(v => [v.x, v.y, v.z]), D: D.map(v => [v.x, v.y, v.z]) }),
-    info: () => ({ bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
+    txLen: n => TX_LEN[n] || 0,
+    info: () => ({ tx: tx ? { n: tx.n, e: +(tNow - tx.t0).toFixed(2) } : null, bur: atk && atk.kind === 'burrow' ? { e: +(tNow - atk.t0).toFixed(3), done: !!atk.done, s: atk.done ? +(tNow - atk.t1).toFixed(3) : 0, dive: atk.dive } : null, weakI, decoyI, frontI, atk: atk && atk.kind, tail: q[SEG - 1].toArray().map(x => +x.toFixed(1)), tt: atk && atk.tailNow ? atk.tailNow.toArray().map(x => +x.toFixed(1)) : null, done: !!(atk && atk.done), packets: pk.size, head: headPos.toArray().map(x => +x.toFixed(2)), mouth: mouthV.toArray().map(x => +x.toFixed(2)), aim: aimV.toArray().map(x => +x.toFixed(2)), ripples: aAge.filter(x => x < 1).length, spout: !!spout }) };
 };
