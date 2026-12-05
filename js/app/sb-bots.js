@@ -67,7 +67,7 @@ window.SuperBots = (() => {
   const CAP = 4;
   // how each kind of attack is dodged when the block word is in: a weave
   const WEAVE_V = { lunge: 'lunge3', volley: 'thread', wave: 'leap', beam: 'roll', skim: 'leap', alt: 'none' };
-  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', burrow: 'roll', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', storm: 'thread', combo: 'none', bomb: 'thread', spit: 'thread', packet: 'thread' };
+  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', burrow: 'roll', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', combo: 'none', surge: 'leap', jet: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
 
   function create(THREE, scene, K, o) {
     const V = THREE.Vector3, C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);

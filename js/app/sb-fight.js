@@ -1385,8 +1385,31 @@ window.SuperFight = (() => {
     // Packet Leviathan: a weak point word shows on the segment facing you for a split second.
     // It lunges (block word), spits packets (send them back) and from phase 2 shows a red decoy.
     leviathan(F) {
+      const { T } = F;
       let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0, pend = null, burId = null, holdCut = 0;
-      const DMG = { lunge: 10, breach: 11, leap: 12, twister: 12, sweep: 11, coil: 11, burrow: 11, storm: 12, vortex: 13 };
+      const DMG = { lunge: 10, breach: 11, leap: 12, twister: 12, sweep: 11, coil: 11, burrow: 11, storm: 12, vortex: 13, jet: 10, surge: 11 };
+      // (5 Dec 2026, Gid: "the leviathan needs a face off and more attacks") the water jet (phase 1 on): it rears and
+      // sweeps a jet across the bots; the surge (phase 2 on): it races in just under the surface behind a wall of water
+      // and bursts up at the bot, which jumps it; the face-off (phase 3): it rears and breathes on the bot, which fires
+      // back, every right key pushing Art's side (as the Hydra's and Sovereign Protocol's Clash). Won, the beam goes back
+      // down its throat for 3.5% of its HP; lost, 18 damage
+      const CLASH_IN = 1800, CLASH_MS = 5500, CLASH_GAP = 34000;
+      const letterRate = () => T.cps * ((typeof window !== 'undefined' && window.__clashK) || 0.7);
+      let clash = null, nextClash = Infinity;
+      const holdAll = until => { nextLunge = Math.max(nextLunge, until); nextSpit = Math.max(nextSpit, until); nextWeak = Math.max(nextWeak, until - 2000); };
+      function startClash(at) {
+        clash = { at, live: at + CLASH_IN, due: at + CLASH_IN + CLASH_MS, pos: 0, last: at + CLASH_IN, total: CLASH_MS };
+        F.emit('windup', { kind: 'clash', ms: CLASH_IN, len: CLASH_MS });
+        holdAll(clash.due + 3000);
+      }
+      function endClash(at, won) {
+        const c = clash; clash = null;
+        if (won) F.deal(F.maxHp * 0.035, { src: 'clash', at: 'head', crit: true });
+        else F.hurtArt(Math.round(18 * (T.wpm < 100 ? 0.7 : 1)), 'clash');
+        F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3) });
+        holdAll(at + (won ? 4200 : 2600));
+        nextClash = at + F.gap(CLASH_GAP);
+      }
       // the burrow strike (1 Dec 2026): it dives for BURROW_DIVE ms first, and its block word only comes up with the flash
       // under Art's bot, so a fast typist can't block it before the tell and every dial gets the same window to react
       const BURROW_DIVE = 1500;
@@ -1409,7 +1432,16 @@ window.SuperFight = (() => {
           if (x.kind === 'packet') { F.emit('packet', { returned: false, id: x.id }); F.chip(4, 'packet'); }
         },
         tick(at) {
+          if (clash) {
+            if (at >= clash.live) {
+              const dt = Math.min(0.25, (at - clash.last) / 1000); clash.last = at; clash.pos -= dt / 2;
+              if (typeof window !== 'undefined' && window.__clashPush) clash.pos += dt * window.__clashPush;
+              if (clash.pos <= -1 || clash.pos >= 1 || at >= clash.due) endClash(at, clash.pos >= 0);
+            }
+            return;
+          }
           if (F.stunned()) { nextWeak = Math.max(nextWeak, at + 300); return; }
+          if (F.phase >= 3 && at >= nextClash && !pend && !F.targets.some(x => x.kind === 'block')) { startClash(at); return; }
           if (at >= nextWeak && !F.targets.some(x => x.kind === 'weak')) {
             const w = F.pick(['mix'], F.phase >= 3 ? [4, 6] : [4, 7]);
             const ms = F.win(w.length, [0, 1.25, 1.15, 1.05][F.phase]) + 250;
@@ -1432,7 +1464,7 @@ window.SuperFight = (() => {
             // (1 Dec 2026) from phase 2 the burrow strike takes a share as well
             // (5 Dec 2026, Gid) the leap: it springs out of the sea in a high arc and comes down on the bots
             // (5 Dec 2026, Gid) and the water tornado: the bot has to get clear of it or be thrown
-            let kind = p < 2 ? 'lunge' : r < 0.13 ? 'breach' : r < 0.29 ? 'leap' : r < 0.43 ? 'twister' : r < 0.56 ? 'sweep' : r < 0.69 ? 'coil' : r < 0.84 ? 'burrow' : 'lunge';
+            let kind = p < 2 ? (r < 0.4 ? 'jet' : 'lunge') : r < 0.11 ? 'breach' : r < 0.24 ? 'leap' : r < 0.36 ? 'twister' : r < 0.47 ? 'sweep' : r < 0.58 ? 'coil' : r < 0.7 ? 'burrow' : r < 0.8 ? 'jet' : r < 0.91 ? 'surge' : 'lunge';
             // (5 Dec 2026) phase 3: it calls lightning down on Art about one attack in four
             if (p >= 3) { const r3 = F.rng(); if (r3 < 0.22) kind = 'storm'; else if (r3 < 0.42) kind = 'vortex'; }
             // test hook for review clips: window.__levSeq = ['sweep', 'coil'] picks the next attacks in turn
@@ -1440,7 +1472,7 @@ window.SuperFight = (() => {
             if (seq && seq.length) kind = seq.shift();
             const two = p >= 3 && (kind === 'sweep' || kind === 'coil' || kind === 'storm' || kind === 'vortex');
             const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
-            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'leap' || kind === 'twister' || kind === 'coil' || kind === 'burrow' || kind === 'storm' || kind === 'vortex' ? 1000 : 500);
+            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'leap' || kind === 'twister' || kind === 'coil' || kind === 'burrow' || kind === 'storm' || kind === 'vortex' || kind === 'surge' ? 1000 : kind === 'jet' ? 700 : 500);
             if (kind === 'burrow') {
               pend = { at: at + BURROW_DIVE, w, ms, dmg: DMG.burrow };
               dive = at + BURROW_DIVE + ms;
@@ -1463,14 +1495,20 @@ window.SuperFight = (() => {
             nextSpit = at + F.gap([0, 9000, 8000, 7000][F.phase]);
           }
         },
-        phase() { const at = F.now(); pend = null; dive = 0; burId = null; nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); },
-        resume() { const at = F.now(); pend = null; nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; },
+        phase(n) { const at = F.now(); pend = null; dive = 0; burId = null; nextWeak = Math.max(nextWeak, at + 2500); nextLunge = Math.max(nextLunge, at + 4500); nextSpit = Math.max(nextSpit, at + 3500); if (n >= 3) nextClash = at + F.gap(14000); },
+        resume() { const at = F.now(); pend = null; nextWeak = at + 1500; nextLunge = at + 4000; nextSpit = at + 3000; clash = null; if (F.phase >= 3) nextClash = at + F.gap(14000); },
+        key(good) {
+          const c = clash;
+          if (!c || F.now() < c.live) return;
+          c.pos += good ? 1 / (letterRate() * 2) : -2 / (letterRate() * 2);
+          if (c.pos >= 1) endClash(F.now(), true);
+        },
         spellAt: () => 'seg:front',
         stackAt: () => 'body',
         returnShots() { for (const x of F.targets.filter(x => x.kind === 'packet')) { F.drop(x.id); F.emit('packet', { returned: true, id: x.id, auto: true }); F.deal(30, { src: 'packet', at: 'head' }); } },
         clearAdds() { this.returnShots(); },
         // dive: ms to the burrow strike landing while it is still under, before its word is up (the camera holds off cutaways)
-        snap(at) { return { dive: pend && dive > at ? Math.round(dive - at) : holdCut > at ? Math.round(holdCut - at) : 0 }; },
+        snap(at) { return { dive: pend && dive > at ? Math.round(dive - at) : holdCut > at ? Math.round(holdCut - at) : 0, clash: clash ? { pos: +clash.pos.toFixed(3), live: at >= clash.live, left: Math.max(0, Math.round(clash.due - at)), total: clash.total, stage: 1 } : null }; },
       };
     },
   };

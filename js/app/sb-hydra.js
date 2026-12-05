@@ -469,7 +469,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (d.kind === 'bite') { const b = st[d.owner] || st.fork; if (b.up) startAct(b, 'bite', d.ms, t); }
       // (5 Dec 2026) any head's breath, in its element; the lightning comes as a volley to thread, the others as a beam to roll from
       if (d.kind === 'breath') { const h = st[d.owner] || st.root; if (h.up) { startAct(h, 'breath', d.ms, t); if (ctx.variant) ctx.variant('breath', ELEM[h.id] === 'shock' ? 'volley' : 'beam'); } }
-      if (d.kind === 'storm') { for (const id of d.heads || []) { const h = st[id]; if (h.up && !h.clash) { endAct(h, null, t); startAct(h, 'breath', d.ms, t); if (id !== d.heads[0] && h.mark) { h.mark.off(); h.mark = null; } } } storm = { heads: d.heads || [] }; }
+      if (d.kind === 'storm') { for (const id of d.heads || []) { const h = st[id]; if (h.up && !h.clash) { endAct(h, null, t); startAct(h, 'breath', d.ms, t); if (id !== d.heads[0] && h.mark) { h.mark.off(); h.mark = null; } } } storm = { heads: d.heads || [] }; if (ctx.variant) ctx.variant('storm', 'volley'); }
       if (d.kind === 'combo') {
         combo = { seq: d.seq || ['root'] };
         for (const id of new Set(combo.seq)) { const h = st[id]; if (h.up && (!h.act || h.act === 'fire' || h.act === 'reel')) { endAct(h, null, t); startAct(h, 'bite', d.ms, t); h.lunge = true; } }
