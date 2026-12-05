@@ -12,7 +12,7 @@ html.focus-typing .page-type .type-text { position: relative; z-index: 5; backgr
 html.focus-typing .page-type .type-text :is(.type-prog, .type-run) { opacity: 0; transition: opacity .35s; }
 html.focus-typing .page-type .type-text::before, html.focus-typing .page-type .type-text::after { opacity: 0; }
 html.focus-typing .page-type .type-window { position: fixed; z-index: 5; left: 50%; top: 50%; translate: -50% -50%;
-  font-size: clamp(18px, 3.6vmin, 40px); width: min(94vw, 21em); height: calc(3 * 1.6em);
+  font-size: calc(clamp(18px, 3.6vmin, 40px) * var(--ty-size, 1)); width: min(94vw, 21em); height: calc(3 * 1.6em);
   animation: fh-in .35s ease both; }
 @keyframes fh-in { from { opacity: 0; } }
 

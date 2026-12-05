@@ -57,6 +57,9 @@ Router.register('type', (() => {
           ${window.Focus ? `<div class="row"><span class="label">Focus</span>
             <div class="seg" data-focus role="group" aria-label="Focus mode"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div>
           </div>` : ''}
+          <div class="row ty-size"><label class="label" for="ty-size">Text size</label>
+            <input type="range" id="ty-size" data-size min="70" max="160" step="5"><output data-k="size"></output>
+          </div>
         </div>
       </div>
 
@@ -96,6 +99,13 @@ Router.register('type', (() => {
 
     const q = k => el.querySelector(`[data-k="${k}"]`);
     el.q = q;
+    // text size (Gid, 5 Dec 2026): a slider for the words, in the page and in the focus view, kept per browser
+    const sz = el.querySelector('[data-size]');
+    const setSize = v => { v = Math.max(70, Math.min(160, Math.round(+v || 100))); sz.value = v; q('size').textContent = v + '%';
+      el.style.setProperty('--ty-size', v / 100); TT.store.set('wpm-type-size', v); };
+    setSize(TT.store.get('wpm-type-size', 100));
+    sz.addEventListener('input', () => { setSize(sz.value); if (tt && !ended) { tt.invalidate(); tt.place(tt.caret, tt.pos); scroll(); } hudPlace(); });
+    sz.addEventListener('change', () => { if (keys) keys.focus(); });
     const fs = el.querySelector('[data-focus]');
     if (fs) fs.addEventListener('click', ev => {
       const b = ev.target.closest('button'); if (!b) return;
@@ -362,7 +372,7 @@ Router.register('type', (() => {
   function hudPlace() {
     const win = el && el.querySelector('.type-window');
     if (!hud || !win) return;
-    const r = win.getBoundingClientRect(), gap = Math.max(18, innerHeight * 0.035);
+    const r = win.getBoundingClientRect(), gap = Math.max(36, innerHeight * 0.08);
     hud.style.setProperty('--fh-top', (r.top - gap).toFixed(0) + 'px');
     hud.style.setProperty('--fh-bot', (r.bottom + gap).toFixed(0) + 'px');
   }

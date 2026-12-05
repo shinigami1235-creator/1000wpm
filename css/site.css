@@ -572,7 +572,9 @@ body:has(.page-duel) #rain, body:has(.page-party) #rain { opacity: .035; }
 .type-prog { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(var(--accent-rgb),.08); }
 .type-prog i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb),.6); }
 .type-run { position: absolute; right: 18px; top: 8px; font: 400 12px/1 var(--f-label); letter-spacing: .08em; color: var(--ink-2); }
-.type-window { position: relative; height: calc(4 * 1.6em); overflow: hidden; font-size: clamp(20px, 2vw, 28px); }
+.type-window { position: relative; height: calc(4 * 1.6em); overflow: hidden; font-size: calc(clamp(20px, 2vw, 28px) * var(--ty-size, 1)); }
+.ty-size input { width: 140px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
+.ty-size output { margin-left: 10px; font: 600 13px/1 var(--f-mono); color: var(--ink-2); min-width: 4ch; display: inline-block; }
 .type-window .typetext { font-size: inherit; transition: transform 140ms ease; }
 @media (prefers-reduced-motion: reduce) { .type-window .typetext { transition: none; } }
 .type-help { margin-top: 12px; font: 400 14px/1.4 var(--f-label); color: var(--ink-2); }
@@ -1394,7 +1396,7 @@ body:has(.page-boss) #rain { opacity: 0; }
   .statrow > div:nth-child(odd) { border: 0; padding-left: 4px; }
   .statrow > div:nth-child(4) { border-left: 1px solid var(--line-2); padding-left: 10px; }
   .type-text { padding: 14px 14px 16px; }
-  .type-window { font-size: 19px; }
+  .type-window { font-size: calc(19px * var(--ty-size, 1)); }
   .result { grid-template-columns: 1fr; }
   .result-grid { grid-template-columns: 1fr 1fr; }
   .chart-wrap { grid-template-columns: 1fr; }
