@@ -92,10 +92,23 @@
 .tm-acts { display: grid; gap: 8px; }
 .tm-acts .btn { justify-content: center; }
 
-/* on the home map, in the map's right half the way Art's mock-up has it (Gid, 5 Dec 2026) */
-.tm.big.at { top: 22px; right: 22px; bottom: 22px; width: min(56%, 780px); z-index: 6; grid-template-columns: 44% 1fr; }
-.tm.big.at .tm-view { width: 46%; height: calc(100% + 56px); left: 0; -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 7%); mask-image: linear-gradient(0deg, transparent 0, #000 7%); }
-.tm.big.at .tm-body { overflow: auto; padding: 16px 22px 20px 12px; }
+/* on the home map at the right, the way Art's mock-up has it (Gid, 5 Dec 2026): a narrow panel that leaves most of
+   the map in view, her figure standing over its left edge, the text in a short compact column */
+.tm.big.at { top: 22px; right: 22px; bottom: 22px; width: clamp(500px, 40%, 620px); z-index: 6; grid-template-columns: 47% 1fr; }
+.tm.big.at .tm-view { width: 62%; left: -16%; height: calc(100% + 40px); -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 7%); mask-image: linear-gradient(0deg, transparent 0, #000 7%); }
+.tm.big.at .tm-body { overflow: auto; padding: 14px 16px 18px 4px; gap: 6px; }
+.tm.big.at .tm-tag { font-size: 10px; letter-spacing: .12em; }
+.tm.big.at .tm-mark { width: 30px; height: 30px; }
+.tm.big.at .tm-id { gap: 9px; }
+.tm.big.at .tm-name b { font-size: 18px; }
+.tm.big.at .tm-name span { font-size: 10px; }
+.tm.big.at .tm-title { margin-top: 6px; font-size: 16px; }
+.tm.big.at .tm-line { font-size: 12.5px; line-height: 1.42; }
+.tm.big.at .tm-p { margin-bottom: .5em; }
+.tm.big.at .tm-ask { font-size: 14px; }
+.tm.big.at .tm-acts { grid-template-columns: 1fr; gap: 7px; }
+.tm.big.at .tm-acts .btn { min-height: 36px; padding-block: 6px; font-size: 13px; }
+.tm.big.at .tm-hatch { width: 80px; }
 .tm.big .tm-head { padding-bottom: 6px; }
 /* the frame's lit edges and the hatch in its bottom corner */
 .tm-frame::before { content: ""; position: absolute; left: 0; top: 0; width: 36%; height: 3px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
@@ -123,7 +136,12 @@
 /* the welcome's parts never squeeze into each other: the text scrolls instead, and on short screens the buttons sit side by side */
 .tm.big .tm-body > * { flex-shrink: 0; }
 @media (max-height: 820px) and (min-width: 760px) {
-  .tm.big .tm-line { font-size: 14px; line-height: 1.4; }
-  .tm.big .tm-title { margin-top: 2px; font-size: 19px; }
-  .tm.big .tm-acts { grid-template-columns: 1fr 1fr; }
+  .tm.big:not(.at) .tm-line { font-size: 14px; line-height: 1.4; }
+  .tm.big:not(.at) .tm-title { margin-top: 2px; font-size: 19px; }
+  .tm.big:not(.at) .tm-acts { grid-template-columns: 1fr 1fr; }
+}
+@media (max-height: 820px) and (min-width: 760px) {
+  .tm.big.at .tm-acts { grid-template-columns: 1fr 1fr; }
+  .tm.big.at .tm-acts .btn { padding-inline: 8px; gap: 6px; }
+  .tm.big.at .tm-title { margin-top: 2px; }
 }
