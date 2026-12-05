@@ -2069,7 +2069,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       const gone = (dead && !fin && i > bi) || (fin && finGone[i]) || (PO && PO.gone && PO.gone.includes(i));
       const show = gone ? 0 : 1;
       // the plate is rigid: its own length, never the gap's
-      m4.compose(p, segQ[i], sc.set(r * show, (window.__levOldSpine ? len / 1.22 : PL[i] / 1.5) * show, r * show));
+      // (5 Dec 2026, the body polish) the back flattens toward the tail, so the dorsal blades shrink down the body
+      const flat = finModel ? 1 - 0.32 * clamp((i - 8) / (SEG - 9), 0, 1) : 1;
+      m4.compose(p, segQ[i], sc.set(r * show, (window.__levOldSpine ? len / 1.22 : PL[i] / 1.5) * show, r * show * flat));
       segs.setMatrixAt(i, m4); bellies.setMatrixAt(i, m4); glows.setMatrixAt(i, m4);
       // the joint: from this plate's front end to the back end of the plate in front (or the skull's socket)
       if (window.__levOldSpine) { joints.setMatrixAt(i, m4.makeScale(0, 0, 0)); pistons.setMatrixAt(i, m4); }
@@ -2217,6 +2219,15 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       u2.uFlash.value = m === headMat || m === headDark ? Math.max(bigFlash * 0.5, headFlash * 0.8) : bigFlash * 0.5;
       u2.uHeat.value = heat;
     }
+    // the Meshy body's seams by phase (5 Dec 2026): the phase colour in phase 1, gold in phase 2, hot pink cracks that
+    // flicker in phase 3
+    if (finModel && phaseN >= 2) {
+      const sk = phaseN >= 3 ? 1.5 + Math.sin(t * 7) * 0.35 + (Math.random() < 0.05 ? 0.8 : 0) : 1.05 + Math.sin(t * 3) * 0.2;
+      tmpC.set(phaseN >= 3 ? '#ff4da6' : '#f2c230').multiplyScalar(sk * seamDim);
+      headMat.userData.u.uSeam.value.copy(tmpC); finSkin.userData.u.uSeam.value.copy(tmpC).multiplyScalar(0.8);
+      if (phaseN >= 3) headMat.userData.u.uHeat.value = finSkin.userData.u.uHeat.value = Math.max(heat, 0.22);
+    } else if (finModel) finSkin.userData.u.uSeam.value.copy(headMat.userData.u.uSeam.value);
+    finSkin.userData.u.uFlash.value = bigFlash * 0.5;
     lineMat.color.copy(phaseN >= 3 ? tmpC.set('#ff4da6') : ctx.pal.a).multiplyScalar((1.5 + bigFlash * 2 + headFlash) * seamDim * (1 - heat * 0.5));
     // ----- packets fly an arc from the jaws to Art, one after another -----
     for (const [id, r] of pk) {
