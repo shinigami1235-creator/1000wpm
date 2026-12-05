@@ -72,7 +72,7 @@ window.Avatar = (() => {
         renderer.setPixelRatio(1); renderer.setSize(size, size, false);
         const pr = preset(look);
         await Operator.loadModels(THREE, 'lite', [pr.base], pr.hair && pr.hair.style);   // this body and hairstyle only, so a portrait never shows the stand-in
-        const op = Operator.create(THREE, pr, { lite: size <= 320 });
+        const op = Operator.create(THREE, pr, { lite: true });   // the light body at every size: a full one is 2.2 MB for a picture (Gid, 5 Dec 2026)
         scene.add(op.group);
         op.at('idle', 0.4);
         op.group.updateMatrixWorld(true);

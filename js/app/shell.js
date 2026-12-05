@@ -20,17 +20,10 @@
     const cl = window.Ops && Ops.clearance ? Ops.clearance() : null;
     me.querySelector('small').textContent = `Level ${lv}${cl ? ` · ${cl.cl} ${cl.name}` : ''}`;
   }
-  // the nav picture is the player's operator; on a page that doesn't load 3D it's drawn once,
-  // when the browser is idle and nobody is mid-fight, then kept in localStorage
-  const meTimer = new Map();
-  function drawMeSoon(im) {
-    clearTimeout(meTimer.get(im));
-    if (Avatar.src(Avatar.mine(), 68, 34)) return;
-    meTimer.set(im, setTimeout(function go() {
-      if (UI.playing && UI.playing()) { meTimer.set(im, setTimeout(go, 5000)); return; }
-      (window.requestIdleCallback || (f => setTimeout(f, 0)))(() => Avatar.thumb(Avatar.mine(), 68, 34).then(u => { if (u) im.src = u; }));
-    }, 2500));
-  }
+  // the nav picture is the player's operator. A page that doesn't load 3D shows the flat figure until a 3D page
+  // draws the operator once (Avatar's queue), and from then on the saved picture (Gid, 5 Dec 2026: no 2.3 MB of 3D
+  // on every first visit for a 34 px picture)
+  function drawMeSoon() {}
   function paintCoins(bump) {
     coinsNum.textContent = UI.fmt(WPM.coins());
     if (bump) { coinsEl.classList.remove('bump'); void coinsEl.offsetWidth; coinsEl.classList.add('bump'); }

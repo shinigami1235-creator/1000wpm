@@ -21,7 +21,7 @@ window.MultiLocal = (() => {
     ['Breach', m => /^horde-|^breach-/.test(m)],
     ['World boss', m => m === 'world-boss'],
     ['Duels', m => /^duel/.test(m)],
-    ['Party runs', m => m === 'party'],
+    ['Outbreaks', m => m === 'party'],
     ['Academy', m => /^learn|^lesson|^free/.test(m)],
   ];
   function profile() {
@@ -147,10 +147,10 @@ window.MultiUI = (() => {
     Promise.all([Net.results.record(), Net.results.party()]).then(([r, p]) => {
       if (!host.isConnected) return;
       const t = NetRating.tier(r.rating);
-      host.innerHTML = `<div class="ph">// DUELS AND PARTY</div>
+      host.innerHTML = `<div class="ph">// DUELS AND OUTBREAKS</div>
         <div class="du-rating"><b class="mid">${r.rating}</b><span class="label">MMR</span><span class="mu-tier ${t.id}">${t.name}</span></div>
         <dl class="kv"><dt>Duels won</dt><dd>${r.wins} of ${r.games}</dd><dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Typemaster</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
-          <dt>Party runs</dt><dd>${p.wins} cleared of ${p.runs}</dd></dl>
+          <dt>Outbreaks</dt><dd>${p.wins} cleared of ${p.runs}</dd></dl>
         <div class="row" style="margin-top:12px"><a class="btn out sm" href="#/u/me">How others see you</a><a class="btn out sm" href="#/duel">Duel</a><a class="btn out sm" href="#/outbreaks">Outbreaks</a></div>`;
     }).catch(() => {});
   }

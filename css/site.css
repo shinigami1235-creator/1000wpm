@@ -730,6 +730,8 @@ table.board { width: 100%; border-collapse: separate; border-spacing: 0 6px; fon
 .item h3 { font: 600 16px/1.2 var(--f-head); }
 .item .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .item .row:has(.btn[data-try]) { flex-wrap: wrap; }
+/* under 380 px the price sits on its own line over the buttons so 5-digit prices fit (Gid, 5 Dec 2026) */
+@media (max-width: 379px) { .item .row { flex-wrap: wrap; } .item .row > .price, .item .row > .owned { flex-basis: 100%; } }
 .price { display: inline-flex; align-items: center; gap: 6px; font: 600 16px/1 var(--f-mono); color: var(--gold); font-variant-numeric: tabular-nums; }
 .price svg { width: 16px; height: 16px; }
 .item .owned { font: 400 13px/1 var(--f-label); color: var(--accent); letter-spacing: .08em; }

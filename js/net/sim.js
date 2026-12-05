@@ -27,7 +27,7 @@
       'led-strip', 'hex-panels', 'neon-sign', 'monstera', 'snake-plant', 'pothos', 'cactus', 'pegboard', 'bookshelf', 'shelf-industrial', 'wall-shelf',
       'poster-logo', 'poster-mountain', 'rug-laurel', 'rug-round', 'rug-shag', 'beanbag'],
   };
-  const MODES = ['Typing test', 'Race', 'Breach', 'World boss', 'Duels', 'Party runs'];
+  const MODES = ['Typing test', 'Race', 'Breach', 'World boss', 'Duels', 'Outbreaks'];
 
   function simProfile(id, hint = {}) {
     const r = rng('p:' + id);

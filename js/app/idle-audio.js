@@ -19,11 +19,12 @@ window.IdleAudio = (() => {
     out = ac.createGain(); out.gain.value = 1; out.connect(window.WPMAudio && WPMAudio.out ? WPMAudio.out(ac, 'music') : ac.destination);
     return ac;
   }
-  // the browser may hold audio until the page gets a key or a click
-  function unlock() { const c = ctx(); if (c && c.state === 'suspended') c.resume(); if (el && want && on() && el.paused) el.play().catch(() => {}); }
+  // the file only downloads once it can play: the sound is on and the page has had a key or a click (Gid, 5 Dec 2026)
+  const active = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
+  function unlock() { const c = ctx(); if (c && c.state === 'suspended') c.resume(); if (want && !el && on()) begin(); else if (el && want && on() && el.paused) el.play().catch(() => {}); }
   addEventListener('pointerdown', unlock, { passive: true });
   addEventListener('keydown', unlock, { passive: true });
-  addEventListener('wpm-sound', e => { const v = !!(e.detail && e.detail.on); if (!el) return; if (v && want) { el.play().catch(() => {}); ramp(VOL); } else ramp(0); });
+  addEventListener('wpm-sound', e => { const v = !!(e.detail && e.detail.on); if (!el) { if (v && want && active()) begin(); return; } if (v && want) { el.play().catch(() => {}); ramp(VOL); } else ramp(0); });
 
   function ramp(to, s = FADE) {
     if (!gain || !ac) { if (el) el.volume = Math.max(0, Math.min(1, to)); return; }
@@ -37,6 +38,10 @@ window.IdleAudio = (() => {
     clearTimeout(fadeT);
     if (el) { el.pause(); el = null; }
     want = name;
+    if (on() && active()) begin();
+  }
+  function begin() {
+    const name = want;
     el = new Audio(`audio/${name}.mp3`);
     el.loop = true; el.preload = 'auto';
     const c = ctx();

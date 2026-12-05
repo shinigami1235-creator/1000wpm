@@ -224,9 +224,9 @@
   function paintOp() {
     if (!root) return;
     const L = WPM.levelInfo(), o = openTier(), nx = RT.TIERS[o + 1];
-    // the room you'd unlock next by level (while every room is open for checking, the real lock still shows)
+    // the room you'd unlock next by level; owner accounts have every room, so it's hidden for them (Gid, 5 Dec 2026)
     const nxL = RT.TIERS[RT.tierFor(L.level) + 1];
-    ui('rm-op', `<div class="lv">Level <b>${L.level}</b>${nxL ? `<span class="next">${LOCK}${esc(nxL.name)} at ${nxL.level}</span>` : `<span class="next top">${STAR}Top tier</span>`}</div>
+    ui('rm-op', `<div class="lv">Level <b>${L.level}</b>${OWNER ? "" : nxL ? `<span class="next">${LOCK}${esc(nxL.name)} at ${nxL.level}</span>` : `<span class="next top">${STAR}Top tier</span>`}</div>
       <div class="xp" title="${fmt(L.into)} of ${fmt(L.next)} XP"><i style="width:${(100 * L.into / L.next).toFixed(1)}%"></i></div>`);
     void nx; void o;
   }
