@@ -698,7 +698,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (st.fork.up) out.look.lerp(st.fork.pos, smooth(clamp((c.u - 0.3) / 0.4, 0, 1)) * 0.7);
     } }] },
     hyTx3: { pri: 5, free: true, parts: [{ len: 3.8, fov: 56, omega: 3, pose: (c, out) => {
-      out.pos.set(BODY.x + 8, 3.2, BODY.z + 36 - 4 * clamp(c.u, 0, 1)); out.look.set(BODY.x, 8, BODY.z);
+      // from high on one side, above the bots and anything dropped round them
+      out.pos.set(BODY.x + 24, 10, BODY.z + 24 - 3 * clamp(c.u, 0, 1)); out.look.set(BODY.x, 7, BODY.z + 1);
     } }] },
     hyClash: { pri: 4, duringThreat: true, parts: [{ len: 6, fov: 44, omega: 3, pose: (c, out) => {
       ctx.artAim(cA); cB.copy(st.root.up ? st.root.pos : BODY);

@@ -1133,9 +1133,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       out.pos.set(art.x + 14, 3, art.z + 15);
       out.look.copy(E).setY(clamp(headPos.y * 0.85, 1, 20)); out.look.x += (headPos.x - E.x) * 0.5;
     } }] },
-    levTx3: { pri: 5, free: true, parts: [{ len: 3.7, fov: 54, omega: 3, pose: (c, out) => {
-      out.pos.set(art.x + 13, 3, art.z + 15).lerp(txCamV.copy(headPos).setY(5), 0.12 * clamp(c.u, 0, 1));
-      out.look.copy(headPos).setY(headPos.y - 2);
+    levTx3: { pri: 5, free: true, parts: [{ len: 3.7, fov: 58, omega: 3, pose: (c, out) => {
+      // three quarters on from the side away from the body, so the coils stay behind the head
+      const R = tx ? tx.R : headPos, mid = v6.copy(art).lerp(R, 0.6);
+      txCamV.copy(R).sub(art).setY(0).normalize(); txCamV.set(-txCamV.z, 0, txCamV.x);
+      if (txCamV.dot(out.look.copy(q[Math.floor(SEG / 2)]).sub(mid).setY(0)) > 0) txCamV.negate();
+      out.pos.copy(mid).addScaledVector(txCamV, 24 - 3 * clamp(c.u, 0, 1)); out.pos.z += 10; out.pos.y = 5;
+      out.look.copy(headPos).setY(headPos.y - 3);
     } }] },
     // the face-off: side on to the line from the bot to the head, low, a slow push in on the knot
     levClash: { pri: 4, duringThreat: true, parts: [{ len: 6, fov: 46, omega: 3, pose: (c, out) => {
