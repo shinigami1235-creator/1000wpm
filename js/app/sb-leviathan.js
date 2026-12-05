@@ -225,6 +225,30 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // the eyes into the model's sockets
     for (const e of eyes) e.position.set(Math.sign(e.position.x) * 0.68, 0.96, 2.16);
   }).catch(e => console.warn('leviathan head model', e));
+  // ---------- the Meshy body segment (5 Dec 2026): assets/bosses/leviathan-segment.glb ----------
+  // Shell, front dome, back, dorsal blade and both side fins merged into one piece in the segment frame (x flank, +y toward
+  // the head, +z the back, unit radius, 4.7 radii long). It replaces the code-built plates on every segment: scaled to 0.7
+  // of the segment's radius and shortened a little so neighbours overlap at the domes. window.__levCodeBody keeps the old body.
+  const SEGS = window.__levSegS || 0.7, SEGY = window.__levSegY || 0.8, FINROOT = [0.886, 0.28, -0.309];
+  const finSkin = K.armor({ env: 0.6, color: '#8494a2', seam: '#3ee6ff', seamK: 0.8, rim: '#ffffff', rimK: 0.6, metal: 0.5, rough: 0.26, scale: 0.9, density: 0.3 });
+  finSkin.side = THREE.DoubleSide;
+  let finModel = false;
+  if (!window.__levCodeBody) import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync('assets/bosses/leviathan-segment.glb')).then(g => {
+    let geo = null, fg = null;
+    g.scene.traverse(o => { if (o.isMesh && o.name === 'segment') geo = o.geometry; if (o.isMesh && o.name === 'fin') fg = o.geometry; });
+    if (!geo || !fg) return;
+    for (const x of [geo, fg]) if (x.attributes.color) x.deleteAttribute('color');
+    const s = SEGS, ky = SEGY;
+    geo.scale(s, s * ky, s); geo.computeVertexNormals(); K.own(geo); K.own(fg);
+    segs.geometry = geo; segs.material = headMat;
+    // the side fins: one Meshy fin, its root at the origin, mirrored for the right side (so both sides of it must draw)
+    fins.geometry = fg; fins.material = finSkin;
+    // the tail fan: four of the same fins spread up and down, swept back
+    fluke.geometry = G.merge([-1.45, -0.85, 0.85, 1.45].map(a => [fg, [0, 0, 0], [0, a, 0], [1.35, 1.35, 1.35]]));
+    fluke.material = finSkin; flukeEdge.visible = false;
+    for (const m of [bellies, glows, joints, pistons, spines]) m.visible = false;
+    finModel = true;
+  }).catch(e => console.warn('leviathan segment model', e));
   const MOUTH = new V(0, -0.45, 5.4).multiplyScalar(HS);   // between the jaws, in the head's frame
   const SOCKET = new V(0, 0.4, -1.9).multiplyScalar(HS);   // where the neck joins
 
@@ -1911,6 +1935,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       // fins on every third segment, flapping
       for (const sd of [0, 1]) {
         const on = i % 3 === 2 && i < SEG - 5 && !gone;
+        if (finModel) {
+          const sg = sd ? -1 : 1, k = on ? SEGS * r * 1.15 : 0;
+          tmpO.position.copy(p).addScaledVector(xA, sg * FINROOT[0] * SEGS * r).addScaledVector(yA, FINROOT[1] * SEGS * SEGY * r).addScaledVector(zA, FINROOT[2] * SEGS * r);
+          tmpO.quaternion.copy(segQ[i]); tmpO.rotateY(sg * Math.sin(t * 2.6 + i * 0.7) * 0.22);
+          tmpO.scale.set(sg * k, k, k); tmpO.updateMatrix(); fins.setMatrixAt(i * 2 + sd, tmpO.matrix);
+          continue;
+        }
         tmpO.position.copy(p).addScaledVector(xA, (sd ? -1 : 1) * r * 0.92); tmpO.quaternion.copy(segQ[i]);
         tmpO.rotateY(sd ? Math.PI : 0); tmpO.rotateZ(-0.2); tmpO.rotateY(-0.35 + Math.sin(t * 2.6 + i * 0.7) * 0.25);
         tmpO.scale.setScalar(on ? r * 0.85 : 0); tmpO.updateMatrix(); fins.setMatrixAt(i * 2 + sd, tmpO.matrix);
