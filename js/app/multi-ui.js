@@ -65,7 +65,7 @@ window.MultiUI = (() => {
   function tag(p) {
     if (!p) return '';
     if (p.id === 'me' || p.you) return '<span class="mu-tag you">You</span>';
-    if (p.art || p.id === 'art') return '<span class="mu-tag art" title="A ghost of the Typemaster's old record runs">Ghost</span>';
+    if (p.art || p.id === 'art') return '<span class="mu-tag art" title="A ghost of the Typemaster\'s old record runs">Ghost</span>';
     if (p.bot) return '<span class="mu-tag bot" title="A simulated player">Bot</span>';
     return '';
   }
