@@ -41,7 +41,7 @@ window.Account = (() => {
   const ECON = 'wpm-econ';             // { id, coins, xp, items, pity, opened } the last wallet the server sent this browser
   const QUEUE = 'wpm-econ-queue';      // [{ id, uid, fn, args }] paying calls the server hasn't answered yet
   // keys that stay on this device
-  const LOCAL = new Set([META, BIRTH, BLOCK, ECON, QUEUE, 'wpm-dev', 'wpm-route', 'wpm-playing',
+  const LOCAL = new Set([META, BIRTH, BLOCK, ECON, QUEUE, 'wpm-guest', 'wpm-dev', 'wpm-route', 'wpm-playing',
     'wpm-net-sim-v1', 'wpm-entry', 'wpm-skip-intro']);
 
   const ls = window.localStorage;

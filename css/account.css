@@ -17,3 +17,5 @@ dialog.acct-dlg { width: min(420px, calc(100vw - 32px)); }
 .acct-dlg .acct-code { font: 700 26px/1 var(--f-mono, monospace); letter-spacing: .35em; text-align: center; padding: 12px; }
 .acct-dlg p.dim { font-size: 13px; margin-top: -8px; }
 .acct-row .btn.danger { flex: 0 1 auto; }
+.acct-gate .acct-providers .btn { width: 100%; }
+dialog.acct-gate p.acct-gate-note { margin: 16px 0 0; text-align: center; font-size: 13px; }

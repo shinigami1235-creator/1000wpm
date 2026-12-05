@@ -1,5 +1,5 @@
 // #/privacy and #/terms (Gid, 5 Dec 2026). Plain pages linked from the footer. Change the date in EFFECTIVE when
-// either text changes. Run by Art (10000wpm) in Thailand, so the privacy policy follows Thailand's PDPA. Contact is support@stormtyper.com, which Forward Email sends to the Stormtyper Gmail.
+// either text changes. Run by Art in Thailand, so the privacy policy follows Thailand's PDPA. Contact is support@stormtyper.com, which Forward Email sends to the Stormtyper Gmail.
 (() => {
   const EFFECTIVE = '5 December 2026';
   const MAIL = '<a href="mailto:support@stormtyper.com">support@stormtyper.com</a>';
@@ -7,7 +7,7 @@
   const PRIVACY = `
     <h1>Privacy policy</h1>
     <p class="lg-date">Effective ${EFFECTIVE}</p>
-    <p>This page covers what Stormtyper keeps about you, where it's stored and how to delete it. Stormtyper is the typing game at stormtyper.com, run by Art (10000wpm) in Thailand. Art is the data controller under Thailand's Personal Data Protection Act B.E. 2562 (2019), and questions go to ${MAIL}.</p>
+    <p>This page covers what Stormtyper keeps about you, where it's stored and how to delete it. Stormtyper is the typing game at stormtyper.com, run by Art in Thailand. Art is the data controller under Thailand's Personal Data Protection Act B.E. 2562 (2019), and questions go to ${MAIL}.</p>
 
     <h2>Playing as a guest</h2>
     <p>Guests send us nothing. Your name, coins, items, runs and settings stay in your browser's storage on that device and clearing the site's data in your browser deletes them.</p>
@@ -66,7 +66,7 @@
   const TERMS = `
     <h1>Terms of play</h1>
     <p class="lg-date">Effective ${EFFECTIVE}</p>
-    <p>These are the rules for playing Stormtyper at stormtyper.com, run by Art (10000wpm) in Thailand. Playing the game or making an account means you accept them. Questions go to ${MAIL}.</p>
+    <p>These are the rules for playing Stormtyper at stormtyper.com, run by Art in Thailand. Playing the game or making an account means you accept them. Questions go to ${MAIL}.</p>
 
     <h2>Accounts</h2>
     <p>Accounts are for players 13 and over. Keep your email account secure since anyone who can read it can sign in as you.</p>

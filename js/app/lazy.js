@@ -69,6 +69,7 @@ window.Lazy = (() => {
     'page:hangar': { css: ['css/hangar.css', 'css/battery.css'], js: ['js/app/idle-audio.js', 'js/app/botkit.js', 'js/app/bot-fighter.js', 'js/app/orb-audio.js', 'js/app/battery.js', 'js/app/hangar.js'], pre: ['three'] },
     'page:lab': { css: ['css/lab.css'], js: ['js/app/idle-audio.js', 'js/app/combat/sfx.js', 'js/app/kb-shots.js', 'js/app/operator3d.js', 'js/app/lab.js'], pre: ['three', 'gltf', 'model-full'] },
     firstClass: { css: ['css/ops.css', 'css/first-class.css'], js: ['js/app/ops-ui.js'] },
+    account: { css: ['css/account.css'], js: ['js/app/account-ui.js'] },
     'page:profile': { need: ['net'], css: ['css/ops.css', 'css/outbreaks.css', 'css/play-style.css', 'css/account.css'], js: ['js/app/outbreak-data.js', 'js/app/stats-view.js', 'js/app/ops-ui.js', 'js/app/play-style.js', 'js/app/account-ui.js', 'js/app/profile.js'] },
   };
   // need and pre can be functions, read when the group loads: the World Boss's depend on the Display mode

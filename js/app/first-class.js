@@ -1,5 +1,5 @@
 // The division a new player joins (Gid, 4 Dec 2026: "the new player get to choose class when they first get into
-// the game"). It opens once the way in (js/app/entry.js) has dived into the map, before Art's welcome, and on the
+// the game"). It opens once the way in (js/app/entry.js) has dived into the map, before the Keymaster's welcome, and on the
 // home or play page for anyone who still has no division. Every division shows its perk and its bot, since the
 // bot of the first division joined is the only one a new player owns (js/app/ops.js); the others are bought in
 // the hangar. There's no way to close it without picking, and the suggested division (Ops.suggest) starts
@@ -19,9 +19,42 @@ window.FirstClass = (() => {
   function open() {
     if (cur) return cur.done;
     if (!needed()) return Promise.resolve(null);
-    // its styles and the division patches (OpsUI.patch) load with it
-    cur = { done: Lazy.need('firstClass').then(build, () => null) };
+    // a new player picks an account or guest play first (Gid, 5 Dec 2026); the division waits for a guest, and for
+    // an account it comes after the sign-in reloads the page
+    const pick = () => Lazy.need('firstClass').then(build, () => null);
+    cur = { done: gateNeeded() ? gate().then(c => { if (c === 'guest') return pick(); cur = null; return null; }) : pick() };
     return cur.done;
+  }
+
+  // ---------- account or guest ----------
+  const gateNeeded = () => {
+    try { return !localStorage.getItem('wpm-guest') && !localStorage.getItem('wpm-account') && !localStorage.getItem('sb-usbsqvozeamslyybdwie-auth-token'); }
+    catch (x) { return false; }
+  };
+  function gate() {
+    return Lazy.need('account').then(() => new Promise(done => {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'confirm acct-dlg acct-gate';
+      dlg.setAttribute('aria-labelledby', 'gate-h');
+      dlg.innerHTML = `
+        <h2 id="gate-h">Operator access</h2>
+        <div class="acct-providers">
+          <button type="button" class="btn" data-g="create">Create account</button>
+          <button type="button" class="btn out" data-g="signin">Sign in</button>
+          <button type="button" class="btn out" data-g="guest">Play as guest</button>
+        </div>
+        <p class="dim acct-gate-note">Progress isn't saved until you sign in.</p>`;
+      dlg.addEventListener('cancel', ev => ev.preventDefault());   // it needs an answer
+      dlg.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-g]'); if (!b) return;
+        dlg.close(); dlg.remove();
+        if (b.dataset.g === 'guest') { try { localStorage.setItem('wpm-guest', '1'); } catch (x) {} done('guest'); return; }
+        AccountUI.open(b.dataset.g);
+        done('account');
+      });
+      document.body.append(dlg);
+      dlg.showModal();
+    }), () => 'guest');
   }
   function build() {
     let finish;
