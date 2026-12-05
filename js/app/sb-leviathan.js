@@ -786,7 +786,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (!TRL.length) { TRL.push(p.clone()); return; }
     // (5 Dec 2026) only a real move back pulls the trail in: a head swaying on the spot (the stare-down) kept popping and
     // re-pushing the newest points, which jerked the neck back and forth
-    while (TRL.length > 1 && p.distanceTo(TRL[TRL.length - 1]) > 0.3 && p.distanceTo(TRL[TRL.length - 2]) < TRL[TRL.length - 1].distanceTo(TRL[TRL.length - 2])) TRL.pop();
+    // the leap never pulls it in: the head turns round and runs off under the sea, and the body has to follow that new
+    // path instead of backing up along the old one (it hung in the air and paused while the trail ran backward)
+    while (!(atk && atk.kind === 'leap') && TRL.length > 1 && p.distanceTo(TRL[TRL.length - 1]) > 0.3 && p.distanceTo(TRL[TRL.length - 2]) < TRL[TRL.length - 1].distanceTo(TRL[TRL.length - 2])) TRL.pop();
     const last = TRL[TRL.length - 1];
     if (p.distanceTo(last) > 0.3) TRL.push(TRL.length > 400 ? TRL.shift().copy(p) : p.clone());
     // keep about one and a half bodies of it
@@ -835,6 +837,8 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       // (5 Dec 2026) a place inside the skull is moved out of it here, where the body wants to be, instead of the solver
       // pushing the segment out every frame while the easing pulls it back in (the tail's tug of war in the stare-down)
       else if (i >= 6 && !(a && a.kind === 'burrow')) clearHead(D[i], radiusOf(i) + 0.8, D[i - 1], Infinity);
+      // the leap's lurk: the whole body slips under the surface while the head circles
+      if (ok && a && a.kind === 'leap' && !a.done) { const k = smooth((tNow - a.t0) / (a.len * 0.4)); D[i].y = Math.min(D[i].y, D[i].y + (-6 - D[i].y) * k); }
     }
   }
   function smoothBody(dt, a) {
@@ -1668,8 +1672,11 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         // the bots, then carries on into the sea past them with the body following it down through the same hole
         if (!a.L0) a.L0 = new V(art.x + a.side * 52, -7, art.z - 46);
         if (!a.done) {
-          const e = smooth(u / 0.35);
-          target.copy(a.from).lerp(a.L0, e); target.y = a.from.y + (a.L0.y - a.from.y) * smooth(u / 0.15);
+          // it never stops down there: once at its spot it circles under the surface, so the body keeps flowing in after it
+          // (a head holding still left the tail standing up out of the sea)
+          const e = smooth(u / 0.35); a.lurkA = (a.lurkA || 0) + dt * 3 * e;
+          v5.copy(a.L0).add(v4.set(Math.cos(a.lurkA) * 9 * e, 0, Math.sin(a.lurkA) * 9 * e));
+          target.copy(a.from).lerp(v5, e); target.y = a.from.y + (a.L0.y - a.from.y) * smooth(u / 0.15);
           look.copy(a.L0).add(v4.set(-a.side * 10, -2, 6)); neckDown = smooth(u / 0.15); follow = 7;
           // a wake where it lurks
           if (u > 0.35 && Math.random() < dt * 8) ripple(v5.copy(hp).setY(0).add(v4.set(rnd(-3, 3), 0, rnd(-3, 3))), rnd(1.5, 3), 0.8, 0.9);
@@ -1708,7 +1715,11 @@ SuperModels.leviathan = function (THREE, K, ctx) {
             const e = (s - T - 0.16) / 1.54; bez3(a.hitP, a.end, a.end2, e, target); bez3(a.hitP, a.end, a.end2, Math.min(1, e + 0.06), look); look.addScaledVector(v1.copy(look).sub(target), 4);
             neckDown = 0; follow = 14; snap = true;
             if (Math.random() < dt * 10) ripple(v5.copy(a.contact).setY(0).add(v4.set(rnd(-3, 3), 0, rnd(-3, 3))), rnd(2, 4), 1, 1); }
-          else if (s < T + 3.7) { const e = smooth((s - T - 1.7) / 2.0); target.copy(a.end2).lerp(idleP, e); follow = 6 + e * 2; swimTo = e; }
+          else if (s < T + 4.2) {
+            // and round in a wide turn back to its swim, never slowing to a stop (it paused where it turned back before)
+            if (!a.end3) { v4.copy(a.end2).sub(a.end).setY(0).normalize(); a.end3 = a.end2.clone().addScaledVector(v4, 30).add(v5.set(-v4.z, 0, v4.x).multiplyScalar(a.side * 30)); }
+            const e = (s - T - 1.7) / 2.5; bez3(a.end2, a.end3, idleP, e, target); bez3(a.end2, a.end3, idleP, Math.min(1, e + 0.05), look); look.addScaledVector(v1.copy(look).sub(target), 4);
+            follow = 10; snap = e < 0.85; swimTo = smooth((e - 0.6) / 0.4); }
           else atk = null;
         }
       } else if (a.kind === 'vortex') {
@@ -1749,10 +1760,11 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         // to the side and the funnel tears through where it was and falls apart; too slow and the bot is sucked in, spun up
         // round the funnel and flung out across the water
         const s2 = a.done ? t - a.t1 : 0;
-        // it rears up off its swim and keeps gliding while it steers the funnel (holding still knots the body behind it)
+        // (Gid: the body "was flailing around") it stays on its own swim, slowed right down, and only the head works the
+        // funnel: rearing up off the swim pulled the neck against the body's dives
         const e = ease(u / 0.3), back = a.done ? smooth((s2 - 2.6) / 1.4) : 0;
-        v3.copy(target).add(v4.set(0, 7, 0)); v3.y = Math.max(v3.y, 9); target.lerp(v3, e * (1 - back));
-        look.copy(a.tw).setY(6); jawK = (0.5 + 0.6 * smooth(u)) * (1 - back); throat = 1 + 2.5 * u; eyeK = 1 + 2.5 * u; lureK = 1 + 3.5 * u; follow = 6; swimTo = back;
+        // it watches the funnel only as far as the neck allows while it glides on (turning hard at it made the body flail)
+        look.lerp(v4.copy(a.tw).setY(6), 0.3 * (1 - back)); jawK = (0.5 + 0.6 * smooth(u)) * (1 - back); throat = 1 + 2.5 * u; eyeK = 1 + 2.5 * u; lureK = 1 + 3.5 * u; follow = 6; swimTo = back;
         // the funnel grows out of the sea, then creeps toward the bot (stopping a little short until it's answered)
         let grow = smooth((u - 0.1) / 0.3);
         if (!a.done) a.tw.lerpVectors(a.tw0, v5.copy(art).setY(0), 0.8 * smooth((u - 0.3) / 0.7));
