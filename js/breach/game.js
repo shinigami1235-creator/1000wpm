@@ -2157,7 +2157,7 @@
     glitchTitle('THE END', VX, 200, 64);
     const total = Object.values(save.best).reduce((a, b) => a + b.score, 0);
     text(`Total of your best scores: ${total}`, VX, 260, `600 18px ${F_MONO}`, C.ink2, 'center');
-    text('Thanks for playing. Follow Art on Instagram: @10000wpm', VX, 316, `500 18px ${F_HEAD}`, C.ink, 'center');
+    text('Thanks for playing. Follow the Keymaster on Instagram: @10000wpm', VX, 316, `500 18px ${F_HEAD}`, C.ink, 'center');
     text('[ PRESS ENTER ]', VX, 420, `15px ${F_LABEL}`, C.green, 'center', 8);
   }
 

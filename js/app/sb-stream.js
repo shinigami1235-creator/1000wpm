@@ -65,7 +65,7 @@ window.SuperStream = (() => {
   // ---------- the streamer side ----------
   // Sends the fight state 10 times a second and every event as it happens, answers purchases,
   // and runs the simulated viewers: their chat, their purchases and the watch party count.
-  function host(links, { fight, name = 'Art', sim = true, rng = Math.random, onChat, onViewers }) {
+  function host(links, { fight, name = 'The Keymaster', sim = true, rng = Math.random, onChat, onViewers }) {
     links = [].concat(links);
     const send = (type, data) => links.forEach(l => l.send(type, data, 'streamer'));
     const offs = [];
@@ -192,7 +192,7 @@ window.SuperStream = (() => {
         return true;
       };
       simBot = SuperBot.create({ state: simFight.state, char: simFight.char, back: simFight.back, now: () => performance.now() }, { wpm: SuperData.dial(dial).wpm + 20, acc: 0.985, react: 260 });
-      simHost = host(hostLink, { fight: simFight, name: 'Art', sim: true });
+      simHost = host(hostLink, { fight: simFight, name: 'The Keymaster', sim: true });
       use(viewLink, 'sim');
       simFight.on('win', () => setTimeout(() => simHost && simHost.end(), 400));
       simFight.on('lose', () => setTimeout(() => simHost && simHost.end(), 400));

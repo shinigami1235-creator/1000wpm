@@ -35,11 +35,11 @@ window.UI = (() => {
     'time-15': '15 s', 'time-30': '30 s', 'time-60': '60 s', 'time-120': '120 s',
     'words-25': '25 words', 'words-50': '50 words', 'words-100': '100 words',
     quote: 'Quote', custom: 'Custom',
-    'race-art': 'Race vs Art', 'race-best': 'Race vs best', 'race-duo': 'Race, 2 players',
+    'race-art': 'Race vs the Keymaster', 'race-best': 'Race vs best', 'race-duo': 'Race, 2 players',
     'world-boss': 'World boss', 'breach-endless': 'Breach endless', 'breach-daily': 'Breach daily',
     rush: 'Boss rush',
     superboss: 'Superboss',
-    duel: 'Duel', 'duel-art': 'Duel vs Art', showdown: 'Showdown', 'showdown-art': 'Showdown vs Art', party: 'Party run', outbreak: 'Outbreak',
+    duel: 'Duel', 'duel-art': 'Duel vs the Keymaster', showdown: 'Showdown', 'showdown-art': 'Showdown vs the Keymaster', party: 'Party run', outbreak: 'Outbreak',
     pvp: 'PvP', reel: 'Reel', free: 'Free typing', placement: 'Placement test',
   };
   const DIFF = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };

@@ -41,7 +41,7 @@ window.HeroRace = (() => {
       const ms = now - demoStart;
       const i = ghostIndex(ms);
       for (let k = 0; k < tt.spans.length; k++) tt.spans[k].classList.toggle('demo', k < i);
-      tt.showGhost(i, 'Art');
+      tt.showGhost(i, 'The Keymaster');
       if (i >= tt.spans.length && ms > ghostTimes[ghostTimes.length - 1] + 2500) demoStart = now;
       raf = requestAnimationFrame(demo);
     }
@@ -50,7 +50,7 @@ window.HeroRace = (() => {
       if (mode !== 'race') return;
       const ms = tt.startT ? now - tt.startT : 0;
       const gi = ghostIndex(ms);
-      tt.showGhost(gi, 'Art');
+      tt.showGhost(gi, 'The Keymaster');
       youEl.textContent = tt.wpm(now);
       const artW = ms > 300 ? Math.round((Math.min(gi, TEXT.length) / 5) / (Math.min(ms, ghostTimes[ghostTimes.length - 1]) / 60000)) : 0;
       artEl.textContent = gi >= TEXT.length ? ART : artW;
@@ -71,12 +71,12 @@ window.HeroRace = (() => {
       WPM.track('race_done', { opp: 'art', wpm: w, acc: tt.accuracy(), won: w >= ART });
       const earned = ` You earned ${r.coins} coins and ${r.xp} XP.`;
       hint.innerHTML = (w >= ART
-        ? `You beat Art with ${w} wpm and ${tt.accuracy()}% accuracy.`
-        : `You typed ${w} wpm with ${tt.accuracy()}% accuracy and finished ${behind} seconds after Art.`) + earned + ' Press <kbd>Tab</kbd> to race again.';
+        ? `You beat the Keymaster with ${w} wpm and ${tt.accuracy()}% accuracy.`
+        : `You typed ${w} wpm with ${tt.accuracy()}% accuracy and finished ${behind} seconds after the Keymaster.`) + earned + ' Press <kbd>Tab</kbd> to race again.';
     }
 
     const keys = TT.captureKeys(box, {
-      label: 'Type the text to race Art',
+      label: 'Type the text to race the Keymaster',
       onChar(ch) {
         if (mode === 'done') return;
         if (mode === 'demo') { reset(false); raf = requestAnimationFrame(race); }

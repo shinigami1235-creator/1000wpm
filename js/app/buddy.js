@@ -182,7 +182,7 @@
     WPM.on('session', ({ run, newBest }) => {
       if (!newBest || !run.wpm || run.score !== undefined) return;
       const art = WPM.ART_BEST;
-      if (run.wpm > art) { act('beatart'); say(`${run.wpm} wpm, faster than Art's ${art}.`, 3); }
+      if (run.wpm > art) { act('beatart'); say(`${run.wpm} wpm, faster than the Keymaster's ${art}.`, 3); }
       else { act('best'); say(`New best, ${run.wpm} wpm.`, 3); }
     });
   }

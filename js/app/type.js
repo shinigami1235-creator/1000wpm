@@ -175,7 +175,7 @@ Router.register('type', (() => {
     el.q('records').innerHTML = `
       <dt>Your best, ${UI.esc(UI.modeName(modeKey()))}</dt><dd class="green">${best ? best + ' wpm' : 'none yet'}</dd>
       <dt>Your best, any mode</dt><dd>${st.bestWpm ? st.bestWpm + ' wpm' : 'none yet'}</dd>
-      <dt>Art's best</dt><dd class="cyan">${TT.ART_WPM} wpm</dd>
+      <dt>The Keymaster's best</dt><dd class="cyan">${TT.ART_WPM} wpm</dd>
       <dt>Runs on this device</dt><dd>${UI.fmt(st.sessions)}</dd>`;
   }
 
@@ -443,8 +443,8 @@ Router.register('type', (() => {
     const ART = TT.ART_WPM;
     const pct = Math.round((wpm / ART) * 100);
     const vsArt = wpm >= ART
-      ? `You beat Art's ${ART} wpm by ${wpm - ART}.`
-      : `You typed ${pct}% of Art's ${ART} wpm, ${ART - wpm} wpm short.`;
+      ? `You beat the Keymaster's ${ART} wpm by ${wpm - ART}.`
+      : `You typed ${pct}% of the Keymaster's ${ART} wpm, ${ART - wpm} wpm short.`;
     const pb = r.newBest && prevBest > 0;
     const myBest = Math.max(wpm, prevBest || 0), scale = Math.max(ART, myBest) * 1.08;
     const at = v => (Math.min(1, v / scale) * 100).toFixed(1) + '%';
@@ -468,7 +468,7 @@ Router.register('type', (() => {
             <i class="vs-fill" style="--w:${at(wpm)}"></i>
             ${prevBest > 0 && !pb && Math.abs(prevBest - wpm) > scale * 0.1 && Math.abs(prevBest - ART) > scale * 0.14 ? `<span class="vs-mk best" style="left:${at(prevBest)}"><b>Your best ${prevBest}</b></span>` : ''}
             <span class="vs-mk you" style="left:${at(wpm)}"><b>${wpm}</b></span>
-            <span class="vs-mk art" style="left:${at(ART)}"><b>Art ${ART}</b></span>
+            <span class="vs-mk art" style="left:${at(ART)}"><b>Keymaster ${ART}</b></span>
           </div>
         </div>
       </div>`;

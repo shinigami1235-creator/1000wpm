@@ -242,7 +242,7 @@
     ['poster-syntax', 'Syntax Error', 500],
     ['poster-operator', 'Operator', 500],
     ['poster-red', 'Red phase', 450],
-    ['poster-204', '204 wpm', 600, { desc: 'Art\'s best race, in big type.' }],
+    ['poster-204', '204 wpm', 600, { desc: 'The Keymaster\'s best race, in big type.' }],
     ['poster-siege', 'Siege Titan', 700],
     ['poster-king', 'Kernel King', 700],
     ['poster-colossus', 'Data Colossus', 800],
@@ -343,8 +343,8 @@
   add('kb', [
     ['desk-kb-black', 'Black 75%', 300, { pic: 'top-kb-basic', L: 0.33 }],
     ['desk-kb-shark', 'Attack Shark X68 HE', 1200, { brand: true, pic: 'top-kb-attackshark-x68he', L: 0.31 }],
-    ['desk-kb-aula', 'AULA F99 Pro', 1400, { brand: true, pic: 'top-kb-aula-f99', L: 0.39, desc: 'The board Art types on.' }],
-    ['desk-kb-womier', 'Womier SK61 HE', 1500, { brand: true, pic: 'top-kb-womier-sk61he', L: 0.29, desc: 'From Art\'s collab.' }],
+    ['desk-kb-aula', 'AULA F99 Pro', 1400, { brand: true, pic: 'top-kb-aula-f99', L: 0.39, desc: 'The board the Keymaster types on.' }],
+    ['desk-kb-womier', 'Womier SK61 HE', 1500, { brand: true, pic: 'top-kb-womier-sk61he', L: 0.29, desc: 'From the Keymaster\'s collab.' }],
     ['desk-kb-loga', 'LOGA Yaksa Pro 75', 1800, { brand: true, pic: 'top-kb-loga-yaksa', L: 0.33 }],
     ['desk-kb-chilkey', 'Chilkey SF60 Diamond', 2200, { brand: true, pic: 'top-kb-chilkey-sf60', L: 0.29 }],
     ['desk-kb-corsair', 'Corsair Vanguard 96', 2400, { brand: true, pic: 'top-kb-corsair-vanguard96', L: 0.39 }],
@@ -437,7 +437,7 @@
   ]);
   add('holo', [
     ['holo-wing', 'CTRL lockup', 8000, { desc: 'The wing and the CTRL wordmark, turning.' }],
-    ['holo-kb', 'Keyboard', 10000, { brand: true, desc: 'Art\'s AULA F99, turning slowly.' }],
+    ['holo-kb', 'Keyboard', 10000, { brand: true, desc: 'The Keymaster\'s AULA F99, turning slowly.' }],
     ['holo-bots', 'The six bots', 14000, { desc: 'The six CTRL bots, one after another.' }],
   ]);
   for (const it of I) it.art = it.type === 'prop' || it.type === 'pet' ? `assets/room/items/${it.id === 'pet-drone' ? 'drone' : it.pic || it.id}.webp` : it.type === 'kb' ? `assets/room/items/${it.pic}.webp` : null;
@@ -449,7 +449,7 @@
   // Earned only. has(ctx) gets { ach(id), level, rush: { bosses, beat: Set of boss ids }, bossWins }.
   // Better trophies first: the case fills from the top, so the best ones get the front spots.
   const TROPHIES = [
-    { id: 'cup-art', art: 'cup-gold', name: 'Faster than Art', how: 'Type more than 204 wpm.', has: c => c.ach('beatart') },
+    { id: 'cup-art', art: 'cup-gold', name: 'Faster than the Keymaster', how: 'Type more than 204 wpm.', has: c => c.ach('beatart') },
     { id: 'fig-syntax', art: 'fig-syntax', name: 'Syntax Error', how: 'Be in the fight when Syntax Error goes down.', has: c => c.ach('bosswin') || c.rush.beat.has('syntax') },
     { id: 'cup-rush', art: 'cup-silver', name: 'Boss Rush: 10 bosses', how: 'Beat 10 bosses in one Boss Rush run.', has: c => c.rush.bosses >= 10 },
     { id: 'rank-75', art: 'badge-gold', name: 'Level 75', how: 'Reach level 75.', has: c => c.level >= 75 },
@@ -465,7 +465,7 @@
     { id: 'crystal-streak', art: 'crystal-violet', name: '30 day streak', how: 'Sign in 30 days in a row.', has: c => c.ach('streak30') },
     { id: 'crystal-hidden', art: 'crystal-gold', name: 'Secret', how: 'Find a hidden achievement.', has: c => ['h-night', 'h-100', 'h-204', 'h-quote', 'h-back'].some(c.ach) },
     { id: 'key-breach', art: 'key-gold', name: 'Rollback', how: 'Clear the last chapter of Breach.', has: c => c.ach('horde5') },
-    { id: 'cup-race', art: 'cup-bronze', name: 'Overtake', how: 'Win a race against Art.', has: c => c.ach('racewin') },
+    { id: 'cup-race', art: 'cup-bronze', name: 'Overtake', how: 'Win a race against the Keymaster.', has: c => c.ach('racewin') },
     { id: 'rank-45', art: 'badge-violet', name: 'Level 45', how: 'Reach level 45.', has: c => c.level >= 45 },
     { id: 'medal-100', art: 'medal-silver', name: '100 wpm', how: 'Type 100 wpm in any run.', has: c => c.ach('wpm100') },
     { id: 'rank-25', art: 'badge-cyan', name: 'Level 25', how: 'Reach level 25.', has: c => c.level >= 25 },

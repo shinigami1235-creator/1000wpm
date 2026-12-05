@@ -9,7 +9,7 @@ window.RaceGame = (() => {
     panel.innerHTML = `
       <div class="race-top">
         <div class="seg" role="group" aria-label="Opponent">
-          <button type="button" data-o="art" aria-pressed="true">Art</button>
+          <button type="button" data-o="art" aria-pressed="true">The Keymaster</button>
           <button type="button" data-o="best" aria-pressed="false">Your best</button>
           <button type="button" data-o="duo" aria-pressed="false">2 players</button>
         </div>
@@ -39,8 +39,8 @@ window.RaceGame = (() => {
       if (!keepCourse) { text = newText(); seed = Math.floor(Math.random() * 1e9); }
       ghost = null;
       if (opp === 'art') {
-        ghost = { times: TT.paceTimes(text, ART), name: 'Art', color: ART_C };
-        note.innerHTML = `Art drives at <b>${ART} wpm</b>. Press any key to start.`;
+        ghost = { times: TT.paceTimes(text, ART), name: 'The Keymaster', color: ART_C };
+        note.innerHTML = `The Keymaster drives at <b>${ART} wpm</b>. Press any key to start.`;
       } else if (opp === 'best') {
         const b = TT.store.get('wpm-race-best2', null);
         if (b) {

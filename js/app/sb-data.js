@@ -103,7 +103,7 @@ window.SuperData = (() => {
       core: 'Type the lit weak point word before the segment passes for triple damage.',
       phases: [
         'Type the lit weak point word before the segment passes.',
-        'A red decoy opens too. Typing its word costs Art 8 HP.',
+        'A red decoy opens too. Typing its word costs the Keymaster 8 HP.',
         'The weak point windows get shorter and the tail sweep needs two words to block.',
       ],
       finish: ['drop every packet', 'close the last port', 'sink the leviathan'],
@@ -141,13 +141,13 @@ window.SuperData = (() => {
     support: { shield: 40, overclock: 60, heal: 30, slowmo: 50, hype: 25 }, chaos: { fog: 35, shuffle: 15, speed: 45 }, hypeGoal: 300, hypeItemK: 3, win: {},
   };
   const ITEMS = [
-    { id: 'shield', kind: 'support', name: 'Shield', text: 'Blocks the next hit on Art.' },
-    { id: 'overclock', kind: 'support', name: 'Overclock', text: 'Art deals 50% more damage for 10 seconds.' },
-    { id: 'heal', kind: 'support', name: 'Heal', text: 'Gives Art back 5% of his HP.' },
+    { id: 'shield', kind: 'support', name: 'Shield', text: 'Blocks the next hit on the Keymaster.' },
+    { id: 'overclock', kind: 'support', name: 'Overclock', text: 'The Keymaster deals 50% more damage for 10 seconds.' },
+    { id: 'heal', kind: 'support', name: 'Heal', text: 'Gives the Keymaster back 5% of his HP.' },
     { id: 'slowmo', kind: 'support', name: 'Slow mo', text: 'Attack wind-ups take 20% longer for 10 seconds.' },
-    { id: 'hype', kind: 'support', name: 'Hype train', text: 'Fills the crowd meter three times as much as other items. A full meter gives Art a free spell.' },
-    { id: 'fog', kind: 'chaos', name: 'Fog', text: 'Blurs Art\'s attack words for 5 seconds.' },
-    { id: 'shuffle', kind: 'chaos', name: 'Shuffle', text: 'Swaps Art\'s next word for a new one.' },
+    { id: 'hype', kind: 'support', name: 'Hype train', text: 'Fills the crowd meter three times as much as other items. A full meter gives the Keymaster a free spell.' },
+    { id: 'fog', kind: 'chaos', name: 'Fog', text: 'Blurs the Keymaster\'s attack words for 5 seconds.' },
+    { id: 'shuffle', kind: 'chaos', name: 'Shuffle', text: 'Swaps the Keymaster\'s next word for a new one.' },
     { id: 'speed', kind: 'chaos', name: 'Speed up', text: 'Attack wind-ups take 15% less time for 8 seconds.' },
   ];
   const item = id => ITEMS.find(i => i.id === id) || null;

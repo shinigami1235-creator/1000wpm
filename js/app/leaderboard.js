@@ -37,11 +37,11 @@ Router.register('leaderboard', (() => {
       <div class="lb-head">
         <div class="title-block">
           <h1><span class="pre">&gt;</span>Leaderboard</h1>
-          <p>// ART'S RECORD AND THE RUNS ON THIS DEVICE</p>
+          <p>// THE KEYMASTER'S RECORD AND THE RUNS ON THIS DEVICE</p>
         </div>
         <aside class="panel">
           <div class="ph">[ GLOBAL BOARD ]</div>
-          <p class="dim" style="margin-bottom:12px">The global board goes live with the server. Until then this board shows Art's record and the runs on this device.</p>
+          <p class="dim" style="margin-bottom:12px">The global board goes live with the server. Until then this board shows the Keymaster's record and the runs on this device.</p>
           <div class="status-list">
             <div><i></i><span>Runs on this device</span><b>${UI.fmt(st.sessions)}</b></div>
             <div><i class="off"></i><span>Global board</span><b>Offline</b></div>
@@ -123,7 +123,7 @@ Router.register('leaderboard', (() => {
 
     const cell = r => {
       if (r.kind === 'art') {
-        return `<td class="who-td"><div class="who">${LOGO}<span>Art</span><span class="tag">@10000wpm</span></div></td>
+        return `<td class="who-td"><div class="who">${LOGO}<span>The Keymaster</span><span class="tag">@10000wpm</span></div></td>
           <td class="w num-col">${TT.ART_WPM}</td><td class="n num-col hide-sm">n/a</td>
           <td class="hide-sm">From his reels</td><td class="n hide-sm">Instagram</td>`;
       }
@@ -216,7 +216,7 @@ Router.register('leaderboard', (() => {
   // The podium: the board's top three on steps in their win poses, 1st in the middle and highest, names and
   // scores under them. One OpStage for all three; a new tab swaps the operators with set(). The rows it
   // stands for hide from the table while it shows (css/site.css, .lb-pod-on).
-  const ME = { id: 'me', you: true }, ART = { id: 'art', art: true, name: 'Art' };
+  const ME = { id: 'me', you: true }, ART = { id: 'art', art: true, name: 'The Keymaster' };
   const STEPS = [{ x: 0, h: 0.5, rot: 0 }, { x: -1.08, h: 0.34, rot: 0.32 }, { x: 1.08, h: 0.2, rot: -0.32 }];   // 1st, 2nd, 3rd
   const STEP_W = 1.04, STEP_D = 0.7;
   function podium(box) {

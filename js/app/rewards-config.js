@@ -33,7 +33,7 @@ window.REWARDS = {
       { id: 'op-pose-cheer', name: 'Cheer win pose', price: 1500, pose: 'cheer', icon: 'img:assets/operators/pose-cheer.webp', desc: 'Your operator pumps a fist over its head on the result screen after a win.' },
       { id: 'op-pose-proud', name: 'Hands on hips win pose', price: 2000, pose: 'proud', icon: 'img:assets/operators/pose-proud.webp', desc: 'Your operator stands with its hands on its hips on the result screen after a win.' },
       // a whole operator body (base: js/app/operator3d.js BASES). Art's Catbyte, priced at the US$9.99 coin pack (4 Dec 2026)
-      { id: 'op-catbyte', name: 'Catbyte', price: 14000, base: 'catbyte', icon: 'img:assets/operators/catbyte-card.webp', desc: 'Art\'s operator: crop top, cargo pants, headphones and long hair with pink streaks. Her pink details glow.' },
+      { id: 'op-catbyte', name: 'Catbyte', price: 14000, base: 'catbyte', icon: 'img:assets/operators/catbyte-card.webp', desc: 'The Keymaster\'s operator: crop top, cargo pants, headphones and long hair with pink streaks. Her pink details glow.' },
       { id: 'kb-compact', name: 'Compact keyboard', price: 1800, kb: 'compact', icon: 'kb-compact', desc: 'Needles: your shots fly as three thin bolts at once.' },
       { id: 'kb-split', name: 'Split keyboard', price: 2500, kb: 'split', icon: 'kb-split', desc: 'Twin: your shots leave from both halves and cross on the target.' },
       { id: 'kb-arc', name: 'Arc keyboard', price: 3500, kb: 'arc', icon: 'kb-arc', desc: 'Storm: your shots fly as forked lightning.' },
@@ -48,7 +48,7 @@ window.REWARDS = {
       { id: 'kb-comet', name: 'RGB keyboard', price: 4000, kb: 'comet', icon: 'kb:comet', desc: 'Rainbow: your shots fly as a rainbow comet with a long tail.' },
       { id: 'kb-attackshark-x68he', name: 'Attack Shark X68 HE', price: 25000, kb: 'attackshark-x68he', icon: 'kb:attackshark-x68he', board: true, desc: 'Click: orange and cream shockwave rings with the X68\'s clack.' },
       { id: 'kb-aula-f99', name: 'AULA F99 Pro', price: 25000, kb: 'aula-f99', icon: 'kb:aula-f99', board: true, desc: 'Ink: red ink slugs with the F99\'s cream and yellow, and its creamy switches.' },
-      { id: 'kb-womier-sk61he', name: 'Womier SK61 HE', price: 25000, kb: 'womier-sk61he', icon: 'kb:womier-sk61he', board: true, desc: 'Magnet: Art\'s collab board. Shots curve in on ice blue field lines with a yellow tip.' },
+      { id: 'kb-womier-sk61he', name: 'Womier SK61 HE', price: 25000, kb: 'womier-sk61he', icon: 'kb:womier-sk61he', board: true, desc: 'Magnet: The Keymaster\'s collab board. Shots curve in on ice blue field lines with a yellow tip.' },
       { id: 'kb-loga-yaksa', name: 'LOGA Yaksa Pro 75 Clear', price: 30000, kb: 'loga-yaksa', icon: 'kb:loga-yaksa', board: true, desc: 'Rainbow: a gold comet with a lilac tail, from the Maiyarap edition\'s clear case.' },
       { id: 'kb-chilkey-sf60', name: 'Chilkey SF60 Diamond', price: 30000, kb: 'chilkey-sf60', icon: 'kb:chilkey-sf60', board: true, desc: 'Pin: a teal laser that bursts into crystal shards, like its clear keycaps.' },
       { id: 'kb-corsair-vanguard96', name: 'Corsair Vanguard 96', price: 30000, kb: 'corsair-vanguard96', icon: 'kb:corsair-vanguard96', board: true, desc: 'Grid: a block of white squares led by a yellow one, like its Esc key.' },

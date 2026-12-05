@@ -65,7 +65,7 @@ window.MultiUI = (() => {
   function tag(p) {
     if (!p) return '';
     if (p.id === 'me' || p.you) return '<span class="mu-tag you">You</span>';
-    if (p.art || p.id === 'art') return '<span class="mu-tag art" title="Art is simulated until his live matches are on the server">Ghost</span>';
+    if (p.art || p.id === 'art') return '<span class="mu-tag art" title="The Keymaster is simulated until his live matches are on the server">Ghost</span>';
     if (p.bot) return '<span class="mu-tag bot" title="A simulated player">Bot</span>';
     return '';
   }
@@ -118,7 +118,7 @@ window.MultiUI = (() => {
       const me = { id: 'me', name: WPM.profile().name, you: true };
       const rows = [{ p: me, rating: r.rating, w: r.wins, l: r.losses, me: true },
         ...opps.map(o => ({ p: o, rating: o.rating, w: o.w, l: o.l })),
-        ...(opps.some(o => o.art) ? [] : [{ p: { id: 'art', name: 'Art', art: true }, rating: NetRating.ART, w: 0, l: 0 }])].sort((a, b) => b.rating - a.rating);
+        ...(opps.some(o => o.art) ? [] : [{ p: { id: 'art', name: 'The Keymaster', art: true }, rating: NetRating.ART, w: 0, l: 0 }])].sort((a, b) => b.rating - a.rating);
       const hist = r.history.slice(-8).reverse();
       board.innerHTML = `
         <div class="lb-boss mu-duelstats">
@@ -126,7 +126,7 @@ window.MultiUI = (() => {
           <div><span class="label">Wins</span><b class="mid">${r.wins}</b></div>
           <div><span class="label">Losses</span><b class="mid">${r.losses}</b></div>
           <div><span class="label">Best streak</span><b class="mid">${r.bestStreak}</b></div>
-          <div><span class="label">Vs Art</span><b class="mid">${r.vsArt.w}-${r.vsArt.l}</b></div>
+          <div><span class="label">Vs Keymaster</span><b class="mid">${r.vsArt.w}-${r.vsArt.l}</b></div>
         </div>
         <table class="board">
           <thead><tr><th>#</th><th>Operator</th><th class="num-col">MMR</th><th class="num-col">Your wins</th><th class="num-col hide-sm">Your losses</th></tr></thead>
@@ -149,7 +149,7 @@ window.MultiUI = (() => {
       const t = NetRating.tier(r.rating);
       host.innerHTML = `<div class="ph">// DUELS AND PARTY</div>
         <div class="du-rating"><b class="mid">${r.rating}</b><span class="label">MMR</span><span class="mu-tier ${t.id}">${t.name}</span></div>
-        <dl class="kv"><dt>Duels won</dt><dd>${r.wins} of ${r.games}</dd><dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Art</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
+        <dl class="kv"><dt>Duels won</dt><dd>${r.wins} of ${r.games}</dd><dt>Best streak</dt><dd>${r.bestStreak}</dd><dt>Vs Keymaster</dt><dd>${r.vsArt.w} won, ${r.vsArt.l} lost</dd>
           <dt>Party runs</dt><dd>${p.wins} cleared of ${p.runs}</dd></dl>
         <div class="row" style="margin-top:12px"><a class="btn out sm" href="#/u/me">How others see you</a><a class="btn out sm" href="#/duel">Duel</a><a class="btn out sm" href="#/outbreaks">Outbreaks</a></div>`;
     }).catch(() => {});

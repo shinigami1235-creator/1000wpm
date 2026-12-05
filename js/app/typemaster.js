@@ -24,7 +24,7 @@ window.Typemaster = (() => {
     body: { height: 0.4, build: 0.3 }, face: {}, skinTone: '', hair: { style: 'crop', streak: '#943061' },
     celebrate: 'proud',
   };
-  const NAME = 'Art', TITLE = 'Typemaster';
+  const NAME = 'The Keymaster', TITLE = 'Typemaster';
   const KEY = p => 'wpm-tm-' + p;
   const CPS = 38;                       // letters a second as his line types out
   const store = {

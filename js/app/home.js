@@ -4,7 +4,7 @@
 // The layout follows the calm rules in css/site.css under .page-home.
 Router.register('home', (() => {
   const VIDEOS = [
-    ['https://www.instagram.com/10000wpm/reel/DQOgF1njxv7/', 'Follower count', '1 follower = 1 word', 'Art types one word for each follower he has.'],
+    ['https://www.instagram.com/10000wpm/reel/DQOgF1njxv7/', 'Follower count', '1 follower = 1 word', 'The Keymaster types one word for each follower he has.'],
     ['https://www.instagram.com/10000wpm/reel/DfML79wAKiM/', 'Tip', 'Easiest way to type faster', 'His tip for getting past 150 wpm.'],
     ['https://www.instagram.com/10000wpm/reel/DfwWq1ERVOS/', 'Collab', 'Womier SK61 HE', 'His first collab with Womier.'],
     ['https://www.instagram.com/10000wpm/reel/Dfm2oO9Aemm/', 'Sound test', 'AULA F99 Pro', 'Speed typing sound test on the F99 Pro.'],
@@ -46,7 +46,7 @@ Router.register('home', (() => {
               <div class="hm-intro">
                 <p class="hm-kicker">Incoming transmission</p>
                 <h1 id="map-h">CTRL needs operators.</h1>
-                <p class="hm-lede">You don't need to be the fastest. You need to keep typing. Founded by Art, 10000wpm.</p>
+                <p class="hm-lede">You don't need to be the fastest. You need to keep typing. Founded by the Keymaster, 10000wpm.</p>
                 <div class="hm-go"><a class="btn" href="#/type">Start typing</a></div>
               </div>
               <div class="hm-stage" data-map-stage>
@@ -91,18 +91,18 @@ Router.register('home', (() => {
           <a class="btn hw-join" href="#/boss">[ JOIN THE RAID ]</a>
         </section>
 
-        <section class="home-art" aria-label="Art">
+        <section class="home-art" aria-label="The Keymaster">
           <p class="ha-stats">
             <span><b>${TT.ART_WPM}</b> best wpm in his reels</span>
             <span><b>25.5K</b> followers on <a href="https://www.instagram.com/10000wpm/" target="_blank" rel="noopener">Instagram</a></span>
             <span><b>983</b> posts</span>
           </p>
-          <p class="ha-bio">Art types random words from Monkeytype's common 1,000 English words in his reels and runs sound tests on the keyboards brands send him.</p>
+          <p class="ha-bio">The Keymaster types random words from Monkeytype's common 1,000 English words in his reels and runs sound tests on the keyboards brands send him.</p>
         </section>
 
         <section class="sec" id="keyboards">
           <div class="sec-head">
-            <h2>Keyboards Art types on</h2>
+            <h2>Keyboards the Keymaster types on</h2>
             <p>Press or tap a key to type on the board and hear how it sounds.</p>
           </div>
           <div class="kb-layout">
@@ -124,25 +124,25 @@ Router.register('home', (() => {
         </section>
 
         <section class="sec" id="brands">
-          <div class="sec-head"><h2>Send Art a keyboard</h2></div>
+          <div class="sec-head"><h2>Send The Keymaster a keyboard</h2></div>
           <div class="brands">
             <div class="br-how">
-              <p>Art types on new keyboards on camera for his 25.5K followers on Instagram. Each board gets its own reel of him typing on Monkeytype with the sound up.</p>
+              <p>The Keymaster types on new keyboards on camera for his 25.5K followers on Instagram. Each board gets its own reel of him typing on Monkeytype with the sound up.</p>
               <ol>
-                <li>Message Art on Instagram with the board and your launch date.</li>
-                <li>Art types on it and posts the reel.</li>
+                <li>Message The Keymaster on Instagram with the board and your launch date.</li>
+                <li>The Keymaster types on it and posts the reel.</li>
                 <li>Your board is added to the 3D keyboards on this site with its specs and a link to your store.</li>
               </ol>
-              <a class="btn" href="https://ig.me/m/10000wpm" target="_blank" rel="noopener">Message Art on Instagram</a>
+              <a class="btn" href="https://ig.me/m/10000wpm" target="_blank" rel="noopener">Message The Keymaster on Instagram</a>
             </div>
             <div class="br-list">
-              <h3>Boards Art has typed on</h3>
+              <h3>Boards the Keymaster has typed on</h3>
               <ul class="board-list">${BOARDS.map(b => `<li>${e(b)}</li>`).join('')}</ul>
             </div>
           </div>
         </section>
 
-        <p class="since">Art could have typed <b data-since>0</b> words since you opened this page.</p>
+        <p class="since">The Keymaster could have typed <b data-since>0</b> words since you opened this page.</p>
       </div>`;
 
     stops.push(WorldMap.mount(el.querySelector('.hero-map')));

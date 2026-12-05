@@ -18,7 +18,7 @@
   // ---------- the arena: 3D, HP, words, labels, ticker, alerts and the results card ----------
   // Both views build one and feed it snapshots and events; it never runs the fight.
   // who: the name on the player's HP box (Art on the stream; an Outbreak says You)
-  function Arena(host, { mode, boss, onReady, inset, who = 'Art' }) {
+  function Arena(host, { mode, boss, onReady, inset, who = 'The Keymaster' }) {
     host.innerHTML = `
       <section class="sb-arena" data-mode="${mode}" aria-label="Superboss fight">
         <div class="sb-loading">Loading</div>
@@ -42,7 +42,7 @@
           <div class="sb-buffs" data-a="buffs"></div>
         </div>
         <div class="sb-type" data-a="type">
-          <div class="sb-clash" data-a="clash" hidden><span class="sb-clash-a">Art</span><div class="sb-clash-bar"><i data-a="clashfill"></i><b data-a="clashmark"></b></div><span class="sb-clash-b" data-a="clashboss"></span><div class="sb-clash-t"><i data-a="clasht"></i></div></div>
+          <div class="sb-clash" data-a="clash" hidden><span class="sb-clash-a">The Keymaster</span><div class="sb-clash-bar"><i data-a="clashfill"></i><b data-a="clashmark"></b></div><span class="sb-clash-b" data-a="clashboss"></span><div class="sb-clash-t"><i data-a="clasht"></i></div></div>
           <div class="sb-attacks" data-a="attacks"></div>
           <div class="sb-finish" data-a="finish" hidden></div>
           <div class="sb-line" data-a="line"></div>
@@ -124,7 +124,7 @@
       if (!S2 || !Combat.Selector) return;
       if (sel && wselOn !== sel.combo) {
         const tier = S2.tierFor(sel.combo);
-        wsel ||= Combat.Selector.create(root, { note: () => 'Art is picking a special.' });
+        wsel ||= Combat.Selector.create(root, { note: () => 'The Keymaster is picking a special.' });
         wsel.watch({ combo: sel.combo, tier: tier.at, index: S2.tierIndex(tier), name: tier.name, color: tier.color, cards: sel.spells.map(id => S2.card(Combat.spell(id))) });
         wselOn = sel.combo;
       } else if (!sel && wselOn) {
@@ -357,7 +357,7 @@
       if (n === 'stagger') banner("It's weakened!", 'Finish it off!', 'finish stagger', Math.max(1200, d.ms || 1500));
       if (n === 'finishFail') banner('Too slow', 'It healed to 12% HP.', 'enrage', 2000);
       if (n === 'neck' && d.on) banner('Neck open', 'Core words deal triple damage for 5 seconds.', 'phase', 1600);
-      if (n === 'hype' && d.full) { const sp = Combat.spell(d.spell); banner('Hype train', `The crowd gave Art ${sp ? sp.word : 'a spell'}. Type it to cast it.`, 'hype', 2400); }
+      if (n === 'hype' && d.full) { const sp = Combat.spell(d.spell); banner('Hype train', `The crowd gave the Keymaster ${sp ? sp.word : 'a spell'}. Type it to cast it.`, 'hype', 2400); }
       if (n === 'drop' || (n === 'support' && !d.drop)) alert(d);   // a support item alerts as it drops, chaos as it lands
       if (n === 'go') { lastPhase = 1; enrageShown = false; }
       // big callouts on the moments that matter: a block, an interrupt, a hit on Art
@@ -446,7 +446,7 @@
       box.innerHTML = `
         <div class="sb-card ${r.won ? 'won' : 'lost'}">
           ${mine ? GameGuard.opHtml(r.won) : ''}
-          <div class="sb-card-h"><span class="label">// ${r.won ? 'BOSS DOWN' : 'FIGHT LOST'}</span><h2>${r.won ? `${esc(r.bossName)} is down` : `Art lost to ${esc(r.bossName)}`}</h2><p>${esc(r.dialName)} difficulty, phase ${r.phase} of 3</p></div>
+          <div class="sb-card-h"><span class="label">// ${r.won ? 'BOSS DOWN' : 'FIGHT LOST'}</span><h2>${r.won ? `${esc(r.bossName)} is down` : `The Keymaster lost to ${esc(r.bossName)}`}</h2><p>${esc(r.dialName)} difficulty, phase ${r.phase} of 3</p></div>
           <dl class="sb-stats">
             <div><dt>Time</dt><dd>${clock(r.ms)}<small>${r.wpm} wpm</small></dd></div>
             <div><dt>Damage</dt><dd>${fmt(Math.round(r.dmg))}</dd></div>
@@ -631,13 +631,13 @@
     const o = store('wpm-sb-pick') || { boss: 'hydra', dial: 'typemaster' };
     el.innerHTML = `
       <div class="sb-lobby">
-        <div class="play-head"><div class="title-block"><h1>Superboss_</h1><p>// ART'S LIVE FIGHTS</p></div>
+        <div class="play-head"><div class="title-block"><h1>Superboss_</h1><p>// THE KEYMASTER'S LIVE FIGHTS</p></div>
           <div class="sb-go">
           <a class="btn" data-k="stream" href="#/superboss/stream/hydra/typemaster">Stream this fight</a>
           <a class="btn out" data-k="watch" href="#/superboss/watch">Watch the stream</a>
           </div>
         </div>
-        <p class="sb-lede">Art fights these bosses live on stream. Viewers watch here and spend coins to help him or make the fight harder.</p>
+        <p class="sb-lede">The Keymaster fights these bosses live on stream. Viewers watch here and spend coins to help him or make the fight harder.</p>
         <div class="sb-pick">
           <ol class="sb-bosses" aria-label="Bosses">
             ${SuperData.BOSSES.map(b => `<li><button type="button" class="sb-bossbtn" data-b="${b.id}"><span class="sb-bn">0${b.n}</span><span class="sb-bt"><b>${esc(b.name)}</b><span>${esc(b.core)}</span><small>3 phases, enrages at ${clock(b.enrageS * 1000)}</small></span></button></li>`).join('')}
@@ -651,7 +651,7 @@
           </div>
           <p class="sb-dialnote" data-k="dialnote"></p>
         </section>
-        <p class="sb-note">Art opens Stream this fight on his streaming PC and captures the window in OBS at 1920x1080. Viewers open Watch the stream.</p>
+        <p class="sb-note">The Keymaster opens Stream this fight on his streaming PC and captures the window in OBS at 1920x1080. Viewers open Watch the stream.</p>
       </div>`;
     const q = k => el.querySelector(`[data-k="${k}"]`);
     let preview = null;
@@ -778,7 +778,7 @@
       if (spx) spx.off();
       spx = Combat.Selector ? Combat.Selector.flow({ me: fight.me, host: () => q('arena').querySelector('.sb-arena'), sfx: (n, x) => sound.play(n, x),
         pause: on => selHold(on), cast: r => fight.pickCast(r), cine: r => playCine(r) }) : null;
-      host = SuperStream.host([bc], { fight, name: 'Art', sim: true, onChat: m => side.chat(m), onViewers: n => side.watching(n) });
+      host = SuperStream.host([bc], { fight, name: 'The Keymaster', sim: true, onChat: m => side.chat(m), onViewers: n => side.watching(n) });
       offs.push(fight.on('*', (n, d) => {
         arena.event(n, d);
         sound.event(n, d);
@@ -820,7 +820,7 @@
       };
       // Art went down: the screen shuts down (GameGuard.shutdown) before the result card
       if (r.won) arena.whenDone(show);
-      else setTimeout(() => GameGuard.shutdown({ boot: ["> Art's link ... restored"] }).then(() => { if (el && el.isConnected) show(); }), 900);
+      else setTimeout(() => GameGuard.shutdown({ boot: ["> The Keymaster's link ... restored"] }).then(() => { if (el && el.isConnected) show(); }), 900);
     }
     // leaving mid-fight asks first, Esc pauses, and ending shows the result (Gid, 28 Nov 2026)
     GameGuard.start({
@@ -1006,15 +1006,15 @@
       <div class="sb-watch">
         <div class="sb-wbar">
           <span class="sb-simtag" data-k="tag">Connecting</span>
-          <h1 data-k="title">Art vs ${esc(B.name)}</h1>
+          <h1 data-k="title">The Keymaster vs ${esc(B.name)}</h1>
           <span class="sb-party"><b data-k="party">0</b> in the watch party</span>
         </div>
-        <p class="sb-simnote" data-k="simnote" hidden>Art isn't live yet. A bot types for him and the chat and other buyers are bots too.</p>
+        <p class="sb-simnote" data-k="simnote" hidden>The Keymaster isn't live yet. A bot types for him and the chat and other buyers are bots too.</p>
         <div class="sb-wgrid">
           <div class="sb-warena" data-k="arena"></div>
           <aside class="sb-wside">
             <section class="sb-shop" aria-labelledby="sb-shop-h">
-              <div class="sb-shop-h"><h2 id="sb-shop-h">Support Art</h2><span class="coins-inline">${UI.coin()}<b data-k="coins">0</b></span></div>
+              <div class="sb-shop-h"><h2 id="sb-shop-h">Support The Keymaster</h2><span class="coins-inline">${UI.coin()}<b data-k="coins">0</b></span></div>
               <p class="sb-shopnote" data-k="shopnote">Items land in the fight with your name on them.</p>
               <h3>Help</h3>
               <div class="sb-items" data-k="help"></div>
@@ -1062,7 +1062,7 @@
     });
     coins();
     // Art's camera: the real stream carries it; until then his avatar sits in the corner of the arena
-    const pip = UI.el(`<div class="sb-pip" aria-hidden="true"><img alt="" width="96" height="96" src="${UI.avatar(0, 160)}"><span>Art's camera shows here when he is live</span></div>`);
+    const pip = UI.el(`<div class="sb-pip" aria-hidden="true"><img alt="" width="96" height="96" src="${UI.avatar(0, 160)}"><span>The Keymaster's camera shows here when he is live</span></div>`);
     arena.root.append(pip);
 
     const watch = SuperStream.watch({
@@ -1070,7 +1070,7 @@
       state: s => {
         snap = s;
         if (!synced && (s.status === 'fight' || s.status === 'stagger' || s.status === 'finish')) { synced = true; sound.sync(s); }
-        if (s.boss !== B.id || s.dial !== T.id) { B = SuperData.boss(s.boss); T = SuperData.dial(s.dial); q('title').textContent = `Art vs ${B.name}, ${T.name}`; }
+        if (s.boss !== B.id || s.dial !== T.id) { B = SuperData.boss(s.boss); T = SuperData.dial(s.dial); q('title').textContent = `The Keymaster vs ${B.name}, ${T.name}`; }
         arena.state(s); sound.state(s); side.hype(s.hype);
         paintShop();
       },
@@ -1082,7 +1082,7 @@
         q('tag').textContent = m === 'sim' ? 'Simulated stream' : 'Live';
         q('tag').classList.toggle('live', m === 'live');
         q('simnote').hidden = m !== 'sim';
-        q('title').textContent = `Art vs ${B.name}, ${T.name}`;
+        q('title').textContent = `The Keymaster vs ${B.name}, ${T.name}`;
       },
       // the simulated stream starts the next fight 12 seconds after one ends
       end: r => arena.whenDone(() => {

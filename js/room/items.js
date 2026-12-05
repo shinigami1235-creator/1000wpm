@@ -1101,8 +1101,8 @@
     { id: 'monitor-dual', name: 'Dual monitors', category: 'Monitors', price: 2800, size: [4.6, 1.1], surface: true, desc: 'Two 24-inch monitors on one arm.', build: K_(monitorDual) },
     // Keyboards
     { id: 'keyboard-basic', name: 'Black keyboard', category: 'Keyboards', price: 300, size: [1.4, 0.65], wall: false, surface: true, desc: 'A black 75% keyboard with a green backlight.', build: (THREE, RB) => RoomKit(THREE, RB).keyboard(board('basic')) },
-    kbItem('aula-f99', 'AULA F99 Pro', 1400, 'The 96% gasket-mount board Art types on, in grey and white with red accents.', [1.75, 0.65]),
-    kbItem('womier-sk61he', 'Womier SK61 HE', 1500, 'The aluminium 60% Hall-effect board from Art\'s collab.', [1.3, 0.5]),
+    kbItem('aula-f99', 'AULA F99 Pro', 1400, 'The 96% gasket-mount board the Keymaster types on, in grey and white with red accents.', [1.75, 0.65]),
+    kbItem('womier-sk61he', 'Womier SK61 HE', 1500, 'The aluminium 60% Hall-effect board from the Keymaster\'s collab.', [1.3, 0.5]),
     kbItem('loga-yaksa', 'LOGA Yaksa Pro 75 Clear', 1800, 'A clear purple 75% board with a knob and a small screen.', [1.4, 0.7]),
     kbItem('attackshark-x68he', 'Attack Shark X68 HE', 1200, 'A black 65% magnetic board with white keys and orange accents.', [1.35, 0.5]),
     kbItem('corsair-vanguard96', 'Corsair Vanguard 96', 2400, 'A black 96% wireless board with MLX switches.', [1.75, 0.65]),

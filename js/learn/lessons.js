@@ -15,12 +15,12 @@ window.LEARN = (() => {
   // words for the home row on QWERTY and QWERTZ, where it holds a s d f g h j k l
   const HOME_WORDS = 'as add ads all ask asks dad dads fad fall falls flag flags flash flask gal gas glad glass had half hall halls has hash lad lads lag lash lass sad salad salsa sash shall slash dash ash alas sag'.split(' ');
   const NUMBERS = ['room 204', '10 cats', '7 days', '24 hours', '365 days', 'the year 2026', '50 coins', '12 eggs', '3 cups', '60 seconds', '100 words', '8 lessons', '4 keys', 'page 38', '90 minutes', '15 tests', 'bus 61', '29 steps', 'flat 7b', '1 or 2'];
-  const PUNCT = ['Yes, it is.', 'Who won?', 'Stop!', 'It\'s late.', 'I\'m here, Art.', 'Dad, wait!', 'Is it done?', 'Wow, that\'s fast.', 'Don\'t look down.', 'Ready? Go!', 'Tea, toast and jam.', 'She said yes.', 'We won!', 'Can you see it?', 'No, not yet.', 'Here it is.'];
+  const PUNCT = ['Yes, it is.', 'Who won?', 'Stop!', 'It\'s late.', 'I\'m here, Keymaster.', 'Dad, wait!', 'Is it done?', 'Wow, that\'s fast.', 'Don\'t look down.', 'Ready? Go!', 'Tea, toast and jam.', 'She said yes.', 'We won!', 'Can you see it?', 'No, not yet.', 'Here it is.'];
   const SYMBOLS = ['(yes)', '[1, 2, 3]', 'x = 5;', 'a + b', 'a - b', 'x * y', 'a / b', '"hello"', "'ok'", 'i++', '{ a: 1 }', '<b>', 'a != b', 'x >= 10', 'f(x)', 'list[0]', 'user_name', 'n += 2', '"a" + "b"', 'if (a > b)', 'x: 10;', '(a + b) * c', '[x, y]', '{ }', 'a == b', 'url/path', 'key: "value"'];
   const SENTENCES = [
     'The cat sat on the warm desk.', 'We type a little every day.', 'Rest your hands on the home row.', 'Look at the screen and keep going.',
     'She found her keys under the bed.', 'The bus was late again today.', 'He made tea and sat by the window.', 'My new keyboard is very quiet.',
-    'Rain fell on the roof all night.', 'They walked to the park after lunch.', 'Art types fast on every keyboard.', 'Our team won the game last week.',
+    'Rain fell on the roof all night.', 'They walked to the park after lunch.', 'The Keymaster types fast on every keyboard.', 'Our team won the game last week.',
     'The shop opens at nine.', 'I left my phone at home.', 'Put the cups back on the shelf.', 'The dog ran after the ball.',
   ];
 
