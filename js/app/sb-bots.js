@@ -66,8 +66,8 @@ window.SuperBots = (() => {
   const POSTS = [[-3.9, 0.8, 1.6], [3.7, 1.5, 1.0], [-6.6, 2.3, 3.0], [6.4, 2.8, 2.6]];
   const CAP = 4;
   // how each kind of attack is dodged when the block word is in: a weave
-  const WEAVE_V = { lunge: 'lunge3', volley: 'thread', wave: 'leap', beam: 'roll' };
-  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', burrow: 'roll', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', bomb: 'thread', spit: 'thread', packet: 'thread' };
+  const WEAVE_V = { lunge: 'lunge3', volley: 'thread', wave: 'leap', beam: 'roll', skim: 'leap', alt: 'none' };
+  const WEAVE = { bite: 'duck', lunge: 'duck', breach: 'leap', sweep: 'leap', coil: 'leap', burrow: 'roll', slam: 'leap', overflow: 'roll', breath: 'roll', laser: 'roll', beam: 'roll', storm: 'thread', combo: 'none', bomb: 'thread', spit: 'thread', packet: 'thread' };
 
   function create(THREE, scene, K, o) {
     const V = THREE.Vector3, C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k);
@@ -992,7 +992,10 @@ window.SuperBots = (() => {
       if (weaveQ && t >= weaveQ.at && bot) {
         const sd = Math.random() < 0.5 ? -1 : 1, k = weaveQ.kind;
         faceVecs(M.yaw);
-        if (k === 'duck') { bot.move('duck', { len: 0.42 }); jink(right.x * sd * 4, right.z * sd * 4, -3); }
+        if (k === 'none') { /* the boss times this dodge itself (weave(kind, side)) */ }
+        // (5 Dec 2026, the Hydra's bite combo) one sidestep to a given side, timed by the boss to each bite
+        else if (k === 'side') { const s2 = weaveQ.side || sd; bot.dodge(s2); jink(right.x * s2 * 6.5, right.z * s2 * 6.5, rnd(-0.5, 1.5)); }
+        else if (k === 'duck') { bot.move('duck', { len: 0.42 }); jink(right.x * sd * 4, right.z * sd * 4, -3); }
         else if (k === 'leap') { bot.move('leap', { len: 0.5 }); jink(right.x * sd * 2, right.z * sd * 2, 5); }
         else if (k === 'thread') { bot.move('sidestep', { len: 0.34, side: sd }); jink(right.x * sd * 6, right.z * sd * 6, 1.5); weaveQ = { at: t + 0.28, kind: 'thread2', side: -sd }; }
         else if (k === 'lunge3') { bot.move('duck', { len: 0.4 }); jink(right.x * sd * 3, right.z * sd * 3, -3.5); weaveQ = { at: t + 0.2, kind: 'roll2', side: -sd }; }
@@ -1207,7 +1210,7 @@ window.SuperBots = (() => {
       },
       // a team-up's partner (js/app/combat/teamup.js): the helpers flying a full bot now
       mates: () => allies.filter(a => a.item === 'mate' && a.state !== 'out' && a.f && a.f.group && !a.f.inst).map(a => ({ name: a.name, color: a.col, f: a.f })),
-      weave: kind => { if (!fin) weaveQ = { at: t + 0.02, kind: kind || 'roll' }; },
+      weave: (kind, side) => { if (!fin) weaveQ = { at: t + 0.02, kind: kind || 'roll', side }; },
       // a boss cutscene mid-fight (Sovereign Protocol's phase changes): every bot and item off the stage until it ends
       offStage: on => { offStage = !!on; },
       pin: p => { pin = p; if (p) { M.p.set(p.x, 0, p.z); M.lift = p.lift; M.v.set(0, 0, 0); M.liftV = 0; } },

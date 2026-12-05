@@ -662,8 +662,93 @@ window.SuperFight = (() => {
       const AVG = { fork: 4, root: 7, patch: 6 }, WORDS = { fork: 5, root: 7, patch: 6 };
       const heads = B.heads.map((h, i) => ({ ...h, i, max: 1, hp: 1, up: true, downUntil: 0, lastHit: 0, tid: null, word: '' }));
       const REGROW = [0, 9000, 7500, 6000], REGEN = [0, 0.08, 0.1, 0.13];
-      let neckUntil = 0, nextBite = 0, nextBreath = 0, nextMend = 0, nextSlam = Infinity, biteWarn = false, mendAt = 0;
+      let neckUntil = 0, nextBite = 0, nextBig = 0, nextMend = 0, biteWarn = false, mendAt = 0;
       const head = id => heads.find(h => h.id === id);
+      // (5 Dec 2026, Gid: "each one has a different element. fire electric water") Root breathes fire, Fork lightning and
+      // Patch water. The big attacks come one at a time from a list per phase (window.__hydraAtk picks one, for clips):
+      //   breath  one head's element at Art's bot, the heads taking turns. Block it
+      //   combo   alternating bites, three to five, the bot dodging side to side. Block it and the bot counters the last head
+      //   lunge   a head skims in low over the water. Block it and the bot hops over it and counters that head
+      //   storm   (2 heads on) every head breathes its element one after another. Block it
+      //   slam    (phase 2 on) the hull rises and drops a wave, or every head lunges
+      //   clash   (phase 3, all three on) the heads charge together and breathe on one point while Art's bot fires back: a
+      //           push like Sovereign Protocol's Clash, every right key pushing Art's side. Won, the beams blow back into
+      //           the heads for a big hit; lost, a big hit on Art
+      const ELEM = { root: 'fire', fork: 'shock', patch: 'water' };
+      const soft = n => Math.round(n * (T.wpm < 100 ? 0.7 : 1));
+      const DMG = { breath: [0, 14, 16, 18], storm: [0, 15, 17, 19], combo: [0, 10, 12, 13], lunge: [0, 11, 12, 13], slam: [0, 10, 10, 12] };
+      const ORDER = [[], ['breath', 'combo', 'lunge', 'breath', 'combo'], ['breath', 'combo', 'slam', 'storm', 'lunge', 'combo'], ['storm', 'combo', 'breath', 'lunge', 'slam', 'combo', 'breath']];
+      const CLASH_IN = 1800, CLASH_MS = 5500, CLASH_GAP = 32000;
+      const letterRate = () => T.cps * ((typeof window !== 'undefined' && window.__clashK) || 0.7);
+      let bigTurn = 0, breathTurn = 0, nextClash = Infinity, clash = null, biter = null, biteN = 0;
+      const blockLive = () => F.targets.some(x => x.kind === 'block');
+      const holdAll = until => { nextBig = Math.max(nextBig, until); nextBite = Math.max(nextBite, until); nextMend = Math.max(nextMend, until); biteWarn = false; };
+      function bigAttack(at) {
+        const up = ['root', 'fork', 'patch'].map(head).filter(h => h.up), p = F.phase;
+        if (!up.length) { nextBig = at + 1500; return; }
+        const L = ORDER[p];
+        let kind = (typeof window !== 'undefined' && window.__hydraAtk) || L[bigTurn++ % L.length];
+        if (kind === 'storm' && up.length < 2) kind = 'breath';
+        if (kind === 'slam' && p < 2) kind = 'combo';
+        if (kind === 'breath') {
+          const h = up[breathTurn++ % up.length];
+          const w = p >= 3 ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
+          const ms = F.win(w.length, 1.7) + 400;
+          F.addTarget('block', w, ms, { owner: h.id, attack: 'breath', dmg: soft(DMG.breath[p]) });
+          F.emit('windup', { kind: 'breath', owner: h.id, el: ELEM[h.id], ms });
+          nextBig = at + ms + F.gap([0, 6000, 5300, 4600][p]);
+        } else if (kind === 'storm') {
+          const ids = up.map(h => h.id), w = F.phrase(), ms = F.win(w.length, 1.7) + 900;
+          F.addTarget('block', w, ms, { owner: 'body', attack: 'storm', dmg: soft(DMG.storm[p]) });
+          F.emit('windup', { kind: 'storm', heads: ids, els: ids.map(id => ELEM[id]), ms });
+          nextBig = at + ms + F.gap([0, 6800, 6200, 5400][p]);
+        } else if (kind === 'combo') {
+          const n = [0, 3, 4, 5][p], seq = Array.from({ length: n }, (_, i) => up[i % up.length].id);
+          const w = F.pick(['cyber', 'common'], [5, 9]), ms = F.win(w.length, 1.6) + 700;
+          F.addTarget('block', w, ms, { owner: 'body', attack: 'combo', dmg: soft(DMG.combo[p]), seq });
+          F.emit('windup', { kind: 'combo', seq, ms });
+          nextBig = at + ms + 1400 + F.gap([0, 5600, 4900, 4200][p]);
+        } else if (kind === 'lunge') {
+          const h = up[Math.floor(F.rng() * up.length)];
+          const w = F.pick(['cyber', 'common'], [4, 7]), ms = F.win(w.length, 1.6) + 600;
+          F.addTarget('block', w, ms, { owner: h.id, attack: 'lunge', dmg: soft(DMG.lunge[p]) });
+          F.emit('windup', { kind: 'lunge', owner: h.id, ms });
+          nextBig = at + ms + F.gap([0, 5700, 5000, 4400][p]);
+        } else {
+          // the tidal slam: the hull rises and drops, and a wave rolls at Art, or every head lunges
+          const w = F.pick(['cyber', 'common'], [5, 8]);
+          const ms = F.win(w.length, 1.7) + 1100;
+          F.addTarget('block', w, ms, { owner: 'body', attack: 'slam', dmg: soft(DMG.slam[p]) });
+          F.emit('windup', { kind: 'slam', owner: 'body', ms });
+          nextBig = at + ms + F.gap([0, 6400, 6400, 5600][p]) * (T.wpm < 100 ? 1.3 : 1);
+        }
+        nextBite = Math.max(nextBite, nextBig - F.gap(3500));
+      }
+      function startClash(at) {
+        clash = { at, live: at + CLASH_IN, due: at + CLASH_IN + CLASH_MS, pos: 0, last: at + CLASH_IN, total: CLASH_MS, stage: 1 };
+        F.emit('windup', { kind: 'clash', ms: CLASH_IN, len: CLASH_MS, heads: ['root', 'fork', 'patch'].filter(id => head(id).up) });
+        holdAll(clash.due + 3000);
+      }
+      function clashTick(at) {
+        const c = clash;
+        if (at < c.live) return;
+        const dt = Math.min(0.25, (at - c.last) / 1000); c.last = at;
+        c.pos -= dt / 2;
+        if (typeof window !== 'undefined' && window.__clashPush) c.pos += dt * window.__clashPush;
+        if (c.pos <= -1 || c.pos >= 1 || at >= c.due) endClash(at, c.pos >= 0);
+      }
+      function endClash(at, won) {
+        const c = clash; clash = null;
+        if (won) F.deal(F.maxHp * 0.035, { src: 'clash', at: 'core', crit: true });
+        else F.hurtArt(soft(18), 'clash');
+        F.emit('attack', { kind: 'clash', won, pos: +c.pos.toFixed(3) });
+        holdAll(at + (won ? 4200 : 2600));
+        nextClash = at + F.gap(CLASH_GAP);
+      }
+      // (5 Dec 2026, Gid: "1 head phase 1, phase 2 another appears, and phase 3 is 3") Root fights alone in phase 1, Fork
+      // grows out of its socket at phase 2 and Patch breaks out of the hull at phase 3. window.__hydraAllHeads keeps all three
+      const ARRIVE = { root: 1, fork: 2, patch: 3 };
+      const present = h => (typeof window !== 'undefined' && window.__hydraAllHeads) || F.phase >= ARRIVE[h.id];
       // in the one line a head can't be picked to focus on, so heads are a little smaller there
       const size = h => Math.round(WORDS[h.id] * AVG[h.id] * 1.6 * (1 + 0.15 * (F.phase - 1)) * (T.wpm / 150 * 0.5 + 0.5) * (F.inline ? 0.8 : 1));
       function newWord(h) {
@@ -675,7 +760,7 @@ window.SuperFight = (() => {
         h.up = false; h.hp = 0; h.downUntil = F.now() + F.gap(REGROW[F.phase]) / (F.phase > 1 ? 1 : 1);
         if (h.tid) { F.drop(h.tid); h.tid = null; }
         // cutting a head stops its attack
-        for (const x of F.targets.filter(x => x.owner === h.id && x.kind === 'block')) { F.drop(x.id); F.emit('cancel', { id: x.id, attack: x.attack }); }
+        for (const x of F.targets.filter(x => x.owner === h.id && x.kind === 'block')) { F.drop(x.id); F.emit('cancel', { id: x.id, attack: x.attack, owner: x.owner }); }
         F.emit('sever', { head: h.id });
         F.deal(F.maxHp * 0.015, { src: 'sever', at: 'head:' + h.id, crit: true });
         if (heads.every(x => !x.up) && !neckUntil) {
@@ -692,8 +777,8 @@ window.SuperFight = (() => {
       return {
         init() {
           const at = F.now();
-          heads.forEach(h => { h.max = size(h); h.hp = h.max; h.lastHit = at; newWord(h); });
-          nextBite = at + F.gap(4500); nextBreath = at + F.gap(9000); nextMend = at + F.gap(7000);
+          heads.forEach(h => { h.max = size(h); if (present(h)) { h.hp = h.max; h.lastHit = at; newWord(h); } else { h.up = false; h.hp = 0; h.absent = true; h.downUntil = Infinity; } });
+          nextBite = at + F.gap(4500); nextBig = at + F.gap(6500); nextMend = at + F.gap(7000);
         },
         typed(tg, text, ok) {
           const h = head(tg.owner);
@@ -707,31 +792,27 @@ window.SuperFight = (() => {
         },
         tick(at, dt) {
           for (const h of heads) {
-            if (!h.up && !neckUntil && at >= h.downUntil) regrow(h, 1);
+            if (!h.up && !h.absent && !neckUntil && at >= h.downUntil) regrow(h, 1);
             if (h.up && at - h.lastHit > 2500 && h.hp < h.max) h.hp = Math.min(h.max, h.hp + h.max * REGEN[F.phase] * dt);
           }
           if (neckUntil && at >= neckUntil) {
             neckUntil = 0; F.setStack(false);
             F.emit('neck', { on: false });
-            heads.forEach(h => { if (!h.up) regrow(h, 1); });
+            heads.forEach(h => { if (!h.up && !h.absent) regrow(h, 1); });
           }
-          if (neckUntil || F.stunned()) { nextBite = Math.max(nextBite, at + 900); return; }
-          const fork = head('fork'), root = head('root'), patch = head('patch');
-          // Fork bites on a timer; a 0.9 s warning gives time to finish cutting it
-          if (!biteWarn && at >= nextBite - 900 && fork.up) { biteWarn = true; F.emit('windup', { kind: 'bite', owner: 'fork', ms: 900 }); }
+          if (clash) { clashTick(at); return; }
+          if (neckUntil || F.stunned()) { nextBite = Math.max(nextBite, at + 900); nextBig = Math.max(nextBig, at + 900); return; }
+          const patch = head('patch');
+          // a bite on a timer from the heads in turn (Fork first when it's on); a 0.9 s warning gives time to finish cutting it
+          if (!biteWarn && at >= nextBite - 900) {
+            const up = ['fork', 'root', 'patch'].map(head).filter(h => h.up);
+            if (up.length) { biter = up[biteN++ % up.length]; biteWarn = true; F.emit('windup', { kind: 'bite', owner: biter.id, ms: 900 }); }
+          }
           if (at >= nextBite) {
-            // a bite chips HP and keeps the combo; only cutting Fork stops them
-            if (fork.up) { F.emit('attack', { kind: 'bite', owner: 'fork' }); F.chip([0, 3, 4, 5][F.phase], 'bite'); }
+            // a bite chips HP and keeps the combo; only cutting the head stops it
+            if (biteWarn && biter && biter.up) { F.emit('attack', { kind: 'bite', owner: biter.id }); F.chip([0, 3, 4, 5][F.phase], 'bite'); }
             biteWarn = false; nextBite = at + F.gap([0, 6500, 5500, 4500][F.phase]);
           }
-          // Root breathes: block it, or cut Root before it lands
-          if (at >= nextBreath && root.up && !F.targets.some(x => x.attack === 'breath')) {
-            const w = F.phase >= 3 ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
-            const ms = F.win(w.length, 1.7) + 400;
-            F.addTarget('block', w, ms, { owner: 'root', attack: 'breath', dmg: [0, 14, 16, 18][F.phase] });
-            F.emit('windup', { kind: 'breath', owner: 'root', ms });
-            nextBreath = at + ms + F.gap([0, 11000, 9500, 8000][F.phase]);
-          } else if (at >= nextBreath && !root.up) nextBreath = at + 1500;
           // Patch mends the other heads, and from phase 2 puts cut heads back on
           if (!mendAt && at >= nextMend && patch.up) { mendAt = at + 1200; F.emit('windup', { kind: 'mend', owner: 'patch', ms: 1200 }); }
           if (mendAt && at >= mendAt) {
@@ -739,24 +820,34 @@ window.SuperFight = (() => {
             if (patch.up) {
               heads.forEach(h => { if (h.up && h !== patch) h.hp = Math.min(h.max, h.hp + h.max * 0.25); });
               F.heal(F.maxHp * 0.006);
-              if (F.phase >= 2) heads.forEach(h => { if (!h.up && !neckUntil) regrow(h, 0.5); });
+              if (F.phase >= 2) heads.forEach(h => { if (!h.up && !h.absent && !neckUntil) regrow(h, 0.5); });
               F.emit('attack', { kind: 'mend', owner: 'patch' });
             }
           } else if (!patch.up && at >= nextMend) nextMend = at + 1500;
-          // the tidal slam (phase 2 on): the hull rises and drops, and a wave rolls at Art. Block it
-          if (F.phase >= 2 && at >= nextSlam && !F.targets.some(x => x.kind === 'block')) {
-            const w = F.pick(['cyber', 'common'], [5, 8]);
-            const ms = F.win(w.length, 1.7) + 1100;
-            F.addTarget('block', w, ms, { owner: 'body', attack: 'slam', dmg: Math.round([0, 10, 10, 12][F.phase] * (T.wpm < 100 ? 0.7 : 1)) });
-            F.emit('windup', { kind: 'slam', owner: 'body', ms });
-            nextSlam = at + ms + F.gap([0, 16000, 16000, 13500][F.phase]) * (T.wpm < 100 ? 1.6 : 1);
-            nextBreath = Math.max(nextBreath, at + ms + 1500);
+          // the big attacks, one block at a time; the Clash when all three heads are on in phase 3
+          if (F.phase >= 3 && at >= nextClash && !blockLive() && ['root', 'fork', 'patch'].every(id => head(id).up)) startClash(at);
+          else if (at >= nextBig && !blockLive() && !mendAt) bigAttack(at);
+        },
+        phase(n) { const at = F.now();
+          // the heads that come with this phase
+          for (const h of heads) if (h.absent && present(h)) { h.absent = false; h.downUntil = 0; if (!neckUntil) regrow(h, 1); F.emit('emerge', { head: h.id }); } nextBig = Math.max(nextBig, at + 3500); nextBite = Math.max(nextBite, at + 3000); nextMend = Math.max(nextMend, at + 3000); biteWarn = false; mendAt = 0; bigTurn = 0; if (n >= 3) nextClash = at + F.gap(12000); heads.forEach(h => { const k = h.hp / h.max; h.max = size(h); h.hp = Math.round(h.max * k); }); },
+        resume() { const at = F.now(); if (neckUntil) { neckUntil = 0; F.setStack(false); } heads.forEach(h => { if (!h.absent) regrow(h, 0.6); }); nextBig = at + 3000; nextBite = at + 2500; nextMend = at + 3000; if (clash) clash = null; if (F.phase >= 3) nextClash = at + F.gap(12000); },
+        // a blocked wave crashes back into the hull: a counter hit, and Fork loses its next bite's timing
+        blocked(x) {
+          if (x.attack === 'slam') { F.deal(F.maxHp * 0.025, { src: 'counter', at: 'core', crit: true }); nextBite = Math.max(nextBite, F.now() + 2500); biteWarn = false; }
+          // a dodged combo or lunge: the bot turns on the head that bit last
+          if (x.attack === 'combo' || x.attack === 'lunge') {
+            const id = x.attack === 'lunge' ? x.owner : x.seq && x.seq[x.seq.length - 1], h = id && head(id);
+            if (h && h.up) { const amt = F.maxHp * 0.011; h.hp -= amt; F.deal(amt, { src: 'counter', at: 'head:' + h.id, crit: true, head: h.id }); if (h.hp <= 0 && F.hp > 0) sever(h); }
+            nextBite = Math.max(nextBite, F.now() + 2000); biteWarn = false;
           }
         },
-        phase(n) { const at = F.now(); nextBreath = Math.max(nextBreath, at + 3500); nextBite = Math.max(nextBite, at + 3000); nextMend = Math.max(nextMend, at + 3000); biteWarn = false; mendAt = 0; if (n >= 2) nextSlam = at + F.gap(n === 2 ? 7000 : 9000); heads.forEach(h => { const k = h.hp / h.max; h.max = size(h); h.hp = Math.round(h.max * k); }); },
-        resume() { const at = F.now(); if (neckUntil) { neckUntil = 0; F.setStack(false); } heads.forEach(h => regrow(h, 0.6)); nextBreath = at + 3000; nextBite = at + 2500; nextMend = at + 3000; nextSlam = at + 8000; },
-        // a blocked wave crashes back into the hull: a counter hit, and Fork loses its next bite's timing
-        blocked(x) { if (x.attack === 'slam') { F.deal(F.maxHp * 0.025, { src: 'counter', at: 'core', crit: true }); nextBite = Math.max(nextBite, F.now() + 2500); biteWarn = false; } },
+        key(good) {
+          const c = clash;
+          if (!c || F.now() < c.live) return;
+          c.pos += good ? 1 / (letterRate() * 2) : -2 / (letterRate() * 2);
+          if (c.pos >= 1) endClash(F.now(), true);
+        },
         stackK: () => 3,
         stackAt: () => 'core',
         spellAt: () => 'core',
@@ -784,9 +875,10 @@ window.SuperFight = (() => {
         },
         snap(at) {
           return {
-            heads: heads.map(h => ({ id: h.id, name: h.name, role: h.role, hp: Math.max(0, Math.round(h.hp)), max: h.max, up: h.up, tid: h.tid, regrowIn: h.up ? 0 : Math.max(0, Math.round((neckUntil || h.downUntil) - at)) })),
+            heads: heads.map(h => ({ id: h.id, name: h.name, role: h.role, hp: Math.max(0, Math.round(h.hp)), max: h.max, up: h.up, absent: !!h.absent, tid: h.tid, regrowIn: h.up ? 0 : Math.max(0, Math.round((neckUntil || h.downUntil) - at)) })),
             neck: neckUntil ? Math.max(0, Math.round(neckUntil - at)) : 0,
             bite: Math.max(0, Math.round(nextBite - at)), mend: mendAt ? Math.max(0, Math.round(mendAt - at)) : 0,
+            clash: clash ? { pos: +clash.pos.toFixed(3), live: at >= clash.live, left: Math.max(0, Math.round(clash.due - at)), total: clash.total, stage: 1 } : null,
           };
         },
       };

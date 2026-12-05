@@ -16,7 +16,9 @@ window.TermSB = (() => {
     lunge: 'LUNGE', sweep: 'TAIL SWEEP', breach: 'BREACH', dive: 'DIVE', tubes: 'TUBE SLAM' };
   // Sovereign Protocol's own (his sweep is a sword, not the Leviathan's tail)
   const SOV = { slash: 'SLASH', sweep: 'SWEEP', panels: 'PANEL STRIKE', charge: 'CHARGE', volley: 'PANEL VOLLEY', rain: 'BLADE RAIN', clash: 'CLASH', portals: 'PORTAL BLADES', crown: 'CROWN' };
-  const nameOf = (k, boss) => (boss === 'sovereign' && SOV[k]) || ATTACK[k] || String(k || 'ATTACK').toUpperCase();
+  // the Kernel Hydra's (5 Dec 2026): any head bites and breathes now, each in its element
+  const HYD = { bite: 'BITE', breath: 'BREATH', combo: 'BITE COMBO', lunge: 'SKIM', storm: 'ELEMENT STORM', slam: 'WAVE', clash: 'CLASH', mend: 'PATCH MEND' };
+  const nameOf = (k, boss) => (boss === 'sovereign' && SOV[k]) || (boss === 'hydra' && HYD[k]) || ATTACK[k] || String(k || 'ATTACK').toUpperCase();
   // how many a wind-up brings and how: the panel volley, the blade rain, the Crown and the Compiler's tubes come one
   // after another (they carry every), the portal blades as a pair
   const UNIT = { volley: d => (d.wheel ? 'wheel segments' : 'panels'), rain: () => 'blades', crown: () => 'swords', tubes: () => 'tubes', portals: () => 'blades' };
@@ -480,7 +482,7 @@ window.TermSB = (() => {
       let html = '';
       if (boss === 'hydra' && s.b && s.b.heads) {
         n.tgh.textContent = '// HEADS';
-        html = '<ol class="wbt-board sbt-heads">' + s.b.heads.map(h => {
+        html = '<ol class="wbt-board sbt-heads">' + s.b.heads.filter(h => !h.absent).map(h => {
           const st = h.up ? `${fmt(h.hp)}/${fmt(h.max)}` : `CUT ${Math.ceil((h.regrowIn || 0) / 1000)}s`;
           return `<li class="${esc(h.id)}${h.up ? '' : ' cut'}"><b>${esc(h.name.toUpperCase())}</b><span class="wbt-hpt">${tbar(h.up ? h.hp / Math.max(1, h.max) : 0, 10)}</span><em>${esc(st)}</em><small>${esc(h.role)}</small></li>`;
         }).join('') + '</ol>';
