@@ -26,6 +26,11 @@ window.Typemaster = (() => {
     celebrate: 'proud',
   };
   const NAME = 'Sybil', TITLE = 'Main Operator';
+  // the welcome's button icons: a page of news, and a double chevron to go
+  const ICON = {
+    doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z M15 3v4h4 M9 11h7 M9 14.5h7 M9 18h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+    go: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6 M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  };
   const KEY = p => 'wpm-tm-' + p;
   const CPS = 38;                       // letters a second as his line types out
   const store = {
@@ -51,14 +56,14 @@ window.Typemaster = (() => {
     // big: the home welcome in the style of Art's mock-up (Gid, 5 Dec 2026): her figure large on the left, a heading,
     // one paragraph a line, then a question and buttons (o.title, o.ask, o.actions [{ label, href, icon }])
     if (o.big) el.innerHTML = `
-      <div class="tm-frame" aria-hidden="true"></div>
+      <div class="tm-frame" aria-hidden="true"></div><div class="tm-hatch" aria-hidden="true"></div>
       <div class="tm-view" aria-hidden="true"><div class="tm-scan"></div></div>
       <div class="tm-body">
         <header class="tm-head"><span class="tm-tag">Incoming transmission // CTRL</span><button type="button" class="tm-x" aria-label="Close">&times;</button></header>
         <div class="tm-id"><svg class="tm-mark" aria-hidden="true"><use href="#i-ctrl"/></svg><p class="tm-name"><b>Operator ${NAME}</b><span>${TITLE} // CTRL</span></p></div>
         ${o.title ? `<h2 class="tm-title">${esc(o.title)}</h2>` : ''}
         <div class="tm-line" aria-hidden="true"></div>
-        <div class="tm-end">${o.ask ? `<p class="tm-ask">${esc(o.ask)}</p>` : ''}${(o.actions || []).length ? `<div class="tm-acts">${o.actions.map((a, i) => `<a class="btn${i ? ' out' : ''}" href="${esc(a.href)}">${a.icon && window.UI ? UI.icon(a.icon) : ''}${esc(a.label)}</a>`).join('')}</div>` : ''}</div>
+        <div class="tm-end">${o.ask ? `<p class="tm-ask">${esc(o.ask)}</p>` : ''}${(o.actions || []).length ? `<div class="tm-acts">${o.actions.map((a, i) => `<a class="btn${i ? ' out' : ''}" href="${esc(a.href)}">${ICON[a.icon] || ''}${esc(a.label)}</a>`).join('')}</div>` : ''}</div>
         <p class="sr-only" aria-live="polite"></p>
       </div>`;
     else el.innerHTML = `
@@ -94,7 +99,7 @@ window.Typemaster = (() => {
       try {
         await Lazy.need('operator');
         if (R.dead) return R;
-        const stage = await OpStage.mount(view, { ops: [{ preset: PRESET, anim: 'idle', rot: o.big ? 0.18 : 0.3, t: 0.6 }], frame: 'waist', span: 0.3, headroom: o.big ? 0.06 : 0.14, live: true, fps: 30, yaw: 0.1, fov: 24, maxDpr: o.big ? 1.5 : 1.25 });
+        const stage = await OpStage.mount(view, { ops: [{ preset: PRESET, anim: 'idle', rot: o.big ? 0.18 : 0.3, t: 0.6 }], frame: o.big ? 'thigh' : 'waist', span: o.big ? 0.36 : 0.3, headroom: o.big ? 0.04 : 0.14, live: true, fps: 30, yaw: 0.1, fov: 24, maxDpr: o.big ? 1.5 : 1.25 });
         if (R.dead) { stage.dispose(); return R; }
         R.stage = stage; view.classList.add('live');
         const s = R.steps[Math.min(R.i, R.steps.length - 1)];

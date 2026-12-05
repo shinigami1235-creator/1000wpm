@@ -78,7 +78,7 @@ window.OpStage = (() => {
       let x0 = Infinity, x1 = -Infinity, top = 0;
       const span = o.span || 0.45;
       for (const c of list) { const s = c.scale; x0 = Math.min(x0, c.x - span * s); x1 = Math.max(x1, c.x + span * s); top = Math.max(top, c.y + c.op.height() * s); }
-      const lo = frame === 'bust' ? top * 0.76 : frame === 'waist' ? top * 0.5 : -0.04;
+      const lo = frame === 'bust' ? top * 0.76 : frame === 'waist' ? top * 0.5 : frame === 'thigh' ? top * 0.34 : -0.04;   // thigh: cut at mid-thigh (Sybil's welcome)
       const hi = frame === 'bust' ? top + 0.06 : frame === 'kneel' ? top * 0.8 : top + (o.headroom ?? 0.32);   // room for arms raised in a win pose
       const cx = (x0 + x1) / 2, cy = (lo + hi) / 2, half = Math.max((hi - lo) / 2, (x1 - x0) / 2 / camera.aspect) * 1.06;
       const d = half / Math.tan(camera.fov * Math.PI / 360);

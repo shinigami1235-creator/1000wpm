@@ -92,9 +92,23 @@
 .tm-acts { display: grid; gap: 8px; }
 .tm-acts .btn { justify-content: center; }
 
+/* on the home map, in the map's right half the way Art's mock-up has it (Gid, 5 Dec 2026) */
+.tm.big.at { top: 22px; right: 22px; bottom: 22px; width: min(56%, 780px); z-index: 6; grid-template-columns: 44% 1fr; }
+.tm.big.at .tm-view { width: 46%; height: calc(100% + 56px); left: 0; -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 7%); mask-image: linear-gradient(0deg, transparent 0, #000 7%); }
+.tm.big.at .tm-body { overflow: auto; padding: 16px 22px 20px 12px; }
+.tm.big .tm-head { padding-bottom: 6px; }
+/* the frame's lit edges and the hatch in its bottom corner */
+.tm-frame::before { content: ""; position: absolute; left: 0; top: 0; width: 36%; height: 3px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.tm-frame::after { content: ""; position: absolute; right: 0; top: 18%; width: 3px; height: 42%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.tm-hatch { position: absolute; right: 26px; bottom: 10px; width: 110px; height: 8px; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(115deg, rgba(var(--accent-rgb),.55) 0 4px, transparent 4px 9px); }
+.tm-acts .btn { gap: 10px; }
+.tm-acts .btn svg { width: 18px; height: 18px; flex: none; }
+.tm.big .tm-title { font-size: 21px; }
+
 @media (max-width: 759px) {
   .tm.big { left: 8px; right: 8px; bottom: 8px; width: auto; grid-template-columns: 1fr; max-height: calc(100dvh - 150px); }
-  .tm.big .tm-view { left: auto; right: 34px; bottom: auto; top: -148px; width: 140px; height: 186px; -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 22%); mask-image: linear-gradient(0deg, transparent 0, #000 22%); }
+  .tm.big .tm-view { left: auto; right: 22px; bottom: auto; top: -178px; width: 170px; height: 220px; -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 22%); mask-image: linear-gradient(0deg, transparent 0, #000 22%); }
   .tm.big .tm-body { grid-column: 1; padding: 12px 14px 14px; overflow: auto; }
   .tm.big .tm-id { padding-right: 120px; }
   .tm.big .tm-name b { font-size: 19px; }
@@ -105,4 +119,11 @@
 @media (prefers-reduced-motion: reduce) {
   .tm { transition: none; }
   .tm-scan::after, .tm-tag::before, .tm-caret, .tm.on .tm-view.live { animation: none; }
+}
+/* the welcome's parts never squeeze into each other: the text scrolls instead, and on short screens the buttons sit side by side */
+.tm.big .tm-body > * { flex-shrink: 0; }
+@media (max-height: 820px) and (min-width: 760px) {
+  .tm.big .tm-line { font-size: 14px; line-height: 1.4; }
+  .tm.big .tm-title { margin-top: 2px; font-size: 19px; }
+  .tm.big .tm-acts { grid-template-columns: 1fr 1fr; }
 }

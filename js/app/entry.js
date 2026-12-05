@@ -506,7 +506,8 @@
       { text: "New intel just came in. Multiple nodes are under attack and we're rallying operators for the next raid.", anim: 'idle' },
       { text: "Your typing is more than speed— it's our weapon. Every word you type helps us push back and secure the network.", anim: 'proud' },
     ], { big: true, title: 'Welcome to CTRL, operator.', ask: 'Ready to join the operation?',
-      actions: [{ label: 'View news', href: '#/commons/news' }, { label: 'Join raid', href: '#/boss' }] })).catch(() => {}), 900);
+      actions: [{ label: 'View news', href: '#/commons/news', icon: 'doc' }, { label: 'Join raid', href: '#/boss', icon: 'go' }],
+      at: document.querySelector('.hm-mapwrap'), atMin: 960 })).catch(() => {}), 900);
   }
   function skip() { if (run && !run.ending) finish(true); }
 
