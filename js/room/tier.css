@@ -245,7 +245,6 @@ html.rm-on footer, html.rm-on .foot, html.rm-on .site-foot { display: none; }
 .rm-kinds button.lock { color: var(--ink-3); cursor: default; display: inline-flex; align-items: center; gap: 4px; }
 .rm-kinds button.lock svg { width: 11px; height: 11px; }
 .rm-kinds button.jump small { font-size: 10px; color: var(--gold); margin-left: 3px; }
-.rm-test { margin-left: 10px; font: 400 11px/1 var(--f-label); letter-spacing: .06em; color: var(--gold); border: 1px dashed rgba(242,194,48,.5); padding: 5px 8px; text-transform: uppercase; }
 .rm-it .th .nsign { width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 8px var(--c)); }
 .rm-it .th .nsign svg { width: 90%; height: auto; }
 .rm-it .th > svg[viewBox$=" 80"] { height: 60%; }
@@ -368,7 +367,6 @@ html.rm-on footer, html.rm-on .foot, html.rm-on .site-foot { display: none; }
   .rm-sub { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px 10px; padding: 0 12px; }
   .rm-kinds { flex-wrap: nowrap; } .rm-kinds button { white-space: nowrap; }
   .rm-sub .rm-slots { flex-wrap: nowrap; } .rm-sub .rm-slots button { white-space: nowrap; }
-  .rm-test { display: none; }
   .rm-visitbar { order: 1; width: auto; }
   .rm-tiers, .rm-visit { grid-template-columns: 1fr 1fr; gap: 8px; }
   .rm-tier .cap, .rm-v .cap { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px; font-size: 13px; }

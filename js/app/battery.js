@@ -15,11 +15,8 @@
 //   - Capacity: a bot's own (BotKit.BOTS[id].battery, 1 for all six now) plus its armour set's
 //     (BotKit.ARMOR[set].battery) plus the best battery cell owned (REWARDS.shop.battery). A capacity of
 //     1.5 drains 1.5 times slower; recharge time stays the same.
-//   - Art's account (profile.art) and streamer mode (Battery.streamer(true) or ?streamer=1) use no battery
-//     and can't be idled out. Training raids don't drain.
-//   - TEST SWITCHES, REMOVE BEFORE LAUNCH: ?battery=off (or Battery.off(true), or the Hangar's "Battery test"
-//     button) turns the battery and the idle knockout off in this browser until ?battery=on; ?battery=full
-//     refills every bot. Search for "REMOVE BEFORE LAUNCH" in battery.js and hangar.js.
+//   - Owner accounts (Gid and Art, profiles.owner), Art's profile (profile.art) and streamer mode
+//     (Battery.streamer(true)) use no battery and can't be idled out. Training raids don't drain.
 //
 //   Battery.info(id)        -> { id, level 0..1, locked, readyIn, fullIn (ms), cap, minutes, low, crit, exempt, raiding }
 //   Battery.start(id) / Battery.drain(ms) / Battery.hit() / Battery.stop()      a raid; drain and hit return
@@ -28,7 +25,7 @@
 //   Battery.price(id)       -> { price, mult, next, paid }      Battery.rush(id) -> { ok, price, reason }
 //   Battery.adsLeft()       Battery.watchAd(id) -> Promise<{ ok, reason }>
 //   Battery.raidBot() / Battery.setRaidBot(id)   the bot picked on the World Boss entry (null: your division's)
-//   Battery.refill()        test switch: every bot to full
+//   Battery.refill()        every bot to full (tools only)
 //   Battery.idle(opts)      the idle tracker the raid uses: key(), step(dtMs, counts, hold) -> 'warn' | 'knock' | null
 //   Battery.cell(info), Battery.panel(id), Battery.wire(root, after), Battery.refresh(root)   shared UI
 //   Battery.create(env)     a separate instance with its own clock and storage (tools/boss/battery-test.js)
@@ -172,16 +169,16 @@
     set: (k, v) => { try { if (window.TT && TT.store) TT.store.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
   const owns = id => !!(window.WPM && WPM.owns && WPM.owns(id));
-  // why this browser uses no battery: 'test' (the test switch), 'art' (Art's account), 'streamer', or ''
+  // why this browser uses no battery: 'owner' (Gid's and Art's accounts, from profiles.owner), 'art', 'streamer', or ''
   const exemptWhy = () => {
-    if (window.Dev && Dev.on() && store.get('wpm-battery-off', '1') === '1') return 'test';   // owner access: no battery unless switched back on
+    if (window.Dev && Dev.on()) return 'owner';
     const p = window.WPM && WPM.profile ? WPM.profile() : {};
     return p.art ? 'art' : (p.streamer || store.get('wpm-streamer', '0') === '1') ? 'streamer' : '';
   };
   const B = create({
     load: () => store.get(KEY, null),
     save: s => store.set(KEY, s),
-    spend: n => !!(window.WPM && WPM.spend(n)),
+    spend: n => !!(window.WPM && WPM.spend(n, 'battery')),
     ad: () => window.adPlayRewarded(),
     exempt: () => !!exemptWhy(),
     capacity: id => {
@@ -202,16 +199,10 @@
   B.raidBotId = () => { const r = B.raidBot(); if (r && window.BotKit && BotKit.ownsBot(r)) return r; return window.BotKit ? BotKit.mine().id : 'pixel'; };
   B.streamer = on => { if (on === undefined) return store.get('wpm-streamer', '0') === '1'; store.set('wpm-streamer', on ? '1' : '0'); };
   B.why = exemptWhy;
-  // the test switch: no battery and no idle knockout in this browser. REMOVE BEFORE LAUNCH (this line, the
-  // 'test' line in exemptWhy, ?battery=off|on|full below and the Hangar's test buttons)
-  B.off = on => { if (on === undefined) return !!(window.Dev && Dev.on()) && store.get('wpm-battery-off', '1') === '1'; store.set('wpm-battery-off', on ? '1' : '0'); };
-  // ?battery=off|on the test switch, ?battery=full refills every bot, ?streamer=1|0 streamer mode. REMOVE BEFORE LAUNCH
-  try {
-    const q = new URLSearchParams(location.search), v = window.Dev && Dev.on() ? q.get('battery') : null;
-    if (v === 'off' || v === 'on') B.off(v === 'off');
-    if (v === 'full') B.refill(ids());
-    if (q.has('streamer') && window.Dev && Dev.on()) B.streamer(q.get('streamer') === '1');   // owner access only
-  } catch (e) {}
+  // the old test switch and its ?battery= and ?streamer= addresses are gone (launch cleanup, 5 Dec 2026); owners
+  // use no battery (exemptWhy). Battery.off() stays for pages that ask, true for an owner.
+  B.off = () => exemptWhy() === 'owner';
+  try { localStorage.removeItem('wpm-battery-off'); } catch (e) {}
 
   // ---------- shared UI ----------
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -230,7 +221,7 @@
   };
   // the line under a cell
   // what an exempt account sees instead of a charge
-  const exText = () => ({ test: 'Battery off (test)', art: 'No battery on this account', streamer: 'No battery in streamer mode' })[exemptWhy()] || 'No battery';
+  const exText = () => ({ owner: 'No battery on owner accounts', art: 'No battery on this account', streamer: 'No battery in streamer mode' })[exemptWhy()] || 'No battery';
   B.exText = exText;
   B.status = i => (i.exempt ? exText()
     : i.locked ? `Ready in ${clock(i.readyIn)}`

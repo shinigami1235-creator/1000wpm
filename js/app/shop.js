@@ -14,17 +14,9 @@ Router.register('shop', (() => {
         <div class="title-block"><h1><span class="pre">&gt;</span>Shop_</h1><p>// ITEMS FOR YOUR ROOM, OPERATOR AND BOTS</p></div>
         <div class="shop-wallet">
           <div class="panel coin-box hot">${UI.coin()}<b data-coins>${UI.fmt(WPM.coins())}</b></div>
-          ${window.Dev && Dev.on() ? `<button type="button" class="btn out sm test-coins" data-test aria-pressed="${WPM.testing()}">${WPM.testing() ? 'Test coins: on' : 'Test coins: off'}</button>` : ''}
         </div>
       </div>
       <div data-body></div>`;
-    // testing only, removed before launch (js/state.js, test coins)
-    const testBtn = el.querySelector('[data-test]');
-    if (testBtn) testBtn.addEventListener('click', e => {
-      WPM.testCoins(!WPM.testing());
-      e.currentTarget.textContent = WPM.testing() ? 'Test coins: on' : 'Test coins: off';
-      e.currentTarget.setAttribute('aria-pressed', String(WPM.testing()));
-    });
     off.push(WPM.on('coins', () => { if (el) el.querySelector('[data-coins]').textContent = UI.fmt(WPM.coins()); paintItems(false); }));
     off.push(WPM.on('inventory', () => paintItems(false)));
     const body = el.querySelector('[data-body]');
@@ -150,13 +142,27 @@ Router.register('shop', (() => {
     const p = el.querySelector('[data-pity]'); if (p) p.textContent = pityText();
   }
   // the opening: the crate shakes and its seams take the rarity's colour, then it bursts and the item comes out
-  let dlg = null;
+  let dlg = null, rolling = false;
+  // a signed-in player's box is rolled on the server, so LootBox.open answers with a Promise; a guest's answers at once
   function openBox() {
-    const L = LB(); if (!L || !el) return;
+    const L = LB(); if (!L || !el || rolling) return;
     const r = L.open(items());
+    if (r && typeof r.then === 'function') {
+      rolling = true;
+      const btns = [el.querySelector('[data-box-open]'), dlg && dlg.querySelector('[data-again]')].filter(Boolean);
+      btns.forEach(b => { b.disabled = true; });
+      r.then(res => { rolling = false; btns.forEach(b => { b.disabled = false; }); showBox(L, res); });
+      return;
+    }
+    showBox(L, r);
+  }
+  function showBox(L, r) {
+    if (!el) return;
     if (!r.ok) {
       const m = el.querySelector('[data-box-msg]');
-      if (m) m.textContent = r.reason === 'coins' ? `You need ${UI.fmt(L.cfg().price - WPM.coins())} more coins.` : 'The box is empty.';
+      if (m) m.textContent = r.reason === 'coins' ? `You need ${UI.fmt(L.cfg().price - WPM.coins())} more coins.`
+        : r.reason === 'server' ? "The box couldn't be opened. Check your connection and try again." : 'The box is empty.';
+      if (dlg) close();
       return;
     }
     paintBox();

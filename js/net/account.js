@@ -23,6 +23,14 @@
 //   Account.number()                '#000001' in sign-up order, or null for guests
 //   Account.owner()                 true for Gid's and Art's accounts (owner column in profiles, set by hand)
 //   Account.age(date)               whole years
+//   Account.econ()                  { on, ready, pending } the server economy for this account (below)
+//
+// The economy (SECURITY.md phase 2, server/supabase/005_economy.sql): for a signed-in player, coins, XP, owned items
+// and loot boxes live on the server. This file hands js/state.js a `server` (WPM.useServer) the moment the page
+// loads with an account in it, using the last wallet the server sent (ECON) so the first paint is right, then asks
+// the server for the real one. Calls that pay (a reward, a run, the daily streak, a gift, a spend) are kept in QUEUE
+// with their own id until the server answers, so a reload or a lost connection sends them again and they pay once.
+// A purchase or a box is never queued: the player waits for it, and a refusal puts the page back as the server has it.
 window.Account = (() => {
   const URL_ = 'https://usbsqvozeamslyybdwie.supabase.co';
   // the publishable key is meant to be in the page; row level security on the tables does the protecting
@@ -34,8 +42,10 @@ window.Account = (() => {
   const BIRTH = 'wpm-account-birth';   // the birth date typed before signing in for the first time
   const BLOCK = 'wpm-age-block';       // set when someone under 13 tries to make an account on this device
   const MIN_AGE = 13;
+  const ECON = 'wpm-econ';             // { id, coins, xp, items, pity, opened } the last wallet the server sent this browser
+  const QUEUE = 'wpm-econ-queue';      // [{ id, uid, fn, args }] paying calls the server hasn't answered yet
   // keys that stay on this device
-  const LOCAL = new Set([META, BIRTH, BLOCK, 'wpm-dev', 'wpm-roomtest', 'wpm-battery-off', 'wpm-route', 'wpm-playing',
+  const LOCAL = new Set([META, BIRTH, BLOCK, ECON, QUEUE, 'wpm-dev', 'wpm-route', 'wpm-playing',
     'wpm-net-sim-v1', 'wpm-entry', 'wpm-skip-intro']);
 
   const ls = window.localStorage;
@@ -76,6 +86,7 @@ window.Account = (() => {
     wipe();
     for (const [k, v] of Object.entries(data || {})) if (synced(k) && typeof v === 'string') { try { rawSet.call(ls, k, v); } catch (e) {} }
     meta ? write(META, meta) : drop(META);
+    if (!meta || (read(ECON, {}) || {}).id !== meta.id) { drop(ECON); drop(QUEUE); }
     location.reload();
   }
   // any change to the progress queues a save to the account
@@ -113,7 +124,7 @@ window.Account = (() => {
       return sb.auth.getSession();
     }).then(({ data }) => {
       clearCode();
-      if (!data.session) set({ status: 'off' });
+      if (!data.session) { set({ status: 'off' }); econStop(); }
       return sb;
     }).catch(e => { console.error(e); set({ status: 'off' }); booting = null; throw e; });
     return booting;
@@ -153,6 +164,7 @@ window.Account = (() => {
     }
     set({ status: 'in', profile: prof, needsProfile: false });
     await load(user.id, prof);
+    econStart(user.id);
   }
 
   async function createProfile(birth) {
@@ -172,6 +184,7 @@ window.Account = (() => {
     drop(BIRTH);
     set({ status: 'in', profile: prof, needsProfile: false });
     await load(user.id, prof);
+    econStart(user.id);
     return { ok: true };
   }
 
@@ -228,16 +241,16 @@ window.Account = (() => {
     if (!k || !sb) return;
     pendingKeep = null;
     set({ askKeep: null });
-    if (keep) return firstSave(k.uid, k.owner, k.name, k.number, k.meta);
+    if (keep) { await firstSave(k.uid, k.owner, k.name, k.number, k.meta); return econStart(k.uid); }
     const { error } = await sb.from('saves').insert({ user_id: k.uid, data: {}, rev: 1 });
     if (error) console.error(error);
     apply({}, { id: k.uid, rev: 1, owner: k.owner, name: k.name, number: k.number });
   }
 
-  // owner switches (js/app/dev.js) are read once at page load, so a change of owner status reloads the page
+  // owner access (js/app/dev.js: every item, room and bot, no battery) is read once at page load, so a change of
+  // owner status reloads the page. Owners own every item on the server too (economy_state).
   function ownerCheck(meta, owner) {
     if (!!(meta && meta.owner) === owner) return false;
-    if (owner && window.WPM && WPM.testCoins && !WPM.testing()) WPM.testCoins(true);
     frozen = false;
     setTimeout(() => location.reload(), 200);
     return true;
@@ -266,6 +279,91 @@ window.Account = (() => {
     return pushing;
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pushT) push(); });
+
+  // ---- the economy on the server ----
+  let econUid = null, econReady = null, econGo = null, chain = Promise.resolve(), inFlight = 0;
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+  const queue = () => read(QUEUE, []) || [];
+  function econBegin(uid, cached) {
+    if (econUid === uid || !window.WPM || !WPM.useServer) return;
+    econUid = uid;
+    econReady = new Promise(ok => { econGo = ok; });
+    WPM.useServer(server, cached && cached.id === uid ? cached : null);
+  }
+  // the account's wallet from the server, then anything left over from last time
+  async function econStart(uid, tries = 0) {
+    if (frozen || pendingKeep || !sb) return;
+    econBegin(uid, read(ECON, null));
+    const { data, error } = await sb.rpc('economy_state');
+    if (error) {
+      console.error(error);
+      // calls wait (and stay in QUEUE) until the wallet loads; try again a few times before asking for a reload
+      if (tries < 3) { setTimeout(() => econStart(uid, tries + 1), 5000 * (tries + 1)); return; }
+      set({ econError: 'Your coins could not load. Reload the page to try again.' });
+      return;
+    }
+    keepWallet(data);
+    WPM.setWallet(data);
+    set({ econError: null });
+    econGo();
+    for (const q of queue().filter(q => q.uid === uid)) send(q, false);
+  }
+  function keepWallet(w) {
+    if (!w || !econUid) return;
+    const c = read(ECON, null);
+    const next = { ...(c && c.id === econUid ? c : {}), id: econUid };
+    for (const k of ['coins', 'xp', 'items', 'pity', 'opened']) if (w[k] !== undefined && w[k] !== null) next[k] = w[k];
+    write(ECON, next);
+  }
+  // one call at a time, in order; the wallet in the last answer is what the page shows
+  function send(q, keep = true) {
+    if (keep) write(QUEUE, [...queue(), q]);
+    inFlight++;
+    const p = chain.then(() => econReady).then(async () => {
+      const { data, error } = await sb.rpc(q.fn, q.args);
+      if (error) {
+        console.error(error);
+        // the network or the server is down: it stays in the queue and goes again next time; a refusal is dropped
+        if (!error.code || /fetch|network/i.test(error.message || '')) return null;
+      }
+      write(QUEUE, queue().filter(x => x.id !== q.id));
+      return data;
+    }).catch(e => { console.error(e); return null; }).finally(() => { inFlight--; });
+    chain = p.then(() => {}, () => {});
+    return p.then(data => {
+      if (data && data.coins !== undefined) { keepWallet(data); if (!inFlight) WPM.setWallet(data); }
+      if (data && data.ok === false && q.undo) refresh();
+      return data;
+    });
+  }
+  const call = (fn, args, undo) => send({ id: uuid(), uid: econUid, fn, args, undo }, !undo);
+  // the whole wallet again, after something the server refused
+  function refresh() {
+    return (chain = chain.then(() => econReady).then(async () => {
+      const { data, error } = await sb.rpc('economy_state');
+      if (!error && data) { keepWallet(data); WPM.setWallet(data); }
+    }).catch(e => console.error(e)));
+  }
+  // no session after all: this browser plays on its own copy as before, and anything queued waits for the next sign-in
+  function econStop() { if (econUid && window.WPM && WPM.useServer) { econUid = null; WPM.useServer(null); } }
+  const econIdle = () => (econUid ? Promise.race([chain, new Promise(ok => setTimeout(ok, 3000))]) : Promise.resolve());
+  // what js/state.js calls; every paying call carries its own id, which the server pays once
+  const server = {
+    earn(reason, coins, xp) { const ref = uuid(); return call('earn', { p_reason: reason, p_coins: Math.round(coins), p_xp: Math.round(xp || 0), p_ref: ref }); },
+    daily(day, coins, xp) { return call('claim_daily', { p_day: day, p_coins: Math.round(coins), p_xp: Math.round(xp || 0) }); },
+    run(r) {
+      return call('finish_run', { p_run_id: uuid(), p_mode: String(r.mode).slice(0, 40), p_wpm: r.wpm, p_acc: r.acc, p_correct: r.correct,
+        p_keys: r.keys, p_ms: r.ms, p_mult: r.mult, p_coins: r.coins, p_seed: r.seed, p_log: r.log });
+    },
+    gift(id) { return call('claim_gift', { p_item: id, p_ref: uuid() }); },
+    spend(reason, n) { const ref = uuid(); call('spend_coins', { p_reason: reason, p_amount: n, p_ref: ref }); return ref; },
+    refund(ref) { return call('refund_spend', { p_ref: ref }); },
+    buy(id) { return call('buy_item', { p_item: id }, true); },
+    box() { return call('open_box', { p_ref: uuid() }, true); },
+    refresh,
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && econUid && st.status === 'in') refresh(); });
 
   async function sendLink(email, create) {
     email = String(email || '').trim();
@@ -305,7 +403,7 @@ window.Account = (() => {
 
   // the account's progress leaves this browser with it; a player who never finished making an account keeps theirs
   async function signOut() {
-    if (sb) { await push(); await sb.auth.signOut().catch(() => {}); }
+    if (sb) { await econIdle(); await push(); await sb.auth.signOut().catch(() => {}); }
     drop(BIRTH);
     if (read(META, null)) apply({}, null);
     else set({ status: 'off', email: '', profile: null, needsProfile: false });
@@ -319,7 +417,7 @@ window.Account = (() => {
     const { error } = await sb.rpc('delete_my_account');
     if (error) { console.error(error); frozen = false; return { ok: false, why: 'The account could not be deleted. Try again in a minute.' }; }
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-    drop(BIRTH);
+    drop(BIRTH); drop(ECON); drop(QUEUE);
     apply({}, null);
     return { ok: true };
   }
@@ -331,6 +429,9 @@ window.Account = (() => {
   // a stored session or a sign-in coming back from the email link or Google: start Supabase now
   try {
     if (ls.getItem(TOKEN) || /[?&]code=/.test(location.search) || /[?&]error_description=/.test(location.search)) boot().catch(() => {});
+    // an account's progress in this browser: its coins and items come from the server from the first paint
+    const m = read(META, null);
+    if (m && m.id && ls.getItem(TOKEN)) econBegin(m.id, read(ECON, null));
   } catch (e) {}
 
   return {
@@ -338,6 +439,7 @@ window.Account = (() => {
     state: () => st,
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
     sendLink, verifyCode, signInWith, setBirth, createProfile, keepGuest, signOut, deleteAccount, owner, number, age, save: push,
+    econ: () => ({ on: !!econUid, ready: !!econUid && !!econGo && st.status === 'in' && !st.econError, pending: queue().length }),
     blocked: () => !!read(BLOCK, 0),
     birth: () => read(BIRTH, ''),
   };

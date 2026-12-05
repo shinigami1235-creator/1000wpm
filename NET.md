@@ -433,3 +433,4 @@ Sign-in and cloud saves run on Supabase (project `stormtyper`, Singapore), all o
 - A new account in a browser with guest progress (a finished run or a bought item) asks whether to keep it, since on a shared computer it can be someone else's. Start fresh clears it from the browser.
 - Delete account (Profile > Account) calls `delete_my_account()` (`server/supabase/003_delete_account.sql`), which removes the login, profile and save, then clears the browser.
 - Gid's and Art's owner access is `owner = true` on their profiles: `update profiles set owner = true where id = '<user id>';` in the SQL editor.
+- The economy (coins, XP, items, loot boxes) moves to the server on the `economy-server` branch: `server/supabase/005_economy.sql` to `007`, explained in `server/supabase/ECONOMY.md`. Once applied and merged, `saves` no longer holds coins or items.
