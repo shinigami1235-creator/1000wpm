@@ -17,6 +17,14 @@ CFGS = {
     'hydra-head': {'rot': Matrix.Identity(4),
                 'names': {'model_part0': 'neck-collar', 'model_part1': 'skull', 'model_part2': 'jaw', 'model_part3': 'crest-left', 'model_part4': 'crest-middle', 'model_part5': 'crest-right',
                           'model_part6': 'jaw-teeth-a', 'model_part7': 'jaw-teeth-b', 'model_part8': 'jaw-fangs', 'model_part9': 'jaw-teeth-c'}},
+    # front at -y. Meshy -x is the model's right side (glTF +X is its left)
+    'hydra-neck': {'rot': Matrix.Identity(4),
+                'names': {'model_part2': 'front-dome', 'model_part4': 'back-dome', 'model_part5': 'shell', 'model_part1': 'spike-front', 'model_part0': 'spike-middle', 'model_part3': 'spike-rear'}},
+    'hydra-hull': {'rot': Matrix.Identity(4),
+                'names': {'model_part0': 'hull', 'model_part7': 'socket-middle', 'model_part5': 'socket-right', 'model_part9': 'socket-left',
+                          'model_part8': 'socket-ring-middle', 'model_part6': 'socket-ring-right', 'model_part10': 'socket-ring-left',
+                          'model_part11': 'blade-right-front', 'model_part2': 'blade-right-middle', 'model_part1': 'blade-right-rear',
+                          'model_part12': 'blade-left-front', 'model_part4': 'blade-left-middle', 'model_part3': 'blade-left-rear'}},
 }
 C = CFGS[CFG]
 bpy.ops.wm.read_factory_settings(use_empty=True)

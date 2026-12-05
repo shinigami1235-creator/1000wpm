@@ -1,6 +1,6 @@
 # Stormtyper parts library
 
-Every Meshy model made with Split on is broken into its parts here, slimmed for the game and saved one part per file so a fin, horn or jaw can go onto another boss without generating it again. Open `Parts sheet.png` to see every part at a glance. Started 5 Dec 2026 with the Leviathan head, the Leviathan body segment and the Hydra head.
+Every Meshy model made with Split on is broken into its parts here, slimmed for the game and saved one part per file so a fin, horn or jaw can go onto another boss without generating it again. Open `Parts sheet.png` to see every part at a glance. Started 5 Dec 2026 with the Leviathan head and body segment and the Hydra head, neck segment and hull.
 
 ## Folders
 
@@ -67,6 +67,39 @@ From `Meshy_AI_Cyber_Dragon_Head_20261205_part-segmentation_split.glb`. Not in t
 | crest-right | 756 | 0.10 × 0.17 × 0.32 | the mirror of crest-left |
 | neck-collar | 2,826 | 0.38 × 0.38 × 0.09 | a ring joint or a socket cover |
 | mouth-bit-a, b, c | 300 each | about 0.02 × 0.06 × 0.03 | small inner pieces of the mouth, only useful with this head |
+
+## Hydra neck segment
+
+From `Meshy_AI_Steelback_Canister_20261205_part-segmentation_split.glb`. It came out about twice as long as it is wide so the game squeezes it to two thirds of its length and overlaps the domes.
+
+| Part | Triangles | Size | Could also be |
+|---|---|---|---|
+| shell | 12,000 | 0.39 × 0.44 × 0.67 | a tail or arm segment, a plated pipe for the Compiler |
+| front-dome | 3,082 | 0.36 × 0.37 × 0.20 | a plated cap, a shoulder or a knee |
+| back-dome | 2,652 | 0.36 × 0.38 × 0.21 | the same dome facing back |
+| spike-front | 640 | 0.08 × 0.16 × 0.28 | spikes along any back or tail |
+| spike-middle | 574 | 0.07 × 0.13 × 0.27 | the same |
+| spike-rear | 606 | 0.06 × 0.13 × 0.27 | the same |
+
+## Hydra hull
+
+From `Meshy_AI_Ironclad_Leviathan_20261205_part-segmentation_split.glb`. The back plates came out as one piece with the hull so plates that blow off are built in code on top of it.
+
+| Part | Triangles | Size | Could also be |
+|---|---|---|---|
+| hull | 12,000 | 0.77 × 0.41 × 0.91 | a turtle shell, an armoured island, a boss's back |
+| socket-middle | 2,026 | 0.28 × 0.25 × 0.15 | a cannon barrel, a vent, a docking ring |
+| socket-left | 1,892 | 0.22 × 0.21 × 0.19 | the same, smaller |
+| socket-right | 1,846 | 0.22 × 0.21 × 0.19 | the mirror of socket-left |
+| socket-plug-left, middle, right | 300 each | about 0.15 × 0.15 × 0.06 | the flat backs inside the sockets |
+| blade-left-front | 300 | 0.05 × 0.13 × 0.17 | a single swept blade |
+| blade-left-middle | 446 | 0.05 × 0.12 × 0.31 | a pair of swept blades |
+| blade-left-rear | 498 | 0.07 × 0.11 × 0.34 | a pair of swept blades |
+| blade-right-front, middle, rear | 300 to 474 | as the left ones | the mirrors of the left blades |
+
+## Mixing parts
+
+Spikes, blades, fins and teeth are the easiest to move between bosses, since they only need a base to sit on. The Hydra's neck spikes and the Leviathan's dorsal blade both work as a ridge along a hull or tail and the Hydra head's jaw-fangs can line a socket or a mouth on another model. Scale one down, put its base on the surface it joins and tilt it back the way the others lean.
 
 ## Adding a model
 
