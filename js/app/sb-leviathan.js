@@ -205,6 +205,26 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     jaw.add(new THREE.Mesh(G.merge(t), toothMat));
     jaw.add(new THREE.Mesh(G.taperZ(G.cbox(1.2, 0.06, 3.8, 0.02), 3.8, 0.5, 1, 0), throatMat).translateY(0.02).translateZ(2.3));
   }
+  // ---------- the Meshy head (5 Dec 2026, Gid's "Ironfang" concept; tools: /tmp build.py notes in claude/stormtyper-superboss-rework-5dec.md) ----------
+  // assets/bosses/leviathan-head.glb: skull, jaw (its origin at the hinge), frills, socket and two horns, in a frame with
+  // the socket's face at the origin, +z to the snout and the whole length 1. It replaces the code-built skull and jaw once
+  // it loads; the eyes, lures and throat glow stay code. window.__levCodeHead keeps the old head.
+  let modelJaw = null;
+  if (!window.__levCodeHead) Promise.all([import('three/addons/loaders/GLTFLoader.js')]).then(([{ GLTFLoader }]) => new GLTFLoader().loadAsync('assets/bosses/leviathan-head.glb')).then(g => {
+    const m = g.scene, S = 11.25 / HS;
+    m.scale.setScalar(S); m.position.set(0, 0.4, -1.9); skull.add(m);
+    m.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry.deleteAttribute('color'); K.own(o.geometry);
+      const n = o.name.toLowerCase();
+      o.material = n.includes('skull') || n.includes('jaw') ? headMat : headDark;
+      if (n.includes('jaw')) modelJaw = o;
+    });
+    for (const c of skull.children) if (c.isMesh && c !== m && !eyes.includes(c) && c.material !== throatMat) c.visible = false;
+    for (const c of jaw.children) c.visible = false;
+    // the eyes into the model's sockets
+    for (const e of eyes) e.position.set(Math.sign(e.position.x) * 0.68, 0.96, 2.16);
+  }).catch(e => console.warn('leviathan head model', e));
   const MOUTH = new V(0, -0.45, 5.4).multiplyScalar(HS);   // between the jaws, in the head's frame
   const SOCKET = new V(0, 0.4, -1.9).multiplyScalar(HS);   // where the neck joins
 
@@ -1745,6 +1765,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (PO) { if (PO.head.isVector3) hp.copy(PO.head); else hp.fromArray(PO.head); head.position.copy(hp); tmpO.position.copy(hp); tmpO.lookAt(PO.look.isVector3 ? v5.copy(PO.look) : v5.fromArray(PO.look)); tmpO.rotateZ(PO.roll || 0); head.quaternion.copy(tmpO.quaternion); jawNow = Math.min(1.3, jawK); }
     jawNow += (Math.min(1.3, jawK) - jawNow) * Math.min(1, dt * (snap ? 40 : 14));
     jaw.rotation.x = jawNow * 0.6;
+    if (modelJaw) modelJaw.rotation.x = jawNow * 0.6;
     throatMat.color.copy(ctx.pal.a).multiplyScalar(throat * (dead ? Math.max(0, 1 - deadT * 0.3) : 1));
     head.updateMatrixWorld();
     hFwd.set(0, 0, 1).applyQuaternion(head.quaternion);
