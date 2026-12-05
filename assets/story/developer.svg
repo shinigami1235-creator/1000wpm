@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" role="img" aria-label="The Developer">
+  <!-- The Developer (Gid, 5 Dec 2026): a silhouette with a red ? on the face, for anywhere the game shows him -->
+  <defs>
+    <radialGradient id="dv-bg" cx="50%" cy="42%" r="60%">
+      <stop offset="0" stop-color="#1a0608"/>
+      <stop offset="1" stop-color="#050505"/>
+    </radialGradient>
+    <linearGradient id="dv-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121212"/>
+      <stop offset="1" stop-color="#030303"/>
+    </linearGradient>
+    <filter id="dv-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="240" height="280" fill="url(#dv-bg)"/>
+  <!-- rim light so the shape reads against the dark -->
+  <path d="M20 280 C24 222 58 196 92 188 L92 170 C70 158 62 132 62 106 C62 66 88 40 120 40 C152 40 178 66 178 106 C178 132 170 158 148 170 L148 188 C182 196 216 222 220 280 Z"
+        fill="url(#dv-body)" stroke="#3a0d10" stroke-width="2"/>
+  <text x="120" y="132" text-anchor="middle" font-family="'Courier New', monospace" font-weight="700" font-size="74"
+        fill="#ff2a3d" filter="url(#dv-glow)">?</text>
+</svg>
