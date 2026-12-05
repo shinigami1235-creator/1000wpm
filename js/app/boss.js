@@ -227,13 +227,13 @@ Router.register('boss', (() => {
     coverOff = () => document.removeEventListener('keydown', key);
     if (matchMedia('(pointer: fine)').matches) btn.focus({ preventScroll: true });
     if (!tr) batCoverWire();   // battery: the raid bot, its cell and the switcher
-    // the training cover, the first time: Art, the Typemaster, on what the boss is and what to type first (js/app/typemaster.js)
+    // the training cover, the first time: Sybil on what the boss is and what to type first (js/app/typemaster.js)
     let tmOff = true;
     try { tmOff = !tr || !!localStorage.getItem('wpm-tm-boss'); } catch (e) {}
     if (!tmOff && window.Lazy) {
       const cov = el.querySelector('.wb-cover');
       Lazy.need('typemaster').then(() => { if (cov.isConnected && !started) Typemaster.show('boss', [
-        { text: `That's ${NAME}, the biggest corruption in Keyspace. It's too big for any one typist to repair and that's why CTRL sends every operator it has against it.`, anim: 'idle', once: 'cast' },
+        { text: `That's ${NAME}, one piece of the source the Typemaster went after. We break it and it comes back, so CTRL sends every operator it has against it.`, anim: 'idle', once: 'cast' },
         { text: "When it winds up an attack, a word in your line lights up red. Type it before the timer runs out and your bot blocks the hit.", anim: 'proud' },
       ], { hold: 30000, phoneTop: true }); }).catch(() => {});
     }
