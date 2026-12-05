@@ -123,7 +123,7 @@ Router.register('type', (() => {
       keys.el.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
     };
     document.addEventListener('keydown', stopKey);
-    onResize = () => { if (tt && !ended) { tt.invalidate(); tt.place(tt.caret, tt.pos); scroll(); } drawChart(); };
+    onResize = () => { if (tt && !ended) { tt.invalidate(); tt.place(tt.caret, tt.pos); scroll(); } drawChart(); hudPlace(); };
     addEventListener('resize', onResize);
     reset();
     document.fonts.ready.then(() => { if (el && tt && !running && !ended) reset(); });
@@ -329,63 +329,50 @@ Router.register('type', (() => {
     hudLive(ms);
   }
 
-  // ---------- the focus HUD (Art, 5 Dec 2026, from his video: the reel view, full screen) ----------
-  // While focus mode hides the page, the test looks like the reel recorder across the whole screen: the logo and the
-  // site top left, the time top right, the words in the middle, and along the bottom the words done, the speedometer
-  // from Art's Stormtyper frame (Gid asked to keep it) and the accuracy. The speedometer reads the last two seconds,
-  // so it moves with the typing while the result's wpm is the whole run's. css/focus-hud.css, under html.focus-typing.
-  let hud = null, cx = 0, cy = 0, spd = [], shown = 0, hudRaf = 0;
-  const SEGS = 24;
-  const site = () => window.SITE_URL || '10000wpm.com';
-  const scaleMax = () => Math.max(160, Math.ceil(((WPM.best()[modeKey()] || 0) * 1.25) / 20) * 20);
+  // ---------- the focus HUD (Art, 5 Dec 2026, from his video; Gid, 5 Dec 2026: "exactly or similar" to monkeytype) ----------
+  // While focus mode hides the page, the words sit in the middle of the screen at 6 to 7 words a line, with two big
+  // numbers: above them the words done of the total (a word test) or the seconds left (a timed test), and under them
+  // the live wpm. The logo stays top left. css/focus-hud.css, under html.focus-typing.
+  let hud = null, shown = 0, hudRaf = 0, focusWas = false;
+  const site = () => window.SITE_URL || 'stormtyper.com';
   function hudMount() {
     if (hud) hud.remove();
     hud = UI.el(`<div class="fhud" aria-hidden="true">
       <div class="fh-brand"><svg aria-hidden="true"><use href="#i-ctrl"/></svg><span><b>Stormtyper_</b><small>${UI.esc(site())}</small></span></div>
-      <div class="fh-time" data-h="time">0:00</div>
-      <div class="fh-bot">
-        <div class="fh-box fh-words"><span data-h="wlabel">Words</span><b data-h="count">0</b></div>
-        <div class="fh-box fh-speed"><div class="fh-num"><b data-h="wpm">0</b><span>wpm</span></div>
-          <div class="fh-segs">${Array.from({ length: SEGS }, () => '<i></i>').join('')}<em data-h="best"></em></div></div>
-        <div class="fh-box fh-acc"><span>Accuracy</span><b data-h="acc">100%</b></div>
-      </div>
+      <b class="fh-count" data-h="count"></b>
+      <b class="fh-wpm" data-h="wpm">0</b>
     </div>`);
     el.append(hud);
-    cx = cy = 0; spd = []; shown = 0;
-    // the personal best for this mode marks the bar
-    const best = WPM.best()[modeKey()], b = hud.querySelector('[data-h="best"]');
-    if (best) b.style.left = Math.min(100, best / scaleMax() * 100) + '%'; else b.remove();
+    shown = 0; focusWas = false;
   }
   function hudLive(ms) {
     if (!hud || !tt) return;
-    const q = k => hud.querySelector(`[data-h="${k}"]`), now = performance.now();
-    if (running) { spd.push({ t: now, c: tt.correct }); while (spd.length > 2 && now - spd[0].t > 2000) spd.shift(); }
+    const q = k => hud.querySelector(`[data-h="${k}"]`);
     const words = tt.text.split(' ').length, done = tt.text.slice(0, tt.pos).split(' ').length - 1;
-    // a timed test counts down in the corner and counts words typed; a word test counts up and shows words left
-    q('time').textContent = opt.mode === 'time' ? UI.clock(Math.max(0, opt.secs - ms / 1000)) : UI.clock(ms / 1000);
-    q('count').innerHTML = opt.mode === 'time' ? String(done) : `${done}<i>/</i>${words}`;
-    q('acc').textContent = tt.accuracy() + '%';
-    // the words move to the middle of the screen and grow a little, by a transform so their lines and the caret
-    // stay as they are (the panel's place on the page, less the move already made, gives where it sits untouched)
-    const panel = el.querySelector('.type-text');
-    if (panel && document.documentElement.classList.contains('focus-typing')) {
-      const r = panel.getBoundingClientRect(), ux = r.left + r.width / 2 - cx, uy = r.top + r.height / 2 - cy;
-      const k0 = parseFloat(panel.style.getPropertyValue('--fk')) || 1, k = Math.max(1, Math.min(1.35, innerWidth * 0.86 / (r.width / k0)));
-      cx = innerWidth / 2 - ux; cy = innerHeight * 0.44 - uy;
-      panel.style.setProperty('--fx', cx.toFixed(1) + 'px'); panel.style.setProperty('--fy', cy.toFixed(1) + 'px'); panel.style.setProperty('--fk', k.toFixed(3));
-    } else if (panel) { cx = cy = 0; ['--fx', '--fy', '--fk'].forEach(v => panel.style.removeProperty(v)); }
+    q('count').textContent = opt.mode === 'time' ? String(Math.max(0, Math.ceil(opt.secs - ms / 1000))) : `${done}/${words}`;
+    // the words change width when focus starts and ends, so the caret and the line scroll are worked out again
+    const focus = document.documentElement.classList.contains('focus-typing');
+    if (focus !== focusWas) {
+      focusWas = focus;
+      requestAnimationFrame(() => { if (tt && !ended) { tt.invalidate(); tt.place(tt.caret, tt.pos); scroll(); } hudPlace(); });
+    } else hudPlace();
     if (!hudRaf && running) hudRaf = requestAnimationFrame(hudTick);
   }
-  // the needle eases toward the speed of the last two seconds
+  // the two numbers sit just above and below the words
+  function hudPlace() {
+    const win = el && el.querySelector('.type-window');
+    if (!hud || !win) return;
+    const r = win.getBoundingClientRect(), gap = Math.max(18, innerHeight * 0.035);
+    hud.style.setProperty('--fh-top', (r.top - gap).toFixed(0) + 'px');
+    hud.style.setProperty('--fh-bot', (r.bottom + gap).toFixed(0) + 'px');
+  }
+  // the wpm eases toward the run's speed so far, the same number the result shows at the end
   function hudTick() {
     hudRaf = 0;
     if (!hud || !tt) return;
-    const a = spd[0], b = spd[spd.length - 1];
-    const target = running && a && b && b.t - a.t > 300 ? ((b.c - a.c) / 5) / ((b.t - a.t) / 60000) : (running ? tt.wpm() : 0);
-    shown += (target - shown) * 0.12;
+    const target = running ? tt.wpm() : 0;
+    shown += (target - shown) * 0.15;
     hud.querySelector('[data-h="wpm"]').textContent = Math.max(0, Math.round(shown));
-    const lit = Math.round(Math.min(1, shown / scaleMax()) * SEGS), best = WPM.best()[modeKey()] || Infinity;
-    hud.querySelectorAll('.fh-segs i').forEach((s, i) => { s.classList.toggle('on', i < lit); s.classList.toggle('hot', i < lit && (i + 1) / SEGS * scaleMax() > best); });
     if (running || Math.abs(target - shown) > 0.5) hudRaf = requestAnimationFrame(hudTick);
   }
 
