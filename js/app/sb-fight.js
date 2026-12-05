@@ -1294,7 +1294,7 @@ window.SuperFight = (() => {
     // It lunges (block word), spits packets (send them back) and from phase 2 shows a red decoy.
     leviathan(F) {
       let nextWeak = 0, nextLunge = 0, nextSpit = 0, dive = 0, pend = null, burId = null, holdCut = 0;
-      const DMG = { lunge: 10, breach: 11, sweep: 11, coil: 11, burrow: 11, storm: 12, vortex: 13 };
+      const DMG = { lunge: 10, breach: 11, leap: 12, sweep: 11, coil: 11, burrow: 11, storm: 12, vortex: 13 };
       // the burrow strike (1 Dec 2026): it dives for BURROW_DIVE ms first, and its block word only comes up with the flash
       // under Art's bot, so a fast typist can't block it before the tell and every dial gets the same window to react
       const BURROW_DIVE = 1500;
@@ -1338,7 +1338,8 @@ window.SuperFight = (() => {
             // in phase 3 the sweep and the coil take a two-word block
             const r = F.rng(), p = F.phase;
             // (1 Dec 2026) from phase 2 the burrow strike takes a share as well
-            let kind = p < 2 ? 'lunge' : r < 0.22 ? 'breach' : r < 0.42 ? 'sweep' : r < 0.62 ? 'coil' : r < 0.82 ? 'burrow' : 'lunge';
+            // (5 Dec 2026, Gid) the leap: it springs out of the sea in a high arc and comes down on the bots
+            let kind = p < 2 ? 'lunge' : r < 0.16 ? 'breach' : r < 0.34 ? 'leap' : r < 0.5 ? 'sweep' : r < 0.66 ? 'coil' : r < 0.82 ? 'burrow' : 'lunge';
             // (5 Dec 2026) phase 3: it calls lightning down on Art about one attack in four
             if (p >= 3) { const r3 = F.rng(); if (r3 < 0.22) kind = 'storm'; else if (r3 < 0.42) kind = 'vortex'; }
             // test hook for review clips: window.__levSeq = ['sweep', 'coil'] picks the next attacks in turn
@@ -1346,7 +1347,7 @@ window.SuperFight = (() => {
             if (seq && seq.length) kind = seq.shift();
             const two = p >= 3 && (kind === 'sweep' || kind === 'coil' || kind === 'storm' || kind === 'vortex');
             const w = two ? F.phrase() : F.pick(['cyber', 'common'], [4, 8]);
-            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'coil' || kind === 'burrow' || kind === 'storm' || kind === 'vortex' ? 1000 : 500);
+            const ms = F.win(w.length, 1.6) + (kind === 'breach' || kind === 'leap' || kind === 'coil' || kind === 'burrow' || kind === 'storm' || kind === 'vortex' ? 1000 : 500);
             if (kind === 'burrow') {
               pend = { at: at + BURROW_DIVE, w, ms, dmg: DMG.burrow };
               dive = at + BURROW_DIVE + ms;

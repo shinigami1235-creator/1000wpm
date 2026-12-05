@@ -139,7 +139,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   fluke.add(flukeEdge);
 
   // ---------- the head: +z forward, +y up ----------
-  const HS = 1.5;
+  const HS = 1.95;   // (5 Dec 2026) up from 1.5 so the head holds its own against the Meshy body
   const head = new THREE.Group(); group.add(head);
   const skull = new THREE.Group(); skull.scale.setScalar(HS); head.add(skull);
   const lures = [];
@@ -211,7 +211,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // it loads; the eyes, lures and throat glow stay code. window.__levCodeHead keeps the old head.
   let modelJaw = null;
   if (!window.__levCodeHead) Promise.all([import('three/addons/loaders/GLTFLoader.js')]).then(([{ GLTFLoader }]) => new GLTFLoader().loadAsync('assets/bosses/leviathan-head.glb')).then(g => {
-    const m = g.scene, S = 11.25 / HS;
+    const m = g.scene, S = 14.6 / HS;
     m.scale.setScalar(S); m.position.set(0, 0.4, -1.9); skull.add(m);
     m.traverse(o => {
       if (!o.isMesh) return;
@@ -219,6 +219,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       const n = o.name.toLowerCase();
       o.material = n.includes('skull') || n.includes('jaw') ? headMat : headDark;
       if (n.includes('jaw')) modelJaw = o;
+      if (n.includes('socket')) o.visible = false;   // the neck ring reads as a black cage behind the skull; the body's first dome fills it
     });
     for (const c of skull.children) if (c.isMesh && c !== m && !eyes.includes(c) && c.material !== throatMat) c.visible = false;
     for (const c of jaw.children) c.visible = false;
@@ -617,7 +618,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   // so a target that jumps can't whip a segment round in one frame (the neck is quickest, the middle slowest)
   const prevAx = Array.from({ length: SEG }, () => new V()), SWING = new Float32Array(SEG);
   let prevOk = false, spDt = 1 / 60;
-  for (let i = 1; i < SEG; i++) SWING[i] = (i <= 3 ? 520 : i <= 10 ? 330 : i <= 20 ? 300 : 380) * Math.PI / 180;
+  for (let i = 1; i < SEG; i++) SWING[i] = (i <= 3 ? 680 : i <= 10 ? 430 : i <= 20 ? 400 : 500) * Math.PI / 180;   // (5 Dec 2026, Gid: more fluid and faster) up about 30%
   function spineChain(from, bendK, swing, swingTo = SEG) {
     for (let i = Math.max(1, from); i < SEG; i++) {
       spA.copy(q[i]).sub(q[i - 1]); let d = spA.length();
@@ -1035,7 +1036,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
 
   // ---------- events ----------
-  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil', 'burrow', 'storm', 'vortex'];
+  const ATTACKS = ['lunge', 'sweep', 'breach', 'leap', 'coil', 'burrow', 'storm', 'vortex'];
   // the coil reads from higher up: the director plays this in place of the game shot while it winds up and lands. It
   // starts where the game shot is and cranes up and back (a glide, never a cut), keeps the bot above the word line and
   // the whole ring in frame, and comes back down to the game shot as it unwinds
@@ -1062,7 +1063,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     const side = (headPos.x - art.x) >= 0 ? 1 : -1;
     atk = { kind, t0: t, len: Math.max(0.6, ms / 1000), done: false, from: headPos.clone(), side, entered: false, hitDone: false, surfaced: false };
     // the burrow's tell is its own flash on the floor, and only once it is under (the word comes up with it)
-    if (kind !== 'burrow') { atk.mark = K.fx.mark(v1.copy(art).setY(0.06), kind === 'breach' ? 3.8 : kind === 'coil' ? 9 : 3.2, '#ff4d5e', 1); atk.mark.track(out => out.copy(art)); }
+    if (kind !== 'burrow') { atk.mark = K.fx.mark(v1.copy(art).setY(0.06), kind === 'breach' || kind === 'leap' ? 3.8 : kind === 'coil' ? 9 : 3.2, '#ff4d5e', 1); atk.mark.track(out => out.copy(art)); }
     if (kind === 'burrow') { atk.dive = Math.max(0.6, (d.dive || 1500) / 1000); burrowStart(atk); sfx('levRush'); }
     // the strike: it rears on the flank it is already on, 10 units up, a little in front of Art
     // (left of centre or near it: the right of the stream is under the chat and the camera slot)
@@ -1507,11 +1508,11 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     surgeT -= dt; closeT -= dt;
     // (1 Dec 2026, Gid: "at times it should move much faster") a surge is now a sprint: about three and a half times the
     // swim for two seconds or so, easing in and out
-    if (surgeT < 0 && calm) { surgeUntil = t + rnd(1.7, 2.5); surgeT = rnd(5, 9); sfx('levRush'); }
+    if (surgeT < 0 && calm) { surgeUntil = t + rnd(1.7, 2.5); surgeT = rnd(3.5, 6.5); sfx('levRush'); }
     surge += ((t < surgeUntil ? 1 : 0) - surge) * Math.min(1, dt * (t < surgeUntil ? 2.6 : 1.6));
     if (closeT < 0 && calm) { closeTo = closeTo ? 0 : 1; closeT = closeTo ? rnd(5, 7) : rnd(9, 14); }
     closeK += ((atk || finishing || dead ? 0 : closeTo) - closeK) * Math.min(1, dt * 0.7);
-    const speed = [0, 0.5, 0.58, 0.68][phaseN] * (1 + surge * 2.5) * (S.enraged ? 1.25 : 1) * (fin ? 0 : dead ? Math.max(0, 1 - deadT) : finishing ? 0.12 : 1);
+    const speed = [0, 0.64, 0.76, 0.9][phaseN] * (1 + surge * 2.5) * (S.enraged ? 1.25 : 1) * (fin ? 0 : dead ? Math.max(0, 1 - deadT) : finishing ? 0.12 : 1);
     speedNow += (speed - speedNow) * Math.min(1, dt * 2.2);
     serpS += dt * speedNow;
     // springs: the head thrown back by hits and blocks, and tilted
@@ -1595,6 +1596,54 @@ SuperModels.leviathan = function (THREE, K, ctx) {
             if (!a.fell && hp.y < 0.6) { a.fell = true; burstWater(v1.copy(hp).setY(0), false, t); sfx('splash'); ctx.juice.shake(0.25); }
           }
           else if (s < 2.1) { const e = smooth((s - 0.75) / 1.35); target.copy(a.past).lerp(idleP, e); jawK = 0.25; follow = 4 + e * 4; neckDive = 1 - e; swimTo = 1; }
+          else atk = null;
+        }
+      } else if (a.kind === 'leap') {
+        // (5 Dec 2026, Gid: "springing to the air, then diving to the bots") it races off to one side under the surface,
+        // bursts out in a long arc high over the arena with the body pouring out of the sea behind it, hangs near the top
+        // over the bots, and comes straight down on them head first
+        if (!a.arc) {
+          const L0 = new V(art.x + a.side * 22, -3, art.z - 26);
+          a.arc = [L0, new V((L0.x + art.x) / 2, 46, (L0.z + art.z) / 2 - 4), new V(art.x, 0, art.z - 2)];
+        }
+        if (!a.done) {
+          if (u < 0.3) {
+            const run = smooth(u / 0.3);
+            target.copy(a.from).lerp(a.arc[0], run); target.y -= Math.sin(run * Math.PI) * 2;
+            look.copy(a.arc[1]); neckDown = run * 0.6; follow = 8;
+          } else {
+            const fly = smooth((u - 0.3) / 0.7) * 0.72;
+            bez3(a.arc[0], a.arc[1], a.arc[2], fly, target); bez3(a.arc[0], a.arc[1], a.arc[2], Math.min(1, fly + 0.06), look);
+            look.addScaledVector(v1.copy(look).sub(target), 4);
+            if (fly > 0.5) look.lerp(aimV, smooth((fly - 0.5) / 0.22));
+            follow = 14; snap = true; jawK = 0.3 + 0.9 * smooth((u - 0.6) / 0.4); eyeK = 1 + 2 * u; lureK = 1 + 2 * u; throat = 0.6 + 2.5 * u;
+            if (!a.out && hp.y > 0.2) { a.out = true; burstWater(v1.copy(hp).setY(0), true, t); sfx('levBurst'); sfx('splash'); ctx.juice.shake(0.35); }
+          }
+          if (a.mark) a.mark.set(u);
+          if (t - a.t0 > a.len + 1.2) clearAtk();
+        } else {
+          const s = t - a.t1;
+          // answered early it still leaps: from wherever it is, up over a high top and down on the bots, quicker the higher it already is
+          if (!a.dir) {
+            a.dir = a.contact.clone().sub(a.fromS).normalize(); a.hitP = headFor(a.contact, a.dir, new V()); a.past = new V(a.contact.x - a.side * 4, -13, a.contact.z - 10);
+            const hi = a.fromS.y > 12; a.dur = hi ? 0.25 : 0.85;
+            a.ctl = hi ? a.fromS.clone().lerp(a.hitP, 0.4).setY(a.fromS.y + 2) : new V((a.fromS.x + a.hitP.x) / 2 + a.side * 4, 44, (a.fromS.z + a.hitP.z) / 2 - 4);
+          }
+          const D = a.dur || 0.25;
+          if (a.how === 'cancel') { target.copy(a.fromS).lerp(v5.copy(a.fromS).add(v4.set(-a.side * 8, -14, -10)), smooth(s / 1.2)); neckDown = 1; if (s > 1.3) atk = null; }
+          else if (s < D) {
+            const e = D > 0.3 ? smooth(s / D) : easeIn(s / D);
+            bez3(a.fromS, a.ctl, a.hitP, e, target); bez3(a.fromS, a.ctl, a.hitP, Math.min(1, e + 0.08), look); look.addScaledVector(v1.copy(look).sub(target), 4);
+            if (e > 0.6) look.lerp(v1.copy(a.contact).addScaledVector(a.dir, 10), smooth((e - 0.6) / 0.3));
+            jawK = 0.6 + 0.65 * e; snap = true; eyeK = 3; lureK = 3; follow = 16;
+            if (!a.out && hp.y > 0.2) { a.out = true; burstWater(v1.copy(hp).setY(0), true, t); sfx('levBurst'); sfx('splash'); ctx.juice.shake(0.35); }
+          }
+          else if (s < D + 0.18) {
+            contact(a, t); target.copy(a.hitP); look.copy(a.contact).addScaledVector(a.dir, 10); jawK = a.how === 'blockFail' ? 0.05 : 0.5; snap = true;
+            if (!a.slam) { a.slam = true; burstWater(v1.copy(a.contact).setY(0), true, t); K.fx.shock(v1.copy(a.contact).setY(0.3), C('#bfefff'), 1.2, 16, 0.7, { w: 0.2 }); ctx.juice.shake(0.8); sfx('splash'); sfx('dive'); }
+          }
+          else if (s < D + 1.08) { const e = smooth((s - D - 0.18) / 0.9); target.copy(a.hitP).lerp(a.past, e); look.copy(a.past).add(v4.set(0, -6, -8)); neckDown = e; follow = 12; snap = e < 0.5; }
+          else if (s < D + 2.18) { const e = smooth((s - D - 1.08) / 1.1); target.copy(a.past).lerp(idleP, e); follow = 4 + e * 4; swimTo = 1; }
           else atk = null;
         }
       } else if (a.kind === 'vortex') {
@@ -1922,6 +1971,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
         // the band of light round the joint: a faint seam in phase 1, gold pulses running down from the head in phase 2,
         // hot flickering pulses in phase 3
         m4.compose(v3, spQ2, sc.set(rj * 0.6 * show, Math.min(0.35, Math.max(0.05, jl) * 0.4) * show, rj * 0.6 * show));
+        if (finModel && i === 1) m4.makeScale(0, 0, 0);   // the head's own ring would float in the gap behind the skull
         jointBand.setMatrixAt(i, m4);
         const run = Math.pow(Math.max(0, Math.sin(i * 0.55 - t * (phaseN >= 3 ? 9 : 5))), 6);
         if (phaseN >= 3) tmpC.set('#ff4da6').multiplyScalar(0.9 + run * 2.6 + (Math.random() < 0.06 ? 1.5 : 0));
