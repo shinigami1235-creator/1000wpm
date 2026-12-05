@@ -53,7 +53,7 @@ This replaces the parts of the site story above where Art stays in the network a
 - **The Typemaster (Art):** CTRL's founder, and Breach is the run that made him the Typemaster. He was engaging one of the biggest sources of the typos, sent a warning beacon and has been missing in action since. He is never shown speaking as if present. His races and duels are ghosts of his old record runs, and Superboss plays his old stream fights.
 - **Sybil:** CTRL's Admin. She greets new operators (the first-visit intro on the map), guides the academy and the first raid, and posts the daily raid call (Art's lines from his mock-up).
 - **The Developer (Gid):** shown only as a silhouette with a red question mark, where needed.
-- **Syntax Error (Gid, 5 Dec 2026):** a piece of the source the Typemaster went after, an avatar it sends out rather than the source itself. That's why it keeps coming back after every raid: breaking it only breaks that piece. Sybil's line on the first raid: "That's Syntax Error, one piece of the source the Typemaster went after. We break it and it comes back, so CTRL sends every operator it has against it."
+- **Syntax Error (Gid, 5 Dec 2026):** a piece of the source the Typemaster went after, an avatar it sends out rather than the source itself. That's why it keeps coming back after every raid: breaking it only breaks that piece. Sybil's line on the first raid, in Gid's words: "Operator, be careful. You're facing Syntax Error. One of the largest typos from the source. It will take all of our collective effort to stabilize it."
 - **Open:** what the source itself is, and where the Typemaster's warning beacon came from.
 
 ## Places

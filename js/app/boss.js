@@ -233,7 +233,7 @@ Router.register('boss', (() => {
     if (!tmOff && window.Lazy) {
       const cov = el.querySelector('.wb-cover');
       Lazy.need('typemaster').then(() => { if (cov.isConnected && !started) Typemaster.show('boss', [
-        { text: `That's ${NAME}, one piece of the source the Typemaster went after. We break it and it comes back, so CTRL sends every operator it has against it.`, anim: 'idle', once: 'cast' },
+        { text: `Operator, be careful. You're facing ${NAME}. One of the largest typos from the source. It will take all of our collective effort to stabilize it.`, anim: 'idle', once: 'cast' },
         { text: "When it winds up an attack, a word in your line lights up red. Type it before the timer runs out and your bot blocks the hit.", anim: 'proud' },
       ], { hold: 30000, phoneTop: true }); }).catch(() => {});
     }
