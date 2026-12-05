@@ -1,4 +1,4 @@
-// Sybil, the CTRL admin, the guide in Keyspace (Gid, 5 Dec 2026: she greets newcomers and welcomes them to CTRL;
+// Sybil, CTRL's main operator, the guide in Keyspace (Gid, 5 Dec 2026: she greets newcomers and welcomes them to CTRL;
 // the Typemaster, Art, is a figure from CTRL's past whose whereabouts are unknown). She shows as a 3D operator in a small "transmission" panel in the bottom-right corner, with his
 // name and his line typed out, in a few places where the site already explains something to a new player:
 //   home     after the way in (js/app/entry.js), the first time on a device
@@ -25,7 +25,7 @@ window.Typemaster = (() => {
     body: { height: 0.3, build: 0 }, face: {}, skinTone: '', hair: { style: 'wave', streak: '#39ff88' },
     celebrate: 'proud',
   };
-  const NAME = 'Sybil', TITLE = 'CTRL Admin';
+  const NAME = 'Sybil', TITLE = 'Main Operator';
   const KEY = p => 'wpm-tm-' + p;
   const CPS = 38;                       // letters a second as his line types out
   const store = {
@@ -46,9 +46,22 @@ window.Typemaster = (() => {
     hide(true);
     const still = reduce() || low();
     const el = document.createElement('aside');
-    el.className = 'tm' + (still ? ' still' : '') + (o.phoneTop ? ' ptop' : '');   // phoneTop: under the header on a phone, off the page's button
+    el.className = 'tm' + (still ? ' still' : '') + (o.phoneTop ? ' ptop' : '') + (o.big ? ' big' : '');   // phoneTop: under the header on a phone, off the page's button
     el.setAttribute('aria-label', `${NAME}, ${TITLE}`);
-    el.innerHTML = `
+    // big: the home welcome in the style of Art's mock-up (Gid, 5 Dec 2026): her figure large on the left, a heading,
+    // one paragraph a line, then a question and buttons (o.title, o.ask, o.actions [{ label, href, icon }])
+    if (o.big) el.innerHTML = `
+      <div class="tm-frame" aria-hidden="true"></div>
+      <div class="tm-view" aria-hidden="true"><div class="tm-scan"></div></div>
+      <div class="tm-body">
+        <header class="tm-head"><span class="tm-tag">Incoming transmission // CTRL</span><button type="button" class="tm-x" aria-label="Close">&times;</button></header>
+        <div class="tm-id"><svg class="tm-mark" aria-hidden="true"><use href="#i-ctrl"/></svg><p class="tm-name"><b>Operator ${NAME}</b><span>${TITLE} // CTRL</span></p></div>
+        ${o.title ? `<h2 class="tm-title">${esc(o.title)}</h2>` : ''}
+        <div class="tm-line" aria-hidden="true"></div>
+        <div class="tm-end">${o.ask ? `<p class="tm-ask">${esc(o.ask)}</p>` : ''}${(o.actions || []).length ? `<div class="tm-acts">${o.actions.map((a, i) => `<a class="btn${i ? ' out' : ''}" href="${esc(a.href)}">${a.icon && window.UI ? UI.icon(a.icon) : ''}${esc(a.label)}</a>`).join('')}</div>` : ''}</div>
+        <p class="sr-only" aria-live="polite"></p>
+      </div>`;
+    else el.innerHTML = `
       <div class="tm-view" aria-hidden="true"><div class="tm-scan"></div></div>
       <div class="tm-body">
         <header class="tm-head"><span class="tm-tag">Transmission</span><button type="button" class="tm-x" aria-label="Close">&times;</button></header>
@@ -60,7 +73,7 @@ window.Typemaster = (() => {
     if (o.at && o.at.clientWidth >= (o.atMin || 1080)) {
       el.classList.add('at'); if (getComputedStyle(o.at).position === 'static') o.at.style.position = 'relative'; o.at.append(el);
     } else document.body.append(el);
-    const R = cur = { place, el, stage: null, steps: [], i: 0, typed: 0, raf: 0, timer: 0, hold: o.hold ?? 9000, still, dead: false, route: window.Router && Router.current() };
+    const R = cur = { big: !!o.big, place, el, stage: null, steps: [], i: 0, typed: 0, raf: 0, timer: 0, hold: o.hold ?? (o.big ? Infinity : 9000), still, dead: false, route: window.Router && Router.current() };
     // the close button takes the click without taking the focus from the typing box
     const x = el.querySelector('.tm-x');
     x.addEventListener('pointerdown', e => e.preventDefault());
@@ -81,7 +94,7 @@ window.Typemaster = (() => {
       try {
         await Lazy.need('operator');
         if (R.dead) return R;
-        const stage = await OpStage.mount(view, { ops: [{ preset: PRESET, anim: 'idle', rot: 0.3, t: 0.6 }], frame: 'waist', span: 0.3, headroom: 0.14, live: true, fps: 30, yaw: 0.1, fov: 24, maxDpr: 1.25 });
+        const stage = await OpStage.mount(view, { ops: [{ preset: PRESET, anim: 'idle', rot: o.big ? 0.18 : 0.3, t: 0.6 }], frame: 'waist', span: 0.3, headroom: o.big ? 0.06 : 0.14, live: true, fps: 30, yaw: 0.1, fov: 24, maxDpr: o.big ? 1.5 : 1.25 });
         if (R.dead) { stage.dispose(); return R; }
         R.stage = stage; view.classList.add('live');
         const s = R.steps[Math.min(R.i, R.steps.length - 1)];
@@ -92,7 +105,7 @@ window.Typemaster = (() => {
   }
   function portrait(view) {
     if (!window.Avatar) return;
-    Avatar.thumb({ me: PRESET }, 160).then(url => {
+    Avatar.thumb({ me: PRESET }, cur && cur.big ? 320 : 160).then(url => {
       if (!url || !view.isConnected) return;
       const img = new Image(); img.src = url; img.alt = ''; img.className = 'tm-pic'; view.prepend(img);
     }).catch(() => {});
@@ -108,7 +121,7 @@ window.Typemaster = (() => {
     sr.textContent = R.steps.map(s => s.text).join(' ');
     line.innerHTML = '';
     if (R.still) {
-      line.innerHTML = R.steps.map(s => `<span>${esc(s.text)}</span>`).join(' ');
+      line.innerHTML = R.steps.map(s => `<span${R.big ? ' class="tm-p"' : ''}>${esc(s.text)}</span>`).join(' ');
       const last = R.steps[R.steps.length - 1]; if (last && last.anim) gesture(last.anim);
       return done();
     }
@@ -125,7 +138,7 @@ window.Typemaster = (() => {
     if (!s) return done();
     gesture(s.anim, s.once);
     const line = R.el.querySelector('.tm-line');
-    const span = document.createElement('span'); line.append(span, document.createTextNode(' '));
+    const span = document.createElement('span'); if (R.big) span.className = 'tm-p'; line.append(span, document.createTextNode(' '));
     const caret = R.el.querySelector('.tm-caret') || Object.assign(document.createElement('i'), { className: 'tm-caret' });
     let t0 = performance.now();
     const tick = now => {
