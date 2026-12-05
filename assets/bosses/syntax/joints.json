@@ -1,0 +1,483 @@
+{
+ "knuckleR": [
+  0.28387,
+  -0.06776,
+  0.05465
+ ],
+ "knuckleL": [
+  -0.28487,
+  -0.06727,
+  0.05212
+ ],
+ "shoulderL": [
+  -0.18051,
+  0.31594,
+  -0.01616
+ ],
+ "elbowL": [
+  -0.22813,
+  0.17826,
+  -0.00357
+ ],
+ "wristL": [
+  -0.28874,
+  0.00302,
+  0.01246
+ ],
+ "shoulderR": [
+  0.1807,
+  0.31613,
+  -0.01699
+ ],
+ "elbowR": [
+  0.22837,
+  0.1783,
+  -0.00391
+ ],
+ "wristR": [
+  0.28903,
+  0.00289,
+  0.01274
+ ],
+ "neck": [
+  0.0003,
+  0.34943,
+  0.05027
+ ],
+ "hips": [
+  -0.00041,
+  0.08075,
+  0.0196
+ ],
+ "chest": [
+  0.00013,
+  0.25424,
+  0.00173
+ ],
+ "top": [
+  0.0,
+  0.49976,
+  -0.0
+ ],
+ "tip": [
+  0.0,
+  -0.49976,
+  -0.0
+ ],
+ "fingers": {
+  "R": [
+   {
+    "name": "clawR0",
+    "parent": "palm",
+    "pivot": [
+     0.29266,
+     -0.0647,
+     0.0351
+    ],
+    "axis": [
+     0.0,
+     -0.08234,
+     -0.9966
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Ring",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawR1",
+    "parent": "palm",
+    "pivot": [
+     0.25988,
+     -0.01382,
+     0.07388
+    ],
+    "axis": [
+     0.0,
+     -0.91041,
+     -0.41371
+    ],
+    "thumb": true,
+    "seg": 0,
+    "joints": [
+     1,
+     2
+    ],
+    "role": "Thumb"
+   },
+   {
+    "name": "clawR2",
+    "parent": "palm",
+    "pivot": [
+     0.29363,
+     -0.06079,
+     0.06462
+    ],
+    "axis": [
+     0.0,
+     0.17846,
+     -0.98395
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Middle",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawR3",
+    "parent": "palm",
+    "pivot": [
+     0.28398,
+     -0.06807,
+     0.00708
+    ],
+    "axis": [
+     0.0,
+     -0.43513,
+     -0.90037
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Pinky",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawR4",
+    "parent": "palm",
+    "pivot": [
+     0.28185,
+     -0.07139,
+     0.08087
+    ],
+    "axis": [
+     0.0,
+     -0.59276,
+     -0.80538
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Index",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawR5",
+    "parent": "clawR1",
+    "pivot": [
+     0.23085,
+     -0.04312,
+     0.09541
+    ],
+    "axis": [
+     0.0,
+     -0.01845,
+     -0.99983
+    ],
+    "thumb": true,
+    "seg": 1,
+    "role": "Thumb",
+    "joints": [
+     3
+    ]
+   },
+   {
+    "name": "clawR6",
+    "parent": "clawR2",
+    "pivot": [
+     0.28787,
+     -0.08386,
+     0.06545
+    ],
+    "axis": [
+     0.0,
+     0.03958,
+     -0.99922
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Middle",
+    "joints": [
+     2,
+     3
+    ]
+   },
+   {
+    "name": "clawR7",
+    "parent": "clawR3",
+    "pivot": [
+     0.27954,
+     -0.08601,
+     0.01541
+    ],
+    "axis": [
+     0.0,
+     0.04125,
+     -0.99915
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Pinky",
+    "joints": [
+     2,
+     3
+    ]
+   },
+   {
+    "name": "clawR8",
+    "parent": "clawR4",
+    "pivot": [
+     0.27213,
+     -0.08494,
+     0.09147
+    ],
+    "axis": [
+     0.0,
+     0.09803,
+     -0.99518
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Index",
+    "joints": [
+     2,
+     3
+    ]
+   },
+   {
+    "name": "clawR9",
+    "parent": "clawR0",
+    "pivot": [
+     0.29108,
+     -0.07919,
+     0.03691
+    ],
+    "axis": [
+     0.0,
+     -0.09154,
+     -0.9958
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Ring",
+    "joints": [
+     2,
+     3
+    ]
+   }
+  ],
+  "L": [
+   {
+    "name": "clawL0",
+    "parent": "palm",
+    "pivot": [
+     -0.29266,
+     -0.0647,
+     0.0351
+    ],
+    "axis": [
+     0.0,
+     0.08234,
+     0.9966
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Ring",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawL1",
+    "parent": "palm",
+    "pivot": [
+     -0.25988,
+     -0.01382,
+     0.07388
+    ],
+    "axis": [
+     0.0,
+     0.91135,
+     0.41163
+    ],
+    "thumb": true,
+    "seg": 0,
+    "joints": [
+     1,
+     2
+    ],
+    "role": "Thumb"
+   },
+   {
+    "name": "clawL2",
+    "parent": "palm",
+    "pivot": [
+     -0.29363,
+     -0.06079,
+     0.06462
+    ],
+    "axis": [
+     0.0,
+     -0.16619,
+     0.98609
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Middle",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawL3",
+    "parent": "palm",
+    "pivot": [
+     -0.28398,
+     -0.06807,
+     0.00708
+    ],
+    "axis": [
+     0.0,
+     0.43492,
+     0.90047
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Pinky",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawL4",
+    "parent": "palm",
+    "pivot": [
+     -0.2782,
+     -0.07139,
+     0.05503
+    ],
+    "axis": [
+     0.0,
+     0.98565,
+     0.1688
+    ],
+    "thumb": false,
+    "seg": 0,
+    "role": "Index",
+    "joints": [
+     1
+    ]
+   },
+   {
+    "name": "clawL5",
+    "parent": "clawL1",
+    "pivot": [
+     -0.23085,
+     -0.04312,
+     0.09541
+    ],
+    "axis": [
+     0.0,
+     0.01845,
+     0.99983
+    ],
+    "thumb": true,
+    "seg": 1,
+    "role": "Thumb",
+    "joints": [
+     3
+    ]
+   },
+   {
+    "name": "clawL6",
+    "parent": "clawL2",
+    "pivot": [
+     -0.28789,
+     -0.08386,
+     0.06545
+    ],
+    "axis": [
+     0.0,
+     -0.04413,
+     0.99903
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Middle",
+    "joints": [
+     2,
+     3
+    ]
+   },
+   {
+    "name": "clawL7",
+    "parent": "clawL3",
+    "pivot": [
+     -0.27957,
+     -0.08601,
+     0.01541
+    ],
+    "axis": [
+     0.0,
+     -0.04125,
+     0.99915
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Pinky",
+    "joints": [
+     2,
+     3
+    ]
+   },
+   {
+    "name": "clawL8",
+    "parent": "clawL4",
+    "pivot": [
+     -0.2723,
+     -0.08494,
+     0.0914
+    ],
+    "axis": [
+     0.0,
+     -0.08839,
+     0.99609
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Index",
+    "joints": [
+     2,
+     3
+    ]
+   },
+   {
+    "name": "clawL9",
+    "parent": "clawL0",
+    "pivot": [
+     -0.29108,
+     -0.07919,
+     0.03691
+    ],
+    "axis": [
+     0.0,
+     0.09142,
+     0.99581
+    ],
+    "thumb": false,
+    "seg": 1,
+    "role": "Ring",
+    "joints": [
+     2,
+     3
+    ]
+   }
+  ]
+ }
+}

@@ -641,6 +641,24 @@ window.BossScene = (() => {
       disposables.push(dress);
       mergeArmour();
     }
+    // Syntax Error's Meshy model (Gid, 4 and 5 Dec 2026), worn on the same skeleton once it has loaded
+    // (js/app/syntax-meshy.js, cut by tools/boss-model/fit_syntax.py). The code-built armour and the dress's
+    // plates hide under it; the halo, the core's light, the smoke and the error codes stay. Until it loads,
+    // or if it fails, the code-built boss fights on.
+    let disposed = false;
+    if (kit && opts.bossId === 'syntax' && window.SyntaxMeshy) {
+      Promise.all([import('three/addons/loaders/GLTFLoader.js'), fetch('assets/bosses/syntax/joints.json').then(r => r.json())])
+        .then(([{ GLTFLoader }, J]) => new GLTFLoader().loadAsync('assets/bosses/syntax/syntax.glb').then(gl => [gl, J]))
+        .then(([gl, J]) => {
+          if (disposed) return;
+          gl.scene.traverse(o => { if (o.isMesh && o.material) o.material.emissiveIntensity = 2.4; });
+          const fitted = SyntaxMeshy.fit(THREE, kit, gl.scene, J, { height: 19, floor: -1 });
+          if (dress && dress.halo) dress.halo.traverse(o => { o.visible = true; });
+          kit.shedSets = kit.shedSets.map(() => []);        // his plates don't come off the model (the phases get their own looks)
+          const up = kit.update; kit.update = (a, d) => { up(a, d); fitted.update(); };
+          disposables.push(fitted);
+        }).catch(e => console.warn('Syntax Error model', e));
+    }
     // Every armour piece and detail part that moves with the same bone, has the same material and comes off
     // at the same health stage becomes one mesh: about 110 draw calls for the boss down to about 45
     // (28 Nov 2026). The hit points pinned to a piece move onto the merged mesh, the fist anchors onto
@@ -3733,6 +3751,7 @@ window.BossScene = (() => {
     }
 
     function dispose() {
+      disposed = true;
       if (aq) aq.dispose();
       if (hall) hall.dispose();
       renderer.setAnimationLoop(null);
