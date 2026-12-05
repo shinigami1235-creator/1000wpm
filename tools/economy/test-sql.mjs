@@ -109,13 +109,13 @@ ok(moves === 3, `ledger has a "moved from save" row for the coins and each item 
 ok((await one(db, 'select coins from public.wallet where user_id = $1', [X])) !== undefined, 'a save that breaks when rewritten does not stop the move for anyone');
 ok(Number((await one(db, `select value from public.econ_config where key = 'move_open'`)).value) === 0, 'the first move is closed after 007');
 
-console.log('# a new account after the move: a made-up rich guest save is worth at most 5,000 in all');
+console.log('# a new account after the move starts from zero: a made-up rich guest save is worth nothing (Gid, 5 Dec 2026)');
 const rich = { 'wpm-player-v1': JSON.stringify({ coins: 1e9, xp: 1e9, owned: (await db.query(`select item_id from public.catalog where price between 1 and 1999`)).rows.map(r => r.item_id) }), 'wpm-box': '{"pity":999}' };
 await as(db, N2, 'insert into public.saves (user_id, data, rev) values ($1, $2, 1)', [N2, JSON.stringify(rich)]);
 let n2 = await call(db, N2, 'economy_state');
 const n2val = Number((await one(db, `select coalesce(sum(c.price), 0) v from public.inventory i join public.catalog c using (item_id) where i.user_id = $1`, [N2])).v);
-ok(n2val + n2.coins <= 5000 && n2.items.length > 0, `items (${n2.items.length}, worth ${n2val}) and coins (${n2.coins}) share one 5,000 budget`);
-ok(n2.xp === 5000 && n2.pity === 0, `XP capped at 5,000 (${n2.xp}), pity from 0 (${n2.pity})`);
+ok(n2val === 0 && n2.items.length === 0 && n2.coins === 500, `no items (${n2.items.length}, worth ${n2val}) and only the starting coins (${n2.coins})`);
+ok(n2.xp === 0 && n2.pity === 0, `XP from 0 (${n2.xp}), pity from 0 (${n2.pity})`);
 
 console.log('# economy_state');
 let s = await call(db, A, 'economy_state');

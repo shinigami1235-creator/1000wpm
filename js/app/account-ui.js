@@ -170,40 +170,5 @@ window.AccountUI = (() => {
     setTimeout(() => inp.focus(), 0);
   }
 
-  // ---- a new account in a browser with guest progress: keep it or start fresh ----
-  let keepDlg = null;
-  function askKeep(s) {
-    const k = s.askKeep;
-    if (!k) { if (keepDlg && keepDlg.open) keepDlg.close(); return; }
-    if (keepDlg && keepDlg.open) return;
-    if (!keepDlg) {
-      keepDlg = document.createElement('dialog');
-      keepDlg.className = 'confirm acct-dlg';
-      keepDlg.setAttribute('aria-labelledby', 'acct-keep-h');
-      keepDlg.addEventListener('cancel', ev => ev.preventDefault());   // it needs an answer
-      document.body.appendChild(keepDlg);
-    }
-    keepDlg.innerHTML = `
-      <h2 id="acct-keep-h">Keep this progress?</h2>
-      <p>This browser has progress from playing as a guest (<span data-keep-sum></span>). Put it on your new account?</p>
-      <p class="dim">Start fresh clears it from this browser.</p>
-      <div class="row"><button class="btn out" type="button" data-fresh>Start fresh</button><button class="btn" type="button" data-keep>Keep it</button></div>`;
-    // the sign-in rewards land a moment after the page loads, so the numbers follow the live coins
-    const sum = keepDlg.querySelector('[data-keep-sum]');
-    const fill = () => {
-      const lv = window.WPM ? WPM.levelInfo().level : k.level, c = window.WPM ? WPM.coins() : k.coins;
-      sum.textContent = `level ${lv}, ${UI.fmt ? UI.fmt(c) : c} coins`;
-    };
-    fill();
-    const offs = window.WPM && WPM.on ? [WPM.on('coins', fill), WPM.on('level', fill)] : [];
-    const done = keep => { offs.forEach(f => typeof f === 'function' && f()); keepDlg.close(); Account.keepGuest(keep); };
-    keepDlg.querySelector('[data-keep]').addEventListener('click', () => done(true));
-    keepDlg.querySelector('[data-fresh]').addEventListener('click', () => done(false));
-    keepDlg.showModal();
-  }
-  // listens from the moment this file loads, so the question also shows when sign-in finishes on page load
-  Account.on(askKeep);
-  if (Account.state().askKeep) setTimeout(() => askKeep(Account.state()), 0);
-
   return { mount, open };
 })();

@@ -253,9 +253,8 @@ $$;
 -- balance and only the real items do.
 --   007's move (move_open = 1, the players there before the economy): coins up to 5,000, XP up to 100,000, every
 --   item under 2,000 coins, the loot box pity counter.
---   After it (move_open = 0, a guest making an account and keeping their progress): one 5,000-coin budget for items
---   (cheapest first, each under 2,000) and coins together, XP up to 5,000, pity from 0. A player writes their own save
---   before their first call, so this is all a made-up save can ever be worth.
+--   After it (move_open = 0): a new account starts from zero with the starting coins, whatever its save holds
+--   (Gid, 5 Dec 2026: guest progress never moves to an account).
 create or replace function public.econ_wallet(uid uuid) returns public.wallet
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -266,7 +265,9 @@ begin
   select * into w from public.wallet where user_id = uid;
   if found then return w; end if;
 
-  select data into d from public.saves where user_id = uid;
+  -- after the first move a new account starts from zero (Gid, 5 Dec 2026): its save is never read, so nothing
+  -- edited as a guest turns into earned coins or items
+  if open_ then select data into d from public.saves where user_id = uid; end if;
   begin p := (d ->> 'wpm-player-v1')::jsonb; exception when others then p := null; end;
   if jsonb_typeof(p) is distinct from 'object' then p := null; end if;
 

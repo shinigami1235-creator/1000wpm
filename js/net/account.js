@@ -4,20 +4,16 @@
 // loads only for players who are signed in or signing in.
 //
 // Progress: every localStorage key that starts with 'wpm-' is copied into the player's row in the saves table,
-// except the ones in LOCAL. A sign-in on a new device loads the account's copy. A new account in a browser that
-// holds real guest progress asks first (state.askKeep, answered with keepGuest), since on a shared computer that
-// progress can be someone else's. Signing out clears the account's progress from this browser.
+// except the ones in LOCAL. A sign-in on a new device loads the account's copy. A new account starts from zero and
+// clears the guest progress in this browser. Signing out clears the account's progress from this browser.
 //
-//   Account.state()                 { status: 'off' | 'loading' | 'in', email, profile, needsProfile, askKeep }
-//                                   askKeep: { level, coins } while a new account waits to hear whether to take
-//                                   the guest progress in this browser
+//   Account.state()                 { status: 'off' | 'loading' | 'in', email, profile, needsProfile }
 //   Account.on(fn) -> off           fn(state) after every change
 //   Account.sendLink(email, create) -> Promise<{ ok, why }>   emails a 6-digit code and a link; create false for existing accounts only
 //   Account.verifyCode(email, code) -> Promise<{ ok, why }>   signs in with the code
 //   Account.signInWith(provider)    'google' | 'discord', leaves the page; Account.PROVIDERS lists the ones set up
 //   Account.setBirth(date)          'YYYY-MM-DD' typed before making an account; false when under 13
 //   Account.createProfile(date)     -> Promise<{ ok, why }>   for a signed-in player with no profile yet
-//   Account.keepGuest(keep)         answers askKeep: true puts the guest progress on the account, false starts fresh
 //   Account.signOut()               saves, clears this browser's copy and reloads
 //   Account.deleteAccount()         -> Promise<{ ok, why }>   deletes the login, profile and save, then clears this browser
 //   Account.number()                '#000001' in sign-up order, or null for guests
@@ -56,8 +52,7 @@ window.Account = (() => {
   const synced = k => typeof k === 'string' && k.startsWith('wpm-') && !LOCAL.has(k);
 
   let sb = null, booting = null, frozen = false, pushT = 0, pushing = null;
-  let st = { status: 'off', email: '', profile: null, needsProfile: false, askKeep: null };
-  let pendingKeep = null;   // { uid, owner, name, number, meta } while askKeep is out
+  let st = { status: 'off', email: '', profile: null, needsProfile: false };
   const subs = new Set();
   const set = patch => { st = { ...st, ...patch }; subs.forEach(fn => { try { fn(st); } catch (e) { console.error(e); } }); };
 
@@ -196,16 +191,9 @@ window.Account = (() => {
     if (error) { console.error(error); return; }
     const owner = !!prof.owner, name = prof.name, number = prof.number || null;
     if (!row) {
-      // another account's leftovers never carry over; real guest progress waits for the player's answer
-      if (meta && meta.id && meta.id !== uid) wipe();
-      const guest = guestProgress();
-      if (guest) {
-        pendingKeep = { uid, owner, name, number, meta };
-        set({ askKeep: guest });
-        if (!window.AccountUI && !/^#\/profile/.test(location.hash)) location.hash = '#/profile';   // the page that asks
-        return;
-      }
-      return firstSave(uid, owner, name, number, meta);
+      // a new account starts from zero (Gid, 5 Dec 2026): guest progress never moves to an account, so nothing
+      // edited as a guest becomes "earned". The browser's guest progress is cleared and the page reloads.
+      return startFresh(uid, owner, name, number);
     }
     if (meta && meta.id === uid && meta.rev >= row.rev) {
       write(META, { ...meta, owner, name, number });
@@ -215,36 +203,10 @@ window.Account = (() => {
     apply(row.data, { id: uid, rev: row.rev, owner, name, number });
   }
 
-  // the guest progress in this browser worth asking about: a finished run or an item beyond the starting four
-  function guestProgress() {
-    const p = read('wpm-player-v1', null);
-    if (!p) return null;
-    const runs = Array.isArray(p.sessions) ? p.sessions.length : 0;
-    const items = Array.isArray(p.owned) ? p.owned.length : 0;
-    if (!runs && items <= 4) return null;
-    // the live numbers when the game is running, since sign-in rewards may not be saved yet
-    const live = window.WPM && WPM.levelInfo && WPM.coins;
-    return { level: live ? WPM.levelInfo().level : 1, coins: live ? WPM.coins() : p.coins || 0, runs };
-  }
-
-  async function firstSave(uid, owner, name, number, meta) {
-    write(META, { id: uid, rev: 0, owner, name, number });
-    const { error: e2 } = await sb.from('saves').insert({ user_id: uid, data: snapshot(), rev: 1 });
-    if (e2) { console.error(e2); return; }
-    write(META, { id: uid, rev: 1, owner, name, number });
-    return ownerCheck(meta, owner);
-  }
-
-  // the answer to askKeep; starting fresh clears the guest progress here and reloads into an empty account
-  async function keepGuest(keep) {
-    const k = pendingKeep;
-    if (!k || !sb) return;
-    pendingKeep = null;
-    set({ askKeep: null });
-    if (keep) { await firstSave(k.uid, k.owner, k.name, k.number, k.meta); return econStart(k.uid); }
-    const { error } = await sb.from('saves').insert({ user_id: k.uid, data: {}, rev: 1 });
+  async function startFresh(uid, owner, name, number) {
+    const { error } = await sb.from('saves').insert({ user_id: uid, data: {}, rev: 1 });
     if (error) console.error(error);
-    apply({}, { id: k.uid, rev: 1, owner: k.owner, name: k.name, number: k.number });
+    apply({}, { id: uid, rev: 1, owner, name, number });
   }
 
   // owner access (js/app/dev.js: every item, room and bot, no battery) is read once at page load, so a change of
@@ -293,7 +255,7 @@ window.Account = (() => {
   }
   // the account's wallet from the server, then anything left over from last time
   async function econStart(uid, tries = 0) {
-    if (frozen || pendingKeep || !sb) return;
+    if (frozen || !sb) return;
     econBegin(uid, read(ECON, null));
     const { data, error } = await sb.rpc('economy_state');
     if (error) {
@@ -438,7 +400,7 @@ window.Account = (() => {
     PROVIDERS, MIN_AGE,
     state: () => st,
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
-    sendLink, verifyCode, signInWith, setBirth, createProfile, keepGuest, signOut, deleteAccount, owner, number, age, save: push,
+    sendLink, verifyCode, signInWith, setBirth, createProfile, signOut, deleteAccount, owner, number, age, save: push,
     econ: () => ({ on: !!econUid, ready: !!econUid && !!econGo && st.status === 'in' && !st.econError, pending: queue().length }),
     blocked: () => !!read(BLOCK, 0),
     birth: () => read(BIRTH, ''),
