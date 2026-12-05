@@ -131,19 +131,52 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       void main() { float r = length(vU); if (r > 1.0) discard; float a = atan(vU.y, vU.x);
         float arms = sin(a * 4.0 + log(r + 0.02) * 9.0 + uT * 2.6); float s = smoothstep(0.55, 1.0, arms) * smoothstep(1.0, 0.25, r) * smoothstep(0.02, 0.18, r);
         float eye = smoothstep(0.22, 0.0, r) * 0.6; gl_FragColor = vec4(uC * (s * 1.4 + eye), (s * 0.55 + eye * 0.5) * uA); }` }));
-  // the water tornado (5 Dec 2026, Gid: "summons a water tornado the bots need to escape from"): a funnel of spinning water
-  // 26 tall, narrow at the sea and wide at the top, its streaks climbing as it turns, with a darker core inside
-  const twMat = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
-    uniforms: { uT: { value: 0 }, uA: { value: 0 } },
-    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uT, uA; varying vec2 vU;
-      void main() { float s = fract(vU.x * 5.0 + vU.y * 2.2 - uT * 1.6); float st = smoothstep(0.0, 0.25, s) * smoothstep(0.7, 0.35, s);
-        float h = smoothstep(0.0, 0.08, vU.y) * smoothstep(1.0, 0.75, vU.y);
-        gl_FragColor = vec4(mix(vec3(0.25, 0.6, 0.8), vec3(0.75, 0.95, 1.0), st) * (0.25 + st * 0.6), (0.06 + st * 0.3) * h * uA); }` }));
-  const twGeo = K.own(new THREE.LatheGeometry(Array.from({ length: 13 }, (_, k) => { const y = k / 12; return new THREE.Vector2(1.1 + Math.pow(y, 1.6) * 7.5, y * 26); }), 28));
+  // the water tornado (5 Dec 2026, Gid: "summons a water tornado the bots need to escape from", then "better detail"):
+  // three nested funnels of spinning water 28 tall, each turning at its own speed, the whole column swaying and bending as
+  // it goes; a ring of churned foam where it meets the sea, a dark storm cap turning at the top, and spray spiralling up it
+  const twVert = `uniform float uT, uBend; varying vec2 vU; varying float vF;
+    void main() { vU = uv; vec3 p = position; float y = p.y / 28.0;
+      p.x += sin(y * 3.2 + uT * 1.3) * y * uBend + sin(y * 9.0 - uT * 4.0) * 0.25;
+      p.z += cos(y * 2.6 + uT * 1.1) * y * uBend * 0.7;
+      vec4 wp = modelViewMatrix * vec4(p, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-wp.xyz)));
+      gl_Position = projectionMatrix * wp; }`;
+  const twLayer = (twist, speed, col, alpha) => K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    uniforms: { uT: { value: 0 }, uA: { value: 0 }, uBend: { value: 3 } },
+    vertexShader: twVert,
+    fragmentShader: `uniform float uT, uA; varying vec2 vU; varying float vF;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        float s = fract(vU.x * ${twist.toFixed(1)} + vU.y * 3.0 - uT * ${speed.toFixed(2)});
+        float st = smoothstep(0.0, 0.18, s) * smoothstep(0.55, 0.25, s);
+        float fine = smoothstep(0.6, 1.0, fract(vU.x * ${(twist * 4).toFixed(1)} + vU.y * 9.0 - uT * ${(speed * 1.7).toFixed(2)}));
+        float n = h(floor(vec2(vU.x * 60.0, vU.y * 40.0 - uT * 30.0)));
+        float h0 = smoothstep(0.0, 0.06, vU.y) * smoothstep(1.0, 0.8, vU.y);
+        float rim = pow(1.0 - vF, 1.5);
+        float a = (0.04 + st * 0.22 + fine * 0.12 + step(0.97, n) * 0.25 + rim * 0.18) * h0 * uA * ${alpha.toFixed(2)};
+        gl_FragColor = vec4(mix(vec3(${col}), vec3(0.85, 0.97, 1.0), st * 0.6 + fine * 0.3), a); }` }));
+  const twProfile = (r0, r1, k) => K.own(new THREE.LatheGeometry(Array.from({ length: 24 }, (_, i) => { const y = i / 23; return new THREE.Vector2(r0 + Math.pow(y, k) * r1, y * 28); }), 40, 24));
   const twister = new THREE.Group(); twister.visible = false; props.add(twister);
-  const twOuter = new THREE.Mesh(twGeo, twMat); twister.add(twOuter);
-  const twInner = new THREE.Mesh(twGeo, K.own(new THREE.MeshBasicMaterial({ color: '#0a2a38', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }))); twInner.scale.set(0.6, 0.98, 0.6); twister.add(twInner);
+  const twLayers = [
+    new THREE.Mesh(twProfile(1.6, 9.0, 1.7), twLayer(5, 1.3, '0.25, 0.55, 0.75', 1.0)),
+    new THREE.Mesh(twProfile(1.1, 6.2, 1.5), twLayer(7, 2.1, '0.3, 0.7, 0.9', 1.1)),
+    new THREE.Mesh(twProfile(0.6, 3.4, 1.3), twLayer(4, 3.2, '0.5, 0.85, 1.0', 1.3)),
+  ];
+  for (const m of twLayers) twister.add(m);
+  // the dark core, so the funnel has body against the sky
+  const twCore = new THREE.Mesh(twProfile(0.5, 3.0, 1.3), K.own(new THREE.MeshBasicMaterial({ color: '#061a24', transparent: true, opacity: 0.5, depthWrite: false })));
+  twister.add(twCore);
+  // foam churned up where it meets the sea, and the storm cap
+  const twFoamMat = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
+    uniforms: { uT: { value: 0 }, uA: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT, uA; varying vec2 vU;
+      void main() { float r = length(vU); if (r > 1.0) discard; float a = atan(vU.y, vU.x);
+        float arms = smoothstep(0.3, 1.0, sin(a * 7.0 + r * 10.0 - uT * 6.0)) + smoothstep(0.7, 1.0, sin(a * 13.0 - r * 6.0 - uT * 9.0)) * 0.6;
+        float ring = smoothstep(0.15, 0.35, r) * smoothstep(1.0, 0.55, r);
+        gl_FragColor = vec4(vec3(0.8, 0.95, 1.0) * (arms * 0.8 + 0.2), (arms * 0.5 + 0.12) * ring * uA); }` }));
+  const twFoam = new THREE.Mesh(K.own(new THREE.PlaneGeometry(1, 1)), twFoamMat); twFoam.rotation.x = -Math.PI / 2; twFoam.position.y = 0.12; twFoam.scale.setScalar(16); twister.add(twFoam);
+  const twCap = new THREE.Mesh(K.own(new THREE.TorusGeometry(9, 3.2, 8, 28)), K.own(new THREE.MeshBasicMaterial({ color: '#0d2430', transparent: true, opacity: 0.6, depthWrite: false })));
+  twCap.rotation.x = Math.PI / 2; twCap.position.y = 28; twCap.scale.set(1, 1, 0.45); twister.add(twCap);
   let twK = 0, twSpin = 0, stareSlow = 0; const twPos = new V();
   const whirl = new THREE.Mesh(K.own(new THREE.PlaneGeometry(1, 1)), whirlMat); whirl.rotation.x = -Math.PI / 2; whirl.position.set(0, 0.06, -10); whirl.scale.setScalar(36); whirl.visible = false; props.add(whirl);
   const spines = inst(spineGeo, finMat, SEG), fins = inst(finGeo, finMat, SEG * 2);
@@ -1651,7 +1684,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
             // a cubic arc: out of the sea steeply, a high top a little short of the bots, down on them almost straight
             const mid = st.clone().lerp(a.hitP, 0.55);
             a.arc = [st, st.clone().lerp(mid, 0.3).setY(26), mid.clone().setY(46), a.hitP.clone().add(v4.copy(a.dir).multiplyScalar(-16))];
-            a.end = a.hitP.clone().addScaledVector(a.dir, 22).setY(-24);
+            // after the hit it drives on under the sea, a body length or more, so the whole body pours down through the splash
+            // without stopping (turning back early left the body hanging in the air)
+            v4.copy(a.dir).setY(0).normalize();
+            a.end = a.hitP.clone().addScaledVector(v4, 34).setY(-14); a.end2 = a.end.clone().addScaledVector(v4, 40).add(v5.set(-v4.z, 0, v4.x).multiplyScalar(a.side * 18)).setY(-6);
           }
           if (a.how === 'cancel') { target.copy(a.fromS).lerp(v5.copy(a.fromS).add(v4.set(-a.side * 8, -10, -10)), smooth(s / 1.2)); neckDown = 1; if (s > 1.3) atk = null; }
           else if (s < T) {
@@ -1667,9 +1703,12 @@ SuperModels.leviathan = function (THREE, K, ctx) {
             if (!a.slam) { a.slam = true; burstWater(v1.copy(a.contact).setY(0), true, t); K.fx.shock(v1.copy(a.contact).setY(0.3), C('#bfefff'), 1.2, 16, 0.7, { w: 0.2 }); ctx.juice.shake(0.8); sfx('splash'); sfx('dive'); }
           }
           // on down through the sea past the bots, fast, so the body follows it down through the splash
-          else if (s < T + 1.6) { const e = (s - T - 0.16) / 1.44; target.copy(a.hitP).lerp(a.end, easeIn(Math.min(1, e * 1.3))); look.copy(a.end).addScaledVector(a.dir, 8); neckDown = 1; follow = 14; snap = true;
+          else if (s < T + 1.7) {
+            // down and on at the same speed it came in: a curve through the hit point, under the sea and away
+            const e = (s - T - 0.16) / 1.54; bez3(a.hitP, a.end, a.end2, e, target); bez3(a.hitP, a.end, a.end2, Math.min(1, e + 0.06), look); look.addScaledVector(v1.copy(look).sub(target), 4);
+            neckDown = 0; follow = 14; snap = true;
             if (Math.random() < dt * 10) ripple(v5.copy(a.contact).setY(0).add(v4.set(rnd(-3, 3), 0, rnd(-3, 3))), rnd(2, 4), 1, 1); }
-          else if (s < T + 3.1) { const e = smooth((s - T - 1.6) / 1.5); target.copy(a.end).lerp(idleP, e); follow = 4 + e * 4; swimTo = 1; }
+          else if (s < T + 3.7) { const e = smooth((s - T - 1.7) / 2.0); target.copy(a.end2).lerp(idleP, e); follow = 6 + e * 2; swimTo = e; }
           else atk = null;
         }
       } else if (a.kind === 'vortex') {
@@ -1930,8 +1969,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     for (let i = 1; i < SEG; i++) {
       pathAt(serpS - i * GAPU, P[i]); PB[i].copy(P[i]);
       segKick[i] = Math.max(0, segKick[i] - dt * 2.2); segFlash[i] = Math.max(0, segFlash[i] - dt * 3);
-      P[i].z -= segKick[i] * 2.5 + S.kb * 1.0; P[i].y += segKick[i] * 1.2;
-      for (const w of waves) { const d = Math.abs(i - w.i) - (t - w.t0) * 18; if (d > -3 && d < 3) P[i].y += Math.cos(d / 3 * Math.PI * 0.5) * w.k * 1.4 * Math.max(0, 1 - (t - w.t0) * 1.2); }
+      // (5 Dec 2026, Gid: "only the head should recoil. the body just follows the path") hits kick the head alone; the
+      // body's segments only flash
+      if (window.__levBodyKick) { P[i].z -= segKick[i] * 2.5 + S.kb * 1.0; P[i].y += segKick[i] * 1.2; }
+      if (window.__levBodyKick) for (const w of waves) { const d = Math.abs(i - w.i) - (t - w.t0) * 18; if (d > -3 && d < 3) P[i].y += Math.cos(d / 3 * Math.PI * 0.5) * w.k * 1.4 * Math.max(0, 1 - (t - w.t0) * 1.2); }
       if (finishing || fin) P[i].y = Math.max(-1, P[i].y * 0.45 + 0.9);
       if (fin) P[i].x += Math.sin(t * 9 + i * 0.7) * fin.thrash * 1.4;
       if (a && a.kind === 'coil') coilAt(a, t, i, P[i]);
@@ -2104,7 +2145,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     whirlT += dt * (1 + 4 * vortexK); whirlR += dt * (0.35 + 2.6 * vortexK);
     if (!(atk && atk.kind === 'twister')) twK = Math.max(0, twK - dt * 2);
     twister.visible = twK > 0.01;
-    if (twister.visible) { twSpin += dt * 7; twister.position.copy(twPos); twister.scale.set(0.4 + 0.6 * twK, twK, 0.4 + 0.6 * twK); twOuter.rotation.y = twSpin; twInner.rotation.y = -twSpin * 0.7; twMat.uniforms.uT.value = t; twMat.uniforms.uA.value = twK; }
+    if (twister.visible) {
+      twSpin += dt * 7; twister.position.copy(twPos); twister.scale.set(0.4 + 0.6 * twK, twK, 0.4 + 0.6 * twK);
+      twLayers.forEach((m, k) => { m.rotation.y = twSpin * (0.6 + k * 0.5); m.material.uniforms.uT.value = t; m.material.uniforms.uA.value = twK; m.material.uniforms.uBend.value = 3 + Math.sin(t * 0.7) * 1.5; });
+      twCore.rotation.y = -twSpin; twCore.material.opacity = 0.5 * twK; twCap.rotation.z = twSpin * 0.3; twCap.material.opacity = 0.6 * twK;
+      twFoamMat.uniforms.uT.value = t; twFoamMat.uniforms.uA.value = twK; twFoam.rotation.z = -twSpin * 0.5;
+      // spray spiralling up the column
+      for (let k = 0; k < 2; k++) if (Math.random() < dt * 60 * twK) { const an = Math.random() * TAU, rr = rnd(1.5, 4); K.fx.spark(v5.set(twPos.x + Math.cos(an) * rr, rnd(0.2, 3), twPos.z + Math.sin(an) * rr), v4.set(-Math.sin(an) * 9 + Math.cos(an) * 2, rnd(6, 14), Math.cos(an) * 9 + Math.sin(an) * 2), C('#d8f4ff', 0.8), { size: rnd(0.2, 0.45), life: rnd(0.7, 1.3), g: 3, drag: 0.4 }); }
+    }
     whirl.visible = whirlK > 0.01; whirlMat.uniforms.uT.value = whirlT; whirlMat.uniforms.uA.value = whirlK * (0.9 + 0.8 * vortexK); whirlMat.uniforms.uC.value.copy(ctx.pal.a);
     whirl.rotation.z = -whirlR; whirl.scale.setScalar(36 + 10 * vortexK);
     if (phaseN >= 3 && !dead && !fin && !finishing) { stormT -= dt; if (stormT < 0) { stormT = rnd(3.5, 6); boltTo(v4.copy(art).add(v5.set(rnd(-14, 14), 0, rnd(-16, -5))), false); } }
