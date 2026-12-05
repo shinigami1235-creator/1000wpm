@@ -134,7 +134,6 @@ Router.register('home', (() => {
                 <li>Your board is added to the 3D keyboards on this site with its specs and a link to your store.</li>
               </ol>
               <a class="btn" href="https://ig.me/m/10000wpm" target="_blank" rel="noopener">Try to contact the Typemaster</a>
-              <p class="dim">Nobody knows if he still reads them.</p>
             </div>
             <div class="br-list">
               <h3>Boards the Typemaster has typed on</h3>
