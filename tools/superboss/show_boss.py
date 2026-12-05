@@ -23,7 +23,7 @@ import sb_audio
 p = argparse.ArgumentParser()
 p.add_argument('boss'); p.add_argument('out'); p.add_argument('--sched', default='1:8,2:20,3:24'); p.add_argument('--js', action='append', default=[]); p.add_argument('--port', type=int, default=8818)
 p.add_argument('--p1', type=float, default=12); p.add_argument('--p2', type=float, default=50)
-p.add_argument('--slow', type=float, default=0.1); p.add_argument('--phase', type=int, default=2); p.add_argument('--seq', default=''); p.add_argument('--wpm', type=int, default=150); p.add_argument('--size', default='1280x720')
+p.add_argument('--slow', type=float, default=0.1); p.add_argument('--phase', type=int, default=2); p.add_argument('--seq', default=''); p.add_argument('--wpm', type=int, default=150); p.add_argument('--size', default='1280x720'); p.add_argument('--dpr', type=float, default=1)
 a = p.parse_args()
 S = a.slow
 W, H = map(int, a.size.split('x'))
@@ -44,32 +44,35 @@ def atk(kind, how, ms=2600, extra=None, at=0.1):
 CAP = """(t) => { let d = document.getElementById('capx'); if (!d) { d = document.createElement('div'); d.id = 'capx'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:28px;text-align:center;z-index:99999;pointer-events:none'; d.innerHTML = '<span style="display:inline-block;background:rgba(0,0,0,.72);color:#fff;font:600 22px system-ui,sans-serif;padding:8px 18px;border-radius:6px"></span>'; document.body.appendChild(d); } d.firstChild.textContent = t; d.style.display = t ? '' : 'none'; }"""
 L = {
  'leviathan': [
-  ('Phase 1: the new spine, rigid plates with narrow joints between them', None, 6, None, []),
+  ('Phase 1: the new spine, rigid plates with narrow joints between them', None, 5, None, []),
   ('Phase 2: rain, and gold pulses running down the joints', 2, 4, None, []),
-  ('Phase 2: the stare-down. It rises in front of the bot and roars', None, 5.5, None, [(0, 'window.__levStare = true')]),
-  ('Phase 3: whirlpool, heavy rain, lightning on the water round Art', 3, 5, ([0, 42, 36], [0, 0, -8], 50), []),
+  ('Phase 2: the stare-down. It rises where it is and roars at the bot', None, 5.5, None, [(0, 'window.__levStare = true')]),
+  ('Phase 3: whirlpool, heavy rain, lightning on the water round Art', 3, 4, ([0, 42, 36], [0, 0, -8], 50), []),
+  ('Phase 3: the vortex, blocked. It races round the whirlpool and drags the bot in', None, 5.6, ([0, 34, 42], [0, 0, 0], 55), atk('vortex', 'block', 3400)),
+  ('The vortex, missed', None, 6, ([0, 34, 42], [0, 0, 0], 55), atk('vortex', 'blockFail', 3400)),
   ('Phase 3: the lightning call, blocked', None, 4.6, ([22, 14, 32], [0, 8, 0], 52), atk('storm', 'block')),
   ('The lightning call, missed', None, 4.6, ([22, 14, 32], [0, 8, 0], 52), atk('storm', 'blockFail')),
  ],
  'hydra': [
-  ('Phase 1: necks of rigid plates and narrow joints with pistons', None, 5, None, [(1.0, ev('windup', {'kind': 'bite', 'owner': 'fork', 'ms': 900})), (1.9, ev('attack', {'kind': 'bite', 'owner': 'fork'}))]),
-  ('Phase 2: the pit boils, gold pulses run up the necks', 2, 5, None, []),
-  ('Phase 3: the kernel burns, embers off the hull, red bands', 3, 4, None, []),
+  ('Phase 1: necks of plates and joints. The heads weave and snap at the bot', None, 6, None, [(1.0, ev('windup', {'kind': 'bite', 'owner': 'fork', 'ms': 900})), (1.9, ev('attack', {'kind': 'bite', 'owner': 'fork'}))]),
+  ('Phase 2: it heaves out of the pit, the water boils, gold runs up the necks', 2, 5, ([0, 16, 30], [0, 7, -6], 55), []),
+  ('Phase 2: the slam, blocked', None, 4.6, None, atk('slam', 'block', 2400, {'owner': 'body'})),
+  ('Phase 3: the back plates blow off, the kernel burns, the floor cracks', 3, 4.5, ([0, 16, 30], [0, 7, -6], 55), []),
   ('Phase 3: the tri-breath, blocked', None, 4.6, None, [(0, 'window.__hydraTri = true')] + atk('breath', 'block', extra={'owner': 'root'})),
   ('The tri-breath, missed', None, 4.6, None, [(0, 'window.__hydraTri = true')] + atk('breath', 'blockFail', extra={'owner': 'root'})),
  ],
  'compiler': [
-  ('Phase 1: pale steel, a helm round the eye, shoulder guards, light trim', None, 4, None, []),
-  ('The helm, brow and crown spires', None, 3, ([0, 21, 14], [0, 19, -6], 45), []),
-  ('Phase 2: the trim glitches', 2, 3, None, []),
-  ('Phase 2: the grab, blocked. The claw sights the bot and flies out on a cable', None, 4.8, ([16, 14, 24], [0, 9, 0], 55), atk('grab', 'block', 2400, {'owner': 'arm', 'side': 1})),
-  ('The grab, missed', None, 4.8, ([16, 14, 24], [0, 9, 0], 55), atk('grab', 'blockFail', 2400, {'owner': 'arm', 'side': -1})),
-  ('Phase 3: the trim runs hot and red', 3, 4, None, []),
+  ('Phase 1: a dark helm round the eye, shoulder guards, light trim', None, 4, None, []),
+  ('The helm and the eye', None, 3, ([0, 21, 16], [0, 19, -6], 45), []),
+  ('Phase 2: the alarm. Red beacons and searchlights', 2, 4.5, ([0, 18, 40], [0, 6, -4], 60), []),
+  ('Phase 2: the grab, blocked. The claw sights the bot and flies out on a cable', None, 4.8, None, atk('grab', 'block', 2400, {'owner': 'arm', 'side': 1})),
+  ('The grab, missed', None, 4.8, None, atk('grab', 'blockFail', 2400, {'owner': 'arm', 'side': -1})),
+  ('Phase 3: meltdown. The armour blows off and the floor cracks with fire', 3, 5, ([0, 18, 40], [0, 8, -4], 60), []),
  ],
 }[a.boss]
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-    ctx = b.new_context(viewport={'width': W, 'height': H}, record_video_dir=vdir, record_video_size={'width': W, 'height': H})
+    ctx = b.new_context(viewport={'width': W, 'height': H}, device_scale_factor=a.dpr, record_video_dir=vdir, record_video_size={'width': W, 'height': H})
     ctx.add_init_script(CLOCK); ctx.add_init_script(sb_audio.INIT_JS)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
@@ -86,7 +89,7 @@ with sync_playwright() as pw:
     time.sleep(real(1.5))
     t_a = now()
     for cap, ph, secs, cam, evs in L:
-        if ph: J(CAP, f'Phase {ph}'); J('_sb.cam(null)'); J(f'_sb.phase({ph})'); time.sleep(real(4.5))
+        if ph: J(CAP, cap); J('_sb.cam(null)' if cam is None else f'_sb.cam({cam[0]}, {cam[1]}, {cam[2]})'); J(f'_sb.phase({ph})'); time.sleep(real(4.5))
         J('_sb.cam(null)' if cam is None else f'_sb.cam({cam[0]}, {cam[1]}, {cam[2]})')
         J(CAP, cap)
         g0 = now(); evs = sorted(evs)
