@@ -46,18 +46,20 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const mouthMat = {};
   for (const id of ['fork', 'root', 'patch']) mouthMat[id] = new THREE.MeshBasicMaterial({ color: HC[id].clone().multiplyScalar(0.6), toneMapped: false });
   const coreMat = K.glow('#bfffe0', 2.2);
+  const crackMatH = K.glow('#ff7a3d', 2);
   const coreShell = K.shellMat('#39ff88', 1.2);
   K.own(toothMat); Object.values(mouthMat).forEach(K.own);
 
   // ---------- the hull ----------
   const BODY = new V(0, 1.2, -8.5);
+  const plateRows = [];   // (filled with the hull below)
   const body = new THREE.Group(); body.position.copy(BODY); group.add(body);
   {
     const parts = [[G.rock(5.6, 3, 0.1, 1.45, 0.82, 1.1, 2.1), [0, 0, 0]]];
     // scutes down the back and over the shoulders, each laid on the hull's surface
     const plate = G.cbox(1.7, 0.34, 1.35, 0.12, 0.8, 1);
     const n = new V(), up = new V(0, 1, 0), q = new Q();
-    const pale = [], lines = [];
+    const pale = [], lines = [], rowsPale = [[], [], []];
     for (let row = 0; row < 3; row++) {
       const lat = 0.38 + row * 0.32, cnt = 7 - row;
       for (let i = 0; i < cnt; i++) {
@@ -68,7 +70,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         q.setFromUnitVectors(up, n);
         const e = new THREE.Euler().setFromQuaternion(q);
         const s = 1.4 - row * 0.15;
-        pale.push([plate, p.addScaledVector(n, 0.12).toArray(), [e.x, e.y, e.z], [s, 0.7, s]]);
+        rowsPale[row].push([plate, p.addScaledVector(n, 0.12).toArray(), [e.x, e.y, e.z], [s, 0.7, s]]);
       }
     }
     // shoulder collars where the necks leave the hull
@@ -80,6 +82,13 @@ SuperModels.hydra = function (THREE, K, ctx) {
     const hull = new THREE.Mesh(G.merge(parts), hullMat);
     body.add(hull);
     body.add(new THREE.Mesh(G.merge(pale), hullPlateMat));
+    // the back plates, a row to a group, so phase 3 can blow them off the hull (each row round its own centre)
+    for (const r of rowsPale) {
+      const c = r.reduce((acc, e) => acc.add(new V(...e[1])), new V()).multiplyScalar(1 / r.length);
+      const g = new THREE.Group(); g.position.copy(c); body.add(g);
+      g.add(new THREE.Mesh(G.merge(r.map(e => [e[0], [e[1][0] - c.x, e[1][1] - c.y, e[1][2] - c.z], e[2], e[3]])), hullPlateMat));
+      plateRows.push({ g, c, v: new V(), w: new V(), t: -1 });
+    }
     body.add(new THREE.Mesh(G.merge(lines), hullLineMat));
   }
   // the kernel: a faceted core behind the ribs, brighter when the neck is open
@@ -107,7 +116,8 @@ SuperModels.hydra = function (THREE, K, ctx) {
   const OLDN = !!window.__hydraOldNeck, SEGS = OLDN ? 15 : 10, PLH = 1.05;   // PLH: a plate's length
   const jointGeoH = (() => { const g = new THREE.LatheGeometry([[0.6, -0.5], [0.48, -0.3], [0.55, -0.1], [0.46, 0.1], [0.55, 0.3], [0.6, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 9); g.computeVertexNormals(); return K.own(g.toNonIndexed()); })();
   const pistonGeoH = G.merge([0, 2.1, -2.1].map(a => [K.own(new THREE.CylinderGeometry(0.065, 0.065, 1, 6)), [Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6]]));
-  const ringC = new THREE.Color();
+  // (these must be Colors: a Color copied or mixed from a Vector3 is NaN, and NaN drew as black blocks smeared by the bloom)
+  const ringC = new THREE.Color(), HOT = new THREE.Color(1, 0.3, 0.15), GOLD = new THREE.Color(1, 0.76, 0.19);
   const lastNeck = {}, jP0 = { p: new V(), q: new Q(), r: 1 }, ja = new V(), jb = new V(), jd = new V(), jm = new V(), jq = new Q();   // each neck's vertebrae last frame: { p, r } (the other necks keep clear of them)
   const necks = {}, heads = {};
   const DEF = {
@@ -309,7 +319,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
   for (const id of Object.keys(DEF)) {
     heads[id] = buildHead(id);
     st[id] = {
-      id, up: true, grow: 1, pos: DEF[id].rest.clone(), look: art.clone(), jaw: 0.15, kb: 0, kbV: 0, flash: 0,
+      id, up: true, grow: 1, feint: -1, pos: DEF[id].rest.clone(), look: art.clone(), jaw: 0.15, kb: 0, kbV: 0, flash: 0,
       act: null, actT: 0, actLen: 1, orb: null, mark: null, fallV: new V(), fallSpin: new V(), fallP: new V(), fallR: new V(), down: 0, splashed: false, limp: 0,
       neckLen: 1, stumpT: 0,
     };
@@ -344,7 +354,17 @@ SuperModels.hydra = function (THREE, K, ctx) {
   // attack variants (28 Nov 2026, Gid: "range projectiles, multi-head lunges"): the rules' breath and tidal slam each
   // have a second look, taken in turn so the streamer's page and every viewer draw the same one. Root's breath is a
   // beam or a volley of bolts; the slam is the hull and the wave or all three heads lunging one after another.
-  let breathN = 0, slamN = 0, phaseN = 1, steamT = 0;
+  let breathN = 0, slamN = 0, phaseN = 1, steamT = 0, plateT = -1;
+  const hullCracks = (() => {
+    const cr = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + rnd(-0.1, 0.1), len = rnd(6, 14);
+      let px = BODY.x + Math.cos(a) * 8, pz = BODY.z + Math.sin(a) * 6, ang = Math.atan2(Math.cos(a), Math.sin(a));
+      for (let k = 0; k < 3; k++) { const l = len / 3, ax = ang + rnd(-0.5, 0.5); cr.push([K.own(new THREE.BoxGeometry(0.2, 0.04, l)), [px + Math.sin(ax) * l / 2, 0.05, pz + Math.cos(ax) * l / 2], [0, ax, 0]]); px += Math.sin(ax) * l; pz += Math.cos(ax) * l; }
+    }
+    return new THREE.Mesh(G.merge(cr), crackMatH);
+  })();
+  hullCracks.visible = false; group.add(hullCracks);
   // ---------- what each phase brings (5 Dec 2026, Gid: "give me something new per phase ... final phase best intensity") ----------
   //   phase 1  the pit: the bands round the necks glow each head's colour
   //   phase 2  the pit boils: steam rises off the water round the hull, gold pulses run up the necks to the heads,
@@ -799,7 +819,24 @@ SuperModels.hydra = function (THREE, K, ctx) {
       if (slam.variant !== 'lunge' && u < 0.4 && Math.random() < dt * 30) K.fx.spark(v1.copy(BODY).add(v2.set(rnd(-7, 7), rnd(0, 3) + lift, rnd(-3, 5))), v3.set(0, -2, 0), C('#9fe8ff', 0.8), { size: 0.22, life: 0.8, g: 14 });
       if (slam.mark) slam.mark.set(clamp(u, 0, 1));
     }
-    bodyLift += (lift - bodyLift) * Math.min(1, dt * 14);
+    // (5 Dec 2026, Gid: "really big differences") phase 2 it heaves itself higher out of the pit; phase 3 higher still
+    bodyLift += (lift + (dead ? 0 : phaseN >= 3 ? 2.6 : phaseN === 2 ? 1.6 : 0) - bodyLift) * Math.min(1, dt * (Math.abs(lift) > 0.01 ? 14 : 1.5));
+    // phase 3: the back plates blow off in turn over the burning hull, and cracks of fire open across the pit floor
+    if (phaseN >= 3 && plateT < 0 && !dead) plateT = t;
+    for (let k = 0; k < plateRows.length; k++) {
+      const R = plateRows[k];
+      if (plateT < 0 || t - plateT < k * 0.22) continue;
+      if (R.t < 0) {
+        R.t = t; R.v.set(rnd(-6, 6), rnd(11, 15), rnd(-9, -4)); R.w.set(rnd(-4, 4), rnd(-2, 2), rnd(-4, 4));
+        v1.copy(R.c).add(body.position);
+        K.fx.burst(v1, 80, '#ffb38a', { speed: 15, g: 10, life: 0.8, size: 0.35 }); K.fx.light(v1, '#ff7a3d', 55, 5); ctx.juice.shake(0.5); ctx.sfx('boom');
+      }
+      const age = t - R.t;
+      R.v.y -= 22 * dt; R.g.position.addScaledVector(R.v, dt); R.g.rotation.x += R.w.x * dt; R.g.rotation.y += R.w.y * dt; R.g.rotation.z += R.w.z * dt;
+      R.g.visible = age < 1.8; R.g.scale.setScalar(Math.max(0.01, 1 - smooth((age - 1.2) / 0.6)));
+    }
+    hullCracks.visible = plateT > 0 && !dead;
+    if (hullCracks.visible) crackMatH.color.set('#ff7a3d').multiplyScalar((1.2 + Math.max(0, Math.sin(t * 2.3)) * 1.2) * clamp((t - plateT) / 1.2, 0, 1));
     bodyShake = Math.max(0, bodyShake - dt * 2.5);
     const sink = dead ? easeIn(clamp((deadT - 2.6) / 3, 0, 1)) * 9 : finishing ? 0.8 : 0;
     body.position.set(BODY.x + Math.sin(t * 40) * bodyShake * 0.25, BODY.y + breathe + bodyLift - sink - (finishing ? Math.sin(t * 2) * 0.2 : 0), BODY.z - rec * 0.6 - kb * 1.6);
@@ -835,7 +872,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
     // seams follow the phase colour; the hull cracks open with light as it dies
     const heat = dead ? smooth((deadT - 0.6) / 2.2) * (deadT < 6 ? 1 : 0) : finishing ? 0.25 + Math.sin(t * 6) * 0.08 : 0;
     for (const m of [hullMat, boneMat, hullPlateMat]) { m.userData.u.uSeam.value.copy(ctx.pal.a).multiplyScalar(m === hullMat ? 1.2 : 0.6); if (m === hullPlateMat) m.userData.u.uRim.value.setRGB(1, 1, 1).lerp(ctx.pal.a, 0.35).multiplyScalar(0.45); else m.userData.u.uRim.value.copy(ctx.pal.a).multiplyScalar(0.4); m.userData.u.uFlash.value = bigFlash * 0.5; m.userData.u.uHeat.value = heat; }
-    hullLineMat.color.copy(phaseN >= 3 ? v1.set(1, 0.3, 0.15) : ctx.pal.a).multiplyScalar((1.6 + bigFlash * 2) * (phaseN >= 2 ? 1.3 + Math.max(0, Math.sin(t * (phaseN >= 3 ? 8 : 3))) * 0.8 : 1));
+    hullLineMat.color.copy(phaseN >= 3 ? HOT : ctx.pal.a).multiplyScalar((1.6 + bigFlash * 2) * (phaseN >= 2 ? 1.3 + Math.max(0, Math.sin(t * (phaseN >= 3 ? 8 : 3))) * 0.8 : 1));
     // the stagger: the hull spits sparks from its seams
     if (finishing && Math.random() < dt * 14) { v1.copy(BODY).add(v2.set(rnd(-6, 6), rnd(0.5, 3.5), rnd(-2, 5))); K.fx.spark(v1, v2.set(rnd(-2, 2), rnd(2, 5), rnd(-1, 2)), C(Math.random() < 0.5 ? '#ffd28a' : '#cfefff', 1.4), { size: 0.22, life: 0.6, g: 12 }); }
     if (dead && deadT > 2.6 && !body.userData.boom) {
@@ -907,8 +944,14 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const growE = ease(s.grow);
       // idle: sway, bob and a slow look around, all different per head
       const ph = D.dir * 1.7 + (id === 'root' ? 0.6 : 0);
-      v1.copy(D.rest).add(v2.set(Math.sin(t * 0.9 + ph) * 0.9, Math.sin(t * 1.4 + ph) * 0.55, Math.sin(t * 0.7 + ph) * 0.6));
-      let jaw = 0.12 + Math.max(0, Math.sin(t * 0.8 + ph * 3)) * 0.18;
+      // (5 Dec 2026, Gid: "I barely see any moves") the heads weave wider and faster each phase, rise with the hull, and
+      // between attacks one snaps at the bot (a feint: jaws wide, half a lunge, back)
+      const amp = phaseN >= 3 ? 2.6 : phaseN === 2 ? 1.9 : 1.5, spd = phaseN >= 3 ? 1.8 : phaseN === 2 ? 1.35 : 1;
+      v1.copy(D.rest).add(v2.set(Math.sin(t * 0.9 * spd + ph) * 0.9 * amp, Math.sin(t * 1.4 * spd + ph) * 0.55 * amp + (phaseN >= 2 ? 1.2 : 0), Math.sin(t * 0.7 * spd + ph) * 0.6 * amp));
+      if (!s.act && s.up && !dead && !finishing && s.feint < 0 && Math.random() < dt * (phaseN >= 3 ? 0.5 : phaseN === 2 ? 0.3 : 0.18)) { s.feint = t; ctx.sfx('snap'); }
+      let feintK = 0;
+      if (s.feint >= 0) { const fu = (t - s.feint) / 1.1; if (fu > 1 || s.act) s.feint = -1; else { feintK = Math.sin(Math.min(1, fu) * Math.PI); v1.lerp(v2.copy(D.rest).lerp(aim, 0.38), feintK * 0.9); } }
+      let jaw = Math.max(0.12 + Math.max(0, Math.sin(t * 0.8 + ph * 3)) * 0.18, feintK * 1.1);
       let eyeK = 1, mouthK = 0.35, look = v3.copy(art).setY(art.y + 1);
       const ldx = Math.sin(t * 0.37 + ph) * 3;
       look.x += ldx;
@@ -1061,7 +1104,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
       const bh = s.blastT != null ? Math.max(0, 1 - Math.max(0, t - s.blastT - 0.15) * 0.9) : 0;
       headMat[id].userData.u.uHeat.value = Math.max(heat * 0.7, bh);
       darkMat[id].userData.u.uFlash.value = s.flash; darkMat[id].userData.u.uHeat.value = headMat[id].userData.u.uHeat.value;
-      darkMat[id].userData.u.uSeam.value.copy(phaseN >= 3 ? v4.set(1, 0.3, 0.15) : HC[id]).multiplyScalar(phaseN >= 2 ? 1.6 + Math.sin(t * 6 + DEF[id].dir) * 0.5 : 0.8);
+      darkMat[id].userData.u.uSeam.value.copy(phaseN >= 3 ? HOT : HC[id]).multiplyScalar(phaseN >= 2 ? 1.6 + Math.sin(t * 6 + DEF[id].dir) * 0.5 : 0.8);
       Hg.updateMatrixWorld();
       // the neck: a curve from the hull to the back of the skull
       const n = necks[id];
@@ -1182,7 +1225,7 @@ SuperModels.hydra = function (THREE, K, ctx) {
         // phase 2: gold pulses running up the neck to the head; phase 3: fast red flicker
         const run = Math.pow(Math.max(0, Math.sin(i * 0.8 - t * (phaseN >= 3 ? 10 : 5))), 6);
         if (phaseN >= 3) ringC.setRGB(1, 0.25, 0.15).multiplyScalar(0.7 + run * 1.8 + (Math.random() < 0.05 ? 1.2 : 0));
-        else if (phaseN === 2) ringC.setRGB(1, 1, 1).lerp(v4.set(1, 0.76, 0.19), run);
+        else if (phaseN === 2) ringC.setRGB(1, 1, 1).lerp(GOLD, run);
         else ringC.setRGB(1, 1, 1);
         n.ring.setColorAt(i, ringC);
         // the spike on the back of each vertebra, tilted back along the neck
