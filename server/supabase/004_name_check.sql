@@ -216,6 +216,8 @@ insert into public.name_filter (kind, term) values
   ('thai', 'จู๋'),
   ('thai', 'หำ'),
   ('reserved', 'art'),
+  ('reserved', 'keymaster'),
+  ('reserved', 'developer'),
   ('reserved', '10000wpm'),
   ('reserved', '1000wpm'),
   ('reserved', 'admin'),

@@ -41,7 +41,7 @@
     'kuay', 'semen', 'bilat', 'tits', 'butthole', 'arsehole', 'bj', 'stripper', 'sexting',
   ]);
   // names nobody may take, so no one can pass as Art or as staff
-  const RESERVED = ['art', '10000wpm', '1000wpm', 'admin', 'moderator', 'mod', 'staff', 'official', 'system', 'server', 'typemaster'];
+  const RESERVED = ['art', 'keymaster', 'developer', '10000wpm', '1000wpm', 'admin', 'moderator', 'mod', 'staff', 'official', 'system', 'server', 'typemaster'];
   const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i', '|': 'i', '+': 't' };
   const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|gg|io|me|ly|co|tv|xyz|ru|ph|th)\b\S*/gi;
 
