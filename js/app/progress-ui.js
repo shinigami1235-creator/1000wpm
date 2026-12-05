@@ -30,11 +30,11 @@ window.ProgressUI = (() => {
           <dl class="sk-meta"><dt>Best</dt><dd>${fmt(s.best)}</dd><dt>Shield</dt><dd class="${s.shieldReady ? 'green' : 'dim'}">${s.shieldReady ? 'Ready' : 'Used'}</dd></dl>
         </div>
         <ol class="sk-cycle" aria-label="This week of your streak">
-          ${s.cycle.map(c => `<li class="${c.done ? 'done' : ''}${c.today ? ' today' : ''}" title="Day ${c.day}: ${fmt(c.coins)} coins${c.gift ? ' and a room gift' : ''}">
+          ${s.cycle.map(c => `<li class="${c.done ? 'done' : ''}${c.today ? ' today' : ''}" title="Day ${c.day}: ${fmt(c.coins)} credits${c.gift ? ' and a room gift' : ''}">
             <span>D${c.day}</span><b>${fmt(c.coins)}</b>${c.gift ? UI.icon('cube', 'sk-gift') : '<i></i>'}</li>`).join('')}
         </ol>
         <p class="sk-next">${s.signedToday
-          ? `Tomorrow is day ${nextDay} and pays ${fmt(next.coins)} coins${next.gift ? ' and a room gift' : ''}.`
+          ? `Tomorrow is day ${nextDay} and pays ${fmt(next.coins)} credits${next.gift ? ' and a room gift' : ''}.`
           : 'Sign in today to keep your streak.'}</p>
         ${compact ? '' : `<p class="sk-note dim">A shield covers one missed day each week. Days 3 and 7 bring a room gift.</p>`}
       </div>`;
@@ -55,7 +55,7 @@ window.ProgressUI = (() => {
     const all = which === 'weekly' ? T.allWeekly : T.allDaily;
     const n = list.filter(t => t.done).length;
     return `<ul class="pr-tasks">${list.map(taskRow).join('')}</ul>
-      <p class="pr-all${n === list.length ? ' done' : ''}">${n === list.length ? 'All three done' : `Finish all three for ${fmt(all.coins)} more coins`}<span class="dim">${n} / ${list.length}</span></p>`;
+      <p class="pr-all${n === list.length ? ' done' : ''}">${n === list.length ? 'All three done' : `Finish all three for ${fmt(all.coins)} more credits`}<span class="dim">${n} / ${list.length}</span></p>`;
   }
   const resets = which => { const T = P.tasks(); return `New in ${left(which === 'weekly' ? T.weeklyEnds : T.dailyEnds)}`; };
 
@@ -226,9 +226,9 @@ window.ProgressUI = (() => {
       dlg.addEventListener('close', () => { revealing = false; setTimeout(tryReveal, 600); });
     }
     const from = g.jackpot ? 'Jackpot drop' : (SOURCE[g.source] || SOURCE.run)(P.streak().n);
-    const bo = g.boost, title = it ? e(it.name) : bo ? `Coin boost x${bo.mult}` : `${fmt(g.coins)} coins`;
+    const bo = g.boost, title = it ? e(it.name) : bo ? `Credit boost x${bo.mult}` : `${fmt(g.coins)} credits`;
     const sub = it ? e(it.desc || '') + (it.gift ? ' It only comes as a gift.' : '')
-      : bo ? `Coins you earn by playing are x${bo.mult} for the next ${bo.mins} minutes.`
+      : bo ? `Credits you earn by playing are x${bo.mult} for the next ${bo.mins} minutes.`
       : g.source === 'drop' ? '' : 'You own every item a gift can bring.';
     dlg.innerHTML = `
       <div class="gift-stage">
@@ -263,17 +263,17 @@ window.ProgressUI = (() => {
     let lead = '';
     if (r.shield) lead = 'Your shield covered the missed day. ';
     else if (r.lost > 1) lead = `Your ${r.lost}-day streak ended. `;
-    Toast('t-streak', `${UI.icon('flame', 'green')}<span>${lead}Day <b>${r.n}</b> in a row: <b class="gold">+${fmt(r.coins)}</b> coins, +${fmt(r.xp)} XP</span>`, 4500);
+    Toast('t-streak', `${UI.icon('flame', 'green')}<span>${lead}Day <b>${r.n}</b> in a row: <b class="gold">+${fmt(r.coins)}</b> credits, +${fmt(r.xp)} XP</span>`, 4500);
     setTimeout(() => burst(chip, 8), 300);
     announce(r);
   });
   P.on('task', t => {
     repaint();
-    Toast('t-task', `${UI.icon('cal', 'green')}<span>${t.weekly ? 'Weekly task' : 'Task'} done: ${e(t.text)}. <b class="gold">+${fmt(t.coins)}</b> coins, +${fmt(t.xp)} XP</span>`, 4500);
+    Toast('t-task', `${UI.icon('cal', 'green')}<span>${t.weekly ? 'Weekly task' : 'Task'} done: ${e(t.text)}. <b class="gold">+${fmt(t.coins)}</b> credits, +${fmt(t.xp)} XP</span>`, 4500);
     setTimeout(() => burst(toastBox().lastElementChild || chip, 8), 250);
   });
   P.on('alldone', a => {
-    Toast('t-task', `${UI.icon('crown', 'gold')}<span>All ${a.weekly ? 'weekly' : 'daily'} tasks done: <b class="gold">+${fmt(a.coins)}</b> coins, +${fmt(a.xp)} XP</span>`, 4500);
+    Toast('t-task', `${UI.icon('crown', 'gold')}<span>All ${a.weekly ? 'weekly' : 'daily'} tasks done: <b class="gold">+${fmt(a.coins)}</b> credits, +${fmt(a.xp)} XP</span>`, 4500);
   });
   P.on('bonus', list => {
     repaint();

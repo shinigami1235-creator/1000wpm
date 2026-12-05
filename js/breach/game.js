@@ -2068,7 +2068,7 @@
   }
   function rewardRows() {
     if (!reward) return [];
-    return [['Coins', '+' + reward.coins, C.gold], ['XP', '+' + reward.xp, C.green]];
+    return [['Credits', '+' + reward.coins, C.gold], ['XP', '+' + reward.xp, C.green]];
   }
   function drawResult() {
     overlay(use3D ? 0.7 : 0.9);
@@ -2091,7 +2091,7 @@
     glitchTitle('GAME OVER', VX, 210, 64);
     text(`SCORE ${score}`, VX, 256, `600 18px ${F_MONO}`, C.ink, 'center');
     const rr = rewardRows();
-    if (rr.length) text(`COINS ${rr[0][1]}   XP ${rr[1][1]}`, VX, 284, `600 15px ${F_MONO}`, C.ink2, 'center');
+    if (rr.length) text(`CREDITS ${rr[0][1]}   XP ${rr[1][1]}`, VX, 284, `600 15px ${F_MONO}`, C.ink2, 'center');
     text('Press Enter to try this chapter again or Esc for the title screen.', VX, 350, `15px ${F_LABEL}`, C.green, 'center', 6);
   }
   function drawEndlessMenu() {

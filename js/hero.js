@@ -69,7 +69,7 @@ window.HeroRace = (() => {
       const behind = ((youMs - artMs) / 1000).toFixed(1);
       const r = WPM.record({ mode: 'race-art', wpm: w, acc: tt.accuracy(), correct: tt.correct, keys: tt.typed, ms: Math.round(youMs), won: w >= ART });
       WPM.track('race_done', { opp: 'art', wpm: w, acc: tt.accuracy(), won: w >= ART });
-      const earned = ` You earned ${r.coins} coins and ${r.xp} XP.`;
+      const earned = ` You earned ${r.coins} credits and ${r.xp} XP.`;
       hint.innerHTML = (w >= ART
         ? `You beat the Typemaster with ${w} wpm and ${tt.accuracy()}% accuracy.`
         : `You typed ${w} wpm with ${tt.accuracy()}% accuracy and finished ${behind} seconds after the Typemaster.`) + earned + ' Press <kbd>Tab</kbd> to race again.';

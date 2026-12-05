@@ -106,7 +106,7 @@ window.GameGuard = (() => {
     hold();
     show('ask', `
       <h2 id="gg-h">End the ${esc(g.name || 'fight')}?</h2>
-      <p>You keep the damage, XP and coins you have so far and see your result.</p>
+      <p>You keep the damage, XP and credits you have so far and see your result.</p>
       ${keepsGoing()}
       <div class="gg-row"><button class="btn out" type="button" data-gg="stay">Keep fighting</button><button class="btn" type="button" data-gg="end">End ${esc(g.name || 'fight')}</button></div>`);
     dlg.dataset.want = want || '';
@@ -143,7 +143,7 @@ window.GameGuard = (() => {
       <h2 id="gg-h">${esc(s.title || 'Fight over')}</h2>
       ${s.sub ? `<p class="gg-sub">${esc(s.sub)}</p>` : ''}
       <dl class="gg-stats">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${typeof v === 'number' ? fmt(v) : v}</dd></div>`).join('')}</dl>
-      ${s.xp || s.coins ? `<p class="gg-gain">${window.UI && UI.coin ? UI.coin() : ''}<span><b>+${fmt(s.coins || 0)}</b> coins and <b>+${fmt(s.xp || 0)}</b> XP</span></p>` : ''}
+      ${s.xp || s.coins ? `<p class="gg-gain">${window.UI && UI.coin ? UI.coin() : ''}<span><b>+${fmt(s.coins || 0)}</b> credits and <b>+${fmt(s.xp || 0)}</b> XP</span></p>` : ''}
       ${s.rule ? `<p class="gg-rule">${esc(s.rule)}</p>` : ''}
       ${s.share ? shareHtml(s.share) : ''}
       <div class="gg-row"><button class="btn" type="button" data-gg="done">Done <kbd>Esc</kbd></button></div>`, '[data-gg="done"]');

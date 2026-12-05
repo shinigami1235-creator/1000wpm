@@ -158,7 +158,7 @@ window.LearnPage = (() => {
         onKey: key => { if (key === 'Tab' || key === 'Escape') start(); },
       });
       fk.light(text[0]);
-      el.querySelector('[data-hint]').innerHTML = `Pass at 90% accuracy. ${C.weak} coins a pass, up to ${C.weakDailyCap} a day. Press <kbd>Tab</kbd> for new words.`;
+      el.querySelector('[data-hint]').innerHTML = `Pass at 90% accuracy. ${C.weak} credits a pass, up to ${C.weakDailyCap} a day. Press <kbd>Tab</kbd> for new words.`;
     }
     function finish(tt, ms) {
       const wpm = Math.round((tt.correct / 5) / Math.max(ms, 1000) * 60000);
@@ -179,7 +179,7 @@ window.LearnPage = (() => {
           <div class="lx-nums">
             <div class="${acc >= 90 ? '' : 'miss'}"><b>${acc}%</b><span>Accuracy, pass 90%</span></div>
             <div><b>${wpm}</b><span>Wpm</span></div>
-            ${coins ? `<div class="coin"><b>+${coins}</b><span>Coins</span></div>` : ''}
+            ${coins ? `<div class="coin"><b>+${coins}</b><span>Credits</span></div>` : ''}
           </div>
           <table class="lx-wtable"><thead><tr><th scope="col">Key</th><th scope="col">Missed before</th><th scope="col">Missed this run</th></tr></thead>
             <tbody>${rows.map(x => `<tr><td><kbd>${e(keyName(x.k))}</kbd></td><td>${pct(x.before)}</td><td class="${x.n && x.now < x.before ? 'green' : x.n ? 'red' : ''}">${x.n ? pct(x.now) : 'Not in this run'}</td></tr>`).join('')}</tbody></table>
@@ -286,7 +286,7 @@ window.LearnPage = (() => {
           <div class="lx-nums">
             <div class="${acc >= L.pass.acc ? '' : 'miss'}"><b>${acc}%</b><span>Accuracy, pass ${L.pass.acc}%</span></div>
             <div class="${wpm >= L.pass.wpm ? '' : 'miss'}"><b>${wpm}</b><span>Wpm, pass ${L.pass.wpm}</span></div>
-            ${coins ? `<div class="coin"><b>+${coins}</b><span>Coins</span></div>` : ''}
+            ${coins ? `<div class="coin"><b>+${coins}</b><span>Credits</span></div>` : ''}
           </div>
           ${msg ? `<p class="lx-msg">${e(msg)}</p>` : ''}
           <div class="lx-acts">${acts}</div>
@@ -375,7 +375,7 @@ window.LearnPage = (() => {
           <div class="lx-nums">
             <div><b>${wpm}</b><span>Wpm</span></div>
             <div><b>${acc}%</b><span>Accuracy</span></div>
-            ${first && C.placement ? `<div class="coin"><b>+${C.placement}</b><span>Coins</span></div>` : ''}
+            ${first && C.placement ? `<div class="coin"><b>+${C.placement}</b><span>Credits</span></div>` : ''}
           </div>
           <p class="lx-msg">${UI.esc(msg)}</p>
           <div class="lx-acts">${acts}</div>

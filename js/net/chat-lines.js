@@ -11,7 +11,7 @@
 window.CHAT_LINES = {
   rooms: {
     lobby: [
-      'hi all', 'anyone else on a school computer?', 'just got here', 'what is everyone playing?', 'saving coins for the Aula F99',
+      'hi all', 'anyone else on a school computer?', 'just got here', 'what is everyone playing?', 'saving credits for the Aula F99',
       'my room has a lava lamp now', 'daily tasks are easy today', 'got a gift crate this morning', 'Tilde keeps telling me to take a break',
       'one more run then homework', 'how do you get the hex panels for your room?', 'anyone done the weekly tasks yet?', 'brb dinner', 'back',
       'my streak is on day 12', 'who else is on Breach chapter 3?', 'the train level in Breach is hard', 'lol', 'busy in here tonight',
@@ -50,14 +50,14 @@ window.CHAT_LINES = {
     ],
     stream: [
       'anyone know where the Typemaster went?', 'which replay is next?', 'sent him a shield', 'that combo was crazy', 'he typed that at 200+', 'chat go',
-      'saving coins for support items', 'he almost lost that one', 'the boss music is good', 'put the Hydra one on next',
+      'saving credits for support items', 'he almost lost that one', 'the boss music is good', 'put the Hydra one on next',
       'watched the last fight twice', 'how does he not make typos', 'go Typemaster', 'gg Typemaster', 'that last phase', 'he blocked everything',
       'what dial was that on?', 'first time watching a Superboss fight',
     ],
     academy: [
       'stuck on the home row lesson', 'how do I pass lesson 3?', 'what accuracy do you need to pass?', 'the keyboard picture helps a lot',
       'finished all the home row lessons', 'top row is hard', 'should I go slow first?', 'yes, accuracy first then speed', 'my pinky is so slow',
-      'free typing still gives coins', 'I keep looking at my keys', 'cover your hands with a cloth, it helps', 'lesson coins are nice',
+      'free typing still gives credits', 'I keep looking at my keys', 'cover your hands with a cloth, it helps', 'lesson credits are nice',
       'which lesson has the numbers?', 'done with the academy today', 'my teacher gave us 3 lessons for homework', 'is there a lesson for symbols?',
       'thank you {name}',
     ],
@@ -152,7 +152,7 @@ window.CHAT_LINES = {
     ['2026-11-21T20:15:00+07:00', 'Boss Rush is open on the Play page: every boss the Typemaster has beaten, one after another.'],
     ['2026-11-21T20:30:00+07:00', 'Focus mode and reel mode are on the Type page. Your profile shows your weak keys.'],
     ['2026-11-21T20:50:00+07:00', 'Duels, party runs and player profiles are open. Other players are bots until the server is live.'],
-    ['2026-11-21T20:55:00+07:00', "Superboss is open: replays of the Typemaster's boss fights. Send him support with coins."],
+    ['2026-11-21T20:55:00+07:00', "Superboss is open: replays of the Typemaster's boss fights. Send him support with credits."],
     ['2026-11-21T21:00:00+07:00', 'Word lists no longer have words that read as rude for a teen audience.'],
     ['2026-11-21T21:30:00+07:00', 'Reel mode uses random words from the 1,000 most common English words.'],
   ],

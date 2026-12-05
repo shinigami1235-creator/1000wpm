@@ -731,7 +731,7 @@ window.RushPage = (() => {
               ['Fastest kill', o.fastest ? `${secs(o.fastest.ms)} <small>${esc(o.fastest.title)}</small>` : '-'],
             ]) : ''}
             ${o && o.rule && window.TypeOpts ? `<p class="re-rule">${esc(TypeOpts.scoreLine(o.rule, o.acc, !!o.hb))}</p>` : ''}
-            ${r && (r.coins || r.xp) ? `<p class="re-coins">${UI.coin()}<span><b>+${fmt(r.coins)}</b> coins and <b>+${fmt(r.xp)}</b> XP</span></p>` : ''}
+            ${r && (r.coins || r.xp) ? `<p class="re-coins">${UI.coin()}<span><b>+${fmt(r.coins)}</b> credits and <b>+${fmt(r.xp)}</b> XP</span></p>` : ''}
             <div class="re-act"><button class="btn" type="button" data-k="again">New run <kbd>Enter</kbd></button><a class="btn out" href="#/leaderboard" data-lb>Scoreboard</a></div>
             ${o && (o.bosses || o.dmg) ? `<div class="re-share">${GameGuard.shareHtml(runShare(o))}</div>` : ''}
             ${o && o.fights.length ? `<details class="re-fights"><summary>Every boss in this run</summary>

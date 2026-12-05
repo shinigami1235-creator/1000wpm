@@ -458,7 +458,7 @@ Router.register('type', (() => {
           <div class="stat"><span class="label">Consistency</span><b class="mid">${cons == null ? '<span class="dim">n/a</span>' : cons + '%'}</b></div>
           <div class="stat" title="Words typed with no mistake. Every one repairs a piece of Keyspace's code."><span class="label">Code repaired</span><b class="mid cyan">${UI.fmt(fixed)} <small>${fixed === 1 ? 'word' : 'words'}</small></b></div>
           ${style ? PlayStyle.result(style, freshStyle) : ''}
-          <div class="stat"><span class="label">Coins</span><b class="mid gold">+${r.coins}</b></div>
+          <div class="stat"><span class="label">Credits</span><b class="mid gold">+${r.coins}</b></div>
           <div class="stat"><span class="label">XP</span><b class="mid green">+${r.xp}</b></div>
           <div class="stat weak-keys"><span class="label">Weakest keys</span>${weak.length
             ? `<span class="wk-list">${weak.map(w => `<span class="wk"><kbd>${UI.esc(keyLabel(w.k))}</kbd> ${w.bad} of ${w.n} missed</span>`).join('')}</span>`

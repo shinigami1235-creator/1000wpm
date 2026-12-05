@@ -1293,7 +1293,7 @@ window.Room = (() => {
           const own = sizeOwned(z), cur = z.id === s.size.id;
           const btn = cur ? '<span class="rm-sm rm-cur">In use</span>'
             : own ? `<button type="button" class="rm-sm rm-go" data-size="${z.id}">Use</button>`
-            : `<a class="rm-sm rm-buy" href="#/shop">${z.price.toLocaleString('en-US')} coins</a>`;
+            : `<a class="rm-sm rm-buy" href="#/shop">${z.price.toLocaleString('en-US')} credits</a>`;
           return `<li class="${cur ? 'on' : ''}${own ? '' : ' locked'}">
             <span class="rm-plan" aria-hidden="true"><i style="width:${Math.round(z.w / big.w * 100)}%;height:${Math.round(z.d / big.d * 100)}%"></i></span>
             <span class="rm-inv-txt"><b>${esc(z.name)}</b><small>${z.w} × ${z.d} m, ${z.area} m²</small></span>${btn}</li>`;
@@ -1302,7 +1302,7 @@ window.Room = (() => {
         <ul class="rm-fin">${RoomItems.finishes(k).map(d => {
           const own = finishOwned(d), cur = d.id === ((k === 'wall' ? s.paper : k === 'floor' ? s.floorF : s.viewF) || { wall: 'wall-plaster', floor: 'floor-oak', view: 'view-city' }[k]);
           return `<li class="${cur ? 'on' : ''}${own ? '' : ' locked'}"><button type="button" ${own ? `data-finish="${d.id}"` : 'data-shopfin="1"'} aria-pressed="${cur}" title="${esc(d.name)}">
-            <span class="rm-thumb"><img alt="" data-thumb="${d.id}"></span><b>${esc(d.name)}</b><small>${cur ? 'In use' : own ? 'Use' : `${d.price.toLocaleString('en-US')} coins`}</small></button></li>`;
+            <span class="rm-thumb"><img alt="" data-thumb="${d.id}"></span><b>${esc(d.name)}</b><small>${cur ? 'In use' : own ? 'Use' : `${d.price.toLocaleString('en-US')} credits`}</small></button></li>`;
         }).join('')}</ul>`).join('')}`;
       fillThumbs(s, pop);
       return;

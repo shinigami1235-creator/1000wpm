@@ -180,8 +180,8 @@ window.FreePage = (() => {
     const wpm = sess.active > 2000 ? Math.round((sess.correct / 5) / (sess.active / 60000)) : 0;
     const acc = sess.keys ? Math.round(100 * sess.good / sess.keys) : 100;
     line.innerHTML = opt.stats
-      ? `<span><b>${wpm}</b> wpm</span><span><b>${acc}%</b> accuracy</span><span><b>${UI.fmt(sess.correct)}</b> correct characters</span><span><b>${w.coins} of ${F().dailyCap}</b> coins today</span>`
-      : `<span>Daily coin limit reached: ${F().dailyCap} of ${F().dailyCap}.</span>`;
+      ? `<span><b>${wpm}</b> wpm</span><span><b>${acc}%</b> accuracy</span><span><b>${UI.fmt(sess.correct)}</b> correct characters</span><span><b>${w.coins} of ${F().dailyCap}</b> credits today</span>`
+      : `<span>Daily credit limit reached: ${F().dailyCap} of ${F().dailyCap}.</span>`;
   }
 
   // the session goes into the player's history once it has some typing in it

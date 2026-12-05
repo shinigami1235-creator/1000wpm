@@ -439,7 +439,7 @@
     function result(r, buttons, mine) {
       const box = a('result');
       if (!r) { box.hidden = true; return; }
-      const top = r.top.length ? r.top.map((x, i) => `<li><span>${i + 1}</span><b>${esc(x.name)}${x.you ? ' <em>you</em>' : ''}</b><span>${fmt(x.coins)} coins</span></li>`).join('') : '<li class="none">No support this fight</li>';
+      const top = r.top.length ? r.top.map((x, i) => `<li><span>${i + 1}</span><b>${esc(x.name)}${x.you ? ' <em>you</em>' : ''}</b><span>${fmt(x.coins)} credits</span></li>`).join('') : '<li class="none">No support this fight</li>';
       // the fight recap (Gid, 4 Dec 2026): damage, best combo, words and accuracy, blocks made and missed, dodges, specials by name
       const sp = window.Combat && Combat.castLine ? Combat.castLine(r.spells) : '';
       const miss = [`${r.fails || 0} missed`, r.dodges ? `${r.dodges} dodged` : ''].filter(Boolean).join(', ');
@@ -453,7 +453,7 @@
             <div><dt>Best combo</dt><dd>${r.bestCombo}</dd></div>
             <div><dt>Words</dt><dd>${fmt(r.words)}<small>${r.acc}% accuracy</small></dd></div>
             <div><dt>Blocks</dt><dd>${r.blocks}<small>${miss}</small></dd></div>
-            <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} coins</small></dd></div>
+            <div><dt>Support received</dt><dd>${r.support}<small>${fmt(r.supportCoins)} credits</small></dd></div>
           </dl>
           <p class="sb-specials"><span>Specials</span>${sp ? esc(sp) : 'None cast'}</p>
           ${window.TypeOpts && Combat.myRule ? `<p class="sb-rule">${esc(TypeOpts.scoreLine(Combat.myRule(), r.acc, Combat.myHitBreak ? Combat.myHitBreak() : false))}</p>` : ''}
@@ -637,7 +637,7 @@
           <a class="btn out" data-k="watch" href="#/superboss/watch">Watch the stream</a>
           </div>
         </div>
-        <p class="sb-lede">CTRL replays the Typemaster's old stream fights here. Spend coins to help him or make the fight harder.</p>
+        <p class="sb-lede">CTRL replays the Typemaster's old stream fights here. Spend credits to help him or make the fight harder.</p>
         <div class="sb-pick">
           <ol class="sb-bosses" aria-label="Bosses">
             ${SuperData.BOSSES.map(b => `<li><button type="button" class="sb-bossbtn" data-b="${b.id}"><span class="sb-bn">0${b.n}</span><span class="sb-bt"><b>${esc(b.name)}</b><span>${esc(b.core)}</span><small>3 phases, enrages at ${clock(b.enrageS * 1000)}</small></span></button></li>`).join('')}
@@ -710,7 +710,7 @@
             <label class="sb-check"><input type="checkbox" data-k="chatOn"> Show chat</label>
             <button class="btn out sm" type="button" data-k="smode">Streamer mode</button>
           </div>
-          <p class="sb-cnote" data-k="cnote">Streamer mode hides the site menu, your coins and your name, and makes the text bigger. F9 turns it on and off. Viewers watch at <a href="#/superboss/watch">#/superboss/watch</a>.</p>
+          <p class="sb-cnote" data-k="cnote">Streamer mode hides the site menu, your credits and your name, and makes the text bigger. F9 turns it on and off. Viewers watch at <a href="#/superboss/watch">#/superboss/watch</a>.</p>
         </section>
       </div>`;
     const q = k => el.querySelector(`[data-k="${k}"]`);
@@ -813,7 +813,7 @@
     function end(r) {
       setTimeout(() => host && host.end(), 300);
       const res = save(r);
-      const gain = res ? `<p class="sb-gain">${UI.coin()}<span><b>+${fmt(res.coins)}</b> coins and <b>+${fmt(res.xp)}</b> XP</span></p>` : '';
+      const gain = res ? `<p class="sb-gain">${UI.coin()}<span><b>+${fmt(res.coins)}</b> credits and <b>+${fmt(res.xp)}</b> XP</span></p>` : '';
       const show = () => {
         arena.result(r, `${gain}<div class="sb-card-b"><button class="btn" type="button" data-r="again">Fight again</button><a class="btn out" href="#/superboss">Pick another boss</a></div><div class="sb-share">${GameGuard.shareHtml(shareText(r))}</div>`, true);
         GameGuard.wire(q('arena'), shareText(r));
@@ -1046,7 +1046,7 @@
     }
     async function buy(id) {
       const it = SuperData.item(id), p = SuperData.price(id);
-      if (busy || !WPM.spend(p, 'superboss')) { q('shopnote').textContent = `${it.name} costs ${p} coins.`; return { ok: false, reason: 'coins' }; }
+      if (busy || !WPM.spend(p, 'superboss')) { q('shopnote').textContent = `${it.name} costs ${p} credits.`; return { ok: false, reason: 'coins' }; }
       busy = true; paintShop();
       const r = await watch.buy(id, WPM.profile().name);
       busy = false;

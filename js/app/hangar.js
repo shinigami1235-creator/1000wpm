@@ -89,7 +89,7 @@ Router.register('hangar', (() => {
       const b = e.target.closest('[data-buybot]'); if (!b) return;
       const r = WPM.buy(botItem(b.dataset.buybot));
       if (r.ok) { store.active = b.dataset.buybot; commit(); q('[data-bots]').innerHTML = botList(); paint(); paintBat(); voice('heart'); stage && stage.tryFace('heart'); }
-      else if (r.reason === 'coins') { const m = q('[data-botmsg]'); if (m) m.textContent = `You have ${UI.fmt(WPM.coins())} coins.`; voice('sad'); }
+      else if (r.reason === 'coins') { const m = q('[data-botmsg]'); if (m) m.textContent = `You have ${UI.fmt(WPM.coins())} credits.`; voice('sad'); }
     });
     // buying a part you're trying on
     q('[data-buy]').addEventListener('click', e => {
@@ -97,7 +97,7 @@ Router.register('hangar', (() => {
       const it = (REWARDS.shop.bot || []).find(x => x.id === b.dataset.buyid); if (!it) return;
       const r = WPM.buy(it);
       if (r.ok) { voice('heart'); stage && stage.tryFace('heart'); paint(); }
-      else if (r.reason === 'coins') { const m = q('[data-buymsg]'); if (m) m.textContent = `You have ${UI.fmt(WPM.coins())} coins.`; voice('sad'); }
+      else if (r.reason === 'coins') { const m = q('[data-buymsg]'); if (m) m.textContent = `You have ${UI.fmt(WPM.coins())} credits.`; voice('sad'); }
     });
     const pane = q('[data-pane]');
     pane.addEventListener('click', e => {
@@ -187,7 +187,7 @@ Router.register('hangar', (() => {
     let h = '';
     if (tab === 'Colour') {
       h += `<div class="hg-group"><span class="label">Glow</span><div class="hg-sw">${GLOWS.map(c => `<button type="button" class="hg-dot ${(L.color || 'theme') === c ? 'on' : ''}" style="background:${c === 'theme' ? Theme.hex('accent') : c}" data-set="color" data-v="${c}" aria-label="${c === 'theme' ? 'Theme colour' : c}" title="${c === 'theme' ? 'Theme colour' : c}"></button>`).join('')}</div></div>`;
-      h += `<div class="hg-group"><span class="label">Colour sets</span><div class="hg-sw">${Object.entries(BotKit.FX).map(([v, fx]) => { const lk = lockOf('color', v); return `<button type="button" class="hg-dot ${L.color === v ? 'on' : ''}${lk ? ' locked' : ''}" style="background:${fx.swatch}" data-set="color" data-v="${v}" aria-label="${fx.name} glow${lk ? `, ${lk.price} coins` : ''}" title="${fx.name}${lk ? `: ${UI.fmt(lk.price)} coins` : ''}"></button>`; }).join('')}</div></div>`;
+      h += `<div class="hg-group"><span class="label">Colour sets</span><div class="hg-sw">${Object.entries(BotKit.FX).map(([v, fx]) => { const lk = lockOf('color', v); return `<button type="button" class="hg-dot ${L.color === v ? 'on' : ''}${lk ? ' locked' : ''}" style="background:${fx.swatch}" data-set="color" data-v="${v}" aria-label="${fx.name} glow${lk ? `, ${lk.price} credits` : ''}" title="${fx.name}${lk ? `: ${UI.fmt(lk.price)} credits` : ''}"></button>`; }).join('')}</div></div>`;
       h += `<div class="hg-group"><span class="label">Livery</span>${cards('livery', BotKit.OPTIONS.livery, L)}<p class="hg-hint">The CTRL livery paints the shell matte black and the glow CTRL cyan, with the wing mark on the side.</p></div>`;
       h += `<div class="hg-group"><span class="label">Shell</span>${cards('shell', BotKit.OPTIONS.shell, L)}</div>`;
     } else if (tab === 'Face') {

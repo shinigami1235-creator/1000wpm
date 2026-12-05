@@ -38,7 +38,7 @@
     if (!bo) { coinsEl.removeAttribute('title'); return; }
     const mins = Math.ceil((bo.until - Date.now()) / 60000);
     boostTag.textContent = `x${bo.mult}`;
-    coinsEl.title = `Coin boost x${bo.mult}: ${mins} min left`;
+    coinsEl.title = `Credit boost x${bo.mult}: ${mins} min left`;
     boostT = setTimeout(paintBoost, 30000);
   }
   paintMe(); paintCoins(); paintBoost();
@@ -163,7 +163,7 @@
   // null: js/app/progress-ui.js shows its own toast for these
   const REASON = { typing: '', 'level up': ' for the level', achievement: ' for the achievement', streak: null, task: null, weekly: null, gift: null, 'free typing': null };
   WPM.on('coins', ({ delta, reason }) => {
-    if (delta > 0 && REASON[reason] !== null) toast('t-coin', `${UI.coin()}<span><b>+${UI.fmt(delta)}</b> coins${REASON[reason] ?? ''}</span>`);
+    if (delta > 0 && REASON[reason] !== null) toast('t-coin', `${UI.coin()}<span><b>+${UI.fmt(delta)}</b> credits${REASON[reason] ?? ''}</span>`);
   });
   // a cutscene's sound that didn't start (js/app/combat/cine/cine.js), for the owners' accounts only, after the fight
   document.addEventListener('cine-audio', e => {

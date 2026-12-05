@@ -2196,12 +2196,12 @@ Router.register('boss', (() => {
           <div><span>Your damage</span><b class="green">${fmt(mineR ? mineR.damage : 0)}</b></div>
           <div><span>Share</span><b>${share(mineR ? mineR.damage : 0, raidTotal())}</b></div>
           <div><span>Rank</span><b>#${me + 1}<small> of ${st.raiders.length}</small></b></div>
-          ${r ? `<div><span>Coins</span><b class="gold">+${fmt(r.coins + bonus)}</b></div>
+          ${r ? `<div><span>Credits</span><b class="gold">+${fmt(r.coins + bonus)}</b></div>
           <div><span>XP</span><b>+${fmt(r.xp + r.bonusXp)}</b></div>` : ''}
         </div>
         ${recapHtml()}
         <div class="wb-res-share">${GameGuard.shareHtml(shareLine(mineR ? mineR.damage : sess.dmg, true))}</div>
-        ${r && bonus ? `<p class="wb-bonus">Coins include ${[
+        ${r && bonus ? `<p class="wb-bonus">Credits include ${[
           r.blockCoins ? `${r.blockCoins} for ${sess.blocks} ${sess.blocks === 1 ? 'block' : 'blocks'}` : '',
           r.killCoins ? `${r.killCoins} for being there at the end` : '',
           r.squadCoins ? `${r.squadCoins} for saves and heals` : '',

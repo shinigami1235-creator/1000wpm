@@ -222,7 +222,7 @@ window.TypeOpts = (() => {
     const a = acc > 1 ? Math.round(acc) : Math.round(acc * 100);
     // hb: Hits drop your combo, for the modes that use it (left out: the player's own setting is not shown)
     const h = hb && window.Combat && Combat.hitScore ? Combat.hitScore(true) : 1;
-    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}${h > 1 ? ', hits drop your combo' : ''}: score, coins and XP x${(k * h).toFixed(2)}`;
+    return `${RULE_NAME[r] || r}${r === 'forgiving' ? ` at ${a}% accuracy` : ''}${h > 1 ? ', hits drop your combo' : ''}: score, credits and XP x${(k * h).toFixed(2)}`;
   }
 
   // ---------- effects ----------

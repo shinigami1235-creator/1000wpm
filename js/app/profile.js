@@ -39,7 +39,7 @@ Router.register('profile', (() => {
           </section>
           ${window.OpsUI ? '<section class="panel" data-ops-pick aria-label="Division"></section>' : ''}
           <section class="panel trio">
-            <div><span class="label">Coins</span><b class="mid gold">${UI.fmt(WPM.coins())}</b></div>
+            <div><span class="label">Credits</span><b class="mid gold">${UI.fmt(WPM.coins())}</b></div>
             <div><span class="label">Items</span><b class="mid">${WPM.owned().length}</b></div>
             <div><span class="label">Achievements</span><b class="mid">${got}</b></div>
           </section>
@@ -82,7 +82,7 @@ Router.register('profile', (() => {
       <dialog class="confirm" data-dialog aria-labelledby="reset-title">
         <form method="dialog">
           <h2 id="reset-title">Reset progress?</h2>
-          <p>Resetting deletes your name, coins, XP, runs, achievements and room items${window.Account && Account.state().profile ? ' on this device and in your account' : ' on this device'}.</p>
+          <p>Resetting deletes your name, credits, XP, runs, achievements and room items${window.Account && Account.state().profile ? ' on this device and in your account' : ' on this device'}.</p>
           <div class="row"><button class="btn out" value="cancel" autofocus>Cancel</button><button class="btn danger" value="reset">Reset progress</button></div>
         </form>
       </dialog>`;

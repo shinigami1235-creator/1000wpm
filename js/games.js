@@ -110,7 +110,7 @@ window.RaceGame = (() => {
       if (won !== undefined) run.won = won;
       const r = WPM.record(run);
       WPM.track('race_done', { opp, wpm: run.wpm, acc: run.acc, won: !!won });
-      return ` +${r.coins} coins, +${r.xp} XP.`;
+      return ` +${r.coins} credits, +${r.xp} XP.`;
     }
 
     function finish() {

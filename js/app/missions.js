@@ -25,7 +25,7 @@ window.Missions = (() => {
     { id: 'boss', name: 'World Boss', tag: 'Syntax Error', href: '#/boss', icon: 'boss', color: '#ff4d5e', big: true, side: 'r',
       desc: 'Everyone online fights Syntax Error at once.' },
     { id: 'superboss', name: 'Superboss', tag: 'The Typemaster\'s old fights', href: '#/superboss', icon: 'live', color: '#b48cff', lon: 101, lat: 15, side: 'r',
-      desc: 'CTRL replays the Typemaster\'s old stream fights. Chat and send him support with your coins.' },
+      desc: 'CTRL replays the Typemaster\'s old stream fights. Chat and send him support with your credits.' },
     { id: 'rush', name: 'Boss rush', href: '#/play/rush', icon: 'rush', color: '#ff9f43', lon: 16, lat: 50, side: 'r',
       desc: 'Every boss the Typemaster has beaten, one after another, each harder than the last.' },
     { id: 'breach', name: 'Breach', href: '#/play/breach', icon: 'breach', color: Theme.hex('accent'), lon: 139, lat: 37, side: 'l',

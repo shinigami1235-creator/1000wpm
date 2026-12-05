@@ -442,7 +442,7 @@ window.Showdown = (() => {
         ${won || lost ? GameGuard.opHtml(won) : ''}
         <h2 id="sd-end-t" class="${won ? 'green' : lost ? 'red' : ''}">${e(title)}</h2>
         ${rt ? `<p class="du-end-rt"><span class="label">Showdown MMR</span><b class="num">${rt.after}</b><em class="${rt.delta >= 0 ? 'green' : 'red'}">${rt.delta >= 0 ? '+' : ''}${rt.delta}</em></p>` : ''}
-        ${reward ? `<p class="dim">You earned ${reward.coins} coins and ${reward.xp} XP.</p>` : ''}
+        ${reward ? `<p class="dim">You earned ${reward.coins} credits and ${reward.xp} XP.</p>` : ''}
         <div class="du-tw"><table class="du-sum"><thead><tr><th></th>${[0, 1].map(k => `<th scope="col">${MultiUI.name(P[k])}</th>`).join('')}</tr></thead><tbody>
           ${row('Words', k => T[k].words)}${row('Accuracy', k => accT(k) + '%')}${row('Damage', k => T[k].dmg)}${row('HP left', k => m.hp[k])}
           ${row('Crits', k => T[k].crits)}${row('Finishers', k => T[k].fin)}${row('Spells', k => T[k].spells)}${row('Dodges', k => T[k].dodges)}

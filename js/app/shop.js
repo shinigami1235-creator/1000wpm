@@ -160,7 +160,7 @@ Router.register('shop', (() => {
     if (!el) return;
     if (!r.ok) {
       const m = el.querySelector('[data-box-msg]');
-      if (m) m.textContent = r.reason === 'coins' ? `You need ${UI.fmt(L.cfg().price - WPM.coins())} more coins.`
+      if (m) m.textContent = r.reason === 'coins' ? `You need ${UI.fmt(L.cfg().price - WPM.coins())} more credits.`
         : r.reason === 'server' ? "The box couldn't be opened. Check your connection and try again." : 'The box is empty.';
       if (dlg) close();
       return;
@@ -180,7 +180,7 @@ Router.register('shop', (() => {
           <span class="lb-rar">${UI.esc(r.rarity.name)}</span>
           <div class="lb-pic"></div>
           <h3>${UI.esc(r.item.name || r.item.id)}</h3>
-          <p class="lb-got">${r.fresh ? (r.pity ? 'New. The pity counter guaranteed this one.' : 'New.') : `You own this already and got ${UI.fmt(r.refund)} coins back.`}</p>
+          <p class="lb-got">${r.fresh ? (r.pity ? 'New. The pity counter guaranteed this one.' : 'New.') : `You own this already and got ${UI.fmt(r.refund)} credits back.`}</p>
           <div class="lb-btns">
             <button type="button" class="btn" data-again>Open another for <span class="price">${UI.coin()}${UI.fmt(L.cfg().price)}</span></button>
             ${r.fresh ? `<a class="btn out" href="${where[0]}" data-go>${where[1]}</a>` : ''}
@@ -213,7 +213,7 @@ Router.register('shop', (() => {
     d.setAttribute('aria-labelledby', 'lb-oh');
     d.innerHTML = `<div class="lb-odds-in">
       <div class="lb-odds-head"><h2 id="lb-oh">${UI.esc(c.name)} odds</h2><button type="button" class="btn out sm" data-x>Close</button></div>
-      <p>A box rolls the rarity first, then gives one item of that rarity you don't own yet, each with the same chance. If you own every item of the rarity you roll, you get ${Math.round(c.refund * 100)}% of one item's price back in coins. The ${c.pity}th box since your last Epic or better is always Epic or better. ${UI.esc(pityText())}</p>
+      <p>A box rolls the rarity first, then gives one item of that rarity you don't own yet, each with the same chance. If you own every item of the rarity you roll, you get ${Math.round(c.refund * 100)}% of one item's price back in credits. The ${c.pity}th box since your last Epic or better is always Epic or better. ${UI.esc(pityText())}</p>
       ${table.map(t => `<details class="lb-row r-${t.r.id}">
         <summary><b>${UI.esc(t.r.name)}</b><span>${pct(t.r.chance)}</span><small>${t.open.length} of ${t.items.length} not owned</small></summary>
         <ul>${t.items.slice().sort((a, b) => (a.price || 0) - (b.price || 0)).map(it => `<li><span>${UI.esc(it.name || it.id)}</span><em>${WPM.owns(it.id) ? 'Owned' : pct(t.each)}</em></li>`).join('')}</ul>
@@ -230,10 +230,10 @@ Router.register('shop', (() => {
   function storeHtml() {
     const S = window.REWARDS && REWARDS.shop; if (!S || !S.payments) return '';
     const p = WPM.pass(), until = p.active ? new Date(p.until).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    return `<section class="store" aria-label="CTRL Pass and coin packs">
+    return `<section class="store" aria-label="CTRL Pass and credit packs">
       <article class="panel store-pass${p.active ? ' on' : ''}">
         <h2>${UI.esc(S.pass.name)}</h2>
-        <p>Double coins from everything you play for ${S.pass.days} days. Every item in the shop can still be bought with coins you earn.</p>
+        <p>Double credits from everything you play for ${S.pass.days} days. Every item in the shop can still be bought with credits you earn.</p>
         <div class="row">${p.active ? `<span class="owned">Active until ${UI.esc(until)}</span>` : `<b class="store-price">${UI.esc(S.pass.price)}</b><button class="btn out sm" type="button" disabled>Opens at launch</button>`}</div>
       </article>
       <div class="store-packs">
@@ -370,7 +370,7 @@ Router.register('shop', (() => {
       const msg = card.querySelector('[data-msg]');
       // a keyboard you buy goes into use at once
       if (r.ok) { msg.textContent = ''; TT.click(true); if (item.kb && window.KbShots) { KbShots.use(item.kb); paintItems(false); } else paintCard(card); }
-      else if (r.reason === 'coins') msg.textContent = `You need ${UI.fmt((item.price || 0) - WPM.coins())} more coins.`;
+      else if (r.reason === 'coins') msg.textContent = `You need ${UI.fmt((item.price || 0) - WPM.coins())} more credits.`;
     });
   }
 

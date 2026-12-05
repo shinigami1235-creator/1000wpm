@@ -31,10 +31,10 @@
 
   const CLEARANCE = [
     { cl: 'CL-01', name: 'Recruit', at: 1, perk: 'Your division perk (rank I) and your Operator ID' },
-    { cl: 'CL-02', name: 'Operative', at: 3, perk: '+5% coins from runs' },
+    { cl: 'CL-02', name: 'Operative', at: 3, perk: '+5% credits from runs' },
     { cl: 'CL-03', name: 'Specialist', at: 6, perk: "Your division's patch on your Operator ID and profile" },
     { cl: 'CL-04', name: 'Agent', at: 10, perk: 'Division perk rank II' },
-    { cl: 'CL-05', name: 'Elite', at: 15, perk: '+10% coins from runs' },
+    { cl: 'CL-05', name: 'Elite', at: 15, perk: '+10% credits from runs' },
     { cl: 'CL-06', name: 'Vanguard', at: 21, perk: 'Switch division any time' },
     { cl: 'CL-07', name: 'Commander', at: 28, perk: 'Division perk rank III' },
     { cl: 'CL-08', name: 'Director', at: 36, perk: 'Gold Operator ID and insignia' },

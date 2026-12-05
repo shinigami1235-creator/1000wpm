@@ -256,7 +256,7 @@
       if (e.target.closest('[data-bat-rush]')) {
         const r = B.rush(id);
         if (r.ok) after && after('rush', id, r);
-        else if (msg) msg.textContent = r.reason === 'coins' ? `You need ${fmt(r.price - (window.WPM ? WPM.coins() : 0))} more coins.` : '';
+        else if (msg) msg.textContent = r.reason === 'coins' ? `You need ${fmt(r.price - (window.WPM ? WPM.coins() : 0))} more credits.` : '';
       } else if (e.target.closest('[data-bat-ad]')) {
         const b = e.target.closest('[data-bat-ad]'); b.disabled = true;
         const r = await B.watchAd(id);

@@ -349,11 +349,11 @@
     view.select(state.slot);
     paintItems();
     const short = it.price - WPM.coins();
-    if (short > 0) { msg(`${esc(it.name)} costs <b>${fmt(it.price)}</b>. You need ${fmt(short)} more coins.`); return; }
-    const m = msg(`${esc(it.name)}, <b>${fmt(it.price)}</b> coins.<button type="button" data-buy>Buy and place</button><button type="button" data-no>Cancel</button>`);
+    if (short > 0) { msg(`${esc(it.name)} costs <b>${fmt(it.price)}</b>. You need ${fmt(short)} more credits.`); return; }
+    const m = msg(`${esc(it.name)}, <b>${fmt(it.price)}</b> credits.<button type="button" data-buy>Buy and place</button><button type="button" data-no>Cancel</button>`);
     m.querySelector('[data-buy]').addEventListener('click', () => {
       const res = WPM.buy(it);
-      if (!res.ok) { msg(res.reason === 'coins' ? `You need ${fmt(it.price - WPM.coins())} more coins.` : ''); return; }
+      if (!res.ok) { msg(res.reason === 'coins' ? `You need ${fmt(it.price - WPM.coins())} more credits.` : ''); return; }
       state.pending = null; place(id); sfx(true); paintItems(); paintOp(); msg('');
     });
     m.querySelector('[data-no]').addEventListener('click', () => { cancelPending(); paintItems(); msg(''); });
@@ -362,7 +362,7 @@
   // ---------- room tiers
   function paintTiers() {
     const o = openTier(), cur = view.tier, L = level();
-    const n = ui('rm-sheet', `<button type="button" class="rm-x" data-x>Close</button><h2>Room tiers</h2><p>Each level tier opens a bigger room with more slots. Coins can't buy a tier.</p>
+    const n = ui('rm-sheet', `<button type="button" class="rm-x" data-x>Close</button><h2>Room tiers</h2><p>Each level tier opens a bigger room with more slots. Credits can't buy a tier.</p>
       <div class="rm-tiers">${[1, 2, 3, 4, 5].map(t => { const T = RT.TIERS[t], open = t <= o;
         return `<button type="button" class="rm-tier${open ? '' : ' locked'}${t === cur ? ' cur' : ''}" data-t="${t}" ${open ? '' : 'aria-disabled="true"'}><span class="pic" ${open ? '' : `data-need="Level ${T.level}"`}><img src="assets/room/tiers/t${t}-s.webp" alt="" loading="lazy"></span><span class="cap">${t}. ${esc(T.name)}<small>${t === cur ? 'Your room' : open ? `${RT.slots(t).length} slots` : `${fmt(T.level - L)} levels to go`}</small></span></button>`; }).join('')}</div>`);
     n.querySelector('[data-x]').addEventListener('click', () => setMode('custom'));

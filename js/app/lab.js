@@ -200,7 +200,7 @@ Router.register('lab', (() => {
     const more = K ? K.ids().filter(id => !K.owned(id)).length : 0;
     box.innerHTML = ids.map(id => {
       const g = lockedItem('kb', id), ic = K && K.icon(id);
-      return `<button type="button" class="lab-kb${g ? ' locked' : ''}" data-v="${id}" aria-pressed="${id === P.kb.style}" title="${esc(g ? `${g.name}: ${UI.fmt(g.price)} coins in the shop` : (K ? K.sig(id) : ''))}">
+      return `<button type="button" class="lab-kb${g ? ' locked' : ''}" data-v="${id}" aria-pressed="${id === P.kb.style}" title="${esc(g ? `${g.name}: ${UI.fmt(g.price)} credits in the shop` : (K ? K.sig(id) : ''))}">
         ${ic ? `<img src="${ic}" alt="" width="44" height="44">` : '<span class="lab-kb-ic"></span>'}
         <span class="lab-kb-n">${esc(name(id))}</span>${id === inUse ? '<span class="lab-kb-use">In use</span>' : ''}${g ? `<span class="lab-lock">${UI.coin()}${UI.fmt(g.price)}</span>` : ''}</button>`;
     }).join('') + (more ? `<a class="lab-kb lab-kb-more" href="#/shop">${more} more in the shop</a>` : '');
@@ -210,7 +210,7 @@ Router.register('lab', (() => {
   function paintPoses() {
     el.querySelector('[data-pose]').innerHTML = Operator.CELEBRATIONS.map(([id, n]) => {
       const g = lockedItem('pose', id);
-      return `<button type="button" data-v="${id}" aria-pressed="${id === P.celebrate}"${g ? ` title="${esc(g.name)}: ${UI.fmt(g.price)} coins in the shop"` : ''}>${esc(n)}${g ? ` <span class="lab-lock">${UI.coin()}${UI.fmt(g.price)}</span>` : ''}</button>`;
+      return `<button type="button" data-v="${id}" aria-pressed="${id === P.celebrate}"${g ? ` title="${esc(g.name)}: ${UI.fmt(g.price)} credits in the shop"` : ''}>${esc(n)}${g ? ` <span class="lab-lock">${UI.coin()}${UI.fmt(g.price)}</span>` : ''}</button>`;
     }).join('');
   }
   function paintSkin() {

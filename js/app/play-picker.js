@@ -18,7 +18,7 @@ window.PlayPicker = (() => {
       desc: 'Every boss the Typemaster has beaten, one after another. Each has its own move and music and gets faster as it loses HP.' },
     { id: 'superboss', name: 'superboss', href: '#/superboss', mode: 'Live', color: '#b48cff', alias: ['stream'],
       sub: 'Replays of the Typemaster\'s stream fights',
-      desc: 'CTRL replays the Typemaster\'s old stream fights. Chat and send him support with your coins.' },
+      desc: 'CTRL replays the Typemaster\'s old stream fights. Chat and send him support with your credits.' },
     { id: 'duel', name: 'duel', href: '#/duel', mode: 'PvP', color: '#3ee6ff', alias: ['pvp'],
       sub: 'Best of 3 rounds, ranked by MMR',
       desc: 'Type against another player for three rounds. Your MMR goes up when you win and down when you lose.' },
@@ -385,7 +385,7 @@ window.PlayPicker = (() => {
     },
     superboss() {
       const P = '#b48cff';
-      const MSG = [['flux', 'gogo art'], ['kei_ra', '204 lets go'], ['nyx', 'that combo'], ['dex', 'sent 50 coins'], ['mori', 'gg boss'], ['vale', 'type faster lol'], ['ivo', 'clean'], ['bea', 'pb incoming']];
+      const MSG = [['flux', 'gogo art'], ['kei_ra', '204 lets go'], ['nyx', 'that combo'], ['dex', 'sent 50 credits'], ['mori', 'gg boss'], ['vale', 'type faster lol'], ['ivo', 'clean'], ['bea', 'pb incoming']];
       return (c, w, h, t) => {
         const vw = w * 0.66;
         c.strokeStyle = alpha(P, 0.4); c.strokeRect(10.5, 10.5, vw - 16, h - 21);

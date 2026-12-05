@@ -262,7 +262,7 @@ window.Account = (() => {
       console.error(error);
       // calls wait (and stay in QUEUE) until the wallet loads; try again a few times before asking for a reload
       if (tries < 3) { setTimeout(() => econStart(uid, tries + 1), 5000 * (tries + 1)); return; }
-      set({ econError: 'Your coins could not load. Reload the page to try again.' });
+      set({ econError: 'Your credits could not load. Reload the page to try again.' });
       return;
     }
     keepWallet(data);

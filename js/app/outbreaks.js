@@ -245,10 +245,10 @@
         <div><dt>wpm</dt><dd>${r.sum ? r.sum.wpm : 0}</dd></div>
         <div><dt>Accuracy</dt><dd>${r.sum ? r.sum.acc : 0}%</dd></div>
       </dl>
-      ${r.coins || r.xp ? `<p class="ob-sum-gain">${UI.coin()}<span><b>+${fmt(r.coins)}</b> coins and <b>+${fmt(r.xp)}</b> XP</span></p>` : ''}
+      ${r.coins || r.xp ? `<p class="ob-sum-gain">${UI.coin()}<span><b>+${fmt(r.coins)}</b> credits and <b>+${fmt(r.xp)}</b> XP</span></p>` : ''}
       ${r.first ? `<p class="ob-sum-first">First kill: ${esc(r.name)} is in your Defeated collection.</p>` : ''}
       ${r.won && !r.me.paid ? '<p class="ob-sum-note">You did under 5% of the damage, so this kill pays you no share and doesn\'t count toward your Defeated collection.</p>' : ''}
-      <table class="ob-rank"><thead><tr><th>#</th><th>Operator</th><th class="n">Damage</th><th class="n">Share</th><th class="n">${r.won ? 'Coins' : ''}</th></tr></thead>
+      <table class="ob-rank"><thead><tr><th>#</th><th>Operator</th><th class="n">Damage</th><th class="n">Share</th><th class="n">${r.won ? 'Credits' : ''}</th></tr></thead>
         <tbody>${rows.map(x => `<tr class="${x.you ? 'you' : ''}${x.paid ? '' : ' cut'}"><td>${x.rank}</td><td>${esc(x.you ? 'You' : x.name)}</td><td class="n">${fmt(x.dmg)}</td><td class="n">${(x.share * 100).toFixed(0)}%</td>
           <td class="n">${r.won ? (x.paid ? `${fmt(x.coins)}${x.bonus ? ` <small>+${Math.round(x.bonus * 100)}%</small>` : ''}` : '<small>under 5%</small>') : ''}</td></tr>`).join('')}</tbody></table>
       ${r.won && r.pay.groupK > 1 ? `<p class="ob-sum-note">Group kill: the pool was ${Math.round((r.pay.groupK - 1) * 100)}% bigger for the ${r.pay.rows.filter(x => x.paid).length} operators who did 5% or more.</p>` : ''}

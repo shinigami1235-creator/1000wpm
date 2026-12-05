@@ -28,7 +28,7 @@ window.AccountUI = (() => {
       <button class="btn out" type="button" data-acct-out>Sign out</button>`;
     else if (s.status === 'in' && p) body = `
       <p class="dim">Signed in as <b>${e(s.email || p.name)}</b>. Your progress saves to this account.</p>
-      ${p.owner ? '<p class="dim">Owner account: unlimited coins, every room and item, all six bots and no World Boss battery.</p>' : ''}
+      ${p.owner ? '<p class="dim">Owner account: unlimited credits, every room and item, all six bots and no World Boss battery.</p>' : ''}
       <p class="dim">On a shared computer, sign out when you're done.</p>
       <div class="acct-row"><button class="btn out" type="button" data-acct-out>Sign out</button><button class="btn danger" type="button" data-acct-del>Delete account</button></div>`;
     else if (Account.blocked()) body = '<p class="dim">Accounts are for players 13 and over. Your progress is saved in this browser.</p>';

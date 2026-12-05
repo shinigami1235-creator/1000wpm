@@ -17,7 +17,7 @@
       <li>Your email address, to send your sign-in code.</li>
       <li>Your date of birth, since accounts are for players 13 and over.</li>
       <li>Your player name and Operator number, shown on your Operator ID.</li>
-      <li>Your game progress, so it loads on every device you sign in on: coins, items, bots, runs, scores and settings.</li>
+      <li>Your game progress, so it loads on every device you sign in on: credits, items, bots, runs, scores and settings.</li>
     </ul>
 
     <h2>Why we use it</h2>
@@ -76,7 +76,7 @@
     <ul>
       <li>editing your save, coins or items, by hand or with a tool</li>
       <li>using bots, macros or scripts to type for you in duels, party runs, the World Boss or any mode other players share or rank</li>
-      <li>using a bug to get coins, items or scores instead of reporting it to ${MAIL}</li>
+      <li>using a bug to get credits, items or scores instead of reporting it to ${MAIL}</li>
     </ul>
 
     <h2>Names and chat</h2>
@@ -89,7 +89,7 @@
     <p>Stormtyper is provided as it is while we build it. Features change and things break so we may reset everyone's progress when we need to.</p>
 
     <h2>Purchases and loot boxes</h2>
-    <p>Nothing in the game costs real money yet. Paid items will come with their own terms before they go on sale. Loot boxes are opened with in-game coins and hold only in-game items and the shop shows the odds for every rarity.</p>
+    <p>Nothing in the game costs real money yet. Paid items will come with their own terms before they go on sale. Loot boxes are opened with in-game credits and hold only in-game items and the shop shows the odds for every rarity.</p>
 
     <h2>Changes</h2>
     <p>When these terms change, the new version goes on this page with a new date and playing after that means you accept it.</p>
