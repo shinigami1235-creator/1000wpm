@@ -123,7 +123,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const rain = new THREE.InstancedMesh(K.own(new THREE.BoxGeometry(0.035, 1.8, 0.035)), K.own(new THREE.MeshBasicMaterial({ color: '#a8dcff', transparent: true, opacity: 0.32, depthWrite: false, fog: false })), NRAIN);
   rain.frustumCulled = false; rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rain.count = 0; props.add(rain);
   const rainP = Array.from({ length: NRAIN }, () => new V((Math.random() - 0.5) * 100, Math.random() * 42, -70 + Math.random() * 90));
-  let rainK = 0, whirlK = 0, stormT = 4;
+  let rainK = 0, whirlK = 0, stormT = 4, vortexK = 0, whirlT = 0, whirlR = 0;
   const whirlMat = K.own(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide,
     uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: new THREE.Color('#ff4da6') } },
     vertexShader: 'varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -145,30 +145,29 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   const lures = [];
   {
     const p = [], dk = [], ln = [];
-    p.push([G.rock(1.7, 1, 0.03, 1.1, 0.75, 1.25, 4), [0, 0.5, -0.4]]);
-    p.push([G.taperZ(G.rock(1.4, 1, 0.02, 0.85, 0.45, 2.2, 2), 6, 0.55, 0.65, 0.3), [0, 0.45, 2.4]]);
-    p.push([G.taperZ(G.cbox(0.9, 0.3, 4.4, 0.1), 4.4, 0.4, 0.8, 0.25), [0, 1.1, 2.0], [0.08, 0, 0]]);
-    for (let i = 0; i < 3; i++) p.push([G.cbox(1.3 - i * 0.12, 0.14, 1.0, 0.06, 0.8, 1), [0, 1.34 - i * 0.02, 0.4 - i * 0.8], [0.12 + i * 0.05, 0, 0]]);
-    const antenna = () => G.taperZ(G.cbox(0.12, 0.5, 3.8, 0.04), 3.8, 0.2, 0.25, 0);
-    const antLine = () => G.own(new THREE.BoxGeometry(0.05, 0.05, 3.4)).rotateX(0.045).translate(0, 0.17, -0.15);
+    // (5 Dec 2026, Gid: "a worm with a duck head") a sea-dragon's head: a narrow snout that tapers to a point, brow
+    // ridges angled down over the eyes, horns swept back and up, frills off the cheeks, a lit line down the nose
+    p.push([G.rock(1.5, 1, 0.03, 0.95, 0.78, 1.35, 4), [0, 0.55, -0.5]]);   // cranium
+    p.push([G.taperZ(G.rock(1.15, 1, 0.02, 0.8, 0.5, 2.4, 2), 6, 0.3, 0.55, 0.15), [0, 0.4, 2.5]]);   // snout
+    p.push([G.taperZ(G.cbox(0.55, 0.34, 4.6, 0.1), 4.6, 0.3, 0.6, 0.2), [0, 1.0, 2.1], [0.1, 0, 0]]);   // nose ridge
     for (const sd of [-1, 1]) {
-      const at = [sd * 0.95, 1.25, -0.9], rot = [-0.32, Math.PI + sd * 0.32, sd * 0.12];
-      p.push([antenna(), at, rot]); ln.push([antLine(), at, rot]);   // swept antenna blades with a lit top edge
-      dk.push([G.taperZ(G.cbox(0.1, 1.5, 2.0, 0.04, 0.4, 1), 2.0, 0.5, 1, 0), [sd * 1.45, 0.6, -1.4], [0, sd * 0.45, sd * 0.5]]);   // gill fins
-      p.push([G.taperZ(G.cbox(0.22, 0.75, 1.6, 0.06), 1.6, 0.7, 0.6, 0), [sd * 1.22, 0.32, 0.7], [0, sd * 0.2, 0]]);   // cheek plate
-      dk.push([G.cbox(0.3, 0.2, 0.45, 0.05), [sd * 0.36, 0.92, 4.4], [0.3, 0, 0]]);   // nostril
-      dk.push([hubGeo, [sd * 1.36, 0.35, -0.2], [0, sd * Math.PI / 2, 0]]);   // jaw servo
-      ln.push([G.own(new THREE.TorusGeometry(0.19, 0.03, 4, 16)), [sd * 1.42, 0.35, -0.2], [0, sd * Math.PI / 2, 0]]);
-      ln.push([G.own(new THREE.BoxGeometry(0.05, 0.05, 2.8)), [sd * 1.08, 0.62, 2.3], [0.02, sd * 0.2, 0]]);   // a line along each cheek
-      ln.push([G.own(new THREE.BoxGeometry(0.05, 0.05, 1.5)), [sd * 0.62, 1.2, 1.25], [0.08, sd * 0.32, 0]]);   // the visor, back from each eye
+      dk.push([G.taperZ(G.cbox(0.34, 0.28, 1.9, 0.06), 1.9, 0.4, 0.6, 0), [sd * 0.72, 1.22, 1.55], [0.22, sd * -0.18, sd * 0.42]]);   // brow ridge over the eye
+      dk.push([G.horn(4.2, 0.3, 0.6, 5, 7), [sd * 0.72, 1.3, -0.9], [-0.55, Math.PI + sd * 0.38, sd * 0.22]]);   // horns, swept back and up
+      dk.push([G.horn(2.2, 0.18, 0.4, 4, 4), [sd * 1.0, 0.95, -1.2], [-0.2, Math.PI + sd * 0.7, sd * 0.3]]);
+      dk.push([G.taperZ(G.cbox(0.08, 1.4, 2.4, 0.03, 0.35, 1), 2.4, 0.35, 1, 0), [sd * 1.25, 0.55, -1.0], [0.1, sd * 0.55, sd * 0.45]]);   // cheek frills
+      p.push([G.taperZ(G.cbox(0.2, 0.62, 1.9, 0.05), 1.9, 0.5, 0.6, 0), [sd * 1.02, 0.3, 0.9], [0, sd * 0.18, 0]]);   // cheek plate
+      dk.push([G.cbox(0.16, 0.12, 0.4, 0.04), [sd * 0.2, 0.72, 5.0], [0.3, 0, 0]]);   // nostril
+      dk.push([hubGeo, [sd * 1.2, 0.32, -0.2], [0, sd * Math.PI / 2, 0]]);   // jaw servo
+      ln.push([G.own(new THREE.TorusGeometry(0.19, 0.03, 4, 16)), [sd * 1.26, 0.32, -0.2], [0, sd * Math.PI / 2, 0]]);
+      ln.push([G.own(new THREE.BoxGeometry(0.05, 0.05, 3.0)), [sd * 0.86, 0.55, 2.5], [0.03, sd * 0.17, 0]]);   // a line along each cheek
+      ln.push([G.own(new THREE.BoxGeometry(0.05, 0.05, 1.6)), [sd * 0.86, 1.1, 0.75], [0.12, sd * 0.45, sd * 0.3]]);   // the visor, back from each eye
     }
-    ln.push([G.own(new THREE.BoxGeometry(0.06, 0.05, 3.8)), [0, 1.28, 2.1], [0.08, 0, 0]]);   // down the middle of the snout
-    dk.push([G.taperZ(G.cbox(0.1, 1.2, 2.4, 0.04, 0.3, 1), 2.4, 0.3, 1, 0), [0, 1.5, -1.3], [-0.35, 0, 0]]);   // one crest blade
+    ln.push([G.own(new THREE.BoxGeometry(0.06, 0.05, 4.2)), [0, 1.18, 2.2], [0.1, 0, 0]]);   // down the nose ridge
     skull.add(new THREE.Mesh(G.merge(dk), headDark));
     skull.add(new THREE.Mesh(G.merge(ln), lineMat));
     skull.add(new THREE.Mesh(G.merge(p), headMat));
     const t = [];
-    for (const sd of [-1, 1]) for (let i = 0; i < 8; i++) { const z = 1.0 + i * 0.55, w = 1.05 - i * 0.09; t.push([G.tooth(i === 6 ? 1.0 : 0.5, i === 6 ? 0.16 : 0.1), [sd * w, -0.1 - z * 0.03, z]]); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 8; i++) { const z = 1.0 + i * 0.6, w = 0.95 - i * 0.085; t.push([G.tooth(i === 6 ? 1.1 : 0.55, i === 6 ? 0.16 : 0.1), [sd * w, -0.1 - z * 0.03, z]]); }
     skull.add(new THREE.Mesh(G.merge(t), toothMat));
     // gill slits glow on the cheeks; the gills pulse as it breathes
     const gl = [];
@@ -188,13 +187,13 @@ SuperModels.leviathan = function (THREE, K, ctx) {
       lures.push({ g, sd, bulb, halo, sw: 0, swV: 0 });
     }
     const eyes = [];
-    for (const sd of [-1, 1]) { const e = new THREE.Mesh(G.own(new THREE.OctahedronGeometry(0.32, 0)), eyeMat); e.scale.set(1.6, 0.6, 1); e.position.set(sd * 1.0, 0.95, 1.5); e.rotation.set(0, sd * 0.5, sd * -0.3); skull.add(e); eyes.push(e); }
+    for (const sd of [-1, 1]) { const e = new THREE.Mesh(G.own(new THREE.OctahedronGeometry(0.32, 0)), eyeMat); e.scale.set(1.5, 0.5, 1); e.position.set(sd * 0.86, 0.98, 1.45); e.rotation.set(0, sd * 0.55, sd * -0.42); skull.add(e); eyes.push(e); }
     skull.userData.eyes = eyes;
   }
   const eyes = skull.userData.eyes;
   const jaw = new THREE.Group(); jaw.position.set(0, -0.35, -0.2); skull.add(jaw);
   {
-    const p = [[G.taperZ(G.cbox(1.9, 0.5, 5.4, 0.12), 5.4, 0.45, 0.7, -0.1), [0, -0.25, 2.5]]];
+    const p = [[G.taperZ(G.cbox(1.7, 0.5, 5.6, 0.12), 5.6, 0.3, 0.7, -0.1), [0, -0.25, 2.6]]];
     for (const sd of [-1, 1]) {
       p.push([G.horn(1.6, 0.22, -0.3, 4, 3), [sd * 0.9, -0.5, 0.2], [0.4, Math.PI + sd * 0.5, 0]]);
       p.push([G.horn(2.6, 0.1, -1.1, 4, 6), [sd * 0.6, -0.45, 3.6], [1.2, sd * 0.25, 0]]);   // barbels
@@ -202,7 +201,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     jaw.add(new THREE.Mesh(G.merge(p), headDark));
     const t = [];
-    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) t.push([G.tooth(0.45, 0.09), [sd * (0.75 - i * 0.08), 0.12, 0.8 + i * 0.6], [Math.PI, 0, 0]]);
+    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) t.push([G.tooth(i === 5 ? 0.8 : 0.45, 0.09), [sd * (0.72 - i * 0.085), 0.12, 0.8 + i * 0.62], [Math.PI, 0, 0]]);
     jaw.add(new THREE.Mesh(G.merge(t), toothMat));
     jaw.add(new THREE.Mesh(G.taperZ(G.cbox(1.2, 0.06, 3.8, 0.02), 3.8, 0.5, 1, 0), throatMat).translateY(0.02).translateZ(2.3));
   }
@@ -992,7 +991,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
   }
 
   // ---------- events ----------
-  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil', 'burrow', 'storm'];
+  const ATTACKS = ['lunge', 'sweep', 'breach', 'coil', 'burrow', 'storm', 'vortex'];
   // the coil reads from higher up: the director plays this in place of the game shot while it winds up and lands. It
   // starts where the game shot is and cranes up and back (a glide, never a cut), keeps the bot above the word line and
   // the whole ring in frame, and comes back down to the game shot as it unwinds
@@ -1026,6 +1025,9 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     atk.stance = new V(art.x - 2 - (side < 0 ? 5 : 0), 10.5, art.z - 14);
     if (kind === 'lunge') { atk.orb = K.fx.orb(ctx.pal.a, out => mouthW(out)); sfx('levCharge', ms); }
     // the storm (phase 3): it rears straight up out of the sea, lures blazing at the sky, and calls a bolt down on Art
+    // the vortex (phase 3, Gid: "spins fast to create a vortex that sucks in the bots"): it races round the whirlpool,
+    // faster and tighter, the sea spinning with it, and drags Art's bot in toward the middle
+    if (kind === 'vortex') { atk.ang = Math.atan2(headPos.z - whirl.position.z, headPos.x - whirl.position.x); atk.spin = 0.6; atk.art0 = art.clone(); sfx('levRush'); sfx('levCharge', ms); }
     if (kind === 'storm') { atk.stance = new V(clamp(headPos.x, -14, 14), 17, Math.min(headPos.z, art.z - 16)); sfx('levCharge', ms); sfx('levSurface'); }
     // the tail sweep: the tail rises out of the sea on the other flank, level with Art; the head watches from this one
     if (kind === 'sweep') { atk.tailUp = new V(art.x - side * 12.5, 12.5, art.z - 1.5); sfx('levSurface'); }
@@ -1046,9 +1048,14 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (a.kind === 'breach') a.emerge = new V(a.contact.x, 0, a.contact.z - (hit ? 5.2 : 4.2));
     if (a.kind === 'burrow' && how !== 'cancel') burrowOut(a);
     if (a.kind === 'sweep') a.tailFrom = (a.tailNow || a.tailUp).clone();
+    if (how === 'cancel' && a.kind === 'vortex' && ctx.bot) ctx.bot.goTo(null);
     if (how === 'cancel') { if (a.orb) { mouthW(v1); K.fx.burst(v1, 60, '#bfefff', { speed: 12, g: 2, life: 0.6, size: 0.35 }); K.fx.shock(v1, C('#3ee6ff'), 0.5, 7, 0.5, { flat: false, face: ctx.camPos }); a.orb.pop(); a.orb = null; } kbHV += 4; return; }
     if (a.kind === 'lunge') sfx('levStrike');
     if (a.kind === 'storm') { boltTo(a.contact, true); contact(a, t); }
+    if (a.kind === 'vortex') {
+      if (hit) { if (ctx.bot) ctx.bot.goTo({ x: whirl.position.x, z: whirl.position.z + 2, lift: 0.4 }); }
+      else { contact(a, t); if (ctx.bot) ctx.bot.goTo(null); K.fx.shock(v1.copy(a.contact).setY(0.3), C('#bfefff'), 1, 12, 0.6, { w: 0.15 }); ctx.juice.shake(0.5); }
+    }
     if (a.kind === 'sweep') sfx('levSweep');
     if (a.kind === 'coil') { sfx('levStrike'); a.Rfrom = a.R; a.ahFrom = a.ah; }
   }
@@ -1108,7 +1115,7 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     if (n === 'finisherBeat') finBeat(d, t);
     if (n === 'botHit') finHit(d.k);
   }
-  function clearAtk() { if (atk) { if (atk.mark) atk.mark.off(); if (atk.orb) atk.orb.pop(); if (atk.kind === 'burrow' && atk.sH != null) { burS = atk.sH; burV = 15; burW = 1; decIn.end = decIn.end < 0 ? tNow : decIn.end; decOut.end = decOut.end < 0 ? tNow : decOut.end; } } atk = null; if (orb) { orb.pop(); orb = null; } }
+  function clearAtk() { if (atk) { if (atk.kind === 'vortex' && ctx.bot) ctx.bot.goTo(null); if (atk.mark) atk.mark.off(); if (atk.orb) atk.orb.pop(); if (atk.kind === 'burrow' && atk.sH != null) { burS = atk.sH; burV = 15; burW = 1; decIn.end = decIn.end < 0 ? tNow : decIn.end; decOut.end = decOut.end < 0 ? tNow : decOut.end; } } atk = null; if (orb) { orb.pop(); orb = null; } }
 
   // targets from the snapshot: which segment is the weak point and which the decoy
   // The streamer's page runs the fight on one line of words (InlineLine): its snapshot has no targets,
@@ -1487,14 +1494,19 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     // the stare-down (5 Dec 2026, Gid: "square offs"; phase 2 on): between attacks it comes up out of the sea in front of
     // Art's bot, its head level with the bot, lures and eyes blazing, roars in its face and sinks back to its swim
     stareT -= dt; if (window.__levStare) { window.__levStare = false; stareT = 0; idle = null; }   // test hook for review clips
-    if (stareT < 0 && calm && phaseN >= 2 && !idle) { stare = { t0: t, roared: false }; stareT = rnd(16, 24); sfx('levSurface'); }
+    if (stareT < 0 && calm && phaseN >= 2 && !idle) {
+      // (Gid: "violently seizing") it rises where it already is, straight up off its own swim like the lightning call,
+      // instead of being hauled across to a spot in front of the bot, which ran the head back into its own body
+      stare = { t0: t, roared: false, from: headPos.clone(), at: new V(clamp(headPos.x, -12, 12), 11, Math.min(headPos.z, art.z - 15)) };
+      stareT = rnd(16, 24); sfx('levSurface');
+    }
     if (stare) {
       const s2 = t - stare.t0;
       if (atk || dead || finishing || fin || s2 > 4.4) stare = null;
       else {
         const e = smooth(s2 / 1.3) * (1 - smooth((s2 - 3.3) / 1.1));
-        v3.copy(aimV).add(v5.set(Math.sin(t * 0.9) * 0.8, 4.4, -15.5));   // far enough out that its body stays clear of the bot
-        target.lerp(v3, e); look.lerp(aimV, e); eyeK = 1 + 2.5 * e; lureK = 1 + 2.5 * e; follow = 5;
+        v3.copy(stare.from).lerp(stare.at, smooth(s2 / 1.3)); v3.x += Math.sin(t * 1.7) * 0.4 * e;
+        target.lerp(v3, e); look.lerp(v5.copy(aimV).setY(aimV.y + 2), e); eyeK = 1 + 2.5 * e; lureK = 1 + 2.5 * e; follow = 6;
         if (s2 > 1.4 && s2 < 2.6) {
           const r = Math.sin(clamp((s2 - 1.4) / 1.2, 0, 1) * Math.PI); jawK = Math.max(jawK, 1.15 * r); throat = 1 + 2.5 * r;
           if (!stare.roared) { stare.roared = true; sfx('levRoar'); ctx.juice.shake(0.45); ripple(v4.copy(headPos).setY(0), 6, 1.2, 1); }
@@ -1540,6 +1552,39 @@ SuperModels.leviathan = function (THREE, K, ctx) {
           }
           else if (s < 2.1) { const e = smooth((s - 0.75) / 1.35); target.copy(a.past).lerp(idleP, e); jawK = 0.25; follow = 4 + e * 4; neckDive = 1 - e; swimTo = 1; }
           else atk = null;
+        }
+      } else if (a.kind === 'vortex') {
+        const W = whirl.position;
+        if (!a.done) {
+          // round and round the whirlpool, faster and tighter, the head leading along the turn
+          a.spin = Math.min(2.3, a.spin + dt * 1.5); a.ang += a.spin * dt;
+          const R = 11 - 3 * u;
+          target.set(W.x + Math.cos(a.ang) * R, 1.0 + Math.sin(t * 3) * 0.3, W.z + Math.sin(a.ang) * R * 0.75);
+          look.copy(target).add(v5.set(-Math.sin(a.ang), -0.1, Math.cos(a.ang) * 0.75).multiplyScalar(6));
+          jawK = 0.3 + 0.5 * u; eyeK = 1 + 2.5 * u; lureK = 1 + 3 * u; follow = 9; swimTo = 0;
+          vortexK = Math.max(vortexK, smooth(u / 0.4));
+          // the bot is dragged off its spot toward the middle, round with the water
+          if (ctx.bot && u > 0.12) {
+            const pull = 0.5 * smooth((u - 0.12) / 0.88), ba = t * 2.2;
+            ctx.bot.goTo({ x: a.art0.x + (W.x - a.art0.x) * pull + Math.cos(ba) * 3 * pull, z: a.art0.z + (W.z - a.art0.z) * pull + Math.sin(ba) * 2 * pull, lift: 1.2 });
+          }
+          if (Math.random() < dt * 60) { const r2 = rnd(8, 18), an = rnd(0, TAU); v4.set(W.x + Math.cos(an) * r2, 0.2, W.z + Math.sin(an) * r2 * 0.75); K.fx.spark(v4, v3.set(-Math.sin(an) * 9 - Math.cos(an) * 3, rnd(1, 3), Math.cos(an) * 7 - Math.sin(an) * 2), C('#bfefff', 0.9), { size: 0.3, life: 0.7, g: 3 }); }
+          if (t - a.t0 > a.len + 1.2) { if (ctx.bot) ctx.bot.goTo(null); clearAtk(); }
+        } else {
+          const s2 = t - a.t1;
+          if (a.how === 'blockFail') {
+            // pulled into the middle and spun, then thrown clear
+            a.ang += 2.3 * dt; target.set(W.x + Math.cos(a.ang) * 8, 1, W.z + Math.sin(a.ang) * 6); look.copy(W).setY(1); follow = 8;
+            vortexK = 1;
+            if (s2 > 0.9 && !a.hitDone) { a.contact = ctx.artAim(new V()); contact(a, t); if (ctx.bot) ctx.bot.goTo(null); K.fx.shock(v1.copy(W).setY(0.3), C('#ff4da6'), 1, 14, 0.7, { w: 0.2 }); ctx.juice.shake(0.7); }
+            if (s2 > 1.0) { const e = smooth((s2 - 1.0) / 1.4); target.lerp(idleP, e); swimTo = e; }
+            if (s2 > 2.5) atk = null;
+          } else {
+            // the bot breaks free; thrown off its turn, it swims back out to its loop
+            const e = smooth(s2 / 1.6); a.ang += 2.3 * (1 - e) * dt;
+            target.set(W.x + Math.cos(a.ang) * 11, 1, W.z + Math.sin(a.ang) * 8).lerp(idleP, e); look.copy(aimV); follow = 6; swimTo = e;
+            if (s2 > 1.7) atk = null;
+          }
         }
       } else if (a.kind === 'storm') {
         if (!a.done) {
@@ -1893,8 +1938,10 @@ SuperModels.leviathan = function (THREE, K, ctx) {
     }
     rain.instanceMatrix.needsUpdate = true;
     whirlK += ((phaseN >= 3 && !dead ? 1 : 0) - whirlK) * Math.min(1, dt * 0.5);
-    whirl.visible = whirlK > 0.01; whirlMat.uniforms.uT.value = t; whirlMat.uniforms.uA.value = whirlK * 0.9; whirlMat.uniforms.uC.value.copy(ctx.pal.a);
-    whirl.rotation.z = -t * 0.35;
+    vortexK = Math.max(0, vortexK - dt * 0.7);
+    whirlT += dt * (1 + 4 * vortexK); whirlR += dt * (0.35 + 2.6 * vortexK);
+    whirl.visible = whirlK > 0.01; whirlMat.uniforms.uT.value = whirlT; whirlMat.uniforms.uA.value = whirlK * (0.9 + 0.8 * vortexK); whirlMat.uniforms.uC.value.copy(ctx.pal.a);
+    whirl.rotation.z = -whirlR; whirl.scale.setScalar(36 + 10 * vortexK);
     if (phaseN >= 3 && !dead && !fin && !finishing) { stormT -= dt; if (stormT < 0) { stormT = rnd(3.5, 6); boltTo(v4.copy(art).add(v5.set(rnd(-14, 14), 0, rnd(-16, -5))), false); } }
     glows.instanceColor.needsUpdate = true;
     // the tail fluke on the last segment
