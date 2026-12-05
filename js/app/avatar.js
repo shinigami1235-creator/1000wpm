@@ -35,7 +35,7 @@ window.Avatar = (() => {
   function mine() {
     let p = null;
     try { p = window.TT && TT.store ? TT.store.get('wpm-operator', null) : null; } catch (e) { p = null; }
-    const owned = window.WPM ? ['op-mask', 'op-catbyte', 'kb-compact', 'kb-split', 'kb-arc'].filter(id => WPM.owns(id)) : [];
+    const owned = window.WPM ? ['op-catbyte', 'kb-compact', 'kb-split', 'kb-arc'].filter(id => WPM.owns(id)) : [];
     return { me: p, owned };
   }
   // simulated players get an operator from their name, the same one every time

@@ -347,8 +347,10 @@ html.rm-on footer, html.rm-on .foot, html.rm-on .site-foot { display: none; }
   .rm-stage .rv { width: auto; }
   .rm-ui { position: static; transform: none; width: auto; min-width: 0; }
   .rm-panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: #050a07; border-left: 0; border-right: 0; }
-  .rm-menu { order: 2; width: auto; display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; border-top: 0; }
-  .rm-menu h1, .rm-menu .tier { display: none; }
+  .rm-menu { order: 2; width: auto; padding: 0; border-top: 0; }
+  /* the menu's head folds it away on a computer; on a phone its four buttons sit in one row */
+  .rm-menu .rm-head { display: none; }
+  .rm-menu .rm-list, .rm-menu.open .rm-list { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; }
   .rm-menu button { flex-direction: column; gap: 4px; justify-content: center; border-top: 0; border-right: 1px solid var(--line-2); padding: 10px 4px; font-size: 13px; text-align: center; }
   .rm-op { order: 1; width: auto; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 10px 14px; border-top: 0; }
   .rm-op .l { grid-column: 1 / -1; }
